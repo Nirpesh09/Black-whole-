@@ -160,6 +160,7 @@ export async function generateHtmlAI(opts: {
   previousHtml?: string | null;
   plan: string[];
   name: string;
+  cloneReference?: CloneReference | null;
 }) {
   const provider = getProvider();
   const answerText = opts.answers.length
@@ -169,6 +170,7 @@ export async function generateHtmlAI(opts: {
   const iterationContext = opts.previousHtml
     ? `\n\nThis is an iteration on an existing site. Here is the current HTML to improve/modify based on the new request (keep what works, apply the change):\n\`\`\`html\n${opts.previousHtml.slice(0, 24000)}\n\`\`\``
     : "";
+  const clone = cloneBlock(opts.cloneReference);
 
   const { output } = await generateText({
     model: provider(MODEL),
@@ -182,7 +184,8 @@ STRICT RULES:
 - All CSS in a single <style> tag in <head>. All JS in a <script> tag before </body>.
 - Modern, premium, responsive design with strong visual hierarchy, generous spacing, smooth hover states, and tasteful animation.
 - You MAY load Google Fonts via a <link> tag and use images from https://images.unsplash.com or https://picsum.photos. No other external scripts/frameworks.
-- Make it genuinely impressive and complete (hero, real sections, footer) — never a placeholder.`,
+- Make it genuinely impressive and complete (hero, real sections, footer) — never a placeholder.
+- If a CLONE TARGET is provided, faithfully recreate its layout, sections, copy and overall feel (you may refine and polish it).`,
     prompt: `Build this website titled "${opts.name}".
 
 Idea: """${opts.prompt}"""
@@ -191,7 +194,7 @@ Approved plan:
 ${opts.plan.map((p, i) => `${i + 1}. ${p}`).join("\n")}
 
 User preferences:
-${answerText}${iterationContext}`,
+${answerText}${iterationContext}${clone}`,
   });
   return output;
 }
