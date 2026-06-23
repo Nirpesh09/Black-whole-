@@ -8,7 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Settings, LogOut, Sparkles, LayoutGrid, Zap } from "lucide-react";
+import { Settings, LogOut, Sparkles, LayoutGrid, Zap, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 
