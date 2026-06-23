@@ -131,14 +131,19 @@ export const generateSite = createServerFn({ method: "POST" })
       throw new Error(`INSUFFICIENT_CREDITS:${cost}:${balance}`);
     }
 
-    // Generate the HTML for the approved plan
-    const { generateHtmlAI } = await import("./cosmic-agent.server");
+    // Generate the HTML for the approved plan (with optional clone reference)
+    const { generateHtmlAI, extractCloneUrl, fetchCloneReference } = await import(
+      "./cosmic-agent.server"
+    );
+    const cloneUrl = extractCloneUrl(data.prompt);
+    const cloneReference = cloneUrl ? await fetchCloneReference(cloneUrl) : null;
     const { html } = await generateHtmlAI({
       prompt: data.prompt,
       answers: data.answers,
       previousHtml: data.isIteration ? project.preview_html : null,
       plan: data.plan,
       name: data.name,
+      cloneReference,
     });
 
     // Debit credits
