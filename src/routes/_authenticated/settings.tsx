@@ -95,8 +95,10 @@ function SettingsPage() {
           >
             {tab === "account" && <AccountTab />}
             {tab === "billing" && <BillingTab plan={me?.profile?.plan ?? "free"} balance={me?.credits?.balance ?? 0} />}
+            {tab === "invite" && <InviteTab />}
             {tab === "keys" && <KeysTab />}
             {tab === "appearance" && <AppearanceTab />}
+
           </motion.div>
         </div>
       </main>
