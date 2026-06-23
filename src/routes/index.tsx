@@ -1,15 +1,16 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles } from "lucide-react";
+import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift } from "lucide-react";
 import { CosmicBackground } from "@/components/cosmic/cosmic-background";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
-import { useEnsureSetup } from "@/hooks/use-me";
+import { useEnsureSetup, useRedeemReferral } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
+
 
 export const Route = createFileRoute("/")({
   ssr: false,
