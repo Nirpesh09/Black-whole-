@@ -81,6 +81,7 @@ function Workspace() {
   const [publishOpen, setPublishOpen] = useState(false);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastRunRef = useRef<GenArgs | null>(null);
 
   const projectQ = useQuery({
     queryKey: ["project", projectId],
