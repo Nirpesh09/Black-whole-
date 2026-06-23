@@ -238,14 +238,19 @@ export const redeemReferral = createServerFn({ method: "POST" })
 
 // ===================== OWNER / ADMIN PANEL =====================
 
-async function assertOwner(context: { supabase: ReturnType<typeof Object>; userId: string }) {
-  const ctx = context as { supabase: { rpc: (fn: string, args: unknown) => Promise<{ data: unknown }> }; userId: string };
-  const { data: isAdmin } = await ctx.supabase.rpc("has_role", {
-    _user_id: ctx.userId,
+type AuthedCtx = {
+  supabase: { rpc: (fn: "has_role", args: { _user_id: string; _role: "admin" }) => Promise<{ data: boolean | null }> };
+  userId: string;
+};
+
+async function assertOwner(context: AuthedCtx) {
+  const { data: isAdmin } = await context.supabase.rpc("has_role", {
+    _user_id: context.userId,
     _role: "admin",
   });
   if (!isAdmin) throw new Error("Forbidden: owner access only");
 }
+
 
 export const getOwnerStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
