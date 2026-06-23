@@ -293,6 +293,96 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
 
 }
 
+function InviteTab() {
+  const infoQ = useQuery({ queryKey: ["referral"], queryFn: () => getReferralInfo() });
+  const [copied, setCopied] = useState(false);
+  const info = infoQ.data;
+
+  const link =
+    info?.code && typeof window !== "undefined"
+      ? `${window.location.origin}/auth?ref=${info.code}`
+      : "";
+
+  function copy() {
+    if (!link) return;
+    navigator.clipboard.writeText(link);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+    toast.success("Invite link copied!");
+  }
+
+  async function share() {
+    if (!link) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Build websites with Cosmic AI",
+          text: `Join me on Cosmic AI and we both get ${info?.bonus ?? 10} free credits!`,
+          url: link,
+        });
+      } catch {
+        /* cancelled */
+      }
+    } else {
+      copy();
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="font-display text-lg font-semibold">Invite & Earn</h2>
+        <p className="text-sm text-muted-foreground">
+          Share your link. When a friend signs up, you{" "}
+          <span className="font-medium text-foreground">both get {info?.bonus ?? 10} credits</span>.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+        <div className="rounded-xl border border-primary/40 bg-gradient-to-br from-primary/10 to-transparent p-4">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Users className="h-3.5 w-3.5 text-primary" /> Friends invited
+          </div>
+          <div className="mt-1 font-display text-2xl font-semibold">{info?.invitedCount ?? 0}</div>
+        </div>
+        <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Gift className="h-3.5 w-3.5 text-accent" /> Credits earned
+          </div>
+          <div className="mt-1 font-display text-2xl font-semibold">
+            {(info?.invitedCount ?? 0) * (info?.bonus ?? 10)}
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Your referral link</label>
+        <div className="flex gap-2">
+          <Input readOnly value={link} className="font-mono text-xs" />
+          <button
+            onClick={copy}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-secondary"
+          >
+            {copied ? <Check className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />}
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Your code: <span className="font-mono text-foreground">{info?.code ?? "…"}</span>
+        </p>
+      </div>
+
+      <button
+        onClick={share}
+        className="flex items-center gap-2 rounded-xl bg-gradient-cosmic px-5 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+      >
+        <Share2 className="h-4 w-4" /> Share invite
+      </button>
+    </div>
+  );
+}
+
+
 function KeysTab() {
   const [key, setKey] = useState("");
   const [saved, setSaved] = useState(false);
