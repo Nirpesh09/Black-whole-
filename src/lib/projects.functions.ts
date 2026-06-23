@@ -1,0 +1,150 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+function slugify(input: string) {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40) || "site";
+}
+
+export const createProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { prompt: string }) =>
+    z.object({ prompt: z.string().min(1).max(4000) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: project, error } = await supabase
+      .from("projects")
+      .insert({
+        user_id: userId,
+        prompt: data.prompt,
+        name: "New Project",
+        status: "draft",
+      })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+
+    await supabase.from("messages").insert({
+      project_id: project.id,
+      user_id: userId,
+      role: "user",
+      content: data.prompt,
+    });
+
+    return project;
+  });
+
+export const getProject = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: project, error } = await supabase
+      .from("projects")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return project;
+  });
+
+export const listProjects = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data } = await supabase
+      .from("projects")
+      .select("id, name, slug, status, published, updated_at, prompt")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false });
+    return data ?? [];
+  });
+
+export const getMessages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { projectId: string }) =>
+    z.object({ projectId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: messages } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("project_id", data.projectId)
+      .order("created_at", { ascending: true });
+    return messages ?? [];
+  });
+
+export const deleteProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase
+      .from("projects")
+      .delete()
+      .eq("id", data.id)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const publishProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { projectId: string; siteName: string }) =>
+    z
+      .object({ projectId: z.string().uuid(), siteName: z.string().min(1).max(60) })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: project, error: fetchErr } = await supabase
+      .from("projects")
+      .select("*")
+      .eq("id", data.projectId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (fetchErr) throw new Error(fetchErr.message);
+    if (!project) throw new Error("Project not found");
+    if (!project.preview_html) throw new Error("Nothing to publish yet — build something first.");
+
+    const base = slugify(data.siteName);
+    let slug = base;
+    let attempt = 0;
+    // Ensure unique slug
+    while (attempt < 20) {
+      const { data: clash } = await supabase
+        .from("projects")
+        .select("id")
+        .eq("slug", slug)
+        .neq("id", data.projectId)
+        .maybeSingle();
+      if (!clash) break;
+      attempt += 1;
+      slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    const { data: updated, error } = await supabase
+      .from("projects")
+      .update({
+        name: data.siteName,
+        slug,
+        published: true,
+        published_html: project.preview_html,
+        status: "published",
+      })
+      .eq("id", data.projectId)
+      .eq("user_id", userId)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+
+    return { slug: updated.slug, name: updated.name };
+  });
