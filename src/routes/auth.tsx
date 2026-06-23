@@ -1,19 +1,29 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Mail, Lock, Loader2, ArrowRight } from "lucide-react";
-import { CosmicBackground } from "@/components/cosmic/cosmic-background";
-import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
+import { Mail, Lock, Loader2, ArrowRight, Globe, Star } from "lucide-react";
+import { CosmicLogo, CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { getShowcase } from "@/lib/public.functions";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Cosmic AI" },
-      { name: "description", content: "Sign in to Cosmic AI and build beautiful websites with an AI agent." },
+      { title: "Cosmic AI — Build beautiful websites in minutes" },
+      {
+        name: "description",
+        content:
+          "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you — live, in minutes.",
+      },
+      { property: "og:title", content: "Cosmic AI — Build websites with AI" },
+      {
+        property: "og:description",
+        content: "Describe an idea. Watch it become a real, published website.",
+      },
     ],
   }),
   component: AuthPage,
@@ -87,117 +97,259 @@ function AuthPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4">
-      <CosmicBackground intense />
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md"
-      >
-        <div className="flex flex-col items-center text-center">
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.1, type: "spring" }}
-          >
-            <CosmicLogo size={64} />
-          </motion.div>
-          <h1 className="mt-6 font-display text-3xl font-semibold tracking-tight">
-            Welcome to Cosmic<span className="text-gradient-cosmic"> AI</span>
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      {/* ---------------- Left: auth panel ---------------- */}
+      <div className="relative flex flex-col justify-center overflow-hidden px-6 py-10 sm:px-12">
+        <GlyphField />
+        <div className="relative z-10 mx-auto w-full max-w-sm">
+          <CosmicWordmark size={32} />
+
+          <h1 className="mt-10 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+            Build beautiful
+            <br />
+            <span className="text-gradient-cosmic">websites in minutes</span>
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Describe an idea. Watch it become a real website.
+          <p className="mt-3 text-sm text-muted-foreground">
+            Describe an idea. Cosmic AI plans it, builds it live, and publishes it for you.
           </p>
-        </div>
 
-        <div className="mt-8 rounded-2xl border border-border/60 glass p-6 shadow-elevated">
-          <button
-            onClick={handleGoogle}
-            disabled={googleLoading}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-60"
-          >
-            {googleLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <GoogleIcon />
-            )}
-            Continue with Google
-          </button>
+          <div className="mt-8 space-y-3">
+            <button
+              onClick={handleGoogle}
+              disabled={googleLoading}
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-60"
+            >
+              {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
+              Continue with Google
+            </button>
 
-          <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-            <div className="h-px flex-1 bg-border" />
-            or
-            <div className="h-px flex-1 bg-border" />
-          </div>
+            <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground">
+              <div className="h-px flex-1 bg-border" />
+              OR
+              <div className="h-px flex-1 bg-border" />
+            </div>
 
-          <form onSubmit={handleEmailAuth} className="space-y-3">
-            {mode === "signup" && (
-              <div className="relative">
+            <form onSubmit={handleEmailAuth} className="space-y-3">
+              {mode === "signup" && (
                 <Input
                   placeholder="Display name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="h-11 bg-card/60 pl-3"
+                  className="h-11 bg-card/60"
+                />
+              )}
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-11 bg-card/60 pl-9"
                 />
               </div>
-            )}
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="email"
-                required
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-11 bg-card/60 pl-9"
-              />
-            </div>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="password"
-                required
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="h-11 bg-card/60 pl-9"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-cosmic px-4 py-3 text-sm font-semibold text-white shadow-lg transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  {mode === "signin" ? "Sign In" : "Create Account"}
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </>
-              )}
-            </button>
-          </form>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="password"
+                  required
+                  placeholder="Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-11 bg-card/60 pl-9"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-cosmic px-4 py-3 text-sm font-semibold text-white shadow-lg transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    {mode === "signin" ? "Sign In" : "Create Account"}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </>
+                )}
+              </button>
+            </form>
 
-          <p className="mt-5 text-center text-sm text-muted-foreground">
-            {mode === "signin" ? "New to Cosmic AI?" : "Already have an account?"}{" "}
-            <button
-              onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-              className="font-medium text-foreground underline-offset-4 hover:underline"
-            >
-              {mode === "signin" ? "Sign up" : "Sign in"}
-            </button>
+            <p className="pt-1 text-center text-sm text-muted-foreground">
+              {mode === "signin" ? "New to Cosmic AI?" : "Already have an account?"}{" "}
+              <button
+                onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                {mode === "signin" ? "Sign up" : "Sign in"}
+              </button>
+            </p>
+          </div>
+
+          <p className="mt-6 text-center text-[11px] text-muted-foreground">
+            By continuing, you agree to our Terms of Service and Privacy Policy.
           </p>
         </div>
-      </motion.div>
+      </div>
+
+      {/* ---------------- Right: showcase ---------------- */}
+      <ShowcasePanel />
     </div>
   );
 }
 
+/* Faint mathematical-glyph background, echoing emergent.sh's left panel. */
+function GlyphField() {
+  const glyphs = "ΣΦΘΩλμσπβΨΔ∑∫∞×÷±√≈∂∇⊕⊗→".split("");
+  return (
+    <div className="pointer-events-none absolute inset-0 select-none opacity-[0.05]">
+      <div className="grid h-full w-full grid-cols-8 place-items-center text-3xl font-light">
+        {Array.from({ length: 64 }).map((_, i) => (
+          <span key={i}>{glyphs[(i * 7) % glyphs.length]}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* Dark showcase panel with a stats badge + auto-rotating preview carousel. */
+function ShowcasePanel() {
+  const showcaseQ = useQuery({ queryKey: ["showcase"], queryFn: () => getShowcase() });
+
+  const FALLBACK = [
+    { id: "f1", name: "Nova Brew Coffee", author: "Cosmic Builder", prompt: "A minimal coffee shop landing page" },
+    { id: "f2", name: "Lumen Analytics", author: "Cosmic Builder", prompt: "A SaaS dashboard for product metrics" },
+    { id: "f3", name: "Atlas Portfolio", author: "Cosmic Builder", prompt: "A sleek personal portfolio" },
+    { id: "f4", name: "Pulse Fitness", author: "Cosmic Builder", prompt: "A bold gym membership site" },
+  ];
+  const items = showcaseQ.data && showcaseQ.data.length ? showcaseQ.data.slice(0, 8) : FALLBACK;
+
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setIndex((i) => (i + 1) % items.length), 3200);
+    return () => clearInterval(t);
+  }, [items.length]);
+
+  const current = items[index];
+
+  return (
+    <div className="relative m-3 hidden overflow-hidden rounded-3xl border border-border/60 bg-[oklch(0.12_0.012_286)] lg:flex lg:flex-col">
+      {/* glow */}
+      <div
+        className="pointer-events-none absolute -top-1/4 left-1/2 h-[60%] w-[80%] -translate-x-1/2 rounded-full opacity-40 blur-[120px]"
+        style={{ background: "radial-gradient(circle, oklch(0.65 0.2 295 / 0.7), transparent 70%)" }}
+      />
+
+      {/* stats badge */}
+      <div className="relative z-10 flex flex-col items-center pt-12 text-center">
+        <div className="flex items-center gap-2 text-2xl">
+          <Star className="h-5 w-5 text-accent" fill="currentColor" />
+          <span className="font-display text-3xl font-semibold tracking-tight">Cosmic AI</span>
+          <Star className="h-5 w-5 text-accent" fill="currentColor" />
+        </div>
+        <p className="mt-2 max-w-xs text-sm text-muted-foreground">
+          Real websites, planned & built live, then published in minutes.
+        </p>
+      </div>
+
+      {/* carousel */}
+      <div className="relative z-10 flex flex-1 items-center justify-center px-10 pb-6">
+        <div className="relative h-[420px] w-full max-w-md">
+          <AnimatePresence mode="popLayout">
+            <motion.div
+              key={current.id}
+              initial={{ opacity: 0, scale: 0.94, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: -24 }}
+              transition={{ duration: 0.5, ease: "easeOut" }}
+              className="absolute inset-0"
+            >
+              <PreviewCard name={current.name} author={current.author} prompt={current.prompt ?? ""} seed={index} />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* dots */}
+      <div className="relative z-10 flex justify-center gap-1.5 pb-8">
+        {items.map((it, i) => (
+          <button
+            key={it.id}
+            onClick={() => setIndex(i)}
+            className={`h-1.5 rounded-full transition-all ${
+              i === index ? "w-6 bg-primary" : "w-1.5 bg-border"
+            }`}
+            aria-label={`Show ${it.name}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* A faux browser window framing a generated project. */
+function PreviewCard({
+  name,
+  author,
+  prompt,
+  seed,
+}: {
+  name: string;
+  author: string;
+  prompt: string;
+  seed: number;
+}) {
+  const gradients = [
+    "linear-gradient(135deg, oklch(0.6 0.2 295), oklch(0.7 0.16 200))",
+    "linear-gradient(135deg, oklch(0.7 0.18 30), oklch(0.65 0.2 350))",
+    "linear-gradient(135deg, oklch(0.7 0.17 150), oklch(0.7 0.15 220))",
+    "linear-gradient(135deg, oklch(0.68 0.19 60), oklch(0.62 0.21 320))",
+  ];
+  const g = gradients[seed % gradients.length];
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-elevated">
+      {/* chrome */}
+      <div className="flex items-center gap-1.5 border-b border-border/60 bg-card/80 px-3 py-2.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-destructive/70" />
+        <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.8_0.16_85)]" />
+        <span className="h-2.5 w-2.5 rounded-full bg-[oklch(0.7_0.17_150)]" />
+        <div className="ml-2 flex items-center gap-1 truncate rounded-md bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
+          <Globe className="h-2.5 w-2.5" /> {slugify(name)}.cosmic.host
+        </div>
+      </div>
+      {/* faux page */}
+      <div className="relative flex-1" style={{ background: g }}>
+        <div className="absolute inset-0 bg-[oklch(0.1_0.006_286_/_0.35)]" />
+        <div className="relative flex h-full flex-col justify-end gap-2 p-5 text-white">
+          <div className="h-2 w-10 rounded-full bg-white/40" />
+          <div className="font-display text-2xl font-semibold drop-shadow">{name}</div>
+          <p className="line-clamp-2 max-w-[85%] text-sm text-white/80">{prompt}</p>
+          <div className="mt-1 flex items-center gap-2">
+            <span className="rounded-full bg-white/20 px-3 py-1 text-xs backdrop-blur">Get started</span>
+            <span className="text-xs text-white/70">by {author}</span>
+          </div>
+        </div>
+      </div>
+      {/* badge row */}
+      <div className="flex items-center justify-between border-t border-border/60 px-3 py-2 text-[10px] text-muted-foreground">
+        <span className="flex items-center gap-1">
+          <CosmicLogo size={12} animated={false} /> Made with Cosmic
+        </span>
+        <span>Published</span>
+      </div>
+    </div>
+  );
+}
+
+function slugify(s: string) {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 18) || "site";
+}
+
 function GoogleIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24">
+    <svg className="h-4 w-4" viewBox="0 0 24 24">
       <path
         fill="#4285F4"
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -208,7 +360,7 @@ function GoogleIcon() {
       />
       <path
         fill="#FBBC05"
-        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
       />
       <path
         fill="#EA4335"
