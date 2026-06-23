@@ -5,6 +5,76 @@ import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 
 const MODEL = "google/gemini-3-flash-preview";
 
+export type CloneReference = {
+  url: string;
+  title: string;
+  description: string;
+  text: string;
+};
+
+// Detects a "clone this URL" intent in the prompt and returns the URL to clone.
+export function extractCloneUrl(prompt: string): string | null {
+  const m = prompt.match(/https?:\/\/[^\s"'<>)]+/i);
+  if (!m) return null;
+  const wantsClone =
+    /clone|copy|recreate|replicate|rebuild|like this|same as|inspired by|based on/i.test(prompt);
+  return wantsClone ? m[0].replace(/[.,)]+$/, "") : null;
+}
+
+// Fetches a page server-side and extracts a compact reference (title, meta,
+// visible text) the model can use to faithfully recreate the design.
+export async function fetchCloneReference(url: string): Promise<CloneReference | null> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; CosmicAI/1.0; +https://cosmic.host)",
+        Accept: "text/html,application/xhtml+xml",
+      },
+      redirect: "follow",
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return null;
+    let html = await res.text();
+
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim() : "";
+    const descMatch = html.match(
+      /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i,
+    );
+    const description = descMatch ? descMatch[1].trim() : "";
+
+    html = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+      .replace(/<svg[\s\S]*?<\/svg>/gi, " ");
+
+    const text = html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&[a-z]+;/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 7000);
+
+    return { url, title, description, text };
+  } catch {
+    return null;
+  }
+}
+
+function cloneBlock(ref: CloneReference | null | undefined): string {
+  if (!ref) return "";
+  return `\n\nCLONE TARGET — recreate the look, structure, sections, tone and content of this real website as closely as you can (improve quality where helpful):
+URL: ${ref.url}
+Title: ${ref.title || "(none)"}
+Description: ${ref.description || "(none)"}
+Extracted page content:
+"""${ref.text}"""`;
+}
+
 function getProvider() {
   const key = process.env.LOVABLE_API_KEY;
   if (!key) throw new Error("Missing LOVABLE_API_KEY");
