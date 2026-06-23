@@ -1,29 +1,217 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles } from "lucide-react";
+import { CosmicBackground } from "@/components/cosmic/cosmic-background";
+import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
+import { UserMenu } from "@/components/cosmic/user-menu";
+import { useEnsureSetup } from "@/hooks/use-me";
+import { useAuth } from "@/hooks/use-auth";
+import { createProject } from "@/lib/projects.functions";
 
 export const Route = createFileRoute("/")({
+  ssr: false,
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "Cosmic AI — Build websites with AI" },
+      { name: "description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
+      { property: "og:title", content: "Cosmic AI — Build websites with AI" },
+      { property: "og:description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
     ],
   }),
-  component: Index,
+  component: HomePage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const SUGGESTIONS = [
+  "Build a SaaS dashboard landing page",
+  "Create a sleek personal portfolio",
+  "Design a coffee shop website",
+  "Make a startup pricing page",
+];
+
+function HomePage() {
+  const navigate = useNavigate();
+  const { user, loading } = useAuth();
+  const ensure = useEnsureSetup();
+  const create = useServerFn(createProject);
+  const [prompt, setPrompt] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!loading && !user) navigate({ to: "/auth" });
+  }, [loading, user, navigate]);
+
+  useEffect(() => {
+    if (user) ensure().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  useEffect(() => {
+    const ta = taRef.current;
+    if (ta) {
+      ta.style.height = "auto";
+      ta.style.height = Math.min(ta.scrollHeight, 220) + "px";
+    }
+  }, [prompt]);
+
+  async function submit(text?: string) {
+    const value = (text ?? prompt).trim();
+    if (!value || submitting) return;
+    setSubmitting(true);
+    const fullPrompt = attachments.length
+      ? `${value}\n\n[Attachments provided by user: ${attachments.join(", ")}]`
+      : value;
+    try {
+      const project = await create({ data: { prompt: fullPrompt } });
+      navigate({
+        to: "/workspace/$projectId",
+        params: { projectId: project.id },
+        search: { fresh: true },
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not start project");
+      setSubmitting(false);
+    }
+  }
+
+  function onFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length) {
+      setAttachments((prev) => [...prev, ...files.map((f) => f.name)].slice(0, 5));
+      toast.success(`${files.length} file(s) attached`);
+    }
+    e.target.value = "";
+  }
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <CosmicBackground />
+        <CosmicLogo size={56} />
+      </div>
+    );
+  }
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="relative min-h-screen">
+      <CosmicBackground />
+
+      <header className="flex items-center justify-between px-6 py-5">
+        <Link to="/">
+          <CosmicWordmark />
+        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/showcase"
+            className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:flex"
+          >
+            <LayoutGrid className="h-4 w-4" /> Showcase
+          </Link>
+          <UserMenu />
+        </div>
+      </header>
+
+      <main className="mx-auto flex min-h-[calc(100vh-88px)] max-w-3xl flex-col items-center justify-center px-4 pb-24">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="w-full text-center"
+        >
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
+            <Sparkles className="h-3 w-3 text-accent" /> Powered by Cosmic AI
+          </div>
+          <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
+            What should we <span className="text-gradient-cosmic">build</span> today?
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-balance text-muted-foreground">
+            Describe your idea and Cosmic AI will plan it, build it live, and publish it for you.
+          </p>
+
+          <motion.div
+            animate={{
+              boxShadow: focused
+                ? "0 0 0 1px oklch(0.65 0.205 295 / 0.5), 0 0 40px -6px oklch(0.65 0.205 295 / 0.55)"
+                : "0 0 0 1px oklch(1 0 0 / 0.08)",
+            }}
+            transition={{ duration: 0.25 }}
+            className="mt-8 rounded-2xl bg-card/70 p-2 text-left backdrop-blur-xl"
+          >
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap gap-2 px-2 pb-1 pt-1">
+                {attachments.map((a, i) => (
+                  <span key={i} className="flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs">
+                    {a}
+                    <button onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}>
+                      <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <button
+                onClick={() => fileRef.current?.click()}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                aria-label="Attach image or file"
+                title="Attach image or file"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
+              <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" className="hidden" onChange={onFiles} />
+              <textarea
+                ref={taRef}
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+                rows={1}
+                placeholder="Build a modern landing page for my AI startup…"
+                className="max-h-[220px] flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] outline-none placeholder:text-muted-foreground"
+              />
+              <button
+                onClick={() => submit()}
+                disabled={!prompt.trim() || submitting}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-cosmic text-white transition-all hover:scale-105 disabled:scale-100 disabled:opacity-40"
+                aria-label="Send prompt"
+              >
+                {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
+              </button>
+            </div>
+          </motion.div>
+
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {SUGGESTIONS.map((s, i) => (
+              <motion.button
+                key={s}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 + i * 0.06 }}
+                onClick={() => {
+                  setPrompt(s);
+                  submit(s);
+                }}
+                disabled={submitting}
+                className="rounded-full border border-border/60 bg-card/40 px-3.5 py-1.5 text-sm text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+              >
+                {s}
+              </motion.button>
+            ))}
+          </div>
+        </motion.div>
+      </main>
     </div>
   );
 }
