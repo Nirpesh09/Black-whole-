@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { getProject, getMessages, listProjects } from "@/lib/projects.functions";
-import { analyzePrompt, generateSite } from "@/lib/agent.functions";
+import { analyzePrompt, planBuild, generateSite } from "@/lib/agent.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { setPlan } from "@/lib/user.functions";
 import { useMe } from "@/hooks/use-me";
@@ -60,6 +60,7 @@ function Workspace() {
   const { data: me } = useMe();
 
   const analyze = useServerFn(analyzePrompt);
+  const planBuildFn = useServerFn(planBuild);
   const generate = useServerFn(generateSite);
   const publishFn = useServerFn(publishProject);
   const setPlanFn = useServerFn(setPlan);
