@@ -120,6 +120,46 @@ function HomePage() {
     <div className="relative min-h-screen">
       <CosmicBackground />
 
+      {/* Referral bonus celebration */}
+      <AnimatePresence>
+        {bonus !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] grid place-items-center bg-background/70 p-4 backdrop-blur-sm"
+            onClick={() => setBonus(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.85, y: 16, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.85, y: 16, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 280, damping: 22 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-3xl border border-accent/40 bg-card/90 p-8 text-center shadow-elevated"
+            >
+              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-cosmic text-white">
+                <Gift className="h-8 w-8" />
+              </div>
+              <h2 className="mt-5 font-display text-2xl font-semibold">
+                You got <span className="text-gradient-cosmic">+{bonus} credits!</span>
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Thanks for joining via an invite. Your friend earned {bonus} credits too. 🎉
+              </p>
+              <button
+                onClick={() => setBonus(null)}
+                className="mt-6 w-full rounded-xl bg-gradient-cosmic py-3 font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                Start building
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+
+
       <header className="flex items-center justify-between px-6 py-5">
         <Link to="/">
           <CosmicWordmark />
