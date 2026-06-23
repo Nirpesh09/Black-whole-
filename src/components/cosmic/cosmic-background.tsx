@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 
 /**
  * Premium animated cosmic background: drifting gradient mesh + faint star dust.
@@ -55,14 +56,23 @@ export function CosmicBackground({ intense = false }: { intense?: boolean }) {
 
 function StarField({ intense }: { intense: boolean }) {
   const count = intense ? 60 : 36;
-  const stars = Array.from({ length: count }).map((_, i) => ({
-    id: i,
-    top: Math.random() * 100,
-    left: Math.random() * 100,
-    size: Math.random() * 2 + 0.5,
-    delay: Math.random() * 4,
-    duration: Math.random() * 3 + 2,
-  }));
+  // Generate randomized star positions only on the client to avoid SSR/client
+  // hydration mismatches (Math.random differs between server and client).
+  const [stars, setStars] = useState<
+    { id: number; top: number; left: number; size: number; delay: number; duration: number }[]
+  >([]);
+  useEffect(() => {
+    setStars(
+      Array.from({ length: count }).map((_, i) => ({
+        id: i,
+        top: Math.random() * 100,
+        left: Math.random() * 100,
+        size: Math.random() * 2 + 0.5,
+        delay: Math.random() * 4,
+        duration: Math.random() * 3 + 2,
+      })),
+    );
+  }, [count]);
   return (
     <div className="absolute inset-0">
       {stars.map((s) => (
