@@ -41,17 +41,34 @@ function HomePage() {
   const [focused, setFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
+  const [bonus, setBonus] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const redeemReferral = useRedeemReferral();
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/auth" });
   }, [loading, user, navigate]);
 
   useEffect(() => {
-    if (user) ensure().catch(() => {});
+    if (!user) return;
+    (async () => {
+      await ensure().catch(() => {});
+      // Redeem a pending referral code (set on the auth page) — both users get credits.
+      try {
+        const code = localStorage.getItem("cosmic_ref_code");
+        if (code) {
+          const res = await redeemReferral(code);
+          localStorage.removeItem("cosmic_ref_code");
+          if (res.ok) setBonus(res.bonus);
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
 
   useEffect(() => {
     const ta = taRef.current;
