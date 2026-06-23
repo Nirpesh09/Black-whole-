@@ -18,12 +18,15 @@ import {
   Coins,
   ArrowDownRight,
   ArrowUpRight,
+  Users,
+  Copy,
+  Share2,
 } from "lucide-react";
 import { CosmicBackground } from "@/components/cosmic/cosmic-background";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
-import { updateProfile, setPlan, getLedger } from "@/lib/user.functions";
+import { updateProfile, setPlan, getLedger, getReferralInfo } from "@/lib/user.functions";
 import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -34,11 +37,13 @@ export const Route = createFileRoute("/_authenticated/settings")({
 const TABS = [
   { id: "account", label: "Account", icon: User },
   { id: "billing", label: "Billing", icon: CreditCard },
+  { id: "invite", label: "Invite & Earn", icon: Gift },
   { id: "keys", label: "API Keys", icon: KeyRound },
   { id: "appearance", label: "Appearance", icon: Palette },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
+
 
 function SettingsPage() {
   const [tab, setTab] = useState<TabId>("account");
