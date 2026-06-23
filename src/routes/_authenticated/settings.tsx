@@ -4,7 +4,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { User, CreditCard, KeyRound, Palette, ArrowLeft, Sparkles, Check } from "lucide-react";
+import {
+  User,
+  CreditCard,
+  KeyRound,
+  Palette,
+  ArrowLeft,
+  Sparkles,
+  Check,
+  Gift,
+  CalendarDays,
+  Hammer,
+  Coins,
+  ArrowDownRight,
+  ArrowUpRight,
+} from "lucide-react";
 import { CosmicBackground } from "@/components/cosmic/cosmic-background";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { Input } from "@/components/ui/input";
