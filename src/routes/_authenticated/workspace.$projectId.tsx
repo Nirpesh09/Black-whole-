@@ -109,7 +109,11 @@ function Workspace() {
   // thinking -> plan (real) -> file tree animating while HTML generates -> done
   const runGeneration = useCallback(
     async (prompt: string, answers: { question: string; answer: string }[], isIteration: boolean) => {
+      lastRunRef.current = { prompt, answers, isIteration };
+      // Clear any prior error cards before retrying.
+      setChat((c) => c.filter((item) => item.type !== "error"));
       setPhase("thinking");
+      let assistantId: string | null = null;
       try {
         // Phase 1: get the real plan + file list (fast). Show it immediately.
         setPhase("planning");
@@ -117,10 +121,11 @@ function Workspace() {
           data: { projectId, prompt, answers, isIteration },
         });
 
-        const assistantId = crypto.randomUUID();
+        assistantId = crypto.randomUUID();
+        const aid = assistantId;
         setChat((c) => [
           ...c,
-          { id: assistantId, type: "assistant", content: "", plan: plan.plan, files: plan.files },
+          { id: aid, type: "assistant", content: "", plan: plan.plan, files: plan.files },
         ]);
         setFiles(plan.files);
         setActiveFile(0);
@@ -162,7 +167,7 @@ function Workspace() {
         // Fill in the assistant summary now that the build is complete.
         setChat((c) =>
           c.map((item) =>
-            item.id === assistantId && item.type === "assistant"
+            item.id === aid && item.type === "assistant"
               ? { ...item, content: result.summary }
               : item,
           ),
@@ -179,17 +184,32 @@ function Workspace() {
         qc.invalidateQueries({ queryKey: ["ledger"] });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Generation failed";
+        let friendly = msg;
         if (msg.startsWith("INSUFFICIENT_CREDITS")) {
           const [, cost, balance] = msg.split(":");
-          toast.error(`Not enough credits — need ${cost}, you have ${balance}. Upgrade to Pro for more.`);
+          friendly = `Not enough credits — need ${cost}, you have ${balance}. Upgrade to Pro for more.`;
+          toast.error(friendly);
         } else {
           toast.error(msg);
         }
+        // Graceful recovery: keep any partial plan/file-tree already shown and
+        // append a recoverable error card with a retry action.
+        setChat((c) => [
+          ...c,
+          { id: crypto.randomUUID(), type: "error", message: friendly },
+        ]);
         setPhase("done");
       }
     },
     [planBuildFn, generate, projectId, qc, me],
   );
+
+  const retryLast = useCallback(() => {
+    const args = lastRunRef.current;
+    if (!args) return;
+    runGeneration(args.prompt, args.answers, args.isIteration);
+  }, [runGeneration]);
+
 
 
   const beginPrompt = useCallback(
