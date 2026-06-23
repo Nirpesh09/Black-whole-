@@ -17,6 +17,8 @@ import {
   ExternalLink,
   Copy,
   Check,
+  AlertTriangle,
+  RotateCcw,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
