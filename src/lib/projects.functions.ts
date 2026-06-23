@@ -115,7 +115,19 @@ export const publishProject = createServerFn({ method: "POST" })
     if (!project) throw new Error("Project not found");
     if (!project.preview_html) throw new Error("Nothing to publish yet — build something first.");
 
-    const base = slugify(data.siteName);
+    // Build the URL from the owner's chosen name + the project slug:
+    // {owner-name}-{project-name}.cosmic.host
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", userId)
+      .maybeSingle();
+    const ownerSlug = slugify(profile?.display_name ?? "cosmic");
+    const projectSlug = slugify(data.siteName);
+    const base = projectSlug.startsWith(ownerSlug)
+      ? projectSlug
+      : `${ownerSlug}-${projectSlug}`.slice(0, 50);
+
     let slug = base;
     let attempt = 0;
     // Ensure unique slug

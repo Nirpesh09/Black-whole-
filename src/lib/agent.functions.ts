@@ -62,14 +62,19 @@ export const planBuild = createServerFn({ method: "POST" })
     const balance = credits?.balance ?? 0;
     if (balance < cost) throw new Error(`INSUFFICIENT_CREDITS:${cost}:${balance}`);
 
-    const { planBuildAI } = await import("./cosmic-agent.server");
+    const { planBuildAI, extractCloneUrl, fetchCloneReference } = await import(
+      "./cosmic-agent.server"
+    );
+    const cloneUrl = extractCloneUrl(data.prompt);
+    const cloneReference = cloneUrl ? await fetchCloneReference(cloneUrl) : null;
     const plan = await planBuildAI({
       prompt: data.prompt,
       answers: data.answers,
       previousHtml: data.isIteration ? project.preview_html : null,
+      cloneReference,
     });
 
-    return { ...plan, cost };
+    return { ...plan, cost, cloned: !!cloneReference };
   });
 
 // Phase 2: generate the full HTML for the approved plan, debit credits, persist.
@@ -126,14 +131,19 @@ export const generateSite = createServerFn({ method: "POST" })
       throw new Error(`INSUFFICIENT_CREDITS:${cost}:${balance}`);
     }
 
-    // Generate the HTML for the approved plan
-    const { generateHtmlAI } = await import("./cosmic-agent.server");
+    // Generate the HTML for the approved plan (with optional clone reference)
+    const { generateHtmlAI, extractCloneUrl, fetchCloneReference } = await import(
+      "./cosmic-agent.server"
+    );
+    const cloneUrl = extractCloneUrl(data.prompt);
+    const cloneReference = cloneUrl ? await fetchCloneReference(cloneUrl) : null;
     const { html } = await generateHtmlAI({
       prompt: data.prompt,
       answers: data.answers,
       previousHtml: data.isIteration ? project.preview_html : null,
       plan: data.plan,
       name: data.name,
+      cloneReference,
     });
 
     // Debit credits

@@ -17,6 +17,8 @@ import {
   ExternalLink,
   Copy,
   Check,
+  AlertTriangle,
+  RotateCcw,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
@@ -48,7 +50,10 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
 type ChatItem =
   | { id: string; type: "user"; content: string }
   | { id: string; type: "assistant"; content: string; plan?: string[]; files?: string[] }
-  | { id: string; type: "questions"; questions: ClarifyQuestion[] };
+  | { id: string; type: "questions"; questions: ClarifyQuestion[] }
+  | { id: string; type: "error"; message: string };
+
+type GenArgs = { prompt: string; answers: { question: string; answer: string }[]; isIteration: boolean };
 
 type Phase = "idle" | "thinking" | "planning" | "working" | "asking" | "done";
 
@@ -76,6 +81,7 @@ function Workspace() {
   const [publishOpen, setPublishOpen] = useState(false);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastRunRef = useRef<GenArgs | null>(null);
 
   const projectQ = useQuery({
     queryKey: ["project", projectId],
@@ -103,7 +109,11 @@ function Workspace() {
   // thinking -> plan (real) -> file tree animating while HTML generates -> done
   const runGeneration = useCallback(
     async (prompt: string, answers: { question: string; answer: string }[], isIteration: boolean) => {
+      lastRunRef.current = { prompt, answers, isIteration };
+      // Clear any prior error cards before retrying.
+      setChat((c) => c.filter((item) => item.type !== "error"));
       setPhase("thinking");
+      let assistantId: string | null = null;
       try {
         // Phase 1: get the real plan + file list (fast). Show it immediately.
         setPhase("planning");
@@ -111,10 +121,11 @@ function Workspace() {
           data: { projectId, prompt, answers, isIteration },
         });
 
-        const assistantId = crypto.randomUUID();
+        assistantId = crypto.randomUUID();
+        const aid = assistantId;
         setChat((c) => [
           ...c,
-          { id: assistantId, type: "assistant", content: "", plan: plan.plan, files: plan.files },
+          { id: aid, type: "assistant", content: "", plan: plan.plan, files: plan.files },
         ]);
         setFiles(plan.files);
         setActiveFile(0);
@@ -156,7 +167,7 @@ function Workspace() {
         // Fill in the assistant summary now that the build is complete.
         setChat((c) =>
           c.map((item) =>
-            item.id === assistantId && item.type === "assistant"
+            item.id === aid && item.type === "assistant"
               ? { ...item, content: result.summary }
               : item,
           ),
@@ -173,17 +184,32 @@ function Workspace() {
         qc.invalidateQueries({ queryKey: ["ledger"] });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Generation failed";
+        let friendly = msg;
         if (msg.startsWith("INSUFFICIENT_CREDITS")) {
           const [, cost, balance] = msg.split(":");
-          toast.error(`Not enough credits — need ${cost}, you have ${balance}. Upgrade to Pro for more.`);
+          friendly = `Not enough credits — need ${cost}, you have ${balance}. Upgrade to Pro for more.`;
+          toast.error(friendly);
         } else {
           toast.error(msg);
         }
+        // Graceful recovery: keep any partial plan/file-tree already shown and
+        // append a recoverable error card with a retry action.
+        setChat((c) => [
+          ...c,
+          { id: crypto.randomUUID(), type: "error", message: friendly },
+        ]);
         setPhase("done");
       }
     },
     [planBuildFn, generate, projectId, qc, me],
   );
+
+  const retryLast = useCallback(() => {
+    const args = lastRunRef.current;
+    if (!args) return;
+    runGeneration(args.prompt, args.answers, args.isIteration);
+  }, [runGeneration]);
+
 
 
   const beginPrompt = useCallback(
@@ -364,6 +390,31 @@ function Workspace() {
                   />
                 );
               }
+              if (item.type === "error") {
+                return (
+                  <div key={item.id} className="flex gap-3">
+                    <div className="mt-0.5 shrink-0">
+                      <CosmicLogo size={26} animated={false} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3">
+                        <div className="flex items-center gap-2 text-sm font-medium text-destructive">
+                          <AlertTriangle className="h-4 w-4" /> Build failed
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">{item.message}</p>
+                        <button
+                          onClick={retryLast}
+                          disabled={busy}
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-gradient-cosmic px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Retry build
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div key={item.id} className="flex gap-3">
                   <div className="mt-0.5 shrink-0">

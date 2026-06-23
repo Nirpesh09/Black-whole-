@@ -8,7 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Settings, LogOut, Sparkles, LayoutGrid, Zap } from "lucide-react";
+import { Settings, LogOut, Sparkles, LayoutGrid, Zap, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 
@@ -83,6 +83,14 @@ export function UserMenu() {
               <Settings className="mr-2 h-4 w-4" /> Settings
             </Link>
           </DropdownMenuItem>
+          {me?.isOwner && (
+            <DropdownMenuItem asChild>
+              <Link to="/owner" className="cursor-pointer">
+                <ShieldCheck className="mr-2 h-4 w-4 text-accent" /> Owner Panel
+              </Link>
+            </DropdownMenuItem>
+          )}
+
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={signOut} className="cursor-pointer text-destructive focus:text-destructive">
             <LogOut className="mr-2 h-4 w-4" /> Sign out
