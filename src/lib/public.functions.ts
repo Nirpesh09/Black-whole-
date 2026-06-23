@@ -1,0 +1,60 @@
+import { createServerFn } from "@tanstack/react-start";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { z } from "zod";
+
+function publicClient() {
+  return createClient<Database>(
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
+  );
+}
+
+export const getShowcase = createServerFn({ method: "GET" }).handler(async () => {
+  const supabase = publicClient();
+  const { data: projects } = await supabase
+    .from("projects")
+    .select("id, name, slug, prompt, updated_at, user_id")
+    .eq("published", true)
+    .order("updated_at", { ascending: false })
+    .limit(48);
+
+  if (!projects || projects.length === 0) return [];
+
+  const userIds = [...new Set(projects.map((p) => p.user_id))];
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, display_name, avatar_url")
+    .in("id", userIds);
+
+  const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+
+  return projects.map((p) => ({
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    prompt: p.prompt,
+    updated_at: p.updated_at,
+    author: profileMap.get(p.user_id)?.display_name ?? "Cosmic Builder",
+  }));
+});
+
+export const getPublishedSite = createServerFn({ method: "GET" })
+  .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(60) }).parse(d))
+  .handler(async ({ data }) => {
+    const supabase = publicClient();
+    const { data: project } = await supabase
+      .from("projects")
+      .select("name, slug, published_html, user_id, published")
+      .eq("slug", data.slug)
+      .eq("published", true)
+      .maybeSingle();
+    if (!project) return null;
+    return {
+      name: project.name,
+      slug: project.slug,
+      html: project.published_html,
+      owner_id: project.user_id,
+    };
+  });
