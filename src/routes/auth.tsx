@@ -39,10 +39,19 @@ function AuthPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
 
   useEffect(() => {
+    // Capture an incoming referral code so we can reward both users post-signup.
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ref = params.get("ref");
+      if (ref) localStorage.setItem("cosmic_ref_code", ref.trim().toUpperCase());
+    } catch {
+      /* ignore */
+    }
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) navigate({ to: "/" });
     });
   }, [navigate]);
+
 
   async function handleEmailAuth(e: React.FormEvent) {
     e.preventDefault();
