@@ -48,7 +48,10 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
 type ChatItem =
   | { id: string; type: "user"; content: string }
   | { id: string; type: "assistant"; content: string; plan?: string[]; files?: string[] }
-  | { id: string; type: "questions"; questions: ClarifyQuestion[] };
+  | { id: string; type: "questions"; questions: ClarifyQuestion[] }
+  | { id: string; type: "error"; message: string };
+
+type GenArgs = { prompt: string; answers: { question: string; answer: string }[]; isIteration: boolean };
 
 type Phase = "idle" | "thinking" | "planning" | "working" | "asking" | "done";
 
