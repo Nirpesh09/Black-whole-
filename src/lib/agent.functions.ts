@@ -18,7 +18,9 @@ export const analyzePrompt = createServerFn({ method: "POST" })
     return { ...result, estimatedCredits: estimateCredits(data.prompt) };
   });
 
-export const generateSite = createServerFn({ method: "POST" })
+// Phase 1: produce the plan/file-tree (no credit debit yet) so the UI can
+// stream progress live before the slower HTML generation runs.
+export const planBuild = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
     (d: {
@@ -36,6 +38,67 @@ export const generateSite = createServerFn({ method: "POST" })
             .max(8)
             .default([]),
           isIteration: z.boolean().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const cost = estimateCredits(data.prompt);
+
+    const { data: project } = await supabase
+      .from("projects")
+      .select("id, user_id, preview_html")
+      .eq("id", data.projectId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!project) throw new Error("Project not found");
+
+    // Fail early if the user can't afford the build.
+    const { data: credits } = await supabase
+      .from("credits")
+      .select("balance")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const balance = credits?.balance ?? 0;
+    if (balance < cost) throw new Error(`INSUFFICIENT_CREDITS:${cost}:${balance}`);
+
+    const { planBuildAI } = await import("./cosmic-agent.server");
+    const plan = await planBuildAI({
+      prompt: data.prompt,
+      answers: data.answers,
+      previousHtml: data.isIteration ? project.preview_html : null,
+    });
+
+    return { ...plan, cost };
+  });
+
+// Phase 2: generate the full HTML for the approved plan, debit credits, persist.
+export const generateSite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      projectId: string;
+      prompt: string;
+      answers: { question: string; answer: string }[];
+      isIteration?: boolean;
+      name: string;
+      summary: string;
+      plan: string[];
+      files: string[];
+    }) =>
+      z
+        .object({
+          projectId: z.string().uuid(),
+          prompt: z.string().min(1).max(4000),
+          answers: z
+            .array(z.object({ question: z.string(), answer: z.string() }))
+            .max(8)
+            .default([]),
+          isIteration: z.boolean().optional(),
+          name: z.string().min(1).max(120),
+          summary: z.string().min(1).max(600),
+          plan: z.array(z.string()).min(1).max(12),
+          files: z.array(z.string()).min(1).max(12),
         })
         .parse(d),
   )
@@ -63,12 +126,14 @@ export const generateSite = createServerFn({ method: "POST" })
       throw new Error(`INSUFFICIENT_CREDITS:${cost}:${balance}`);
     }
 
-    // Generate
-    const { generateSiteAI } = await import("./cosmic-agent.server");
-    const result = await generateSiteAI({
+    // Generate the HTML for the approved plan
+    const { generateHtmlAI } = await import("./cosmic-agent.server");
+    const { html } = await generateHtmlAI({
       prompt: data.prompt,
       answers: data.answers,
       previousHtml: data.isIteration ? project.preview_html : null,
+      plan: data.plan,
+      name: data.name,
     });
 
     // Debit credits
@@ -77,15 +142,15 @@ export const generateSite = createServerFn({ method: "POST" })
     await supabase.from("credit_ledger").insert({
       user_id: userId,
       delta: -cost,
-      reason: `Generation: ${result.name}`,
+      reason: `Build: ${data.name}`,
     });
 
     // Persist project
     await supabase
       .from("projects")
       .update({
-        name: project.name === "New Project" ? result.name : project.name,
-        preview_html: result.html,
+        name: project.name === "New Project" ? data.name : project.name,
+        preview_html: html,
         status: "built",
       })
       .eq("id", data.projectId);
@@ -95,24 +160,25 @@ export const generateSite = createServerFn({ method: "POST" })
       project_id: data.projectId,
       user_id: userId,
       role: "assistant",
-      content: result.summary,
+      content: data.summary,
       parts: {
-        plan: result.plan,
-        files: result.files,
-        name: result.name,
+        plan: data.plan,
+        files: data.files,
+        name: data.name,
       },
     });
 
     return {
-      name: result.name,
-      summary: result.summary,
-      plan: result.plan,
-      files: result.files,
-      html: result.html,
+      name: data.name,
+      summary: data.summary,
+      plan: data.plan,
+      files: data.files,
+      html,
       cost,
       newBalance,
     };
   });
+
 
 // Generates suggested answers for clarifying questions (Auto-answer button).
 export const autoAnswer = createServerFn({ method: "POST" })

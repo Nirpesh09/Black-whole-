@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { getProject, getMessages, listProjects } from "@/lib/projects.functions";
-import { analyzePrompt, generateSite } from "@/lib/agent.functions";
+import { analyzePrompt, planBuild, generateSite } from "@/lib/agent.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { setPlan } from "@/lib/user.functions";
 import { useMe } from "@/hooks/use-me";
@@ -60,6 +60,7 @@ function Workspace() {
   const { data: me } = useMe();
 
   const analyze = useServerFn(analyzePrompt);
+  const planBuildFn = useServerFn(planBuild);
   const generate = useServerFn(generateSite);
   const publishFn = useServerFn(publishProject);
   const setPlanFn = useServerFn(setPlan);
@@ -98,32 +99,68 @@ function Workspace() {
     scrollToBottom();
   }, [chat, phase, activeFile, scrollToBottom]);
 
-  // Core generation runner
+  // Core generation runner — streams progress live:
+  // thinking -> plan (real) -> file tree animating while HTML generates -> done
   const runGeneration = useCallback(
     async (prompt: string, answers: { question: string; answer: string }[], isIteration: boolean) => {
       setPhase("thinking");
-      await new Promise((r) => setTimeout(r, 700));
-      setPhase("planning");
       try {
-        const result = await generate({
+        // Phase 1: get the real plan + file list (fast). Show it immediately.
+        setPhase("planning");
+        const plan = await planBuildFn({
           data: { projectId, prompt, answers, isIteration },
         });
 
-        // Show plan + animate files
         const assistantId = crypto.randomUUID();
         setChat((c) => [
           ...c,
-          { id: assistantId, type: "assistant", content: result.summary, plan: result.plan, files: result.files },
+          { id: assistantId, type: "assistant", content: "", plan: plan.plan, files: plan.files },
         ]);
-        setFiles(result.files);
+        setFiles(plan.files);
         setActiveFile(0);
         setPhase("working");
 
-        for (let i = 0; i < result.files.length; i++) {
-          setActiveFile(i);
-          await new Promise((r) => setTimeout(r, 420));
+        // Phase 2: kick off the HTML build, and animate the file tree live
+        // while it runs so the user watches files "being created" in real time.
+        let buildDone = false;
+        const buildPromise = generate({
+          data: {
+            projectId,
+            prompt,
+            answers,
+            isIteration,
+            name: plan.name,
+            summary: plan.summary,
+            plan: plan.plan,
+            files: plan.files,
+          },
+        }).finally(() => {
+          buildDone = true;
+        });
+
+        // Reveal files one-by-one; loop until the build resolves.
+        let i = 0;
+        while (!buildDone) {
+          setActiveFile(Math.min(i, plan.files.length - 1));
+          i++;
+          await new Promise((r) => setTimeout(r, 450));
+          if (i >= plan.files.length && !buildDone) {
+            // hold on the last file until the build finishes
+            await new Promise((r) => setTimeout(r, 300));
+          }
         }
-        setActiveFile(result.files.length);
+
+        const result = await buildPromise;
+        setActiveFile(plan.files.length);
+
+        // Fill in the assistant summary now that the build is complete.
+        setChat((c) =>
+          c.map((item) =>
+            item.id === assistantId && item.type === "assistant"
+              ? { ...item, content: result.summary }
+              : item,
+          ),
+        );
 
         setHtml(result.html);
         setView("preview");
@@ -133,6 +170,7 @@ function Workspace() {
         );
         qc.invalidateQueries({ queryKey: ["project", projectId] });
         qc.invalidateQueries({ queryKey: ["projects"] });
+        qc.invalidateQueries({ queryKey: ["ledger"] });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Generation failed";
         if (msg.startsWith("INSUFFICIENT_CREDITS")) {
@@ -144,8 +182,9 @@ function Workspace() {
         setPhase("done");
       }
     },
-    [generate, projectId, qc, me],
+    [planBuildFn, generate, projectId, qc, me],
   );
+
 
   const beginPrompt = useCallback(
     async (prompt: string) => {
