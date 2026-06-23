@@ -1,0 +1,602 @@
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
+import {
+  ArrowUp,
+  Code2,
+  Eye,
+  Loader2,
+  Plus,
+  Rocket,
+  PanelLeftClose,
+  PanelLeftOpen,
+  MessageSquarePlus,
+  ExternalLink,
+  Copy,
+  Check,
+} from "lucide-react";
+import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
+import { UserMenu } from "@/components/cosmic/user-menu";
+import { AgentStatus, WorkingFiles } from "@/components/cosmic/agent-status";
+import { ClarifyCard } from "@/components/cosmic/clarify-card";
+import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { getProject, getMessages, listProjects } from "@/lib/projects.functions";
+import { analyzePrompt, generateSite } from "@/lib/agent.functions";
+import { publishProject } from "@/lib/projects.functions";
+import { setPlan } from "@/lib/user.functions";
+import { useMe } from "@/hooks/use-me";
+import type { ClarifyQuestion } from "@/lib/cosmic-agent.server";
+
+export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
+  validateSearch: (s: Record<string, unknown>): { fresh?: boolean } => ({
+    fresh: s.fresh === true || s.fresh === "true",
+  }),
+  component: Workspace,
+});
+
+type ChatItem =
+  | { id: string; type: "user"; content: string }
+  | { id: string; type: "assistant"; content: string; plan?: string[]; files?: string[] }
+  | { id: string; type: "questions"; questions: ClarifyQuestion[] };
+
+type Phase = "idle" | "thinking" | "planning" | "working" | "asking" | "done";
+
+function Workspace() {
+  const { projectId } = Route.useParams();
+  const { fresh } = Route.useSearch();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { data: me } = useMe();
+
+  const analyze = useServerFn(analyzePrompt);
+  const generate = useServerFn(generateSite);
+  const publishFn = useServerFn(publishProject);
+  const setPlanFn = useServerFn(setPlan);
+
+  const [chat, setChat] = useState<ChatItem[]>([]);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [files, setFiles] = useState<string[]>([]);
+  const [activeFile, setActiveFile] = useState(0);
+  const [html, setHtml] = useState<string>("");
+  const [view, setView] = useState<"preview" | "code">("preview");
+  const [followUp, setFollowUp] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const startedRef = useRef(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const projectQ = useQuery({
+    queryKey: ["project", projectId],
+    queryFn: () => getProject({ data: { id: projectId } }),
+  });
+  const messagesQ = useQuery({
+    queryKey: ["messages", projectId],
+    queryFn: () => getMessages({ data: { projectId } }),
+  });
+  const projectsQ = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
+
+  const busy = phase === "thinking" || phase === "planning" || phase === "working";
+
+  const scrollToBottom = useCallback(() => {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    });
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [chat, phase, activeFile, scrollToBottom]);
+
+  // Core generation runner
+  const runGeneration = useCallback(
+    async (prompt: string, answers: { question: string; answer: string }[], isIteration: boolean) => {
+      setPhase("thinking");
+      await new Promise((r) => setTimeout(r, 700));
+      setPhase("planning");
+      try {
+        const result = await generate({
+          data: { projectId, prompt, answers, isIteration },
+        });
+
+        // Show plan + animate files
+        const assistantId = crypto.randomUUID();
+        setChat((c) => [
+          ...c,
+          { id: assistantId, type: "assistant", content: result.summary, plan: result.plan, files: result.files },
+        ]);
+        setFiles(result.files);
+        setActiveFile(0);
+        setPhase("working");
+
+        for (let i = 0; i < result.files.length; i++) {
+          setActiveFile(i);
+          await new Promise((r) => setTimeout(r, 420));
+        }
+        setActiveFile(result.files.length);
+
+        setHtml(result.html);
+        setView("preview");
+        setPhase("done");
+        qc.setQueryData(["me"], (old: typeof me) =>
+          old ? { ...old, credits: old.credits ? { ...old.credits, balance: result.newBalance } : old.credits } : old,
+        );
+        qc.invalidateQueries({ queryKey: ["project", projectId] });
+        qc.invalidateQueries({ queryKey: ["projects"] });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Generation failed";
+        if (msg.startsWith("INSUFFICIENT_CREDITS")) {
+          const [, cost, balance] = msg.split(":");
+          toast.error(`Not enough credits — need ${cost}, you have ${balance}. Upgrade to Pro for more.`);
+        } else {
+          toast.error(msg);
+        }
+        setPhase("done");
+      }
+    },
+    [generate, projectId, qc, me],
+  );
+
+  const beginPrompt = useCallback(
+    async (prompt: string) => {
+      setPhase("thinking");
+      try {
+        const res = await analyze({ data: { prompt } });
+        if (res.needsClarification && res.questions.length > 0) {
+          setChat((c) => [
+            ...c,
+            { id: crypto.randomUUID(), type: "questions", questions: res.questions },
+          ]);
+          setPhase("asking");
+        } else {
+          await runGeneration(prompt, [], false);
+        }
+      } catch {
+        // If analysis fails, just build directly
+        await runGeneration(prompt, [], false);
+      }
+    },
+    [analyze, runGeneration],
+  );
+
+  // Initialize from existing data or kick off a fresh build
+  useEffect(() => {
+    if (!projectQ.data || !messagesQ.data || startedRef.current) return;
+    startedRef.current = true;
+
+    const dbMessages = messagesQ.data;
+    const built: ChatItem[] = dbMessages.map((m) => {
+      if (m.role === "assistant") {
+        const parts = (m.parts ?? {}) as { plan?: string[]; files?: string[] };
+        return {
+          id: m.id,
+          type: "assistant" as const,
+          content: m.content ?? "",
+          plan: parts.plan,
+          files: parts.files,
+        };
+      }
+      return { id: m.id, type: "user" as const, content: m.content ?? "" };
+    });
+    setChat(built);
+
+    if (projectQ.data.preview_html) setHtml(projectQ.data.preview_html);
+
+    const hasAssistant = dbMessages.some((m) => m.role === "assistant");
+    if (fresh && !hasAssistant && projectQ.data.prompt) {
+      navigate({
+        to: "/workspace/$projectId",
+        params: { projectId },
+        search: {},
+        replace: true,
+      });
+      beginPrompt(projectQ.data.prompt);
+    } else {
+      setPhase("done");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectQ.data, messagesQ.data]);
+
+  async function sendFollowUp() {
+    const text = followUp.trim();
+    if (!text || busy) return;
+    setFollowUp("");
+    setChat((c) => [...c, { id: crypto.randomUUID(), type: "user", content: text }]);
+    await runGeneration(text, [], true);
+  }
+
+  function onAnswers(answers: { question: string; answer: string }[]) {
+    const summary = answers.map((a) => a.answer).join(" · ");
+    setChat((c) => [...c, { id: crypto.randomUUID(), type: "user", content: summary }]);
+    const prompt = projectQ.data?.prompt ?? "";
+    runGeneration(prompt, answers, false);
+  }
+
+  const plan = me?.profile?.plan ?? "free";
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-background">
+      {/* Top bar */}
+      <header className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setSidebarOpen((o) => !o)}
+            className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary"
+          >
+            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+          </button>
+          <Link to="/">
+            <CosmicWordmark size={28} />
+          </Link>
+          <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:block">
+            / {projectQ.data?.name ?? "Loading…"}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setPublishOpen(true)}
+            disabled={!html}
+            className="flex items-center gap-1.5 rounded-lg bg-gradient-cosmic px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+          >
+            <Rocket className="h-4 w-4" /> Publish
+          </button>
+          <UserMenu />
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        {/* History sidebar */}
+        <AnimatePresence initial={false}>
+          {sidebarOpen && (
+            <motion.aside
+              initial={{ width: 0, opacity: 0 }}
+              animate={{ width: 256, opacity: 1 }}
+              exit={{ width: 0, opacity: 0 }}
+              className="shrink-0 overflow-hidden border-r border-border/60 bg-sidebar"
+            >
+              <div className="flex h-full w-64 flex-col">
+                <div className="p-3">
+                  <Link
+                    to="/"
+                    className="flex items-center gap-2 rounded-lg border border-border/60 bg-card/50 px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
+                  >
+                    <MessageSquarePlus className="h-4 w-4" /> New project
+                  </Link>
+                </div>
+                <div className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  History
+                </div>
+                <div className="flex-1 space-y-1 overflow-y-auto p-2 cosmic-scroll">
+                  {projectsQ.data?.map((p) => (
+                    <Link
+                      key={p.id}
+                      to="/workspace/$projectId"
+                      params={{ projectId: p.id }}
+                      search={{}}
+                      className={`block truncate rounded-lg px-3 py-2 text-sm transition-colors ${
+                        p.id === projectId
+                          ? "bg-secondary text-foreground"
+                          : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                      }`}
+                    >
+                      {p.name}
+                      {p.published && <span className="ml-1.5 text-xs text-accent">●</span>}
+                    </Link>
+                  ))}
+                  {projectsQ.data?.length === 0 && (
+                    <p className="px-3 py-2 text-sm text-muted-foreground">No projects yet.</p>
+                  )}
+                </div>
+              </div>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+
+        {/* Chat panel */}
+        <section className="flex w-1/2 min-w-0 flex-col border-r border-border/60">
+          <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4 cosmic-scroll">
+            {chat.map((item) => {
+              if (item.type === "user") {
+                return (
+                  <div key={item.id} className="flex justify-end">
+                    <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground">
+                      {item.content}
+                    </div>
+                  </div>
+                );
+              }
+              if (item.type === "questions") {
+                return (
+                  <ClarifyCard
+                    key={item.id}
+                    questions={item.questions}
+                    onSubmit={onAnswers}
+                    disabled={busy}
+                  />
+                );
+              }
+              return (
+                <div key={item.id} className="flex gap-3">
+                  <div className="mt-0.5 shrink-0">
+                    <CosmicLogo size={26} animated={false} />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-3">
+                    {item.plan && item.plan.length > 0 && (
+                      <div className="rounded-xl border border-border/50 bg-card/40 p-3">
+                        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                          Action plan
+                        </p>
+                        <ul className="space-y-1.5">
+                          {item.plan.map((step, i) => (
+                            <li key={i} className="flex gap-2 text-sm">
+                              <span className="font-mono text-xs text-primary">{i + 1}.</span>
+                              <span>{step}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {item.files && item.files.length > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        Created {item.files.length} files
+                      </div>
+                    )}
+                    {item.content && <p className="text-sm leading-relaxed">{item.content}</p>}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Live status */}
+            {(phase === "thinking" || phase === "planning") && (
+              <div className="flex gap-3">
+                <CosmicLogo size={26} animated />
+                <AgentStatus phase={phase} />
+              </div>
+            )}
+            {phase === "working" && files.length > 0 && (
+              <div className="flex gap-3">
+                <CosmicLogo size={26} animated />
+                <div className="min-w-0 flex-1">
+                  <WorkingFiles files={files} activeIndex={activeFile} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Composer */}
+          <div className="shrink-0 border-t border-border/60 p-3">
+            <div className="flex items-end gap-2 rounded-xl border border-border/60 bg-card/60 p-2">
+              <textarea
+                value={followUp}
+                onChange={(e) => setFollowUp(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    sendFollowUp();
+                  }
+                }}
+                rows={1}
+                disabled={busy || phase === "asking"}
+                placeholder={phase === "asking" ? "Answer the questions above…" : "Ask Cosmic to change something…"}
+                className="max-h-32 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground disabled:opacity-50"
+              />
+              <button
+                onClick={sendFollowUp}
+                disabled={busy || !followUp.trim() || phase === "asking"}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gradient-cosmic text-white transition-transform hover:scale-105 disabled:scale-100 disabled:opacity-40"
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Preview / Code panel */}
+        <section className="relative flex w-1/2 min-w-0 flex-col bg-[oklch(0.1_0.006_286)]">
+          <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">
+            <div className="flex items-center gap-1 rounded-lg bg-card/60 p-0.5">
+              <button
+                onClick={() => setView("preview")}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
+                  view === "preview" ? "bg-secondary text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" /> Preview
+              </button>
+              <button
+                onClick={() => setView("code")}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
+                  view === "code" ? "bg-secondary text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                <Code2 className="h-3.5 w-3.5" /> Code
+              </button>
+            </div>
+            {projectQ.data?.published && projectQ.data.slug && (
+              <a
+                href={`/p/${projectQ.data.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1 text-xs text-accent hover:underline"
+              >
+                {projectQ.data.slug}.cosmic.host <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+
+          <div className="relative min-h-0 flex-1">
+            {!html && !busy && (
+              <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
+                <CosmicLogo size={48} />
+                <p className="text-sm">Your live preview will appear here.</p>
+              </div>
+            )}
+            {busy && !html && (
+              <div className="flex h-full flex-col items-center justify-center gap-4">
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 3, repeat: Infinity, ease: "linear" }}>
+                  <CosmicLogo size={56} animated={false} />
+                </motion.div>
+                <p className="text-sm text-muted-foreground">Cosmic is building your site…</p>
+              </div>
+            )}
+            {html && view === "preview" && (
+              <iframe
+                title="Live preview"
+                srcDoc={html}
+                sandbox="allow-scripts allow-same-origin"
+                className="h-full w-full border-0 bg-white"
+              />
+            )}
+            {html && view === "code" && (
+              <pre className="h-full overflow-auto p-4 text-xs leading-relaxed cosmic-scroll">
+                <code className="font-mono text-muted-foreground">{html}</code>
+              </pre>
+            )}
+            {/* Made with Cosmic badge (owner context) */}
+            {html && view === "preview" && (
+              <MadeWithCosmic
+                isOwner
+                plan={plan}
+                onUpgrade={async () => {
+                  await setPlanFn({ data: { plan: "pro" } });
+                  qc.invalidateQueries({ queryKey: ["me"] });
+                  toast.success("Upgraded to Pro — badge removed!");
+                }}
+              />
+            )}
+          </div>
+        </section>
+      </div>
+
+      <PublishDialog
+        open={publishOpen}
+        onOpenChange={setPublishOpen}
+        defaultName={projectQ.data?.name ?? "my-site"}
+        existingSlug={projectQ.data?.published ? projectQ.data.slug : null}
+        onPublish={async (name) => {
+          const res = await publishFn({ data: { projectId, siteName: name } });
+          qc.invalidateQueries({ queryKey: ["project", projectId] });
+          qc.invalidateQueries({ queryKey: ["projects"] });
+          return res.slug;
+        }}
+      />
+    </div>
+  );
+}
+
+function PublishDialog({
+  open,
+  onOpenChange,
+  defaultName,
+  existingSlug,
+  onPublish,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  defaultName: string;
+  existingSlug?: string | null;
+  onPublish: (name: string) => Promise<string | null>;
+}) {
+  const [name, setName] = useState(defaultName);
+  const [loading, setLoading] = useState(false);
+  const [slug, setSlug] = useState<string | null>(existingSlug ?? null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setName(defaultName);
+      setSlug(existingSlug ?? null);
+    }
+  }, [open, defaultName, existingSlug]);
+
+  const url = slug ? `${slug}.cosmic.host` : "";
+
+  async function publish() {
+    if (!name.trim()) return;
+    setLoading(true);
+    try {
+      const s = await onPublish(name.trim());
+      setSlug(s);
+      toast.success("Published! Your site is live.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Publish failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="glass border-border/60">
+        <DialogHeader>
+          <DialogTitle className="font-display">Publish your site</DialogTitle>
+          <DialogDescription>
+            Choose a name. Your site goes live at <span className="text-accent">name.cosmic.host</span>.
+          </DialogDescription>
+        </DialogHeader>
+
+        {!slug ? (
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Site name</label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="my-awesome-site" />
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Will be published at{" "}
+                <span className="text-foreground">
+                  {name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site"}.cosmic.host
+                </span>
+              </p>
+            </div>
+            <button
+              onClick={publish}
+              disabled={loading || !name.trim()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-cosmic py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
+              Publish to Cosmic
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
+              <p className="text-sm text-muted-foreground">Your site is live at</p>
+              <p className="mt-1 font-display text-lg font-semibold text-gradient-cosmic">{url}</p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(`https://${url}`);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card py-2.5 text-sm font-medium hover:bg-secondary"
+              >
+                {copied ? <Check className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />}
+                {copied ? "Copied" : "Copy link"}
+              </button>
+              <a
+                href={`/p/${slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-cosmic py-2.5 text-sm font-semibold text-white hover:opacity-90"
+              >
+                <ExternalLink className="h-4 w-4" /> Visit site
+              </a>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
