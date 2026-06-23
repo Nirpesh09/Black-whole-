@@ -125,6 +125,7 @@ export async function planBuildAI(opts: {
   prompt: string;
   answers: { question: string; answer: string }[];
   previousHtml?: string | null;
+  cloneReference?: CloneReference | null;
 }) {
   const provider = getProvider();
   const answerText = opts.answers.length
@@ -133,6 +134,7 @@ export async function planBuildAI(opts: {
   const iteration = opts.previousHtml
     ? "\n\nThis is an iteration on an existing site — the plan should describe the requested change, not a from-scratch rebuild."
     : "";
+  const clone = cloneBlock(opts.cloneReference);
 
   const { output } = await generateText({
     model: provider(MODEL),
@@ -142,9 +144,9 @@ export async function planBuildAI(opts: {
 You are about to build a website. Produce ONLY the build plan (no HTML yet) so the user can watch progress in real time.
 - "name": short product name (2-4 words).
 - "summary": one friendly first-person sentence describing what you'll build (e.g. "I built a sleek...").
-- "plan": 3-7 concise present-tense action steps (e.g. "Set up the hero and layout").
+- "plan": 3-7 concise present-tense action steps (e.g. "Set up the hero and layout"). If a CLONE TARGET is provided, the steps should describe recreating that site's sections.
 - "files": 3-10 realistic file paths you are conceptually creating (e.g. "index.html", "styles/main.css", "components/Hero.tsx").`,
-    prompt: `Idea: """${opts.prompt}"""\n\nUser preferences:\n${answerText}${iteration}`,
+    prompt: `Idea: """${opts.prompt}"""\n\nUser preferences:\n${answerText}${iteration}${clone}`,
   });
   return output;
 }
