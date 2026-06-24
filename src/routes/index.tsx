@@ -38,6 +38,11 @@ function HomePage() {
   const { user, loading } = useAuth();
   const ensure = useEnsureSetup();
   const create = useServerFn(createProject);
+  const projectsQ = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => listProjects(),
+    enabled: !!user,
+  });
   const [prompt, setPrompt] = useState("");
   const [focused, setFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
