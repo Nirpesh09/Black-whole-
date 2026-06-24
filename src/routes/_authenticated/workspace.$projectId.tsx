@@ -244,9 +244,15 @@ function Workspace() {
     startedRef.current = true;
 
     const dbMessages = messagesQ.data;
+    let latestCode: { path: string; content: string }[] = [];
     const built: ChatItem[] = dbMessages.map((m) => {
       if (m.role === "assistant") {
-        const parts = (m.parts ?? {}) as { plan?: string[]; files?: string[] };
+        const parts = (m.parts ?? {}) as {
+          plan?: string[];
+          files?: string[];
+          code?: { path: string; content: string }[];
+        };
+        if (parts.code && parts.code.length) latestCode = parts.code;
         return {
           id: m.id,
           type: "assistant" as const,
@@ -258,6 +264,7 @@ function Workspace() {
       return { id: m.id, type: "user" as const, content: m.content ?? "" };
     });
     setChat(built);
+    if (latestCode.length) setCodeFiles(latestCode);
 
     if (projectQ.data.preview_html) setHtml(projectQ.data.preview_html);
 
