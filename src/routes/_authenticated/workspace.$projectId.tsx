@@ -176,6 +176,8 @@ function Workspace() {
         );
 
         setHtml(result.html);
+        setCodeFiles(result.code ?? []);
+        setActiveCode(0);
         setView("preview");
         setPhase("done");
         qc.setQueryData(["me"], (old: typeof me) =>
