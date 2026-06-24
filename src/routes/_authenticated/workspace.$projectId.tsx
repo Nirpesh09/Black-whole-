@@ -75,6 +75,8 @@ function Workspace() {
   const [files, setFiles] = useState<string[]>([]);
   const [activeFile, setActiveFile] = useState(0);
   const [html, setHtml] = useState<string>("");
+  const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
+  const [activeCode, setActiveCode] = useState(0);
   const [view, setView] = useState<"preview" | "code">("preview");
   const [followUp, setFollowUp] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
