@@ -75,6 +75,8 @@ function Workspace() {
   const [files, setFiles] = useState<string[]>([]);
   const [activeFile, setActiveFile] = useState(0);
   const [html, setHtml] = useState<string>("");
+  const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
+  const [activeCode, setActiveCode] = useState(0);
   const [view, setView] = useState<"preview" | "code">("preview");
   const [followUp, setFollowUp] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -174,6 +176,8 @@ function Workspace() {
         );
 
         setHtml(result.html);
+        setCodeFiles(result.code ?? []);
+        setActiveCode(0);
         setView("preview");
         setPhase("done");
         qc.setQueryData(["me"], (old: typeof me) =>
@@ -240,9 +244,15 @@ function Workspace() {
     startedRef.current = true;
 
     const dbMessages = messagesQ.data;
+    let latestCode: { path: string; content: string }[] = [];
     const built: ChatItem[] = dbMessages.map((m) => {
       if (m.role === "assistant") {
-        const parts = (m.parts ?? {}) as { plan?: string[]; files?: string[] };
+        const parts = (m.parts ?? {}) as {
+          plan?: string[];
+          files?: string[];
+          code?: { path: string; content: string }[];
+        };
+        if (parts.code && parts.code.length) latestCode = parts.code;
         return {
           id: m.id,
           type: "assistant" as const,
@@ -254,6 +264,7 @@ function Workspace() {
       return { id: m.id, type: "user" as const, content: m.content ?? "" };
     });
     setChat(built);
+    if (latestCode.length) setCodeFiles(latestCode);
 
     if (projectQ.data.preview_html) setHtml(projectQ.data.preview_html);
 
@@ -549,9 +560,38 @@ function Workspace() {
               />
             )}
             {html && view === "code" && (
-              <pre className="h-full overflow-auto p-4 text-xs leading-relaxed cosmic-scroll">
-                <code className="font-mono text-muted-foreground">{html}</code>
-              </pre>
+              <div className="flex h-full min-h-0">
+                {/* File tree */}
+                <div className="w-48 shrink-0 overflow-y-auto border-r border-border/60 bg-card/40 p-2 cosmic-scroll">
+                  <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Files
+                  </p>
+                  {(codeFiles.length ? codeFiles : [{ path: "index.html", content: html }]).map(
+                    (f, i) => (
+                      <button
+                        key={f.path + i}
+                        onClick={() => setActiveCode(i)}
+                        className={`flex w-full items-center gap-1.5 truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                          i === activeCode
+                            ? "bg-secondary text-foreground"
+                            : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                        }`}
+                      >
+                        <Code2 className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{f.path}</span>
+                      </button>
+                    ),
+                  )}
+                </div>
+                {/* File content */}
+                <pre className="h-full flex-1 overflow-auto p-4 text-xs leading-relaxed cosmic-scroll">
+                  <code className="font-mono text-muted-foreground">
+                    {(codeFiles.length ? codeFiles : [{ path: "index.html", content: html }])[
+                      Math.min(activeCode, (codeFiles.length || 1) - 1)
+                    ]?.content ?? html}
+                  </code>
+                </pre>
+              </div>
             )}
             {/* Made with Cosmic badge (owner context) */}
             {html && view === "preview" && (
@@ -610,7 +650,10 @@ function PublishDialog({
     }
   }, [open, defaultName, existingSlug]);
 
-  const url = slug ? `${slug}.cosmic.host` : "";
+  const vanity = slug ? `${slug}.cosmic.host` : "";
+  // The real, working public URL: this app's origin + the published-site route.
+  const liveUrl =
+    slug && typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : "";
 
   async function publish() {
     if (!name.trim()) return;
@@ -661,12 +704,22 @@ function PublishDialog({
           <div className="space-y-4">
             <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
               <p className="text-sm text-muted-foreground">Your site is live at</p>
-              <p className="mt-1 font-display text-lg font-semibold text-gradient-cosmic">{url}</p>
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 block break-all font-display text-lg font-semibold text-gradient-cosmic hover:underline"
+              >
+                {liveUrl}
+              </a>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Vanity domain <span className="text-foreground">{vanity}</span> coming soon
+              </p>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => {
-                  navigator.clipboard.writeText(`https://${url}`);
+                  navigator.clipboard.writeText(liveUrl);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}
@@ -676,7 +729,7 @@ function PublishDialog({
                 {copied ? "Copied" : "Copy link"}
               </button>
               <a
-                href={`/p/${slug}`}
+                href={liveUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-cosmic py-2.5 text-sm font-semibold text-white hover:opacity-90"
@@ -684,6 +737,7 @@ function PublishDialog({
                 <ExternalLink className="h-4 w-4" /> Visit site
               </a>
             </div>
+
           </div>
         )}
       </DialogContent>

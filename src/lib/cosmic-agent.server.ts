@@ -152,7 +152,53 @@ You are about to build a website. Produce ONLY the build plan (no HTML yet) so t
 }
 
 // ---- Phase 2: generate the full HTML for the agreed plan ----
-const htmlSchema = z.object({ html: z.string() });
+export type GeneratedFile = { path: string; content: string };
+
+const filesSchema = z.object({
+  files: z
+    .array(
+      z.object({
+        path: z.string(),
+        content: z.string(),
+      }),
+    )
+    .min(1)
+    .max(8),
+});
+
+// Combine a multi-file project into one self-contained HTML document so it can
+// render inside a sandboxed <iframe srcDoc> (relative file refs don't resolve
+// there) and be published as a single document.
+export function assembleHtml(files: GeneratedFile[]): string {
+  const byName = new Map(files.map((f) => [f.path.replace(/^\.?\//, ""), f.content]));
+  const htmlFile =
+    files.find((f) => /index\.html$/i.test(f.path)) ??
+    files.find((f) => /\.html$/i.test(f.path)) ??
+    files[0];
+  let html = htmlFile?.content ?? "";
+
+  // Inline <link rel="stylesheet" href="styles.css"> -> <style>...</style>
+  html = html.replace(
+    /<link[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi,
+    (match, href: string) => {
+      const key = String(href).replace(/^\.?\//, "");
+      const css = byName.get(key);
+      return css ? `<style>\n${css}\n</style>` : match;
+    },
+  );
+
+  // Inline <script src="app.js"></script> -> <script>...</script>
+  html = html.replace(
+    /<script[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi,
+    (match, src: string) => {
+      const key = String(src).replace(/^\.?\//, "");
+      const js = byName.get(key);
+      return js ? `<script>\n${js}\n</script>` : match;
+    },
+  );
+
+  return html;
+}
 
 export async function generateHtmlAI(opts: {
   prompt: string;
@@ -161,27 +207,28 @@ export async function generateHtmlAI(opts: {
   plan: string[];
   name: string;
   cloneReference?: CloneReference | null;
-}) {
+}): Promise<{ files: GeneratedFile[]; html: string }> {
   const provider = getProvider();
   const answerText = opts.answers.length
     ? opts.answers.map((a) => `- ${a.question} => ${a.answer}`).join("\n")
     : "(none provided)";
 
   const iterationContext = opts.previousHtml
-    ? `\n\nThis is an iteration on an existing site. Here is the current HTML to improve/modify based on the new request (keep what works, apply the change):\n\`\`\`html\n${opts.previousHtml.slice(0, 24000)}\n\`\`\``
+    ? `\n\nThis is an iteration on an existing site. Here is the current assembled HTML to improve/modify based on the new request (keep what works, apply the change):\n\`\`\`html\n${opts.previousHtml.slice(0, 24000)}\n\`\`\``
     : "";
   const clone = cloneBlock(opts.cloneReference);
 
   const { output } = await generateText({
     model: provider(MODEL),
-    output: Output.object({ schema: htmlSchema }),
+    output: Output.object({ schema: filesSchema }),
     system: `${PERSONA}
 
-You generate a COMPLETE, self-contained, production-quality website as a single HTML document in the "html" field.
+You generate a COMPLETE, production-quality website as a small MULTI-FILE project in the "files" array. Each file has a "path" and full "content".
 
 STRICT RULES:
-- One full HTML document: <!DOCTYPE html> ... </html>.
-- All CSS in a single <style> tag in <head>. All JS in a <script> tag before </body>.
+- ALWAYS include "index.html" as the main entry. It must reference its sibling files with RELATIVE paths only: <link rel="stylesheet" href="styles.css"> and <script src="script.js"></script> (no leading slash, no folders for css/js).
+- Split the project into clear files, e.g.: "index.html", "styles.css", "script.js", and optionally "about.html" or a "README.md". Aim for 3-6 files. Never cram everything into a single file.
+- index.html must be a full document: <!DOCTYPE html> ... </html>.
 - Modern, premium, responsive design with strong visual hierarchy, generous spacing, smooth hover states, and tasteful animation.
 - You MAY load Google Fonts via a <link> tag and use images from https://images.unsplash.com or https://picsum.photos. No other external scripts/frameworks.
 - Make it genuinely impressive and complete (hero, real sections, footer) — never a placeholder.
@@ -196,7 +243,10 @@ ${opts.plan.map((p, i) => `${i + 1}. ${p}`).join("\n")}
 User preferences:
 ${answerText}${iterationContext}${clone}`,
   });
-  return output;
+
+  const files = (output.files ?? []).filter((f) => f.path && f.content);
+  const html = assembleHtml(files);
+  return { files, html };
 }
 
 
