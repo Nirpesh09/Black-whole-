@@ -137,7 +137,7 @@ export const generateSite = createServerFn({ method: "POST" })
     );
     const cloneUrl = extractCloneUrl(data.prompt);
     const cloneReference = cloneUrl ? await fetchCloneReference(cloneUrl) : null;
-    const { html } = await generateHtmlAI({
+    const { files: code, html } = await generateHtmlAI({
       prompt: data.prompt,
       answers: data.answers,
       previousHtml: data.isIteration ? project.preview_html : null,
@@ -165,7 +165,8 @@ export const generateSite = createServerFn({ method: "POST" })
       })
       .eq("id", data.projectId);
 
-    // Persist assistant message (without the heavy html duplicated)
+    // Persist assistant message (store real generated file contents so the
+    // code view can show the multi-file project on reload).
     await supabase.from("messages").insert({
       project_id: data.projectId,
       user_id: userId,
@@ -173,7 +174,8 @@ export const generateSite = createServerFn({ method: "POST" })
       content: data.summary,
       parts: {
         plan: data.plan,
-        files: data.files,
+        files: code.map((f) => f.path),
+        code,
         name: data.name,
       },
     });
@@ -182,7 +184,8 @@ export const generateSite = createServerFn({ method: "POST" })
       name: data.name,
       summary: data.summary,
       plan: data.plan,
-      files: data.files,
+      files: code.map((f) => f.path),
+      code,
       html,
       cost,
       newBalance,
