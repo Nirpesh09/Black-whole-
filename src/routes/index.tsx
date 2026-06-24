@@ -275,6 +275,59 @@ function HomePage() {
             ))}
           </div>
         </motion.div>
+
+        {/* Recent projects */}
+        {projectsQ.data && projectsQ.data.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            className="mt-14 w-full"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <Clock className="h-4 w-4" /> Recent projects
+              </div>
+              <Link
+                to="/showcase"
+                className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Showcase <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {projectsQ.data.slice(0, 6).map((p) => (
+                <Link
+                  key={p.id}
+                  to="/workspace/$projectId"
+                  params={{ projectId: p.id }}
+                  search={{}}
+                  className="group rounded-2xl border border-border/60 bg-card/50 p-4 text-left backdrop-blur transition-colors hover:border-primary/40 hover:bg-card/80"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="truncate font-medium">{p.name}</h3>
+                    {p.published ? (
+                      <span className="flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-accent">
+                        <Globe className="h-2.5 w-2.5" /> Live
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] capitalize text-muted-foreground">
+                        {p.status}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">
+                    {p.prompt || "No description"}
+                  </p>
+                  <div className="mt-3 flex items-center gap-1 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100">
+                    Open <ArrowRight className="h-3 w-3" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
       </main>
     </div>
   );
