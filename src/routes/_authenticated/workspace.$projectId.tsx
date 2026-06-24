@@ -610,7 +610,10 @@ function PublishDialog({
     }
   }, [open, defaultName, existingSlug]);
 
-  const url = slug ? `${slug}.cosmic.host` : "";
+  const vanity = slug ? `${slug}.cosmic.host` : "";
+  // The real, working public URL: this app's origin + the published-site route.
+  const liveUrl =
+    slug && typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : "";
 
   async function publish() {
     if (!name.trim()) return;
