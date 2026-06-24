@@ -664,12 +664,22 @@ function PublishDialog({
           <div className="space-y-4">
             <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
               <p className="text-sm text-muted-foreground">Your site is live at</p>
-              <p className="mt-1 font-display text-lg font-semibold text-gradient-cosmic">{url}</p>
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 block break-all font-display text-lg font-semibold text-gradient-cosmic hover:underline"
+              >
+                {liveUrl}
+              </a>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Vanity domain <span className="text-foreground">{vanity}</span> coming soon
+              </p>
             </div>
             <div className="flex gap-2">
               <button
                 onClick={() => {
-                  navigator.clipboard.writeText(`https://${url}`);
+                  navigator.clipboard.writeText(liveUrl);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}
@@ -679,7 +689,7 @@ function PublishDialog({
                 {copied ? "Copied" : "Copy link"}
               </button>
               <a
-                href={`/p/${slug}`}
+                href={liveUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-cosmic py-2.5 text-sm font-semibold text-white hover:opacity-90"
@@ -687,6 +697,7 @@ function PublishDialog({
                 <ExternalLink className="h-4 w-4" /> Visit site
               </a>
             </div>
+
           </div>
         )}
       </DialogContent>
