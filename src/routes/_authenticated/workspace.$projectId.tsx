@@ -560,9 +560,38 @@ function Workspace() {
               />
             )}
             {html && view === "code" && (
-              <pre className="h-full overflow-auto p-4 text-xs leading-relaxed cosmic-scroll">
-                <code className="font-mono text-muted-foreground">{html}</code>
-              </pre>
+              <div className="flex h-full min-h-0">
+                {/* File tree */}
+                <div className="w-48 shrink-0 overflow-y-auto border-r border-border/60 bg-card/40 p-2 cosmic-scroll">
+                  <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Files
+                  </p>
+                  {(codeFiles.length ? codeFiles : [{ path: "index.html", content: html }]).map(
+                    (f, i) => (
+                      <button
+                        key={f.path + i}
+                        onClick={() => setActiveCode(i)}
+                        className={`flex w-full items-center gap-1.5 truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                          i === activeCode
+                            ? "bg-secondary text-foreground"
+                            : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                        }`}
+                      >
+                        <Code2 className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{f.path}</span>
+                      </button>
+                    ),
+                  )}
+                </div>
+                {/* File content */}
+                <pre className="h-full flex-1 overflow-auto p-4 text-xs leading-relaxed cosmic-scroll">
+                  <code className="font-mono text-muted-foreground">
+                    {(codeFiles.length ? codeFiles : [{ path: "index.html", content: html }])[
+                      Math.min(activeCode, (codeFiles.length || 1) - 1)
+                    ]?.content ?? html}
+                  </code>
+                </pre>
+              </div>
             )}
             {/* Made with Cosmic badge (owner context) */}
             {html && view === "preview" && (
