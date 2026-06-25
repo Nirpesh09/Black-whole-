@@ -163,11 +163,17 @@ function HomePage() {
 
 
 
-      <header className="flex items-center justify-between px-6 py-5">
+      <header className="flex items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
         <Link to="/">
           <CosmicWordmark />
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3">
+          <button
+            onClick={() => setPluginsOpen(true)}
+            className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Puzzle className="h-4 w-4" /> <span className="hidden sm:inline">Plugins</span>
+          </button>
           <Link
             to="/showcase"
             className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:flex"
@@ -177,6 +183,9 @@ function HomePage() {
           <UserMenu />
         </div>
       </header>
+
+      <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} />
+
 
       <main className="mx-auto flex min-h-[calc(100vh-88px)] max-w-3xl flex-col items-center justify-center px-4 pb-24">
         <motion.div
