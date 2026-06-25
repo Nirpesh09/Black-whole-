@@ -16,12 +16,7 @@ import { createProject, listProjects } from "@/lib/projects.functions";
 export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
-    meta: [
-      { title: "Cosmic AI — Build websites with AI" },
-      { name: "description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
-      { property: "og:title", content: "Cosmic AI — Build websites with AI" },
-      { property: "og:description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
-    ],
+    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/" }],
   }),
   component: HomePage,
 });
@@ -212,7 +207,10 @@ function HomePage() {
                 {attachments.map((a, i) => (
                   <span key={i} className="flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs">
                     {a}
-                    <button onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}>
+                    <button
+                      onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}
+                      aria-label={`Remove attachment ${a}`}
+                    >
                       <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
                     </button>
                   </span>
@@ -285,9 +283,9 @@ function HomePage() {
             className="mt-14 w-full"
           >
             <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Clock className="h-4 w-4" /> Recent projects
-              </div>
+              </h2>
               <Link
                 to="/showcase"
                 className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
