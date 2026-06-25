@@ -548,7 +548,11 @@ function Workspace() {
         </section>
 
         {/* Preview / Code panel */}
-        <section className="relative flex w-1/2 min-w-0 flex-col bg-[oklch(0.1_0.006_286)]">
+        <section
+          className={`relative w-full min-w-0 flex-col bg-[oklch(0.1_0.006_286)] md:flex md:w-1/2 ${
+            mobilePane === "preview" ? "flex" : "hidden"
+          }`}
+        >
           <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">
             <div className="flex items-center gap-1 rounded-lg bg-card/60 p-0.5">
               <button
