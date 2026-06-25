@@ -43,6 +43,7 @@ function HomePage() {
   const [focused, setFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [bonus, setBonus] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
