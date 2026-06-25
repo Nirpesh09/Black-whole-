@@ -83,6 +83,7 @@ function Workspace() {
   const [view, setView] = useState<"preview" | "code">("preview");
   const [followUp, setFollowUp] = useState("");
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const composerFileRef = useRef<HTMLInputElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [publishOpen, setPublishOpen] = useState(false);
