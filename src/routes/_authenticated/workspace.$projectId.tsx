@@ -82,6 +82,8 @@ function Workspace() {
   const [activeCode, setActiveCode] = useState(0);
   const [view, setView] = useState<"preview" | "code">("preview");
   const [followUp, setFollowUp] = useState("");
+  const [pluginsOpen, setPluginsOpen] = useState(false);
+  const composerFileRef = useRef<HTMLInputElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [publishOpen, setPublishOpen] = useState(false);
   const startedRef = useRef(false);
