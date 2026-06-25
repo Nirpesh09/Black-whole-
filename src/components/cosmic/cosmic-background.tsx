@@ -68,6 +68,39 @@ export function CosmicBackground({ intense = false }: { intense?: boolean }) {
   );
 }
 
+function ShootingStars() {
+  const [shots, setShots] = useState<
+    { id: number; top: number; left: number; delay: number; duration: number }[]
+  >([]);
+  useEffect(() => {
+    setShots(
+      Array.from({ length: 4 }).map((_, i) => ({
+        id: i,
+        top: Math.random() * 50,
+        left: 60 + Math.random() * 40,
+        delay: Math.random() * 12,
+        duration: Math.random() * 2 + 2.5,
+      })),
+    );
+  }, []);
+  return (
+    <div className="absolute inset-0">
+      {shots.map((s) => (
+        <span
+          key={s.id}
+          className="absolute h-[2px] w-24 rounded-full"
+          style={{
+            top: `${s.top}%`,
+            left: `${s.left}%`,
+            background: "linear-gradient(90deg, oklch(1 0 0 / 0.9), transparent)",
+            animation: `shoot ${s.duration}s ease-in ${s.delay}s infinite`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function StarField({ intense }: { intense: boolean }) {
   const count = intense ? 60 : 36;
   // Generate randomized star positions only on the client to avoid SSR/client
