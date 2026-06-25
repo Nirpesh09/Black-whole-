@@ -207,7 +207,10 @@ function HomePage() {
                 {attachments.map((a, i) => (
                   <span key={i} className="flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs">
                     {a}
-                    <button onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}>
+                    <button
+                      onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}
+                      aria-label={`Remove attachment ${a}`}
+                    >
                       <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
                     </button>
                   </span>
