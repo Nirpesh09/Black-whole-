@@ -50,6 +50,10 @@ export function CosmicBackground({ intense = false }: { intense?: boolean }) {
       {/* star dust */}
       <StarField intense={intense} />
 
+      {/* shooting stars */}
+      <ShootingStars />
+
+
       {/* subtle grid for depth */}
       <div
         className="absolute inset-0 opacity-[0.04]"
