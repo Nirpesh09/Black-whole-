@@ -655,6 +655,26 @@ function Workspace() {
             )}
           </div>
         </section>
+
+        {/* Mobile pane switch */}
+        <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border/60 bg-card/90 p-1 shadow-elevated backdrop-blur md:hidden">
+          <button
+            onClick={() => setMobilePane("chat")}
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+              mobilePane === "chat" ? "bg-gradient-cosmic text-white" : "text-muted-foreground"
+            }`}
+          >
+            Chat
+          </button>
+          <button
+            onClick={() => setMobilePane("preview")}
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+              mobilePane === "preview" ? "bg-gradient-cosmic text-white" : "text-muted-foreground"
+            }`}
+          >
+            Preview
+          </button>
+        </div>
       </div>
 
       <PublishDialog
