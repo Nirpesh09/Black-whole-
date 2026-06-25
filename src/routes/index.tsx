@@ -16,12 +16,7 @@ import { createProject, listProjects } from "@/lib/projects.functions";
 export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
-    meta: [
-      { title: "Cosmic AI — Build websites with AI" },
-      { name: "description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
-      { property: "og:title", content: "Cosmic AI — Build websites with AI" },
-      { property: "og:description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
-    ],
+    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/" }],
   }),
   component: HomePage,
 });
