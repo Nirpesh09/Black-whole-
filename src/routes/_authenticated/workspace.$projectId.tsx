@@ -483,6 +483,39 @@ function Workspace() {
           {/* Composer */}
           <div className="shrink-0 border-t border-border/60 p-3">
             <div className="flex items-end gap-2 rounded-xl border border-border/60 bg-card/60 p-2">
+              <button
+                onClick={() => composerFileRef.current?.click()}
+                disabled={busy}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                aria-label="Attach a file"
+                title="Attach a file"
+              >
+                <Paperclip className="h-4 w-4" />
+              </button>
+              <input
+                ref={composerFileRef}
+                type="file"
+                multiple
+                accept="image/*,.pdf,.txt,.md"
+                className="hidden"
+                onChange={(e) => {
+                  const n = e.target.files?.length ?? 0;
+                  if (n) {
+                    setFollowUp((p) => `${p}${p ? " " : ""}[Attached ${n} file(s)] `);
+                    toast.success(`${n} file(s) attached`);
+                  }
+                  e.target.value = "";
+                }}
+              />
+              <button
+                onClick={() => setPluginsOpen(true)}
+                disabled={busy}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                aria-label="Add plugins & integrations"
+                title="Plugins & integrations"
+              >
+                <Puzzle className="h-4 w-4" />
+              </button>
               <textarea
                 value={followUp}
                 onChange={(e) => setFollowUp(e.target.value)}
