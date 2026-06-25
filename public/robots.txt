@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+# Keep authenticated app areas out of search results
+Disallow: /workspace/
+Disallow: /settings
+Disallow: /owner
+
+Sitemap: https://cosmicagent.lovable.app/sitemap.xml
