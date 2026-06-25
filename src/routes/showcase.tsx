@@ -13,7 +13,9 @@ export const Route = createFileRoute("/showcase")({
       { name: "description", content: "Explore real websites built and published with Cosmic AI." },
       { property: "og:title", content: "Showcase — Cosmic AI" },
       { property: "og:description", content: "Explore real websites built and published with Cosmic AI." },
+      { property: "og:url", content: "https://cosmicagent.lovable.app/showcase" },
     ],
+    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/showcase" }],
   }),
   component: ShowcasePage,
 });
