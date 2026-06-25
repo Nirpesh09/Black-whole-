@@ -13,18 +13,20 @@ import { getShowcase } from "@/lib/public.functions";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Cosmic AI — Build beautiful websites in minutes" },
+      { title: "Sign in — Cosmic AI" },
       {
         name: "description",
         content:
-          "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you — live, in minutes.",
+          "Sign in or create a free Cosmic AI account to describe an idea and watch it become a real, published website in minutes.",
       },
-      { property: "og:title", content: "Cosmic AI — Build websites with AI" },
+      { property: "og:title", content: "Sign in — Cosmic AI" },
       {
         property: "og:description",
         content: "Describe an idea. Watch it become a real, published website.",
       },
+      { property: "og:url", content: "https://cosmicagent.lovable.app/auth" },
     ],
+    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/auth" }],
   }),
   component: AuthPage,
 });
