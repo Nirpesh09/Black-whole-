@@ -385,7 +385,11 @@ function Workspace() {
         </AnimatePresence>
 
         {/* Chat panel */}
-        <section className="flex w-1/2 min-w-0 flex-col border-r border-border/60">
+        <section
+          className={`w-full min-w-0 flex-col border-r border-border/60 md:flex md:w-1/2 ${
+            mobilePane === "chat" ? "flex" : "hidden"
+          }`}
+        >
           <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4 cosmic-scroll">
             {chat.map((item) => {
               if (item.type === "user") {
