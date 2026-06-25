@@ -19,6 +19,8 @@ import {
   Check,
   AlertTriangle,
   RotateCcw,
+  Puzzle,
+  Paperclip,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
