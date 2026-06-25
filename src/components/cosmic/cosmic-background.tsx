@@ -7,9 +7,19 @@ import { useEffect, useState } from "react";
  */
 export function CosmicBackground({ intense = false }: { intense?: boolean }) {
   return (
-    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background">
+    <div className="cosmic-animated pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background">
       {/* base vignette */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,oklch(0.18_0.03_290_/_0.6),transparent_60%)]" />
+
+      {/* aurora sweep */}
+      <div
+        className="absolute left-1/2 top-[-10%] h-[40vmax] w-[120vmax] -translate-x-1/2 opacity-50 blur-[90px]"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent, oklch(0.65 0.2 295 / 0.5), oklch(0.78 0.13 200 / 0.45), transparent)",
+          animation: "aurora-sweep 18s ease-in-out infinite",
+        }}
+      />
 
       {/* drifting cosmic blobs */}
       <div
@@ -40,6 +50,10 @@ export function CosmicBackground({ intense = false }: { intense?: boolean }) {
       {/* star dust */}
       <StarField intense={intense} />
 
+      {/* shooting stars */}
+      <ShootingStars />
+
+
       {/* subtle grid for depth */}
       <div
         className="absolute inset-0 opacity-[0.04]"
@@ -50,6 +64,39 @@ export function CosmicBackground({ intense = false }: { intense?: boolean }) {
           maskImage: "radial-gradient(ellipse at center, black, transparent 75%)",
         }}
       />
+    </div>
+  );
+}
+
+function ShootingStars() {
+  const [shots, setShots] = useState<
+    { id: number; top: number; left: number; delay: number; duration: number }[]
+  >([]);
+  useEffect(() => {
+    setShots(
+      Array.from({ length: 4 }).map((_, i) => ({
+        id: i,
+        top: Math.random() * 50,
+        left: 60 + Math.random() * 40,
+        delay: Math.random() * 12,
+        duration: Math.random() * 2 + 2.5,
+      })),
+    );
+  }, []);
+  return (
+    <div className="absolute inset-0">
+      {shots.map((s) => (
+        <span
+          key={s.id}
+          className="absolute h-[2px] w-24 rounded-full"
+          style={{
+            top: `${s.top}%`,
+            left: `${s.left}%`,
+            background: "linear-gradient(90deg, oklch(1 0 0 / 0.9), transparent)",
+            animation: `shoot ${s.duration}s ease-in ${s.delay}s infinite`,
+          }}
+        />
+      ))}
     </div>
   );
 }

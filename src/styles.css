@@ -232,3 +232,18 @@
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
+@keyframes aurora-sweep {
+  0% { transform: translateX(-30%) rotate(8deg); opacity: 0.35; }
+  50% { transform: translateX(30%) rotate(8deg); opacity: 0.6; }
+  100% { transform: translateX(-30%) rotate(8deg); opacity: 0.35; }
+}
+@keyframes shoot {
+  0% { transform: translate3d(0, 0, 0) rotate(18deg); opacity: 0; }
+  8% { opacity: 1; }
+  40% { opacity: 1; }
+  100% { transform: translate3d(-140vw, 60vh, 0) rotate(18deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cosmic-animated * { animation: none !important; }
+}
+

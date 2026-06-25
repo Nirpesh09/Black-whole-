@@ -4,10 +4,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift, Clock, Globe, ArrowRight } from "lucide-react";
+import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift, Clock, Globe, ArrowRight, Puzzle } from "lucide-react";
 import { CosmicBackground } from "@/components/cosmic/cosmic-background";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
+import { PluginsDialog } from "@/components/cosmic/plugins-dialog";
 import { useEnsureSetup, useRedeemReferral } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
@@ -42,6 +43,7 @@ function HomePage() {
   const [focused, setFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [bonus, setBonus] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -161,11 +163,17 @@ function HomePage() {
 
 
 
-      <header className="flex items-center justify-between px-6 py-5">
+      <header className="flex items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
         <Link to="/">
           <CosmicWordmark />
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3">
+          <button
+            onClick={() => setPluginsOpen(true)}
+            className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Puzzle className="h-4 w-4" /> <span className="hidden sm:inline">Plugins</span>
+          </button>
           <Link
             to="/showcase"
             className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:flex"
@@ -175,6 +183,9 @@ function HomePage() {
           <UserMenu />
         </div>
       </header>
+
+      <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} />
+
 
       <main className="mx-auto flex min-h-[calc(100vh-88px)] max-w-3xl flex-col items-center justify-center px-4 pb-24">
         <motion.div
@@ -227,6 +238,14 @@ function HomePage() {
                 <Plus className="h-5 w-5" />
               </button>
               <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" className="hidden" onChange={onFiles} />
+              <button
+                onClick={() => setPluginsOpen(true)}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                aria-label="Add plugins & integrations"
+                title="Plugins & integrations"
+              >
+                <Puzzle className="h-5 w-5" />
+              </button>
               <textarea
                 ref={taRef}
                 value={prompt}

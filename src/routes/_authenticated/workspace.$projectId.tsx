@@ -19,12 +19,15 @@ import {
   Check,
   AlertTriangle,
   RotateCcw,
+  Puzzle,
+  Paperclip,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { AgentStatus, WorkingFiles } from "@/components/cosmic/agent-status";
 import { ClarifyCard } from "@/components/cosmic/clarify-card";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
+import { PluginsDialog } from "@/components/cosmic/plugins-dialog";
 import {
   Dialog,
   DialogContent,
@@ -79,6 +82,9 @@ function Workspace() {
   const [activeCode, setActiveCode] = useState(0);
   const [view, setView] = useState<"preview" | "code">("preview");
   const [followUp, setFollowUp] = useState("");
+  const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
+  const composerFileRef = useRef<HTMLInputElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [publishOpen, setPublishOpen] = useState(false);
   const startedRef = useRef(false);
@@ -379,7 +385,11 @@ function Workspace() {
         </AnimatePresence>
 
         {/* Chat panel */}
-        <section className="flex w-1/2 min-w-0 flex-col border-r border-border/60">
+        <section
+          className={`w-full min-w-0 flex-col border-r border-border/60 md:flex md:w-1/2 ${
+            mobilePane === "chat" ? "flex" : "hidden"
+          }`}
+        >
           <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4 cosmic-scroll">
             {chat.map((item) => {
               if (item.type === "user") {
@@ -478,6 +488,39 @@ function Workspace() {
           {/* Composer */}
           <div className="shrink-0 border-t border-border/60 p-3">
             <div className="flex items-end gap-2 rounded-xl border border-border/60 bg-card/60 p-2">
+              <button
+                onClick={() => composerFileRef.current?.click()}
+                disabled={busy}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                aria-label="Attach a file"
+                title="Attach a file"
+              >
+                <Paperclip className="h-4 w-4" />
+              </button>
+              <input
+                ref={composerFileRef}
+                type="file"
+                multiple
+                accept="image/*,.pdf,.txt,.md"
+                className="hidden"
+                onChange={(e) => {
+                  const n = e.target.files?.length ?? 0;
+                  if (n) {
+                    setFollowUp((p) => `${p}${p ? " " : ""}[Attached ${n} file(s)] `);
+                    toast.success(`${n} file(s) attached`);
+                  }
+                  e.target.value = "";
+                }}
+              />
+              <button
+                onClick={() => setPluginsOpen(true)}
+                disabled={busy}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                aria-label="Add plugins & integrations"
+                title="Plugins & integrations"
+              >
+                <Puzzle className="h-4 w-4" />
+              </button>
               <textarea
                 value={followUp}
                 onChange={(e) => setFollowUp(e.target.value)}
@@ -501,10 +544,15 @@ function Workspace() {
               </button>
             </div>
           </div>
+          <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} />
         </section>
 
         {/* Preview / Code panel */}
-        <section className="relative flex w-1/2 min-w-0 flex-col bg-[oklch(0.1_0.006_286)]">
+        <section
+          className={`relative w-full min-w-0 flex-col bg-[oklch(0.1_0.006_286)] md:flex md:w-1/2 ${
+            mobilePane === "preview" ? "flex" : "hidden"
+          }`}
+        >
           <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">
             <div className="flex items-center gap-1 rounded-lg bg-card/60 p-0.5">
               <button
@@ -607,6 +655,26 @@ function Workspace() {
             )}
           </div>
         </section>
+
+        {/* Mobile pane switch */}
+        <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border/60 bg-card/90 p-1 shadow-elevated backdrop-blur md:hidden">
+          <button
+            onClick={() => setMobilePane("chat")}
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+              mobilePane === "chat" ? "bg-gradient-cosmic text-white" : "text-muted-foreground"
+            }`}
+          >
+            Chat
+          </button>
+          <button
+            onClick={() => setMobilePane("preview")}
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+              mobilePane === "preview" ? "bg-gradient-cosmic text-white" : "text-muted-foreground"
+            }`}
+          >
+            Preview
+          </button>
+        </div>
       </div>
 
       <PublishDialog
