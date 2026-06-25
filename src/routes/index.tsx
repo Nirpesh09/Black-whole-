@@ -238,6 +238,14 @@ function HomePage() {
                 <Plus className="h-5 w-5" />
               </button>
               <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" className="hidden" onChange={onFiles} />
+              <button
+                onClick={() => setPluginsOpen(true)}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                aria-label="Add plugins & integrations"
+                title="Plugins & integrations"
+              >
+                <Puzzle className="h-5 w-5" />
+              </button>
               <textarea
                 ref={taRef}
                 value={prompt}
