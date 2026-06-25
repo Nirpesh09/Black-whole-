@@ -539,6 +539,7 @@ function Workspace() {
               </button>
             </div>
           </div>
+          <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} />
         </section>
 
         {/* Preview / Code panel */}
