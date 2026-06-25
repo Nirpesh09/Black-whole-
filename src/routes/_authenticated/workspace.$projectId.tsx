@@ -27,6 +27,7 @@ import { UserMenu } from "@/components/cosmic/user-menu";
 import { AgentStatus, WorkingFiles } from "@/components/cosmic/agent-status";
 import { ClarifyCard } from "@/components/cosmic/clarify-card";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
+import { PluginsDialog } from "@/components/cosmic/plugins-dialog";
 import {
   Dialog,
   DialogContent,
