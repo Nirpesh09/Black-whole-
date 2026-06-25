@@ -1,0 +1,20 @@
+# Cosmic AI
+
+> Cosmic AI is an AI website builder. Describe an idea in plain language and the agent plans it, builds it live, and publishes a real, shareable website for you in minutes.
+
+## What Cosmic AI does
+- Turns a text prompt into a complete, multi-file website (HTML, CSS, JS).
+- Streams the agent's progress in real time: thinking, clarifying questions, action plan, and a live file tree.
+- Provides a 50/50 workspace with the agent log on the left and a live preview on the right.
+- Publishes sites to a shareable URL and adds a "Made with Cosmic" badge (removable on the Pro plan).
+- Can clone an existing site's layout from a URL.
+- Includes credits, an invite & earn referral system, and a billing ledger.
+
+## Primary pages
+- Home (prompt bar, quick-start suggestions, recent projects): https://cosmicagent.lovable.app/
+- Sign in / Sign up: https://cosmicagent.lovable.app/auth
+- Showcase (published sites): https://cosmicagent.lovable.app/showcase
+
+## Notes
+- Built with TanStack Start + React + Tailwind CSS.
+- Workspace, settings, and owner pages require authentication.
