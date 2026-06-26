@@ -65,11 +65,11 @@
 :root {
   --radius: 0.85rem;
 
-  /* Deep cosmic black */
-  --background: oklch(0.13 0.006 285);
+  /* Pure black */
+  --background: oklch(0 0 0);
   --foreground: oklch(0.97 0.005 286);
 
-  --card: oklch(0.165 0.008 286);
+  --card: oklch(0.14 0.008 286);
   --card-foreground: oklch(0.97 0.005 286);
   --popover: oklch(0.165 0.01 286);
   --popover-foreground: oklch(0.97 0.005 286);
@@ -120,9 +120,9 @@
 }
 
 .dark {
-  --background: oklch(0.13 0.006 285);
+  --background: oklch(0 0 0);
   --foreground: oklch(0.97 0.005 286);
-  --card: oklch(0.165 0.008 286);
+  --card: oklch(0.14 0.008 286);
   --card-foreground: oklch(0.97 0.005 286);
   --popover: oklch(0.165 0.01 286);
   --popover-foreground: oklch(0.97 0.005 286);

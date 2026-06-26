@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift, Clock, Globe, ArrowRight, Puzzle } from "lucide-react";
-import { CosmicBackground, LiveClock } from "@/components/cosmic/cosmic-background";
+import { LiveClock } from "@/components/cosmic/cosmic-background";
+import { HomeBackground } from "@/components/cosmic/home-background";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
@@ -58,10 +59,18 @@ function HomePage() {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const redeemReferral = useRedeemReferral();
   const { connected, toggle, connectedList } = useConnectedPlugins();
+  const [entered, setEntered] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/auth" });
   }, [loading, user, navigate]);
+
+  useEffect(() => {
+    if (!loading && user) {
+      const t = setTimeout(() => setEntered(true), 200);
+      return () => clearTimeout(t);
+    }
+  }, [loading, user]);
 
   useEffect(() => {
     if (!user) return;
@@ -138,7 +147,7 @@ function HomePage() {
   if (loading || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <CosmicBackground />
+        <HomeBackground entered={false} />
         <LiveClock />
         <CosmicLogo size={56} />
       </div>
@@ -147,7 +156,7 @@ function HomePage() {
 
   return (
     <div className="relative min-h-screen">
-      <CosmicBackground />
+      <HomeBackground entered={entered} />
       <LiveClock />
 
       {/* Referral bonus celebration */}
