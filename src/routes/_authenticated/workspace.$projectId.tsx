@@ -23,11 +23,13 @@ import {
   Paperclip,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
+import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { AgentStatus, WorkingFiles } from "@/components/cosmic/agent-status";
 import { ClarifyCard } from "@/components/cosmic/clarify-card";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
-import { PluginsDialog } from "@/components/cosmic/plugins-dialog";
+import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
+import { AtMentionTextarea } from "@/components/cosmic/at-mention";
 import {
   Dialog,
   DialogContent,
@@ -85,6 +87,8 @@ function Workspace() {
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const composerFileRef = useRef<HTMLInputElement>(null);
+  const { connected, toggle } = useConnectedPlugins();
+  const MENTION_OPTIONS = PLUGINS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, icon: p.icon, tint: p.tint }));
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [publishOpen, setPublishOpen] = useState(false);
   const startedRef = useRef(false);
@@ -294,7 +298,17 @@ function Workspace() {
     if (!text || busy) return;
     setFollowUp("");
     setChat((c) => [...c, { id: crypto.randomUUID(), type: "user", content: text }]);
-    await runGeneration(text, [], true);
+
+    // Resolve @mentions + append connected integration context
+    let resolved = text;
+    for (const plugin of PLUGINS) {
+      const mentionRe = new RegExp(`@${plugin.name}\\b`, "gi");
+      if (mentionRe.test(resolved)) {
+        resolved = resolved.replace(mentionRe, `${plugin.name} (${plugin.promptHint})`);
+      }
+    }
+    const ctx = getConnectedPromptContext(connected);
+    await runGeneration(ctx ? `${resolved}\n\n${ctx}` : resolved, [], true);
   }
 
   function onAnswers(answers: { question: string; answer: string }[]) {
@@ -308,6 +322,7 @@ function Workspace() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
+      <LiveClock />
       {/* Top bar */}
       <header className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2.5">
         <div className="flex items-center gap-2">
@@ -521,9 +536,9 @@ function Workspace() {
               >
                 <Puzzle className="h-4 w-4" />
               </button>
-              <textarea
+              <AtMentionTextarea
                 value={followUp}
-                onChange={(e) => setFollowUp(e.target.value)}
+                onChange={setFollowUp}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
@@ -532,8 +547,9 @@ function Workspace() {
                 }}
                 rows={1}
                 disabled={busy || phase === "asking"}
-                placeholder={phase === "asking" ? "Answer the questions above…" : "Ask Cosmic to change something…"}
+                placeholder={phase === "asking" ? "Answer the questions above…" : "Ask Cosmic to change… (type @ to mention an integration)"}
                 className="max-h-32 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground disabled:opacity-50"
+                options={MENTION_OPTIONS}
               />
               <button
                 onClick={sendFollowUp}
@@ -544,7 +560,12 @@ function Workspace() {
               </button>
             </div>
           </div>
-          <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} />
+          <PluginsDialog
+            open={pluginsOpen}
+            onOpenChange={setPluginsOpen}
+            connected={connected}
+            onToggle={toggle}
+          />
         </section>
 
         {/* Preview / Code panel */}

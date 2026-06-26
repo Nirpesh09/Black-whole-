@@ -5,10 +5,11 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift, Clock, Globe, ArrowRight, Puzzle } from "lucide-react";
-import { CosmicBackground } from "@/components/cosmic/cosmic-background";
+import { CosmicBackground, LiveClock } from "@/components/cosmic/cosmic-background";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
-import { PluginsDialog } from "@/components/cosmic/plugins-dialog";
+import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
+import { AtMentionTextarea } from "@/components/cosmic/at-mention";
 import { useEnsureSetup, useRedeemReferral } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
@@ -29,6 +30,14 @@ const SUGGESTIONS = [
   "Make a startup pricing page",
 ];
 
+const MENTION_OPTIONS = PLUGINS.map((p) => ({
+  id: p.id,
+  name: p.name,
+  desc: p.desc,
+  icon: p.icon,
+  tint: p.tint,
+}));
+
 function HomePage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
@@ -48,6 +57,7 @@ function HomePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const redeemReferral = useRedeemReferral();
+  const { connected, toggle, connectedList } = useConnectedPlugins();
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/auth" });
@@ -57,7 +67,6 @@ function HomePage() {
     if (!user) return;
     (async () => {
       await ensure().catch(() => {});
-      // Redeem a pending referral code (set on the auth page) — both users get credits.
       try {
         const code = localStorage.getItem("cosmic_ref_code");
         if (code) {
@@ -72,7 +81,6 @@ function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-
   useEffect(() => {
     const ta = taRef.current;
     if (ta) {
@@ -85,9 +93,26 @@ function HomePage() {
     const value = (text ?? prompt).trim();
     if (!value || submitting) return;
     setSubmitting(true);
-    const fullPrompt = attachments.length
-      ? `${value}\n\n[Attachments provided by user: ${attachments.join(", ")}]`
-      : value;
+
+    // Resolve @mentions in the prompt: replace @IntegrationName with the integration's promptHint
+    let resolvedPrompt = value;
+    for (const plugin of PLUGINS) {
+      const mentionRe = new RegExp(`@${plugin.name}\\b`, "gi");
+      if (mentionRe.test(resolvedPrompt)) {
+        resolvedPrompt = resolvedPrompt.replace(mentionRe, `${plugin.name} (${plugin.promptHint})`);
+      }
+    }
+
+    // Append context from any connected integrations not already mentioned
+    const connectedContext = getConnectedPromptContext(connected);
+    const fullPrompt = [
+      resolvedPrompt,
+      attachments.length ? `[Attachments provided by user: ${attachments.join(", ")}]` : "",
+      connectedContext,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
     try {
       const project = await create({ data: { prompt: fullPrompt } });
       navigate({
@@ -114,6 +139,7 @@ function HomePage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <CosmicBackground />
+        <LiveClock />
         <CosmicLogo size={56} />
       </div>
     );
@@ -122,6 +148,7 @@ function HomePage() {
   return (
     <div className="relative min-h-screen">
       <CosmicBackground />
+      <LiveClock />
 
       {/* Referral bonus celebration */}
       <AnimatePresence>
@@ -161,8 +188,6 @@ function HomePage() {
         )}
       </AnimatePresence>
 
-
-
       <header className="flex items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
         <Link to="/">
           <CosmicWordmark />
@@ -170,9 +195,15 @@ function HomePage() {
         <div className="flex items-center gap-1.5 sm:gap-3">
           <button
             onClick={() => setPluginsOpen(true)}
-            className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="relative flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Puzzle className="h-4 w-4" /> <span className="hidden sm:inline">Plugins</span>
+            <Puzzle className="h-4 w-4" />
+            <span className="hidden sm:inline">Plugins</span>
+            {connectedList.length > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-white">
+                {connectedList.length}
+              </span>
+            )}
           </button>
           <Link
             to="/showcase"
@@ -184,8 +215,12 @@ function HomePage() {
         </div>
       </header>
 
-      <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} />
-
+      <PluginsDialog
+        open={pluginsOpen}
+        onOpenChange={setPluginsOpen}
+        connected={connected}
+        onToggle={toggle}
+      />
 
       <main className="mx-auto flex min-h-[calc(100vh-88px)] max-w-3xl flex-col items-center justify-center px-4 pb-24">
         <motion.div
@@ -202,6 +237,7 @@ function HomePage() {
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-balance text-muted-foreground">
             Describe your idea and Cosmic AI will plan it, build it live, and publish it for you.
+            {" "}Type <code className="rounded bg-card/60 px-1.5 py-0.5 text-xs font-mono text-accent">@</code> to mention an integration.
           </p>
 
           <motion.div
@@ -213,6 +249,33 @@ function HomePage() {
             transition={{ duration: 0.25 }}
             className="mt-8 rounded-2xl bg-card/70 p-2 text-left backdrop-blur-xl"
           >
+            {/* Active integration chips */}
+            {connectedList.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 px-2 pt-1.5 pb-1">
+                {connectedList.map((p) => {
+                  const Icon = p.icon;
+                  return (
+                    <motion.span
+                      key={p.id}
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 pl-1.5 pr-1 py-0.5 text-[10px] text-accent"
+                    >
+                      <Icon className="h-2.5 w-2.5" />
+                      {p.name}
+                      <button
+                        onClick={() => toggle(p.id)}
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-accent/20"
+                        aria-label={`Remove ${p.name}`}
+                      >
+                        <X className="h-2 w-2" />
+                      </button>
+                    </motion.span>
+                  );
+                })}
+              </div>
+            )}
+
             {attachments.length > 0 && (
               <div className="flex flex-wrap gap-2 px-2 pb-1 pt-1">
                 {attachments.map((a, i) => (
@@ -228,6 +291,7 @@ function HomePage() {
                 ))}
               </div>
             )}
+
             <div className="flex items-end gap-2">
               <button
                 onClick={() => fileRef.current?.click()}
@@ -240,16 +304,21 @@ function HomePage() {
               <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" className="hidden" onChange={onFiles} />
               <button
                 onClick={() => setPluginsOpen(true)}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 aria-label="Add plugins & integrations"
-                title="Plugins & integrations"
+                title="Plugins & integrations — or type @ in the prompt"
               >
                 <Puzzle className="h-5 w-5" />
+                {connectedList.length > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-accent text-[8px] font-bold text-white">
+                    {connectedList.length}
+                  </span>
+                )}
               </button>
-              <textarea
-                ref={taRef}
+              <AtMentionTextarea
+                textareaRef={taRef}
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
+                onChange={setPrompt}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 onKeyDown={(e) => {
@@ -259,8 +328,9 @@ function HomePage() {
                   }
                 }}
                 rows={1}
-                placeholder="Build a modern landing page for my AI startup…"
+                placeholder="Build a modern landing page… type @ to add an integration"
                 className="max-h-[220px] flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] outline-none placeholder:text-muted-foreground"
+                options={MENTION_OPTIONS}
               />
               <button
                 onClick={() => submit()}
@@ -344,7 +414,6 @@ function HomePage() {
             </div>
           </motion.div>
         )}
-
       </main>
     </div>
   );

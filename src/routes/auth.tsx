@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Mail, Lock, Loader2, ArrowRight, Globe, Star } from "lucide-react";
 import { CosmicLogo, CosmicWordmark } from "@/components/cosmic/cosmic-logo";
+import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -109,6 +110,7 @@ function AuthPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <LiveClock />
       {/* ---------------- Left: auth panel ---------------- */}
       <div className="relative flex flex-col justify-center overflow-hidden px-6 py-10 sm:px-12">
         <GlyphField />

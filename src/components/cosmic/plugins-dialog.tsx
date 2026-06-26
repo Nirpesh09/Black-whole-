@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -18,6 +18,7 @@ import {
   Check,
   Plus,
   Sparkles,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -28,45 +29,210 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
-type Plugin = {
+export type Plugin = {
   id: string;
   name: string;
   desc: string;
   category: string;
   icon: LucideIcon;
-  tint: string; // tailwind text color token-safe via inline style
+  tint: string;
   popular?: boolean;
+  promptHint: string; // injected into the AI prompt when connected
 };
 
-const PLUGINS: Plugin[] = [
-  { id: "supabase", name: "Supabase", desc: "Postgres database, auth & storage", category: "Database", icon: Database, tint: "oklch(0.72 0.17 155)", popular: true },
-  { id: "stripe", name: "Stripe", desc: "Accept payments & subscriptions", category: "Payments", icon: CreditCard, tint: "oklch(0.65 0.2 285)", popular: true },
-  { id: "google", name: "Google", desc: "Sign-in, Sheets, Drive & Calendar", category: "Productivity", icon: Cloud, tint: "oklch(0.7 0.17 250)", popular: true },
-  { id: "microsoft", name: "Microsoft 365", desc: "Outlook, Teams, OneDrive & Excel", category: "Productivity", icon: Cloud, tint: "oklch(0.68 0.16 235)" },
-  { id: "resend", name: "Email (Resend)", desc: "Transactional & marketing email", category: "Email", icon: Mail, tint: "oklch(0.7 0.16 30)", popular: true },
-  { id: "slack", name: "Slack", desc: "Send messages & notifications", category: "Communication", icon: Slack, tint: "oklch(0.68 0.18 330)" },
-  { id: "openai", name: "AI Models", desc: "GPT, Gemini & Claude generations", category: "AI", icon: Bot, tint: "oklch(0.75 0.15 170)", popular: true },
-  { id: "github", name: "GitHub", desc: "Sync code & deployments", category: "Developer", icon: Github, tint: "oklch(0.8 0.02 286)" },
-  { id: "notion", name: "Notion", desc: "Use docs & databases as content", category: "Productivity", icon: FileText, tint: "oklch(0.85 0.01 286)" },
-  { id: "calendar", name: "Calendar", desc: "Bookings & scheduling", category: "Productivity", icon: Calendar, tint: "oklch(0.7 0.17 25)" },
-  { id: "shopify", name: "Shopify", desc: "Products, carts & checkout", category: "Commerce", icon: ShoppingCart, tint: "oklch(0.78 0.16 140)" },
-  { id: "analytics", name: "Analytics", desc: "Track visitors & conversions", category: "Analytics", icon: BarChart3, tint: "oklch(0.7 0.18 60)" },
-  { id: "search-console", name: "Search Console", desc: "Indexing & search performance", category: "Analytics", icon: Search, tint: "oklch(0.72 0.16 250)" },
-  { id: "twilio", name: "Twilio", desc: "SMS & WhatsApp messaging", category: "Communication", icon: MessageSquare, tint: "oklch(0.66 0.2 15)" },
+export const PLUGINS: Plugin[] = [
+  {
+    id: "supabase",
+    name: "Supabase",
+    desc: "Postgres database, auth & storage",
+    category: "Database",
+    icon: Database,
+    tint: "oklch(0.72 0.17 155)",
+    popular: true,
+    promptHint: "Use Supabase for the database, authentication and storage. Include Supabase client initialization with environment variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.",
+  },
+  {
+    id: "stripe",
+    name: "Stripe",
+    desc: "Accept payments & subscriptions",
+    category: "Payments",
+    icon: CreditCard,
+    tint: "oklch(0.65 0.2 285)",
+    popular: true,
+    promptHint: "Integrate Stripe for payments. Use Stripe.js (stripe.com/js) for client-side checkout. Include a payment button and pricing section.",
+  },
+  {
+    id: "google",
+    name: "Google",
+    desc: "Sign-in, Sheets, Drive & Calendar",
+    category: "Productivity",
+    icon: Cloud,
+    tint: "oklch(0.7 0.17 250)",
+    popular: true,
+    promptHint: "Add Google OAuth sign-in using google-auth-library. Include a 'Sign in with Google' button styled per Google brand guidelines.",
+  },
+  {
+    id: "microsoft",
+    name: "Microsoft 365",
+    desc: "Outlook, Teams, OneDrive & Excel",
+    category: "Productivity",
+    icon: Cloud,
+    tint: "oklch(0.68 0.16 235)",
+    promptHint: "Integrate Microsoft 365 via Microsoft Graph API. Include Microsoft login button and show how to connect to Outlook or OneDrive.",
+  },
+  {
+    id: "resend",
+    name: "Email (Resend)",
+    desc: "Transactional & marketing email",
+    category: "Email",
+    icon: Mail,
+    tint: "oklch(0.7 0.16 30)",
+    popular: true,
+    promptHint: "Use Resend API (resend.com) for sending transactional emails. Include an email contact form that submits to a server function using the Resend SDK.",
+  },
+  {
+    id: "slack",
+    name: "Slack",
+    desc: "Send messages & notifications",
+    category: "Communication",
+    icon: Slack,
+    tint: "oklch(0.68 0.18 330)",
+    promptHint: "Integrate Slack Webhooks for sending notifications. Include a notification trigger button that posts to a Slack channel via incoming webhook.",
+  },
+  {
+    id: "openai",
+    name: "AI Models",
+    desc: "GPT, Gemini & Claude generations",
+    category: "AI",
+    icon: Bot,
+    tint: "oklch(0.75 0.15 170)",
+    popular: true,
+    promptHint: "Integrate OpenAI API (or compatible AI SDK) for AI-powered features. Include a chat interface or content generation UI using streaming responses.",
+  },
+  {
+    id: "github",
+    name: "GitHub",
+    desc: "Sync code & deployments",
+    category: "Developer",
+    icon: Github,
+    tint: "oklch(0.8 0.02 286)",
+    promptHint: "Integrate GitHub API (api.github.com) using a personal access token. Show repo stats, recent commits or a contribution graph.",
+  },
+  {
+    id: "notion",
+    name: "Notion",
+    desc: "Use docs & databases as content",
+    category: "Productivity",
+    icon: FileText,
+    tint: "oklch(0.85 0.01 286)",
+    promptHint: "Use Notion API (developers.notion.com) to fetch and display content from a Notion database. Include a card grid displaying Notion pages.",
+  },
+  {
+    id: "calendar",
+    name: "Calendar",
+    desc: "Bookings & scheduling",
+    category: "Productivity",
+    icon: Calendar,
+    tint: "oklch(0.7 0.17 25)",
+    promptHint: "Add a booking/scheduling UI with a calendar date picker. Allow users to select time slots and submit booking requests.",
+  },
+  {
+    id: "shopify",
+    name: "Shopify",
+    desc: "Products, carts & checkout",
+    category: "Commerce",
+    icon: ShoppingCart,
+    tint: "oklch(0.78 0.16 140)",
+    promptHint: "Integrate Shopify Storefront API for e-commerce. Show product listings, add-to-cart functionality, and a checkout flow using Buy SDK.",
+  },
+  {
+    id: "analytics",
+    name: "Analytics",
+    desc: "Track visitors & conversions",
+    category: "Analytics",
+    icon: BarChart3,
+    tint: "oklch(0.7 0.18 60)",
+    promptHint: "Add analytics tracking with Plausible or PostHog (lightweight, privacy-friendly). Include page view tracking and a simple analytics dashboard.",
+  },
+  {
+    id: "search-console",
+    name: "Search Console",
+    desc: "Indexing & search performance",
+    category: "Analytics",
+    icon: Search,
+    tint: "oklch(0.72 0.16 250)",
+    promptHint: "Include SEO best practices: sitemap.xml, robots.txt, meta tags, Open Graph, and structured data (JSON-LD) for better search indexing.",
+  },
+  {
+    id: "twilio",
+    name: "Twilio",
+    desc: "SMS & WhatsApp messaging",
+    category: "Communication",
+    icon: MessageSquare,
+    tint: "oklch(0.66 0.2 15)",
+    promptHint: "Integrate Twilio for SMS notifications. Include a phone number input form and a button that sends an SMS message via Twilio API.",
+  },
 ];
 
 const CATEGORIES = ["All", "Database", "Payments", "AI", "Email", "Productivity", "Communication", "Commerce", "Analytics", "Developer"];
 
+const STORAGE_KEY = "cosmic_connected_plugins";
+
+function loadConnected(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveConnected(v: Record<string, boolean>) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
+  } catch { /* ignore */ }
+}
+
+export function useConnectedPlugins() {
+  const [connected, setConnected] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setConnected(loadConnected());
+  }, []);
+
+  const toggle = useCallback((id: string) => {
+    setConnected((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      if (!next[id]) delete next[id];
+      saveConnected(next);
+      return next;
+    });
+  }, []);
+
+  const connectedList = PLUGINS.filter((p) => connected[p.id]);
+
+  return { connected, toggle, connectedList };
+}
+
+export function getConnectedPromptContext(connected: Record<string, boolean>): string {
+  const plugins = PLUGINS.filter((p) => connected[p.id]);
+  if (!plugins.length) return "";
+  return `\n\n[Active integrations to use in the build:\n${plugins.map((p) => `- ${p.name}: ${p.promptHint}`).join("\n")}]`;
+}
+
 export function PluginsDialog({
   open,
   onOpenChange,
+  connected,
+  onToggle,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  connected: Record<string, boolean>;
+  onToggle: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState("All");
-  const [connected, setConnected] = useState<Record<string, boolean>>({});
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -78,13 +244,18 @@ export function PluginsDialog({
   }, [query, cat]);
 
   function toggle(p: Plugin) {
-    setConnected((prev) => {
-      const next = { ...prev, [p.id]: !prev[p.id] };
-      if (next[p.id]) toast.success(`${p.name} connected`, { description: "Available to your agent on the next build." });
-      else toast(`${p.name} disconnected`);
-      return next;
-    });
+    onToggle(p.id);
+    const isNowOn = !connected[p.id];
+    if (isNowOn) {
+      toast.success(`${p.name} connected`, {
+        description: "Cosmic AI will use it in your next build.",
+      });
+    } else {
+      toast(`${p.name} disconnected`);
+    }
   }
+
+  const connectedCount = Object.values(connected).filter(Boolean).length;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -95,11 +266,45 @@ export function PluginsDialog({
               <Sparkles className="h-4 w-4" />
             </span>
             Plugins & Integrations
+            {connectedCount > 0 && (
+              <span className="ml-1 rounded-full bg-accent/20 px-2 py-0.5 text-xs font-semibold text-accent">
+                {connectedCount} active
+              </span>
+            )}
           </DialogTitle>
           <DialogDescription>
-            Connect data sources, payments, AI and more so your agent can build with them.
+            Connect integrations — type <code className="rounded bg-secondary px-1 py-0.5 text-xs">@name</code> in the prompt to reference them, or they'll be used automatically when connected.
           </DialogDescription>
         </DialogHeader>
+
+        {/* Active chips */}
+        {connectedCount > 0 && (
+          <div className="flex flex-wrap gap-1.5 border-b border-border/40 px-5 py-2 sm:px-6">
+            {PLUGINS.filter((p) => connected[p.id]).map((p) => {
+              const Icon = p.icon;
+              return (
+                <motion.span
+                  key={p.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  className="flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 pl-2 pr-1 py-0.5 text-xs text-accent"
+                >
+                  <Icon className="h-3 w-3" />
+                  {p.name}
+                  <button
+                    onClick={() => toggle(p)}
+                    className="ml-0.5 rounded-full p-0.5 hover:bg-accent/20"
+                    aria-label={`Disconnect ${p.name}`}
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </motion.span>
+              );
+            })}
+          </div>
+        )}
 
         {/* search + categories */}
         <div className="space-y-3 px-5 pb-3 pt-4 sm:px-6">
@@ -143,7 +348,9 @@ export function PluginsDialog({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.96 }}
                     transition={{ duration: 0.2, delay: Math.min(i * 0.02, 0.2) }}
-                    className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/50 p-3 backdrop-blur transition-colors hover:border-primary/40"
+                    className={`flex items-center gap-3 rounded-2xl border bg-card/50 p-3 backdrop-blur transition-colors ${
+                      isOn ? "border-accent/40 bg-accent/5" : "border-border/60 hover:border-primary/40"
+                    }`}
                   >
                     <span
                       className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
@@ -166,12 +373,16 @@ export function PluginsDialog({
                       onClick={() => toggle(p)}
                       className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
                         isOn
-                          ? "bg-accent/15 text-accent"
+                          ? "bg-accent/15 text-accent hover:bg-destructive/10 hover:text-destructive"
                           : "bg-gradient-cosmic text-white hover:opacity-90"
                       }`}
                       aria-label={`${isOn ? "Disconnect" : "Connect"} ${p.name}`}
                     >
-                      {isOn ? <><Check className="h-3.5 w-3.5" /> Added</> : <><Plus className="h-3.5 w-3.5" /> Add</>}
+                      {isOn ? (
+                        <><Check className="h-3.5 w-3.5" /> Connected</>
+                      ) : (
+                        <><Plus className="h-3.5 w-3.5" /> Add</>
+                      )}
                     </button>
                   </motion.div>
                 );
