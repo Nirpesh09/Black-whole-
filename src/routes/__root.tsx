@@ -82,6 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Cosmic AI — Build websites with AI" },
       { name: "description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
       { name: "author", content: "Cosmic AI" },
+      { name: "google-site-verification", content: "QG0D2nUGsyCd2sf_k95eOf2J65y2kWsAaqhRLREYUYg" },
       { property: "og:title", content: "Cosmic AI — Build websites with AI" },
       { property: "og:description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
       { property: "og:type", content: "website" },
