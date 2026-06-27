@@ -132,7 +132,9 @@ export function AgentStatus({ phase }: { phase: "thinking" | "planning" | "worki
           >
             {cfg.sublabel}
           </motion.p>
+          <ThoughtStream phrases={cfg.stream} color={cfg.color} />
         </div>
+
 
         {/* Wave bars */}
         <div className="flex items-end gap-[3px] h-6 shrink-0">
