@@ -21,6 +21,9 @@ import {
   RotateCcw,
   Puzzle,
   Paperclip,
+  Maximize2,
+  Minimize2,
+
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
@@ -90,6 +93,8 @@ function Workspace() {
   const { connected, toggle } = useConnectedPlugins();
   const MENTION_OPTIONS = PLUGINS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, icon: p.icon, tint: p.tint }));
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [previewFull, setPreviewFull] = useState(false);
+
   const [publishOpen, setPublishOpen] = useState(false);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -570,11 +575,14 @@ function Workspace() {
 
         {/* Preview / Code panel */}
         <section
-          className={`relative w-full min-w-0 flex-col bg-[oklch(0.1_0.006_286)] md:flex md:w-1/2 ${
-            mobilePane === "preview" ? "flex" : "hidden"
+          className={`min-w-0 flex-col bg-[oklch(0.1_0.006_286)] ${
+            previewFull
+              ? "fixed inset-0 z-[60] flex w-full"
+              : `relative w-full md:flex md:w-1/2 ${mobilePane === "preview" ? "flex" : "hidden"}`
           }`}
         >
           <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">
+
             <div className="flex items-center gap-1 rounded-lg bg-card/60 p-0.5">
               <button
                 onClick={() => setView("preview")}
@@ -593,17 +601,28 @@ function Workspace() {
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
             </div>
-            {projectQ.data?.published && projectQ.data.slug && (
-              <a
-                href={`/p/${projectQ.data.slug}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1 text-xs text-accent hover:underline"
+            <div className="flex items-center gap-2">
+              {projectQ.data?.published && projectQ.data.slug && (
+                <a
+                  href={`/p/${projectQ.data.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden items-center gap-1 text-xs text-accent hover:underline sm:flex"
+                >
+                  {projectQ.data.slug}.cosmic.host <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              <button
+                onClick={() => setPreviewFull((f) => !f)}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-border/60 bg-card/60 text-muted-foreground transition-colors hover:text-foreground"
+                aria-label={previewFull ? "Exit full screen" : "Open full screen"}
+                title={previewFull ? "Exit full screen" : "Full screen preview"}
               >
-                {projectQ.data.slug}.cosmic.host <ExternalLink className="h-3 w-3" />
-              </a>
-            )}
+                {previewFull ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
+
 
           <div className="relative min-h-0 flex-1">
             {!html && !busy && (

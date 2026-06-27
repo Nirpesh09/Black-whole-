@@ -11,6 +11,7 @@ import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
+import { Typewriter } from "@/components/cosmic/typewriter";
 import { useEnsureSetup, useRedeemReferral } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
@@ -240,6 +241,19 @@ function HomePage() {
         >
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
             <Sparkles className="h-3 w-3 text-accent" /> Powered by Cosmic AI
+          </div>
+          <div className="mb-3 flex h-6 items-center justify-center">
+            <Typewriter
+              phrases={[
+                "Describe it. We build it. ✨",
+                "Launch a SaaS landing page in seconds…",
+                "Turn your idea into a live website…",
+                "Clone any site — just paste a URL…",
+                "From prompt to published. Instantly.",
+                "No code. Just imagination.",
+              ]}
+              className="font-mono text-sm text-accent"
+            />
           </div>
           <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
             What should we <span className="text-gradient-cosmic">build</span> today?

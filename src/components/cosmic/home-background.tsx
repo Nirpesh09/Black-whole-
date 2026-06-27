@@ -534,6 +534,91 @@ function AsteroidSystem() {
   );
 }
 
+// ─── Realistic shooting stars ─────────────────────────────────────────────────
+type Shot = { id: number; top: number; left: number; len: number; angle: number; dur: number };
+
+function ShootingStars() {
+  const [shots, setShots] = useState<Shot[]>([]);
+  const nextId = useRef(0);
+
+  useEffect(() => {
+    let alive = true;
+    function spawn() {
+      if (!alive) return;
+      const id = nextId.current++;
+      const shot: Shot = {
+        id,
+        top: Math.random() * 45,
+        left: 40 + Math.random() * 55,
+        len: 120 + Math.random() * 160,
+        angle: 18 + Math.random() * 14,
+        dur: 0.9 + Math.random() * 0.8,
+      };
+      setShots((prev) => [...prev.slice(-5), shot]);
+      setTimeout(() => setShots((prev) => prev.filter((s) => s.id !== id)), shot.dur * 1000 + 200);
+      const next = 2200 + Math.random() * 4200;
+      setTimeout(spawn, next);
+    }
+    const t = setTimeout(spawn, 1500);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, []);
+
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
+      {shots.map((s) => (
+        <motion.div
+          key={s.id}
+          style={{
+            position: "absolute",
+            top: `${s.top}%`,
+            left: `${s.left}%`,
+            transform: `rotate(${s.angle}deg)`,
+          }}
+          initial={{ opacity: 0 }}
+          animate={{
+            x: [0, -(typeof window !== "undefined" ? window.innerWidth : 1200) * 0.55],
+            y: [0, (typeof window !== "undefined" ? window.innerWidth : 1200) * 0.55 * Math.tan((s.angle * Math.PI) / 180)],
+            opacity: [0, 1, 1, 0],
+          }}
+          transition={{ duration: s.dur, ease: "easeIn", opacity: { times: [0, 0.1, 0.7, 1] } }}
+        >
+          {/* tail */}
+          <div
+            style={{
+              position: "absolute",
+              right: 0,
+              top: -1,
+              width: s.len,
+              height: 2,
+              background:
+                "linear-gradient(90deg, rgba(255,255,255,0), rgba(180,210,255,0.5) 55%, rgba(255,255,255,1))",
+              borderRadius: 2,
+              filter: "blur(0.4px)",
+            }}
+          />
+          {/* head */}
+          <div
+            style={{
+              position: "absolute",
+              right: -2,
+              top: -2.5,
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              background: "#fff",
+              boxShadow:
+                "0 0 8px 2px rgba(255,255,255,0.9), 0 0 18px 6px rgba(150,190,255,0.55)",
+            }}
+          />
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
 // ─── Main export ─────────────────────────────────────────────────────────────
 export function HomeBackground({ entered }: { entered: boolean }) {
   const [isDay] = useState(() => getIsDay());
@@ -543,47 +628,74 @@ export function HomeBackground({ entered }: { entered: boolean }) {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       style={{ background: "#000000" }}
     >
+      {/* Deep-space nebula texture */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background:
+            "radial-gradient(60% 50% at 22% 18%, rgba(80,40,140,0.22), transparent 60%)," +
+            "radial-gradient(55% 45% at 82% 26%, rgba(20,80,150,0.2), transparent 60%)," +
+            "radial-gradient(70% 60% at 50% 95%, rgba(120,40,90,0.18), transparent 65%)",
+        }}
+      />
+
       {/* Stars */}
       <StarCanvas />
+
+      {/* Shooting stars */}
+      <ShootingStars />
 
       {/* Asteroids */}
       <AsteroidSystem />
 
-      {/* Central celestial body — rises from below on entry */}
+      {/* Celestial body — RISES from below and rests at the bottom horizon,
+          covering the lower portion of the screen (never travels to the top). */}
       <div
         style={{
           position: "absolute",
-          top: "42%",
+          top: "88%",
           left: "50%",
           zIndex: 2,
           transform: "translate(-50%, -50%)",
         }}
       >
         <motion.div
-          initial={{ y: "115vh", opacity: 0, scale: 0.25 }}
-          animate={entered ? { y: 0, opacity: 1, scale: 1 } : {}}
+          initial={{ y: "60vh", opacity: 0, scale: 0.6 }}
+          animate={entered ? { y: 0, opacity: 1, scale: 1.35 } : {}}
           transition={{
-            y: { type: "spring", stiffness: 32, damping: 15, delay: 0.25 },
-            opacity: { duration: 1.2, delay: 0.25 },
-            scale: { type: "spring", stiffness: 38, damping: 18, delay: 0.25 },
+            y: { type: "spring", stiffness: 26, damping: 16, delay: 0.25 },
+            opacity: { duration: 1.4, delay: 0.25 },
+            scale: { type: "spring", stiffness: 30, damping: 18, delay: 0.25 },
           }}
         >
           {isDay ? <Sun /> : <Moon />}
         </motion.div>
       </div>
 
-      {/* Horizon glow — subtle gradient at bottom */}
+      {/* Horizon glow — richer gradient anchored at the bottom */}
       <div
         style={{
           position: "absolute",
           bottom: 0,
           left: 0,
           right: 0,
-          height: "35%",
+          height: "48%",
           background: isDay
-            ? "linear-gradient(to top, rgba(255,120,0,0.07), transparent)"
-            : "linear-gradient(to top, rgba(60,80,180,0.06), transparent)",
+            ? "linear-gradient(to top, rgba(255,150,30,0.16), rgba(255,90,0,0.06) 40%, transparent)"
+            : "linear-gradient(to top, rgba(80,100,210,0.16), rgba(60,80,180,0.06) 40%, transparent)",
           pointerEvents: "none",
+        }}
+      />
+      {/* Ground haze line */}
+      <div
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: "12%",
+          background: "linear-gradient(to top, rgba(0,0,0,0.9), transparent)",
         }}
       />
     </div>
