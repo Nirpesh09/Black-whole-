@@ -19,6 +19,10 @@ import {
   Plus,
   Sparkles,
   X,
+  Settings2,
+  KeyRound,
+  ExternalLink,
+  ChevronLeft,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -28,6 +32,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+
+export type PluginField = {
+  key: string;
+  label: string;
+  placeholder?: string;
+  type?: "text" | "password";
+};
 
 export type Plugin = {
   id: string;
