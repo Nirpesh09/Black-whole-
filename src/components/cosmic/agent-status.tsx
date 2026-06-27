@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState } from "react";
 import { Check, FileCode2, Loader2, Brain, Cpu, Hammer } from "lucide-react";
 
 const PHASE_CONFIG = {
@@ -9,6 +10,13 @@ const PHASE_CONFIG = {
     color: "oklch(0.72 0.18 280)",
     glow: "oklch(0.65 0.2 295 / 0.6)",
     gradient: "linear-gradient(135deg, oklch(0.55 0.22 280), oklch(0.65 0.2 295))",
+    stream: [
+      "Parsing your prompt…",
+      "Identifying key features…",
+      "Considering layout & sections…",
+      "Choosing a colour palette…",
+      "Mapping the user journey…",
+    ],
   },
   planning: {
     label: "Planning the build",
@@ -17,6 +25,13 @@ const PHASE_CONFIG = {
     color: "oklch(0.72 0.18 200)",
     glow: "oklch(0.72 0.18 200 / 0.6)",
     gradient: "linear-gradient(135deg, oklch(0.60 0.2 220), oklch(0.72 0.18 200))",
+    stream: [
+      "Outlining the file structure…",
+      "Defining components & styles…",
+      "Planning responsive breakpoints…",
+      "Wiring up interactions…",
+      "Finalising the build plan…",
+    ],
   },
   working: {
     label: "Building your site",
@@ -25,8 +40,41 @@ const PHASE_CONFIG = {
     color: "oklch(0.78 0.16 140)",
     glow: "oklch(0.78 0.16 140 / 0.5)",
     gradient: "linear-gradient(135deg, oklch(0.65 0.18 160), oklch(0.78 0.16 140))",
+    stream: [
+      "Generating markup…",
+      "Crafting Tailwind styles…",
+      "Adding animations…",
+      "Optimising for mobile…",
+      "Polishing the details…",
+    ],
   },
 };
+
+function ThoughtStream({ phrases, color }: { phrases: string[]; color: string }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setI((p) => (p + 1) % phrases.length), 1800);
+    return () => clearInterval(id);
+  }, [phrases.length]);
+  return (
+    <div className="mt-1.5 h-4 overflow-hidden">
+      <AnimatePresence mode="wait">
+        <motion.p
+          key={i}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.3 }}
+          className="truncate font-mono text-[11px]"
+          style={{ color }}
+        >
+          <span className="opacity-50">›</span> {phrases[i]}
+        </motion.p>
+      </AnimatePresence>
+    </div>
+  );
+}
+
 
 export function AgentStatus({ phase }: { phase: "thinking" | "planning" | "working" }) {
   const cfg = PHASE_CONFIG[phase];
