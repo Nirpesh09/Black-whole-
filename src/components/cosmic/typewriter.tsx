@@ -27,7 +27,9 @@ export function Typewriter({
 
     if (!deleting && text === current) {
       timeout.current = setTimeout(() => setDeleting(true), holdTime);
-      return () => timeout.current && clearTimeout(timeout.current);
+      return () => {
+        if (timeout.current) clearTimeout(timeout.current);
+      };
     }
 
     if (deleting && text === "") {
