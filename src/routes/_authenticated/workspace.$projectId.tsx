@@ -601,17 +601,28 @@ function Workspace() {
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
             </div>
-            {projectQ.data?.published && projectQ.data.slug && (
-              <a
-                href={`/p/${projectQ.data.slug}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1 text-xs text-accent hover:underline"
+            <div className="flex items-center gap-2">
+              {projectQ.data?.published && projectQ.data.slug && (
+                <a
+                  href={`/p/${projectQ.data.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden items-center gap-1 text-xs text-accent hover:underline sm:flex"
+                >
+                  {projectQ.data.slug}.cosmic.host <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              <button
+                onClick={() => setPreviewFull((f) => !f)}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-border/60 bg-card/60 text-muted-foreground transition-colors hover:text-foreground"
+                aria-label={previewFull ? "Exit full screen" : "Open full screen"}
+                title={previewFull ? "Exit full screen" : "Full screen preview"}
               >
-                {projectQ.data.slug}.cosmic.host <ExternalLink className="h-3 w-3" />
-              </a>
-            )}
+                {previewFull ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
+
 
           <div className="relative min-h-0 flex-1">
             {!html && !busy && (
