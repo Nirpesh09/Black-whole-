@@ -93,6 +93,8 @@ function Workspace() {
   const { connected, toggle } = useConnectedPlugins();
   const MENTION_OPTIONS = PLUGINS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, icon: p.icon, tint: p.tint }));
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [previewFull, setPreviewFull] = useState(false);
+
   const [publishOpen, setPublishOpen] = useState(false);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
