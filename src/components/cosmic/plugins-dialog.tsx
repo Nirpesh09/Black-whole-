@@ -436,6 +436,12 @@ export function PluginsDialog({
 }) {
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState("All");
+  const [configuring, setConfiguring] = useState<Plugin | null>(null);
+
+  useEffect(() => {
+    if (!open) setConfiguring(null);
+  }, [open]);
+
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
