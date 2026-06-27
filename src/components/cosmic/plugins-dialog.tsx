@@ -453,8 +453,13 @@ export function PluginsDialog({
   }, [query, cat]);
 
   function toggle(p: Plugin) {
-    onToggle(p.id);
     const isNowOn = !connected[p.id];
+    // Connecting an integration that needs credentials → open its config form.
+    if (isNowOn && (p.fields?.length ?? 0) > 0) {
+      setConfiguring(p);
+      return;
+    }
+    onToggle(p.id);
     if (isNowOn) {
       toast.success(`${p.name} connected`, {
         description: "Cosmic AI will use it in your next build.",
@@ -463,6 +468,7 @@ export function PluginsDialog({
       toast(`${p.name} disconnected`);
     }
   }
+
 
   const connectedCount = Object.values(connected).filter(Boolean).length;
 
