@@ -596,6 +596,15 @@ export function PluginsDialog({
                       </div>
                       <p className="truncate text-xs text-muted-foreground">{p.desc}</p>
                     </div>
+                    {isOn && (p.fields?.length ?? 0) > 0 && (
+                      <button
+                        onClick={() => setConfiguring(p)}
+                        className="flex shrink-0 items-center justify-center rounded-lg border border-border/60 bg-card/40 p-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                        aria-label={`Configure ${p.name}`}
+                      >
+                        <Settings2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     <button
                       onClick={() => toggle(p)}
                       className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
@@ -608,7 +617,7 @@ export function PluginsDialog({
                       {isOn ? (
                         <><Check className="h-3.5 w-3.5" /> Connected</>
                       ) : (
-                        <><Plus className="h-3.5 w-3.5" /> Add</>
+                        <><Plus className="h-3.5 w-3.5" /> {(p.fields?.length ?? 0) > 0 ? "Configure" : "Add"}</>
                       )}
                     </button>
                   </motion.div>
@@ -620,6 +629,9 @@ export function PluginsDialog({
             <p className="py-10 text-center text-sm text-muted-foreground">No integrations match your search.</p>
           )}
         </div>
+        </>
+        )}
+
       </DialogContent>
     </Dialog>
   );
