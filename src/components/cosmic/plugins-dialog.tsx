@@ -49,6 +49,8 @@ export type Plugin = {
   tint: string;
   popular?: boolean;
   promptHint: string; // injected into the AI prompt when connected
+  fields?: PluginField[]; // configuration inputs (API keys, account ids, etc.)
+  docsUrl?: string; // where to obtain the credentials
 };
 
 export const PLUGINS: Plugin[] = [
