@@ -1,6 +1,18 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createAnthropic } from "@ai-sdk/anthropic";
 
+// Patch global WebSocket for Node.js < 22 (Anthropic SDK requires it)
+if (typeof globalThis.WebSocket === "undefined") {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const ws = require("ws");
+    // @ts-expect-error patching global
+    globalThis.WebSocket = ws.WebSocket ?? ws;
+  } catch {
+    /* ws not installed, ignore */
+  }
+}
+
 export type AIModel = "gemini-flash" | "claude-opus";
 
 export function getModelProvider(model: AIModel = "gemini-flash") {

@@ -4,7 +4,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift, Clock, Globe, ArrowRight, Puzzle, Zap, ChevronDown } from "lucide-react";
+import {
+  ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift,
+  Clock, Globe, ArrowRight, Puzzle, Zap, ChevronDown, Wand2, Check,
+} from "lucide-react";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { HomeBackground } from "@/components/cosmic/home-background";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
@@ -15,8 +18,17 @@ import { Typewriter } from "@/components/cosmic/typewriter";
 import { useEnsureSetup, useRedeemReferral, useMe } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
-import type { AIModel } from "@/lib/agent.functions";
+import { analyzePrompt } from "@/lib/agent.functions";
 
+export type AIModel = "gemini-flash" | "claude-opus";
+
+type ClarifyQuestion = { question: string; options: string[]; suggested: number };
+type ClarifyState = {
+  intro: string;
+  questions: ClarifyQuestion[];
+  answers: (string | null)[];
+  pendingPrompt: string;
+};
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -34,25 +46,12 @@ const SUGGESTIONS = [
 ];
 
 const MENTION_OPTIONS = PLUGINS.map((p) => ({
-  id: p.id,
-  name: p.name,
-  desc: p.desc,
-  icon: p.icon,
-  tint: p.tint,
+  id: p.id, name: p.name, desc: p.desc, icon: p.icon, tint: p.tint,
 }));
 
 const MODEL_OPTIONS: { id: AIModel; label: string; description: string; badge?: string }[] = [
-  {
-    id: "gemini-flash",
-    label: "Gemini Flash",
-    description: "Fast & efficient",
-  },
-  {
-    id: "claude-opus",
-    label: "Claude Opus 4.6",
-    description: "Most capable",
-    badge: "Best",
-  },
+  { id: "gemini-flash", label: "Gemini Flash", description: "Fast & efficient" },
+  { id: "claude-opus",  label: "Claude Opus 4.6", description: "Most capable", badge: "Best" },
 ];
 
 function HomePage() {
@@ -60,20 +59,25 @@ function HomePage() {
   const { user, loading } = useAuth();
   const ensure = useEnsureSetup();
   const create = useServerFn(createProject);
+  const analyze = useServerFn(analyzePrompt);
   const { data: me } = useMe(!!user);
   const projectsQ = useQuery({
     queryKey: ["projects"],
     queryFn: () => listProjects(),
     enabled: !!user,
   });
+
   const [prompt, setPrompt] = useState("");
   const [focused, setFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState<AIModel>("gemini-flash");
   const [bonus, setBonus] = useState<number | null>(null);
+  const [clarifying, setClarifying] = useState<ClarifyState | null>(null);
+
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const redeemReferral = useRedeemReferral();
@@ -82,8 +86,9 @@ function HomePage() {
 
   const credits = me?.credits?.balance ?? null;
   const currentModelInfo = MODEL_OPTIONS.find((m) => m.id === selectedModel) ?? MODEL_OPTIONS[0];
+  const busy = submitting || analyzing;
 
-  // Sync model preference from localStorage after mount (avoids SSR hydration mismatch)
+  // Sync model preference from localStorage after mount
   useEffect(() => {
     const stored = localStorage.getItem("cosmic_model") as AIModel | null;
     if (stored) setSelectedModel(stored);
@@ -111,9 +116,7 @@ function HomePage() {
           localStorage.removeItem("cosmic_ref_code");
           if (res.ok) setBonus(res.bonus);
         }
-      } catch {
-        /* ignore */
-      }
+      } catch { /* ignore */ }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
@@ -132,30 +135,21 @@ function HomePage() {
     setModelOpen(false);
   }
 
-  async function submit(text?: string) {
-    const value = (text ?? prompt).trim();
-    if (!value || submitting) return;
-    setSubmitting(true);
-
-    // Resolve @mentions in the prompt: replace @IntegrationName with the integration's promptHint
-    let resolvedPrompt = value;
+  function buildResolvedPrompt(rawPrompt: string): string {
+    let resolved = rawPrompt;
     for (const plugin of PLUGINS) {
-      const mentionRe = new RegExp(`@${plugin.name}\\b`, "gi");
-      if (mentionRe.test(resolvedPrompt)) {
-        resolvedPrompt = resolvedPrompt.replace(mentionRe, `${plugin.name} (${plugin.promptHint})`);
-      }
+      const re = new RegExp(`@${plugin.name}\\b`, "gi");
+      if (re.test(resolved))
+        resolved = resolved.replace(re, `${plugin.name} (${plugin.promptHint})`);
     }
+    const ctx = getConnectedPromptContext(connected);
+    const withAttachments = attachments.length
+      ? `[Attachments: ${attachments.join(", ")}]` : "";
+    return [resolved, withAttachments, ctx].filter(Boolean).join("\n\n");
+  }
 
-    // Append context from any connected integrations not already mentioned
-    const connectedContext = getConnectedPromptContext(connected);
-    const fullPrompt = [
-      resolvedPrompt,
-      attachments.length ? `[Attachments provided by user: ${attachments.join(", ")}]` : "",
-      connectedContext,
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-
+  async function navigateToWorkspace(fullPrompt: string) {
+    setSubmitting(true);
     try {
       const project = await create({ data: { prompt: fullPrompt } });
       navigate({
@@ -167,6 +161,64 @@ function HomePage() {
       toast.error(err instanceof Error ? err.message : "Could not start project");
       setSubmitting(false);
     }
+  }
+
+  async function submit(text?: string) {
+    const value = (text ?? prompt).trim();
+    if (!value || busy) return;
+
+    // Reset any previous clarification
+    setClarifying(null);
+    setAnalyzing(true);
+
+    try {
+      const res = await analyze({ data: { prompt: value, model: selectedModel } });
+      if (res.needsClarification && res.questions.length > 0) {
+        setClarifying({
+          intro: res.intro,
+          questions: res.questions,
+          answers: res.questions.map(() => null),
+          pendingPrompt: value,
+        });
+        setAnalyzing(false);
+        return;
+      }
+    } catch {
+      /* if analysis fails, continue without clarification */
+    }
+
+    setAnalyzing(false);
+    await navigateToWorkspace(buildResolvedPrompt(value));
+  }
+
+  function selectAnswer(qi: number, option: string) {
+    if (!clarifying) return;
+    setClarifying({
+      ...clarifying,
+      answers: clarifying.answers.map((a, i) => (i === qi ? option : a)),
+    });
+  }
+
+  function autoAnswer() {
+    if (!clarifying) return;
+    setClarifying({
+      ...clarifying,
+      answers: clarifying.questions.map((q) => q.options[q.suggested]),
+    });
+  }
+
+  async function buildWithAnswers() {
+    if (!clarifying) return;
+    const answers = clarifying.questions.map((q, i) => ({
+      question: q.question,
+      answer: clarifying.answers[i] ?? q.options[q.suggested],
+    }));
+    const answerCtx = answers.map((a) => `- ${a.question}: ${a.answer}`).join("\n");
+    const fullPrompt = buildResolvedPrompt(
+      `${clarifying.pendingPrompt}\n\nUser preferences:\n${answerCtx}`
+    );
+    setClarifying(null);
+    await navigateToWorkspace(fullPrompt);
   }
 
   function onFiles(e: React.ChangeEvent<HTMLInputElement>) {
@@ -197,9 +249,7 @@ function HomePage() {
       <AnimatePresence>
         {bonus !== null && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-[60] grid place-items-center bg-background/70 p-4 backdrop-blur-sm"
             onClick={() => setBonus(null)}
           >
@@ -232,9 +282,7 @@ function HomePage() {
       </AnimatePresence>
 
       <header className="flex items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
-        <Link to="/">
-          <CosmicWordmark />
-        </Link>
+        <Link to="/"><CosmicWordmark /></Link>
         <div className="flex items-center gap-1.5 sm:gap-3">
           <button
             onClick={() => setPluginsOpen(true)}
@@ -258,12 +306,7 @@ function HomePage() {
         </div>
       </header>
 
-      <PluginsDialog
-        open={pluginsOpen}
-        onOpenChange={setPluginsOpen}
-        connected={connected}
-        onToggle={toggle}
-      />
+      <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} connected={connected} onToggle={toggle} />
 
       <main className="mx-auto flex min-h-[calc(100vh-88px)] max-w-3xl flex-col items-center justify-center px-4 pb-24">
         <motion.div
@@ -296,6 +339,7 @@ function HomePage() {
             {" "}Type <code className="rounded bg-card/60 px-1.5 py-0.5 text-xs font-mono text-accent">@</code> to mention an integration.
           </p>
 
+          {/* ── Prompt box ── */}
           <motion.div
             animate={{
               boxShadow: focused
@@ -305,7 +349,7 @@ function HomePage() {
             transition={{ duration: 0.25 }}
             className="mt-8 rounded-2xl bg-card/70 p-2 text-left backdrop-blur-xl"
           >
-            {/* Active integration chips */}
+            {/* Integration chips */}
             {connectedList.length > 0 && (
               <div className="flex flex-wrap gap-1.5 px-2 pt-1.5 pb-1">
                 {connectedList.map((p) => {
@@ -319,11 +363,7 @@ function HomePage() {
                     >
                       <Icon className="h-2.5 w-2.5" />
                       {p.name}
-                      <button
-                        onClick={() => toggle(p.id)}
-                        className="ml-0.5 rounded-full p-0.5 hover:bg-accent/20"
-                        aria-label={`Remove ${p.name}`}
-                      >
+                      <button onClick={() => toggle(p.id)} className="ml-0.5 rounded-full p-0.5 hover:bg-accent/20" aria-label={`Remove ${p.name}`}>
                         <X className="h-2 w-2" />
                       </button>
                     </motion.span>
@@ -332,15 +372,13 @@ function HomePage() {
               </div>
             )}
 
+            {/* Attachment chips */}
             {attachments.length > 0 && (
               <div className="flex flex-wrap gap-2 px-2 pb-1 pt-1">
                 {attachments.map((a, i) => (
                   <span key={i} className="flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs">
                     {a}
-                    <button
-                      onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}
-                      aria-label={`Remove attachment ${a}`}
-                    >
+                    <button onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}>
                       <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
                     </button>
                   </span>
@@ -352,17 +390,16 @@ function HomePage() {
               <button
                 onClick={() => fileRef.current?.click()}
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                aria-label="Attach image or file"
-                title="Attach image or file"
+                aria-label="Attach file"
               >
                 <Plus className="h-5 w-5" />
               </button>
               <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" className="hidden" onChange={onFiles} />
+
               <button
                 onClick={() => setPluginsOpen(true)}
                 className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                aria-label="Add plugins & integrations"
-                title="Plugins & integrations — or type @ in the prompt"
+                aria-label="Plugins"
               >
                 <Puzzle className="h-5 w-5" />
                 {connectedList.length > 0 && (
@@ -371,6 +408,7 @@ function HomePage() {
                   </span>
                 )}
               </button>
+
               <AtMentionTextarea
                 textareaRef={taRef}
                 value={prompt}
@@ -378,29 +416,32 @@ function HomePage() {
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    submit();
-                  }
+                  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
                 }}
                 rows={1}
                 placeholder="Build a modern landing page… type @ to add an integration"
                 className="max-h-[220px] flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] outline-none placeholder:text-muted-foreground"
                 options={MENTION_OPTIONS}
               />
+
               <button
                 onClick={() => submit()}
-                disabled={!prompt.trim() || submitting}
+                disabled={!prompt.trim() || busy}
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-cosmic text-white transition-all hover:scale-105 disabled:scale-100 disabled:opacity-40"
-                aria-label="Send prompt"
+                aria-label="Send"
               >
-                {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
+                {analyzing ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : submitting ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <ArrowUp className="h-5 w-5" />
+                )}
               </button>
             </div>
 
-            {/* Bottom toolbar: credits display + model selector */}
-            <div className="flex items-center justify-between px-2 pb-1 pt-2 border-t border-border/30 mt-1">
-              {/* Credits */}
+            {/* Bottom toolbar: credits + model selector */}
+            <div className="flex items-center justify-between border-t border-border/30 mt-1 px-2 pb-1 pt-2">
               <div className="flex items-center gap-1.5">
                 <Zap className="h-3.5 w-3.5 text-accent" />
                 {credits !== null ? (
@@ -408,11 +449,10 @@ function HomePage() {
                     <span className="font-semibold text-foreground">{credits}</span> credits
                   </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Loading…</span>
+                  <span className="text-xs text-muted-foreground">— credits</span>
                 )}
               </div>
 
-              {/* Model selector */}
               <div className="relative">
                 <button
                   onClick={() => setModelOpen((o) => !o)}
@@ -446,16 +486,12 @@ function HomePage() {
                             <div className="flex items-center gap-1.5 font-medium">
                               {m.label}
                               {m.badge && (
-                                <span className="rounded-full bg-accent/20 px-1.5 py-0.5 text-[9px] font-bold text-accent">
-                                  {m.badge}
-                                </span>
+                                <span className="rounded-full bg-accent/20 px-1.5 py-0.5 text-[9px] font-bold text-accent">{m.badge}</span>
                               )}
                             </div>
                             <div className="text-xs text-muted-foreground">{m.description}</div>
                           </div>
-                          {selectedModel === m.id && (
-                            <div className="h-1.5 w-1.5 rounded-full bg-accent" />
-                          )}
+                          {selectedModel === m.id && <div className="h-1.5 w-1.5 rounded-full bg-accent" />}
                         </button>
                       ))}
                     </motion.div>
@@ -465,24 +501,110 @@ function HomePage() {
             </div>
           </motion.div>
 
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {SUGGESTIONS.map((s, i) => (
-              <motion.button
-                key={s}
-                initial={{ opacity: 0, y: 8 }}
+          {/* ── Auto-clarification panel ── */}
+          <AnimatePresence>
+            {clarifying && (
+              <motion.div
+                initial={{ opacity: 0, y: -12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 + i * 0.06 }}
-                onClick={() => {
-                  setPrompt(s);
-                  submit(s);
-                }}
-                disabled={submitting}
-                className="rounded-full border border-border/60 bg-card/40 px-3.5 py-1.5 text-sm text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.28, ease: "easeOut" }}
+                className="mt-3 rounded-2xl border border-border/60 bg-card/80 p-4 text-left backdrop-blur-xl"
               >
-                {s}
-              </motion.button>
-            ))}
-          </div>
+                {/* Header */}
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <p className="text-sm text-muted-foreground leading-relaxed">{clarifying.intro}</p>
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      onClick={autoAnswer}
+                      className="flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent/20"
+                    >
+                      <Wand2 className="h-3.5 w-3.5" />
+                      Auto-answer
+                    </button>
+                    <button
+                      onClick={() => setClarifying(null)}
+                      className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Questions */}
+                <div className="space-y-4">
+                  {clarifying.questions.map((q, qi) => (
+                    <div key={qi}>
+                      <p className="mb-2 text-sm font-medium text-foreground">{q.question}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {q.options.map((opt, oi) => {
+                          const selected = clarifying.answers[qi] === opt;
+                          const isSuggested = oi === q.suggested && clarifying.answers[qi] === null;
+                          return (
+                            <button
+                              key={oi}
+                              onClick={() => selectAnswer(qi, opt)}
+                              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-all ${
+                                selected
+                                  ? "border-accent bg-accent/15 text-accent"
+                                  : isSuggested
+                                  ? "border-border/80 bg-secondary/60 text-foreground hover:border-accent/50 hover:bg-accent/10"
+                                  : "border-border/40 bg-card/60 text-muted-foreground hover:border-border/80 hover:text-foreground"
+                              }`}
+                            >
+                              {selected && <Check className="h-3 w-3 shrink-0" />}
+                              {opt}
+                              {isSuggested && !selected && (
+                                <span className="rounded-full bg-secondary px-1 py-0.5 text-[9px] text-muted-foreground">
+                                  suggested
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Build button */}
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <p className="text-xs text-muted-foreground">
+                    {clarifying.answers.every((a) => a !== null)
+                      ? "All answered — ready to build!"
+                      : `${clarifying.answers.filter((a) => a !== null).length} / ${clarifying.questions.length} answered`}
+                  </p>
+                  <button
+                    onClick={buildWithAnswers}
+                    disabled={submitting}
+                    className="flex items-center gap-2 rounded-xl bg-gradient-cosmic px-4 py-2 text-sm font-semibold text-white transition-all hover:scale-105 hover:opacity-90 disabled:scale-100 disabled:opacity-50"
+                  >
+                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+                    Build Now
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Suggestion chips */}
+          {!clarifying && (
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {SUGGESTIONS.map((s, i) => (
+                <motion.button
+                  key={s}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.3 + i * 0.06 }}
+                  onClick={() => { setPrompt(s); submit(s); }}
+                  disabled={busy}
+                  className="rounded-full border border-border/60 bg-card/40 px-3.5 py-1.5 text-sm text-muted-foreground backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+                >
+                  {s}
+                </motion.button>
+              ))}
+            </div>
+          )}
         </motion.div>
 
         {/* Recent projects */}
@@ -497,10 +619,7 @@ function HomePage() {
               <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Clock className="h-4 w-4" /> Recent projects
               </h2>
-              <Link
-                to="/showcase"
-                className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-              >
+              <Link to="/showcase" className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
                 Showcase <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
