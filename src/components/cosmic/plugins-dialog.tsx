@@ -492,8 +492,20 @@ export function PluginsDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {configuring ? (
+          <PluginConfigForm
+            plugin={configuring}
+            onBack={() => setConfiguring(null)}
+            onSaved={() => {
+              if (!connected[configuring.id]) onToggle(configuring.id);
+              setConfiguring(null);
+            }}
+          />
+        ) : (
+        <>
         {/* Active chips */}
         {connectedCount > 0 && (
+
           <div className="flex flex-wrap gap-1.5 border-b border-border/40 px-5 py-2 sm:px-6">
             {PLUGINS.filter((p) => connected[p.id]).map((p) => {
               const Icon = p.icon;
