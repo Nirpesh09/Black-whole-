@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState, useCallback } from "react";
 
 function getIsDay() {
@@ -51,7 +51,6 @@ function StarCanvas() {
         const cx = s.x * canvas!.width;
         const cy = s.y * canvas!.height;
 
-        // Draw glow for bigger stars
         if (s.r > 1.1) {
           const grd = ctx!.createRadialGradient(cx, cy, 0, cx, cy, r * 5);
           grd.addColorStop(0, `rgba(${s.color}, ${alpha * 0.45})`);
@@ -219,14 +218,14 @@ const CRATERS = [
   { top: "38%", left: "38%", w: "6%",  lit: "32% 32%" },
 ];
 
-function Moon() {
+function Moon({ size = 320 }: { size?: number }) {
   return (
-    <div style={{ position: "relative", width: 320, height: 320 }}>
+    <div style={{ position: "relative", width: size, height: size }}>
       {/* Far blue glow */}
       <motion.div
         style={{
           position: "absolute",
-          inset: -90,
+          inset: -size * 0.28,
           borderRadius: "50%",
           background:
             "radial-gradient(circle, rgba(130,160,255,0.16), rgba(70,90,220,0.06) 45%, transparent 70%)",
@@ -238,7 +237,7 @@ function Moon() {
       <motion.div
         style={{
           position: "absolute",
-          inset: -30,
+          inset: -size * 0.09,
           borderRadius: "50%",
           background:
             "radial-gradient(circle, rgba(160,180,255,0.18), rgba(80,100,220,0.06) 55%, transparent 75%)",
@@ -490,7 +489,7 @@ function AsteroidSystem() {
   const spawn = useCallback(() => {
     const { vw } = scrRef.current;
     const id = nextId.current++;
-    const size = 90 + Math.random() * 90; // 90–180px — BIG
+    const size = 90 + Math.random() * 90;
     const margin = Math.max(40, vw * 0.05);
     const data: AsteroidData = {
       id,
@@ -507,12 +506,10 @@ function AsteroidSystem() {
   }, []);
 
   useEffect(() => {
-    // Staggered initial bursts
     const t1 = setTimeout(spawn, 700);
     const t2 = setTimeout(spawn, 4200);
     const t3 = setTimeout(spawn, 8500);
     const t4 = setTimeout(spawn, 13500);
-    // Continuous spawning
     const iv = setInterval(spawn, 5500);
     return () => {
       clearTimeout(t1);
@@ -534,12 +531,21 @@ function AsteroidSystem() {
   );
 }
 
-// ─── Realistic shooting stars ─────────────────────────────────────────────────
+// ─── Shooting stars — with moon-rise effect on each star ───────────────────
 type Shot = { id: number; top: number; left: number; len: number; angle: number; dur: number };
+type MoonRise = { id: number; triggeredAt: number; duration: number };
 
-function ShootingStars() {
+function ShootingStars({ onShot }: { onShot?: () => void }) {
   const [shots, setShots] = useState<Shot[]>([]);
+  const [vw, setVw] = useState(1200);
   const nextId = useRef(0);
+
+  useEffect(() => {
+    setVw(window.innerWidth);
+    const onResize = () => setVw(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -555,6 +561,7 @@ function ShootingStars() {
         dur: 0.9 + Math.random() * 0.8,
       };
       setShots((prev) => [...prev.slice(-5), shot]);
+      onShot?.();
       setTimeout(() => setShots((prev) => prev.filter((s) => s.id !== id)), shot.dur * 1000 + 200);
       const next = 2200 + Math.random() * 4200;
       setTimeout(spawn, next);
@@ -564,7 +571,7 @@ function ShootingStars() {
       alive = false;
       clearTimeout(t);
     };
-  }, []);
+  }, [onShot]);
 
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
@@ -579,8 +586,8 @@ function ShootingStars() {
           }}
           initial={{ opacity: 0 }}
           animate={{
-            x: [0, -(typeof window !== "undefined" ? window.innerWidth : 1200) * 0.55],
-            y: [0, (typeof window !== "undefined" ? window.innerWidth : 1200) * 0.55 * Math.tan((s.angle * Math.PI) / 180)],
+            x: [0, -vw * 0.55],
+            y: [0, vw * 0.55 * Math.tan((s.angle * Math.PI) / 180)],
             opacity: [0, 1, 1, 0],
           }}
           transition={{ duration: s.dur, ease: "easeIn", opacity: { times: [0, 0.1, 0.7, 1] } }}
@@ -619,6 +626,53 @@ function ShootingStars() {
   );
 }
 
+// ─── Moon rise triggered by shooting stars ────────────────────────────────────
+function ShootingStarMoonRise({ isDay }: { isDay: boolean }) {
+  const [rises, setRises] = useState<MoonRise[]>([]);
+  const nextId = useRef(0);
+
+  const handleShot = useCallback(() => {
+    if (isDay) return; // only show moon at night
+    const id = nextId.current++;
+    const duration = 5000;
+    setRises((prev) => [...prev.slice(-2), { id, triggeredAt: Date.now(), duration }]);
+    setTimeout(() => setRises((prev) => prev.filter((r) => r.id !== id)), duration + 1000);
+  }, [isDay]);
+
+  return (
+    <>
+      {/* Shooting stars — fires onShot callback */}
+      <ShootingStars onShot={handleShot} />
+
+      {/* Moon rises from mountains center on each shooting star (night only) */}
+      <AnimatePresence>
+        {rises.map((r) => (
+          <motion.div
+            key={r.id}
+            style={{
+              position: "absolute",
+              bottom: 0,
+              left: "50%",
+              transform: "translateX(-50%)",
+              zIndex: 3,
+              pointerEvents: "none",
+            }}
+            initial={{ y: 180, opacity: 0 }}
+            animate={{ y: -80, opacity: 1 }}
+            exit={{ y: 180, opacity: 0 }}
+            transition={{
+              y: { type: "spring", stiffness: 28, damping: 14 },
+              opacity: { duration: 1.2 },
+            }}
+          >
+            <Moon size={160} />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </>
+  );
+}
+
 // ─── Main export ─────────────────────────────────────────────────────────────
 export function HomeBackground({ entered }: { entered: boolean }) {
   const [isDay] = useState(() => getIsDay());
@@ -643,37 +697,37 @@ export function HomeBackground({ entered }: { entered: boolean }) {
       {/* Stars */}
       <StarCanvas />
 
-      {/* Shooting stars */}
-      <ShootingStars />
+      {/* Shooting stars — with moon-rise on each shot (night only), no moon on asteroids */}
+      <ShootingStarMoonRise isDay={isDay} />
 
-      {/* Asteroids */}
+      {/* Asteroids — rock only, no moon effect */}
       <AsteroidSystem />
 
-      {/* Celestial body — RISES from below and rests at the bottom horizon,
-          covering the lower portion of the screen (never travels to the top). */}
+      {/* PRIMARY CELESTIAL BODY — rises fully from mountains center.
+          No scale shrink: starts below screen, rises to show the full disc. */}
       <div
         style={{
           position: "absolute",
-          top: "88%",
+          bottom: 0,
           left: "50%",
+          transform: "translateX(-50%)",
           zIndex: 2,
-          transform: "translate(-50%, -50%)",
+          pointerEvents: "none",
         }}
       >
         <motion.div
-          initial={{ y: "60vh", opacity: 0, scale: 0.6 }}
-          animate={entered ? { y: 0, opacity: 1, scale: 1.35 } : {}}
+          initial={{ y: 380, opacity: 0 }}
+          animate={entered ? { y: -110, opacity: 1 } : {}}
           transition={{
-            y: { type: "spring", stiffness: 26, damping: 16, delay: 0.25 },
-            opacity: { duration: 1.4, delay: 0.25 },
-            scale: { type: "spring", stiffness: 30, damping: 18, delay: 0.25 },
+            y: { type: "spring", stiffness: 20, damping: 15, delay: 0.3 },
+            opacity: { duration: 1.6, delay: 0.3 },
           }}
         >
           {isDay ? <Sun /> : <Moon />}
         </motion.div>
       </div>
 
-      {/* Horizon glow — richer gradient anchored at the bottom */}
+      {/* Horizon glow */}
       <div
         style={{
           position: "absolute",
@@ -687,15 +741,15 @@ export function HomeBackground({ entered }: { entered: boolean }) {
           pointerEvents: "none",
         }}
       />
-      {/* Ground haze line */}
+      {/* Ground haze / mountain silhouette */}
       <div
         style={{
           position: "absolute",
           bottom: 0,
           left: 0,
           right: 0,
-          height: "12%",
-          background: "linear-gradient(to top, rgba(0,0,0,0.9), transparent)",
+          height: "14%",
+          background: "linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.7) 40%, transparent 100%)",
         }}
       />
     </div>

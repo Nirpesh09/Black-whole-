@@ -127,6 +127,7 @@ function Workspace() {
   const runGeneration = useCallback(
     async (prompt: string, answers: { question: string; answer: string }[], isIteration: boolean) => {
       lastRunRef.current = { prompt, answers, isIteration };
+      const model = (typeof window !== "undefined" ? localStorage.getItem("cosmic_model") : null) ?? "gemini-flash";
       // Clear any prior error cards before retrying.
       setChat((c) => c.filter((item) => item.type !== "error"));
       setPhase("thinking");
@@ -135,7 +136,7 @@ function Workspace() {
         // Phase 1: get the real plan + file list (fast). Show it immediately.
         setPhase("planning");
         const plan = await planBuildFn({
-          data: { projectId, prompt, answers, isIteration },
+          data: { projectId, prompt, answers, isIteration, model },
         });
 
         assistantId = crypto.randomUUID();
@@ -161,6 +162,7 @@ function Workspace() {
             summary: plan.summary,
             plan: plan.plan,
             files: plan.files,
+            model,
           },
         }).finally(() => {
           buildDone = true;

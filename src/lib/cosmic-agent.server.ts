@@ -1,9 +1,7 @@
 // Server-only AI logic for the Cosmic AI agent.
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "./ai-gateway.server";
-
-const MODEL = "google/gemini-3-flash-preview";
+import { getModelProvider, type AIModel } from "./ai-gateway.server";
 
 export type CloneReference = {
   url: string;
@@ -21,8 +19,7 @@ export function extractCloneUrl(prompt: string): string | null {
   return wantsClone ? m[0].replace(/[.,)]+$/, "") : null;
 }
 
-// Fetches a page server-side and extracts a compact reference (title, meta,
-// visible text) the model can use to faithfully recreate the design.
+// Fetches a page server-side and extracts a compact reference.
 export async function fetchCloneReference(url: string): Promise<CloneReference | null> {
   try {
     const controller = new AbortController();
@@ -75,12 +72,6 @@ Extracted page content:
 """${ref.text}"""`;
 }
 
-function getProvider() {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("Missing LOVABLE_API_KEY");
-  return createLovableAiGatewayProvider(key);
-}
-
 const PERSONA = `You are Cosmic AI, a friendly, highly competent senior product engineer who builds beautiful, modern websites. You are warm, concise, and confident — like a great pair-programmer. You build production-quality, visually striking single-page websites.`;
 
 export type ClarifyQuestion = {
@@ -101,10 +92,10 @@ const analyzeSchema = z.object({
   ),
 });
 
-export async function analyzePromptAI(prompt: string) {
-  const provider = getProvider();
+export async function analyzePromptAI(prompt: string, model: AIModel = "gemini-flash") {
+  const provider = getModelProvider(model);
   const { output } = await generateText({
-    model: provider(MODEL),
+    model: provider,
     output: Output.object({ schema: analyzeSchema }),
     system: `${PERSONA}
 The user gives you a website idea. Analyze it and produce 2 to 4 short, high-impact clarifying questions that will make the final website dramatically better (e.g. style/vibe, color direction, target audience, key sections, tone). Each question must have 2-4 concrete clickable options. Pick the best default option index in "suggested". Keep "intro" to one friendly sentence acknowledging the idea. Always set needsClarification true unless the prompt is already extremely detailed.`,
@@ -113,7 +104,7 @@ The user gives you a website idea. Analyze it and produce 2 to 4 short, high-imp
   return output;
 }
 
-// ---- Phase 1: fast planning (name, summary, plan, files) — shown live ----
+// ---- Phase 1: fast planning (name, summary, plan, files) ----
 const planSchema = z.object({
   name: z.string(),
   summary: z.string(),
@@ -126,8 +117,9 @@ export async function planBuildAI(opts: {
   answers: { question: string; answer: string }[];
   previousHtml?: string | null;
   cloneReference?: CloneReference | null;
+  model?: AIModel;
 }) {
-  const provider = getProvider();
+  const provider = getModelProvider(opts.model ?? "gemini-flash");
   const answerText = opts.answers.length
     ? opts.answers.map((a) => `- ${a.question} => ${a.answer}`).join("\n")
     : "(none provided)";
@@ -137,7 +129,7 @@ export async function planBuildAI(opts: {
   const clone = cloneBlock(opts.cloneReference);
 
   const { output } = await generateText({
-    model: provider(MODEL),
+    model: provider,
     output: Output.object({ schema: planSchema }),
     system: `${PERSONA}
 
@@ -166,9 +158,6 @@ const filesSchema = z.object({
     .max(8),
 });
 
-// Combine a multi-file project into one self-contained HTML document so it can
-// render inside a sandboxed <iframe srcDoc> (relative file refs don't resolve
-// there) and be published as a single document.
 export function assembleHtml(files: GeneratedFile[]): string {
   const byName = new Map(files.map((f) => [f.path.replace(/^\.?\//, ""), f.content]));
   const htmlFile =
@@ -177,7 +166,6 @@ export function assembleHtml(files: GeneratedFile[]): string {
     files[0];
   let html = htmlFile?.content ?? "";
 
-  // Inline <link rel="stylesheet" href="styles.css"> -> <style>...</style>
   html = html.replace(
     /<link[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi,
     (match, href: string) => {
@@ -187,7 +175,6 @@ export function assembleHtml(files: GeneratedFile[]): string {
     },
   );
 
-  // Inline <script src="app.js"></script> -> <script>...</script>
   html = html.replace(
     /<script[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi,
     (match, src: string) => {
@@ -207,8 +194,9 @@ export async function generateHtmlAI(opts: {
   plan: string[];
   name: string;
   cloneReference?: CloneReference | null;
+  model?: AIModel;
 }): Promise<{ files: GeneratedFile[]; html: string }> {
-  const provider = getProvider();
+  const provider = getModelProvider(opts.model ?? "gemini-flash");
   const answerText = opts.answers.length
     ? opts.answers.map((a) => `- ${a.question} => ${a.answer}`).join("\n")
     : "(none provided)";
@@ -219,7 +207,7 @@ export async function generateHtmlAI(opts: {
   const clone = cloneBlock(opts.cloneReference);
 
   const { output } = await generateText({
-    model: provider(MODEL),
+    model: provider,
     output: Output.object({ schema: filesSchema }),
     system: `${PERSONA}
 
@@ -249,10 +237,7 @@ ${answerText}${iterationContext}${clone}`,
   return { files, html };
 }
 
-
-// Auto-answer: pick best answers for the questions (used by the Auto-answer button server-side fallback).
 export async function autoAnswerAI(prompt: string, questions: ClarifyQuestion[]) {
-  // Deterministic: choose the model-suggested option for each question.
   return questions.map((q) => ({
     question: q.question,
     answer: q.options[q.suggested] ?? q.options[0],

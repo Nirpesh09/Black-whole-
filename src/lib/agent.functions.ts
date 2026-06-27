@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { AIModel } from "./ai-gateway.server";
+
+export type { AIModel };
 
 export function estimateCredits(prompt: string) {
   const len = prompt.trim().length;
@@ -9,17 +12,15 @@ export function estimateCredits(prompt: string) {
 
 export const analyzePrompt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { prompt: string }) =>
-    z.object({ prompt: z.string().min(1).max(4000) }).parse(d),
+  .inputValidator((d: { prompt: string; model?: string }) =>
+    z.object({ prompt: z.string().min(1).max(4000), model: z.string().optional() }).parse(d),
   )
   .handler(async ({ data }) => {
     const { analyzePromptAI } = await import("./cosmic-agent.server");
-    const result = await analyzePromptAI(data.prompt);
+    const result = await analyzePromptAI(data.prompt, (data.model as AIModel) ?? "gemini-flash");
     return { ...result, estimatedCredits: estimateCredits(data.prompt) };
   });
 
-// Phase 1: produce the plan/file-tree (no credit debit yet) so the UI can
-// stream progress live before the slower HTML generation runs.
 export const planBuild = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -28,6 +29,7 @@ export const planBuild = createServerFn({ method: "POST" })
       prompt: string;
       answers: { question: string; answer: string }[];
       isIteration?: boolean;
+      model?: string;
     }) =>
       z
         .object({
@@ -38,6 +40,7 @@ export const planBuild = createServerFn({ method: "POST" })
             .max(8)
             .default([]),
           isIteration: z.boolean().optional(),
+          model: z.string().optional(),
         })
         .parse(d),
   )
@@ -53,7 +56,6 @@ export const planBuild = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!project) throw new Error("Project not found");
 
-    // Fail early if the user can't afford the build.
     const { data: credits } = await supabase
       .from("credits")
       .select("balance")
@@ -72,12 +74,12 @@ export const planBuild = createServerFn({ method: "POST" })
       answers: data.answers,
       previousHtml: data.isIteration ? project.preview_html : null,
       cloneReference,
+      model: (data.model as AIModel) ?? "gemini-flash",
     });
 
     return { ...plan, cost, cloned: !!cloneReference };
   });
 
-// Phase 2: generate the full HTML for the approved plan, debit credits, persist.
 export const generateSite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -90,6 +92,7 @@ export const generateSite = createServerFn({ method: "POST" })
       summary: string;
       plan: string[];
       files: string[];
+      model?: string;
     }) =>
       z
         .object({
@@ -104,6 +107,7 @@ export const generateSite = createServerFn({ method: "POST" })
           summary: z.string().min(1).max(600),
           plan: z.array(z.string()).min(1).max(12),
           files: z.array(z.string()).min(1).max(12),
+          model: z.string().optional(),
         })
         .parse(d),
   )
@@ -111,7 +115,6 @@ export const generateSite = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const cost = estimateCredits(data.prompt);
 
-    // Verify ownership + get previous html for iterations
     const { data: project } = await supabase
       .from("projects")
       .select("*")
@@ -120,7 +123,6 @@ export const generateSite = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!project) throw new Error("Project not found");
 
-    // Check credits
     const { data: credits } = await supabase
       .from("credits")
       .select("*")
@@ -131,7 +133,6 @@ export const generateSite = createServerFn({ method: "POST" })
       throw new Error(`INSUFFICIENT_CREDITS:${cost}:${balance}`);
     }
 
-    // Generate the HTML for the approved plan (with optional clone reference)
     const { generateHtmlAI, extractCloneUrl, fetchCloneReference } = await import(
       "./cosmic-agent.server"
     );
@@ -144,9 +145,9 @@ export const generateSite = createServerFn({ method: "POST" })
       plan: data.plan,
       name: data.name,
       cloneReference,
+      model: (data.model as AIModel) ?? "gemini-flash",
     });
 
-    // Debit credits
     const newBalance = balance - cost;
     await supabase.from("credits").update({ balance: newBalance }).eq("user_id", userId);
     await supabase.from("credit_ledger").insert({
@@ -155,7 +156,6 @@ export const generateSite = createServerFn({ method: "POST" })
       reason: `Build: ${data.name}`,
     });
 
-    // Persist project
     await supabase
       .from("projects")
       .update({
@@ -165,8 +165,6 @@ export const generateSite = createServerFn({ method: "POST" })
       })
       .eq("id", data.projectId);
 
-    // Persist assistant message (store real generated file contents so the
-    // code view can show the multi-file project on reload).
     await supabase.from("messages").insert({
       project_id: data.projectId,
       user_id: userId,
@@ -192,8 +190,6 @@ export const generateSite = createServerFn({ method: "POST" })
     };
   });
 
-
-// Generates suggested answers for clarifying questions (Auto-answer button).
 export const autoAnswer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift, Clock, Globe, ArrowRight, Puzzle } from "lucide-react";
+import { ArrowUp, Plus, Loader2, X, LayoutGrid, Sparkles, Gift, Clock, Globe, ArrowRight, Puzzle, Zap, ChevronDown } from "lucide-react";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { HomeBackground } from "@/components/cosmic/home-background";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
@@ -12,9 +12,10 @@ import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
 import { Typewriter } from "@/components/cosmic/typewriter";
-import { useEnsureSetup, useRedeemReferral } from "@/hooks/use-me";
+import { useEnsureSetup, useRedeemReferral, useMe } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
+import type { AIModel } from "@/lib/agent.functions";
 
 
 export const Route = createFileRoute("/")({
@@ -40,11 +41,26 @@ const MENTION_OPTIONS = PLUGINS.map((p) => ({
   tint: p.tint,
 }));
 
+const MODEL_OPTIONS: { id: AIModel; label: string; description: string; badge?: string }[] = [
+  {
+    id: "gemini-flash",
+    label: "Gemini Flash",
+    description: "Fast & efficient",
+  },
+  {
+    id: "claude-opus",
+    label: "Claude Opus 4.6",
+    description: "Most capable",
+    badge: "Best",
+  },
+];
+
 function HomePage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const ensure = useEnsureSetup();
   const create = useServerFn(createProject);
+  const { data: me } = useMe(!!user);
   const projectsQ = useQuery({
     queryKey: ["projects"],
     queryFn: () => listProjects(),
@@ -55,12 +71,23 @@ function HomePage() {
   const [submitting, setSubmitting] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [selectedModel, setSelectedModel] = useState<AIModel>("gemini-flash");
   const [bonus, setBonus] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const redeemReferral = useRedeemReferral();
   const { connected, toggle, connectedList } = useConnectedPlugins();
   const [entered, setEntered] = useState(false);
+
+  const credits = me?.credits?.balance ?? null;
+  const currentModelInfo = MODEL_OPTIONS.find((m) => m.id === selectedModel) ?? MODEL_OPTIONS[0];
+
+  // Sync model preference from localStorage after mount (avoids SSR hydration mismatch)
+  useEffect(() => {
+    const stored = localStorage.getItem("cosmic_model") as AIModel | null;
+    if (stored) setSelectedModel(stored);
+  }, []);
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/auth" });
@@ -98,6 +125,12 @@ function HomePage() {
       ta.style.height = Math.min(ta.scrollHeight, 220) + "px";
     }
   }, [prompt]);
+
+  function selectModel(id: AIModel) {
+    setSelectedModel(id);
+    localStorage.setItem("cosmic_model", id);
+    setModelOpen(false);
+  }
 
   async function submit(text?: string) {
     const value = (text ?? prompt).trim();
@@ -363,6 +396,72 @@ function HomePage() {
               >
                 {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
               </button>
+            </div>
+
+            {/* Bottom toolbar: credits display + model selector */}
+            <div className="flex items-center justify-between px-2 pb-1 pt-2 border-t border-border/30 mt-1">
+              {/* Credits */}
+              <div className="flex items-center gap-1.5">
+                <Zap className="h-3.5 w-3.5 text-accent" />
+                {credits !== null ? (
+                  <span className="text-xs text-muted-foreground">
+                    <span className="font-semibold text-foreground">{credits}</span> credits
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Loading…</span>
+                )}
+              </div>
+
+              {/* Model selector */}
+              <div className="relative">
+                <button
+                  onClick={() => setModelOpen((o) => !o)}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <span className="font-medium">{currentModelInfo.label}</span>
+                  {currentModelInfo.badge && (
+                    <span className="rounded-full bg-accent/20 px-1.5 py-0.5 text-[9px] font-bold text-accent">
+                      {currentModelInfo.badge}
+                    </span>
+                  )}
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+
+                <AnimatePresence>
+                  {modelOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute bottom-full right-0 mb-1.5 z-50 w-56 rounded-xl border border-border/60 bg-card/95 p-1 shadow-elevated backdrop-blur-xl"
+                    >
+                      {MODEL_OPTIONS.map((m) => (
+                        <button
+                          key={m.id}
+                          onClick={() => selectModel(m.id)}
+                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-secondary ${selectedModel === m.id ? "bg-accent/10 text-accent" : "text-foreground"}`}
+                        >
+                          <div>
+                            <div className="flex items-center gap-1.5 font-medium">
+                              {m.label}
+                              {m.badge && (
+                                <span className="rounded-full bg-accent/20 px-1.5 py-0.5 text-[9px] font-bold text-accent">
+                                  {m.badge}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground">{m.description}</div>
+                          </div>
+                          {selectedModel === m.id && (
+                            <div className="h-1.5 w-1.5 rounded-full bg-accent" />
+                          )}
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           </motion.div>
 
