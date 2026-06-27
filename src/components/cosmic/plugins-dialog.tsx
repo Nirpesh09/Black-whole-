@@ -302,6 +302,127 @@ export function getConnectedPromptContext(connected: Record<string, boolean>): s
   return `\n\n[Active integrations to use in the build:\n${plugins.map((p) => `- ${p.name}: ${p.promptHint}`).join("\n")}]`;
 }
 
+// ─── Per-plugin configuration (API keys / account ids) ───────────────────────
+const CONFIG_KEY = "cosmic_plugin_config";
+
+function loadAllConfig(): Record<string, Record<string, string>> {
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAllConfig(v: Record<string, Record<string, string>>) {
+  try {
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(v));
+  } catch { /* ignore */ }
+}
+
+export function getPluginConfig(id: string): Record<string, string> {
+  return loadAllConfig()[id] ?? {};
+}
+
+function PluginConfigForm({
+  plugin,
+  onBack,
+  onSaved,
+}: {
+  plugin: Plugin;
+  onBack: () => void;
+  onSaved: () => void;
+}) {
+  const Icon = plugin.icon;
+  const [values, setValues] = useState<Record<string, string>>(() => getPluginConfig(plugin.id));
+
+  function save() {
+    const all = loadAllConfig();
+    all[plugin.id] = values;
+    saveAllConfig(all);
+    toast.success(`${plugin.name} settings saved`, {
+      description: "Cosmic AI will wire these credentials into your next build.",
+    });
+    onSaved();
+  }
+
+  return (
+    <div className="px-5 pb-6 pt-4 sm:px-6">
+      <button
+        onClick={onBack}
+        className="mb-4 flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ChevronLeft className="h-3.5 w-3.5" /> All integrations
+      </button>
+
+      <div className="mb-5 flex items-center gap-3">
+        <span
+          className="grid h-11 w-11 place-items-center rounded-xl"
+          style={{ backgroundColor: `color-mix(in oklab, ${plugin.tint} 18%, transparent)`, color: plugin.tint }}
+        >
+          <Icon className="h-5 w-5" />
+        </span>
+        <div>
+          <h3 className="font-display text-lg font-semibold">{plugin.name}</h3>
+          <p className="text-xs text-muted-foreground">{plugin.desc}</p>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {(plugin.fields ?? []).map((f) => (
+          <label key={f.key} className="block">
+            <span className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <KeyRound className="h-3 w-3" /> {f.label}
+            </span>
+            <input
+              type={f.type === "password" ? "password" : "text"}
+              value={values[f.key] ?? ""}
+              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+              placeholder={f.placeholder}
+              autoComplete="off"
+              className="w-full rounded-xl border border-border/60 bg-card/60 px-3 py-2.5 text-sm outline-none transition-colors focus:border-primary/50"
+            />
+          </label>
+        ))}
+        {(plugin.fields ?? []).length === 0 && (
+          <p className="text-sm text-muted-foreground">This integration needs no extra configuration.</p>
+        )}
+      </div>
+
+      {plugin.docsUrl && (
+        <a
+          href={plugin.docsUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 inline-flex items-center gap-1 text-xs text-accent hover:underline"
+        >
+          Where do I find these? <ExternalLink className="h-3 w-3" />
+        </a>
+      )}
+
+      <div className="mt-5 flex gap-2">
+        <button
+          onClick={onBack}
+          className="flex-1 rounded-xl border border-border/60 bg-card/40 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={save}
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-cosmic py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+        >
+          <Check className="h-4 w-4" /> Save & connect
+        </button>
+      </div>
+
+      <p className="mt-3 text-center text-[11px] text-muted-foreground">
+        Stored locally in your browser. Keys are never shared until you build.
+      </p>
+    </div>
+  );
+}
+
+
 export function PluginsDialog({
   open,
   onOpenChange,
