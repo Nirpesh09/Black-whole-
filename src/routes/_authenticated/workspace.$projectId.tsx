@@ -21,6 +21,9 @@ import {
   RotateCcw,
   Puzzle,
   Paperclip,
+  Maximize2,
+  Minimize2,
+
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
