@@ -11,6 +11,7 @@ import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
+import { Typewriter } from "@/components/cosmic/typewriter";
 import { useEnsureSetup, useRedeemReferral } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
