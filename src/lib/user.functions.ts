@@ -44,7 +44,7 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
       };
       if (meta.username) insertData.username = meta.username;
       if (meta.company_name) insertData.company_name = meta.company_name;
-      await supabase.from("profiles").insert(insertData);
+      await supabase.from("profiles").insert(insertData as never);
     } else if (!existingProfile.referral_code) {
       await supabase
         .from("profiles")
