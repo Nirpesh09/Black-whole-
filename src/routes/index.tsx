@@ -256,26 +256,26 @@ function HomePage() {
   }
 
   return (
-    <div className="relative min-h-screen text-white">
+    <div className="relative min-h-screen">
       <HomeBackground entered />
 
       {/* ── Floating pill navbar ── */}
-      <header className="fixed top-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-4 rounded-full border border-white/12 bg-white/8 px-5 py-2.5 backdrop-blur-xl">
+      <header className="fixed top-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-4 rounded-full border border-black/8 bg-white/80 px-5 py-2.5 shadow-sm backdrop-blur-xl">
         <Link to="/">
-          <CosmicWordmark className="text-white" />
+          <CosmicWordmark />
         </Link>
         <nav className="hidden items-center gap-1 sm:flex">
-          <Link to="/showcase" className="rounded-full px-3 py-1.5 text-sm text-white/60 transition-colors hover:bg-white/10 hover:text-white">
+          <Link to="/showcase" className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">
             Showcase
           </Link>
-          <button onClick={() => setPluginsOpen(true)} className="rounded-full px-3 py-1.5 text-sm text-white/60 transition-colors hover:bg-white/10 hover:text-white">
+          <button onClick={() => setPluginsOpen(true)} className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">
             Plugins
           </button>
         </nav>
         <div className="flex items-center gap-2">
           {credits !== null && (
-            <span className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/80">
-              <Zap className="h-3 w-3 text-yellow-300" /> {credits}
+            <span className="flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              <Zap className="h-3 w-3" /> {credits}
             </span>
           )}
           <UserMenu />
@@ -292,25 +292,26 @@ function HomePage() {
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
           className="w-full text-center"
         >
-          {/* Brand name — big italic serif like anything.com */}
-          <h1 className="mb-4 font-serif text-[clamp(3.5rem,12vw,8rem)] font-light italic leading-none tracking-tight text-white drop-shadow-[0_2px_40px_rgba(200,160,255,0.5)]">
+          {/* Brand name */}
+          <h1 className="mb-4 font-display text-[clamp(3.2rem,11vw,7.5rem)] font-700 leading-none tracking-tight text-gradient-cosmic drop-shadow-[0_2px_24px_rgba(140,90,255,0.25)]">
             Cosmic
           </h1>
 
           {/* Tagline */}
-          <p className="mx-auto mb-10 max-w-lg text-balance text-lg leading-relaxed text-white/65">
+          <p className="mx-auto mb-10 max-w-lg text-balance text-lg leading-relaxed text-gray-700 drop-shadow-[0_1px_3px_rgba(255,255,255,0.8)]">
             Turn your words into a live website — planned, built, and published by AI in minutes.
           </p>
 
-          {/* ── Prompt box (glass card, anything.com style) ── */}
+          {/* ── Prompt box ── */}
           <motion.div
             animate={{
               boxShadow: focused
-                ? "0 0 0 1.5px rgba(180,140,255,0.6), 0 8px 60px rgba(140,90,255,0.3)"
-                : "0 0 0 1px rgba(255,255,255,0.12), 0 8px 32px rgba(0,0,0,0.35)",
+                ? "0 0 0 2px rgba(120,80,255,0.45), 0 8px 50px rgba(120,80,255,0.18)"
+                : "0 2px 24px rgba(0,0,0,0.10), 0 0 0 1px rgba(0,0,0,0.07)",
             }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden rounded-3xl bg-white/10 backdrop-blur-2xl"
+            className="overflow-hidden rounded-3xl bg-white/88 backdrop-blur-2xl"
+            style={{ backgroundColor: "rgba(255,255,255,0.88)" }}
           >
             {/* Plugin chips */}
             {connectedList.length > 0 && (
@@ -354,16 +355,16 @@ function HomePage() {
                   }}
                   rows={1}
                   placeholder=""
-                  className="max-h-[200px] min-h-[1.5rem] w-full resize-none bg-transparent text-[16px] text-white outline-none"
+                  className="max-h-[200px] min-h-[1.5rem] w-full resize-none bg-transparent text-[16px] text-gray-800 outline-none placeholder:text-gray-400"
                   options={MENTION_OPTIONS}
                 />
               </div>
 
-              {/* Submit button — round arrow like anything.com */}
+              {/* Submit button */}
               <button
                 onClick={() => submit()}
                 disabled={!prompt.trim() || busy}
-                className="mb-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-black shadow-lg transition-all hover:scale-105 hover:shadow-white/20 disabled:scale-100 disabled:opacity-30"
+                className="mb-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-cosmic text-white shadow-lg transition-all hover:scale-105 hover:opacity-90 disabled:scale-100 disabled:opacity-30"
                 aria-label="Build"
               >
                 {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
@@ -371,17 +372,17 @@ function HomePage() {
             </div>
 
             {/* Bottom bar: attach + plugins + model selector */}
-            <div className="flex items-center gap-1 border-t border-white/10 px-3 py-2">
+            <div className="flex items-center gap-1 border-t border-black/6 px-3 py-2">
               <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" className="hidden" onChange={onFiles} />
-              <button onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-white/50 transition-colors hover:bg-white/10 hover:text-white/80" aria-label="Attach">
+              <button onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-700" aria-label="Attach">
                 <Plus className="h-3.5 w-3.5" /> Attach
               </button>
-              <button onClick={() => setPluginsOpen(true)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-white/50 transition-colors hover:bg-white/10 hover:text-white/80">
-                Plugins {connectedList.length > 0 && <span className="rounded-full bg-white/20 px-1 text-[9px]">{connectedList.length}</span>}
+              <button onClick={() => setPluginsOpen(true)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-700">
+                Plugins {connectedList.length > 0 && <span className="rounded-full bg-primary/15 px-1 text-[9px] text-primary">{connectedList.length}</span>}
               </button>
 
               <div className="ml-auto relative">
-                <button onClick={() => setModelOpen((o) => !o)} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-white/50 transition-colors hover:bg-white/10 hover:text-white/80">
+                <button onClick={() => setModelOpen((o) => !o)} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-700">
                   {currentModel.label} <ChevronDown className="h-3 w-3" />
                 </button>
                 <AnimatePresence>
@@ -391,17 +392,17 @@ function HomePage() {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -6, scale: 0.97 }}
                       transition={{ duration: 0.14 }}
-                      className="absolute bottom-full right-0 mb-1.5 z-50 w-48 rounded-2xl border border-white/15 bg-black/70 p-1.5 shadow-2xl backdrop-blur-2xl"
+                      className="absolute bottom-full right-0 mb-1.5 z-50 w-48 rounded-2xl border border-black/8 bg-white p-1.5 shadow-xl"
                     >
                       {MODEL_OPTIONS.map((m) => (
                         <button key={m.id} onClick={() => selectModel(m.id)}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors hover:bg-white/10 ${selectedModel === m.id ? "text-white" : "text-white/60"}`}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors hover:bg-gray-50 ${selectedModel === m.id ? "text-gray-900" : "text-gray-500"}`}
                         >
                           <div>
                             <div className="text-sm font-medium">{m.label}</div>
-                            <div className="text-[11px] text-white/40">{m.sub}</div>
+                            <div className="text-[11px] text-gray-400">{m.sub}</div>
                           </div>
-                          {selectedModel === m.id && <div className="h-1.5 w-1.5 rounded-full bg-purple-400" />}
+                          {selectedModel === m.id && <div className="h-1.5 w-1.5 rounded-full bg-primary" />}
                         </button>
                       ))}
                     </motion.div>
@@ -419,15 +420,16 @@ function HomePage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.25 }}
-                className="mt-3 rounded-3xl border border-white/12 bg-white/8 p-5 text-left backdrop-blur-2xl"
+                className="mt-3 rounded-3xl border border-black/7 bg-white/88 p-5 text-left shadow-sm backdrop-blur-2xl"
+                style={{ backgroundColor: "rgba(255,255,255,0.88)" }}
               >
                 <div className="mb-4 flex items-start justify-between gap-3">
-                  <p className="text-sm leading-relaxed text-white/70">{clarifying.intro}</p>
+                  <p className="text-sm leading-relaxed text-gray-600">{clarifying.intro}</p>
                   <div className="flex shrink-0 gap-2">
-                    <button onClick={autoAnswer} className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/25">
+                    <button onClick={autoAnswer} className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20">
                       <Wand2 className="h-3.5 w-3.5" /> Auto-answer
                     </button>
-                    <button onClick={() => setClarifying(null)} className="grid h-7 w-7 place-items-center rounded-full text-white/40 transition-colors hover:bg-white/10 hover:text-white">
+                    <button onClick={() => setClarifying(null)} className="grid h-7 w-7 place-items-center rounded-full text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-700">
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -436,7 +438,7 @@ function HomePage() {
                 <div className="space-y-4">
                   {clarifying.questions.map((q, qi) => (
                     <div key={qi}>
-                      <p className="mb-2 text-sm font-medium text-white/90">{q.question}</p>
+                      <p className="mb-2 text-sm font-medium text-gray-800">{q.question}</p>
                       <div className="flex flex-wrap gap-2">
                         {q.options.map((opt, oi) => {
                           const selected = clarifying.answers[qi] === opt;
@@ -444,14 +446,14 @@ function HomePage() {
                           return (
                             <button key={oi} onClick={() => selectAnswer(qi, opt)}
                               className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-all ${
-                                selected   ? "border-purple-400/60 bg-purple-500/20 text-white"
-                                : suggested ? "border-white/30 bg-white/12 text-white/80"
-                                :             "border-white/15 bg-white/5 text-white/50 hover:border-white/30 hover:text-white/80"
+                                selected   ? "border-primary/50 bg-primary/10 text-primary"
+                                : suggested ? "border-black/15 bg-black/5 text-gray-700"
+                                :             "border-black/10 bg-transparent text-gray-500 hover:border-black/20 hover:text-gray-800"
                               }`}
                             >
-                              {selected && <Check className="h-3 w-3 shrink-0 text-purple-300" />}
+                              {selected && <Check className="h-3 w-3 shrink-0 text-primary" />}
                               {opt}
-                              {suggested && !selected && <span className="rounded-full bg-white/15 px-1.5 text-[9px] text-white/40">suggested</span>}
+                              {suggested && !selected && <span className="rounded-full bg-black/8 px-1.5 text-[9px] text-gray-500">suggested</span>}
                             </button>
                           );
                         })}
@@ -461,13 +463,13 @@ function HomePage() {
                 </div>
 
                 <div className="mt-5 flex items-center justify-between">
-                  <p className="text-xs text-white/35">
+                  <p className="text-xs text-gray-400">
                     {clarifying.answers.every((a) => a !== null)
                       ? "All answered — ready!"
                       : `${clarifying.answers.filter((a) => a !== null).length} / ${clarifying.questions.length} answered`}
                   </p>
                   <button onClick={buildWithAnswers} disabled={submitting}
-                    className="flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black transition-all hover:scale-105 hover:shadow-lg disabled:scale-100 disabled:opacity-50"
+                    className="flex items-center gap-2 rounded-full bg-gradient-cosmic px-5 py-2 text-sm font-semibold text-white transition-all hover:scale-105 hover:shadow-lg disabled:scale-100 disabled:opacity-50"
                   >
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
                     Build Now
@@ -490,7 +492,7 @@ function HomePage() {
                   key={s}
                   onClick={() => { setPrompt(s); submit(s); }}
                   disabled={busy}
-                  className="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm text-white/55 backdrop-blur transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white/80 disabled:opacity-40"
+                  className="rounded-full border border-black/10 bg-white/75 px-4 py-1.5 text-sm text-gray-600 shadow-sm backdrop-blur transition-colors hover:border-black/15 hover:bg-white hover:text-gray-900 disabled:opacity-40"
                 >
                   {s}
                 </button>
@@ -508,8 +510,8 @@ function HomePage() {
             className="mt-16 w-full"
           >
             <div className="mb-4 flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-widest text-white/35">Recent</p>
-              <Link to="/showcase" className="flex items-center gap-1 text-xs text-white/40 transition-colors hover:text-white/70">
+              <p className="text-xs font-medium uppercase tracking-widest text-gray-500 drop-shadow-[0_1px_2px_rgba(255,255,255,0.8)]">Recent</p>
+              <Link to="/showcase" className="flex items-center gap-1 text-xs text-gray-500 transition-colors hover:text-gray-800">
                 Showcase <ExternalLink className="h-3 w-3" />
               </Link>
             </div>
@@ -520,22 +522,22 @@ function HomePage() {
                   to="/workspace/$projectId"
                   params={{ projectId: p.id }}
                   search={{}}
-                  className="group rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md transition-all hover:border-white/30 hover:bg-white/15"
-                  style={{ backgroundColor: "rgba(255,255,255,0.10)" }}
+                  className="group rounded-2xl border border-black/8 bg-white/85 p-4 shadow-sm backdrop-blur-md transition-all hover:border-black/12 hover:bg-white hover:shadow-md"
+                  style={{ backgroundColor: "rgba(255,255,255,0.85)" }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="truncate text-sm font-semibold text-white">{p.name}</h3>
+                    <h3 className="truncate text-sm font-semibold text-gray-800">{p.name}</h3>
                     {p.published
-                      ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-medium text-emerald-300"><Globe className="h-2.5 w-2.5" />Live</span>
-                      : <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[10px] capitalize text-white/60">{p.status}</span>
+                      ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-600 border border-emerald-200"><Globe className="h-2.5 w-2.5" />Live</span>
+                      : <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] capitalize text-gray-500">{p.status}</span>
                     }
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-white/55">{p.prompt || "No description"}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-gray-500">{p.prompt || "No description"}</p>
                   <div className="mt-3 flex items-center justify-between">
-                    <span className="text-[11px] text-white/40">
+                    <span className="text-[11px] text-gray-400">
                       @{me?.profile?.display_name ?? "you"}
                     </span>
-                    <span className="flex items-center gap-1 text-xs text-white/35 opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="flex items-center gap-1 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100">
                       Open <ArrowRight className="h-3 w-3" />
                     </span>
                   </div>

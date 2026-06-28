@@ -5,8 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Mail, Lock, Loader2, ArrowRight, Globe, Star, User, Building2, AtSign } from "lucide-react";
 import { CosmicLogo, CosmicWordmark } from "@/components/cosmic/cosmic-logo";
-import { LiveClock } from "@/components/cosmic/cosmic-background";
-import { HomeBackground } from "@/components/cosmic/home-background";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -133,12 +131,14 @@ function AuthPage() {
   }
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-      <HomeBackground />
-      <LiveClock />
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]" style={{ background: "linear-gradient(135deg, #fafafa 0%, #f0f4ff 100%)" }}>
       {/* Left: auth panel */}
       <div className="relative flex flex-col justify-center overflow-hidden px-6 py-10 sm:px-12">
-        <GlyphField />
+        {/* Subtle floral blobs */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div style={{ position:"absolute", top:"-10%", left:"-10%", width:"55%", height:"55%", borderRadius:"60%", background:"radial-gradient(circle, rgba(200,170,255,0.18) 0%, transparent 70%)", filter:"blur(50px)" }} />
+          <div style={{ position:"absolute", bottom:"-8%", right:"-8%", width:"50%", height:"50%", borderRadius:"60%", background:"radial-gradient(circle, rgba(255,180,220,0.20) 0%, transparent 70%)", filter:"blur(60px)" }} />
+        </div>
         <div className="relative z-10 mx-auto w-full max-w-sm">
           <CosmicWordmark size={32} />
 
