@@ -10,15 +10,64 @@ export function estimateCredits(prompt: string) {
   return Math.max(1, Math.min(6, Math.ceil(len / 110)));
 }
 
+// Complexity-aware cost: factors prompt length AND feature complexity keywords.
+export function estimatePromptCost(prompt: string) {
+  const text = prompt.trim();
+  const base = Math.max(1, Math.ceil(text.length / 140));
+  const hits = (
+    text.match(
+      /\b(dashboard|ecommerce|e-commerce|auth|login|signup|payment|checkout|api|database|animation|multi-page|cms|booking|chart|graph|3d|realtime|clone|admin|integration)\b/gi,
+    ) || []
+  ).length;
+  const complexity = Math.min(4, hits);
+  return Math.max(1, Math.min(8, base + complexity));
+}
+
 export const analyzePrompt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { prompt: string; model?: string }) =>
     z.object({ prompt: z.string().min(1).max(4000), model: z.string().optional() }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    // Two deductions: one for submitting the prompt, one for AI analysis.
+    const submitCost = estimatePromptCost(data.prompt);
+    const analysisCost = Math.max(1, Math.ceil(submitCost / 2));
+    const total = submitCost + analysisCost;
+
+    const { data: credits } = await supabase
+      .from("credits")
+      .select("balance")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const balance = credits?.balance ?? 0;
+    if (balance < total) throw new Error(`INSUFFICIENT_CREDITS:${total}:${balance}`);
+
+    // 1) Deduct on submit.
+    let newBalance = balance - submitCost;
+    await supabase.from("credits").update({ balance: newBalance }).eq("user_id", userId);
+    await supabase
+      .from("credit_ledger")
+      .insert({ user_id: userId, delta: -submitCost, reason: "Prompt submitted" });
+
     const { analyzePromptAI } = await import("./cosmic-agent.server");
     const result = await analyzePromptAI(data.prompt, (data.model as AIModel) ?? "gpt-4o-mini");
-    return { ...result, estimatedCredits: estimateCredits(data.prompt) };
+
+    // 2) Deduct again after AI analysis.
+    newBalance -= analysisCost;
+    await supabase.from("credits").update({ balance: newBalance }).eq("user_id", userId);
+    await supabase
+      .from("credit_ledger")
+      .insert({ user_id: userId, delta: -analysisCost, reason: "AI analyzed prompt" });
+
+    return {
+      ...result,
+      estimatedCredits: estimatePromptCost(data.prompt),
+      submitCost,
+      analysisCost,
+      newBalance,
+    };
   });
 
 export const planBuild = createServerFn({ method: "POST" })
