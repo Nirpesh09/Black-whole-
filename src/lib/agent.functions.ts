@@ -17,7 +17,7 @@ export const analyzePrompt = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { analyzePromptAI } = await import("./cosmic-agent.server");
-    const result = await analyzePromptAI(data.prompt, (data.model as AIModel) ?? "gemini-flash");
+    const result = await analyzePromptAI(data.prompt, (data.model as AIModel) ?? "gpt-4o-mini");
     return { ...result, estimatedCredits: estimateCredits(data.prompt) };
   });
 
@@ -74,7 +74,7 @@ export const planBuild = createServerFn({ method: "POST" })
       answers: data.answers,
       previousHtml: data.isIteration ? project.preview_html : null,
       cloneReference,
-      model: (data.model as AIModel) ?? "gemini-flash",
+      model: (data.model as AIModel) ?? "gpt-4o-mini",
     });
 
     return { ...plan, cost, cloned: !!cloneReference };
@@ -145,7 +145,7 @@ export const generateSite = createServerFn({ method: "POST" })
       plan: data.plan,
       name: data.name,
       cloneReference,
-      model: (data.model as AIModel) ?? "gemini-flash",
+      model: (data.model as AIModel) ?? "gpt-4o-mini",
     });
 
     const newBalance = balance - cost;

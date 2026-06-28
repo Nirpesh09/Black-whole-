@@ -127,7 +127,7 @@ function Workspace() {
   const runGeneration = useCallback(
     async (prompt: string, answers: { question: string; answer: string }[], isIteration: boolean) => {
       lastRunRef.current = { prompt, answers, isIteration };
-      const model = (typeof window !== "undefined" ? localStorage.getItem("cosmic_model") : null) ?? "gemini-flash";
+      const model = (typeof window !== "undefined" ? localStorage.getItem("cosmic_model") : null) ?? "gpt-4o-mini";
       // Clear any prior error cards before retrying.
       setChat((c) => c.filter((item) => item.type !== "error"));
       setPhase("thinking");

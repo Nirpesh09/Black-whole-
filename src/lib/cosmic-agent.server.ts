@@ -92,7 +92,7 @@ const analyzeSchema = z.object({
   ),
 });
 
-export async function analyzePromptAI(prompt: string, model: AIModel = "gemini-flash") {
+export async function analyzePromptAI(prompt: string, model: AIModel = "gpt-4o-mini") {
   const provider = getModelProvider(model);
   const { output } = await generateText({
     model: provider,
@@ -119,7 +119,7 @@ export async function planBuildAI(opts: {
   cloneReference?: CloneReference | null;
   model?: AIModel;
 }) {
-  const provider = getModelProvider(opts.model ?? "gemini-flash");
+  const provider = getModelProvider(opts.model ?? "gpt-4o-mini");
   const answerText = opts.answers.length
     ? opts.answers.map((a) => `- ${a.question} => ${a.answer}`).join("\n")
     : "(none provided)";
@@ -196,7 +196,7 @@ export async function generateHtmlAI(opts: {
   cloneReference?: CloneReference | null;
   model?: AIModel;
 }): Promise<{ files: GeneratedFile[]; html: string }> {
-  const provider = getModelProvider(opts.model ?? "gemini-flash");
+  const provider = getModelProvider(opts.model ?? "gpt-4o-mini");
   const answerText = opts.answers.length
     ? opts.answers.map((a) => `- ${a.question} => ${a.answer}`).join("\n")
     : "(none provided)";
