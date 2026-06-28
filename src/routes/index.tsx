@@ -96,6 +96,7 @@ function AnimatedPlaceholder({ visible }: { visible: boolean }) {
 
 function HomePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, loading } = useAuth();
   const ensure = useEnsureSetup();
   const create = useServerFn(createProject);
