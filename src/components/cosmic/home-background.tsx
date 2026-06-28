@@ -20,16 +20,16 @@ export function HomeBackground({ entered: _entered }: { entered?: boolean }) {
         }}
       />
 
-      {/* Soft top gradient so nav + hero text stays readable */}
+      {/* Soft top gradient so nav + hero text stays readable (kept light for a clear view) */}
       <div
         style={{
           position: "absolute",
           top: 0,
           left: 0,
           right: 0,
-          height: "38%",
+          height: "30%",
           background:
-            "linear-gradient(to bottom, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.18) 60%, transparent 100%)",
+            "linear-gradient(to bottom, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.06) 55%, transparent 100%)",
         }}
       />
 
@@ -40,9 +40,9 @@ export function HomeBackground({ entered: _entered }: { entered?: boolean }) {
           bottom: 0,
           left: 0,
           right: 0,
-          height: "22%",
+          height: "16%",
           background:
-            "linear-gradient(to top, rgba(255,248,245,0.65) 0%, transparent 100%)",
+            "linear-gradient(to top, rgba(255,248,245,0.32) 0%, transparent 100%)",
         }}
       />
 

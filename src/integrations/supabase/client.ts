@@ -55,7 +55,7 @@ function createSupabaseClient() {
       persistSession: true,
       autoRefreshToken: true,
     },
-    ...(wsImpl ? { realtime: { webSocketImpl: wsImpl } } : {}),
+    ...(wsImpl ? { realtime: { webSocketImpl: wsImpl } as Record<string, unknown> } : {}),
   });
 }
 

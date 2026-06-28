@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
   Wand2, Check, Zap, ChevronDown, ExternalLink,
@@ -96,6 +96,7 @@ function AnimatedPlaceholder({ visible }: { visible: boolean }) {
 
 function HomePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, loading } = useAuth();
   const ensure = useEnsureSetup();
   const create = useServerFn(createProject);
@@ -199,6 +200,10 @@ function HomePage() {
     setAnalyzing(true);
     try {
       const res = await analyze({ data: { prompt: value, model: selectedModel } });
+      // Credits were deducted server-side (submit + analysis) — refresh balance.
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      const spent = (res.submitCost ?? 0) + (res.analysisCost ?? 0);
+      if (spent > 0) toast.success(`−${spent} credits (submit + analysis)`);
       if (res.needsClarification && res.questions.length > 0) {
         setClarifying({
           intro: res.intro,
@@ -209,7 +214,16 @@ function HomePage() {
         setAnalyzing(false);
         return;
       }
-    } catch { /* skip clarification on error */ }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.startsWith("INSUFFICIENT_CREDITS")) {
+        const [, need, have] = msg.split(":");
+        setAnalyzing(false);
+        toast.error(`Not enough credits — need ${need}, you have ${have}.`);
+        return;
+      }
+      /* skip clarification on other errors */
+    }
     setAnalyzing(false);
     await navigateToWorkspace(buildResolvedPrompt(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
