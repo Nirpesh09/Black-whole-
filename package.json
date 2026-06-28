@@ -60,6 +60,7 @@
     "framer-motion": "^12.40.0",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.575.0",
+    "openai": "^6.45.0",
     "p-limit": "^7.3.0",
     "p-retry": "^7.1.1",
     "react": "^19.2.0",
