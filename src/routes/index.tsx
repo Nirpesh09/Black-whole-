@@ -52,6 +52,48 @@ const MODEL_OPTIONS: { id: AIModel; label: string; sub: string }[] = [
   { id: "gemini-flash",  label: "Gemini Flash",   sub: "Ultra-fast" },
 ];
 
+const PLACEHOLDER_PROMPTS = [
+  "A landing page for my coffee shop…",
+  "A SaaS dashboard with dark mode…",
+  "A personal portfolio to showcase my work…",
+  "A startup pricing page with three tiers…",
+  "An e-commerce store for handmade goods…",
+  "A restaurant menu with online ordering…",
+  "A booking system for my salon…",
+  "A travel blog with photo galleries…",
+  "A minimalist app landing page…",
+  "A fitness studio class schedule…",
+];
+
+function AnimatedPlaceholder({ visible }: { visible: boolean }) {
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    const id = setInterval(() => {
+      setIndex((i) => (i + 1) % PLACEHOLDER_PROMPTS.length);
+    }, 2200);
+    return () => clearInterval(id);
+  }, [visible]);
+
+  return (
+    <AnimatePresence mode="wait">
+      {visible && (
+        <motion.span
+          key={index}
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -5 }}
+          transition={{ duration: 0.35, ease: "easeInOut" }}
+          className="pointer-events-none absolute left-0 top-0 select-none text-[16px] leading-normal text-white/32"
+        >
+          {PLACEHOLDER_PROMPTS[index]}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function HomePage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
@@ -298,20 +340,24 @@ function HomePage() {
             )}
 
             <div className="flex items-end gap-3 px-4 py-3">
-              <AtMentionTextarea
-                textareaRef={taRef}
-                value={prompt}
-                onChange={setPrompt}
-                onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
-                }}
-                rows={1}
-                placeholder="Describe your next big idea…"
-                className="max-h-[200px] min-h-[1.5rem] flex-1 resize-none bg-transparent py-1 text-[16px] text-white outline-none placeholder:text-white/35"
-                options={MENTION_OPTIONS}
-              />
+              {/* Animated cycling placeholder sits behind the textarea */}
+              <div className="relative flex-1 py-1">
+                <AnimatedPlaceholder visible={!prompt && !focused} />
+                <AtMentionTextarea
+                  textareaRef={taRef}
+                  value={prompt}
+                  onChange={setPrompt}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
+                  }}
+                  rows={1}
+                  placeholder=""
+                  className="max-h-[200px] min-h-[1.5rem] w-full resize-none bg-transparent text-[16px] text-white outline-none"
+                  options={MENTION_OPTIONS}
+                />
+              </div>
 
               {/* Submit button — round arrow like anything.com */}
               <button
