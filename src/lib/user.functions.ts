@@ -34,13 +34,17 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (!existingProfile) {
-      const fallbackName = email ? email.split("@")[0] : "Cosmic Builder";
-      await supabase.from("profiles").insert({
+      const meta = (claims as { user_metadata?: Record<string, string> }).user_metadata ?? {};
+      const displayName = meta.display_name || meta.username || (email ? email.split("@")[0] : "Cosmic Builder");
+      const insertData: Record<string, unknown> = {
         id: userId,
-        display_name: fallbackName,
+        display_name: displayName,
         plan: "free",
         referral_code: genReferralCode(),
-      });
+      };
+      if (meta.username) insertData.username = meta.username;
+      if (meta.company_name) insertData.company_name = meta.company_name;
+      await supabase.from("profiles").insert(insertData);
     } else if (!existingProfile.referral_code) {
       await supabase
         .from("profiles")

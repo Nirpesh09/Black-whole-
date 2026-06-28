@@ -122,11 +122,11 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
-  // Load Google Ads only after hydration so it never causes SSR mismatches
+  // Load Google AdSense only after hydration so it never causes SSR mismatches
   useEffect(() => {
+    if (document.querySelector('script[src*="adsbygoogle"]')) return;
     const s = document.createElement("script");
-    s.src =
-      "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3649936420461243";
+    s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3649936420461243";
     s.async = true;
     s.crossOrigin = "anonymous";
     document.head.appendChild(s);

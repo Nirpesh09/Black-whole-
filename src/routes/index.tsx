@@ -520,18 +520,24 @@ function HomePage() {
                   to="/workspace/$projectId"
                   params={{ projectId: p.id }}
                   search={{}}
-                  className="group rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur transition-all hover:border-white/20 hover:bg-white/10"
+                  className="group rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md transition-all hover:border-white/30 hover:bg-white/15"
+                  style={{ backgroundColor: "rgba(255,255,255,0.10)" }}
                 >
-                  <div className="flex items-center justify-between">
-                    <h3 className="truncate text-sm font-medium text-white/90">{p.name}</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="truncate text-sm font-semibold text-white">{p.name}</h3>
                     {p.published
-                      ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-300"><Globe className="h-2.5 w-2.5" />Live</span>
-                      : <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] capitalize text-white/40">{p.status}</span>
+                      ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-medium text-emerald-300"><Globe className="h-2.5 w-2.5" />Live</span>
+                      : <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[10px] capitalize text-white/60">{p.status}</span>
                     }
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-white/40">{p.prompt || "No description"}</p>
-                  <div className="mt-3 flex items-center gap-1 text-xs text-white/30 opacity-0 transition-opacity group-hover:opacity-100">
-                    Open <ArrowRight className="h-3 w-3" />
+                  <p className="mt-1 line-clamp-2 text-xs text-white/55">{p.prompt || "No description"}</p>
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-[11px] text-white/40">
+                      @{me?.profile?.display_name ?? "you"}
+                    </span>
+                    <span className="flex items-center gap-1 text-xs text-white/35 opacity-0 transition-opacity group-hover:opacity-100">
+                      Open <ArrowRight className="h-3 w-3" />
+                    </span>
                   </div>
                 </Link>
               ))}
