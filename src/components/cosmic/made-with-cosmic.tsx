@@ -74,7 +74,7 @@ export function MadeWithCosmic({
         className="flex items-center gap-2 rounded-full border border-border/60 bg-card/80 px-3 py-1.5 text-xs font-medium shadow-lg backdrop-blur transition-transform hover:scale-105"
       >
         <CosmicLogo size={16} animated={false} />
-        Made with <span className="text-gradient-cosmic font-semibold">Cosmic</span>
+        Made with <span className="text-gradient-cosmic font-semibold">Warp</span>
       </button>
     </div>
   );
