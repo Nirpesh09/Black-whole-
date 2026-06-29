@@ -308,12 +308,12 @@ function HomePage() {
         >
           {/* Brand name */}
           <h1 className="mb-4 font-display text-[clamp(3.2rem,11vw,7.5rem)] font-700 leading-none tracking-tight text-gradient-cosmic drop-shadow-[0_2px_24px_rgba(140,90,255,0.25)]">
-            Cosmic
+            Warp
           </h1>
 
           {/* Tagline */}
           <p className="mx-auto mb-10 max-w-lg text-balance text-lg leading-relaxed text-gray-700 drop-shadow-[0_1px_3px_rgba(255,255,255,0.8)]">
-            Turn your words into a live website — planned, built, and published by AI in minutes.
+            Warp your idea into a website — in seconds.
           </p>
 
           {/* ── Prompt box ── */}
