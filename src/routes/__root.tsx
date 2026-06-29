@@ -162,6 +162,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body suppressHydrationWarning>
+        <a href="#main-content" className="skip-to-content">Skip to main content</a>
         {children}
         <Scripts />
       </body>
