@@ -439,3 +439,5 @@ function StarField({ intense, isDay }: { intense: boolean; isDay: boolean }) {
     </motion.div>
   );
 }
+
+export { WarpBackground as CosmicBackground };
