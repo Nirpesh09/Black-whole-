@@ -278,7 +278,10 @@ function HomePage() {
         <Link to="/">
           <CosmicWordmark />
         </Link>
-        <nav className="hidden items-center gap-1 sm:flex">
+        <nav role="navigation" aria-label="Main navigation" className="hidden items-center gap-1 sm:flex">
+          <Link to="/pricing" className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">
+            Pricing
+          </Link>
           <Link to="/showcase" className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">
             Showcase
           </Link>
