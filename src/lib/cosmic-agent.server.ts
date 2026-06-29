@@ -26,7 +26,7 @@ export async function fetchCloneReference(url: string): Promise<CloneReference |
     const timeout = setTimeout(() => controller.abort(), 12000);
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; CosmicAI/1.0; +https://cosmic.host)",
+        "User-Agent": "Mozilla/5.0 (compatible; WarpBot/1.0; +https://cosmicagent.lovable.app)",
         Accept: "text/html,application/xhtml+xml",
       },
       redirect: "follow",
