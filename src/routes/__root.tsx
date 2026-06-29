@@ -184,6 +184,23 @@ function RootComponent() {
     document.head.appendChild(s);
   }, []);
 
+  // Load PostHog analytics (only when a real key is configured) after hydration
+  useEffect(() => {
+    const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
+    if (!key) return;
+    if (document.querySelector('script[src*="posthog"]')) return;
+    const loader = document.createElement("script");
+    loader.async = true;
+    loader.src = "https://app.posthog.com/static/array.js";
+    loader.onload = () => {
+      (window as any).posthog?.init(key, {
+        api_host: "https://app.posthog.com",
+        person_profiles: "identified_only",
+      });
+    };
+    document.head.appendChild(loader);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
