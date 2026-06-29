@@ -13,6 +13,7 @@ import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 function NotFoundComponent() {
   return (
@@ -79,23 +80,73 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Cosmic AI — Build websites with AI" },
-      { name: "description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
-      { name: "author", content: "Cosmic AI" },
+      { title: "Warp — AI Website Builder | Build & Publish in Seconds" },
+      {
+        name: "description",
+        content:
+          "Warp is the fastest AI website builder. Describe your idea and Warp plans, designs, codes, and publishes a production-ready website instantly — no coding needed.",
+      },
+      {
+        name: "keywords",
+        content:
+          "AI website builder, build website with AI, no-code website builder, warp AI, publish website AI",
+      },
+      { name: "author", content: "Warp" },
+      { name: "robots", content: "index, follow" },
+      { name: "theme-color", content: "#0f0f1a" },
+      { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
+      { httpEquiv: "Referrer-Policy", content: "strict-origin-when-cross-origin" },
       { name: "google-site-verification", content: "QG0D2nUGsyCd2sf_k95eOf2J65y2kWsAaqhRLREYUYg" },
-      { property: "og:title", content: "Cosmic AI — Build websites with AI" },
-      { property: "og:description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://cosmicagent.lovable.app/" },
+      { property: "og:title", content: "Warp — Build Websites with AI" },
+      {
+        property: "og:description",
+        content:
+          "Describe your idea. Warp builds and publishes a real website in seconds. No code needed.",
+      },
+      { property: "og:image", content: "https://cosmicagent.lovable.app/og-image.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:site_name", content: "Warp" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Cosmic AI — Build websites with AI" },
-      { name: "twitter:description", content: "Describe an idea and Cosmic AI plans, builds, and publishes a real website for you." },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/622e681a-5237-4247-8403-3131d6077b20" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/622e681a-5237-4247-8403-3131d6077b20" },
+      { name: "twitter:title", content: "Warp — Build with AI" },
+      { name: "twitter:description", content: "Warp your idea into a website in seconds." },
+      { name: "twitter:image", content: "https://cosmicagent.lovable.app/og-image.png" },
     ],
     links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "canonical", href: "https://cosmicagent.lovable.app/" },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/manifest.json" },
+    ],
+    scripts: [
       {
-        rel: "stylesheet",
-        href: appCss,
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebSite",
+              url: "https://cosmicagent.lovable.app/",
+              name: "Warp",
+              description: "AI website builder",
+            },
+            {
+              "@type": "SoftwareApplication",
+              name: "Warp",
+              applicationCategory: "WebApplication",
+              operatingSystem: "Web Browser",
+              offers: [
+                { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
+                { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
+              ],
+            },
+          ],
+        }),
       },
     ],
   }),
@@ -112,6 +163,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body suppressHydrationWarning>
+        <a href="#main-content" className="skip-to-content">Skip to main content</a>
         {children}
         <Scripts />
       </body>
@@ -132,11 +184,30 @@ function RootComponent() {
     document.head.appendChild(s);
   }, []);
 
+  // Load PostHog analytics (only when a real key is configured) after hydration
+  useEffect(() => {
+    const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
+    if (!key) return;
+    if (document.querySelector('script[src*="posthog"]')) return;
+    const loader = document.createElement("script");
+    loader.async = true;
+    loader.src = "https://app.posthog.com/static/array.js";
+    loader.onload = () => {
+      (window as any).posthog?.init(key, {
+        api_host: "https://app.posthog.com",
+        person_profiles: "identified_only",
+      });
+    };
+    document.head.appendChild(loader);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <Toaster theme="dark" position="top-center" richColors />
+      <ErrorBoundary>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <Toaster theme="dark" position="top-center" richColors />
+      </ErrorBoundary>
     </QueryClientProvider>
   );
 }

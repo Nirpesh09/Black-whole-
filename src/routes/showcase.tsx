@@ -9,10 +9,10 @@ import { getShowcase } from "@/lib/public.functions";
 export const Route = createFileRoute("/showcase")({
   head: () => ({
     meta: [
-      { title: "Showcase — Cosmic AI" },
-      { name: "description", content: "Explore real websites built and published with Cosmic AI." },
-      { property: "og:title", content: "Showcase — Cosmic AI" },
-      { property: "og:description", content: "Explore real websites built and published with Cosmic AI." },
+      { title: "Showcase — Warp" },
+      { name: "description", content: "Explore real websites built and published with Warp." },
+      { property: "og:title", content: "Showcase — Warp" },
+      { property: "og:description", content: "Explore real websites built and published with Warp." },
       { property: "og:url", content: "https://cosmicagent.lovable.app/showcase" },
     ],
     links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/showcase" }],
@@ -45,10 +45,10 @@ function ShowcasePage() {
             <LayoutGrid className="h-3 w-3 text-accent" /> Community Showcase
           </div>
           <h1 className="font-display text-4xl font-semibold tracking-tight">
-            Built with <span className="text-gradient-cosmic">Cosmic AI</span>
+            Built with <span className="text-gradient-cosmic">Warp</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-            Real websites people created and published with Cosmic. Yours could be next.
+            Real websites people created and published with Warp. Yours could be next.
           </p>
         </div>
 
@@ -61,7 +61,7 @@ function ShowcasePage() {
             <CosmicLogo size={48} className="mx-auto" />
             <h2 className="mt-4 font-display text-lg font-semibold">No published sites yet</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Be the first to build and publish a site with Cosmic AI.
+              Be the first to build and publish a site with Warp.
             </p>
             <Link
               to="/"

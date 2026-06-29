@@ -13,13 +13,13 @@ import { getShowcase } from "@/lib/public.functions";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Cosmic AI" },
+      { title: "Sign in — Warp" },
       {
         name: "description",
         content:
-          "Sign in or create a free Cosmic AI account to describe an idea and watch it become a real, published website in minutes.",
+          "Sign in or create a free Warp account to describe an idea and watch it become a real, published website in minutes.",
       },
-      { property: "og:title", content: "Sign in — Cosmic AI" },
+      { property: "og:title", content: "Sign in — Warp" },
       {
         property: "og:description",
         content: "Describe an idea. Watch it become a real, published website.",
@@ -148,7 +148,7 @@ function AuthPage() {
             <span className="text-gradient-cosmic">websites in minutes</span>
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">
-            Describe an idea. Cosmic AI plans it, builds it live, and publishes it for you.
+            Describe an idea. Warp plans it, builds it live, and publishes it for you.
           </p>
 
           <div className="mt-8 space-y-3">
@@ -253,7 +253,7 @@ function AuthPage() {
             </form>
 
             <p className="pt-1 text-center text-sm text-muted-foreground">
-              {mode === "signin" ? "New to Cosmic AI?" : "Already have an account?"}{" "}
+              {mode === "signin" ? "New to Warp?" : "Already have an account?"}{" "}
               <button
                 onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setPasswordError(null); }}
                 className="font-medium text-foreground underline-offset-4 hover:underline"
@@ -292,10 +292,10 @@ function ShowcasePanel() {
   const showcaseQ = useQuery({ queryKey: ["showcase"], queryFn: () => getShowcase() });
 
   const FALLBACK = [
-    { id: "f1", name: "Nova Brew Coffee", author: "Cosmic Builder", prompt: "A minimal coffee shop landing page" },
-    { id: "f2", name: "Lumen Analytics", author: "Cosmic Builder", prompt: "A SaaS dashboard for product metrics" },
-    { id: "f3", name: "Atlas Portfolio", author: "Cosmic Builder", prompt: "A sleek personal portfolio" },
-    { id: "f4", name: "Pulse Fitness", author: "Cosmic Builder", prompt: "A bold gym membership site" },
+    { id: "f1", name: "Nova Brew Coffee", author: "Warp Builder", prompt: "A minimal coffee shop landing page" },
+    { id: "f2", name: "Lumen Analytics", author: "Warp Builder", prompt: "A SaaS dashboard for product metrics" },
+    { id: "f3", name: "Atlas Portfolio", author: "Warp Builder", prompt: "A sleek personal portfolio" },
+    { id: "f4", name: "Pulse Fitness", author: "Warp Builder", prompt: "A bold gym membership site" },
   ];
   const items = showcaseQ.data && showcaseQ.data.length ? showcaseQ.data.slice(0, 8) : FALLBACK;
 
@@ -317,7 +317,7 @@ function ShowcasePanel() {
       <div className="relative z-10 flex flex-col items-center pt-12 text-center">
         <div className="flex items-center gap-2 text-2xl">
           <Star className="h-5 w-5 text-accent" fill="currentColor" />
-          <span className="font-display text-3xl font-semibold tracking-tight">Cosmic AI</span>
+          <span className="font-display text-3xl font-semibold tracking-tight">Warp</span>
           <Star className="h-5 w-5 text-accent" fill="currentColor" />
         </div>
         <p className="mt-2 max-w-xs text-sm text-muted-foreground">
@@ -389,7 +389,7 @@ function PreviewCard({ name, author, prompt, seed }: { name: string; author: str
       </div>
       <div className="flex items-center justify-between border-t border-border/60 px-3 py-2 text-[10px] text-muted-foreground">
         <span className="flex items-center gap-1">
-          <CosmicLogo size={12} animated={false} /> Made with Cosmic
+          <CosmicLogo size={12} animated={false} /> Made with Warp
         </span>
         <span>Published</span>
       </div>

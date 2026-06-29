@@ -299,7 +299,7 @@ function SkyGradient({ isDay }: { isDay: boolean }) {
 }
 
 // ─── Main export ─────────────────────────────────────────────────────────────
-export function CosmicBackground({ intense = false }: { intense?: boolean }) {
+export function WarpBackground({ intense = false }: { intense?: boolean }) {
   const [timeInfo, setTimeInfo] = useState(() => getTimeInfo());
 
   useEffect(() => {
@@ -439,3 +439,5 @@ function StarField({ intense, isDay }: { intense: boolean; isDay: boolean }) {
     </motion.div>
   );
 }
+
+export { WarpBackground as CosmicBackground };

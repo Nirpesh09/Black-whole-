@@ -29,7 +29,7 @@ import {
 } from "@/lib/user.functions";
 
 export const Route = createFileRoute("/_authenticated/owner")({
-  head: () => ({ meta: [{ title: "Owner Panel — Cosmic AI" }] }),
+  head: () => ({ meta: [{ title: "Owner Panel — Warp" }] }),
   component: OwnerPanel,
 });
 

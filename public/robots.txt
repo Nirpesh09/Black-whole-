@@ -1,7 +1,9 @@
 User-agent: *
 Allow: /
 
-# Keep authenticated app areas out of search results
+# Keep authenticated app areas and internal APIs out of search results
+Disallow: /api/
+Disallow: /agent/api/
 Disallow: /workspace/
 Disallow: /settings
 Disallow: /owner

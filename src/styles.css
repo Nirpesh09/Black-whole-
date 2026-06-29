@@ -178,3 +178,47 @@
 @media (prefers-reduced-motion: reduce) {
   .cosmic-animated * { animation: none !important; }
 }
+
+/* ── Section 4E: Accessibility ─────────────────────────────── */
+*:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+.skip-to-content {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  background: #6366f1;
+  color: #fff;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0 0 8px 0;
+  font-weight: 600;
+}
+.skip-to-content:focus {
+  left: 0;
+  width: auto;
+  height: auto;
+  overflow: visible;
+}
+
+/* ── Section 5: Hide Lovable badge ─────────────────────────── */
+a[href*="lovable.dev"],
+div[class*="lovable-badge"],
+div[id*="lovable-badge"],
+iframe[src*="lovable.dev"],
+[data-lovable-badge],
+a[title*="Lovable"],
+a[aria-label*="Lovable"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  position: absolute !important;
+  overflow: hidden !important;
+}

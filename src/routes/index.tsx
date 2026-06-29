@@ -278,7 +278,10 @@ function HomePage() {
         <Link to="/">
           <CosmicWordmark />
         </Link>
-        <nav className="hidden items-center gap-1 sm:flex">
+        <nav role="navigation" aria-label="Main navigation" className="hidden items-center gap-1 sm:flex">
+          <Link to="/pricing" className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">
+            Pricing
+          </Link>
           <Link to="/showcase" className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">
             Showcase
           </Link>
@@ -299,7 +302,7 @@ function HomePage() {
       <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} connected={connected} onToggle={toggle} />
 
       {/* ── Hero ── */}
-      <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 pb-20 pt-24">
+      <main id="main-content" className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 pb-20 pt-24">
         <motion.div
           initial={{ opacity: 0, y: 28 }}
           animate={{ opacity: 1, y: 0 }}
@@ -308,12 +311,12 @@ function HomePage() {
         >
           {/* Brand name */}
           <h1 className="mb-4 font-display text-[clamp(3.2rem,11vw,7.5rem)] font-700 leading-none tracking-tight text-gradient-cosmic drop-shadow-[0_2px_24px_rgba(140,90,255,0.25)]">
-            Cosmic
+            Warp
           </h1>
 
           {/* Tagline */}
           <p className="mx-auto mb-10 max-w-lg text-balance text-lg leading-relaxed text-gray-700 drop-shadow-[0_1px_3px_rgba(255,255,255,0.8)]">
-            Turn your words into a live website — planned, built, and published by AI in minutes.
+            Warp your idea into a website — in seconds.
           </p>
 
           {/* ── Prompt box ── */}
