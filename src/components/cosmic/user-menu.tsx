@@ -17,7 +17,7 @@ export function UserMenu() {
   const qc = useQueryClient();
   const { data: me } = useMe();
 
-  const name = me?.profile?.display_name ?? "Cosmic Builder";
+  const name = me?.profile?.display_name ?? "Warp Builder";
   const initial = name.charAt(0).toUpperCase();
   const balance = me?.credits?.balance ?? 0;
   const plan = me?.profile?.plan ?? "free";

@@ -1,4 +1,4 @@
-// Server-only AI logic for the Cosmic AI agent.
+// Server-only AI logic for the Warp agent.
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getModelProvider, type AIModel } from "./ai-gateway.server";
@@ -72,7 +72,7 @@ Extracted page content:
 """${ref.text}"""`;
 }
 
-const PERSONA = `You are Cosmic AI, a friendly, highly competent senior product engineer who builds beautiful, modern websites. You are warm, concise, and confident — like a great pair-programmer. You build production-quality, visually striking single-page websites.`;
+const PERSONA = `You are Warp, a friendly, highly competent senior product engineer who builds beautiful, modern websites. You are warm, concise, and confident — like a great pair-programmer. You build production-quality, visually striking single-page websites.`;
 
 export type ClarifyQuestion = {
   question: string;

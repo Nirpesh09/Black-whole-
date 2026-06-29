@@ -299,7 +299,7 @@ function SkyGradient({ isDay }: { isDay: boolean }) {
 }
 
 // ─── Main export ─────────────────────────────────────────────────────────────
-export function CosmicBackground({ intense = false }: { intense?: boolean }) {
+export function WarpBackground({ intense = false }: { intense?: boolean }) {
   const [timeInfo, setTimeInfo] = useState(() => getTimeInfo());
 
   useEffect(() => {

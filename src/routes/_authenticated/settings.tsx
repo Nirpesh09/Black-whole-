@@ -30,7 +30,7 @@ import { updateProfile, setPlan, getLedger, getReferralInfo } from "@/lib/user.f
 import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/settings")({
-  head: () => ({ meta: [{ title: "Settings — Cosmic AI" }] }),
+  head: () => ({ meta: [{ title: "Settings — Warp" }] }),
   component: SettingsPage,
 });
 
@@ -134,7 +134,7 @@ function AccountTab() {
     <div className="space-y-5">
       <div>
         <h2 className="font-display text-lg font-semibold">Account</h2>
-        <p className="text-sm text-muted-foreground">Manage your Cosmic profile.</p>
+        <p className="text-sm text-muted-foreground">Manage your Warp profile.</p>
       </div>
       <div className="max-w-sm space-y-2">
         <label className="text-sm font-medium">Display name</label>
@@ -226,7 +226,7 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={`rounded-xl border p-5 ${plan === "free" ? "border-primary/50" : "border-border/60"}`}>
           <div className="font-display text-lg font-semibold">Free</div>
-          <p className="mt-1 text-sm text-muted-foreground">5 daily credits · Cosmic badge on sites</p>
+          <p className="mt-1 text-sm text-muted-foreground">5 daily credits · Warp badge on sites</p>
           <button
             disabled={plan === "free"}
             onClick={() => changePlan("free")}
@@ -239,7 +239,7 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
           <div className="flex items-center gap-2 font-display text-lg font-semibold">
             Pro <Sparkles className="h-4 w-4 text-accent" />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">More credits · Remove Cosmic badge · Priority builds</p>
+          <p className="mt-1 text-sm text-muted-foreground">More credits · Remove Warp badge · Priority builds</p>
           <button
             disabled={plan === "pro"}
             onClick={() => changePlan("pro")}
@@ -316,8 +316,8 @@ function InviteTab() {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "Build websites with Cosmic AI",
-          text: `Join me on Cosmic AI and we both get ${info?.bonus ?? 10} free credits!`,
+          title: "Build websites with Warp",
+          text: `Join me on Warp and we both get ${info?.bonus ?? 10} free credits!`,
           url: link,
         });
       } catch {
@@ -408,7 +408,7 @@ function KeysTab() {
       <div>
         <h2 className="font-display text-lg font-semibold">API Keys</h2>
         <p className="text-sm text-muted-foreground">
-          Cosmic uses its own built-in AI by default. Optionally add your own key for higher limits.
+          Warp uses its own built-in AI by default. Optionally add your own key for higher limits.
         </p>
       </div>
       <div className="max-w-md space-y-2">
@@ -437,13 +437,13 @@ function AppearanceTab() {
     <div className="space-y-5">
       <div>
         <h2 className="font-display text-lg font-semibold">Appearance</h2>
-        <p className="text-sm text-muted-foreground">Cosmic AI is designed for a premium dark experience.</p>
+        <p className="text-sm text-muted-foreground">Warp is designed for a premium dark experience.</p>
       </div>
       <div className="flex items-center gap-4 rounded-xl border border-primary/40 bg-card/40 p-4">
         <div className="h-16 w-24 rounded-lg bg-gradient-cosmic" />
         <div>
           <div className="flex items-center gap-2 font-medium">
-            Cosmic Dark <Check className="h-4 w-4 text-accent" />
+            Warp Dark <Check className="h-4 w-4 text-accent" />
           </div>
           <p className="text-sm text-muted-foreground">Deep black with cosmic violet & cyan accents.</p>
         </div>

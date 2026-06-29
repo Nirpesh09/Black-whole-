@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
-export function CosmicLogo({
+export function WarpLogo({
   size = 40,
   animated = true,
   className,
@@ -47,7 +47,7 @@ export function CosmicLogo({
   );
 }
 
-export function CosmicWordmark({ size = 40 }: { size?: number }) {
+export function WarpWordmark({ size = 40 }: { size?: number }) {
   return (
     <div className="flex items-center gap-2.5">
       <CosmicLogo size={size} />

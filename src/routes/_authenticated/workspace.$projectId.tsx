@@ -554,7 +554,7 @@ function Workspace() {
                 }}
                 rows={1}
                 disabled={busy || phase === "asking"}
-                placeholder={phase === "asking" ? "Answer the questions above…" : "Ask Cosmic to change… (type @ to mention an integration)"}
+                placeholder={phase === "asking" ? "Answer the questions above…" : "Ask Warp to change… (type @ to mention an integration)"}
                 className="max-h-32 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground disabled:opacity-50"
                 options={MENTION_OPTIONS}
               />
@@ -638,7 +638,7 @@ function Workspace() {
                 <motion.div animate={{ rotate: 360 }} transition={{ duration: 3, repeat: Infinity, ease: "linear" }}>
                   <CosmicLogo size={56} animated={false} />
                 </motion.div>
-                <p className="text-sm text-muted-foreground">Cosmic is building your site…</p>
+                <p className="text-sm text-muted-foreground">Warp is building your site…</p>
               </div>
             )}
             {html && view === "preview" && (
@@ -683,7 +683,7 @@ function Workspace() {
                 </pre>
               </div>
             )}
-            {/* Made with Cosmic badge (owner context) */}
+            {/* Made with Warp badge (owner context) */}
             {html && view === "preview" && (
               <MadeWithCosmic
                 isOwner
@@ -807,7 +807,7 @@ function PublishDialog({
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-cosmic py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
-              Publish to Cosmic
+              Publish to Warp
             </button>
           </div>
         ) : (
