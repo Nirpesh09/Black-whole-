@@ -44,10 +44,13 @@ export const analyzePrompt = createServerFn({ method: "POST" })
     const balance = credits?.balance ?? 0;
     if (balance < total) throw new Error(`INSUFFICIENT_CREDITS:${total}:${balance}`);
 
+    // Credit mutations must go through the service role (users cannot write credits/ledger directly).
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
     // 1) Deduct on submit.
     let newBalance = balance - submitCost;
-    await supabase.from("credits").update({ balance: newBalance }).eq("user_id", userId);
-    await supabase
+    await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
+    await supabaseAdmin
       .from("credit_ledger")
       .insert({ user_id: userId, delta: -submitCost, reason: "Prompt submitted" });
 
@@ -56,8 +59,8 @@ export const analyzePrompt = createServerFn({ method: "POST" })
 
     // 2) Deduct again after AI analysis.
     newBalance -= analysisCost;
-    await supabase.from("credits").update({ balance: newBalance }).eq("user_id", userId);
-    await supabase
+    await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
+    await supabaseAdmin
       .from("credit_ledger")
       .insert({ user_id: userId, delta: -analysisCost, reason: "AI analyzed prompt" });
 
@@ -198,8 +201,9 @@ export const generateSite = createServerFn({ method: "POST" })
     });
 
     const newBalance = balance - cost;
-    await supabase.from("credits").update({ balance: newBalance }).eq("user_id", userId);
-    await supabase.from("credit_ledger").insert({
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
+    await supabaseAdmin.from("credit_ledger").insert({
       user_id: userId,
       delta: -cost,
       reason: `Build: ${data.name}`,
