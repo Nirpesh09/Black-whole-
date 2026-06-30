@@ -1,7 +1,15 @@
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
+// Resolve the Stripe secret key resiliently — the project secret may be saved
+// under a slightly different name, so we check the known aliases.
+const STRIPE_SECRET =
+  Deno.env.get("STRIPE_SECRET_KEY") ??
+  Deno.env.get("STRIP_SECREAT") ??
+  Deno.env.get("STRIPE_SECREAT") ??
+  "";
+
+const stripe = new Stripe(STRIPE_SECRET, {
   apiVersion: "2024-04-10",
 });
 
@@ -11,10 +19,40 @@ const cors = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// Resolve a usable price ID: explicit price, configured price, or the default
+// price of the configured product.
+async function resolvePriceId(bodyPriceId?: string): Promise<string> {
+  if (bodyPriceId) return bodyPriceId;
+
+  const envPrice = Deno.env.get("STRIPE_PRICE_ID");
+  if (envPrice) return envPrice;
+
+  const productId = Deno.env.get("STRIPE_PRODUCT_ID");
+  if (productId) {
+    const product = await stripe.products.retrieve(productId);
+    const defaultPrice = product.default_price;
+    if (typeof defaultPrice === "string" && defaultPrice) return defaultPrice;
+    if (defaultPrice && typeof defaultPrice === "object" && defaultPrice.id) {
+      return defaultPrice.id;
+    }
+    // Fall back to the product's first active price.
+    const prices = await stripe.prices.list({
+      product: productId,
+      active: true,
+      limit: 1,
+    });
+    if (prices.data[0]?.id) return prices.data[0].id;
+  }
+
+  throw new Error("No Stripe price configured for this product");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
   try {
+    if (!STRIPE_SECRET) throw new Error("Stripe secret key is not configured");
+
     const sb = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -27,10 +65,9 @@ Deno.serve(async (req) => {
     if (!user) throw new Error("Not authenticated");
 
     const body = await req.json().catch(() => ({}));
-    const priceId = body.priceId ?? Deno.env.get("STRIPE_PRICE_ID");
+    const priceId = await resolvePriceId(body.priceId);
     const successUrl = body.successUrl;
     const cancelUrl = body.cancelUrl;
-    if (!priceId) throw new Error("Missing price ID");
 
     let customerId: string;
     const { data: ex } = await sb
