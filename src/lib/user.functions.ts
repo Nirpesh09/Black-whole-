@@ -60,7 +60,8 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
         .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
     }
 
-    // Credits
+    // Credits (writes go through the service role; users cannot mutate credits/ledger directly)
+    const { supabaseAdmin: creditAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existingCredits } = await supabase
       .from("credits")
       .select("*")
@@ -68,23 +69,23 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (!existingCredits) {
-      await supabase.from("credits").insert({
+      await creditAdmin.from("credits").insert({
         user_id: userId,
         balance: STARTUP_CREDITS,
         last_daily_claim: today(),
       });
-      await supabase.from("credit_ledger").insert({
+      await creditAdmin.from("credit_ledger").insert({
         user_id: userId,
         delta: STARTUP_CREDITS,
         reason: "Welcome bonus",
       });
     } else if (existingCredits.last_daily_claim !== today()) {
       const newBalance = existingCredits.balance + DAILY_CREDITS;
-      await supabase
+      await creditAdmin
         .from("credits")
         .update({ balance: newBalance, last_daily_claim: today() })
         .eq("user_id", userId);
-      await supabase.from("credit_ledger").insert({
+      await creditAdmin.from("credit_ledger").insert({
         user_id: userId,
         delta: DAILY_CREDITS,
         reason: "Daily credits",
