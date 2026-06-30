@@ -2,12 +2,20 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Lock, Sparkles } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
+import { useMe } from "@/hooks/use-me";
+import { useAuth } from "@/hooks/use-auth";
 import { WarpLogo } from "@/components/WarpLogo";
 
 export function ProGate({ children }: { children: ReactNode }) {
   const { isPro, loading } = useSubscription();
+  const { user } = useAuth();
+  const { data: me, isLoading: meLoading } = useMe(!!user);
+  const isOwner = !!me?.isOwner;
 
-  if (loading) {
+  // Owners (admins) always have full access regardless of subscription.
+  if (isOwner) return <>{children}</>;
+
+  if (loading || meLoading) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-[#e2e8f0]">
         <div
