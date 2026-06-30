@@ -222,3 +222,35 @@ a[aria-label*="Lovable"] {
   position: absolute !important;
   overflow: hidden !important;
 }
+
+/* ── Section 7D: Cinematic auth animations ─────────────────── */
+@keyframes float-up {
+  0%   { transform: translateY(0) translateX(0); opacity: 0; }
+  10%  { opacity: 0.6; }
+  90%  { opacity: 0.6; }
+  100% { transform: translateY(-100vh) translateX(20px); opacity: 0; }
+}
+@keyframes pulse-ring {
+  0%   { transform: scale(0.8); opacity: 0.6; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-8px); }
+  40%, 60% { transform: translateX(8px); }
+}
+@keyframes fade-slide-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-float-up      { animation: float-up linear infinite; }
+.animate-pulse-ring    { animation: pulse-ring 3s ease-out infinite; }
+.animate-shake         { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+.animate-fade-slide-up { animation: fade-slide-up 0.6s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-up,
+  .animate-pulse-ring,
+  .animate-shake,
+  .animate-fade-slide-up { animation: none !important; }
+}
