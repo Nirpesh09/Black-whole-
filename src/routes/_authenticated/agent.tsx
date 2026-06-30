@@ -71,12 +71,16 @@ function AgentRoute() {
 }
 
 function WarpAgentPage() {
+  const runAI = useServerFn(runAutomationAI);
   const [agent, setAgent] = useState<Agent | null>(null);
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("My Warp Agent");
   const [instructions, setInstructions] = useState("");
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [activityKey, setActivityKey] = useState(0);
+
 
   const load = useCallback(async () => {
     setLoading(true);
