@@ -337,9 +337,18 @@ function WarpAgentPage() {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => runAutomation(a.id)}
-                          className="flex items-center gap-1.5 rounded-lg bg-[#6366f1] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5457e5]"
+                          disabled={runningId === a.id}
+                          className="flex items-center gap-1.5 rounded-lg bg-[#6366f1] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5457e5] disabled:opacity-60"
                         >
-                          <Play className="h-3 w-3" /> Run
+                          {runningId === a.id ? (
+                            <>
+                              <Loader2 className="h-3 w-3 animate-spin" /> Running…
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-3 w-3" /> Run
+                            </>
+                          )}
                         </button>
                         <button
                           onClick={() => removeAutomation(a.id)}
