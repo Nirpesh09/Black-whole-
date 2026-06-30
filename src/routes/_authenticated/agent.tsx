@@ -16,6 +16,7 @@ import {
   Zap,
   Trash2,
   Play,
+  Loader2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { WarpLogo, WarpWordmark } from "@/components/WarpLogo";
