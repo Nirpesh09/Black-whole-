@@ -67,12 +67,52 @@ export type Database = {
           },
         ]
       }
+      agent_memory: {
+        Row: {
+          agent_id: string
+          content: string
+          created_at: string
+          id: string
+          importance: number
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          agent_id: string
+          content: string
+          created_at?: string
+          id?: string
+          importance?: number
+          kind?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          importance?: number
+          kind?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_memory_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_runs: {
         Row: {
           agent_id: string
           automation_id: string | null
           created_at: string
+          duration_ms: number | null
           id: string
+          output: string | null
           status: string
           summary: string | null
           user_id: string
@@ -81,7 +121,9 @@ export type Database = {
           agent_id: string
           automation_id?: string | null
           created_at?: string
+          duration_ms?: number | null
           id?: string
+          output?: string | null
           status?: string
           summary?: string | null
           user_id: string
@@ -90,7 +132,9 @@ export type Database = {
           agent_id?: string
           automation_id?: string | null
           created_at?: string
+          duration_ms?: number | null
           id?: string
+          output?: string | null
           status?: string
           summary?: string | null
           user_id?: string

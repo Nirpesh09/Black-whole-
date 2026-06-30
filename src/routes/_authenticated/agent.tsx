@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -15,10 +16,13 @@ import {
   Zap,
   Trash2,
   Play,
+  Loader2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { WarpLogo, WarpWordmark } from "@/components/WarpLogo";
 import { ProGate } from "@/components/ProGate";
+import { AgentActivity } from "@/components/cosmic/agent-activity";
+import { runAutomationAI } from "@/lib/warp-agent.functions";
 
 export const Route = createFileRoute("/_authenticated/agent")({
   head: () => ({
@@ -68,12 +72,16 @@ function AgentRoute() {
 }
 
 function WarpAgentPage() {
+  const runAI = useServerFn(runAutomationAI);
   const [agent, setAgent] = useState<Agent | null>(null);
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("My Warp Agent");
   const [instructions, setInstructions] = useState("");
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [activityKey, setActivityKey] = useState(0);
+
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -167,24 +175,25 @@ function WarpAgentPage() {
   }
 
   async function runAutomation(id: string) {
-    const now = new Date().toISOString();
-    setAutomations((prev) => prev.map((a) => (a.id === id ? { ...a, last_run: now } : a)));
-    await (supabase as any).from("agent_automations").update({ last_run: now }).eq("id", id);
-    const auto = automations.find((a) => a.id === id);
-    if (auto && agent) {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      await (supabase as any).from("agent_runs").insert({
-        agent_id: agent.id,
-        user_id: user?.id,
-        automation_id: id,
-        summary: `Ran "${auto.name}" successfully.`,
-        status: "completed",
-      });
+    setRunningId(id);
+    try {
+      const res = await runAI({ data: { automationId: id } });
+      setAutomations((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, last_run: res.lastRun } : a)),
+      );
+      setActivityKey((k) => k + 1);
+      if (res.status === "completed") {
+        toast.success(res.summary);
+      } else {
+        toast.error(res.summary);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Run failed");
+    } finally {
+      setRunningId(null);
     }
-    toast.success("Automation run triggered.");
   }
+
 
   return (
     <main
@@ -329,9 +338,18 @@ function WarpAgentPage() {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => runAutomation(a.id)}
-                          className="flex items-center gap-1.5 rounded-lg bg-[#6366f1] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5457e5]"
+                          disabled={runningId === a.id}
+                          className="flex items-center gap-1.5 rounded-lg bg-[#6366f1] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5457e5] disabled:opacity-60"
                         >
-                          <Play className="h-3 w-3" /> Run
+                          {runningId === a.id ? (
+                            <>
+                              <Loader2 className="h-3 w-3 animate-spin" /> Running…
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-3 w-3" /> Run
+                            </>
+                          )}
                         </button>
                         <button
                           onClick={() => removeAutomation(a.id)}
@@ -347,6 +365,9 @@ function WarpAgentPage() {
               </ul>
             )}
           </section>
+
+          {/* Live metrics, activity feed & memory */}
+          <AgentActivity agentId={agent.id} refreshKey={activityKey} />
         </div>
       )}
     </main>
