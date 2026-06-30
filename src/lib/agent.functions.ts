@@ -201,8 +201,9 @@ export const generateSite = createServerFn({ method: "POST" })
     });
 
     const newBalance = balance - cost;
-    await supabase.from("credits").update({ balance: newBalance }).eq("user_id", userId);
-    await supabase.from("credit_ledger").insert({
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
+    await supabaseAdmin.from("credit_ledger").insert({
       user_id: userId,
       delta: -cost,
       reason: `Build: ${data.name}`,
