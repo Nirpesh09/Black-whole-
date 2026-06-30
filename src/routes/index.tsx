@@ -6,7 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
-  Wand2, Check, Zap, ChevronDown, ExternalLink,
+  Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
 } from "lucide-react";
 import { HomeBackground } from "@/components/cosmic/home-background";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
@@ -514,6 +514,28 @@ function HomePage() {
                   {s}
                 </button>
               ))}
+            </motion.div>
+          )}
+
+          {/* ── Superagent CTA ── */}
+          {!clarifying && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.45 }}
+              className="mt-6 flex justify-center"
+            >
+              <Link
+                to="/agent"
+                className="group flex items-center gap-2 rounded-full border border-primary/20 bg-white/80 px-4 py-2 text-sm font-medium text-gray-700 shadow-sm backdrop-blur transition-all hover:border-primary/40 hover:bg-white hover:shadow-md"
+              >
+                <Bot className="h-4 w-4 text-primary" />
+                Create your automation with Superagent
+                <span className="rounded-full bg-gradient-cosmic px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  New
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-primary transition-transform group-hover:translate-x-0.5" />
+              </Link>
             </motion.div>
           )}
         </motion.div>
