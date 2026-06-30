@@ -20,6 +20,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { WarpLogo, WarpWordmark } from "@/components/WarpLogo";
 import { ProGate } from "@/components/ProGate";
+import { AgentActivity } from "@/components/cosmic/agent-activity";
+import { runAutomationAI } from "@/lib/warp-agent.functions";
 
 export const Route = createFileRoute("/_authenticated/agent")({
   head: () => ({
