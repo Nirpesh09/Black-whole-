@@ -174,24 +174,25 @@ function WarpAgentPage() {
   }
 
   async function runAutomation(id: string) {
-    const now = new Date().toISOString();
-    setAutomations((prev) => prev.map((a) => (a.id === id ? { ...a, last_run: now } : a)));
-    await (supabase as any).from("agent_automations").update({ last_run: now }).eq("id", id);
-    const auto = automations.find((a) => a.id === id);
-    if (auto && agent) {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      await (supabase as any).from("agent_runs").insert({
-        agent_id: agent.id,
-        user_id: user?.id,
-        automation_id: id,
-        summary: `Ran "${auto.name}" successfully.`,
-        status: "completed",
-      });
+    setRunningId(id);
+    try {
+      const res = await runAI({ data: { automationId: id } });
+      setAutomations((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, last_run: res.lastRun } : a)),
+      );
+      setActivityKey((k) => k + 1);
+      if (res.status === "completed") {
+        toast.success(res.summary);
+      } else {
+        toast.error(res.summary);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Run failed");
+    } finally {
+      setRunningId(null);
     }
-    toast.success("Automation run triggered.");
   }
+
 
   return (
     <main
