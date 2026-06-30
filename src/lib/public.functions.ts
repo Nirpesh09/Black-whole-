@@ -23,7 +23,9 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
   if (!projects || projects.length === 0) return [];
 
   const userIds = [...new Set(projects.map((p) => p.user_id))];
-  const { data: profiles } = await supabase
+  // Read only non-sensitive author fields via the service role (profiles are not publicly readable).
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: profiles } = await supabaseAdmin
     .from("profiles")
     .select("id, display_name, avatar_url")
     .in("id", userIds);
