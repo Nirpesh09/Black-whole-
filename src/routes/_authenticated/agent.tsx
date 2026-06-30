@@ -365,6 +365,9 @@ function WarpAgentPage() {
               </ul>
             )}
           </section>
+
+          {/* Live metrics, activity feed & memory */}
+          <AgentActivity agentId={agent.id} refreshKey={activityKey} />
         </div>
       )}
     </main>
