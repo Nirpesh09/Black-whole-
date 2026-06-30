@@ -6,7 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
-  Wand2, Check, Zap, ChevronDown, ExternalLink,
+  Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
 } from "lucide-react";
 import { HomeBackground } from "@/components/cosmic/home-background";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
