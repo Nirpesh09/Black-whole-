@@ -18,6 +18,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
+import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
@@ -67,6 +68,11 @@ const PSlugRoute = PSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAgentChatRoute = ApiAgentChatRouteImport.update({
+  id: '/api/agent-chat',
+  path: '/api/agent-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/agent': typeof AuthenticatedAgentRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
 }
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/agent': typeof AuthenticatedAgentRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
 }
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/_authenticated/agent': typeof AuthenticatedAgentRoute
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
 }
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/owner'
     | '/settings'
+    | '/api/agent-chat'
     | '/p/$slug'
     | '/workspace/$projectId'
   fileRoutesByTo: FileRoutesByTo
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/owner'
     | '/settings'
+    | '/api/agent-chat'
     | '/p/$slug'
     | '/workspace/$projectId'
   id:
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent'
     | '/_authenticated/owner'
     | '/_authenticated/settings'
+    | '/api/agent-chat'
     | '/p/$slug'
     | '/_authenticated/workspace/$projectId'
   fileRoutesById: FileRoutesById
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   ShowcaseRoute: typeof ShowcaseRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SuccessRoute: typeof SuccessRoute
+  ApiAgentChatRoute: typeof ApiAgentChatRoute
   PSlugRoute: typeof PSlugRoute
 }
 
@@ -256,6 +269,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/agent-chat': {
+      id: '/api/agent-chat'
+      path: '/api/agent-chat'
+      fullPath: '/api/agent-chat'
+      preLoaderRoute: typeof ApiAgentChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -313,18 +333,9 @@ const rootRouteChildren: RootRouteChildren = {
   ShowcaseRoute: ShowcaseRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SuccessRoute: SuccessRoute,
+  ApiAgentChatRoute: ApiAgentChatRoute,
   PSlugRoute: PSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

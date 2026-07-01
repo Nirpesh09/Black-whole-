@@ -67,6 +67,50 @@ export type Database = {
           },
         ]
       }
+      agent_generated_sites: {
+        Row: {
+          agent_id: string | null
+          code_type: string
+          created_at: string
+          generated_code: string
+          id: string
+          project_id: string | null
+          prompt: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          agent_id?: string | null
+          code_type?: string
+          created_at?: string
+          generated_code: string
+          id?: string
+          project_id?: string | null
+          prompt: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          agent_id?: string | null
+          code_type?: string
+          created_at?: string
+          generated_code?: string
+          id?: string
+          project_id?: string | null
+          prompt?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_generated_sites_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_memory: {
         Row: {
           agent_id: string
@@ -98,6 +142,50 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "agent_memory_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_messages: {
+        Row: {
+          agent_id: string
+          content: string | null
+          created_at: string
+          id: string
+          mentioned_project_id: string | null
+          reasoning_steps: Json
+          role: string
+          tool_calls: Json
+          user_id: string
+        }
+        Insert: {
+          agent_id: string
+          content?: string | null
+          created_at?: string
+          id?: string
+          mentioned_project_id?: string | null
+          reasoning_steps?: Json
+          role?: string
+          tool_calls?: Json
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          content?: string | null
+          created_at?: string
+          id?: string
+          mentioned_project_id?: string | null
+          reasoning_steps?: Json
+          role?: string
+          tool_calls?: Json
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_messages_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "agents"
