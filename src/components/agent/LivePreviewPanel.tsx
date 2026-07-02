@@ -218,10 +218,10 @@ export function LivePreviewPanel({
       </div>
 
       {/* Preview */}
-      <div className="flex-1 overflow-auto p-4" style={{ background: "#0a0a16" }}>
+      <div className="flex-1 overflow-auto p-4" style={{ background: "#FAFAF8" }}>
         <div
-          className="mx-auto h-full overflow-hidden rounded-xl border bg-white shadow-2xl transition-all"
-          style={{ width: WIDTHS[viewport], borderColor: "rgba(129,140,248,0.15)" }}
+          className="mx-auto h-full overflow-hidden rounded-xl border bg-white shadow-lg transition-all"
+          style={{ width: WIDTHS[viewport], borderColor: "#E5E5E0" }}
         >
           <iframe
             key={refreshKey}
@@ -234,7 +234,7 @@ export function LivePreviewPanel({
           />
         </div>
       </div>
-      <div className="flex items-center justify-center gap-1.5 border-t py-1.5 text-[10px] opacity-40" style={{ borderColor: "rgba(129,140,248,0.12)" }}>
+      <div className="flex items-center justify-center gap-1.5 border-t py-1.5 text-[10px]" style={{ borderColor: "#E5E5E0", color: "#6B6B6B" }}>
         <ExternalLink className="h-3 w-3" /> Live sandboxed preview · edits keep the conversation going
       </div>
     </motion.div>
