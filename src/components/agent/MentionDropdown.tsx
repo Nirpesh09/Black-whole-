@@ -69,18 +69,20 @@ export function MentionDropdown({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, scale: 0.97 }}
         transition={{ duration: 0.15 }}
-        className="absolute bottom-full left-0 z-50 mb-2 w-80 overflow-hidden rounded-xl border shadow-2xl backdrop-blur-xl"
-        style={{ background: "rgba(30,30,58,0.97)", borderColor: "rgba(129,140,248,0.25)" }}
+        className="absolute bottom-full left-0 z-50 mb-2 w-80 overflow-hidden rounded-xl border shadow-xl"
+        style={{ background: "#FFFFFF", borderColor: "#E5E5E0" }}
       >
-        <div className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: "rgba(129,140,248,0.15)" }}>
-          <Search className="h-3.5 w-3.5 opacity-50" />
-          <span className="text-[11px] font-medium uppercase tracking-wider opacity-60">
+        <div className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: "#E5E5E0" }}>
+          <Search className="h-3.5 w-3.5" style={{ color: "#6B6B6B" }} />
+          <span className="text-[11px] font-medium uppercase tracking-wider" style={{ color: "#6B6B6B" }}>
             Your projects
           </span>
         </div>
         <div className="max-h-64 overflow-y-auto p-1">
           {filtered.length === 0 ? (
-            <div className="px-3 py-4 text-center text-xs opacity-50">No matching projects</div>
+            <div className="px-3 py-4 text-center text-xs" style={{ color: "#6B6B6B" }}>
+              No matching projects
+            </div>
           ) : (
             filtered.map((p, i) => (
               <button
@@ -90,19 +92,20 @@ export function MentionDropdown({
                   onPick(p);
                 }}
                 onMouseEnter={() => setSelected(i)}
-                className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition ${
-                  i === selected ? "bg-[#6366f1]/20" : "hover:bg-white/5"
-                }`}
+                className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition"
+                style={{ background: i === selected ? "#F3F3F1" : "transparent" }}
               >
                 <span
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#818cf8]"
-                  style={{ background: "rgba(99,102,241,0.15)" }}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg"
+                  style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}
                 >
                   <Folder className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{p.name}</div>
-                  <div className="text-[10px] opacity-50">
+                  <div className="truncate text-sm font-medium" style={{ color: "#1A1A1A" }}>
+                    {p.name}
+                  </div>
+                  <div className="text-[10px]" style={{ color: "#6B6B6B" }}>
                     {p.published ? "Published · " : ""}
                     edited {new Date(p.updated_at).toLocaleDateString()}
                   </div>
