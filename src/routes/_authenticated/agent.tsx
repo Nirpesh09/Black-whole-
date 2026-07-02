@@ -96,7 +96,7 @@ function WarpAgentPage() {
     <main
       id="main-content"
       className="min-h-screen px-4 py-6 md:px-6 md:py-8"
-      style={{ background: "#0f0f1a", color: "#e2e8f0" }}
+      style={{ background: "#FAFAF8", color: "#1A1A1A" }}
     >
       <header className="mx-auto mb-6 flex max-w-6xl items-center justify-between">
         <Link to="/">
@@ -104,7 +104,8 @@ function WarpAgentPage() {
         </Link>
         <Link
           to="/"
-          className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm opacity-70 transition hover:opacity-100"
+          className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm transition hover:bg-[#F3F3F1]"
+          style={{ color: "#6B6B6B" }}
         >
           <ArrowLeft className="h-4 w-4" /> Home
         </Link>
@@ -112,40 +113,40 @@ function WarpAgentPage() {
 
       <section className="mx-auto mb-6 flex max-w-6xl flex-col items-center text-center">
         <WarpLogo size={56} />
-        <h1 className="mt-4 flex items-center gap-2 text-2xl font-bold tracking-tight md:text-3xl">
-          Warp Superagent
-          <span className="rounded-full bg-[#6366f1]/20 px-2 py-0.5 text-[11px] font-semibold text-[#a5b4fc]">
+        <h1 className="mt-4 flex items-center gap-2 text-2xl font-bold tracking-tight md:text-3xl" style={{ color: "#1A1A1A" }}>
+          Warp Agent
+          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}>
             <Sparkles className="mr-1 inline h-3 w-3" />
-            live
+            Gemini
           </span>
         </h1>
-        <p className="mt-2 max-w-xl text-sm opacity-70">
-          Chat with a real AI that builds live websites, researches the web, and answers grounded
-          questions about your projects. Type <span className="text-[#a5b4fc]">@</span> to mention a project.
+        <p className="mt-2 max-w-xl text-sm" style={{ color: "#6B6B6B" }}>
+          A chat-first AI that builds live websites, researches the web, and answers grounded
+          questions about your projects. Type <span style={{ color: "#6366F1" }}>@</span> to mention a project.
         </p>
       </section>
 
       {loading || !agentId ? (
         <div className="flex justify-center py-24">
           <div
-            className="h-10 w-10 rounded-full border-[3px] border-[#6366f1]/30 border-t-[#6366f1]"
-            style={{ animation: "spin 0.8s linear infinite" }}
+            className="h-10 w-10 rounded-full border-[3px]"
+            style={{ borderColor: "rgba(99,102,241,0.25)", borderTopColor: "#6366F1", animation: "spin 0.8s linear infinite" }}
           />
           <style>{"@keyframes spin{to{transform:rotate(360deg)}}"}</style>
         </div>
       ) : (
         <div className="mx-auto max-w-6xl space-y-6">
-          {/* Shortcut cards — prefill the chat instead of hardcoded actions */}
+          {/* Shortcut cards — light styled, prefill the chat */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {SHORTCUTS.map((s) => (
               <button
                 key={s.label}
                 onClick={() => setPrefill(s.prompt)}
-                className="group flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition hover:border-[#6366f1]"
-                style={{ background: "#1a1a30", borderColor: "rgba(129,140,248,0.15)" }}
+                className="group flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition hover:border-[#6366F1]"
+                style={{ background: "#FFFFFF", borderColor: "#E5E5E0" }}
               >
-                <s.icon className="h-4 w-4 text-[#818cf8]" />
-                <div className="text-xs font-semibold">{s.label}</div>
+                <s.icon className="h-4 w-4" style={{ color: "#6366F1" }} />
+                <div className="text-xs font-semibold" style={{ color: "#1A1A1A" }}>{s.label}</div>
               </button>
             ))}
           </div>
