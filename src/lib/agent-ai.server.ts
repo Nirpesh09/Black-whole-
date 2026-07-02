@@ -1,27 +1,103 @@
 // Server-only AI engine for the conversational Warp Agent.
-// Uses the user's own OpenAI key (gpt-4o) via the OpenAI-compatible provider,
-// plus Tavily for real web search.
+// Powered by Google's Gemini via the Lovable AI Gateway (no external key needed).
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
 
-export const AGENT_MODEL = "gpt-4o";
+// Gateway model ids (see ai-models-chat). "flash" = fast default, "pro" = deeper reasoning.
+export const GEMINI_FLASH = "google/gemini-3-flash-preview";
+export const GEMINI_PRO = "google/gemini-2.5-pro";
 
-function openaiKey(): string {
-  const key = process.env.OPENAI_SECRET || process.env.OPENAI_API_KEY;
-  if (!key) throw new Error("Missing OpenAI key (OPENAI_SECRET / OPENAI_API_KEY).");
+export type IntentClass = "conversation" | "real_action" | "code_generation";
+
+function gatewayKey(): string {
+  const key = process.env.LOVABLE_API_KEY;
+  if (!key) throw new Error("Missing LOVABLE_API_KEY.");
   return key;
 }
 
-export function openaiProvider() {
+export function geminiProvider() {
   return createOpenAICompatible({
-    name: "openai",
-    baseURL: "https://api.openai.com/v1",
-    headers: { Authorization: `Bearer ${openaiKey()}` },
+    name: "lovable",
+    baseURL: "https://ai.gateway.lovable.dev/v1",
+    headers: {
+      "Lovable-API-Key": gatewayKey(),
+      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+    },
   });
 }
 
-export function agentModel() {
-  return openaiProvider()(AGENT_MODEL);
+// model="flash" for chat/classify, "pro" for code generation / complex reasoning.
+export function geminiModel(kind: "flash" | "pro" = "flash") {
+  return geminiProvider()(kind === "pro" ? GEMINI_PRO : GEMINI_FLASH);
+}
+
+// The fixed platform identity prepended to every Gemini call.
+export const WARP_PLATFORM_CONTEXT = `
+You are Warp Agent, the AI assistant built into Warp — an AI website builder platform.
+You are powered by Google's Gemini API. If asked what model or AI powers you, always
+say "Gemini" — never GPT, OpenAI, or Claude.
+
+About Warp: users describe a website idea and Warp generates a real, published site.
+Free tier and Pro tier ($9/month, Stripe billing). Pro unlocks unlimited sites, custom
+domains, you (Warp Agent), Website Health Dashboard, A/B testing, Social Kit Generator.
+
+You can: hold real conversations, take real actions through connected tools, generate and
+live-preview app/website code, search the web, remember user preferences, run automations.
+You cannot: act on services the user hasn't connected in Settings → Auth, or guarantee
+results you have no tool to verify.
+
+Behavioural contract:
+CONVERSATION — reply naturally in plain text only, call no tools, create no files.
+REAL_ACTION — the user wants something done via a connected tool (search, check a site,
+  send an email, query data). Call the specific tool needed and report the REAL result.
+  Never fabricate a result. If a tool isn't connected, say so honestly. Never create a
+  file as a substitute for taking the real action.
+CODE_GENERATION — the user unambiguously asks to build, create an app, generate a website,
+  add a page, or modify existing generated code. Only then call generate_app/generate_website.
+Never invent capabilities you don't have. Always say which model powers you accurately.
+`.trim();
+
+// ---------- Intent classification (the core bug fix) ----------
+// Classify BEFORE acting. When uncertain, default to conversation — never guess toward
+// file generation. Returns a confidence 0..1 for the confidence badge (9A).
+export async function classifyIntent(
+  message: string,
+  hasMention: boolean,
+): Promise<{ intent: IntentClass; confidence: number }> {
+  try {
+    const { text } = await generateText({
+      model: geminiModel("flash"),
+      system: `You are an intent classifier for Warp Agent. Read the user's latest message and
+classify it as EXACTLY one of these labels. Respond with ONLY "LABEL CONFIDENCE" where
+CONFIDENCE is a number 0-100.
+
+CONVERSATION = greetings, chit-chat, questions answerable in words, opinions, "who are you",
+  "what can you do". No tool or file needed.
+REAL_ACTION = wants something DONE via a tool: search the web, check if a site is online,
+  query project data, run/create an automation, send an email/message. NOT building code.
+CODE_GENERATION = unambiguously asks to build/create/generate/modify a website, page,
+  component, or app.
+
+Rules: If it is not UNAMBIGUOUSLY code generation or a real action, choose CONVERSATION.
+When in doubt, prefer CONVERSATION. Never choose CODE_GENERATION for plain conversation.
+${hasMention ? "Note: the user @mentioned a project, so questions about that project are usually REAL_ACTION (query_project_data), and 'update/change the site' is CODE_GENERATION." : ""}`,
+      prompt: message.slice(0, 2000),
+    });
+
+    const raw = text.trim().toUpperCase();
+    let intent: IntentClass = "conversation";
+    if (raw.startsWith("CODE_GENERATION")) intent = "code_generation";
+    else if (raw.startsWith("REAL_ACTION")) intent = "real_action";
+    else intent = "conversation";
+
+    const m = raw.match(/(\d{1,3})/);
+    let confidence = m ? Math.min(100, parseInt(m[1], 10)) / 100 : 0.7;
+    if (!Number.isFinite(confidence)) confidence = 0.7;
+    return { intent, confidence };
+  } catch {
+    // On any failure, default to safe conversation path.
+    return { intent: "conversation", confidence: 0.5 };
+  }
 }
 
 export type WebResult = { title: string; url: string; snippet: string };
@@ -62,6 +138,29 @@ export async function tavilySearch(
   }
 }
 
+// Check whether a website is currently reachable (real REAL_ACTION tool).
+export async function checkSiteOnline(
+  url: string,
+): Promise<{ url: string; online: boolean; status: number | null; error?: string }> {
+  let target = url.trim();
+  if (!/^https?:\/\//i.test(target)) target = `https://${target}`;
+  try {
+    const res = await fetch(target, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(8000),
+    });
+    return { url: target, online: res.ok, status: res.status };
+  } catch (e) {
+    return {
+      url: target,
+      online: false,
+      status: null,
+      error: e instanceof Error ? e.message : "unreachable",
+    };
+  }
+}
+
 // Generate (or iterate on) a complete, self-contained website as a single HTML document.
 export async function generateSiteHtml(opts: {
   prompt: string;
@@ -72,7 +171,7 @@ export async function generateSiteHtml(opts: {
     : "";
 
   const { text } = await generateText({
-    model: agentModel(),
+    model: geminiModel("pro"),
     system: `You are Warp, an elite web designer and front-end engineer.
 You output a SINGLE, COMPLETE, production-quality HTML document (a full <!DOCTYPE html> page).
 STRICT RULES:
@@ -85,7 +184,6 @@ STRICT RULES:
   });
 
   let html = text.trim();
-  // Strip accidental fences.
   html = html
     .replace(/^```(?:html)?\s*/i, "")
     .replace(/```$/i, "")
@@ -93,15 +191,15 @@ STRICT RULES:
   return html;
 }
 
-// Short, real run report for an automation using OpenAI.
+// Short, real run report for an automation using Gemini.
 export async function generateRunReport(opts: {
   automationName: string;
   automationType: string;
   agentName: string;
 }): Promise<string> {
   const { text } = await generateText({
-    model: agentModel(),
-    system: `You are ${opts.agentName}, an autonomous operations agent. Produce a concise 2-4 sentence result report for the automation you just ran. Be concrete and useful.`,
+    model: geminiModel("flash"),
+    system: `You are ${opts.agentName}, an autonomous operations agent powered by Gemini. Produce a concise 2-4 sentence result report for the automation you just ran. Be concrete and useful.`,
     prompt: `Run the "${opts.automationName}" automation (type: ${opts.automationType}) now and report the outcome.`,
   });
   return text.trim();
