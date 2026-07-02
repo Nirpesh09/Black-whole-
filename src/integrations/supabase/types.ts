@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_action_log: {
+        Row: {
+          agent_id: string | null
+          error_message: string | null
+          executed_at: string
+          id: string
+          input_params: Json | null
+          output_result: Json | null
+          success: boolean
+          thread_id: string | null
+          tool_name: string
+          user_id: string
+        }
+        Insert: {
+          agent_id?: string | null
+          error_message?: string | null
+          executed_at?: string
+          id?: string
+          input_params?: Json | null
+          output_result?: Json | null
+          success: boolean
+          thread_id?: string | null
+          tool_name: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string | null
+          error_message?: string | null
+          executed_at?: string
+          id?: string
+          input_params?: Json | null
+          output_result?: Json | null
+          success?: boolean
+          thread_id?: string | null
+          tool_name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_action_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_action_log_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "agent_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_automations: {
         Row: {
           action_config: Json | null
@@ -23,6 +77,7 @@ export type Database = {
           last_run: string | null
           name: string
           next_run: string | null
+          run_count: number | null
           status: string
           trigger_config: Json | null
           type: string
@@ -37,6 +92,7 @@ export type Database = {
           last_run?: string | null
           name: string
           next_run?: string | null
+          run_count?: number | null
           status?: string
           trigger_config?: Json | null
           type: string
@@ -51,6 +107,7 @@ export type Database = {
           last_run?: string | null
           name?: string
           next_run?: string | null
+          run_count?: number | null
           status?: string
           trigger_config?: Json | null
           type?: string
@@ -63,6 +120,104 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_connectors: {
+        Row: {
+          agent_id: string | null
+          auth_credentials_encrypted: string | null
+          connected_at: string | null
+          connector_name: string
+          connector_type: string
+          created_at: string
+          id: string
+          status: string | null
+          user_id: string
+        }
+        Insert: {
+          agent_id?: string | null
+          auth_credentials_encrypted?: string | null
+          connected_at?: string | null
+          connector_name: string
+          connector_type: string
+          created_at?: string
+          id?: string
+          status?: string | null
+          user_id: string
+        }
+        Update: {
+          agent_id?: string | null
+          auth_credentials_encrypted?: string | null
+          connected_at?: string | null
+          connector_name?: string
+          connector_type?: string
+          created_at?: string
+          id?: string
+          status?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_connectors_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_generated_apps: {
+        Row: {
+          agent_id: string | null
+          code_type: string | null
+          created_at: string
+          generated_code: string
+          id: string
+          project_id: string | null
+          prompt: string
+          thread_id: string | null
+          user_id: string
+          version: number | null
+        }
+        Insert: {
+          agent_id?: string | null
+          code_type?: string | null
+          created_at?: string
+          generated_code: string
+          id?: string
+          project_id?: string | null
+          prompt: string
+          thread_id?: string | null
+          user_id: string
+          version?: number | null
+        }
+        Update: {
+          agent_id?: string | null
+          code_type?: string | null
+          created_at?: string
+          generated_code?: string
+          id?: string
+          project_id?: string | null
+          prompt?: string
+          thread_id?: string | null
+          user_id?: string
+          version?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_generated_apps_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_generated_apps_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "agent_threads"
             referencedColumns: ["id"]
           },
         ]
@@ -119,6 +274,9 @@ export type Database = {
           id: string
           importance: number
           kind: string
+          last_used_at: string | null
+          memory_type: string | null
+          relevance_score: number | null
           user_id: string
         }
         Insert: {
@@ -128,6 +286,9 @@ export type Database = {
           id?: string
           importance?: number
           kind?: string
+          last_used_at?: string | null
+          memory_type?: string | null
+          relevance_score?: number | null
           user_id: string
         }
         Update: {
@@ -137,6 +298,9 @@ export type Database = {
           id?: string
           importance?: number
           kind?: string
+          last_used_at?: string | null
+          memory_type?: string | null
+          relevance_score?: number | null
           user_id?: string
         }
         Relationships: [
@@ -155,10 +319,14 @@ export type Database = {
           content: string | null
           created_at: string
           id: string
+          intent_classification: string | null
           mentioned_project_id: string | null
+          reasoning_chain: Json | null
           reasoning_steps: Json
           role: string
+          thread_id: string | null
           tool_calls: Json
+          tools_used: string[] | null
           user_id: string
         }
         Insert: {
@@ -166,10 +334,14 @@ export type Database = {
           content?: string | null
           created_at?: string
           id?: string
+          intent_classification?: string | null
           mentioned_project_id?: string | null
+          reasoning_chain?: Json | null
           reasoning_steps?: Json
           role?: string
+          thread_id?: string | null
           tool_calls?: Json
+          tools_used?: string[] | null
           user_id: string
         }
         Update: {
@@ -177,10 +349,14 @@ export type Database = {
           content?: string | null
           created_at?: string
           id?: string
+          intent_classification?: string | null
           mentioned_project_id?: string | null
+          reasoning_chain?: Json | null
           reasoning_steps?: Json
           role?: string
+          thread_id?: string | null
           tool_calls?: Json
+          tools_used?: string[] | null
           user_id?: string
         }
         Relationships: [
@@ -189,6 +365,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "agent_threads"
             referencedColumns: ["id"]
           },
         ]
@@ -244,6 +427,76 @@ export type Database = {
           },
         ]
       }
+      agent_secrets: {
+        Row: {
+          agent_id: string | null
+          created_at: string
+          id: string
+          secret_name: string
+          secret_value_encrypted: string
+          user_id: string
+        }
+        Insert: {
+          agent_id?: string | null
+          created_at?: string
+          id?: string
+          secret_name: string
+          secret_value_encrypted: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string | null
+          created_at?: string
+          id?: string
+          secret_name?: string
+          secret_value_encrypted?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_secrets_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_threads: {
+        Row: {
+          agent_id: string | null
+          created_at: string
+          id: string
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agent_id?: string | null
+          created_at?: string
+          id?: string
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string | null
+          created_at?: string
+          id?: string
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_threads_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agents: {
         Row: {
           created_at: string
@@ -251,6 +504,8 @@ export type Database = {
           id: string
           instructions: string | null
           name: string
+          personality: string | null
+          reasoning_level: string | null
           status: string
           updated_at: string
           user_id: string
@@ -261,6 +516,8 @@ export type Database = {
           id?: string
           instructions?: string | null
           name: string
+          personality?: string | null
+          reasoning_level?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -271,6 +528,8 @@ export type Database = {
           id?: string
           instructions?: string | null
           name?: string
+          personality?: string | null
+          reasoning_level?: string | null
           status?: string
           updated_at?: string
           user_id?: string
@@ -512,6 +771,38 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      webhook_events: {
+        Row: {
+          connector_id: string | null
+          id: string
+          payload: Json | null
+          processed: boolean | null
+          received_at: string
+        }
+        Insert: {
+          connector_id?: string | null
+          id?: string
+          payload?: Json | null
+          processed?: boolean | null
+          received_at?: string
+        }
+        Update: {
+          connector_id?: string | null
+          id?: string
+          payload?: Json | null
+          processed?: boolean | null
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "webhook_events_connector_id_fkey"
+            columns: ["connector_id"]
+            isOneToOne: false
+            referencedRelation: "agent_connectors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
