@@ -350,7 +350,7 @@ export const Route = createFileRoute("/api/agent-chat")({
           }),
         };
 
-        const tools = conversationOnly
+        const tools: ToolSet = conversationOnly
           ? {}
           : allowGenerate
             ? allTools
