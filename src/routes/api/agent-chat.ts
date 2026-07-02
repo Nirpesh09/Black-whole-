@@ -11,6 +11,7 @@ import {
   tool,
   createUIMessageStream,
   createUIMessageStreamResponse,
+  type ToolSet,
   type UIMessage,
 } from "ai";
 import { z } from "zod";
