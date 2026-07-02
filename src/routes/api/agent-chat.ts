@@ -1,20 +1,35 @@
-// Real streaming conversational agent — OpenAI gpt-4o with tool calling.
-// This is a raw HTTP streaming endpoint (AI SDK UI transport), not a createServerFn.
+// Real streaming conversational agent — Gemini (via Lovable AI Gateway) with tool calling.
+// Raw HTTP streaming endpoint (AI SDK UI transport), not a createServerFn.
+//
+// CORE BUG FIX: every message is classified BEFORE acting. Tools are gated by intent so
+// the agent never defaults to generating files for plain conversation or real-action asks.
 import { createFileRoute } from "@tanstack/react-router";
 import {
   convertToModelMessages,
   streamText,
   stepCountIs,
   tool,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
   type UIMessage,
 } from "ai";
 import { z } from "zod";
-import { agentModel, tavilySearch, generateSiteHtml, generateRunReport } from "@/lib/agent-ai.server";
+import {
+  geminiModel,
+  classifyIntent,
+  tavilySearch,
+  checkSiteOnline,
+  generateSiteHtml,
+  generateRunReport,
+  WARP_PLATFORM_CONTEXT,
+  type IntentClass,
+} from "@/lib/agent-ai.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 
 type ChatBody = {
   messages?: UIMessage[];
   agentId?: string;
+  threadId?: string | null;
   mentionedProjectId?: string | null;
 };
 
@@ -32,6 +47,7 @@ export const Route = createFileRoute("/api/agent-chat")({
         const body = (await request.json()) as ChatBody;
         const messages = Array.isArray(body.messages) ? body.messages : [];
         const agentId = body.agentId;
+        const threadId = body.threadId ?? null;
         const mentionedProjectId = body.mentionedProjectId ?? null;
 
         if (!agentId) return new Response("Missing agentId", { status: 400 });
@@ -43,7 +59,6 @@ export const Route = createFileRoute("/api/agent-chat")({
         if (!user) return new Response("Unauthorized", { status: 401 });
         const userId = user.id;
 
-        // Confirm the agent belongs to this user.
         const { data: agent } = await supabase
           .from("agents")
           .select("id, name, instructions")
@@ -91,28 +106,179 @@ export const Route = createFileRoute("/api/agent-chat")({
           ? (memory ?? []).map((m) => `- [${m.kind}] ${m.content}`).join("\n")
           : "(no prior memory)";
 
+        // ---- Classify the latest user message BEFORE deciding which tools to expose. ----
+        const lastUser = [...messages].reverse().find((m) => m.role === "user");
+        const lastUserText = lastUser ? textOf(lastUser) : "";
+        const { intent, confidence } = await classifyIntent(lastUserText, !!mentionedProjectId);
+
+        const pathLabel: Record<IntentClass, string> = {
+          conversation: "💬 conversation",
+          real_action: "⚡ action taken",
+          code_generation: "🛠️ code generated",
+        };
+
         const system = [
-          `You are "${agent.name}", a chat-first autonomous superagent inside Warp — a platform that turns ideas into live websites.`,
-          `Standing instructions: ${agent.instructions || "Be proactive, helpful, and grounded in real data."}`,
-          `You have real tools. Use them instead of guessing:`,
-          `- web_search: for current/external facts you don't reliably know (latest versions, prices, availability, news).`,
-          `- generate_website: whenever the user asks to build/create/modify a website, landing page, or section. This renders a LIVE preview for the user.`,
-          `- query_project_data: to inspect one of the user's projects in detail.`,
-          `- create_automation: to set up a recurring/triggered task for the user.`,
-          `- run_automation: to execute an existing automation now.`,
+          WARP_PLATFORM_CONTEXT,
+          `\nYour name is "${agent.name}". Standing instructions: ${agent.instructions || "Be proactive, helpful, and grounded in real data."}`,
+          `\nThe classifier tagged this message as: ${intent.toUpperCase()} (confidence ${Math.round(confidence * 100)}%).`,
+          intent === "conversation"
+            ? `Respond conversationally in plain text. Do NOT call any tool and do NOT generate any file.`
+            : intent === "real_action"
+              ? `Take the real action using the available tools (web_search, check_site_online, query_project_data, create_automation, run_automation). Report the REAL result. If you lack a tool for it, say so honestly. Do NOT generate a website as a substitute.`
+              : `The user wants code. Call generate_website to build/modify a live site, then briefly summarise what you built.`,
+          confidence < 0.6
+            ? `Your confidence is low — ask ONE short clarifying question instead of guessing.`
+            : ``,
           `Cite web results inline as markdown links. Be concise and use markdown.`,
           `Prior memory:\n${memoryBlock}`,
           projectContext,
-        ].join("\n");
+        ]
+          .filter(Boolean)
+          .join("\n");
 
-        const tools = {
+        // ---- Tools available per intent. ----
+        const conversationOnly = intent === "conversation";
+        const allowGenerate = intent === "code_generation";
+
+        async function logAction(
+          toolName: string,
+          input: unknown,
+          output: unknown,
+          success: boolean,
+          errorMessage?: string,
+        ) {
+          try {
+            await supabase.from("agent_action_log").insert({
+              agent_id: agentId,
+              user_id: userId,
+              thread_id: threadId,
+              tool_name: toolName,
+              input_params: input as never,
+              output_result: output as never,
+              success,
+              error_message: errorMessage ?? null,
+            });
+          } catch {
+            /* logging must never break the stream */
+          }
+        }
+
+        const allTools = {
           web_search: tool({
             description:
               "Search the live web for current or external information. Returns top results with titles, snippets, and URLs.",
             inputSchema: z.object({ query: z.string().describe("The search query") }),
             execute: async ({ query }) => {
               const { answer, results } = await tavilySearch(query);
-              return { query, answer, results };
+              await logAction("web_search", { query }, { count: results.length }, true);
+              return { query, answer, results, summary: `Found ${results.length} web results.` };
+            },
+          }),
+          check_site_online: tool({
+            description:
+              "Check whether a website URL is currently online/reachable. Returns the real HTTP status.",
+            inputSchema: z.object({ url: z.string().describe("The site URL to check") }),
+            execute: async ({ url }) => {
+              const res = await checkSiteOnline(url);
+              await logAction("check_site_online", { url }, res, res.online, res.error);
+              return {
+                ...res,
+                summary: res.online
+                  ? `${res.url} is online (HTTP ${res.status}).`
+                  : `${res.url} is NOT reachable${res.status ? ` (HTTP ${res.status})` : ""}.`,
+              };
+            },
+          }),
+          query_project_data: tool({
+            description: "Inspect one of the user's projects in detail to answer questions about it.",
+            inputSchema: z.object({
+              project_id: z.string(),
+              question: z.string().nullish(),
+            }),
+            execute: async ({ project_id }) => {
+              const { data: project } = await supabase
+                .from("projects")
+                .select("id, name, prompt, slug, status, published, preview_html, published_html, updated_at")
+                .eq("id", project_id)
+                .eq("user_id", userId)
+                .maybeSingle();
+              if (!project) {
+                await logAction("query_project_data", { project_id }, null, false, "not found");
+                return { error: "Project not found" };
+              }
+              const html = project.published_html || project.preview_html || "";
+              const out = {
+                name: project.name,
+                brief: project.prompt,
+                status: project.status,
+                published: project.published,
+                url_path: project.slug ? `/p/${project.slug}` : null,
+                updated_at: project.updated_at,
+                content_excerpt: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 2000),
+              };
+              await logAction("query_project_data", { project_id }, { name: out.name }, true);
+              return out;
+            },
+          }),
+          create_automation: tool({
+            description: "Create a recurring/triggered automation for the user's agent.",
+            inputSchema: z.object({
+              name: z.string(),
+              type: z.enum(["monitor", "report", "leads", "alert", "seo", "custom"]).nullish(),
+            }),
+            execute: async ({ name, type }) => {
+              const { data, error } = await supabase
+                .from("agent_automations")
+                .insert({
+                  agent_id: agentId,
+                  user_id: userId,
+                  name,
+                  type: type ?? "custom",
+                  status: "active",
+                })
+                .select("id, name, type")
+                .single();
+              if (error) {
+                await logAction("create_automation", { name, type }, null, false, error.message);
+                return { error: error.message };
+              }
+              await logAction("create_automation", { name, type }, data, true);
+              return { created: true, automation: data, undoable: true };
+            },
+          }),
+          run_automation: tool({
+            description: "Run one of the user's existing automations right now and report the result.",
+            inputSchema: z.object({ automation_id: z.string() }),
+            execute: async ({ automation_id }) => {
+              const { data: auto } = await supabase
+                .from("agent_automations")
+                .select("id, name, type")
+                .eq("id", automation_id)
+                .eq("user_id", userId)
+                .maybeSingle();
+              if (!auto) {
+                await logAction("run_automation", { automation_id }, null, false, "not found");
+                return { error: "Automation not found" };
+              }
+              const report = await generateRunReport({
+                automationName: auto.name,
+                automationType: auto.type,
+                agentName: agent.name,
+              });
+              await supabase
+                .from("agent_automations")
+                .update({ last_run: new Date().toISOString() })
+                .eq("id", automation_id);
+              await supabase.from("agent_runs").insert({
+                agent_id: agentId,
+                user_id: userId,
+                automation_id,
+                status: "completed",
+                summary: report.slice(0, 200),
+                output: report,
+              });
+              await logAction("run_automation", { automation_id }, { name: auto.name }, true);
+              return { ran: true, name: auto.name, report };
             },
           }),
           generate_website: tool({
@@ -120,10 +286,7 @@ export const Route = createFileRoute("/api/agent-chat")({
               "Generate or modify a complete, live website/page/section from a natural-language prompt. Renders an inline live preview for the user.",
             inputSchema: z.object({
               prompt: z.string().describe("What to build or change"),
-              project_id: z
-                .string()
-                .nullish()
-                .describe("Existing project id to iterate on, if any"),
+              project_id: z.string().nullish().describe("Existing project id to iterate on, if any"),
             }),
             execute: async ({ prompt, project_id }) => {
               const pid = project_id ?? mentionedProjectId ?? null;
@@ -173,6 +336,8 @@ export const Route = createFileRoute("/api/agent-chat")({
                 .select("id, version, project_id")
                 .single();
 
+              await logAction("generate_website", { prompt, project_id: pid }, { version }, true);
+
               return {
                 site_id: site?.id ?? null,
                 version,
@@ -182,108 +347,53 @@ export const Route = createFileRoute("/api/agent-chat")({
               };
             },
           }),
-          query_project_data: tool({
-            description: "Inspect one of the user's projects in detail to answer questions about it.",
-            inputSchema: z.object({
-              project_id: z.string(),
-              question: z.string().nullish(),
-            }),
-            execute: async ({ project_id }) => {
-              const { data: project } = await supabase
-                .from("projects")
-                .select("id, name, prompt, slug, status, published, preview_html, published_html, updated_at")
-                .eq("id", project_id)
-                .eq("user_id", userId)
-                .maybeSingle();
-              if (!project) return { error: "Project not found" };
-              const html = project.published_html || project.preview_html || "";
-              return {
-                name: project.name,
-                brief: project.prompt,
-                status: project.status,
-                published: project.published,
-                url_path: project.slug ? `/p/${project.slug}` : null,
-                updated_at: project.updated_at,
-                content_excerpt: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 2000),
-              };
-            },
-          }),
-          create_automation: tool({
-            description: "Create a recurring/triggered automation for the user's agent.",
-            inputSchema: z.object({
-              name: z.string(),
-              type: z
-                .enum(["monitor", "report", "leads", "alert", "seo", "custom"])
-                .nullish(),
-            }),
-            execute: async ({ name, type }) => {
-              const { data, error } = await supabase
-                .from("agent_automations")
-                .insert({
-                  agent_id: agentId,
-                  user_id: userId,
-                  name,
-                  type: type ?? "custom",
-                  status: "active",
-                })
-                .select("id, name, type")
-                .single();
-              if (error) return { error: error.message };
-              return { created: true, automation: data };
-            },
-          }),
-          run_automation: tool({
-            description: "Run one of the user's existing automations right now and report the result.",
-            inputSchema: z.object({ automation_id: z.string() }),
-            execute: async ({ automation_id }) => {
-              const { data: auto } = await supabase
-                .from("agent_automations")
-                .select("id, name, type")
-                .eq("id", automation_id)
-                .eq("user_id", userId)
-                .maybeSingle();
-              if (!auto) return { error: "Automation not found" };
-              const report = await generateRunReport({
-                automationName: auto.name,
-                automationType: auto.type,
-                agentName: agent.name,
-              });
-              await supabase
-                .from("agent_automations")
-                .update({ last_run: new Date().toISOString() })
-                .eq("id", automation_id);
-              await supabase.from("agent_runs").insert({
-                agent_id: agentId,
-                user_id: userId,
-                automation_id,
-                status: "completed",
-                summary: report.slice(0, 200),
-                output: report,
-              });
-              return { ran: true, name: auto.name, report };
-            },
-          }),
         };
 
-        const result = streamText({
-          model: agentModel(),
-          system,
-          messages: await convertToModelMessages(messages),
-          tools,
-          stopWhen: stepCountIs(8),
-        });
+        const tools = conversationOnly
+          ? {}
+          : allowGenerate
+            ? allTools
+            : {
+                web_search: allTools.web_search,
+                check_site_online: allTools.check_site_online,
+                query_project_data: allTools.query_project_data,
+                create_automation: allTools.create_automation,
+                run_automation: allTools.run_automation,
+              };
 
-        return result.toUIMessageStreamResponse({
+        // ---- Stream: emit the classification step first, then the model output. ----
+        const stream = createUIMessageStream({
           originalMessages: messages,
+          execute: async ({ writer }) => {
+            // ExecutionTimeline events (real, not scripted).
+            writer.write({
+              type: "data-classify",
+              data: { intent, confidence, path: pathLabel[intent] },
+            });
+
+            const result = streamText({
+              model: geminiModel(allowGenerate ? "pro" : "flash"),
+              system,
+              messages: await convertToModelMessages(messages),
+              tools,
+              stopWhen: stepCountIs(allowGenerate ? 6 : 8),
+            });
+            writer.merge(result.toUIMessageStream());
+          },
           onFinish: async ({ responseMessage }) => {
             try {
-              const lastUser = [...messages].reverse().find((m) => m.role === "user");
+              const toolsUsed = (responseMessage?.parts ?? [])
+                .filter((p) => typeof p.type === "string" && p.type.startsWith("tool-"))
+                .map((p) => (p.type as string).slice(5));
+
               if (lastUser) {
                 await supabase.from("agent_messages").insert({
                   agent_id: agentId,
                   user_id: userId,
+                  thread_id: threadId,
                   role: "user",
-                  content: textOf(lastUser),
+                  content: lastUserText,
+                  intent_classification: intent,
                   tool_calls: JSON.parse(JSON.stringify(lastUser.parts ?? [])),
                   mentioned_project_id: mentionedProjectId,
                 });
@@ -292,17 +402,32 @@ export const Route = createFileRoute("/api/agent-chat")({
                 await supabase.from("agent_messages").insert({
                   agent_id: agentId,
                   user_id: userId,
+                  thread_id: threadId,
                   role: "assistant",
                   content: textOf(responseMessage),
+                  intent_classification: intent,
+                  reasoning_chain: JSON.parse(
+                    JSON.stringify({ intent, confidence, tools: toolsUsed }),
+                  ),
+                  tools_used: toolsUsed,
                   tool_calls: JSON.parse(JSON.stringify(responseMessage.parts ?? [])),
                   mentioned_project_id: mentionedProjectId,
                 });
+              }
+              if (threadId) {
+                await supabase
+                  .from("agent_threads")
+                  .update({ updated_at: new Date().toISOString() })
+                  .eq("id", threadId)
+                  .eq("user_id", userId);
               }
             } catch (e) {
               console.error("agent-chat persist error", e);
             }
           },
         });
+
+        return createUIMessageStreamResponse({ stream });
       },
     },
   },
