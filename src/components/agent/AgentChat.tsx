@@ -6,10 +6,12 @@ import ReactMarkdown from "react-markdown";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, Bot, User, Loader2, Square, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getAgentMessages } from "@/lib/agent-chat.functions";
+import { getThreadMessages } from "@/lib/agent-threads.functions";
+import { renameThread } from "@/lib/agent-threads.functions";
 import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
 import { ExecutionTimeline } from "./ExecutionTimeline";
+import { useAgentContext } from "./agent-context";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -22,14 +24,18 @@ const PATH_META: Record<string, { icon: string; label: string; color: string }> 
 
 export function AgentChat({
   agentId,
+  threadId,
   prefill,
   onPrefillConsumed,
 }: {
   agentId: string;
+  threadId: string;
   prefill?: string;
   onPrefillConsumed?: () => void;
 }) {
-  const getMessagesFn = useServerFn(getAgentMessages);
+  const { refreshThreads } = useAgentContext();
+  const getMessagesFn = useServerFn(getThreadMessages);
+  const renameFn = useServerFn(renameThread);
   const [input, setInput] = useState("");
   const [projects, setProjects] = useState<MentionProject[]>([]);
   const [mention, setMention] = useState<MentionProject | null>(null);
@@ -42,13 +48,18 @@ export function AgentChat({
   const tokenRef = useRef("");
   const mentionRef = useRef<string | null>(null);
   const agentIdRef = useRef(agentId);
+  const threadIdRef = useRef(threadId);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastSiteId = useRef<string | null>(null);
+  const titledRef = useRef(false);
 
   useEffect(() => {
     agentIdRef.current = agentId;
   }, [agentId]);
+  useEffect(() => {
+    threadIdRef.current = threadId;
+  }, [threadId]);
   useEffect(() => {
     mentionRef.current = mention?.id ?? null;
   }, [mention]);
@@ -65,6 +76,7 @@ export function AgentChat({
           body: {
             messages,
             agentId: agentIdRef.current,
+            threadId: threadIdRef.current,
             mentionedProjectId: mentionRef.current,
           },
         }),
@@ -73,7 +85,7 @@ export function AgentChat({
   );
 
   const { messages, sendMessage, status, setMessages, stop, error } = useChat({
-    id: agentId,
+    id: threadId,
     transport,
   });
 
@@ -98,9 +110,11 @@ export function AgentChat({
       }
 
       try {
-        const history = await getMessagesFn({ data: { agentId } });
-        if (alive && history.length) {
-          setMessages(history as unknown as UIMessage[]);
+        setHistoryLoaded(false);
+        const history = await getMessagesFn({ data: { threadId } });
+        if (alive) {
+          setMessages((history as unknown as UIMessage[]) ?? []);
+          titledRef.current = (history?.length ?? 0) > 0;
         }
       } catch {
         /* no history yet */
@@ -110,7 +124,7 @@ export function AgentChat({
     return () => {
       alive = false;
     };
-  }, [agentId, getMessagesFn, setMessages]);
+  }, [threadId, getMessagesFn, setMessages]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -187,6 +201,14 @@ export function AgentChat({
   function submit() {
     const text = input.trim();
     if (!text || busy) return;
+    // Auto-title a brand-new thread from its first message.
+    if (!titledRef.current) {
+      titledRef.current = true;
+      const title = text.replace(/\s+/g, " ").slice(0, 48);
+      renameFn({ data: { threadId, title } })
+        .then(() => refreshThreads())
+        .catch(() => {});
+    }
     sendMessage({ text });
     setInput("");
     setShowMentions(false);
