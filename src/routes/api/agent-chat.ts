@@ -141,6 +141,18 @@ export const Route = createFileRoute("/api/agent-chat")({
         const conversationOnly = intent === "conversation";
         const allowGenerate = intent === "code_generation";
 
+        // ---- Skills gate: only expose tools whose capability pack is enabled. ----
+        const enabledSkills = new Set(agent.enabled_skills ?? ["web_search", "generate_app"]);
+        const skillFor: Record<string, string> = {
+          web_search: "web_search",
+          generate_website: "generate_app",
+          create_automation: "backend_functions",
+          run_automation: "backend_functions",
+          query_project_data: "data_analysis",
+          // check_site_online is always available (basic real action).
+        };
+
+
         async function logAction(
           toolName: string,
           input: unknown,
