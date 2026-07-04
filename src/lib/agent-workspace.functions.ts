@@ -312,7 +312,7 @@ export const updateAgentSettings = createServerFn({ method: "POST" })
       .eq("id", data.agentId)
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
-    return merged;
+    return merged as Json;
   });
 
 /* =========================================================================
