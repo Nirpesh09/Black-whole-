@@ -507,6 +507,7 @@ export type Database = {
           name: string
           personality: string | null
           reasoning_level: string | null
+          settings: Json
           status: string
           updated_at: string
           user_id: string
@@ -520,6 +521,7 @@ export type Database = {
           name: string
           personality?: string | null
           reasoning_level?: string | null
+          settings?: Json
           status?: string
           updated_at?: string
           user_id: string
@@ -533,6 +535,7 @@ export type Database = {
           name?: string
           personality?: string | null
           reasoning_level?: string | null
+          settings?: Json
           status?: string
           updated_at?: string
           user_id?: string
