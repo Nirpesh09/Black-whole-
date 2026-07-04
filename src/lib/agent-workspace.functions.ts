@@ -284,7 +284,7 @@ export const getAgentSettings = createServerFn({ method: "GET" })
       .eq("id", data.agentId)
       .eq("user_id", userId)
       .maybeSingle();
-    return (agent?.settings as Record<string, unknown>) ?? {};
+    return (agent?.settings ?? {}) as Json;
   });
 
 export const updateAgentSettings = createServerFn({ method: "POST" })
