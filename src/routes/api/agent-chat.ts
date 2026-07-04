@@ -62,7 +62,7 @@ export const Route = createFileRoute("/api/agent-chat")({
 
         const { data: agent } = await supabase
           .from("agents")
-          .select("id, name, instructions")
+          .select("id, name, instructions, enabled_skills")
           .eq("id", agentId)
           .eq("user_id", userId)
           .maybeSingle();
