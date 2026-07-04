@@ -10,7 +10,7 @@ import { getThreadMessages } from "@/lib/agent-threads.functions";
 import { renameThread } from "@/lib/agent-threads.functions";
 import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
-import { ExecutionTimeline } from "./ExecutionTimeline";
+import { ExecutionLog } from "./ExecutionLog";
 import { useAgentContext } from "./agent-context";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -381,7 +381,7 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
 
         {/* Real execution timeline */}
         {!isUser && (
-          <ExecutionTimeline parts={parts} streaming={streaming} hasText={!!text} />
+          <ExecutionLog parts={parts} streaming={streaming} hasText={!!text} />
         )}
 
         <div
