@@ -62,7 +62,7 @@ export const Route = createFileRoute("/api/agent-chat")({
 
         const { data: agent } = await supabase
           .from("agents")
-          .select("id, name, instructions")
+          .select("id, name, instructions, enabled_skills")
           .eq("id", agentId)
           .eq("user_id", userId)
           .maybeSingle();
@@ -126,7 +126,7 @@ export const Route = createFileRoute("/api/agent-chat")({
             ? `Respond conversationally in plain text. Do NOT call any tool and do NOT generate any file.`
             : intent === "real_action"
               ? `Take the real action using the available tools (web_search, check_site_online, query_project_data, create_automation, run_automation). Report the REAL result. If you lack a tool for it, say so honestly. Do NOT generate a website as a substitute.`
-              : `The user wants code. Call generate_website to build/modify a live site, then briefly summarise what you built.`,
+              : `The user wants code. Call generate_website to build/modify a live site, then briefly summarise what you built. If the same request ALSO asks you to research something on the web, call web_search as well (both tools may run in parallel).`,
           confidence < 0.6
             ? `Your confidence is low — ask ONE short clarifying question instead of guessing.`
             : ``,
@@ -140,6 +140,18 @@ export const Route = createFileRoute("/api/agent-chat")({
         // ---- Tools available per intent. ----
         const conversationOnly = intent === "conversation";
         const allowGenerate = intent === "code_generation";
+
+        // ---- Skills gate: only expose tools whose capability pack is enabled. ----
+        const enabledSkills = new Set(agent.enabled_skills ?? ["web_search", "generate_app"]);
+        const skillFor: Record<string, string> = {
+          web_search: "web_search",
+          generate_website: "generate_app",
+          create_automation: "backend_functions",
+          run_automation: "backend_functions",
+          query_project_data: "data_analysis",
+          // check_site_online is always available (basic real action).
+        };
+
 
         async function logAction(
           toolName: string,
@@ -350,7 +362,8 @@ export const Route = createFileRoute("/api/agent-chat")({
           }),
         };
 
-        const tools: ToolSet = conversationOnly
+        // Intent decides the candidate set; skills decide what's actually exposed.
+        const candidates: ToolSet = conversationOnly
           ? {}
           : allowGenerate
             ? allTools
@@ -361,6 +374,13 @@ export const Route = createFileRoute("/api/agent-chat")({
                 create_automation: allTools.create_automation,
                 run_automation: allTools.run_automation,
               };
+
+        const tools: ToolSet = Object.fromEntries(
+          Object.entries(candidates).filter(([name]) => {
+            const skill = skillFor[name];
+            return !skill || enabledSkills.has(skill);
+          }),
+        );
 
         // ---- Stream: emit the classification step first, then the model output. ----
         const stream = createUIMessageStream({

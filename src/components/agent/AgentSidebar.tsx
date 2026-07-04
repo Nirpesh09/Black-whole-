@@ -6,6 +6,8 @@ import {
   Plus,
   MessageSquare,
   Plug,
+  Folder,
+  Brain,
   Settings as SettingsIcon,
   Trash2,
   Pencil,
@@ -187,7 +189,13 @@ export function AgentSidebar() {
 
       <div className="space-y-0.5 border-t p-2" style={{ borderColor: "#E5E5E0" }}>
         <Link to="/agent/connectors" className={navItem(pathname === "/agent/connectors")}>
-          <Plug className="h-4 w-4" /> Connectors
+          <Plug className="h-4 w-4" /> Plugins
+        </Link>
+        <Link to="/agent/files" className={navItem(pathname === "/agent/files")}>
+          <Folder className="h-4 w-4" /> Files
+        </Link>
+        <Link to="/agent/memory" className={navItem(pathname === "/agent/memory")}>
+          <Brain className="h-4 w-4" /> Memory
         </Link>
         <Link to="/agent/settings" className={navItem(pathname === "/agent/settings")}>
           <SettingsIcon className="h-4 w-4" /> Settings

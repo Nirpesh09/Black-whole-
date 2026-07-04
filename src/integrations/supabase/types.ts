@@ -501,11 +501,13 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
+          enabled_skills: string[]
           id: string
           instructions: string | null
           name: string
           personality: string | null
           reasoning_level: string | null
+          settings: Json
           status: string
           updated_at: string
           user_id: string
@@ -513,11 +515,13 @@ export type Database = {
         Insert: {
           created_at?: string
           description?: string | null
+          enabled_skills?: string[]
           id?: string
           instructions?: string | null
           name: string
           personality?: string | null
           reasoning_level?: string | null
+          settings?: Json
           status?: string
           updated_at?: string
           user_id: string
@@ -525,11 +529,13 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
+          enabled_skills?: string[]
           id?: string
           instructions?: string | null
           name?: string
           personality?: string | null
           reasoning_level?: string | null
+          settings?: Json
           status?: string
           updated_at?: string
           user_id?: string

@@ -1,0 +1,1 @@
+ALTER TABLE public.agents ADD COLUMN IF NOT EXISTS enabled_skills text[] NOT NULL DEFAULT ARRAY['web_search','generate_app']::text[];
