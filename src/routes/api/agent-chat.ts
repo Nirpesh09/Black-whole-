@@ -362,7 +362,8 @@ export const Route = createFileRoute("/api/agent-chat")({
           }),
         };
 
-        const tools: ToolSet = conversationOnly
+        // Intent decides the candidate set; skills decide what's actually exposed.
+        const candidates: ToolSet = conversationOnly
           ? {}
           : allowGenerate
             ? allTools
@@ -373,6 +374,13 @@ export const Route = createFileRoute("/api/agent-chat")({
                 create_automation: allTools.create_automation,
                 run_automation: allTools.run_automation,
               };
+
+        const tools: ToolSet = Object.fromEntries(
+          Object.entries(candidates).filter(([name]) => {
+            const skill = skillFor[name];
+            return !skill || enabledSkills.has(skill);
+          }),
+        );
 
         // ---- Stream: emit the classification step first, then the model output. ----
         const stream = createUIMessageStream({
