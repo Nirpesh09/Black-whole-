@@ -25,6 +25,7 @@ import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
+import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authenticated/agent.files'
 import { Route as AuthenticatedAgentConnectorsRouteImport } from './routes/_authenticated/agent.connectors'
 import { Route as AuthenticatedAgentThreadIdRouteImport } from './routes/_authenticated/agent.$threadId'
 
@@ -109,6 +110,11 @@ const AuthenticatedAgentSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedAgentRoute,
   } as any)
+const AuthenticatedAgentFilesRoute = AuthenticatedAgentFilesRouteImport.update({
+  id: '/files',
+  path: '/files',
+  getParentRoute: () => AuthenticatedAgentRoute,
+} as any)
 const AuthenticatedAgentConnectorsRoute =
   AuthenticatedAgentConnectorsRouteImport.update({
     id: '/connectors',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/p/$slug': typeof PSlugRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
+  '/agent/files': typeof AuthenticatedAgentFilesRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/p/$slug': typeof PSlugRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
+  '/agent/files': typeof AuthenticatedAgentFilesRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/p/$slug': typeof PSlugRoute
   '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
+  '/_authenticated/agent/files': typeof AuthenticatedAgentFilesRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/agent/$threadId'
     | '/agent/connectors'
+    | '/agent/files'
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/agent/'
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/agent/$threadId'
     | '/agent/connectors'
+    | '/agent/files'
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/agent'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/_authenticated/agent/$threadId'
     | '/_authenticated/agent/connectors'
+    | '/_authenticated/agent/files'
     | '/_authenticated/agent/settings'
     | '/_authenticated/workspace/$projectId'
     | '/_authenticated/agent/'
@@ -367,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentSettingsRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
     }
+    '/_authenticated/agent/files': {
+      id: '/_authenticated/agent/files'
+      path: '/files'
+      fullPath: '/agent/files'
+      preLoaderRoute: typeof AuthenticatedAgentFilesRouteImport
+      parentRoute: typeof AuthenticatedAgentRoute
+    }
     '/_authenticated/agent/connectors': {
       id: '/_authenticated/agent/connectors'
       path: '/connectors'
@@ -387,6 +406,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAgentRouteChildren {
   AuthenticatedAgentThreadIdRoute: typeof AuthenticatedAgentThreadIdRoute
   AuthenticatedAgentConnectorsRoute: typeof AuthenticatedAgentConnectorsRoute
+  AuthenticatedAgentFilesRoute: typeof AuthenticatedAgentFilesRoute
   AuthenticatedAgentSettingsRoute: typeof AuthenticatedAgentSettingsRoute
   AuthenticatedAgentIndexRoute: typeof AuthenticatedAgentIndexRoute
 }
@@ -394,6 +414,7 @@ interface AuthenticatedAgentRouteChildren {
 const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
   AuthenticatedAgentThreadIdRoute: AuthenticatedAgentThreadIdRoute,
   AuthenticatedAgentConnectorsRoute: AuthenticatedAgentConnectorsRoute,
+  AuthenticatedAgentFilesRoute: AuthenticatedAgentFilesRoute,
   AuthenticatedAgentSettingsRoute: AuthenticatedAgentSettingsRoute,
   AuthenticatedAgentIndexRoute: AuthenticatedAgentIndexRoute,
 }
