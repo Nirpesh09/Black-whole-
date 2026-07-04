@@ -126,7 +126,7 @@ export const Route = createFileRoute("/api/agent-chat")({
             ? `Respond conversationally in plain text. Do NOT call any tool and do NOT generate any file.`
             : intent === "real_action"
               ? `Take the real action using the available tools (web_search, check_site_online, query_project_data, create_automation, run_automation). Report the REAL result. If you lack a tool for it, say so honestly. Do NOT generate a website as a substitute.`
-              : `The user wants code. Call generate_website to build/modify a live site, then briefly summarise what you built.`,
+              : `The user wants code. Call generate_website to build/modify a live site, then briefly summarise what you built. If the same request ALSO asks you to research something on the web, call web_search as well (both tools may run in parallel).`,
           confidence < 0.6
             ? `Your confidence is low — ask ONE short clarifying question instead of guessing.`
             : ``,
