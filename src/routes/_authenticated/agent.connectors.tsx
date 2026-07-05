@@ -189,7 +189,7 @@ type Skill = {
 const SKILLS: Skill[] = [
   { key: "backend_functions", name: "Backend Functions", desc: "Create and run scheduled automations & background tasks.", icon: Server },
   { key: "web_search", name: "Web Research", desc: "Live web search grounded in real results (Tavily).", icon: Search },
-  { key: "generate_app", name: "Code Generation", desc: "Generate & preview complete websites with Gemini.", icon: Sparkles },
+  { key: "generate_app", name: "Code Generation", desc: "Generate & preview complete websites instantly.", icon: Sparkles },
   { key: "data_analysis", name: "Data Analysis", desc: "Inspect and answer questions about your project data.", icon: BarChart3 },
 ];
 

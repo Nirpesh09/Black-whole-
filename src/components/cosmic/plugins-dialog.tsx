@@ -145,7 +145,7 @@ export const PLUGINS: Plugin[] = [
   {
     id: "openai",
     name: "AI Models",
-    desc: "GPT, Gemini & Claude generations",
+    desc: "Fast, high-quality AI generations",
     category: "AI",
     icon: Bot,
     tint: "oklch(0.75 0.15 170)",
