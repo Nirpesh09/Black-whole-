@@ -94,9 +94,9 @@ function AgentShell() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="mb-4 flex items-center gap-3 md:hidden">
-                <WarpLogo size={32} />
+                <SuperagentLogo size={32} />
                 <h1 className="text-lg font-bold" style={{ color: "#1A1A1A" }}>
-                  Warp Agent
+                  Superagent
                 </h1>
               </div>
               <Outlet />
