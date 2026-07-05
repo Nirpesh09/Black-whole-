@@ -226,11 +226,11 @@ export function AgentChat({
         <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-5">
           {historyLoaded && messages.length === 0 && (
             <div className="mx-auto mt-10 max-w-md text-center">
-              <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl" style={{ background: "rgba(99,102,241,0.12)" }}>
-                <Bot className="h-7 w-7" style={{ color: "#6366F1" }} />
+              <div className="mx-auto mb-4 grid h-16 w-16 place-items-center">
+                <SuperagentLogo size={64} />
               </div>
               <h3 className="text-lg font-semibold" style={{ color: "#1A1A1A" }}>
-                Chat with your Warp Agent
+                Chat with your Superagent
               </h3>
               <p className="mt-2 text-sm" style={{ color: "#6B6B6B" }}>
                 Ask it to build a site, research something live, or mention a project with{" "}
@@ -244,11 +244,7 @@ export function AgentChat({
             <MessageBubble key={m.id} message={m} streaming={busy} />
           ))}
 
-          {status === "submitted" && (
-            <div className="flex items-center gap-2 text-sm" style={{ color: "#6B6B6B" }}>
-              <Loader2 className="h-4 w-4 animate-spin" style={{ color: "#6366F1" }} /> Thinking…
-            </div>
-          )}
+          {status === "submitted" && <SuperagentThinking />}
           {error && (
             <div className="rounded-lg border px-3 py-2 text-sm" style={{ borderColor: "#DC2626", background: "#FEF2F2", color: "#DC2626" }}>
               {error.message || "Something went wrong. Try again."}
