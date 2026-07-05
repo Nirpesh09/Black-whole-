@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot } from "lucide-react";
+import { SuperagentLogo } from "@/components/agent/SuperagentLogo";
 import { listThreads, createThread } from "@/lib/agent-threads.functions";
 import { useAgentContext } from "@/components/agent/agent-context";
 
@@ -37,9 +37,8 @@ function AgentIndex() {
 
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
-      <div className="grid h-12 w-12 place-items-center rounded-2xl" style={{ background: "rgba(99,102,241,0.12)" }}>
-        <Bot className="h-6 w-6" style={{ color: "#6366F1" }} />
-      </div>
+      <SuperagentLogo size={56} />
+
       <p className="text-sm" style={{ color: "#6B6B6B" }}>
         Opening your conversation…
       </p>
