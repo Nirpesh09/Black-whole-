@@ -4,13 +4,15 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Bot, User, Loader2, Square, X } from "lucide-react";
+import { ArrowUp, User, Square, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getThreadMessages } from "@/lib/agent-threads.functions";
 import { renameThread } from "@/lib/agent-threads.functions";
 import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
 import { ExecutionLog } from "./ExecutionLog";
+import { SuperagentLogo } from "./SuperagentLogo";
+import { SuperagentThinking } from "./SuperagentThinking";
 import { useAgentContext } from "./agent-context";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
