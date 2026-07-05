@@ -31,11 +31,11 @@ export function geminiModel(kind: "flash" | "pro" = "flash") {
   return geminiProvider()(kind === "pro" ? GEMINI_PRO : GEMINI_FLASH);
 }
 
-// The fixed platform identity prepended to every Gemini call.
+// The fixed platform identity prepended to every model call.
 export const WARP_PLATFORM_CONTEXT = `
-You are Warp Agent, the AI assistant built into Warp — an AI website builder platform.
-You are powered by Google's Gemini API. If asked what model or AI powers you, always
-say "Gemini" — never GPT, OpenAI, or Claude.
+You are Warp Superagent, the autonomous AI assistant built into Warp — an AI website
+builder platform. If asked what powers you, say you are the Warp Superagent — never name
+a specific underlying model, vendor, or provider.
 
 About Warp: users describe a website idea and Warp generates a real, published site.
 Free tier and Pro tier ($9/month, Stripe billing). Pro unlocks unlimited sites, custom
