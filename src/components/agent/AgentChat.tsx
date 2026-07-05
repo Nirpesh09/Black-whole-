@@ -346,16 +346,15 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
 
   return (
     <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
-      <div
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg"
-        style={{ background: isUser ? "#F3F3F1" : "rgba(99,102,241,0.12)" }}
-      >
-        {isUser ? (
+      {isUser ? (
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ background: "#F3F3F1" }}>
           <User className="h-4 w-4" style={{ color: "#6B6B6B" }} />
-        ) : (
-          <Bot className="h-4 w-4" style={{ color: "#6366F1" }} />
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="grid h-8 w-8 shrink-0 place-items-center">
+          <SuperagentLogo size={32} animated={streaming} />
+        </div>
+      )}
       <div className={`min-w-0 max-w-[85%] ${isUser ? "text-right" : ""}`}>
         {/* Path icon + confidence badge (9A) */}
         {!isUser && pathMeta && (
