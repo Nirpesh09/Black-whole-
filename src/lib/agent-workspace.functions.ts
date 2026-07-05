@@ -44,7 +44,7 @@ export const listWorkspaceFunctions = createServerFn({ method: "GET" }).handler(
       { name: "agent-chat", kind: "route", detail: "src/routes/api/agent-chat.ts" },
       { name: "web_search", kind: "tool", detail: "Tavily live web search" },
       { name: "check_site_online", kind: "tool", detail: "HTTP uptime check" },
-      { name: "generate_website", kind: "tool", detail: "Gemini site generation" },
+      { name: "generate_website", kind: "tool", detail: "AI site generation" },
       { name: "query_project_data", kind: "tool", detail: "Project inspection" },
       { name: "create_automation", kind: "tool", detail: "Create scheduled task" },
       { name: "run_automation", kind: "tool", detail: "Run automation now" },

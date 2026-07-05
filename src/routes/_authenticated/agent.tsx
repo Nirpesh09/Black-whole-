@@ -2,8 +2,9 @@ import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, Sparkles } from "lucide-react";
-import { WarpLogo, WarpWordmark } from "@/components/WarpLogo";
+import { ArrowLeft } from "lucide-react";
+import { WarpWordmark } from "@/components/WarpLogo";
+import { SuperagentLogo, SuperagentWordmark } from "@/components/agent/SuperagentLogo";
 import { ProGate } from "@/components/ProGate";
 import { AgentSidebar } from "@/components/agent/AgentSidebar";
 import { AgentProvider } from "@/components/agent/agent-context";
@@ -60,11 +61,8 @@ function AgentShell() {
           <WarpWordmark />
         </Link>
         <div className="flex items-center gap-3">
-          <span
-            className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex"
-            style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}
-          >
-            <Sparkles className="h-3 w-3" /> Gemini
+          <span className="hidden sm:inline-flex">
+            <SuperagentWordmark size={26} />
           </span>
           <Link
             to="/"
@@ -96,9 +94,9 @@ function AgentShell() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="mb-4 flex items-center gap-3 md:hidden">
-                <WarpLogo size={32} />
+                <SuperagentLogo size={32} />
                 <h1 className="text-lg font-bold" style={{ color: "#1A1A1A" }}>
-                  Warp Agent
+                  Superagent
                 </h1>
               </div>
               <Outlet />

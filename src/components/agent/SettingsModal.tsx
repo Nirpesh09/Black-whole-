@@ -202,8 +202,8 @@ function useSettings() {
 /* -------- General: models + voice + appearance -------- */
 const MODEL_OPTIONS = [
   { value: "automatic", label: "Automatic" },
-  { value: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },
-  { value: "gemini-1.5-pro", label: "Gemini 1.5 Pro" },
+  { value: "warp-turbo", label: "Warp Turbo" },
+  { value: "warp-pro", label: "Warp Pro" },
 ];
 const VOICES = [
   { value: "aria", label: "Aria", sample: "Hi, I'm Aria — your agent's voice." },

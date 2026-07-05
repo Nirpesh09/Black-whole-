@@ -48,8 +48,8 @@ const MENTION_OPTIONS = PLUGINS.map((p) => ({
 }));
 
 const MODEL_OPTIONS: { id: AIModel; label: string; sub: string }[] = [
-  { id: "gpt-4o-mini",   label: "GPT-4o mini",    sub: "Fast & capable" },
-  { id: "gemini-flash",  label: "Gemini Flash",   sub: "Ultra-fast" },
+  { id: "gpt-4o-mini",   label: "Warp Standard", sub: "Fast & capable" },
+  { id: "gemini-flash",  label: "Warp Turbo",    sub: "Ultra-fast" },
 ];
 
 const PLACEHOLDER_PROMPTS = [
