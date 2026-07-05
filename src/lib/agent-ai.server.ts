@@ -199,7 +199,7 @@ export async function generateRunReport(opts: {
 }): Promise<string> {
   const { text } = await generateText({
     model: geminiModel("flash"),
-    system: `You are ${opts.agentName}, an autonomous operations agent powered by Gemini. Produce a concise 2-4 sentence result report for the automation you just ran. Be concrete and useful.`,
+    system: `You are ${opts.agentName}, an autonomous operations agent. Produce a concise 2-4 sentence result report for the automation you just ran. Be concrete and useful.`,
     prompt: `Run the "${opts.automationName}" automation (type: ${opts.automationType}) now and report the outcome.`,
   });
   return text.trim();
