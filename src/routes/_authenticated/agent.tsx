@@ -61,11 +61,8 @@ function AgentShell() {
           <WarpWordmark />
         </Link>
         <div className="flex items-center gap-3">
-          <span
-            className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex"
-            style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}
-          >
-            <Sparkles className="h-3 w-3" /> Gemini
+          <span className="hidden sm:inline-flex">
+            <SuperagentWordmark size={26} />
           </span>
           <Link
             to="/"
