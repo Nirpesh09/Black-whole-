@@ -285,7 +285,7 @@ export function AgentChat({
                 }
               }}
               rows={1}
-              placeholder="Message Warp Agent…  type @ to mention a project"
+              placeholder="Message Superagent…  type @ to mention a project"
               className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
               style={{ color: "#1A1A1A", height: "auto" }}
             />
