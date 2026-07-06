@@ -59,6 +59,7 @@ export function AgentChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastSiteId = useRef<string | null>(null);
   const titledRef = useRef(false);
+  const greetedRef = useRef(false);
 
   useEffect(() => {
     agentIdRef.current = agentId;
