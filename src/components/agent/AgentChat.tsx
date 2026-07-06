@@ -74,18 +74,26 @@ export function AgentChat({
     () =>
       new DefaultChatTransport({
         api: "/api/agent-chat",
-        prepareSendMessagesRequest: ({ messages }) => ({
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${tokenRef.current}`,
-          },
-          body: {
-            messages,
-            agentId: agentIdRef.current,
-            threadId: threadIdRef.current,
-            mentionedProjectId: mentionRef.current,
-          },
-        }),
+        prepareSendMessagesRequest: ({ messages }) => {
+          const last = messages[messages.length - 1] as AnyPart | undefined;
+          const lastText = (last?.parts ?? [])
+            .map((p: AnyPart) => (p.type === "text" ? p.text : ""))
+            .join("");
+          const greeting = last?.role === "user" && lastText === GREETING_SEED;
+          return {
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${tokenRef.current}`,
+            },
+            body: {
+              messages,
+              agentId: agentIdRef.current,
+              threadId: threadIdRef.current,
+              mentionedProjectId: mentionRef.current,
+              greeting,
+            },
+          };
+        },
       }),
     [],
   );
