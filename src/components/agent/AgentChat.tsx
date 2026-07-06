@@ -195,6 +195,19 @@ export function AgentChat({
 
   const busy = status === "submitted" || status === "streaming";
 
+  // Hide the hidden greeting-seed user message from the transcript.
+  const visibleMessages = useMemo(
+    () =>
+      messages.filter((m) => {
+        if (m.role !== "user") return true;
+        const t = (m.parts ?? [])
+          .map((p) => ((p as AnyPart).type === "text" ? (p as AnyPart).text : ""))
+          .join("");
+        return t !== GREETING_SEED;
+      }),
+    [messages],
+  );
+
   // ---- Live orb presence, DERIVED FROM THE REAL SSE STREAM (never scripted). ----
   const prevBusy = useRef(false);
   useEffect(() => {
