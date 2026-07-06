@@ -141,6 +141,16 @@ export function AgentChat({
     };
   }, [threadId, getMessagesFn, setMessages]);
 
+  // Auto-greet: on a brand-new empty thread, ask the REAL backend to stream a welcome.
+  useEffect(() => {
+    if (!historyLoaded || greetedRef.current) return;
+    if (messages.length === 0 && !titledRef.current) {
+      greetedRef.current = true;
+      sendMessage({ text: GREETING_SEED });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyLoaded, threadId]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
