@@ -11,7 +11,7 @@ import { renameThread } from "@/lib/agent-threads.functions";
 import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
 import { ExecutionLog } from "./ExecutionLog";
-import { SuperagentLogo } from "./SuperagentLogo";
+import { AgentOrb } from "./AgentOrb";
 import { SuperagentThinking } from "./SuperagentThinking";
 import { useAgentContext } from "./agent-context";
 
