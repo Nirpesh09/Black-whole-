@@ -268,9 +268,9 @@ export function AgentChat({
       <div className={`flex min-w-0 flex-1 flex-col ${showPreview ? "hidden md:flex md:max-w-[52%]" : ""}`}>
         <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-5">
           {historyLoaded && messages.length === 0 && (
-            <div className="mx-auto mt-10 max-w-md text-center">
-              <div className="mx-auto mb-4 grid h-16 w-16 place-items-center">
-                <SuperagentLogo size={64} />
+            <div className="mx-auto mt-10 max-w-md animate-fade-in text-center">
+              <div className="mx-auto mb-5 grid place-items-center" style={{ width: 120, height: 120 }}>
+                <AgentOrb size={120} state={busy ? "thinking" : keystroke > 0 ? "listening" : "idle"} keystrokeSignal={keystroke} />
               </div>
               <h3 className="text-lg font-semibold" style={{ color: "#1A1A1A" }}>
                 Chat with your Superagent
