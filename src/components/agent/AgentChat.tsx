@@ -305,7 +305,7 @@ export function AgentChat({
             </div>
           )}
 
-          {messages.map((m) => (
+          {visibleMessages.map((m) => (
             <MessageBubble key={m.id} message={m} streaming={busy} />
           ))}
 
