@@ -11,12 +11,15 @@ import { renameThread } from "@/lib/agent-threads.functions";
 import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
 import { ExecutionLog } from "./ExecutionLog";
-import { SuperagentLogo } from "./SuperagentLogo";
+import { AgentOrb } from "./AgentOrb";
 import { SuperagentThinking } from "./SuperagentThinking";
 import { useAgentContext } from "./agent-context";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
+
+// Hidden seed used to trigger a REAL backend-streamed welcome on a fresh thread.
+const GREETING_SEED = "__superagent_welcome__";
 
 const PATH_META: Record<string, { icon: string; label: string; color: string }> = {
   conversation: { icon: "💬", label: "conversation", color: "#6B6B6B" },
@@ -35,7 +38,8 @@ export function AgentChat({
   prefill?: string;
   onPrefillConsumed?: () => void;
 }) {
-  const { refreshThreads } = useAgentContext();
+  const { refreshThreads, setPresence } = useAgentContext();
+  const [keystroke, setKeystroke] = useState(0);
   const getMessagesFn = useServerFn(getThreadMessages);
   const renameFn = useServerFn(renameThread);
   const [input, setInput] = useState("");
@@ -55,6 +59,7 @@ export function AgentChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastSiteId = useRef<string | null>(null);
   const titledRef = useRef(false);
+  const greetedRef = useRef(false);
 
   useEffect(() => {
     agentIdRef.current = agentId;
@@ -70,18 +75,26 @@ export function AgentChat({
     () =>
       new DefaultChatTransport({
         api: "/api/agent-chat",
-        prepareSendMessagesRequest: ({ messages }) => ({
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${tokenRef.current}`,
-          },
-          body: {
-            messages,
-            agentId: agentIdRef.current,
-            threadId: threadIdRef.current,
-            mentionedProjectId: mentionRef.current,
-          },
-        }),
+        prepareSendMessagesRequest: ({ messages }) => {
+          const last = messages[messages.length - 1] as AnyPart | undefined;
+          const lastText = (last?.parts ?? [])
+            .map((p: AnyPart) => (p.type === "text" ? p.text : ""))
+            .join("");
+          const greeting = last?.role === "user" && lastText === GREETING_SEED;
+          return {
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${tokenRef.current}`,
+            },
+            body: {
+              messages,
+              agentId: agentIdRef.current,
+              threadId: threadIdRef.current,
+              mentionedProjectId: mentionRef.current,
+              greeting,
+            },
+          };
+        },
       }),
     [],
   );
@@ -128,6 +141,16 @@ export function AgentChat({
     };
   }, [threadId, getMessagesFn, setMessages]);
 
+  // Auto-greet: on a brand-new empty thread, ask the REAL backend to stream a welcome.
+  useEffect(() => {
+    if (!historyLoaded || greetedRef.current) return;
+    if (messages.length === 0 && !titledRef.current) {
+      greetedRef.current = true;
+      sendMessage({ text: GREETING_SEED });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyLoaded, threadId]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
@@ -140,9 +163,7 @@ export function AgentChat({
         .reverse()
         .find(
           (p) =>
-            p.type === "tool-generate_website" &&
-            p.state === "output-available" &&
-            p.output?.code,
+            p.type === "tool-generate_website" && p.state === "output-available" && p.output?.code,
         );
       if (sitePart) {
         const out = sitePart.output;
@@ -172,8 +193,59 @@ export function AgentChat({
 
   const busy = status === "submitted" || status === "streaming";
 
+  // Hide the hidden greeting-seed user message from the transcript.
+  const visibleMessages = useMemo(
+    () =>
+      messages.filter((m) => {
+        if (m.role !== "user") return true;
+        const t = (m.parts ?? [])
+          .map((p) => ((p as AnyPart).type === "text" ? (p as AnyPart).text : ""))
+          .join("");
+        return t !== GREETING_SEED;
+      }),
+    [messages],
+  );
+
+  // ---- Live orb presence, DERIVED FROM THE REAL SSE STREAM (never scripted). ----
+  const prevBusy = useRef(false);
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    const parts = (last?.parts ?? []) as AnyPart[];
+    if (busy) {
+      prevBusy.current = true;
+      const running = parts.filter(
+        (p) =>
+          typeof p.type === "string" &&
+          p.type.startsWith("tool-") &&
+          p.state !== "output-available" &&
+          p.state !== "output-error",
+      ).length;
+      if (running > 0) setPresence("working", running);
+      else setPresence("thinking");
+    } else if (prevBusy.current) {
+      prevBusy.current = false;
+      const errored = parts.some(
+        (p) => p.state === "output-error" || p.output?.error || p.output?.online === false,
+      );
+      setPresence(errored ? "error" : "success");
+      const t = setTimeout(() => setPresence("idle"), 340);
+      return () => clearTimeout(t);
+    }
+  }, [busy, messages, setPresence]);
+
+  // Listening state while the user is actively typing (loosely per-keystroke).
+  useEffect(() => {
+    if (busy || keystroke === 0) return;
+    setPresence("listening");
+    const t = setTimeout(() => {
+      if (!busy) setPresence("idle");
+    }, 1400);
+    return () => clearTimeout(t);
+  }, [keystroke, busy, setPresence]);
+
   const handleInput = useCallback((value: string) => {
     setInput(value);
+    setKeystroke((k) => k + 1);
     const caret = inputRef.current?.selectionStart ?? value.length;
     const upto = value.slice(0, caret);
     const at = upto.lastIndexOf("@");
@@ -222,31 +294,48 @@ export function AgentChat({
       style={{ borderColor: "#E5E5E0", background: "#FAFAF8" }}
     >
       {/* Chat column */}
-      <div className={`flex min-w-0 flex-1 flex-col ${showPreview ? "hidden md:flex md:max-w-[52%]" : ""}`}>
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${showPreview ? "hidden md:flex md:max-w-[52%]" : ""}`}
+      >
         <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-5">
           {historyLoaded && messages.length === 0 && (
-            <div className="mx-auto mt-10 max-w-md text-center">
-              <div className="mx-auto mb-4 grid h-16 w-16 place-items-center">
-                <SuperagentLogo size={64} />
+            <div className="mx-auto mt-10 max-w-md animate-fade-in text-center">
+              <div
+                className="mx-auto mb-5 grid place-items-center"
+                style={{ width: 120, height: 120 }}
+              >
+                <AgentOrb
+                  size={120}
+                  state={busy ? "thinking" : keystroke > 0 ? "listening" : "idle"}
+                  keystrokeSignal={keystroke}
+                />
               </div>
               <h3 className="text-lg font-semibold" style={{ color: "#1A1A1A" }}>
                 Chat with your Superagent
               </h3>
               <p className="mt-2 text-sm" style={{ color: "#6B6B6B" }}>
                 Ask it to build a site, research something live, or mention a project with{" "}
-                <span className="rounded px-1.5 py-0.5" style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}>@</span>{" "}
+                <span
+                  className="rounded px-1.5 py-0.5"
+                  style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}
+                >
+                  @
+                </span>{" "}
                 for grounded answers.
               </p>
             </div>
           )}
 
-          {messages.map((m) => (
+          {visibleMessages.map((m) => (
             <MessageBubble key={m.id} message={m} streaming={busy} />
           ))}
 
           {status === "submitted" && <SuperagentThinking />}
           {error && (
-            <div className="rounded-lg border px-3 py-2 text-sm" style={{ borderColor: "#DC2626", background: "#FEF2F2", color: "#DC2626" }}>
+            <div
+              className="rounded-lg border px-3 py-2 text-sm"
+              style={{ borderColor: "#DC2626", background: "#FEF2F2", color: "#DC2626" }}
+            >
               {error.message || "Something went wrong. Try again."}
             </div>
           )}
@@ -256,16 +345,24 @@ export function AgentChat({
         <div className="border-t p-3" style={{ borderColor: "#E5E5E0", background: "#FAFAF8" }}>
           {mention && (
             <div className="mb-2 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium" style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}
+              >
                 @{mention.name}
                 <button onClick={() => setMention(null)} aria-label="Remove mention">
                   <X className="h-3 w-3" />
                 </button>
               </span>
-              <span className="text-[11px]" style={{ color: "#6B6B6B" }}>Answers grounded in this project</span>
+              <span className="text-[11px]" style={{ color: "#6B6B6B" }}>
+                Answers grounded in this project
+              </span>
             </div>
           )}
-          <div className="relative flex items-end gap-2 rounded-xl border p-2" style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}>
+          <div
+            className="relative flex items-end gap-2 rounded-xl border p-2"
+            style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}
+          >
             {showMentions && (
               <MentionDropdown
                 query={mentionQuery}
@@ -337,7 +434,10 @@ export function AgentChat({
 function MessageBubble({ message, streaming }: { message: UIMessage; streaming: boolean }) {
   const isUser = message.role === "user";
   const parts = (message.parts ?? []) as AnyPart[];
-  const text = parts.filter((p) => p.type === "text").map((p) => p.text).join("");
+  const text = parts
+    .filter((p) => p.type === "text")
+    .map((p) => p.text)
+    .join("");
 
   const classify = parts.find((p) => p.type === "data-classify");
   const intent: string | undefined = classify?.data?.intent;
@@ -347,19 +447,25 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
   return (
     <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
       {isUser ? (
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ background: "#F3F3F1" }}>
+        <div
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg"
+          style={{ background: "#F3F3F1" }}
+        >
           <User className="h-4 w-4" style={{ color: "#6B6B6B" }} />
         </div>
       ) : (
         <div className="grid h-8 w-8 shrink-0 place-items-center">
-          <SuperagentLogo size={32} animated={streaming} />
+          <AgentOrb size={32} state={streaming ? "thinking" : "idle"} />
         </div>
       )}
       <div className={`min-w-0 max-w-[85%] ${isUser ? "text-right" : ""}`}>
         {/* Path icon + confidence badge (9A) */}
         {!isUser && pathMeta && (
           <div className="mb-1.5 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: pathMeta.color }}>
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium"
+              style={{ color: pathMeta.color }}
+            >
               {pathMeta.icon} {pathMeta.label}
             </span>
             {typeof confidence === "number" && intent !== "conversation" && (
@@ -377,27 +483,59 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
         )}
 
         {/* Real execution timeline */}
-        {!isUser && (
-          <ExecutionLog parts={parts} streaming={streaming} hasText={!!text} />
-        )}
+        {!isUser && <ExecutionLog parts={parts} streaming={streaming} hasText={!!text} />}
 
-        <div
-          className="inline-block rounded-2xl px-4 py-2.5 text-left text-sm"
-          style={
-            isUser
-              ? { background: "#6366F1", color: "#FFFFFF" }
-              : { background: "#F3F3F1", color: "#1A1A1A" }
-          }
-        >
-          {isUser ? (
-            <span className="whitespace-pre-wrap">{text}</span>
-          ) : (
-            <div className="markdown-body space-y-2 [&_a]:text-[#4F46E5] [&_a]:underline [&_code]:rounded [&_code]:bg-black/5 [&_code]:px-1 [&_li]:ml-4 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[#1A1A1A]/90 [&_pre]:p-3 [&_pre]:text-white">
-              <ReactMarkdown>{text || (streaming ? "…" : "")}</ReactMarkdown>
-            </div>
-          )}
-        </div>
+        {(isUser || text || streaming) && (
+          <div
+            className="inline-block rounded-2xl px-4 py-2.5 text-left text-sm"
+            style={
+              isUser
+                ? { background: "#6366F1", color: "#FFFFFF" }
+                : { background: "#F3F3F1", color: "#1A1A1A" }
+            }
+          >
+            {isUser ? (
+              <span className="whitespace-pre-wrap">{text}</span>
+            ) : streaming && text ? (
+              <StreamingWords text={text} />
+            ) : (
+              <div className="markdown-body space-y-2 [&_a]:text-[#4F46E5] [&_a]:underline [&_code]:rounded [&_code]:bg-black/5 [&_code]:px-1 [&_li]:ml-4 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[#1A1A1A]/90 [&_pre]:p-3 [&_pre]:text-white">
+                <ReactMarkdown>{text || (streaming ? "…" : "")}</ReactMarkdown>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+/**
+ * StreamingWords — conversational reply words fade in individually as they
+ * stream in from the real backend, with a blinking cursor at the caret.
+ * React reuses same-index nodes, so only newly-arrived words animate on mount.
+ */
+function StreamingWords({ text }: { text: string }) {
+  const tokens = text.split(/(\s+)/);
+  return (
+    <span className="whitespace-pre-wrap">
+      {tokens.map((t, i) =>
+        t.trim() === "" ? (
+          <span key={i}>{t}</span>
+        ) : (
+          <span
+            key={i}
+            className="inline-block animate-fade-in"
+            style={{ animationDuration: "0.28s" }}
+          >
+            {t}
+          </span>
+        ),
+      )}
+      <span
+        className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] animate-pulse"
+        style={{ background: "#6366F1" }}
+      />
+    </span>
   );
 }

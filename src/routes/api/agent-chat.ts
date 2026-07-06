@@ -32,6 +32,7 @@ type ChatBody = {
   agentId?: string;
   threadId?: string | null;
   mentionedProjectId?: string | null;
+  greeting?: boolean;
 };
 
 function textOf(m: UIMessage): string {
@@ -68,6 +69,50 @@ export const Route = createFileRoute("/api/agent-chat")({
           .maybeSingle();
         if (!agent) return new Response("Agent not found", { status: 404 });
 
+        // ---- Greeting branch: a real streamed welcome for a brand-new empty thread. ----
+        // Additive only — no classification, no tools, no user-message persistence.
+        if (body.greeting) {
+          const greetStream = createUIMessageStream({
+            originalMessages: messages,
+            execute: async ({ writer }) => {
+              const result = streamText({
+                model: geminiModel("flash"),
+                system: [
+                  WARP_PLATFORM_CONTEXT,
+                  `\nYour name is "${agent.name}". This is the first moment of a new conversation.`,
+                  `Greet the user warmly in ONE or TWO short sentences, introduce yourself as their Superagent, and invite them to build a site, research something live, or @mention a project. Be friendly and concise. Use markdown. Do not call any tools.`,
+                ].join("\n"),
+                messages: [
+                  {
+                    role: "user",
+                    content: "Start the conversation with a brief welcome.",
+                  },
+                ],
+              });
+              writer.merge(result.toUIMessageStream());
+            },
+            onFinish: async ({ responseMessage }) => {
+              try {
+                if (responseMessage && threadId) {
+                  await supabase.from("agent_messages").insert({
+                    agent_id: agentId,
+                    user_id: userId,
+                    thread_id: threadId,
+                    role: "assistant",
+                    content: textOf(responseMessage),
+                    intent_classification: "conversation",
+                    tool_calls: JSON.parse(JSON.stringify(responseMessage.parts ?? [])),
+                    mentioned_project_id: null,
+                  });
+                }
+              } catch (e) {
+                console.error("agent-chat greeting persist error", e);
+              }
+            },
+          });
+          return createUIMessageStreamResponse({ stream: greetStream });
+        }
+
         // Durable memory.
         const { data: memory } = await supabase
           .from("agent_memory")
@@ -87,7 +132,11 @@ export const Route = createFileRoute("/api/agent-chat")({
             .maybeSingle();
           if (project) {
             const html = project.published_html || project.preview_html || "";
-            const plain = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 2500);
+            const plain = html
+              .replace(/<[^>]+>/g, " ")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 2500);
             projectContext = [
               `\n\n=== GROUNDED PROJECT CONTEXT (the user mentioned this project) ===`,
               `Name: ${project.name}`,
@@ -152,7 +201,6 @@ export const Route = createFileRoute("/api/agent-chat")({
           // check_site_online is always available (basic real action).
         };
 
-
         async function logAction(
           toolName: string,
           input: unknown,
@@ -203,7 +251,8 @@ export const Route = createFileRoute("/api/agent-chat")({
             },
           }),
           query_project_data: tool({
-            description: "Inspect one of the user's projects in detail to answer questions about it.",
+            description:
+              "Inspect one of the user's projects in detail to answer questions about it.",
             inputSchema: z.object({
               project_id: z.string(),
               question: z.string().nullish(),
@@ -211,7 +260,9 @@ export const Route = createFileRoute("/api/agent-chat")({
             execute: async ({ project_id }) => {
               const { data: project } = await supabase
                 .from("projects")
-                .select("id, name, prompt, slug, status, published, preview_html, published_html, updated_at")
+                .select(
+                  "id, name, prompt, slug, status, published, preview_html, published_html, updated_at",
+                )
                 .eq("id", project_id)
                 .eq("user_id", userId)
                 .maybeSingle();
@@ -227,7 +278,11 @@ export const Route = createFileRoute("/api/agent-chat")({
                 published: project.published,
                 url_path: project.slug ? `/p/${project.slug}` : null,
                 updated_at: project.updated_at,
-                content_excerpt: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 2000),
+                content_excerpt: html
+                  .replace(/<[^>]+>/g, " ")
+                  .replace(/\s+/g, " ")
+                  .trim()
+                  .slice(0, 2000),
               };
               await logAction("query_project_data", { project_id }, { name: out.name }, true);
               return out;
@@ -260,7 +315,8 @@ export const Route = createFileRoute("/api/agent-chat")({
             },
           }),
           run_automation: tool({
-            description: "Run one of the user's existing automations right now and report the result.",
+            description:
+              "Run one of the user's existing automations right now and report the result.",
             inputSchema: z.object({ automation_id: z.string() }),
             execute: async ({ automation_id }) => {
               const { data: auto } = await supabase
@@ -299,7 +355,10 @@ export const Route = createFileRoute("/api/agent-chat")({
               "Generate or modify a complete, live website/page/section from a natural-language prompt. Renders an inline live preview for the user.",
             inputSchema: z.object({
               prompt: z.string().describe("What to build or change"),
-              project_id: z.string().nullish().describe("Existing project id to iterate on, if any"),
+              project_id: z
+                .string()
+                .nullish()
+                .describe("Existing project id to iterate on, if any"),
             }),
             execute: async ({ prompt, project_id }) => {
               const pid = project_id ?? mentionedProjectId ?? null;
