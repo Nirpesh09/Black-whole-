@@ -32,6 +32,7 @@ type ChatBody = {
   agentId?: string;
   threadId?: string | null;
   mentionedProjectId?: string | null;
+  greeting?: boolean;
 };
 
 function textOf(m: UIMessage): string {
