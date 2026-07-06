@@ -173,6 +173,47 @@ export function AgentChat({
 
   const busy = status === "submitted" || status === "streaming";
 
+  // ---- Live orb presence, DERIVED FROM THE REAL SSE STREAM (never scripted). ----
+  const prevBusy = useRef(false);
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    const parts = (last?.parts ?? []) as AnyPart[];
+    if (busy) {
+      prevBusy.current = true;
+      const running = parts.filter(
+        (p) =>
+          typeof p.type === "string" &&
+          p.type.startsWith("tool-") &&
+          p.state !== "output-available" &&
+          p.state !== "output-error",
+      ).length;
+      if (running > 0) setPresence("working", running);
+      else setPresence("thinking");
+    } else if (prevBusy.current) {
+      prevBusy.current = false;
+      const errored = parts.some(
+        (p) =>
+          p.state === "output-error" ||
+          p.output?.error ||
+          p.output?.online === false,
+      );
+      setPresence(errored ? "error" : "success");
+      const t = setTimeout(() => setPresence("idle"), 340);
+      return () => clearTimeout(t);
+    }
+  }, [busy, messages, setPresence]);
+
+  // Listening state while the user is actively typing (loosely per-keystroke).
+  useEffect(() => {
+    if (busy || keystroke === 0) return;
+    setPresence("listening");
+    const t = setTimeout(() => {
+      if (!busy) setPresence("idle");
+    }, 1400);
+    return () => clearTimeout(t);
+  }, [keystroke, busy, setPresence]);
+
+
   const handleInput = useCallback((value: string) => {
     setInput(value);
     const caret = inputRef.current?.selectionStart ?? value.length;
