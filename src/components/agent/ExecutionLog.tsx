@@ -385,6 +385,3 @@ function CodePreview({ code }: { code: string }) {
     </motion.pre>
   );
 }
-
-// Keep icons referenced (tree-shake guard for named imports used conditionally).
-export const _ExecIcons = { Globe, Wrench, Brain, Database };
