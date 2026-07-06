@@ -35,7 +35,8 @@ export function AgentChat({
   prefill?: string;
   onPrefillConsumed?: () => void;
 }) {
-  const { refreshThreads } = useAgentContext();
+  const { refreshThreads, setPresence } = useAgentContext();
+  const [keystroke, setKeystroke] = useState(0);
   const getMessagesFn = useServerFn(getThreadMessages);
   const renameFn = useServerFn(renameThread);
   const [input, setInput] = useState("");
