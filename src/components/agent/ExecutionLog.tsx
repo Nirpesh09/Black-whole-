@@ -5,15 +5,11 @@ import {
   X,
   Loader2,
   Search,
-  Globe,
-  Wrench,
   ChevronDown,
   ChevronRight,
-  Brain,
   Terminal,
   FileCode,
   CloudUpload,
-  Database,
 } from "lucide-react";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
