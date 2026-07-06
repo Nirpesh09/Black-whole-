@@ -103,9 +103,7 @@ export function CommandPalette({
                     icon={MessageSquare}
                     label={t.title || "New chat"}
                     onSelect={() =>
-                      go(() =>
-                        navigate({ to: "/agent/$threadId", params: { threadId: t.id } }),
-                      )
+                      go(() => navigate({ to: "/agent/$threadId", params: { threadId: t.id } }))
                     }
                   />
                 ))}

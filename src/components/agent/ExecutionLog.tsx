@@ -62,9 +62,7 @@ export function ExecutionLog({
   const [feedOpen, setFeedOpen] = useState(true);
 
   const classify = parts.find((p) => p.type === "data-classify");
-  const toolParts = parts.filter(
-    (p) => typeof p.type === "string" && p.type.startsWith("tool-"),
-  );
+  const toolParts = parts.filter((p) => typeof p.type === "string" && p.type.startsWith("tool-"));
 
   if (!classify && toolParts.length === 0) return null;
 
@@ -308,7 +306,10 @@ function ReasoningDots() {
           key={i}
           className="inline-block h-1.5 w-1.5 rounded-full"
           style={{ background: "#6366F1" }}
-          animate={{ opacity: [0.25, 1, 0.25], boxShadow: ["0 0 0px #6366F1", "0 0 6px #6366F1", "0 0 0px #6366F1"] }}
+          animate={{
+            opacity: [0.25, 1, 0.25],
+            boxShadow: ["0 0 0px #6366F1", "0 0 6px #6366F1", "0 0 0px #6366F1"],
+          }}
           transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.4, ease: "easeInOut" }}
         />
       ))}

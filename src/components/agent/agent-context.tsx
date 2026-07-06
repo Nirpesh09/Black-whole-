@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { OrbState } from "./AgentOrb";
 
@@ -20,13 +14,7 @@ type AgentContextValue = {
 
 const AgentContext = createContext<AgentContextValue | null>(null);
 
-export function AgentProvider({
-  agentId,
-  children,
-}: {
-  agentId: string;
-  children: ReactNode;
-}) {
+export function AgentProvider({ agentId, children }: { agentId: string; children: ReactNode }) {
   const [threadsVersion, setThreadsVersion] = useState(0);
   const [orbState, setOrbState] = useState<OrbState>("idle");
   const [activeSteps, setActiveSteps] = useState(0);

@@ -21,18 +21,9 @@ import { cn } from "@/lib/utils";
  * Performance: a single rAF ticker drives rotation, capped particle count, and
  * pauses automatically when the tab/document is hidden to save battery.
  */
-export type OrbState =
-  | "idle"
-  | "listening"
-  | "thinking"
-  | "working"
-  | "success"
-  | "error";
+export type OrbState = "idle" | "listening" | "thinking" | "working" | "success" | "error";
 
-const PALETTE: Record<
-  OrbState,
-  { a: string; b: string; c: string; glow: string }
-> = {
+const PALETTE: Record<OrbState, { a: string; b: string; c: string; glow: string }> = {
   idle: { a: "#a5b4fc", b: "#6366f1", c: "#4338ca", glow: "rgba(129,140,248,0.55)" },
   listening: { a: "#a5b4fc", b: "#6366f1", c: "#4338ca", glow: "rgba(129,140,248,0.7)" },
   thinking: { a: "#c4b5fd", b: "#7c3aed", c: "#5b21b6", glow: "rgba(139,92,246,0.7)" },
@@ -69,10 +60,7 @@ export function AgentOrb({
   const [flash, setFlash] = useState<null | "success" | "error">(null);
   const prevState = useRef(state);
   useEffect(() => {
-    if (
-      (state === "success" || state === "error") &&
-      prevState.current !== state
-    ) {
+    if ((state === "success" || state === "error") && prevState.current !== state) {
       setFlash(state);
       const t = setTimeout(() => setFlash(null), 260);
       return () => clearTimeout(t);

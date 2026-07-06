@@ -78,8 +78,7 @@ export function AgentSidebar() {
     conversations: true,
     workspace: true,
   });
-  const toggle = (k: keyof typeof openSections) =>
-    setOpenSections((s) => ({ ...s, [k]: !s[k] }));
+  const toggle = (k: keyof typeof openSections) => setOpenSections((s) => ({ ...s, [k]: !s[k] }));
 
   // Pins persisted per-agent in localStorage.
   const pinsKey = `warp:pins:${agentId}`;
@@ -185,10 +184,7 @@ export function AgentSidebar() {
     }
   }
 
-  const pinnedThreads = useMemo(
-    () => threads.filter((t) => pins.includes(t.id)),
-    [threads, pins],
-  );
+  const pinnedThreads = useMemo(() => threads.filter((t) => pins.includes(t.id)), [threads, pins]);
   const unpinnedThreads = useMemo(
     () => threads.filter((t) => !pins.includes(t.id)),
     [threads, pins],
@@ -220,7 +216,11 @@ export function AgentSidebar() {
           <button onClick={() => saveRename(t.id)} aria-label="Save" className="p-1 text-[#6366F1]">
             <Check className="h-3.5 w-3.5" />
           </button>
-          <button onClick={() => setEditingId(null)} aria-label="Cancel" className="p-1 text-[#9A9A94]">
+          <button
+            onClick={() => setEditingId(null)}
+            aria-label="Cancel"
+            className="p-1 text-[#9A9A94]"
+          >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -374,7 +374,10 @@ export function AgentSidebar() {
           )}
           {dateGroups.map((g) => (
             <div key={g.label} className="mb-1">
-              <div className="px-3 py-1 text-[10px] font-medium uppercase tracking-wide" style={{ color: "#C0C0B8" }}>
+              <div
+                className="px-3 py-1 text-[10px] font-medium uppercase tracking-wide"
+                style={{ color: "#C0C0B8" }}
+              >
                 {g.label}
               </div>
               <div className="space-y-0.5">{g.items.map(renderThreadRow)}</div>

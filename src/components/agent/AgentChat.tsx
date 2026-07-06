@@ -163,9 +163,7 @@ export function AgentChat({
         .reverse()
         .find(
           (p) =>
-            p.type === "tool-generate_website" &&
-            p.state === "output-available" &&
-            p.output?.code,
+            p.type === "tool-generate_website" && p.state === "output-available" && p.output?.code,
         );
       if (sitePart) {
         const out = sitePart.output;
@@ -227,10 +225,7 @@ export function AgentChat({
     } else if (prevBusy.current) {
       prevBusy.current = false;
       const errored = parts.some(
-        (p) =>
-          p.state === "output-error" ||
-          p.output?.error ||
-          p.output?.online === false,
+        (p) => p.state === "output-error" || p.output?.error || p.output?.online === false,
       );
       setPresence(errored ? "error" : "success");
       const t = setTimeout(() => setPresence("idle"), 340);
@@ -247,7 +242,6 @@ export function AgentChat({
     }, 1400);
     return () => clearTimeout(t);
   }, [keystroke, busy, setPresence]);
-
 
   const handleInput = useCallback((value: string) => {
     setInput(value);
@@ -300,19 +294,33 @@ export function AgentChat({
       style={{ borderColor: "#E5E5E0", background: "#FAFAF8" }}
     >
       {/* Chat column */}
-      <div className={`flex min-w-0 flex-1 flex-col ${showPreview ? "hidden md:flex md:max-w-[52%]" : ""}`}>
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${showPreview ? "hidden md:flex md:max-w-[52%]" : ""}`}
+      >
         <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-5">
           {historyLoaded && messages.length === 0 && (
             <div className="mx-auto mt-10 max-w-md animate-fade-in text-center">
-              <div className="mx-auto mb-5 grid place-items-center" style={{ width: 120, height: 120 }}>
-                <AgentOrb size={120} state={busy ? "thinking" : keystroke > 0 ? "listening" : "idle"} keystrokeSignal={keystroke} />
+              <div
+                className="mx-auto mb-5 grid place-items-center"
+                style={{ width: 120, height: 120 }}
+              >
+                <AgentOrb
+                  size={120}
+                  state={busy ? "thinking" : keystroke > 0 ? "listening" : "idle"}
+                  keystrokeSignal={keystroke}
+                />
               </div>
               <h3 className="text-lg font-semibold" style={{ color: "#1A1A1A" }}>
                 Chat with your Superagent
               </h3>
               <p className="mt-2 text-sm" style={{ color: "#6B6B6B" }}>
                 Ask it to build a site, research something live, or mention a project with{" "}
-                <span className="rounded px-1.5 py-0.5" style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}>@</span>{" "}
+                <span
+                  className="rounded px-1.5 py-0.5"
+                  style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}
+                >
+                  @
+                </span>{" "}
                 for grounded answers.
               </p>
             </div>
@@ -324,7 +332,10 @@ export function AgentChat({
 
           {status === "submitted" && <SuperagentThinking />}
           {error && (
-            <div className="rounded-lg border px-3 py-2 text-sm" style={{ borderColor: "#DC2626", background: "#FEF2F2", color: "#DC2626" }}>
+            <div
+              className="rounded-lg border px-3 py-2 text-sm"
+              style={{ borderColor: "#DC2626", background: "#FEF2F2", color: "#DC2626" }}
+            >
               {error.message || "Something went wrong. Try again."}
             </div>
           )}
@@ -334,16 +345,24 @@ export function AgentChat({
         <div className="border-t p-3" style={{ borderColor: "#E5E5E0", background: "#FAFAF8" }}>
           {mention && (
             <div className="mb-2 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium" style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}
+              >
                 @{mention.name}
                 <button onClick={() => setMention(null)} aria-label="Remove mention">
                   <X className="h-3 w-3" />
                 </button>
               </span>
-              <span className="text-[11px]" style={{ color: "#6B6B6B" }}>Answers grounded in this project</span>
+              <span className="text-[11px]" style={{ color: "#6B6B6B" }}>
+                Answers grounded in this project
+              </span>
             </div>
           )}
-          <div className="relative flex items-end gap-2 rounded-xl border p-2" style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}>
+          <div
+            className="relative flex items-end gap-2 rounded-xl border p-2"
+            style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}
+          >
             {showMentions && (
               <MentionDropdown
                 query={mentionQuery}
@@ -415,7 +434,10 @@ export function AgentChat({
 function MessageBubble({ message, streaming }: { message: UIMessage; streaming: boolean }) {
   const isUser = message.role === "user";
   const parts = (message.parts ?? []) as AnyPart[];
-  const text = parts.filter((p) => p.type === "text").map((p) => p.text).join("");
+  const text = parts
+    .filter((p) => p.type === "text")
+    .map((p) => p.text)
+    .join("");
 
   const classify = parts.find((p) => p.type === "data-classify");
   const intent: string | undefined = classify?.data?.intent;
@@ -425,7 +447,10 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
   return (
     <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
       {isUser ? (
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ background: "#F3F3F1" }}>
+        <div
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg"
+          style={{ background: "#F3F3F1" }}
+        >
           <User className="h-4 w-4" style={{ color: "#6B6B6B" }} />
         </div>
       ) : (
@@ -437,7 +462,10 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
         {/* Path icon + confidence badge (9A) */}
         {!isUser && pathMeta && (
           <div className="mb-1.5 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: pathMeta.color }}>
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium"
+              style={{ color: pathMeta.color }}
+            >
               {pathMeta.icon} {pathMeta.label}
             </span>
             {typeof confidence === "number" && intent !== "conversation" && (
@@ -455,9 +483,7 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
         )}
 
         {/* Real execution timeline */}
-        {!isUser && (
-          <ExecutionLog parts={parts} streaming={streaming} hasText={!!text} />
-        )}
+        {!isUser && <ExecutionLog parts={parts} streaming={streaming} hasText={!!text} />}
 
         {(isUser || text || streaming) && (
           <div
@@ -497,7 +523,11 @@ function StreamingWords({ text }: { text: string }) {
         t.trim() === "" ? (
           <span key={i}>{t}</span>
         ) : (
-          <span key={i} className="inline-block animate-fade-in" style={{ animationDuration: "0.28s" }}>
+          <span
+            key={i}
+            className="inline-block animate-fade-in"
+            style={{ animationDuration: "0.28s" }}
+          >
             {t}
           </span>
         ),
