@@ -18,6 +18,9 @@ import { useAgentContext } from "./agent-context";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
 
+// Hidden seed used to trigger a REAL backend-streamed welcome on a fresh thread.
+const GREETING_SEED = "__superagent_welcome__";
+
 const PATH_META: Record<string, { icon: string; label: string; color: string }> = {
   conversation: { icon: "💬", label: "conversation", color: "#6B6B6B" },
   real_action: { icon: "⚡", label: "action taken", color: "#D97706" },
