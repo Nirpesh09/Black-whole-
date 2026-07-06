@@ -216,6 +216,7 @@ export function AgentChat({
 
   const handleInput = useCallback((value: string) => {
     setInput(value);
+    setKeystroke((k) => k + 1);
     const caret = inputRef.current?.selectionStart ?? value.length;
     const upto = value.slice(0, caret);
     const at = upto.lastIndexOf("@");
