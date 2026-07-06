@@ -69,6 +69,52 @@ export const Route = createFileRoute("/api/agent-chat")({
           .maybeSingle();
         if (!agent) return new Response("Agent not found", { status: 404 });
 
+        // ---- Greeting branch: a real streamed welcome for a brand-new empty thread. ----
+        // Additive only — no classification, no tools, no user-message persistence.
+        if (body.greeting) {
+          const greetStream = createUIMessageStream({
+            originalMessages: messages,
+            execute: async ({ writer }) => {
+              const result = streamText({
+                model: geminiModel("flash"),
+                system: [
+                  WARP_PLATFORM_CONTEXT,
+                  `\nYour name is "${agent.name}". This is the first moment of a new conversation.`,
+                  `Greet the user warmly in ONE or TWO short sentences, introduce yourself as their Superagent, and invite them to build a site, research something live, or @mention a project. Be friendly and concise. Use markdown. Do not call any tools.`,
+                ].join("\n"),
+                messages: [
+                  {
+                    role: "user",
+                    content: "Start the conversation with a brief welcome.",
+                  },
+                ],
+              });
+              writer.merge(result.toUIMessageStream());
+            },
+            onFinish: async ({ responseMessage }) => {
+              try {
+                if (responseMessage && threadId) {
+                  await supabase.from("agent_messages").insert({
+                    agent_id: agentId,
+                    user_id: userId,
+                    thread_id: threadId,
+                    role: "assistant",
+                    content: textOf(responseMessage),
+                    intent_classification: "conversation",
+                    tool_calls: JSON.parse(JSON.stringify(responseMessage.parts ?? [])),
+                    mentioned_project_id: null,
+                  });
+                }
+              } catch (e) {
+                console.error("agent-chat greeting persist error", e);
+              }
+            },
+          });
+          return createUIMessageStreamResponse({ stream: greetStream });
+        }
+
+
+
         // Durable memory.
         const { data: memory } = await supabase
           .from("agent_memory")
