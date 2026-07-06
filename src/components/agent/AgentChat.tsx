@@ -395,7 +395,7 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
         </div>
       ) : (
         <div className="grid h-8 w-8 shrink-0 place-items-center">
-          <SuperagentLogo size={32} animated={streaming} />
+          <AgentOrb size={32} state={streaming ? "thinking" : "idle"} />
         </div>
       )}
       <div className={`min-w-0 max-w-[85%] ${isUser ? "text-right" : ""}`}>
@@ -424,23 +424,53 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
           <ExecutionLog parts={parts} streaming={streaming} hasText={!!text} />
         )}
 
-        <div
-          className="inline-block rounded-2xl px-4 py-2.5 text-left text-sm"
-          style={
-            isUser
-              ? { background: "#6366F1", color: "#FFFFFF" }
-              : { background: "#F3F3F1", color: "#1A1A1A" }
-          }
-        >
-          {isUser ? (
-            <span className="whitespace-pre-wrap">{text}</span>
-          ) : (
-            <div className="markdown-body space-y-2 [&_a]:text-[#4F46E5] [&_a]:underline [&_code]:rounded [&_code]:bg-black/5 [&_code]:px-1 [&_li]:ml-4 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[#1A1A1A]/90 [&_pre]:p-3 [&_pre]:text-white">
-              <ReactMarkdown>{text || (streaming ? "…" : "")}</ReactMarkdown>
-            </div>
-          )}
-        </div>
+        {(isUser || text || streaming) && (
+          <div
+            className="inline-block rounded-2xl px-4 py-2.5 text-left text-sm"
+            style={
+              isUser
+                ? { background: "#6366F1", color: "#FFFFFF" }
+                : { background: "#F3F3F1", color: "#1A1A1A" }
+            }
+          >
+            {isUser ? (
+              <span className="whitespace-pre-wrap">{text}</span>
+            ) : streaming && text ? (
+              <StreamingWords text={text} />
+            ) : (
+              <div className="markdown-body space-y-2 [&_a]:text-[#4F46E5] [&_a]:underline [&_code]:rounded [&_code]:bg-black/5 [&_code]:px-1 [&_li]:ml-4 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[#1A1A1A]/90 [&_pre]:p-3 [&_pre]:text-white">
+                <ReactMarkdown>{text || (streaming ? "…" : "")}</ReactMarkdown>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+/**
+ * StreamingWords — conversational reply words fade in individually as they
+ * stream in from the real backend, with a blinking cursor at the caret.
+ * React reuses same-index nodes, so only newly-arrived words animate on mount.
+ */
+function StreamingWords({ text }: { text: string }) {
+  const tokens = text.split(/(\s+)/);
+  return (
+    <span className="whitespace-pre-wrap">
+      {tokens.map((t, i) =>
+        t.trim() === "" ? (
+          <span key={i}>{t}</span>
+        ) : (
+          <span key={i} className="inline-block animate-fade-in" style={{ animationDuration: "0.28s" }}>
+            {t}
+          </span>
+        ),
+      )}
+      <span
+        className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] animate-pulse"
+        style={{ background: "#6366F1" }}
+      />
+    </span>
   );
 }
