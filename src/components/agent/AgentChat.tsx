@@ -10,7 +10,7 @@ import { getThreadMessages } from "@/lib/agent-threads.functions";
 import { renameThread } from "@/lib/agent-threads.functions";
 import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
-import { ExecutionLog } from "./ExecutionLog";
+import { ExecutionLog, toolKind } from "./ExecutionLog";
 import { AgentOrb } from "./AgentOrb";
 import { SuperagentThinking } from "./SuperagentThinking";
 import { useAgentContext } from "./agent-context";
@@ -213,22 +213,27 @@ export function AgentChat({
     const parts = (last?.parts ?? []) as AnyPart[];
     if (busy) {
       prevBusy.current = true;
-      const running = parts.filter(
+      const runningParts = parts.filter(
         (p) =>
           typeof p.type === "string" &&
           p.type.startsWith("tool-") &&
           p.state !== "output-available" &&
           p.state !== "output-error",
-      ).length;
-      if (running > 0) setPresence("working", running);
-      else setPresence("thinking");
+      );
+      if (runningParts.length > 0) {
+        // Tint the orb to the kind of the most-recent real running tool.
+        const kind = toolKind(runningParts[runningParts.length - 1].type);
+        setPresence("working", runningParts.length, kind);
+      } else {
+        setPresence("thinking");
+      }
     } else if (prevBusy.current) {
       prevBusy.current = false;
       const errored = parts.some(
         (p) => p.state === "output-error" || p.output?.error || p.output?.online === false,
       );
       setPresence(errored ? "error" : "success");
-      const t = setTimeout(() => setPresence("idle"), 340);
+      const t = setTimeout(() => setPresence("idle"), 620);
       return () => clearTimeout(t);
     }
   }, [busy, messages, setPresence]);
@@ -518,7 +523,14 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
 function StreamingWords({ text }: { text: string }) {
   const tokens = text.split(/(\s+)/);
   return (
-    <span className="whitespace-pre-wrap">
+    <span
+      className="whitespace-pre-wrap rounded-md"
+      style={{
+        // Soft sky-blue glow behind the actively-streaming conversation text.
+        boxShadow: "0 0 18px rgba(56,189,248,0.28)",
+        background: "rgba(56,189,248,0.06)",
+      }}
+    >
       {tokens.map((t, i) =>
         t.trim() === "" ? (
           <span key={i}>{t}</span>
@@ -534,7 +546,7 @@ function StreamingWords({ text }: { text: string }) {
       )}
       <span
         className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] animate-pulse"
-        style={{ background: "#6366F1" }}
+        style={{ background: "#38BDF8", boxShadow: "0 0 6px #38BDF8" }}
       />
     </span>
   );

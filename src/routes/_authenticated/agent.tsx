@@ -34,10 +34,10 @@ function AgentLayoutRoute() {
 
 // Live presence mark in the header — colour + motion reflect the real agent state.
 function HeaderPresence() {
-  const { orbState, activeSteps } = useAgentContext();
+  const { orbState, activeSteps, activeKind } = useAgentContext();
   return (
     <span className="hidden items-center gap-2.5 sm:inline-flex">
-      <AgentOrb size={40} state={orbState} activeSteps={activeSteps} />
+      <AgentOrb size={40} state={orbState} activeSteps={activeSteps} activeKind={activeKind} />
       <span
         className="font-display font-extrabold"
         style={{

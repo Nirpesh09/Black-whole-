@@ -10,17 +10,45 @@ import {
   Terminal,
   FileCode,
   CloudUpload,
+  Database,
+  Sparkles,
 } from "lucide-react";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
 
-type Kind = "reasoning" | "command" | "file" | "deploy" | "search" | "data";
+export type StepKind = "reasoning" | "command" | "file" | "deploy" | "search" | "data";
 type Status = "running" | "done" | "error";
+
+/**
+ * Each step kind owns a distinct, saturated colour identity so a multi-step run
+ * reads as a spectrum of activity rather than a wall of grey/indigo.
+ * These are consumed by both this log AND the AgentOrb tint (Part A).
+ */
+export const KIND_COLOR: Record<StepKind, string> = {
+  reasoning: "#A855F7", // violet-purple
+  search: "#06B6D4", // cyan-teal
+  file: "#F59E0B", // amber-gold
+  deploy: "#10B981", // emerald green
+  command: "#84CC16", // lime-green
+  data: "#38BDF8", // sky-blue
+};
+
+// Error is a shared, deliberately loud gradient — errors must never blend in.
+const ERROR_FROM = "#F97316";
+const ERROR_TO = "#EF4444";
+
+function hexA(hex: string, a: number) {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
 
 // Map each REAL backend tool to a step kind + human label. Nothing here fires
 // unless the AI SDK emits the corresponding real tool part over SSE.
-const TOOL_MAP: Record<string, { kind: Kind; label: string }> = {
+const TOOL_MAP: Record<string, { kind: StepKind; label: string }> = {
   web_search: { kind: "search", label: "Searching the web" },
   check_site_online: { kind: "command", label: "Checking site status" },
   generate_website: { kind: "deploy", label: "Deploying generated site" },
@@ -33,6 +61,11 @@ function toolName(type: string) {
   return type.startsWith("tool-") ? type.slice(5) : type;
 }
 
+/** The active step kind for a running tool part — drives the AgentOrb tint. */
+export function toolKind(type: string): StepKind {
+  return TOOL_MAP[toolName(type)]?.kind ?? "command";
+}
+
 function firstLines(code: string, n = 4) {
   return code
     .split("\n")
@@ -43,10 +76,11 @@ function firstLines(code: string, n = 4) {
 
 type Step = {
   key: string;
-  kind: Kind;
+  kind: StepKind;
   label: string;
   status: Status;
   detail?: string;
+  error_text?: string;
   code_preview?: string;
 };
 
@@ -81,7 +115,7 @@ export function ExecutionLog({
 
   for (const p of toolParts) {
     const n = toolName(p.type);
-    const meta = TOOL_MAP[n] ?? { kind: "command" as Kind, label: n };
+    const meta = TOOL_MAP[n] ?? { kind: "command" as StepKind, label: n };
     const input = p.input ?? p.args ?? {};
     const output = p.output ?? {};
     const isError = p.state === "output-error" || output.error || output.online === false;
@@ -97,6 +131,12 @@ export function ExecutionLog({
       detail = input.name ?? input.automation_id;
     detail = detail ?? output.summary;
 
+    const error_text = isError
+      ? typeof output.error === "string"
+        ? output.error
+        : p.errorText || (output.online === false ? "Site is offline / unreachable" : "Step failed")
+      : undefined;
+
     const code_preview =
       n === "generate_website" && typeof output.code === "string"
         ? firstLines(output.code)
@@ -108,6 +148,7 @@ export function ExecutionLog({
       label: meta.label,
       status,
       detail: typeof detail === "string" ? detail : undefined,
+      error_text,
       code_preview,
     });
   }
@@ -136,9 +177,9 @@ export function ExecutionLog({
         className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-200 hover:bg-[#F3F3F1]"
       >
         {allDone && !errored ? (
-          <Check className="h-3.5 w-3.5 shrink-0" style={{ color: "#16A34A" }} />
+          <Check className="h-3.5 w-3.5 shrink-0" style={{ color: "#22C55E" }} />
         ) : errored && allDone ? (
-          <X className="h-3.5 w-3.5 shrink-0" style={{ color: "#DC2626" }} />
+          <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERROR_TO }} />
         ) : (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ color: "#6366F1" }} />
         )}
@@ -164,17 +205,31 @@ export function ExecutionLog({
           >
             {/* Each real step animates independently and visibly stacks. */}
             {steps.map((s) => {
-              const expandable = !!s.detail || !!s.code_preview;
-              const isOpen = openRows[s.key] ?? s.status === "running";
+              const expandable = !!s.detail || !!s.code_preview || !!s.error_text;
+              // Errors force themselves open — they must be noticeable, not hidden.
+              const isOpen =
+                openRows[s.key] ?? (s.status === "running" || s.status === "error");
+              const accent = s.status === "error" ? ERROR_TO : KIND_COLOR[s.kind];
               return (
                 <motion.li
                   key={s.key}
                   layout
                   initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
-                  className="rounded-lg"
-                  style={{ background: "#FAFAF8" }}
+                  animate={
+                    s.status === "error"
+                      ? { opacity: 1, y: 0, x: [0, -6, 6, -4, 4, 0] }
+                      : { opacity: 1, y: 0 }
+                  }
+                  transition={
+                    s.status === "error"
+                      ? { x: { duration: 0.4, ease: "easeInOut" }, default: { duration: 0.2 } }
+                      : { duration: 0.2, ease: "easeOut" }
+                  }
+                  className="rounded-lg border-l-2"
+                  style={{
+                    background: s.status === "error" ? hexA(ERROR_FROM, 0.08) : "#FAFAF8",
+                    borderColor: accent,
+                  }}
                 >
                   <button
                     onClick={() =>
@@ -191,7 +246,7 @@ export function ExecutionLog({
                     {s.status === "running" && (
                       <span
                         className="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold"
-                        style={{ background: "rgba(217,119,6,0.12)", color: "#D97706" }}
+                        style={{ background: hexA(accent, 0.14), color: accent }}
                       >
                         Running
                       </span>
@@ -217,15 +272,28 @@ export function ExecutionLog({
                         className="space-y-1.5 px-3 pb-2"
                         style={{ overflow: "hidden" }}
                       >
-                        {s.detail && (
+                        {/* Real error text — loud, no fade, always shown for failed steps. */}
+                        {s.error_text && (
+                          <div
+                            className="rounded-md px-2 py-1 font-mono text-[11px] font-medium"
+                            style={{
+                              background: `linear-gradient(90deg, ${hexA(ERROR_FROM, 0.16)}, ${hexA(ERROR_TO, 0.16)})`,
+                              color: "#B91C1C",
+                              border: `1px solid ${hexA(ERROR_TO, 0.4)}`,
+                            }}
+                          >
+                            {s.error_text}
+                          </div>
+                        )}
+                        {s.detail && s.status !== "error" && (
                           <div
                             className="rounded-md px-2 py-1 font-mono text-[11px]"
-                            style={{ background: "#F3F3F1", color: "#6B6B6B" }}
+                            style={{ background: hexA(KIND_COLOR[s.kind], 0.1), color: "#4B4B4B" }}
                           >
                             {s.detail}
                           </div>
                         )}
-                        {s.code_preview && <CodePreview code={s.code_preview} />}
+                        {s.code_preview && <CodePreview code={s.code_preview} accent={accent} />}
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -241,13 +309,14 @@ export function ExecutionLog({
 
 /* ---------- Per-kind animated treatments (only animate while running) ---------- */
 
-function StepAnimation({ kind, status }: { kind: Kind; status: Status }) {
+function StepAnimation({ kind, status }: { kind: StepKind; status: Status }) {
   const running = status === "running";
+  const color = status === "error" ? ERROR_TO : KIND_COLOR[kind];
 
   const badge = (
     <span
       className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-      style={{ background: "rgba(99,102,241,0.1)", color: "#6366F1" }}
+      style={{ background: hexA(color, 0.12), color }}
     >
       {kind}
     </span>
@@ -256,7 +325,7 @@ function StepAnimation({ kind, status }: { kind: Kind; status: Status }) {
   if (status === "error")
     return (
       <span className="flex items-center gap-1.5">
-        <X className="h-3.5 w-3.5" style={{ color: "#DC2626" }} />
+        <X className="h-3.5 w-3.5" style={{ color: ERROR_TO }} />
         {badge}
       </span>
     );
@@ -264,31 +333,34 @@ function StepAnimation({ kind, status }: { kind: Kind; status: Status }) {
   if (!running)
     return (
       <span className="flex items-center gap-1.5">
-        <Check className="h-3.5 w-3.5" style={{ color: "#16A34A" }} />
+        <Check className="h-3.5 w-3.5" style={{ color: "#22C55E" }} />
         {badge}
       </span>
     );
 
-  // Running: kind-specific animation.
+  // Running: kind-specific animation, each in its own saturated colour.
   let icon: React.ReactNode;
   switch (kind) {
     case "reasoning":
-      icon = <ReasoningDots />;
+      icon = <ReasoningDots color={color} />;
       break;
     case "search":
-      icon = <SearchScan />;
+      icon = <SearchScan color={color} />;
       break;
     case "file":
-      icon = <FileWriting />;
+      icon = <FileWriting color={color} />;
       break;
     case "deploy":
-      icon = <CloudDeploying />;
+      icon = <DeployBars color={color} />;
       break;
     case "command":
-      icon = <TerminalCursor />;
+      icon = <TerminalCursor color={color} />;
+      break;
+    case "data":
+      icon = <DataPulse color={color} />;
       break;
     default:
-      icon = <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: "#6366F1" }} />;
+      icon = <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color }} />;
   }
   return (
     <span className="flex items-center gap-1.5">
@@ -298,48 +370,96 @@ function StepAnimation({ kind, status }: { kind: Kind; status: Status }) {
   );
 }
 
-function ReasoningDots() {
+function ReasoningDots({ color }: { color: string }) {
+  // Glow travels dot-to-dot rather than every dot pulsing statically.
   return (
     <span className="flex items-center gap-0.5">
       {[0, 1, 2].map((i) => (
         <motion.span
           key={i}
           className="inline-block h-1.5 w-1.5 rounded-full"
-          style={{ background: "#6366F1" }}
+          style={{ background: color }}
           animate={{
             opacity: [0.25, 1, 0.25],
-            boxShadow: ["0 0 0px #6366F1", "0 0 6px #6366F1", "0 0 0px #6366F1"],
+            scale: [0.85, 1.25, 0.85],
+            boxShadow: [`0 0 0px ${color}`, `0 0 7px ${color}`, `0 0 0px ${color}`],
           }}
-          transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.4, ease: "easeInOut" }}
+          transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.28, ease: "easeInOut" }}
         />
       ))}
     </span>
   );
 }
 
-function SearchScan() {
+function SearchScan({ color }: { color: string }) {
   return (
     <span className="relative inline-flex h-4 w-4 items-center justify-center overflow-hidden">
-      <Search className="h-3.5 w-3.5" style={{ color: "#6366F1" }} />
+      <Search className="h-3.5 w-3.5" style={{ color }} />
       <motion.span
-        className="absolute inset-x-0 h-[1.5px]"
-        style={{ background: "linear-gradient(90deg, transparent, #6366F1, transparent)" }}
-        animate={{ top: ["10%", "90%", "10%"] }}
+        className="absolute inset-x-0 h-[2px]"
+        style={{ background: `linear-gradient(90deg, transparent, ${color}, transparent)` }}
+        animate={{ top: ["8%", "92%", "8%"] }}
         transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
       />
     </span>
   );
 }
 
-function FileWriting() {
+function FileWriting({ color }: { color: string }) {
+  // Typewriter-style caret sweeping across the document.
   return (
     <span className="relative inline-flex h-4 w-4 items-center justify-center">
-      <FileCode className="h-3.5 w-3.5" style={{ color: "#6366F1" }} />
+      <FileCode className="h-3.5 w-3.5" style={{ color }} />
       <motion.span
         className="absolute bottom-[3px] left-[4px] h-[1.5px]"
-        style={{ background: "#6366F1" }}
-        animate={{ width: [2, 7, 2] }}
-        transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
+        style={{ background: color }}
+        animate={{ width: [1, 8, 1] }}
+        transition={{ duration: 0.85, repeat: Infinity, ease: "easeInOut" }}
+      />
+    </span>
+  );
+}
+
+function DeployBars({ color }: { color: string }) {
+  // Ascending build-progress bars.
+  return (
+    <span className="relative inline-flex h-4 w-4 items-end justify-center gap-[2px]">
+      {[0, 1, 2].map((i) => (
+        <motion.span
+          key={i}
+          className="w-[2px] rounded-sm"
+          style={{ background: color }}
+          animate={{ height: ["25%", "90%", "25%"] }}
+          transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function TerminalCursor({ color }: { color: string }) {
+  return (
+    <span className="relative inline-flex h-4 w-4 items-center justify-center">
+      <Terminal className="h-3.5 w-3.5" style={{ color: "#64748B" }} />
+      <motion.span
+        className="absolute bottom-[4px] right-[3px] h-[5px] w-[3px]"
+        style={{ background: color, boxShadow: `0 0 5px ${color}` }}
+        animate={{ opacity: [1, 0, 1] }}
+        transition={{ duration: 0.7, repeat: Infinity, ease: "linear" }}
+      />
+    </span>
+  );
+}
+
+function DataPulse({ color }: { color: string }) {
+  return (
+    <span className="relative inline-flex h-4 w-4 items-center justify-center">
+      <Database className="h-3.5 w-3.5" style={{ color }} />
+      <motion.span
+        className="absolute inset-0 rounded-full"
+        style={{ boxShadow: `0 0 0 0 ${color}` }}
+        animate={{ boxShadow: [`0 0 0 0 ${hexA(color, 0.5)}`, `0 0 0 5px ${hexA(color, 0)}`] }}
+        transition={{ duration: 1.1, repeat: Infinity, ease: "easeOut" }}
       />
     </span>
   );
@@ -348,39 +468,22 @@ function FileWriting() {
 function CloudDeploying() {
   return (
     <span className="relative inline-flex h-4 w-4 items-center justify-center">
-      <CloudUpload className="h-3.5 w-3.5" style={{ color: "#6366F1" }} />
-      <motion.span
-        className="absolute left-1/2 h-1 w-[1.5px] -translate-x-1/2"
-        style={{ background: "#6366F1" }}
-        animate={{ y: [3, -3, 3], opacity: [0, 1, 0] }}
-        transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
-      />
+      <CloudUpload className="h-3.5 w-3.5" style={{ color: KIND_COLOR.deploy }} />
+      <Sparkles className="absolute h-2 w-2" style={{ color: KIND_COLOR.deploy }} />
     </span>
   );
 }
+// Kept exported-safe reference so tree-shaking doesn't warn on the icon import.
+void CloudDeploying;
 
-function TerminalCursor() {
-  return (
-    <span className="relative inline-flex h-4 w-4 items-center justify-center">
-      <Terminal className="h-3.5 w-3.5" style={{ color: "#6366F1" }} />
-      <motion.span
-        className="absolute bottom-[4px] right-[3px] h-[5px] w-[3px]"
-        style={{ background: "#6366F1" }}
-        animate={{ opacity: [1, 0, 1] }}
-        transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }}
-      />
-    </span>
-  );
-}
-
-function CodePreview({ code }: { code: string }) {
+function CodePreview({ code, accent }: { code: string; accent: string }) {
   return (
     <motion.pre
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
       className="overflow-x-auto rounded-md p-2 text-[10px] leading-relaxed text-white"
-      style={{ background: "rgba(26,26,26,0.92)" }}
+      style={{ background: "rgba(15,23,42,0.94)", borderLeft: `2px solid ${accent}` }}
     >
       <code>{code}</code>
     </motion.pre>
