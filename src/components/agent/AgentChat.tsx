@@ -213,22 +213,27 @@ export function AgentChat({
     const parts = (last?.parts ?? []) as AnyPart[];
     if (busy) {
       prevBusy.current = true;
-      const running = parts.filter(
+      const runningParts = parts.filter(
         (p) =>
           typeof p.type === "string" &&
           p.type.startsWith("tool-") &&
           p.state !== "output-available" &&
           p.state !== "output-error",
-      ).length;
-      if (running > 0) setPresence("working", running);
-      else setPresence("thinking");
+      );
+      if (runningParts.length > 0) {
+        // Tint the orb to the kind of the most-recent real running tool.
+        const kind = toolKind(runningParts[runningParts.length - 1].type);
+        setPresence("working", runningParts.length, kind);
+      } else {
+        setPresence("thinking");
+      }
     } else if (prevBusy.current) {
       prevBusy.current = false;
       const errored = parts.some(
         (p) => p.state === "output-error" || p.output?.error || p.output?.online === false,
       );
       setPresence(errored ? "error" : "success");
-      const t = setTimeout(() => setPresence("idle"), 340);
+      const t = setTimeout(() => setPresence("idle"), 620);
       return () => clearTimeout(t);
     }
   }, [busy, messages, setPresence]);
