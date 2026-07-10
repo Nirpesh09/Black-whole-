@@ -354,7 +354,9 @@ export function AgentChat({
             <MessageBubble key={m.id} message={m} streaming={busy} />
           ))}
 
-          {status === "submitted" && <SuperagentThinking />}
+          {(status === "submitted" || (busy && runningCount > 0)) && (
+            <ThinkingStatus kind={thinkKind} toolCount={runningCount} />
+          )}
           {error && (
             <div
               className="rounded-lg border px-3 py-2 text-sm"
