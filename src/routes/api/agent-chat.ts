@@ -501,6 +501,48 @@ export const Route = createFileRoute("/api/agent-chat")({
                   .eq("id", threadId)
                   .eq("user_id", userId);
               }
+
+              // ---- Weighted credit deduction (Lovable-style complexity pricing). ----
+              // Plain conversation is free; real actions and code generation cost more,
+              // scaled by how many real tools actually ran this turn.
+              const base: Record<IntentClass, number> = {
+                conversation: 0,
+                real_action: 1,
+                code_generation: 3,
+              };
+              const usedGenerate = toolsUsed.includes("generate_website");
+              const extraTools = toolsUsed.filter((t) => t !== "generate_website").length;
+              const cost = Math.min(
+                6,
+                base[intent] + (usedGenerate ? 1 : 0) + Math.max(0, extraTools - 1),
+              );
+              if (cost > 0) {
+                try {
+                  const { supabaseAdmin } = await import(
+                    "@/integrations/supabase/client.server"
+                  );
+                  const { data: cr } = await supabaseAdmin
+                    .from("credits")
+                    .select("balance")
+                    .eq("user_id", userId)
+                    .maybeSingle();
+                  const balance = cr?.balance ?? 0;
+                  const spend = Math.min(cost, balance);
+                  if (spend > 0) {
+                    await supabaseAdmin
+                      .from("credits")
+                      .update({ balance: balance - spend })
+                      .eq("user_id", userId);
+                    await supabaseAdmin.from("credit_ledger").insert({
+                      user_id: userId,
+                      delta: -spend,
+                      reason: `Superagent · ${pathLabel[intent].replace(/^\S+\s/, "")}`,
+                    });
+                  }
+                } catch (e) {
+                  console.error("agent-chat credit deduction error", e);
+                }
+              }
             } catch (e) {
               console.error("agent-chat persist error", e);
             }
