@@ -12,7 +12,7 @@ import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
 import { ExecutionLog, toolKind } from "./ExecutionLog";
 import { AgentOrb } from "./AgentOrb";
-import { SuperagentThinking } from "./SuperagentThinking";
+import { ThinkingStatus, type ThinkKind } from "./ThinkingStatus";
 import { useAgentContext } from "./agent-context";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
