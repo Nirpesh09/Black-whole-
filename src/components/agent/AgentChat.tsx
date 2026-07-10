@@ -12,7 +12,7 @@ import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
 import { ExecutionLog, toolKind } from "./ExecutionLog";
 import { AgentOrb } from "./AgentOrb";
-import { SuperagentThinking } from "./SuperagentThinking";
+import { ThinkingStatus, type ThinkKind } from "./ThinkingStatus";
 import { useAgentContext } from "./agent-context";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -193,6 +193,25 @@ export function AgentChat({
 
   const busy = status === "submitted" || status === "streaming";
 
+  // Derive the current running-tool kind + parallel count from the REAL stream,
+  // so the ThinkingStatus reflects what the agent is actually doing.
+  const { thinkKind, runningCount } = useMemo(() => {
+    const last = messages[messages.length - 1];
+    const parts = (last?.parts ?? []) as AnyPart[];
+    const running = parts.filter(
+      (p) =>
+        typeof p.type === "string" &&
+        p.type.startsWith("tool-") &&
+        p.state !== "output-available" &&
+        p.state !== "output-error",
+    );
+    if (running.length === 0) return { thinkKind: null as ThinkKind, runningCount: 0 };
+    return {
+      thinkKind: toolKind(running[running.length - 1].type) as ThinkKind,
+      runningCount: running.length,
+    };
+  }, [messages]);
+
   // Hide the hidden greeting-seed user message from the transcript.
   const visibleMessages = useMemo(
     () =>
@@ -335,7 +354,9 @@ export function AgentChat({
             <MessageBubble key={m.id} message={m} streaming={busy} />
           ))}
 
-          {status === "submitted" && <SuperagentThinking />}
+          {(status === "submitted" || (busy && runningCount > 0)) && (
+            <ThinkingStatus kind={thinkKind} toolCount={runningCount} />
+          )}
           {error && (
             <div
               className="rounded-lg border px-3 py-2 text-sm"
