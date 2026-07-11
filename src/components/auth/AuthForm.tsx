@@ -165,8 +165,14 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   async function handleGoogle() {
     setGoogleLoading(true);
     try {
+      // Preserve the intended destination (e.g. an OAuth consent URL) through
+      // the full-page provider round-trip.
+      const redirectUri =
+        redirectTo && redirectTo !== "/"
+          ? window.location.origin + redirectTo
+          : window.location.origin;
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+        redirect_uri: redirectUri,
       });
       if (result.error) {
         toast.error("Google sign-in failed. Please try again.");
