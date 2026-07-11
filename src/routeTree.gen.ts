@@ -33,6 +33,7 @@ import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAgentConnectorsRouteImport } from './routes/_authenticated/agent.connectors'
 import { Route as AuthenticatedAgentThreadIdRouteImport } from './routes/_authenticated/agent.$threadId'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 
 const SuccessRoute = SuccessRouteImport.update({
   id: '/success',
@@ -161,6 +162,11 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -178,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -202,6 +209,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -229,6 +237,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -256,6 +265,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/agent-chat'
     | '/p/$slug'
+    | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/agent/$threadId'
     | '/agent/connectors'
@@ -280,6 +290,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/agent-chat'
     | '/p/$slug'
+    | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/agent/$threadId'
     | '/agent/connectors'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/api/agent-chat'
     | '/p/$slug'
+    | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/agent/$threadId'
     | '/_authenticated/agent/connectors'
@@ -330,6 +342,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAgentChatRoute: typeof ApiAgentChatRoute
   PSlugRoute: typeof PSlugRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
 }
 
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -559,6 +579,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAgentChatRoute: ApiAgentChatRoute,
   PSlugRoute: PSlugRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
 }
 export const routeTree = rootRouteImport
