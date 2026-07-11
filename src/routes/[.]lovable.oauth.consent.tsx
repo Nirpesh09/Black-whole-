@@ -119,7 +119,7 @@ function Consent() {
 
       {scopes.length > 0 && (
         <ul className="mt-4 space-y-1 rounded-xl border p-3 text-xs text-[#94a3b8]" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-          {scopes.map((s) => (
+          {scopes.map((s: string) => (
             <li key={s}>• {s}</li>
           ))}
         </ul>
