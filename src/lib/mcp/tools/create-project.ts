@@ -20,11 +20,12 @@ export default defineTool({
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async ({ name, prompt }, ctx) => {
-    if (!ctx.isAuthenticated())
+    const userId = ctx.getUserId();
+    if (!ctx.isAuthenticated() || !userId)
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const { data, error } = await supabaseForUser(ctx)
       .from("projects")
-      .insert({ user_id: ctx.getUserId(), name, prompt: prompt ?? null })
+      .insert({ user_id: userId, name, prompt: prompt ?? null })
       .select()
       .single();
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };

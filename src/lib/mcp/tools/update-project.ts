@@ -26,7 +26,7 @@ export default defineTool({
   handler: async ({ id, name, prompt, status, published }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    const patch: Record<string, unknown> = {};
+    const patch: Database["public"]["Tables"]["projects"]["Update"] = {};
     if (name !== undefined) patch.name = name;
     if (prompt !== undefined) patch.prompt = prompt;
     if (status !== undefined) patch.status = status;
