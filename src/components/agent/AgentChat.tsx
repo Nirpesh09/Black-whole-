@@ -532,14 +532,8 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
 function StreamingWords({ text }: { text: string }) {
   const tokens = text.split(/(\s+)/);
   return (
-    <span
-      className="whitespace-pre-wrap rounded-md"
-      style={{
-        // Soft sky-blue glow behind the actively-streaming conversation text.
-        boxShadow: "0 0 18px rgba(56,189,248,0.28)",
-        background: "rgba(56,189,248,0.06)",
-      }}
-    >
+    <span className="whitespace-pre-wrap">
+
       {tokens.map((t, i) =>
         t.trim() === "" ? (
           <span key={i}>{t}</span>
