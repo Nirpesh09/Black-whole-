@@ -497,29 +497,28 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
           </div>
         )}
 
-        {/* Real execution timeline */}
-        {!isUser && <ExecutionLog parts={parts} streaming={streaming} hasText={!!text} />}
+        {/* STEP 1 (glow) + STEP 3 (live-typing action boxes) — real SSE only */}
+        {!isUser && <ThinkingSequence parts={parts} streaming={streaming} hasText={!!text} />}
 
-        {(isUser || text || streaming) && (
-          <div
-            className="inline-block rounded-2xl px-4 py-2.5 text-left text-sm"
-            style={
-              isUser
-                ? { background: "#6366F1", color: "#FFFFFF" }
-                : { background: "#F3F3F1", color: "#1A1A1A" }
-            }
-          >
-            {isUser ? (
+        {(isUser || text || streaming) &&
+          (isUser ? (
+            // STEP 2 for the agent is plain, box-less streaming text; only the
+            // user's own message keeps a chat bubble.
+            <div
+              className="inline-block rounded-2xl px-4 py-2.5 text-left text-sm"
+              style={{ background: "#6366F1", color: "#FFFFFF" }}
+            >
               <span className="whitespace-pre-wrap">{text}</span>
-            ) : streaming && text ? (
+            </div>
+          ) : streaming && text ? (
+            <div className="text-sm" style={{ color: "#1A1A1A" }}>
               <StreamingWords text={text} />
-            ) : (
-              <div className="markdown-body space-y-2 [&_a]:text-[#4F46E5] [&_a]:underline [&_code]:rounded [&_code]:bg-black/5 [&_code]:px-1 [&_li]:ml-4 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[#1A1A1A]/90 [&_pre]:p-3 [&_pre]:text-white">
-                <ReactMarkdown>{text || (streaming ? "…" : "")}</ReactMarkdown>
-              </div>
-            )}
-          </div>
-        )}
+            </div>
+          ) : (
+            <div className="markdown-body space-y-2 text-sm [&_a]:text-[#4F46E5] [&_a]:underline [&_code]:rounded [&_code]:bg-black/5 [&_code]:px-1 [&_li]:ml-4 [&_li]:list-disc [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[#1A1A1A]/90 [&_pre]:p-3 [&_pre]:text-white">
+              <ReactMarkdown>{text || (streaming ? "" : "")}</ReactMarkdown>
+            </div>
+          ))}
       </div>
     </div>
   );
