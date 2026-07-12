@@ -338,8 +338,13 @@ export function AgentChat({
             <MessageBubble key={m.id} message={m} streaming={busy} />
           ))}
 
-          {(status === "submitted" || (busy && runningCount > 0)) && (
-            <ThinkingStatus kind={thinkKind} toolCount={runningCount} />
+          {status === "submitted" && (
+            <div className="flex gap-3">
+              <div className="grid h-8 w-8 shrink-0 place-items-center">
+                <AgentOrb size={32} state="thinking" />
+              </div>
+              <ThinkingSequence parts={[]} streaming hasText={false} />
+            </div>
           )}
           {error && (
             <div
