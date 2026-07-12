@@ -193,24 +193,8 @@ export function AgentChat({
 
   const busy = status === "submitted" || status === "streaming";
 
-  // Derive the current running-tool kind + parallel count from the REAL stream,
-  // so the ThinkingStatus reflects what the agent is actually doing.
-  const { thinkKind, runningCount } = useMemo(() => {
-    const last = messages[messages.length - 1];
-    const parts = (last?.parts ?? []) as AnyPart[];
-    const running = parts.filter(
-      (p) =>
-        typeof p.type === "string" &&
-        p.type.startsWith("tool-") &&
-        p.state !== "output-available" &&
-        p.state !== "output-error",
-    );
-    if (running.length === 0) return { thinkKind: null as ThinkKind, runningCount: 0 };
-    return {
-      thinkKind: toolKind(running[running.length - 1].type) as ThinkKind,
-      runningCount: running.length,
-    };
-  }, [messages]);
+
+
 
   // Hide the hidden greeting-seed user message from the transcript.
   const visibleMessages = useMemo(
