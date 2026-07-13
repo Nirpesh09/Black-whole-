@@ -133,8 +133,9 @@ function AgentShell() {
           <Link to="/">
             <WarpWordmark />
           </Link>
-          <div className="flex items-center gap-3">
+          <div class_name="flex items-center gap-3" className="flex items-center gap-3">
             <HeaderPresence />
+            <AdminLinks />
             <Link
               to="/"
               className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors duration-200 hover:bg-[#F3F3F1]"
