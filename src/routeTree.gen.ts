@@ -20,6 +20,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat'
+import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
@@ -89,6 +90,11 @@ const ApiAgentChatRoute = ApiAgentChatRouteImport.update({
   id: '/api/agent-chat',
   path: '/api/agent-chat',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedWarpMasterRoute = AuthenticatedWarpMasterRouteImport.update({
+  id: '/warp-master',
+  path: '/warp-master',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
@@ -189,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/agent': typeof AuthenticatedAgentRouteWithChildren
   '/owner': typeof AuthenticatedOwnerRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -215,6 +222,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -244,6 +252,7 @@ export interface FileRoutesById {
   '/_authenticated/agent': typeof AuthenticatedAgentRouteWithChildren
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/owner'
     | '/settings'
+    | '/warp-master'
     | '/api/agent-chat'
     | '/p/$slug'
     | '/.lovable/oauth/consent'
@@ -299,6 +309,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/owner'
     | '/settings'
+    | '/warp-master'
     | '/api/agent-chat'
     | '/p/$slug'
     | '/.lovable/oauth/consent'
@@ -327,6 +338,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent'
     | '/_authenticated/owner'
     | '/_authenticated/settings'
+    | '/_authenticated/warp-master'
     | '/api/agent-chat'
     | '/p/$slug'
     | '/.lovable/oauth/consent'
@@ -436,6 +448,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/agent-chat'
       preLoaderRoute: typeof ApiAgentChatRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/warp-master': {
+      id: '/_authenticated/warp-master'
+      path: '/warp-master'
+      fullPath: '/warp-master'
+      preLoaderRoute: typeof AuthenticatedWarpMasterRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
@@ -571,6 +590,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentRoute: typeof AuthenticatedAgentRouteWithChildren
   AuthenticatedOwnerRoute: typeof AuthenticatedOwnerRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedWarpMasterRoute: typeof AuthenticatedWarpMasterRoute
   AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRoute
 }
 
@@ -579,6 +599,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgentRoute: AuthenticatedAgentRouteWithChildren,
   AuthenticatedOwnerRoute: AuthenticatedOwnerRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedWarpMasterRoute: AuthenticatedWarpMasterRoute,
   AuthenticatedWorkspaceProjectIdRoute: AuthenticatedWorkspaceProjectIdRoute,
 }
 
@@ -606,3 +627,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
