@@ -8,7 +8,10 @@ import { AgentOrb } from "@/components/agent/AgentOrb";
 import { ProGate } from "@/components/ProGate";
 import { AgentSidebar } from "@/components/agent/AgentSidebar";
 import { AgentProvider, useAgentContext } from "@/components/agent/agent-context";
+import { AccountGate } from "@/components/agent/AccountGate";
 import { ensureAgent } from "@/lib/agent-chat.functions";
+import { amIAdmin, amIOwner } from "@/lib/admin.functions";
+import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/agent")({
   head: () => ({
@@ -26,9 +29,41 @@ export const Route = createFileRoute("/_authenticated/agent")({
 
 function AgentLayoutRoute() {
   return (
-    <ProGate>
-      <AgentShell />
-    </ProGate>
+    <AccountGate>
+      <ProGate>
+        <AgentShell />
+      </ProGate>
+    </AccountGate>
+  );
+}
+
+// Admin / owner shortcuts — only render for authorized users.
+function AdminLinks() {
+  const checkAdmin = useServerFn(amIAdmin);
+  const checkOwner = useServerFn(amIOwner);
+  const { data: admin } = useQuery({ queryKey: ["amIAdmin"], queryFn: () => checkAdmin() });
+  const { data: owner } = useQuery({ queryKey: ["amIOwner"], queryFn: () => checkOwner() });
+  return (
+    <>
+      {admin?.isAdmin && (
+        <Link
+          to="/admin"
+          className="rounded-full px-3 py-2 text-sm transition-colors duration-200 hover:bg-[#F3F3F1]"
+          style={{ color: "#6B6B6B" }}
+        >
+          Admin
+        </Link>
+      )}
+      {owner?.isOwner && (
+        <Link
+          to="/warp-master"
+          className="rounded-full px-3 py-2 text-sm font-medium transition-colors duration-200 hover:bg-[#EEF2FF]"
+          style={{ color: "#6366F1" }}
+        >
+          Warp Master
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -100,6 +135,7 @@ function AgentShell() {
           </Link>
           <div className="flex items-center gap-3">
             <HeaderPresence />
+            <AdminLinks />
             <Link
               to="/"
               className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors duration-200 hover:bg-[#F3F3F1]"

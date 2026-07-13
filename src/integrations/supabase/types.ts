@@ -14,6 +14,105 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_moderation: {
+        Row: {
+          auto_unsuspend: boolean
+          created_at: string
+          id: string
+          reason: string | null
+          status: Database["public"]["Enums"]["account_status"]
+          suspended_until: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          auto_unsuspend?: boolean
+          created_at?: string
+          id?: string
+          reason?: string | null
+          status?: Database["public"]["Enums"]["account_status"]
+          suspended_until?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          auto_unsuspend?: boolean
+          created_at?: string
+          id?: string
+          reason?: string | null
+          status?: Database["public"]["Enums"]["account_status"]
+          suspended_until?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      activity_log: {
+        Row: {
+          action_type: string
+          country: string | null
+          created_at: string
+          id: string
+          ip: string | null
+          metadata: Json
+          success: boolean
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action_type: string
+          country?: string | null
+          created_at?: string
+          id?: string
+          ip?: string | null
+          metadata?: Json
+          success?: boolean
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action_type?: string
+          country?: string | null
+          created_at?: string
+          id?: string
+          ip?: string | null
+          metadata?: Json
+          success?: boolean
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      admin_audit_log: {
+        Row: {
+          action: string
+          admin_id: string
+          created_at: string
+          details: Json
+          id: string
+          target_user_id: string | null
+        }
+        Insert: {
+          action: string
+          admin_id: string
+          created_at?: string
+          details?: Json
+          id?: string
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          admin_id?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          target_user_id?: string | null
+        }
+        Relationships: []
+      }
       agent_action_log: {
         Row: {
           agent_id: string | null
@@ -590,6 +689,42 @@ export type Database = {
         }
         Relationships: []
       }
+      fraud_flags: {
+        Row: {
+          created_at: string
+          details: Json
+          id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          rule: string
+          severity: string
+          status: Database["public"]["Enums"]["fraud_status"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          rule: string
+          severity?: string
+          status?: Database["public"]["Enums"]["fraud_status"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          rule?: string
+          severity?: string
+          status?: Database["public"]["Enums"]["fraud_status"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           content: string | null
@@ -778,6 +913,36 @@ export type Database = {
         }
         Relationships: []
       }
+      warp_master_log: {
+        Row: {
+          change_summary: Json
+          command: string
+          commit_hash: string | null
+          created_at: string
+          id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          change_summary?: Json
+          command: string
+          commit_hash?: string | null
+          created_at?: string
+          id?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          change_summary?: Json
+          command?: string
+          commit_hash?: string | null
+          created_at?: string
+          id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       webhook_events: {
         Row: {
           connector_id: string | null
@@ -824,7 +989,9 @@ export type Database = {
       }
     }
     Enums: {
+      account_status: "active" | "suspended" | "banned"
       app_role: "admin" | "user"
+      fraud_status: "pending" | "legitimate" | "banned"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -952,7 +1119,9 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      account_status: ["active", "suspended", "banned"],
       app_role: ["admin", "user"],
+      fraud_status: ["pending", "legitimate", "banned"],
     },
   },
 } as const

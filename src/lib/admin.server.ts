@@ -1,0 +1,16 @@
+// Server-only admin helpers. Never import from client components directly.
+import type { Database } from "@/integrations/supabase/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/** Throws unless the caller holds the admin role. Uses the RLS-scoped user client. */
+export async function assertAdmin(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<void> {
+  const { data, error } = await supabase.rpc("has_role", {
+    _user_id: userId,
+    _role: "admin",
+  });
+  if (error) throw new Error("Authorization check failed");
+  if (!data) throw new Error("FORBIDDEN");
+}
