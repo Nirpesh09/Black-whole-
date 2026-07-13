@@ -133,7 +133,7 @@ function AgentShell() {
           <Link to="/">
             <WarpWordmark />
           </Link>
-          <div class_name="flex items-center gap-3" className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <HeaderPresence />
             <AdminLinks />
             <Link
