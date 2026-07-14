@@ -26,3 +26,41 @@ export function getModelProvider(model: AIModel = "gpt-4o-mini") {
 export function createLovableAiGatewayProvider(_lovableApiKey?: string) {
   return gateway();
 }
+
+/**
+ * Call Gemini directly using the GEMINI_API_KEY secret.
+ * Uses the @google/genai SDK for structured JSON output.
+ * Falls back to the Lovable gateway if the key is absent.
+ */
+export async function callGeminiDirect(opts: {
+  prompt: string;
+  jsonMode?: boolean;
+  model?: string;
+}): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  if (apiKey) {
+    try {
+      const { GoogleGenAI } = await import("@google/genai");
+      const genai = new GoogleGenAI({ apiKey });
+      const response = await genai.models.generateContent({
+        model: opts.model ?? "gemini-2.0-flash",
+        contents: opts.prompt,
+        config: opts.jsonMode
+          ? { responseMimeType: "application/json" }
+          : undefined,
+      });
+      return response.text ?? "";
+    } catch (e) {
+      console.error("[Gemini Direct] failed, falling back to gateway:", e);
+    }
+  }
+
+  // Fallback: gateway via AI SDK
+  const { generateText } = await import("ai");
+  const { text } = await generateText({
+    model: getModelProvider("gemini-flash"),
+    prompt: opts.prompt,
+  });
+  return text;
+}

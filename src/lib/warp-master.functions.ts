@@ -12,35 +12,100 @@ function assertOwner(claims: Record<string, unknown> | undefined) {
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 
-// A structured, sandboxed plan. Nothing here mutates state — it just
-// describes an intended action for the owner to review and confirm.
+// ─── Protected boundary ────────────────────────────────────────────────────
+// These files contain the owner authentication checks that prevent self-lockout.
+// Warp Master will refuse any action that would modify them.
+const AUTH_PROTECTED_FILES = [
+  "src/lib/warp-master.functions.ts",
+  "src/lib/admin.functions.ts",
+];
+
+// Shell patterns that would tamper with the auth boundary
+const AUTH_PROTECTED_SHELL_PATTERNS = [
+  /\bsed\b[\s\S]*warp-master\.functions/,
+  /\bsed\b[\s\S]*admin\.functions/,
+  /\brm\b[\s\S]*warp-master\.functions/,
+  /\brm\b[\s\S]*admin\.functions/,
+  /assertOwner/,
+  /amIOwner/,
+];
+
+function checkProtectedBoundary(plan: WarpMasterPlan) {
+  if (plan.action === "write_file" || plan.action === "delete_file") {
+    const p = (plan.file_path ?? "").replace(/^\/+/, "");
+    if (AUTH_PROTECTED_FILES.some((af) => p === af || p.endsWith("/" + af.split("/").pop()))) {
+      throw new Error(
+        `PROTECTED BOUNDARY: Cannot modify ${p}.\n` +
+          `This file contains the owner authentication check that prevents self-lockout.\n` +
+          `If you absolutely need to change it, edit it directly in the Replit IDE.`,
+      );
+    }
+  }
+  if (plan.action === "run_shell") {
+    const cmd = plan.shell_command ?? "";
+    if (AUTH_PROTECTED_SHELL_PATTERNS.some((p) => p.test(cmd))) {
+      throw new Error(
+        `PROTECTED BOUNDARY: This command appears to target the owner auth boundary.\n` +
+          `Warp Master cannot modify the authentication system via shell.`,
+      );
+    }
+  }
+}
+
+// ─── Plan schema ──────────────────────────────────────────────────────────
 export const PlanSchema = z.object({
   action: z.enum([
+    // User / platform management
     "get_stats",
     "grant_admin",
     "revoke_admin",
     "adjust_credits",
     "suspend_user",
     "reinstate_user",
+    "delete_users",
+    // File operations
+    "read_file",
+    "write_file",
+    "delete_file",
+    "list_files",
+    // System
+    "run_shell",
+    // Database / migrations
+    "run_sql",
+    // Package management
+    "install_package",
+    "remove_package",
+    // Git
+    "git_commit_push",
+    "git_rollback",
+    // Catch-all
     "change_request",
   ]),
   target_email: z.string().nullable(),
+  email_pattern: z.string().nullable(),
   credits_delta: z.number().nullable(),
   reason: z.string().nullable(),
+  file_path: z.string().nullable(),
+  file_content: z.string().nullable(),
+  shell_command: z.string().nullable(),
+  sql: z.string().nullable(),
+  package_name: z.string().nullable(),
+  commit_message: z.string().nullable(),
+  commit_hash: z.string().nullable(),
   spec: z.string().nullable(),
 });
 export type WarpMasterPlan = z.infer<typeof PlanSchema>;
 
 export type WarpMasterProposal = {
   plan: WarpMasterPlan;
-  /** Human-readable summary of what WILL happen if confirmed. */
   preview: string;
-  /** Risk band shown in UI: read-only, reversible, or destructive. */
   risk: "read" | "reversible" | "destructive";
-  /** True if the action mutates state. Read-only plans can auto-run. */
   requiresConfirmation: boolean;
-  /** The original owner command for audit. */
   command: string;
+  /** For file/diff preview — before content */
+  diffBefore?: string;
+  /** For file/diff preview — after content */
+  diffAfter?: string;
 };
 
 export type WarpMasterResult = {
@@ -48,9 +113,14 @@ export type WarpMasterResult = {
   summary: string;
   ok: boolean;
   data?: Record<string, JsonValue>;
+  output?: string;
 };
 
-function describePlan(plan: WarpMasterPlan): { preview: string; risk: WarpMasterProposal["risk"] } {
+// ─── Plan description ─────────────────────────────────────────────────────
+function describePlan(plan: WarpMasterPlan): {
+  preview: string;
+  risk: WarpMasterProposal["risk"];
+} {
   switch (plan.action) {
     case "get_stats":
       return { preview: "Read platform metrics (users, credits, generated apps). No changes.", risk: "read" };
@@ -66,60 +136,159 @@ function describePlan(plan: WarpMasterPlan): { preview: string; risk: WarpMaster
       };
     }
     case "suspend_user":
-      return { preview: `Suspend ${plan.target_email} for 7 days${plan.reason ? ` (reason: ${plan.reason})` : ""}.`, risk: "destructive" };
+      return {
+        preview: `Suspend ${plan.target_email} for 7 days${plan.reason ? ` — ${plan.reason}` : ""}.`,
+        risk: "destructive",
+      };
     case "reinstate_user":
-      return { preview: `Reinstate ${plan.target_email}.`, risk: "reversible" };
+      return { preview: `Reinstate ${plan.target_email} (remove suspension/ban).`, risk: "reversible" };
+    case "delete_users":
+      return {
+        preview: `Delete ALL user accounts whose email contains "${plan.email_pattern}". This is permanent.`,
+        risk: "destructive",
+      };
+    case "read_file":
+      return { preview: `Read file: ${plan.file_path}`, risk: "read" };
+    case "list_files":
+      return { preview: `List directory: ${plan.file_path ?? "."}`, risk: "read" };
+    case "write_file":
+      return {
+        preview: `Write ${(plan.file_content ?? "").length} chars to ${plan.file_path}.`,
+        risk: "reversible",
+      };
+    case "delete_file":
+      return { preview: `Permanently delete file: ${plan.file_path}`, risk: "destructive" };
+    case "run_shell":
+      return { preview: `Run shell: ${plan.shell_command}`, risk: "reversible" };
+    case "run_sql":
+      return { preview: `Execute SQL: ${(plan.sql ?? "").slice(0, 200)}`, risk: "destructive" };
+    case "install_package":
+      return { preview: `Install npm package: ${plan.package_name}`, risk: "reversible" };
+    case "remove_package":
+      return { preview: `Remove npm package: ${plan.package_name}`, risk: "reversible" };
+    case "git_commit_push":
+      return {
+        preview: `Stage all changes, commit "${plan.commit_message}", and push to main.`,
+        risk: "destructive",
+      };
+    case "git_rollback":
+      return {
+        preview: `Hard-reset HEAD to commit ${plan.commit_hash} and force-push to main.`,
+        risk: "destructive",
+      };
     default:
       return { preview: `Log change-spec: ${(plan.spec ?? "").slice(0, 240)}`, risk: "read" };
   }
 }
 
-async function parseCommandToPlan(command: string): Promise<WarpMasterPlan> {
-  const { generateText, Output } = await import("ai");
-  const { getModelProvider } = await import("./ai-gateway.server");
-  try {
-    const { output } = await generateText({
-      model: getModelProvider("gemini-flash"),
-      output: Output.object({ schema: PlanSchema }),
-      prompt: `You are Warp Master's command router. Convert the owner's instruction into a single structured action.
-Actions:
-- get_stats: platform metrics.
-- grant_admin / revoke_admin: needs target_email.
-- adjust_credits: needs target_email and credits_delta.
-- suspend_user / reinstate_user: needs target_email; reason optional.
-- change_request: any code/UI/deploy change — put a concise change-spec in "spec".
-Set unused fields to null.
+// ─── Gemini-powered command parser ────────────────────────────────────────
+const PARSE_PROMPT = (command: string) => `
+You are Warp Master's command router for the platform owner (${OWNER_EMAIL}).
+Convert the owner's natural language instruction into a single structured JSON action plan.
 
-Owner instruction: """${command}"""`,
-    });
-    return output;
+Available actions and required fields:
+- get_stats: no extra fields
+- grant_admin / revoke_admin: target_email
+- adjust_credits: target_email, credits_delta (number, negative to remove)
+- suspend_user / reinstate_user: target_email, reason (optional)
+- delete_users: email_pattern (substring match, e.g. "test@" or "@spam.com") — deletes ALL matching users permanently
+- read_file: file_path (project-relative, e.g. "src/lib/foo.ts")
+- write_file: file_path, file_content (full file content to write)
+- delete_file: file_path
+- list_files: file_path (directory to list, or null for project root)
+- run_shell: shell_command (arbitrary shell command, runs in project root)
+- run_sql: sql (raw SQL to execute against the live database)
+- install_package: package_name (npm package)
+- remove_package: package_name (npm package)
+- git_commit_push: commit_message
+- git_rollback: commit_hash
+- change_request: spec (describe the change)
+
+Return ONLY valid JSON with this exact shape (set unused fields to null):
+{
+  "action": "...",
+  "target_email": null,
+  "email_pattern": null,
+  "credits_delta": null,
+  "reason": null,
+  "file_path": null,
+  "file_content": null,
+  "shell_command": null,
+  "sql": null,
+  "package_name": null,
+  "commit_message": null,
+  "commit_hash": null,
+  "spec": null
+}
+
+Owner instruction: """${command}"""
+`.trim();
+
+async function parseCommandToPlan(command: string): Promise<WarpMasterPlan> {
+  const { callGeminiDirect } = await import("./ai-gateway.server");
+  try {
+    const raw = await callGeminiDirect({ prompt: PARSE_PROMPT(command), jsonMode: true });
+    const json = JSON.parse(raw);
+    return PlanSchema.parse(json);
   } catch (e) {
-    console.error("Warp Master parse failed", e);
-    return { action: "change_request", target_email: null, credits_delta: null, reason: null, spec: command };
+    console.error("Warp Master parse failed:", e);
+    return {
+      action: "change_request",
+      target_email: null,
+      email_pattern: null,
+      credits_delta: null,
+      reason: null,
+      file_path: null,
+      file_content: null,
+      shell_command: null,
+      sql: null,
+      package_name: null,
+      commit_message: null,
+      commit_hash: null,
+      spec: command,
+    };
   }
 }
 
-/**
- * STEP 1 — Plan only. Sandboxed: never mutates state. Returns a proposal
- * the owner must confirm before it executes.
- */
+// ─── Plan step (preview only, never mutates state) ────────────────────────
 export const planWarpMasterCommand = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { command: string }) =>
-    z.object({ command: z.string().min(1).max(2000) }).parse(d),
+    z.object({ command: z.string().min(1).max(4000) }).parse(d),
   )
   .handler(async ({ data, context }): Promise<WarpMasterProposal> => {
     assertOwner(context.claims as Record<string, unknown> | undefined);
+
     const plan = await parseCommandToPlan(data.command);
     const { preview, risk } = describePlan(plan);
+
+    // For file writes, fetch current content for diff view
+    let diffBefore: string | undefined;
+    let diffAfter: string | undefined;
+    if (plan.action === "write_file" && plan.file_path && plan.file_content) {
+      try {
+        const fs = await import("fs/promises");
+        diffBefore = await fs.readFile(plan.file_path, "utf-8").catch(() => "(new file)");
+        diffAfter = plan.file_content;
+      } catch {}
+    }
+    if (plan.action === "read_file" && plan.file_path) {
+      try {
+        const fs = await import("fs/promises");
+        diffBefore = await fs.readFile(plan.file_path, "utf-8").catch(() => "(file not found)");
+      } catch {}
+    }
+
     const proposal: WarpMasterProposal = {
       plan,
       preview,
       risk,
       requiresConfirmation: risk !== "read",
       command: data.command,
+      diffBefore,
+      diffAfter,
     };
-    // Log the plan step for audit (staged, not executed).
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("warp_master_log").insert({
       user_id: context.userId,
@@ -127,22 +296,22 @@ export const planWarpMasterCommand = createServerFn({ method: "POST" })
       change_summary: { stage: "planned", action: plan.action, preview, risk } as never,
       status: "planned",
     });
+
     return proposal;
   });
 
-/**
- * STEP 2 — Execute a plan the owner has explicitly confirmed.
- * Requires `confirm: true` in the payload; refuses otherwise.
- */
+// ─── Execute step (real mutations, requires explicit confirm) ─────────────
 export const executeWarpMasterPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { plan: WarpMasterPlan; command: string; confirm: boolean }) =>
     z
-      .object({ plan: PlanSchema, command: z.string().min(1).max(2000), confirm: z.literal(true) })
+      .object({ plan: PlanSchema, command: z.string().min(1).max(4000), confirm: z.literal(true) })
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<WarpMasterResult> => {
     assertOwner(context.claims as Record<string, unknown> | undefined);
+    checkProtectedBoundary(data.plan);
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const plan = data.plan;
 
@@ -155,6 +324,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
     let result: WarpMasterResult;
 
     switch (plan.action) {
+      // ── Platform stats ──────────────────────────────────────────────────
       case "get_stats": {
         const [{ count: users }, { count: apps }, { data: credits }] = await Promise.all([
           supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
@@ -170,6 +340,8 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
         };
         break;
       }
+
+      // ── Admin role ──────────────────────────────────────────────────────
       case "grant_admin":
       case "revoke_admin": {
         if (!plan.target_email) throw new Error("Which user? Please include an email.");
@@ -189,6 +361,8 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
         };
         break;
       }
+
+      // ── Credits ─────────────────────────────────────────────────────────
       case "adjust_credits": {
         if (!plan.target_email || plan.credits_delta == null)
           throw new Error("Need an email and a credit amount.");
@@ -213,6 +387,8 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
         };
         break;
       }
+
+      // ── Suspend / reinstate ─────────────────────────────────────────────
       case "suspend_user":
       case "reinstate_user": {
         if (!plan.target_email) throw new Error("Which user? Please include an email.");
@@ -243,12 +419,340 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
         };
         break;
       }
+
+      // ── Delete users (by email pattern) ─────────────────────────────────
+      case "delete_users": {
+        if (!plan.email_pattern) throw new Error("Need an email pattern (e.g. 'test@' or '@spam.com').");
+        const pattern = plan.email_pattern.toLowerCase();
+        // Guard: cannot delete the owner account
+        if (OWNER_EMAIL.includes(pattern) || pattern.includes(OWNER_EMAIL)) {
+          throw new Error("PROTECTED: Cannot delete the owner account via Warp Master.");
+        }
+        const { data: list } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+        const targets = (list?.users ?? []).filter(
+          (u) => u.email?.toLowerCase().includes(pattern),
+        );
+        if (targets.length === 0) {
+          result = { action: "delete_users", ok: true, summary: `No users matching "${pattern}".` };
+          break;
+        }
+        const deleted: string[] = [];
+        const errors: string[] = [];
+        for (const u of targets) {
+          const { error } = await supabaseAdmin.auth.admin.deleteUser(u.id);
+          if (error) {
+            errors.push(`${u.email}: ${error.message}`);
+          } else {
+            deleted.push(u.email ?? u.id);
+          }
+        }
+        result = {
+          action: "delete_users",
+          ok: errors.length === 0,
+          summary: `Deleted ${deleted.length} user(s) matching "${pattern}".${errors.length ? ` Errors: ${errors.join("; ")}` : ""}`,
+          data: { deleted, errors },
+        };
+        break;
+      }
+
+      // ── File: read ───────────────────────────────────────────────────────
+      case "read_file": {
+        if (!plan.file_path) throw new Error("Specify a file path.");
+        const fs = await import("fs/promises");
+        const content = await fs.readFile(plan.file_path, "utf-8");
+        result = {
+          action: "read_file",
+          ok: true,
+          summary: `Read ${plan.file_path} (${content.length} chars).`,
+          output: content.slice(0, 8000) + (content.length > 8000 ? "\n…(truncated)" : ""),
+        };
+        break;
+      }
+
+      // ── File: list ───────────────────────────────────────────────────────
+      case "list_files": {
+        const dir = plan.file_path ?? ".";
+        const { exec } = await import("child_process");
+        const { promisify } = await import("util");
+        const execAsync = promisify(exec);
+        const { stdout } = await execAsync(`find ${dir} -maxdepth 3 -not -path '*/node_modules/*' -not -path '*/.git/*' | sort | head -200`, {
+          timeout: 15000,
+          cwd: process.cwd(),
+        });
+        result = {
+          action: "list_files",
+          ok: true,
+          summary: `Listed files in "${dir}".`,
+          output: stdout,
+        };
+        break;
+      }
+
+      // ── File: write ──────────────────────────────────────────────────────
+      case "write_file": {
+        if (!plan.file_path) throw new Error("Specify a file path.");
+        if (plan.file_content == null) throw new Error("Specify file content.");
+        const fs = await import("fs/promises");
+        const path = await import("path");
+        // Ensure parent directory exists
+        await fs.mkdir(path.dirname(plan.file_path), { recursive: true });
+        await fs.writeFile(plan.file_path, plan.file_content, "utf-8");
+        result = {
+          action: "write_file",
+          ok: true,
+          summary: `Wrote ${plan.file_content.length} chars to ${plan.file_path}.`,
+          data: { path: plan.file_path, bytes: plan.file_content.length },
+        };
+        break;
+      }
+
+      // ── File: delete ─────────────────────────────────────────────────────
+      case "delete_file": {
+        if (!plan.file_path) throw new Error("Specify a file path.");
+        const fs = await import("fs/promises");
+        await fs.unlink(plan.file_path);
+        result = { action: "delete_file", ok: true, summary: `Deleted ${plan.file_path}.` };
+        break;
+      }
+
+      // ── Shell command ────────────────────────────────────────────────────
+      case "run_shell": {
+        if (!plan.shell_command) throw new Error("Specify a shell command.");
+        const { exec } = await import("child_process");
+        const { promisify } = await import("util");
+        const execAsync = promisify(exec);
+        let stdout = "";
+        let stderr = "";
+        let ok = true;
+        try {
+          const out = await execAsync(plan.shell_command, {
+            timeout: 90_000,
+            cwd: process.cwd(),
+            env: process.env,
+            maxBuffer: 1024 * 1024 * 10,
+          });
+          stdout = out.stdout;
+          stderr = out.stderr;
+        } catch (err: unknown) {
+          ok = false;
+          const e = err as { stdout?: string; stderr?: string; message?: string };
+          stdout = e.stdout ?? "";
+          stderr = e.stderr ?? e.message ?? "Command failed";
+        }
+        const output = [stdout && `STDOUT:\n${stdout}`, stderr && `STDERR:\n${stderr}`]
+          .filter(Boolean)
+          .join("\n\n")
+          .slice(0, 12000);
+        result = {
+          action: "run_shell",
+          ok,
+          summary: ok
+            ? `Command completed: ${plan.shell_command.slice(0, 80)}`
+            : `Command failed: ${plan.shell_command.slice(0, 80)}`,
+          output,
+        };
+        break;
+      }
+
+      // ── SQL execution ────────────────────────────────────────────────────
+      case "run_sql": {
+        if (!plan.sql) throw new Error("Specify SQL to execute.");
+        const sql = plan.sql.trim();
+        // For DDL/migration: write a migration file and try to apply via shell
+        const isDDL = /^\s*(CREATE|ALTER|DROP|TRUNCATE)/i.test(sql);
+        if (isDDL) {
+          const fs = await import("fs/promises");
+          const ts = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+          const migPath = `supabase/migrations/${ts}_warp_master.sql`;
+          await fs.writeFile(migPath, sql, "utf-8");
+          // Attempt to apply via supabase CLI if available
+          const { exec } = await import("child_process");
+          const { promisify } = await import("util");
+          const execAsync = promisify(exec);
+          let pushResult = "";
+          try {
+            const { stdout } = await execAsync("npx supabase db push --local 2>&1 || echo 'CLI_PUSH_FAILED'", {
+              timeout: 60_000,
+              cwd: process.cwd(),
+            });
+            pushResult = stdout;
+          } catch {
+            pushResult = "CLI push unavailable — migration file written, apply manually with `supabase db push`.";
+          }
+          result = {
+            action: "run_sql",
+            ok: true,
+            summary: `Migration written to ${migPath}.`,
+            output: pushResult.slice(0, 4000),
+            data: { migPath },
+          };
+        } else {
+          // DML: execute via supabaseAdmin RPC or REST
+          // Try a raw query via the pg-meta endpoint
+          const SUPABASE_URL = process.env.SUPABASE_URL!;
+          const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          if (!SERVICE_KEY) {
+            throw new Error("SUPABASE_SERVICE_ROLE_KEY not set — cannot execute raw SQL.");
+          }
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/exec_sql`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${SERVICE_KEY}`,
+              apikey: SERVICE_KEY,
+            },
+            body: JSON.stringify({ query: sql }),
+          });
+          const body = await res.text();
+          if (!res.ok) {
+            // Fallback: if exec_sql RPC doesn't exist, note that
+            result = {
+              action: "run_sql",
+              ok: false,
+              summary: `SQL execution failed (status ${res.status}). For DML, ensure an exec_sql RPC exists in your database.`,
+              output: body.slice(0, 4000),
+            };
+          } else {
+            result = {
+              action: "run_sql",
+              ok: true,
+              summary: `SQL executed successfully.`,
+              output: body.slice(0, 4000),
+            };
+          }
+        }
+        break;
+      }
+
+      // ── Package management ───────────────────────────────────────────────
+      case "install_package":
+      case "remove_package": {
+        if (!plan.package_name) throw new Error("Specify a package name.");
+        const cmd =
+          plan.action === "install_package"
+            ? `npm install ${plan.package_name}`
+            : `npm uninstall ${plan.package_name}`;
+        const { exec } = await import("child_process");
+        const { promisify } = await import("util");
+        const execAsync = promisify(exec);
+        let stdout = "";
+        let stderr = "";
+        let ok = true;
+        try {
+          const out = await execAsync(cmd, {
+            timeout: 120_000,
+            cwd: process.cwd(),
+            env: process.env,
+          });
+          stdout = out.stdout;
+          stderr = out.stderr;
+        } catch (err: unknown) {
+          ok = false;
+          const e = err as { stdout?: string; stderr?: string; message?: string };
+          stdout = e.stdout ?? "";
+          stderr = e.stderr ?? e.message ?? "npm command failed";
+        }
+        const output = [stdout, stderr].filter(Boolean).join("\n").slice(0, 6000);
+        result = {
+          action: plan.action,
+          ok,
+          summary: ok
+            ? `${plan.action === "install_package" ? "Installed" : "Removed"} ${plan.package_name}.`
+            : `npm command failed for ${plan.package_name}.`,
+          output,
+        };
+        break;
+      }
+
+      // ── Git: commit + push ───────────────────────────────────────────────
+      case "git_commit_push": {
+        const msg = plan.commit_message ?? "Warp Master update";
+        const { exec } = await import("child_process");
+        const { promisify } = await import("util");
+        const execAsync = promisify(exec);
+        const gitCmds = [
+          "git add -A",
+          `git commit -m ${JSON.stringify(msg)} --allow-empty`,
+          "git push origin HEAD --force-with-lease",
+        ];
+        let output = "";
+        let ok = true;
+        for (const cmd of gitCmds) {
+          try {
+            const { stdout, stderr } = await execAsync(cmd, {
+              timeout: 60_000,
+              cwd: process.cwd(),
+            });
+            output += `$ ${cmd}\n${stdout}${stderr}\n`;
+          } catch (err: unknown) {
+            const e = err as { stdout?: string; stderr?: string; message?: string };
+            output += `$ ${cmd}\nERROR: ${e.stderr ?? e.message}\n`;
+            ok = false;
+            break;
+          }
+        }
+        // Get the commit hash
+        let commitHash = "";
+        try {
+          const { stdout } = await execAsync("git rev-parse HEAD", { timeout: 10_000, cwd: process.cwd() });
+          commitHash = stdout.trim();
+        } catch {}
+        result = {
+          action: "git_commit_push",
+          ok,
+          summary: ok
+            ? `Committed and pushed to main. Commit: ${commitHash.slice(0, 8)}`
+            : "Git operation failed.",
+          output: output.slice(0, 6000),
+          data: { commitHash },
+        };
+        break;
+      }
+
+      // ── Git: rollback ────────────────────────────────────────────────────
+      case "git_rollback": {
+        if (!plan.commit_hash) throw new Error("Specify a commit hash to roll back to.");
+        const { exec } = await import("child_process");
+        const { promisify } = await import("util");
+        const execAsync = promisify(exec);
+        let output = "";
+        let ok = true;
+        const rollbackCmds = [
+          `git reset --hard ${plan.commit_hash}`,
+          "git push origin HEAD --force",
+        ];
+        for (const cmd of rollbackCmds) {
+          try {
+            const { stdout, stderr } = await execAsync(cmd, {
+              timeout: 60_000,
+              cwd: process.cwd(),
+            });
+            output += `$ ${cmd}\n${stdout}${stderr}\n`;
+          } catch (err: unknown) {
+            const e = err as { stdout?: string; stderr?: string; message?: string };
+            output += `$ ${cmd}\nERROR: ${e.stderr ?? e.message}\n`;
+            ok = false;
+            break;
+          }
+        }
+        result = {
+          action: "git_rollback",
+          ok,
+          summary: ok
+            ? `Rolled back to ${plan.commit_hash.slice(0, 8)} and force-pushed.`
+            : "Git rollback failed.",
+          output: output.slice(0, 6000),
+        };
+        break;
+      }
+
+      // ── Catch-all change request ─────────────────────────────────────────
       default: {
         result = {
           action: "change_request",
           ok: true,
           summary:
-            "Logged as a change-spec. App source, UI, and deploys are managed through Lovable — this request is recorded for the build pipeline.",
+            "Logged as a change-spec. Describe the change further or use a more specific action.",
           data: { spec: plan.spec ?? data.command },
         };
       }
@@ -261,6 +765,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
         stage: "executed",
         action: result.action,
         summary: result.summary,
+        output: (result.output ?? "").slice(0, 2000),
         data: result.data ?? null,
       } as never,
       status: result.ok ? "done" : "failed",
@@ -269,6 +774,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
     return result;
   });
 
+// ─── Log reader ───────────────────────────────────────────────────────────
 export const listWarpMasterLog = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -278,6 +784,6 @@ export const listWarpMasterLog = createServerFn({ method: "GET" })
       .from("warp_master_log")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(200);
     return data ?? [];
   });

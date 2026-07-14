@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { amIOwner } from "@/lib/admin.functions";
 import {
@@ -11,47 +11,111 @@ import {
   type WarpMasterProposal,
   type WarpMasterResult,
 } from "@/lib/warp-master.functions";
-import { SuperagentLogo } from "@/components/agent/SuperagentLogo";
 
 export const Route = createFileRoute("/_authenticated/warp-master")({
   component: WarpMasterPage,
 });
 
-const SUGGESTIONS = [
-  "Show platform stats",
-  "Give parul@example.com 50 credits",
-  "Grant admin to jane@example.com",
-  "Suspend spammer@example.com — policy abuse",
-  "Deploy latest changes",
-  "Roll back to previous version",
-];
-
-const RISK_STYLE: Record<WarpMasterProposal["risk"], { bg: string; fg: string; label: string }> = {
-  read: { bg: "#ECFDF5", fg: "#047857", label: "Read-only" },
-  reversible: { bg: "#FEF3C7", fg: "#92400E", label: "Reversible" },
-  destructive: { bg: "#FEE2E2", fg: "#B91C1C", label: "Destructive" },
+// ─── Design tokens ────────────────────────────────────────────────────────
+const C = {
+  bg: "#FFFFFF",
+  surface: "#FFFFFF",
+  border: "#F0F0F0",
+  borderFocus: "#4338CA",
+  accent: "#4338CA",
+  accentHover: "#3730A3",
+  text: "#0A0A0A",
+  muted: "#71717A",
+  faint: "#F9F9F9",
+  green: { bg: "#F0FDF4", fg: "#15803D", border: "#BBF7D0" },
+  amber: { bg: "#FFFBEB", fg: "#B45309", border: "#FDE68A" },
+  red: { bg: "#FEF2F2", fg: "#B91C1C", border: "#FECACA" },
+  blue: { bg: "#EFF6FF", fg: "#1D4ED8", border: "#BFDBFE" },
+  shadow: "0 2px 12px rgba(0,0,0,0.03)",
+  shadowMd: "0 4px 24px rgba(0,0,0,0.06)",
 };
 
+const RISK = {
+  read: { bg: C.green.bg, fg: C.green.fg, border: C.green.border, label: "Read-only" },
+  reversible: { bg: C.amber.bg, fg: C.amber.fg, border: C.amber.border, label: "Reversible" },
+  destructive: { bg: C.red.bg, fg: C.red.fg, border: C.red.border, label: "Destructive" },
+};
+
+const STATUS_BADGE = {
+  done: { bg: C.green.bg, fg: C.green.fg, label: "Done" },
+  failed: { bg: C.red.bg, fg: C.red.fg, label: "Failed" },
+  planned: { bg: "#F5F5F4", fg: "#57534E", label: "Previewed" },
+  executing: { bg: C.blue.bg, fg: C.blue.fg, label: "Running" },
+};
+
+const SUGGESTIONS = [
+  "Show platform stats",
+  "List files in src/lib",
+  "Run shell: git log --oneline -10",
+  "Give jane@example.com 50 credits",
+  "Grant admin to jane@example.com",
+  "Suspend spammer@example.com — policy abuse",
+  "Delete all users with email containing 'test@'",
+  "Install package: date-fns",
+  "Git commit and push: 'chore: update configs'",
+];
+
+// ─── Auth gate ─────────────────────────────────────────────────────────────
 function WarpMasterPage() {
   const checkOwner = useServerFn(amIOwner);
-  const { data: gate, isLoading } = useQuery({ queryKey: ["amIOwner"], queryFn: () => checkOwner() });
+  const { data: gate, isLoading } = useQuery({
+    queryKey: ["amIOwner"],
+    queryFn: () => checkOwner(),
+  });
 
   if (isLoading)
     return (
-      <div className="grid min-h-screen place-items-center bg-white text-sm text-neutral-500">
-        Verifying owner…
+      <div
+        style={{
+          minHeight: "100vh",
+          background: C.bg,
+          display: "grid",
+          placeItems: "center",
+          color: C.muted,
+          fontSize: 14,
+          fontFamily: "Inter, system-ui, sans-serif",
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Spinner /> Verifying owner…
+        </span>
       </div>
     );
+
   if (!gate?.isOwner)
     return (
-      <div className="grid min-h-screen place-items-center bg-white">
-        <div className="text-center">
-          <p className="text-lg font-semibold text-neutral-900">Owner-only</p>
-          <p className="mt-1 text-sm text-neutral-500">
+      <div
+        style={{
+          minHeight: "100vh",
+          background: C.bg,
+          display: "grid",
+          placeItems: "center",
+          fontFamily: "Inter, system-ui, sans-serif",
+        }}
+      >
+        <div style={{ textAlign: "center", maxWidth: 320 }}>
+          <div style={{ fontSize: 32, marginBottom: 12 }}>🔒</div>
+          <p style={{ fontSize: 18, fontWeight: 600, color: C.text, margin: 0 }}>Owner-only</p>
+          <p style={{ fontSize: 14, color: C.muted, marginTop: 6, lineHeight: 1.6 }}>
             Warp Master is reserved for the platform owner.
           </p>
-          <Link to="/agent" className="mt-4 inline-block text-sm text-indigo-600 underline">
-            Back to Warp
+          <Link
+            to="/agent"
+            style={{
+              display: "inline-block",
+              marginTop: 20,
+              fontSize: 14,
+              color: C.accent,
+              textDecoration: "none",
+              fontWeight: 500,
+            }}
+          >
+            ← Back to Warp
           </Link>
         </div>
       </div>
@@ -60,11 +124,16 @@ function WarpMasterPage() {
   return <WarpMasterConsole />;
 }
 
+// ─── Main console ──────────────────────────────────────────────────────────
 function WarpMasterConsole() {
   const qc = useQueryClient();
   const [input, setInput] = useState("");
   const [proposal, setProposal] = useState<WarpMasterProposal | null>(null);
   const [last, setLast] = useState<WarpMasterResult | null>(null);
+  const [skipConfirm, setSkipConfirm] = useState(false);
+  const [activeTab, setActiveTab] = useState<"console" | "log" | "settings">("console");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
   const planFn = useServerFn(planWarpMasterCommand);
   const execFn = useServerFn(executeWarpMasterPlan);
   const logFn = useServerFn(listWarpMasterLog);
@@ -76,207 +145,790 @@ function WarpMasterConsole() {
       setProposal(p);
       setLast(null);
       qc.invalidateQueries({ queryKey: ["warpMasterLog"] });
+      // Auto-execute read-only plans
+      if (skipConfirm || p.risk === "read") {
+        execute.mutate(p);
+      }
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
   const execute = useMutation({
     mutationFn: (p: WarpMasterProposal) =>
-      execFn({ data: { plan: p.plan, command: p.command, confirm: true } }) as Promise<WarpMasterResult>,
+      execFn({
+        data: { plan: p.plan, command: p.command, confirm: true },
+      }) as Promise<WarpMasterResult>,
     onSuccess: (r) => {
       setLast(r);
       setProposal(null);
       setInput("");
-      toast.success(r.summary);
+      toast[r.ok ? "success" : "error"](r.summary);
       qc.invalidateQueries({ queryKey: ["warpMasterLog"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      toast.error(e.message);
+      setProposal(null);
+    },
   });
 
   const busy = plan.isPending || execute.isPending;
 
+  function submit() {
+    const cmd = input.trim();
+    if (!cmd || busy || proposal) return;
+    plan.mutate(cmd);
+  }
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 320) + "px";
+  }, [input]);
+
   return (
-    <div className="min-h-screen bg-white text-neutral-900" style={{ fontFeatureSettings: '"cv11", "ss01"' }}>
-      {/* Top bar */}
-      <header className="sticky top-0 z-10 border-b border-neutral-100 bg-white/80 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl items-center gap-3 px-6 py-4">
-          <SuperagentLogo size={36} />
-          <div className="flex-1">
-            <h1 className="text-[15px] font-semibold tracking-tight">Warp Master</h1>
-            <p className="text-xs text-neutral-500">Owner configuration console · every action is previewed, confirmed, and logged.</p>
+    <div
+      style={{
+        minHeight: "100vh",
+        background: C.bg,
+        color: C.text,
+        fontFamily: "Inter, system-ui, sans-serif",
+        fontFeatureSettings: '"cv11","ss01"',
+      }}
+    >
+      {/* ── Header ── */}
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 30,
+          background: "rgba(255,255,255,0.92)",
+          backdropFilter: "blur(12px)",
+          borderBottom: `1px solid ${C.border}`,
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 960,
+            margin: "0 auto",
+            padding: "0 clamp(16px,4vw,40px)",
+            height: 60,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          {/* Wordmark */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: `linear-gradient(135deg, ${C.accent}, #7C3AED)`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M3 9L9 3L15 9L9 15L3 9Z" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
+                <circle cx="9" cy="9" r="2" fill="#fff" />
+              </svg>
+            </div>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: "-0.3px", color: C.text, lineHeight: 1 }}>
+                Warp Master
+              </div>
+              <div style={{ fontSize: 11, color: C.muted, lineHeight: 1.2, marginTop: 1 }}>
+                Owner console · unrestricted
+              </div>
+            </div>
           </div>
-          <Link to="/agent" className="text-xs font-medium text-neutral-500 hover:text-neutral-900">
-            ← Back to Warp
+
+          {/* Tabs */}
+          <div style={{ display: "flex", gap: 2, marginLeft: "auto" }}>
+            {(["console", "log", "settings"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setActiveTab(t)}
+                style={{
+                  padding: "6px 14px",
+                  borderRadius: 8,
+                  border: "none",
+                  background: activeTab === t ? C.faint : "transparent",
+                  color: activeTab === t ? C.text : C.muted,
+                  fontSize: 13,
+                  fontWeight: activeTab === t ? 600 : 400,
+                  cursor: "pointer",
+                  textTransform: "capitalize",
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <Link
+            to="/agent"
+            style={{ fontSize: 13, color: C.muted, textDecoration: "none", marginLeft: 8, whiteSpace: "nowrap" }}
+          >
+            ← Back
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-10">
-        {/* Composer */}
-        <section>
-          <label className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
-            Configure or update
-          </label>
-          <div className="mt-2 rounded-2xl border border-neutral-200 bg-white shadow-[0_1px_0_rgba(0,0,0,0.02),0_20px_60px_-40px_rgba(0,0,0,0.15)]">
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="What would you like to configure or update?"
-              disabled={busy || !!proposal}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && input.trim() && !proposal)
-                  plan.mutate(input.trim());
+      {/* ── Body ── */}
+      <main style={{ maxWidth: 960, margin: "0 auto", padding: "clamp(24px,4vw,48px) clamp(16px,4vw,40px)" }}>
+        {activeTab === "console" && (
+          <>
+            {/* Page heading */}
+            <div style={{ marginBottom: 32 }}>
+              <h1
+                style={{
+                  fontSize: "clamp(24px,4vw,36px)",
+                  fontWeight: 700,
+                  letterSpacing: "-0.5px",
+                  color: C.text,
+                  margin: 0,
+                  lineHeight: 1.2,
+                }}
+              >
+                What would you like to do?
+              </h1>
+              <p style={{ fontSize: 15, color: C.muted, marginTop: 8, lineHeight: 1.6 }}>
+                Type any instruction — read files, run shell commands, manage users, deploy, execute SQL, or modify the codebase.
+                Every action is previewed before it runs.
+              </p>
+            </div>
+
+            {/* ── Command composer ── */}
+            <div
+              style={{
+                background: C.surface,
+                border: `1px solid ${C.border}`,
+                borderRadius: 16,
+                boxShadow: C.shadowMd,
+                overflow: "hidden",
+                transition: "box-shadow 0.2s",
               }}
-              className="min-h-[120px] w-full resize-none rounded-2xl bg-transparent px-5 py-4 text-[15px] leading-relaxed text-neutral-900 placeholder:text-neutral-400 focus:outline-none disabled:opacity-60"
-            />
-            <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-3">
-              <div className="flex flex-wrap gap-1.5">
+            >
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="e.g. 'Add a phone_number column to the users table' or 'Run: git log --oneline -20' or 'Delete test accounts'"
+                disabled={busy || !!proposal}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+                onFocus={(e) => {
+                  (e.currentTarget.parentElement as HTMLElement).style.boxShadow =
+                    `0 0 0 3px rgba(67,56,202,0.12), ${C.shadowMd}`;
+                  (e.currentTarget.parentElement as HTMLElement).style.borderColor = C.borderFocus;
+                }}
+                onBlur={(e) => {
+                  (e.currentTarget.parentElement as HTMLElement).style.boxShadow = C.shadowMd;
+                  (e.currentTarget.parentElement as HTMLElement).style.borderColor = C.border;
+                }}
+                style={{
+                  width: "100%",
+                  minHeight: 120,
+                  resize: "none",
+                  border: "none",
+                  outline: "none",
+                  background: "transparent",
+                  padding: "20px 24px 0",
+                  fontSize: 15,
+                  lineHeight: 1.7,
+                  color: C.text,
+                  boxSizing: "border-box",
+                  fontFamily: "inherit",
+                  opacity: busy || !!proposal ? 0.5 : 1,
+                }}
+              />
+
+              {/* Suggestions */}
+              <div style={{ padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: 6 }}>
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s}
                     onClick={() => setInput(s)}
                     disabled={busy || !!proposal}
-                    className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] text-neutral-600 hover:border-neutral-300 hover:bg-neutral-50 disabled:opacity-40"
+                    style={{
+                      padding: "4px 12px",
+                      borderRadius: 99,
+                      border: `1px solid ${C.border}`,
+                      background: C.faint,
+                      color: C.muted,
+                      fontSize: 12,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                      opacity: busy || !!proposal ? 0.4 : 1,
+                    }}
                   >
                     {s}
                   </button>
                 ))}
               </div>
-              <button
-                onClick={() => plan.mutate(input.trim())}
-                disabled={!input.trim() || busy || !!proposal}
-                className="rounded-full bg-neutral-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40"
+
+              {/* Submit bar */}
+              <div
+                style={{
+                  borderTop: `1px solid ${C.border}`,
+                  padding: "12px 20px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
               >
-                {plan.isPending ? "Analyzing…" : "Preview changes"}
-              </button>
-            </div>
-          </div>
-          <p className="mt-2 text-[11px] text-neutral-400">
-            ⌘/Ctrl + Enter to preview. Nothing is applied until you explicitly confirm.
-          </p>
-        </section>
-
-        {/* Proposal / diff preview */}
-        {proposal && (
-          <section className="mt-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-            <div className="flex items-center gap-2 border-b border-neutral-100 px-5 py-3">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                Preview · staged
-              </span>
-              <span
-                className="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide"
-                style={{ background: RISK_STYLE[proposal.risk].bg, color: RISK_STYLE[proposal.risk].fg }}
-              >
-                {RISK_STYLE[proposal.risk].label}
-              </span>
-              <span className="ml-auto text-[11px] text-neutral-400">{proposal.plan.action}</span>
-            </div>
-
-            <div className="px-5 py-4">
-              <p className="text-sm text-neutral-800">{proposal.preview}</p>
-
-              <div className="mt-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
-                  Change details
-                </p>
-                <pre className="mt-1.5 overflow-x-auto rounded-lg border border-neutral-100 bg-neutral-50 p-3 text-[12px] leading-relaxed text-neutral-700">
-{JSON.stringify(proposal.plan, null, 2)}
-                </pre>
+                <span style={{ fontSize: 12, color: C.muted }}>
+                  {skipConfirm ? (
+                    <span style={{ color: "#B45309" }}>⚡ Skip-confirm mode on</span>
+                  ) : (
+                    "⌘↵ to preview · every action is previewed before executing"
+                  )}
+                </span>
+                <button
+                  onClick={submit}
+                  disabled={!input.trim() || busy || !!proposal}
+                  style={{
+                    padding: "9px 22px",
+                    borderRadius: 99,
+                    border: "none",
+                    background: C.accent,
+                    color: "#fff",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: !input.trim() || busy || !!proposal ? "not-allowed" : "pointer",
+                    opacity: !input.trim() || busy || !!proposal ? 0.45 : 1,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    transition: "background 0.15s, opacity 0.15s",
+                    whiteSpace: "nowrap",
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!busy && !proposal && input.trim())
+                      (e.currentTarget as HTMLButtonElement).style.background = C.accentHover;
+                  }}
+                  onMouseLeave={(e) =>
+                    ((e.currentTarget as HTMLButtonElement).style.background = C.accent)
+                  }
+                >
+                  {plan.isPending ? <><Spinner size={14} color="#fff" /> Analyzing…</> : "Preview changes"}
+                </button>
               </div>
+            </div>
 
-              <div className="mt-4 rounded-lg border border-neutral-100 bg-neutral-50 px-3 py-2 text-[12px] text-neutral-600">
-                Apply these changes?
+            {/* ── Proposal / diff preview ── */}
+            {proposal && (
+              <div
+                style={{
+                  marginTop: 20,
+                  background: C.surface,
+                  border: `1px solid ${RISK[proposal.risk].border}`,
+                  borderRadius: 16,
+                  overflow: "hidden",
+                  boxShadow: C.shadow,
+                }}
+              >
+                {/* Header row */}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "12px 20px",
+                    borderBottom: `1px solid ${C.border}`,
+                  }}
+                >
+                  <Badge bg={RISK[proposal.risk].bg} fg={RISK[proposal.risk].fg}>
+                    {RISK[proposal.risk].label}
+                  </Badge>
+                  <span style={{ fontSize: 12, color: C.muted, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    Preview · staged
+                  </span>
+                  <span style={{ marginLeft: "auto", fontSize: 12, color: C.muted, fontFamily: "monospace" }}>
+                    {proposal.plan.action}
+                  </span>
+                  {execute.isPending && <Spinner size={14} />}
+                </div>
+
+                <div style={{ padding: "20px 24px" }}>
+                  {/* Summary */}
+                  <p style={{ fontSize: 15, color: C.text, margin: 0, lineHeight: 1.6 }}>
+                    {proposal.preview}
+                  </p>
+
+                  {/* Diff view — show before/after for file writes */}
+                  {(proposal.diffBefore !== undefined || proposal.diffAfter !== undefined) && (
+                    <div style={{ marginTop: 16 }}>
+                      <p style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", color: C.muted, margin: "0 0 8px" }}>
+                        {proposal.diffAfter !== undefined ? "File diff" : "File content"}
+                      </p>
+                      <div style={{ display: "grid", gridTemplateColumns: proposal.diffAfter !== undefined ? "1fr 1fr" : "1fr", gap: 8 }}>
+                        {proposal.diffBefore !== undefined && (
+                          <DiffPane label="Before" content={proposal.diffBefore} variant="before" />
+                        )}
+                        {proposal.diffAfter !== undefined && (
+                          <DiffPane label="After" content={proposal.diffAfter} variant="after" />
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Plan JSON */}
+                  <div style={{ marginTop: 16 }}>
+                    <p style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", color: C.muted, margin: "0 0 8px" }}>
+                      Execution plan
+                    </p>
+                    <pre
+                      style={{
+                        background: C.faint,
+                        border: `1px solid ${C.border}`,
+                        borderRadius: 10,
+                        padding: "12px 16px",
+                        fontSize: 12,
+                        lineHeight: 1.6,
+                        color: "#374151",
+                        overflowX: "auto",
+                        margin: 0,
+                        fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
+                      }}
+                    >
+                      {JSON.stringify(proposal.plan, null, 2)}
+                    </pre>
+                  </div>
+                </div>
+
+                {/* Action bar */}
+                <div
+                  style={{
+                    borderTop: `1px solid ${C.border}`,
+                    padding: "12px 20px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    background: C.faint,
+                  }}
+                >
+                  <button
+                    onClick={() => execute.mutate(proposal)}
+                    disabled={execute.isPending}
+                    style={{
+                      padding: "9px 22px",
+                      borderRadius: 99,
+                      border: "none",
+                      background: proposal.risk === "destructive" ? "#B91C1C" : C.accent,
+                      color: "#fff",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: execute.isPending ? "not-allowed" : "pointer",
+                      opacity: execute.isPending ? 0.5 : 1,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    {execute.isPending ? <><Spinner size={14} color="#fff" /> Executing…</> : "✓ Yes, execute"}
+                  </button>
+                  <button
+                    onClick={() => setProposal(null)}
+                    disabled={execute.isPending}
+                    style={{
+                      padding: "9px 20px",
+                      borderRadius: 99,
+                      border: `1px solid ${C.border}`,
+                      background: C.surface,
+                      color: C.muted,
+                      fontSize: 13,
+                      fontWeight: 500,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Discard
+                  </button>
+                  <span style={{ marginLeft: "auto", fontSize: 12, color: C.muted }}>
+                    No changes applied yet.
+                  </span>
+                </div>
               </div>
-            </div>
-
-            <div className="flex items-center gap-2 border-t border-neutral-100 bg-neutral-50/50 px-5 py-3">
-              <button
-                onClick={() => execute.mutate(proposal)}
-                disabled={execute.isPending}
-                className="rounded-full bg-neutral-900 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-40"
-              >
-                {execute.isPending ? "Applying…" : "Yes, apply"}
-              </button>
-              <button
-                onClick={() => setProposal(null)}
-                disabled={execute.isPending}
-                className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
-              >
-                No, discard
-              </button>
-              <span className="ml-auto text-[11px] text-neutral-400">No changes applied yet.</span>
-            </div>
-          </section>
-        )}
-
-        {/* Last result */}
-        {last && (
-          <section className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
-              Applied · {last.action}
-            </p>
-            <p className="mt-1 text-sm text-neutral-900">{last.summary}</p>
-            {last.data && (
-              <pre className="mt-2 overflow-x-auto rounded-lg border border-emerald-100 bg-white p-3 text-[12px] text-neutral-700">
-{JSON.stringify(last.data, null, 2)}
-              </pre>
             )}
-          </section>
+
+            {/* ── Last result ── */}
+            {last && (
+              <ResultCard result={last} />
+            )}
+          </>
         )}
 
-        {/* Command history */}
-        <section className="mt-10">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[13px] font-semibold text-neutral-900">Command history</h2>
-            <span className="text-[11px] text-neutral-400">
-              {log?.length ?? 0} entries · audit log
-            </span>
-          </div>
+        {activeTab === "log" && <LogTab log={log ?? []} />}
+        {activeTab === "settings" && (
+          <SettingsTab skipConfirm={skipConfirm} setSkipConfirm={setSkipConfirm} />
+        )}
+      </main>
+    </div>
+  );
+}
 
-          <div className="mt-3 divide-y divide-neutral-100 rounded-2xl border border-neutral-200 bg-white">
-            {(log ?? []).map((l) => {
+// ─── Sub-components ────────────────────────────────────────────────────────
+
+function Badge({ bg, fg, children }: { bg: string; fg: string; children: React.ReactNode }) {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "2px 10px",
+        borderRadius: 99,
+        background: bg,
+        color: fg,
+        fontSize: 11,
+        fontWeight: 600,
+        textTransform: "uppercase",
+        letterSpacing: "0.08em",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function Spinner({ size = 16, color = C.accent }: { size?: number; color?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      style={{ animation: "spin 0.8s linear infinite", flexShrink: 0 }}
+    >
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      <circle cx="8" cy="8" r="6" stroke={color} strokeWidth="2" strokeOpacity="0.25" fill="none" />
+      <path d="M8 2A6 6 0 0 1 14 8" stroke={color} strokeWidth="2" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+function DiffPane({
+  label,
+  content,
+  variant,
+}: {
+  label: string;
+  content: string;
+  variant: "before" | "after";
+}) {
+  return (
+    <div
+      style={{
+        borderRadius: 10,
+        border: `1px solid ${variant === "before" ? "#FECACA" : "#BBF7D0"}`,
+        overflow: "hidden",
+      }}
+    >
+      <div
+        style={{
+          padding: "6px 12px",
+          fontSize: 11,
+          fontWeight: 600,
+          textTransform: "uppercase",
+          letterSpacing: "0.08em",
+          background: variant === "before" ? "#FEF2F2" : "#F0FDF4",
+          color: variant === "before" ? "#B91C1C" : "#15803D",
+          borderBottom: `1px solid ${variant === "before" ? "#FECACA" : "#BBF7D0"}`,
+        }}
+      >
+        {label}
+      </div>
+      <pre
+        style={{
+          margin: 0,
+          padding: "12px 14px",
+          fontSize: 11.5,
+          lineHeight: 1.7,
+          fontFamily: "'JetBrains Mono','Fira Code','Cascadia Code',monospace",
+          color: "#374151",
+          background: "#fff",
+          overflowX: "auto",
+          maxHeight: 320,
+          overflowY: "auto",
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-all",
+        }}
+      >
+        {content.slice(0, 6000)}{content.length > 6000 ? "\n…(truncated)" : ""}
+      </pre>
+    </div>
+  );
+}
+
+function ResultCard({ result }: { result: WarpMasterResult }) {
+  return (
+    <div
+      style={{
+        marginTop: 20,
+        background: result.ok ? C.green.bg : C.red.bg,
+        border: `1px solid ${result.ok ? C.green.border : C.red.border}`,
+        borderRadius: 16,
+        padding: "20px 24px",
+        boxShadow: C.shadow,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+        <span style={{ fontSize: 16 }}>{result.ok ? "✓" : "✗"}</span>
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 600,
+            textTransform: "uppercase",
+            letterSpacing: "0.1em",
+            color: result.ok ? C.green.fg : C.red.fg,
+          }}
+        >
+          {result.ok ? "Applied" : "Failed"} · {result.action}
+        </span>
+      </div>
+      <p style={{ fontSize: 14, color: C.text, margin: 0, lineHeight: 1.6 }}>{result.summary}</p>
+      {result.output && (
+        <pre
+          style={{
+            marginTop: 12,
+            background: "#fff",
+            border: `1px solid ${result.ok ? C.green.border : C.red.border}`,
+            borderRadius: 10,
+            padding: "12px 16px",
+            fontSize: 12,
+            fontFamily: "'JetBrains Mono','Fira Code',monospace",
+            lineHeight: 1.6,
+            color: "#374151",
+            overflowX: "auto",
+            maxHeight: 400,
+            overflowY: "auto",
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-all",
+          }}
+        >
+          {result.output.slice(0, 10000)}
+        </pre>
+      )}
+      {result.data && !result.output && (
+        <pre
+          style={{
+            marginTop: 12,
+            background: "#fff",
+            border: `1px solid ${result.ok ? C.green.border : C.red.border}`,
+            borderRadius: 10,
+            padding: "12px 16px",
+            fontSize: 12,
+            fontFamily: "'JetBrains Mono','Fira Code',monospace",
+            lineHeight: 1.6,
+            color: "#374151",
+            overflowX: "auto",
+          }}
+        >
+          {JSON.stringify(result.data, null, 2)}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+function LogTab({ log }: { log: Record<string, unknown>[] }) {
+  return (
+    <div>
+      <div style={{ marginBottom: 24 }}>
+        <h2 style={{ fontSize: "clamp(20px,3vw,28px)", fontWeight: 700, letterSpacing: "-0.3px", margin: 0, color: C.text }}>
+          Audit log
+        </h2>
+        <p style={{ fontSize: 14, color: C.muted, marginTop: 6, lineHeight: 1.6 }}>
+          Complete, permanent record of every Warp Master command. Nothing is ever deleted from this log.
+        </p>
+      </div>
+
+      <div
+        style={{
+          background: C.surface,
+          border: `1px solid ${C.border}`,
+          borderRadius: 16,
+          overflow: "hidden",
+          boxShadow: C.shadow,
+        }}
+      >
+        {log.length === 0 ? (
+          <p style={{ padding: "48px 24px", textAlign: "center", color: C.muted, fontSize: 14 }}>
+            No commands yet. Your complete command history will appear here.
+          </p>
+        ) : (
+          <div>
+            {log.map((l) => {
               const cs = l.change_summary as
-                | { stage?: string; action?: string; summary?: string; preview?: string; risk?: string }
+                | { stage?: string; action?: string; summary?: string; preview?: string; risk?: string; output?: string }
                 | null;
               const status = (l.status ?? cs?.stage ?? "planned") as string;
-              const badge =
-                status === "done"
-                  ? { bg: "#ECFDF5", fg: "#047857", label: "Done" }
-                  : status === "failed"
-                    ? { bg: "#FEE2E2", fg: "#B91C1C", label: "Failed" }
-                    : status === "planned"
-                      ? { bg: "#F5F5F4", fg: "#57534E", label: "Previewed" }
-                      : { bg: "#DBEAFE", fg: "#1D4ED8", label: "In progress" };
+              const badge = STATUS_BADGE[status as keyof typeof STATUS_BADGE] ?? STATUS_BADGE.planned;
               return (
-                <div key={l.id} className="flex items-start gap-3 px-5 py-3">
-                  <span
-                    className="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide"
-                    style={{ background: badge.bg, color: badge.fg }}
-                  >
-                    {badge.label}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-neutral-900">{l.command}</p>
+                <div
+                  key={l.id as string}
+                  style={{
+                    padding: "16px 24px",
+                    borderBottom: `1px solid ${C.border}`,
+                    display: "flex",
+                    gap: 14,
+                    alignItems: "flex-start",
+                    transition: "background 0.1s",
+                  }}
+                  onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.background = C.faint)}
+                  onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.background = "")}
+                >
+                  <div style={{ paddingTop: 2, flexShrink: 0 }}>
+                    <Badge bg={badge.bg} fg={badge.fg}>{badge.label}</Badge>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ margin: 0, fontSize: 14, color: C.text, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {l.command as string}
+                    </p>
                     {(cs?.summary || cs?.preview) && (
-                      <p className="mt-0.5 line-clamp-2 text-[12px] text-neutral-500">
+                      <p style={{ margin: "4px 0 0", fontSize: 12.5, color: C.muted, lineHeight: 1.5 }}>
                         → {cs.summary ?? cs.preview}
                       </p>
                     )}
+                    {cs?.output && (
+                      <pre style={{ margin: "8px 0 0", background: C.faint, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 12px", fontSize: 11, fontFamily: "monospace", color: "#374151", maxHeight: 120, overflowY: "auto", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+                        {(cs.output as string).slice(0, 1000)}
+                      </pre>
+                    )}
                   </div>
-                  <span className="shrink-0 text-[11px] text-neutral-400">
-                    {new Date(l.created_at).toLocaleString()}
-                  </span>
+                  <div style={{ flexShrink: 0, fontSize: 12, color: C.muted, whiteSpace: "nowrap" }}>
+                    {new Date(l.created_at as string).toLocaleString()}
+                  </div>
                 </div>
               );
             })}
-            {log && log.length === 0 && (
-              <p className="px-5 py-8 text-center text-sm text-neutral-400">
-                No commands yet. Configuration history will appear here.
-              </p>
-            )}
           </div>
-        </section>
-      </main>
+        )}
+      </div>
     </div>
+  );
+}
+
+function SettingsTab({
+  skipConfirm,
+  setSkipConfirm,
+}: {
+  skipConfirm: boolean;
+  setSkipConfirm: (v: boolean) => void;
+}) {
+  return (
+    <div>
+      <div style={{ marginBottom: 24 }}>
+        <h2 style={{ fontSize: "clamp(20px,3vw,28px)", fontWeight: 700, letterSpacing: "-0.3px", margin: 0, color: C.text }}>
+          Settings
+        </h2>
+        <p style={{ fontSize: 14, color: C.muted, marginTop: 6, lineHeight: 1.6 }}>
+          Session-scoped configuration. Resets when you close the tab.
+        </p>
+      </div>
+
+      <div
+        style={{
+          background: C.surface,
+          border: `1px solid ${C.border}`,
+          borderRadius: 16,
+          overflow: "hidden",
+          boxShadow: C.shadow,
+        }}
+      >
+        {/* Skip confirmation */}
+        <div
+          style={{
+            padding: "20px 24px",
+            display: "flex",
+            alignItems: "center",
+            gap: 16,
+            borderBottom: `1px solid ${C.border}`,
+          }}
+        >
+          <div style={{ flex: 1 }}>
+            <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: C.text }}>Skip confirmation step</p>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
+              Execute all commands immediately without the preview/confirm step. Use with care — destructive
+              actions cannot be undone.
+            </p>
+          </div>
+          <Toggle value={skipConfirm} onChange={setSkipConfirm} />
+        </div>
+
+        {/* Protected boundary info */}
+        <div style={{ padding: "20px 24px" }}>
+          <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: C.text }}>Protected boundary</p>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
+            Warp Master cannot modify the owner authentication files (
+            <code style={{ fontSize: 12, background: C.faint, padding: "1px 6px", borderRadius: 4 }}>
+              src/lib/warp-master.functions.ts
+            </code>
+            {", "}
+            <code style={{ fontSize: 12, background: C.faint, padding: "1px 6px", borderRadius: 4 }}>
+              src/lib/admin.functions.ts
+            </code>
+            ). This prevents accidental self-lockout. All other files and systems are fully accessible.
+          </p>
+        </div>
+      </div>
+
+      {/* Key info */}
+      <div style={{ marginTop: 20, background: C.blue.bg, border: `1px solid ${C.blue.border}`, borderRadius: 16, padding: "20px 24px" }}>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: C.blue.fg }}>🔑 Gemini API key</p>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: C.blue.fg, lineHeight: 1.6, opacity: 0.9 }}>
+          Warp Master reads <code style={{ background: "rgba(29,78,216,0.08)", padding: "1px 6px", borderRadius: 4 }}>GEMINI_API_KEY</code> from Replit Secrets to power command parsing.
+          If it's not set, commands fall back to the Lovable AI gateway. Add it in the Secrets panel (padlock icon) as{" "}
+          <strong>GEMINI_API_KEY</strong>.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={value}
+      onClick={() => onChange(!value)}
+      style={{
+        width: 44,
+        height: 24,
+        borderRadius: 99,
+        background: value ? C.accent : "#D1D5DB",
+        border: "none",
+        cursor: "pointer",
+        position: "relative",
+        transition: "background 0.2s",
+        flexShrink: 0,
+        padding: 0,
+      }}
+    >
+      <span
+        style={{
+          display: "block",
+          width: 18,
+          height: 18,
+          borderRadius: "50%",
+          background: "#fff",
+          position: "absolute",
+          top: 3,
+          left: value ? 23 : 3,
+          transition: "left 0.2s",
+          boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
+        }}
+      />
+    </button>
   );
 }
