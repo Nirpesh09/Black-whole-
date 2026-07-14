@@ -113,13 +113,45 @@ export const Route = createFileRoute("/api/agent-chat")({
           return createUIMessageStreamResponse({ stream: greetStream });
         }
 
-        // Durable memory.
+        // Durable memory — top 20 entries by importance.
         const { data: memory } = await supabase
           .from("agent_memory")
           .select("kind, content")
           .eq("agent_id", agentId)
           .order("importance", { ascending: false })
-          .limit(12);
+          .limit(20);
+
+        // Recent real actions from this thread — so the agent can reference what it actually did.
+        const { data: recentActions } = await supabase
+          .from("agent_action_log")
+          .select("tool_name, input_params, success, executed_at")
+          .eq("agent_id", agentId)
+          .eq("user_id", userId)
+          .order("executed_at", { ascending: false })
+          .limit(8);
+
+        // Rolling context summary: if the thread is long (>40 messages), summarise
+        // the older half so continuity is preserved without blowing the context window.
+        let rollingContextSummary = "";
+        const MAX_LIVE_MESSAGES = 40;
+        let messagesToSend = messages;
+        if (messages.length > MAX_LIVE_MESSAGES) {
+          const older = messages.slice(0, messages.length - MAX_LIVE_MESSAGES);
+          const live = messages.slice(messages.length - MAX_LIVE_MESSAGES);
+          messagesToSend = live;
+          try {
+            const olderText = older
+              .map((m) => `${m.role.toUpperCase()}: ${textOf(m)}`)
+              .join("\n")
+              .slice(0, 8000);
+            const { callGeminiDirect } = await import("@/lib/ai-gateway.server");
+            rollingContextSummary = await callGeminiDirect({
+              prompt: `Summarise this earlier part of a conversation in 3-5 bullet points. Keep every specific fact, decision, URL, project name, and action taken. Be concise but complete.\n\n${olderText}`,
+            });
+          } catch {
+            rollingContextSummary = `(Thread has ${messages.length} messages — older messages are omitted from context.)`;
+          }
+        }
 
         // Grounded project context (@mention).
         let projectContext = "";
@@ -156,6 +188,20 @@ export const Route = createFileRoute("/api/agent-chat")({
           ? (memory ?? []).map((m) => `- [${m.kind}] ${m.content}`).join("\n")
           : "(no prior memory)";
 
+        // Format recent actions so the agent can reference what it already did this session.
+        const recentActionsBlock = (recentActions ?? []).length
+          ? (recentActions ?? [])
+              .filter((a) => a.success)
+              .slice(0, 5)
+              .map((a) => {
+                const inp = a.input_params as Record<string, unknown> | null;
+                const ts = new Date(a.executed_at as string).toLocaleTimeString();
+                const key = inp?.query ?? inp?.url ?? inp?.prompt ?? inp?.name ?? "";
+                return `- [${ts}] ${a.tool_name}${key ? `: "${String(key).slice(0, 60)}"` : ""}`;
+              })
+              .join("\n")
+          : "";
+
         // ---- Classify the latest user message BEFORE deciding which tools to expose. ----
         const lastUser = [...messages].reverse().find((m) => m.role === "user");
         const lastUserText = lastUser ? textOf(lastUser) : "";
@@ -170,12 +216,20 @@ export const Route = createFileRoute("/api/agent-chat")({
         const system = [
           WARP_PLATFORM_CONTEXT,
           `\nYour name is "${agent.name}". Standing instructions: ${agent.instructions || "Be proactive, helpful, and grounded in real data."}`,
+          // Rolling context summary for long threads
+          rollingContextSummary
+            ? `\n=== EARLIER CONVERSATION SUMMARY (${messages.length - MAX_LIVE_MESSAGES} older messages) ===\n${rollingContextSummary}\n=== END SUMMARY — full recent messages follow ===`
+            : "",
+          // Real actions taken in this session
+          recentActionsBlock
+            ? `\nRecent actions you have taken in this session (reference these naturally if relevant):\n${recentActionsBlock}`
+            : "",
           `\nThe classifier tagged this message as: ${intent.toUpperCase()} (confidence ${Math.round(confidence * 100)}%).`,
           intent === "conversation"
-            ? `Respond conversationally in plain text. Do NOT call any tool and do NOT generate any file.`
+            ? `Respond conversationally. Reference what you have already done in this session when relevant (e.g. "Since I already searched for X earlier…"). Do NOT call any tool and do NOT generate any file.`
             : intent === "real_action"
-              ? `Take the real action using the available tools (web_search, check_site_online, query_project_data, create_automation, run_automation). Report the REAL result. If you lack a tool for it, say so honestly. Do NOT generate a website as a substitute.`
-              : `The user wants code. Call generate_website to build/modify a live site, then briefly summarise what you built. If the same request ALSO asks you to research something on the web, call web_search as well (both tools may run in parallel).`,
+              ? `Take the real action using the available tools. Report the REAL result. Reference prior actions you took this session if they are relevant. If you lack a tool, say so honestly. Do NOT generate a website as a substitute.`
+              : `The user wants code. Call generate_website to build/modify a live site, then briefly summarise what you built. Call web_search in parallel if research is also needed.`,
           confidence < 0.6
             ? `Your confidence is low — ask ONE short clarifying question instead of guessing.`
             : ``,
@@ -454,7 +508,7 @@ export const Route = createFileRoute("/api/agent-chat")({
             const result = streamText({
               model: geminiModel(allowGenerate ? "pro" : "flash"),
               system,
-              messages: await convertToModelMessages(messages),
+              messages: await convertToModelMessages(messagesToSend),
               tools,
               stopWhen: stepCountIs(allowGenerate ? 6 : 8),
             });
