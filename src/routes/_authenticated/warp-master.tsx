@@ -1,934 +1,689 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useRef, useEffect } from "react";
-import { toast } from "sonner";
-import { amIOwner } from "@/lib/admin.functions";
+import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState, useCallback } from "react";
 import {
-  planWarpMasterCommand,
+  ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Circle,
+  ClipboardList, Code2, Loader2, ShieldAlert, ShieldCheck, Terminal,
+  Trash2, XCircle, Zap, AlertTriangle,
+} from "lucide-react";
+import {
   executeWarpMasterPlan,
-  listWarpMasterLog,
+  planWarpMasterCommand,
+  warpMasterConversation,
   type WarpMasterProposal,
-  type WarpMasterResult,
 } from "@/lib/warp-master.functions";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/warp-master")({
+  head: () => ({ meta: [{ title: "Warp Master" }] }),
   component: WarpMasterPage,
 });
 
-// ─── Design tokens ────────────────────────────────────────────────────────
-const C = {
-  bg: "#FFFFFF",
-  surface: "#FFFFFF",
-  border: "#F0F0F0",
-  borderFocus: "#4338CA",
-  accent: "#4338CA",
-  accentHover: "#3730A3",
-  text: "#0A0A0A",
-  muted: "#71717A",
-  faint: "#F9F9F9",
-  green: { bg: "#F0FDF4", fg: "#15803D", border: "#BBF7D0" },
-  amber: { bg: "#FFFBEB", fg: "#B45309", border: "#FDE68A" },
-  red: { bg: "#FEF2F2", fg: "#B91C1C", border: "#FECACA" },
-  blue: { bg: "#EFF6FF", fg: "#1D4ED8", border: "#BFDBFE" },
-  shadow: "0 2px 12px rgba(0,0,0,0.03)",
-  shadowMd: "0 4px 24px rgba(0,0,0,0.06)",
-};
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-const RISK = {
-  read: { bg: C.green.bg, fg: C.green.fg, border: C.green.border, label: "Read-only" },
-  reversible: { bg: C.amber.bg, fg: C.amber.fg, border: C.amber.border, label: "Reversible" },
-  destructive: { bg: C.red.bg, fg: C.red.fg, border: C.red.border, label: "Destructive" },
-};
+type ThinkStep = { label: string; done: boolean };
+type MessageRole = "user" | "assistant";
 
-const STATUS_BADGE = {
-  done: { bg: C.green.bg, fg: C.green.fg, label: "Done" },
-  failed: { bg: C.red.bg, fg: C.red.fg, label: "Failed" },
-  planned: { bg: "#F5F5F4", fg: "#57534E", label: "Previewed" },
-  executing: { bg: C.blue.bg, fg: C.blue.fg, label: "Running" },
-};
-
-const SUGGESTIONS = [
-  "Show platform stats",
-  "List files in src/lib",
-  "Run shell: git log --oneline -10",
-  "Give jane@example.com 50 credits",
-  "Grant admin to jane@example.com",
-  "Suspend spammer@example.com — policy abuse",
-  "Delete all users with email containing 'test@'",
-  "Install package: date-fns",
-  "Git commit and push: 'chore: update configs'",
-];
-
-// ─── Auth gate ─────────────────────────────────────────────────────────────
-function WarpMasterPage() {
-  const checkOwner = useServerFn(amIOwner);
-  const { data: gate, isLoading } = useQuery({
-    queryKey: ["amIOwner"],
-    queryFn: () => checkOwner(),
-  });
-
-  if (isLoading)
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: C.bg,
-          display: "grid",
-          placeItems: "center",
-          color: C.muted,
-          fontSize: 14,
-          fontFamily: "Inter, system-ui, sans-serif",
-        }}
-      >
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Spinner /> Verifying owner…
-        </span>
-      </div>
-    );
-
-  if (!gate?.isOwner)
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: C.bg,
-          display: "grid",
-          placeItems: "center",
-          fontFamily: "Inter, system-ui, sans-serif",
-        }}
-      >
-        <div style={{ textAlign: "center", maxWidth: 320 }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🔒</div>
-          <p style={{ fontSize: 18, fontWeight: 600, color: C.text, margin: 0 }}>Owner-only</p>
-          <p style={{ fontSize: 14, color: C.muted, marginTop: 6, lineHeight: 1.6 }}>
-            Warp Master is reserved for the platform owner.
-          </p>
-          <Link
-            to="/agent"
-            style={{
-              display: "inline-block",
-              marginTop: 20,
-              fontSize: 14,
-              color: C.accent,
-              textDecoration: "none",
-              fontWeight: 500,
-            }}
-          >
-            ← Back to Warp
-          </Link>
-        </div>
-      </div>
-    );
-
-  return <WarpMasterConsole />;
+interface BaseMessage {
+  id: string;
+  role: MessageRole;
+  ts: number;
+}
+interface TextMessage extends BaseMessage {
+  kind: "text";
+  text: string;
+}
+interface ThinkMessage extends BaseMessage {
+  kind: "thinking";
+  steps: ThinkStep[];
+}
+interface ProposalMessage extends BaseMessage {
+  kind: "proposal";
+  proposal: WarpMasterProposal;
+  confirmed: boolean | null;
+}
+interface ResultMessage extends BaseMessage {
+  kind: "result";
+  ok: boolean;
+  text: string;
+  raw?: unknown;
 }
 
-// ─── Main console ──────────────────────────────────────────────────────────
-function WarpMasterConsole() {
-  const qc = useQueryClient();
-  const [input, setInput] = useState("");
-  const [proposal, setProposal] = useState<WarpMasterProposal | null>(null);
-  const [last, setLast] = useState<WarpMasterResult | null>(null);
-  const [skipConfirm, setSkipConfirm] = useState(false);
-  const [activeTab, setActiveTab] = useState<"console" | "log" | "settings">("console");
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+type ChatMessage = TextMessage | ThinkMessage | ProposalMessage | ResultMessage;
 
-  const planFn = useServerFn(planWarpMasterCommand);
-  const execFn = useServerFn(executeWarpMasterPlan);
-  const logFn = useServerFn(listWarpMasterLog);
-  const { data: log } = useQuery({ queryKey: ["warpMasterLog"], queryFn: () => logFn() });
+// ─── Constants ────────────────────────────────────────────────────────────────
 
-  const plan = useMutation({
-    mutationFn: (command: string) => planFn({ data: { command } }) as Promise<WarpMasterProposal>,
-    onSuccess: (p) => {
-      setProposal(p);
-      setLast(null);
-      qc.invalidateQueries({ queryKey: ["warpMasterLog"] });
-      // Auto-execute read-only plans
-      if (skipConfirm || p.risk === "read") {
-        execute.mutate(p);
-      }
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
+const THINK_STEPS = [
+  "Reading your request…",
+  "Scanning codebase context…",
+  "Selecting execution action…",
+  "Building plan parameters…",
+  "Assessing risk level…",
+  "Preparing proposal…",
+];
 
-  const execute = useMutation({
-    mutationFn: (p: WarpMasterProposal) =>
-      execFn({
-        data: { plan: p.plan, command: p.command, confirm: true },
-      }) as Promise<WarpMasterResult>,
-    onSuccess: (r) => {
-      setLast(r);
-      setProposal(null);
-      setInput("");
-      toast[r.ok ? "success" : "error"](r.summary);
-      qc.invalidateQueries({ queryKey: ["warpMasterLog"] });
-    },
-    onError: (e: Error) => {
-      toast.error(e.message);
-      setProposal(null);
-    },
-  });
+const RISK_META: Record<string, { label: string; color: string; bg: string; icon: typeof ShieldCheck }> = {
+  read:     { label: "Read-only",   color: "#10B981", bg: "rgba(16,185,129,0.1)",  icon: ShieldCheck },
+  low:      { label: "Low risk",    color: "#F59E0B", bg: "rgba(245,158,11,0.1)",  icon: ShieldCheck },
+  moderate: { label: "Moderate",    color: "#F97316", bg: "rgba(249,115,22,0.1)",  icon: ShieldAlert },
+  high:     { label: "High risk",   color: "#EF4444", bg: "rgba(239,68,68,0.1)",   icon: ShieldAlert },
+  critical: { label: "Critical",    color: "#DC2626", bg: "rgba(220,38,38,0.12)",  icon: ShieldAlert },
+};
 
-  const busy = plan.isPending || execute.isPending;
+const AUTO_EXECUTE_RISKS = new Set(["read"]);
 
-  function submit() {
-    const cmd = input.trim();
-    if (!cmd || busy || proposal) return;
-    plan.mutate(cmd);
-  }
+function uid() { return Math.random().toString(36).slice(2, 10); }
 
-  // Auto-resize textarea
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = Math.min(el.scrollHeight, 320) + "px";
-  }, [input]);
+// ─── Dark Background ──────────────────────────────────────────────────────────
+
+function DarkBg() {
+  return (
+    <div className="fixed inset-0 -z-10 overflow-hidden" style={{ background: "#060912" }}>
+      <div style={{ position: "absolute", inset: 0, borderRadius: "50%", width: "60vw", height: "60vw", top: "-20%", left: "-10%", background: "radial-gradient(circle, rgba(99,102,241,0.22) 0%, transparent 65%)", filter: "blur(60px)" }} />
+      <div style={{ position: "absolute", width: "50vw", height: "50vw", top: "-10%", right: "-5%", background: "radial-gradient(circle, rgba(139,92,246,0.18) 0%, transparent 65%)", filter: "blur(80px)" }} />
+      <div style={{ position: "absolute", inset: 0, backgroundImage: "linear-gradient(rgba(255,255,255,0.016) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.016) 1px, transparent 1px)", backgroundSize: "72px 72px" }} />
+    </div>
+  );
+}
+
+// ─── Thinking Animation ───────────────────────────────────────────────────────
+
+function ThinkingBubble({ steps }: { steps: ThinkStep[] }) {
+  return (
+    <div className="flex max-w-[520px] flex-col gap-1.5 rounded-2xl rounded-tl-sm px-5 py-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+      <div className="mb-2 flex items-center gap-2">
+        <div className="relative h-5 w-5">
+          <Zap className="h-5 w-5 text-indigo-400" />
+          <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-indigo-400 animate-pulse" />
+        </div>
+        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-400">Thinking</span>
+      </div>
+      {steps.map((step, i) => {
+        // find last not-done index without findLastIndex (ES2023)
+        let activeIdx = -1;
+        for (let k = steps.length - 1; k >= 0; k--) { if (!steps[k].done) { activeIdx = k; break; } }
+        return (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: step.done ? 1 : i === activeIdx ? 0.8 : 0.3, x: 0 }}
+            transition={{ duration: 0.3, delay: i * 0.04 }}
+            className="flex items-center gap-2.5 text-sm"
+          >
+            {step.done ? (
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            ) : i === activeIdx ? (
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-400" />
+            ) : (
+              <Circle className="h-3.5 w-3.5 shrink-0 text-white/15" />
+            )}
+            <span style={{ color: step.done ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.35)" }}>
+              {step.label}
+            </span>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Proposal Card ────────────────────────────────────────────────────────────
+
+function ProposalCard({
+  proposal,
+  confirmed,
+  onConfirm,
+  onSkip,
+  autoRunning,
+}: {
+  proposal: WarpMasterProposal;
+  confirmed: boolean | null;
+  onConfirm: () => void;
+  onSkip: () => void;
+  autoRunning: boolean;
+}) {
+  const risk = RISK_META[proposal.risk] ?? RISK_META.moderate;
+  const RiskIcon = risk.icon;
+  const [showDiff, setShowDiff] = useState(false);
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: C.bg,
-        color: C.text,
-        fontFamily: "Inter, system-ui, sans-serif",
-        fontFeatureSettings: '"cv11","ss01"',
-      }}
+    <motion.div
+      initial={{ opacity: 0, y: 12, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      className="flex max-w-[560px] flex-col rounded-2xl rounded-tl-sm overflow-hidden"
+      style={{ border: "1px solid rgba(255,255,255,0.09)", background: "rgba(255,255,255,0.04)" }}
     >
-      {/* ── Header ── */}
-      <header
-        style={{
-          position: "sticky",
-          top: 0,
-          zIndex: 30,
-          background: "rgba(255,255,255,0.92)",
-          backdropFilter: "blur(12px)",
-          borderBottom: `1px solid ${C.border}`,
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 960,
-            margin: "0 auto",
-            padding: "0 clamp(16px,4vw,40px)",
-            height: 60,
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-          }}
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
+        <div className="flex items-center gap-2">
+          <ClipboardList className="h-4 w-4 text-white/50" />
+          <span className="text-sm font-semibold text-white/80">Proposed Action</span>
+        </div>
+        <span
+          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+          style={{ background: risk.bg, color: risk.color }}
         >
-          {/* Wordmark */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                background: `linear-gradient(135deg, ${C.accent}, #7C3AED)`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                <path d="M3 9L9 3L15 9L9 15L3 9Z" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
-                <circle cx="9" cy="9" r="2" fill="#fff" />
-              </svg>
-            </div>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: "-0.3px", color: C.text, lineHeight: 1 }}>
-                Warp Master
-              </div>
-              <div style={{ fontSize: 11, color: C.muted, lineHeight: 1.2, marginTop: 1 }}>
-                Owner console · unrestricted
-              </div>
-            </div>
-          </div>
+          <RiskIcon className="h-3 w-3" /> {risk.label}
+        </span>
+      </div>
 
-          {/* Tabs */}
-          <div style={{ display: "flex", gap: 2, marginLeft: "auto" }}>
-            {(["console", "log", "settings"] as const).map((t) => (
+      {/* Body */}
+      <div className="flex flex-col gap-3 p-4">
+        {/* Action + Preview */}
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: "rgba(99,102,241,0.15)" }}>
+            <Terminal className="h-4 w-4 text-indigo-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <code className="block rounded-lg px-3 py-2 font-mono text-xs text-white/80 break-all" style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.06)" }}>
+              {proposal.plan.action}
+              {(proposal.plan.file_path ?? proposal.plan.target_email) ? ` → ${proposal.plan.file_path ?? proposal.plan.target_email}` : ""}
+            </code>
+            <p className="mt-2 text-sm leading-relaxed text-white/55">{proposal.preview}</p>
+          </div>
+        </div>
+
+        {/* Params — show non-null plan fields */}
+        {(() => {
+          const planEntries = Object.entries(proposal.plan).filter(([k, v]) => k !== "action" && v != null) as [string, string | number][];
+          if (planEntries.length === 0) return null;
+          return (
+            <div className="rounded-xl p-3" style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.06)" }}>
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/30">Parameters</p>
+              {planEntries.slice(0, 6).map(([k, v]) => (
+                <div key={k} className="flex items-start gap-2 py-0.5 text-xs">
+                  <span className="min-w-[80px] shrink-0 font-mono text-indigo-400/80">{k}</span>
+                  <span className="truncate text-white/50">{String(v).slice(0, 80)}{String(v).length > 80 ? "…" : ""}</span>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+
+        {/* Diff preview toggle */}
+        {proposal.diffBefore && (
+          <div>
+            <button onClick={() => setShowDiff((p) => !p)} className="flex items-center gap-1.5 text-xs text-white/40 hover:text-white/60 transition-colors">
+              <Code2 className="h-3.5 w-3.5" />
+              {showDiff ? "Hide" : "Show"} diff preview
+              <ChevronDown className={`h-3 w-3 transition-transform ${showDiff ? "rotate-180" : ""}`} />
+            </button>
+            <AnimatePresence>
+              {showDiff && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden mt-2">
+                  <div className="rounded-xl overflow-hidden font-mono text-[11px]" style={{ border: "1px solid rgba(255,255,255,0.07)" }}>
+                    {proposal.diffBefore?.split("\n").map((l, i) => (
+                      <div key={`b${i}`} className="px-3 py-0.5 text-red-400/70 bg-red-950/20">-{l}</div>
+                    ))}
+                    {proposal.diffAfter?.split("\n").map((l, i) => (
+                      <div key={`a${i}`} className="px-3 py-0.5 text-emerald-400/70 bg-emerald-950/20">+{l}</div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="flex items-center gap-2 border-t px-4 py-3" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
+        {confirmed === null ? (
+          autoRunning ? (
+            <div className="flex items-center gap-2 text-sm text-white/50">
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+              Auto-executing (read-only)…
+            </div>
+          ) : (
+            <>
               <button
-                key={t}
-                onClick={() => setActiveTab(t)}
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: 8,
-                  border: "none",
-                  background: activeTab === t ? C.faint : "transparent",
-                  color: activeTab === t ? C.text : C.muted,
-                  fontSize: 13,
-                  fontWeight: activeTab === t ? 600 : 400,
-                  cursor: "pointer",
-                  textTransform: "capitalize",
-                }}
+                onClick={onConfirm}
+                className="flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold text-white transition-all hover:scale-105"
+                style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}
               >
-                {t}
+                <CheckCircle2 className="h-4 w-4" /> Execute
               </button>
-            ))}
-          </div>
+              <button
+                onClick={onSkip}
+                className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm text-white/50 transition-colors hover:text-white/80"
+                style={{ border: "1px solid rgba(255,255,255,0.1)" }}
+              >
+                <XCircle className="h-4 w-4" /> Cancel
+              </button>
+            </>
+          )
+        ) : confirmed ? (
+          <span className="flex items-center gap-1.5 text-sm text-emerald-400"><CheckCircle2 className="h-4 w-4" /> Executed</span>
+        ) : (
+          <span className="flex items-center gap-1.5 text-sm text-white/40"><XCircle className="h-4 w-4" /> Cancelled</span>
+        )}
+      </div>
+    </motion.div>
+  );
+}
 
-          <Link
-            to="/agent"
-            style={{ fontSize: 13, color: C.muted, textDecoration: "none", marginLeft: 8, whiteSpace: "nowrap" }}
-          >
-            ← Back
-          </Link>
+// ─── Result Card ──────────────────────────────────────────────────────────────
+
+function ResultCard({ ok, text }: { ok: boolean; text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const preview = text.slice(0, 300);
+  const hasMore = text.length > 300;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex max-w-[540px] flex-col rounded-2xl rounded-tl-sm overflow-hidden"
+      style={{ background: ok ? "rgba(16,185,129,0.07)" : "rgba(239,68,68,0.07)", border: `1px solid ${ok ? "rgba(16,185,129,0.18)" : "rgba(239,68,68,0.18)"}` }}
+    >
+      <div className="flex items-center gap-2 px-4 py-3 border-b" style={{ borderColor: ok ? "rgba(16,185,129,0.12)" : "rgba(239,68,68,0.12)" }}>
+        {ok ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <AlertTriangle className="h-4 w-4 text-red-400" />}
+        <span className={`text-sm font-semibold ${ok ? "text-emerald-400" : "text-red-400"}`}>
+          {ok ? "Execution successful" : "Execution failed"}
+        </span>
+      </div>
+      <div className="px-4 py-3">
+        <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-white/65">
+          {expanded ? text : preview}
+          {hasMore && !expanded && "…"}
+        </pre>
+        {hasMore && (
+          <button onClick={() => setExpanded((p) => !p)} className="mt-2 flex items-center gap-1 text-xs text-white/40 hover:text-white/70 transition-colors">
+            {expanded ? "Show less" : "Show full output"} <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? "rotate-180" : ""}`} />
+          </button>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ─── Message Renderer ─────────────────────────────────────────────────────────
+
+function MessageBubble({
+  msg,
+  onConfirm,
+  onSkip,
+  autoRunning,
+}: {
+  msg: ChatMessage;
+  onConfirm?: () => void;
+  onSkip?: () => void;
+  autoRunning?: boolean;
+}) {
+  if (msg.role === "user") {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 8, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        className="flex justify-end"
+      >
+        <div className="max-w-[480px] rounded-2xl rounded-tr-sm px-4 py-3 text-sm leading-relaxed text-white/90" style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}>
+          {msg.kind === "text" ? msg.text : ""}
+        </div>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex items-start gap-3"
+    >
+      {/* Avatar */}
+      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}>
+        <Zap className="h-4 w-4 text-white" />
+      </div>
+
+      <div className="flex-1 min-w-0">
+        {msg.kind === "text" && (
+          <div className="max-w-[520px] rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed text-white/80" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
+            {msg.text}
+          </div>
+        )}
+
+        {msg.kind === "thinking" && (
+          <ThinkingBubble steps={msg.steps} />
+        )}
+
+        {msg.kind === "proposal" && (
+          <ProposalCard
+            proposal={msg.proposal}
+            confirmed={msg.confirmed}
+            onConfirm={onConfirm ?? (() => {})}
+            onSkip={onSkip ?? (() => {})}
+            autoRunning={autoRunning ?? false}
+          />
+        )}
+
+        {msg.kind === "result" && (
+          <ResultCard ok={msg.ok} text={msg.text} />
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ─── Input Bar ────────────────────────────────────────────────────────────────
+
+function ChatInput({
+  value,
+  onChange,
+  onSubmit,
+  busy,
+  placeholder = "What would you like Warp Master to do?",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+  busy: boolean;
+  placeholder?: string;
+}) {
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    const el = taRef.current;
+    if (el) { el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 160) + "px"; }
+  }, [value]);
+
+  return (
+    <motion.div
+      animate={{
+        boxShadow: focused
+          ? "0 0 0 2px rgba(99,102,241,0.5), 0 8px 60px rgba(99,102,241,0.18)"
+          : "0 0 0 1px rgba(255,255,255,0.08), 0 4px 24px rgba(0,0,0,0.4)",
+      }}
+      transition={{ duration: 0.18 }}
+      className="flex items-end gap-3 rounded-2xl px-4 py-3"
+      style={{ background: "rgba(255,255,255,0.04)", backdropFilter: "blur(20px)" }}
+    >
+      <textarea
+        ref={taRef}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onSubmit(); } }}
+        rows={1}
+        placeholder={placeholder}
+        disabled={busy}
+        className="max-h-[160px] min-h-[1.5rem] flex-1 resize-none bg-transparent text-[15px] leading-normal text-white/85 outline-none placeholder:text-white/30"
+      />
+      <button
+        onClick={onSubmit}
+        disabled={!value.trim() || busy}
+        className="mb-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-white shadow-lg transition-all hover:scale-105 disabled:scale-100 disabled:opacity-30"
+        style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}
+        aria-label="Send"
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+      </button>
+    </motion.div>
+  );
+}
+
+// ─── MAIN PAGE ────────────────────────────────────────────────────────────────
+
+function WarpMasterPage() {
+  const { user } = useAuth();
+  const parse = useServerFn(planWarpMasterCommand);
+  const execute = useServerFn(executeWarpMasterPlan);
+  const converse = useServerFn(warpMasterConversation);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pendingProposalId, setPendingProposalId] = useState<string | null>(null);
+  const [autoRunningId, setAutoRunningId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const historyForConverse = messages
+    .filter((m) => m.kind === "text")
+    .slice(-16)
+    .map((m) => ({ role: m.role, text: (m as TextMessage).text }));
+
+  function scrollToBottom() {
+    setTimeout(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }), 60);
+  }
+
+  function addMessage(msg: ChatMessage) {
+    setMessages((p) => [...p, msg]);
+    scrollToBottom();
+  }
+
+  function updateMessage(id: string, updater: (m: ChatMessage) => ChatMessage) {
+    setMessages((p) => p.map((m) => (m.id === id ? updater(m) : m)));
+  }
+
+  // Advance think steps with animation
+  async function runThinkAnimation(msgId: string, steps: string[]) {
+    const state: ThinkStep[] = steps.map((label) => ({ label, done: false }));
+    updateMessage(msgId, (m) => ({ ...m, kind: "thinking", steps: [...state] } as ThinkMessage));
+    for (let i = 0; i < state.length; i++) {
+      await new Promise<void>((r) => setTimeout(r, 420 + Math.random() * 200));
+      state[i].done = true;
+      updateMessage(msgId, (m) => ({ ...m, kind: "thinking", steps: [...state] } as ThinkMessage));
+      scrollToBottom();
+    }
+  }
+
+  const handleSend = useCallback(async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    setBusy(true);
+
+    // User message
+    const userMsgId = uid();
+    addMessage({ id: userMsgId, kind: "text", role: "user", text, ts: Date.now() });
+
+    // Thinking placeholder
+    const thinkId = uid();
+    addMessage({ id: thinkId, kind: "thinking", role: "assistant", steps: THINK_STEPS.map((l) => ({ label: l, done: false })), ts: Date.now() });
+
+    try {
+      // Run think animation + server call in parallel
+      const [, conversationResult] = await Promise.all([
+        runThinkAnimation(thinkId, THINK_STEPS),
+        converse({ data: { message: text, history: historyForConverse } }),
+      ]);
+
+      // If it's a pure conversation, skip the proposal flow
+      if (!conversationResult.isCommand) {
+        updateMessage(thinkId, () => ({
+          id: thinkId, kind: "text", role: "assistant",
+          text: conversationResult.reply || "Got it. What else would you like to do?",
+          ts: Date.now(),
+        }));
+        setBusy(false);
+        scrollToBottom();
+        return;
+      }
+
+      // ── It's a command — parse it ────────────────────────────────────────
+      let proposal: WarpMasterProposal;
+      try {
+        proposal = await parse({ data: { command: text } });
+      } catch (err) {
+        updateMessage(thinkId, () => ({
+          id: thinkId, kind: "text", role: "assistant",
+          text: `I couldn't parse that as a command: ${err instanceof Error ? err.message : "unknown error"}`,
+          ts: Date.now(),
+        }));
+        setBusy(false);
+        return;
+      }
+
+      // Replace thinking with proposal
+      const propId = uid();
+      updateMessage(thinkId, () => ({
+        id: thinkId, kind: "text", role: "assistant",
+        text: `Here's what I'll do for "${text.slice(0, 40)}${text.length > 40 ? "…" : ""}":`,
+        ts: Date.now(),
+      }));
+      addMessage({ id: propId, kind: "proposal", role: "assistant", proposal, confirmed: null, ts: Date.now() });
+
+      // Auto-execute read-only
+      if (AUTO_EXECUTE_RISKS.has(proposal.risk)) {
+        setAutoRunningId(propId);
+        setBusy(true);
+        try {
+          const result = await execute({ data: { plan: proposal.plan, command: proposal.command, confirm: true } });
+          updateMessage(propId, (m) => ({ ...m, confirmed: true }));
+          setAutoRunningId(null);
+          const resultId = uid();
+          addMessage({ id: resultId, kind: "result", role: "assistant", ok: result.ok, text: result.output ?? result.summary, ts: Date.now() });
+          if (result.ok) {
+            const summaryId = uid();
+            addMessage({ id: summaryId, kind: "text", role: "assistant", text: result.summary ?? "Done — let me know what's next.", ts: Date.now() });
+          }
+        } catch (err) {
+          setAutoRunningId(null);
+          addMessage({ id: uid(), kind: "result", role: "assistant", ok: false, text: err instanceof Error ? err.message : "Execution failed", ts: Date.now() });
+        }
+        setPendingProposalId(null);
+        setBusy(false);
+      } else {
+        setPendingProposalId(propId);
+        setBusy(false);
+      }
+    } catch (err) {
+      updateMessage(thinkId, () => ({
+        id: thinkId, kind: "text", role: "assistant",
+        text: `Error: ${err instanceof Error ? err.message : "Something went wrong"}`,
+        ts: Date.now(),
+      }));
+      setBusy(false);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [input, busy, messages]);
+
+  async function confirmProposal(propId: string) {
+    const propMsg = messages.find((m) => m.id === propId) as ProposalMessage | undefined;
+    if (!propMsg || propMsg.kind !== "proposal") return;
+    setBusy(true);
+    setPendingProposalId(null);
+    try {
+      const result = await execute({ data: { plan: propMsg.proposal.plan, command: propMsg.proposal.command, confirm: true } });
+      updateMessage(propId, (m) => ({ ...m, confirmed: true }));
+      addMessage({ id: uid(), kind: "result", role: "assistant", ok: result.ok, text: result.output ?? result.summary, ts: Date.now() });
+      if (result.ok && result.summary) {
+        addMessage({ id: uid(), kind: "text", role: "assistant", text: result.summary, ts: Date.now() });
+      }
+    } catch (err) {
+      updateMessage(propId, (m) => ({ ...m, confirmed: true }));
+      addMessage({ id: uid(), kind: "result", role: "assistant", ok: false, text: err instanceof Error ? err.message : "Execution failed", ts: Date.now() });
+    }
+    setBusy(false);
+  }
+
+  function skipProposal(propId: string) {
+    updateMessage(propId, (m) => ({ ...m, confirmed: false }));
+    setPendingProposalId(null);
+    addMessage({ id: uid(), kind: "text", role: "assistant", text: "Understood — action cancelled. What would you like to do instead?", ts: Date.now() });
+  }
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden" style={{ background: "#060912", color: "white" }}>
+      <DarkBg />
+
+      {/* ── Header ───────────────────────────────────────────────────────── */}
+      <header className="relative z-20 flex items-center justify-between border-b px-6 py-4" style={{ borderColor: "rgba(255,255,255,0.07)", background: "rgba(6,9,18,0.85)", backdropFilter: "blur(20px)" }}>
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}>
+            <Zap className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-base font-bold text-white leading-tight">Warp Master</h1>
+            <p className="text-[11px] text-white/40">Unrestricted platform control</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium" style={{ background: "rgba(16,185,129,0.12)", color: "#34D399", border: "1px solid rgba(16,185,129,0.2)" }}>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            Live
+          </span>
+          {messages.length > 0 && (
+            <button
+              onClick={() => { setMessages([]); setPendingProposalId(null); setAutoRunningId(null); }}
+              title="Clear conversation"
+              className="grid h-8 w-8 place-items-center rounded-full text-white/30 transition-colors hover:bg-white/8 hover:text-white/60"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </header>
 
-      {/* ── Body ── */}
-      <main style={{ maxWidth: 960, margin: "0 auto", padding: "clamp(24px,4vw,48px) clamp(16px,4vw,40px)" }}>
-        {activeTab === "console" && (
-          <>
-            {/* Page heading */}
-            <div style={{ marginBottom: 32 }}>
-              <h1
-                style={{
-                  fontSize: "clamp(24px,4vw,36px)",
-                  fontWeight: 700,
-                  letterSpacing: "-0.5px",
-                  color: C.text,
-                  margin: 0,
-                  lineHeight: 1.2,
-                }}
-              >
-                What would you like to do?
-              </h1>
-              <p style={{ fontSize: 15, color: C.muted, marginTop: 8, lineHeight: 1.6 }}>
-                Type any instruction — read files, run shell commands, manage users, deploy, execute SQL, or modify the codebase.
-                Every action is previewed before it runs.
-              </p>
-            </div>
+      {/* ── Thread ───────────────────────────────────────────────────────── */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-8" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.1) transparent" }}>
+        <div className="mx-auto flex max-w-3xl flex-col gap-5">
 
-            {/* ── Command composer ── */}
-            <div
-              style={{
-                background: C.surface,
-                border: `1px solid ${C.border}`,
-                borderRadius: 16,
-                boxShadow: C.shadowMd,
-                overflow: "hidden",
-                transition: "box-shadow 0.2s",
-              }}
+          {/* Empty state */}
+          {messages.length === 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7 }}
+              className="flex flex-col items-center justify-center py-20 text-center"
             >
-              <textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="e.g. 'Add a phone_number column to the users table' or 'Run: git log --oneline -20' or 'Delete test accounts'"
-                disabled={busy || !!proposal}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    submit();
-                  }
-                }}
-                onFocus={(e) => {
-                  (e.currentTarget.parentElement as HTMLElement).style.boxShadow =
-                    `0 0 0 3px rgba(67,56,202,0.12), ${C.shadowMd}`;
-                  (e.currentTarget.parentElement as HTMLElement).style.borderColor = C.borderFocus;
-                }}
-                onBlur={(e) => {
-                  (e.currentTarget.parentElement as HTMLElement).style.boxShadow = C.shadowMd;
-                  (e.currentTarget.parentElement as HTMLElement).style.borderColor = C.border;
-                }}
-                style={{
-                  width: "100%",
-                  minHeight: 120,
-                  resize: "none",
-                  border: "none",
-                  outline: "none",
-                  background: "transparent",
-                  padding: "20px 24px 0",
-                  fontSize: 15,
-                  lineHeight: 1.7,
-                  color: C.text,
-                  boxSizing: "border-box",
-                  fontFamily: "inherit",
-                  opacity: busy || !!proposal ? 0.5 : 1,
-                }}
-              />
-
-              {/* Suggestions */}
-              <div style={{ padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {SUGGESTIONS.map((s) => (
+              <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl" style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)", boxShadow: "0 0 60px rgba(99,102,241,0.35)" }}>
+                <Zap className="h-8 w-8 text-white" />
+              </div>
+              <h2 className="mb-2 text-2xl font-bold text-white">Warp Master</h2>
+              <p className="mb-8 max-w-md text-sm leading-relaxed text-white/45">
+                I have full access to your platform — files, shell, database, git, users, and packages.
+                Describe what you need and I'll get it done.
+              </p>
+              <div className="flex flex-col gap-2 w-full max-w-sm">
+                {[
+                  "Show me the platform stats",
+                  "List all files in src/routes",
+                  "What's the current git status?",
+                  "How many users do we have?",
+                ].map((q) => (
                   <button
-                    key={s}
-                    onClick={() => setInput(s)}
-                    disabled={busy || !!proposal}
-                    style={{
-                      padding: "4px 12px",
-                      borderRadius: 99,
-                      border: `1px solid ${C.border}`,
-                      background: C.faint,
-                      color: C.muted,
-                      fontSize: 12,
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
-                      opacity: busy || !!proposal ? 0.4 : 1,
-                    }}
+                    key={q}
+                    onClick={() => { setInput(q); }}
+                    className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm text-white/60 transition-all hover:text-white/90"
+                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
                   >
-                    {s}
+                    {q}
+                    <ChevronRight className="h-4 w-4 shrink-0 text-white/20" />
                   </button>
                 ))}
               </div>
+            </motion.div>
+          )}
 
-              {/* Submit bar */}
-              <div
-                style={{
-                  borderTop: `1px solid ${C.border}`,
-                  padding: "12px 20px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                }}
-              >
-                <span style={{ fontSize: 12, color: C.muted }}>
-                  {skipConfirm ? (
-                    <span style={{ color: "#B45309" }}>⚡ Skip-confirm mode on</span>
-                  ) : (
-                    "⌘↵ to preview · every action is previewed before executing"
-                  )}
-                </span>
-                <button
-                  onClick={submit}
-                  disabled={!input.trim() || busy || !!proposal}
-                  style={{
-                    padding: "9px 22px",
-                    borderRadius: 99,
-                    border: "none",
-                    background: C.accent,
-                    color: "#fff",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: !input.trim() || busy || !!proposal ? "not-allowed" : "pointer",
-                    opacity: !input.trim() || busy || !!proposal ? 0.45 : 1,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    transition: "background 0.15s, opacity 0.15s",
-                    whiteSpace: "nowrap",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!busy && !proposal && input.trim())
-                      (e.currentTarget as HTMLButtonElement).style.background = C.accentHover;
-                  }}
-                  onMouseLeave={(e) =>
-                    ((e.currentTarget as HTMLButtonElement).style.background = C.accent)
-                  }
-                >
-                  {plan.isPending ? <><Spinner size={14} color="#fff" /> Analyzing…</> : "Preview changes"}
-                </button>
-              </div>
-            </div>
-
-            {/* ── Proposal / diff preview ── */}
-            {proposal && (
-              <div
-                style={{
-                  marginTop: 20,
-                  background: C.surface,
-                  border: `1px solid ${RISK[proposal.risk].border}`,
-                  borderRadius: 16,
-                  overflow: "hidden",
-                  boxShadow: C.shadow,
-                }}
-              >
-                {/* Header row */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    padding: "12px 20px",
-                    borderBottom: `1px solid ${C.border}`,
-                  }}
-                >
-                  <Badge bg={RISK[proposal.risk].bg} fg={RISK[proposal.risk].fg}>
-                    {RISK[proposal.risk].label}
-                  </Badge>
-                  <span style={{ fontSize: 12, color: C.muted, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                    Preview · staged
-                  </span>
-                  <span style={{ marginLeft: "auto", fontSize: 12, color: C.muted, fontFamily: "monospace" }}>
-                    {proposal.plan.action}
-                  </span>
-                  {execute.isPending && <Spinner size={14} />}
-                </div>
-
-                <div style={{ padding: "20px 24px" }}>
-                  {/* Summary */}
-                  <p style={{ fontSize: 15, color: C.text, margin: 0, lineHeight: 1.6 }}>
-                    {proposal.preview}
-                  </p>
-
-                  {/* Diff view — show before/after for file writes */}
-                  {(proposal.diffBefore !== undefined || proposal.diffAfter !== undefined) && (
-                    <div style={{ marginTop: 16 }}>
-                      <p style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", color: C.muted, margin: "0 0 8px" }}>
-                        {proposal.diffAfter !== undefined ? "File diff" : "File content"}
-                      </p>
-                      <div style={{ display: "grid", gridTemplateColumns: proposal.diffAfter !== undefined ? "1fr 1fr" : "1fr", gap: 8 }}>
-                        {proposal.diffBefore !== undefined && (
-                          <DiffPane label="Before" content={proposal.diffBefore} variant="before" />
-                        )}
-                        {proposal.diffAfter !== undefined && (
-                          <DiffPane label="After" content={proposal.diffAfter} variant="after" />
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Plan JSON */}
-                  <div style={{ marginTop: 16 }}>
-                    <p style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", color: C.muted, margin: "0 0 8px" }}>
-                      Execution plan
-                    </p>
-                    <pre
-                      style={{
-                        background: C.faint,
-                        border: `1px solid ${C.border}`,
-                        borderRadius: 10,
-                        padding: "12px 16px",
-                        fontSize: 12,
-                        lineHeight: 1.6,
-                        color: "#374151",
-                        overflowX: "auto",
-                        margin: 0,
-                        fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
-                      }}
-                    >
-                      {JSON.stringify(proposal.plan, null, 2)}
-                    </pre>
-                  </div>
-                </div>
-
-                {/* Action bar */}
-                <div
-                  style={{
-                    borderTop: `1px solid ${C.border}`,
-                    padding: "12px 20px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    background: C.faint,
-                  }}
-                >
-                  <button
-                    onClick={() => execute.mutate(proposal)}
-                    disabled={execute.isPending}
-                    style={{
-                      padding: "9px 22px",
-                      borderRadius: 99,
-                      border: "none",
-                      background: proposal.risk === "destructive" ? "#B91C1C" : C.accent,
-                      color: "#fff",
-                      fontSize: 13,
-                      fontWeight: 600,
-                      cursor: execute.isPending ? "not-allowed" : "pointer",
-                      opacity: execute.isPending ? 0.5 : 1,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    {execute.isPending ? <><Spinner size={14} color="#fff" /> Executing…</> : "✓ Yes, execute"}
-                  </button>
-                  <button
-                    onClick={() => setProposal(null)}
-                    disabled={execute.isPending}
-                    style={{
-                      padding: "9px 20px",
-                      borderRadius: 99,
-                      border: `1px solid ${C.border}`,
-                      background: C.surface,
-                      color: C.muted,
-                      fontSize: 13,
-                      fontWeight: 500,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Discard
-                  </button>
-                  <span style={{ marginLeft: "auto", fontSize: 12, color: C.muted }}>
-                    No changes applied yet.
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* ── Last result ── */}
-            {last && (
-              <ResultCard result={last} />
-            )}
-          </>
-        )}
-
-        {activeTab === "log" && <LogTab log={log ?? []} />}
-        {activeTab === "settings" && (
-          <SettingsTab skipConfirm={skipConfirm} setSkipConfirm={setSkipConfirm} />
-        )}
-      </main>
-    </div>
-  );
-}
-
-// ─── Sub-components ────────────────────────────────────────────────────────
-
-function Badge({ bg, fg, children }: { bg: string; fg: string; children: React.ReactNode }) {
-  return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        padding: "2px 10px",
-        borderRadius: 99,
-        background: bg,
-        color: fg,
-        fontSize: 11,
-        fontWeight: 600,
-        textTransform: "uppercase",
-        letterSpacing: "0.08em",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
-function Spinner({ size = 16, color = C.accent }: { size?: number; color?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      style={{ animation: "spin 0.8s linear infinite", flexShrink: 0 }}
-    >
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-      <circle cx="8" cy="8" r="6" stroke={color} strokeWidth="2" strokeOpacity="0.25" fill="none" />
-      <path d="M8 2A6 6 0 0 1 14 8" stroke={color} strokeWidth="2" strokeLinecap="round" fill="none" />
-    </svg>
-  );
-}
-
-function DiffPane({
-  label,
-  content,
-  variant,
-}: {
-  label: string;
-  content: string;
-  variant: "before" | "after";
-}) {
-  return (
-    <div
-      style={{
-        borderRadius: 10,
-        border: `1px solid ${variant === "before" ? "#FECACA" : "#BBF7D0"}`,
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          padding: "6px 12px",
-          fontSize: 11,
-          fontWeight: 600,
-          textTransform: "uppercase",
-          letterSpacing: "0.08em",
-          background: variant === "before" ? "#FEF2F2" : "#F0FDF4",
-          color: variant === "before" ? "#B91C1C" : "#15803D",
-          borderBottom: `1px solid ${variant === "before" ? "#FECACA" : "#BBF7D0"}`,
-        }}
-      >
-        {label}
-      </div>
-      <pre
-        style={{
-          margin: 0,
-          padding: "12px 14px",
-          fontSize: 11.5,
-          lineHeight: 1.7,
-          fontFamily: "'JetBrains Mono','Fira Code','Cascadia Code',monospace",
-          color: "#374151",
-          background: "#fff",
-          overflowX: "auto",
-          maxHeight: 320,
-          overflowY: "auto",
-          whiteSpace: "pre-wrap",
-          wordBreak: "break-all",
-        }}
-      >
-        {content.slice(0, 6000)}{content.length > 6000 ? "\n…(truncated)" : ""}
-      </pre>
-    </div>
-  );
-}
-
-function ResultCard({ result }: { result: WarpMasterResult }) {
-  return (
-    <div
-      style={{
-        marginTop: 20,
-        background: result.ok ? C.green.bg : C.red.bg,
-        border: `1px solid ${result.ok ? C.green.border : C.red.border}`,
-        borderRadius: 16,
-        padding: "20px 24px",
-        boxShadow: C.shadow,
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-        <span style={{ fontSize: 16 }}>{result.ok ? "✓" : "✗"}</span>
-        <span
-          style={{
-            fontSize: 11,
-            fontWeight: 600,
-            textTransform: "uppercase",
-            letterSpacing: "0.1em",
-            color: result.ok ? C.green.fg : C.red.fg,
-          }}
-        >
-          {result.ok ? "Applied" : "Failed"} · {result.action}
-        </span>
-      </div>
-      <p style={{ fontSize: 14, color: C.text, margin: 0, lineHeight: 1.6 }}>{result.summary}</p>
-      {result.output && (
-        <pre
-          style={{
-            marginTop: 12,
-            background: "#fff",
-            border: `1px solid ${result.ok ? C.green.border : C.red.border}`,
-            borderRadius: 10,
-            padding: "12px 16px",
-            fontSize: 12,
-            fontFamily: "'JetBrains Mono','Fira Code',monospace",
-            lineHeight: 1.6,
-            color: "#374151",
-            overflowX: "auto",
-            maxHeight: 400,
-            overflowY: "auto",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-all",
-          }}
-        >
-          {result.output.slice(0, 10000)}
-        </pre>
-      )}
-      {result.data && !result.output && (
-        <pre
-          style={{
-            marginTop: 12,
-            background: "#fff",
-            border: `1px solid ${result.ok ? C.green.border : C.red.border}`,
-            borderRadius: 10,
-            padding: "12px 16px",
-            fontSize: 12,
-            fontFamily: "'JetBrains Mono','Fira Code',monospace",
-            lineHeight: 1.6,
-            color: "#374151",
-            overflowX: "auto",
-          }}
-        >
-          {JSON.stringify(result.data, null, 2)}
-        </pre>
-      )}
-    </div>
-  );
-}
-
-function LogTab({ log }: { log: Record<string, unknown>[] }) {
-  return (
-    <div>
-      <div style={{ marginBottom: 24 }}>
-        <h2 style={{ fontSize: "clamp(20px,3vw,28px)", fontWeight: 700, letterSpacing: "-0.3px", margin: 0, color: C.text }}>
-          Audit log
-        </h2>
-        <p style={{ fontSize: 14, color: C.muted, marginTop: 6, lineHeight: 1.6 }}>
-          Complete, permanent record of every Warp Master command. Nothing is ever deleted from this log.
-        </p>
-      </div>
-
-      <div
-        style={{
-          background: C.surface,
-          border: `1px solid ${C.border}`,
-          borderRadius: 16,
-          overflow: "hidden",
-          boxShadow: C.shadow,
-        }}
-      >
-        {log.length === 0 ? (
-          <p style={{ padding: "48px 24px", textAlign: "center", color: C.muted, fontSize: 14 }}>
-            No commands yet. Your complete command history will appear here.
-          </p>
-        ) : (
-          <div>
-            {log.map((l) => {
-              const cs = l.change_summary as
-                | { stage?: string; action?: string; summary?: string; preview?: string; risk?: string; output?: string }
-                | null;
-              const status = (l.status ?? cs?.stage ?? "planned") as string;
-              const badge = STATUS_BADGE[status as keyof typeof STATUS_BADGE] ?? STATUS_BADGE.planned;
-              return (
-                <div
-                  key={l.id as string}
-                  style={{
-                    padding: "16px 24px",
-                    borderBottom: `1px solid ${C.border}`,
-                    display: "flex",
-                    gap: 14,
-                    alignItems: "flex-start",
-                    transition: "background 0.1s",
-                  }}
-                  onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.background = C.faint)}
-                  onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.background = "")}
-                >
-                  <div style={{ paddingTop: 2, flexShrink: 0 }}>
-                    <Badge bg={badge.bg} fg={badge.fg}>{badge.label}</Badge>
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ margin: 0, fontSize: 14, color: C.text, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {l.command as string}
-                    </p>
-                    {(cs?.summary || cs?.preview) && (
-                      <p style={{ margin: "4px 0 0", fontSize: 12.5, color: C.muted, lineHeight: 1.5 }}>
-                        → {cs.summary ?? cs.preview}
-                      </p>
-                    )}
-                    {cs?.output && (
-                      <pre style={{ margin: "8px 0 0", background: C.faint, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 12px", fontSize: 11, fontFamily: "monospace", color: "#374151", maxHeight: 120, overflowY: "auto", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-                        {(cs.output as string).slice(0, 1000)}
-                      </pre>
-                    )}
-                  </div>
-                  <div style={{ flexShrink: 0, fontSize: 12, color: C.muted, whiteSpace: "nowrap" }}>
-                    {new Date(l.created_at as string).toLocaleString()}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function SettingsTab({
-  skipConfirm,
-  setSkipConfirm,
-}: {
-  skipConfirm: boolean;
-  setSkipConfirm: (v: boolean) => void;
-}) {
-  return (
-    <div>
-      <div style={{ marginBottom: 24 }}>
-        <h2 style={{ fontSize: "clamp(20px,3vw,28px)", fontWeight: 700, letterSpacing: "-0.3px", margin: 0, color: C.text }}>
-          Settings
-        </h2>
-        <p style={{ fontSize: 14, color: C.muted, marginTop: 6, lineHeight: 1.6 }}>
-          Session-scoped configuration. Resets when you close the tab.
-        </p>
-      </div>
-
-      <div
-        style={{
-          background: C.surface,
-          border: `1px solid ${C.border}`,
-          borderRadius: 16,
-          overflow: "hidden",
-          boxShadow: C.shadow,
-        }}
-      >
-        {/* Skip confirmation */}
-        <div
-          style={{
-            padding: "20px 24px",
-            display: "flex",
-            alignItems: "center",
-            gap: 16,
-            borderBottom: `1px solid ${C.border}`,
-          }}
-        >
-          <div style={{ flex: 1 }}>
-            <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: C.text }}>Skip confirmation step</p>
-            <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
-              Execute all commands immediately without the preview/confirm step. Use with care — destructive
-              actions cannot be undone.
-            </p>
-          </div>
-          <Toggle value={skipConfirm} onChange={setSkipConfirm} />
-        </div>
-
-        {/* Protected boundary info */}
-        <div style={{ padding: "20px 24px" }}>
-          <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: C.text }}>Protected boundary</p>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
-            Warp Master cannot modify the owner authentication files (
-            <code style={{ fontSize: 12, background: C.faint, padding: "1px 6px", borderRadius: 4 }}>
-              src/lib/warp-master.functions.ts
-            </code>
-            {", "}
-            <code style={{ fontSize: 12, background: C.faint, padding: "1px 6px", borderRadius: 4 }}>
-              src/lib/admin.functions.ts
-            </code>
-            ). This prevents accidental self-lockout. All other files and systems are fully accessible.
-          </p>
+          {/* Messages */}
+          {messages.map((msg) => (
+            <MessageBubble
+              key={msg.id}
+              msg={msg}
+              onConfirm={pendingProposalId === msg.id ? () => confirmProposal(msg.id) : undefined}
+              onSkip={pendingProposalId === msg.id ? () => skipProposal(msg.id) : undefined}
+              autoRunning={autoRunningId === msg.id}
+            />
+          ))}
         </div>
       </div>
 
-      {/* Key info */}
-      <div style={{ marginTop: 20, background: C.blue.bg, border: `1px solid ${C.blue.border}`, borderRadius: 16, padding: "20px 24px" }}>
-        <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: C.blue.fg }}>🔑 Gemini API key</p>
-        <p style={{ margin: "6px 0 0", fontSize: 13, color: C.blue.fg, lineHeight: 1.6, opacity: 0.9 }}>
-          Warp Master reads <code style={{ background: "rgba(29,78,216,0.08)", padding: "1px 6px", borderRadius: 4 }}>GEMINI_API_KEY</code> from Replit Secrets to power command parsing.
-          If it's not set, commands fall back to the Lovable AI gateway. Add it in the Secrets panel (padlock icon) as{" "}
-          <strong>GEMINI_API_KEY</strong>.
-        </p>
+      {/* ── Input ────────────────────────────────────────────────────────── */}
+      <div className="relative z-20 border-t px-4 pb-5 pt-4 sm:px-8" style={{ borderColor: "rgba(255,255,255,0.07)", background: "rgba(6,9,18,0.7)", backdropFilter: "blur(20px)" }}>
+        <div className="mx-auto max-w-3xl">
+          <ChatInput
+            value={input}
+            onChange={setInput}
+            onSubmit={handleSend}
+            busy={busy}
+          />
+          <p className="mt-2 text-center text-[11px] text-white/25">
+            Warp Master has unrestricted platform access · owner-only · changes are irreversible
+          </p>
+        </div>
       </div>
     </div>
-  );
-}
-
-function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={value}
-      onClick={() => onChange(!value)}
-      style={{
-        width: 44,
-        height: 24,
-        borderRadius: 99,
-        background: value ? C.accent : "#D1D5DB",
-        border: "none",
-        cursor: "pointer",
-        position: "relative",
-        transition: "background 0.2s",
-        flexShrink: 0,
-        padding: 0,
-      }}
-    >
-      <span
-        style={{
-          display: "block",
-          width: 18,
-          height: 18,
-          borderRadius: "50%",
-          background: "#fff",
-          position: "absolute",
-          top: 3,
-          left: value ? 23 : 3,
-          transition: "left 0.2s",
-          boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
-        }}
-      />
-    </button>
   );
 }

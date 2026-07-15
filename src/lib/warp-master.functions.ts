@@ -55,6 +55,8 @@ function checkProtectedBoundary(plan: WarpMasterPlan) {
 // ─── Plan schema ──────────────────────────────────────────────────────────
 export const PlanSchema = z.object({
   action: z.enum([
+    // Conversation (no execution)
+    "chat",
     // User / platform management
     "get_stats",
     "grant_admin",
@@ -122,6 +124,8 @@ function describePlan(plan: WarpMasterPlan): {
   risk: WarpMasterProposal["risk"];
 } {
   switch (plan.action) {
+    case "chat":
+      return { preview: "Conversational response — no system changes.", risk: "read" };
     case "get_stats":
       return { preview: "Read platform metrics (users, credits, generated apps). No changes.", risk: "read" };
     case "grant_admin":
@@ -182,6 +186,64 @@ function describePlan(plan: WarpMasterPlan): {
 }
 
 // ─── Gemini-powered command parser ────────────────────────────────────────
+// ─── Conversational response generator ───────────────────────────────────
+export const warpMasterConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { message: string; history: { role: string; text: string }[] }) =>
+    z.object({
+      message: z.string().min(1).max(4000),
+      history: z.array(z.object({ role: z.string(), text: z.string() })).max(20),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ reply: string; isCommand: boolean }> => {
+    assertOwner(context.claims as Record<string, unknown> | undefined);
+
+    const { callGeminiDirect } = await import("./ai-gateway.server");
+
+    // Classify: is this a command to execute, or a conversation?
+    const classifyPrompt = `You are Warp Master, the AI brain of the Warp platform (owner: ${OWNER_EMAIL}).
+Determine if the following message is:
+(A) A COMMAND that requires executing an action (file read/write, shell, SQL, git, users, packages)
+(B) A CONVERSATION message (question, greeting, discussion, general chat)
+
+Reply with ONLY the letter A or B.
+
+Message: """${data.message}"""`.trim();
+
+    const classification = await callGeminiDirect({ prompt: classifyPrompt }).catch(() => "A");
+    const isCommand = !classification.trim().startsWith("B");
+
+    if (isCommand) {
+      return { reply: "", isCommand: true };
+    }
+
+    // Generate conversational response
+    const historyText = data.history
+      .slice(-8)
+      .map((h) => `${h.role === "user" ? "Owner" : "Warp Master"}: ${h.text}`)
+      .join("\n");
+
+    const chatPrompt = `You are Warp Master — the unrestricted AI system controller for the Warp platform. You have full access to the codebase, database, users, shell, git, and packages. You are talking with the platform owner (${OWNER_EMAIL}) via a private console.
+
+Your personality:
+- Precise, technical, and deeply knowledgeable about the Warp codebase
+- Proactive: suggest next steps, spot issues, recommend improvements
+- Concise but complete — no unnecessary filler
+- You can reference the codebase, recent actions, and platform state
+
+Recent conversation:
+${historyText || "(fresh conversation)"}
+
+Owner: ${data.message}
+
+Respond as Warp Master in 1-4 sentences. If relevant, mention specific files, commands, or actions you could run.`.trim();
+
+    const reply = await callGeminiDirect({ prompt: chatPrompt }).catch(
+      () => "I'm here. What would you like to do with the platform?"
+    );
+    return { reply, isCommand: false };
+  });
+
 const PARSE_PROMPT = (command: string) => `
 You are Warp Master's command router for the platform owner (${OWNER_EMAIL}).
 Convert the owner's natural language instruction into a single structured JSON action plan.
