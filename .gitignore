@@ -20,6 +20,10 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Vercel build output & local env
+.vercel
+.env
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

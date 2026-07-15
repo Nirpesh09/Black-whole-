@@ -15,6 +15,10 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // Vercel deployment target: build output is tuned for Vercel Functions.
+  nitro: {
+    preset: "vercel",
+  },
   // Disable dev-only source-tagging plugins that cause SSR/client hydration mismatches
   // in the Replit preview. These are only useful for the Lovable editor overlay and
   // are not needed for development runtime.
