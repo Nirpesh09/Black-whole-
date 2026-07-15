@@ -400,18 +400,7 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
             className="mb-6 font-display font-bold leading-[1.04] tracking-tight"
             style={{ fontSize: "clamp(2.8rem, 6.5vw, 6.5rem)" }}
           >
-            <span className="text-white">Build your dream</span>
-            <br />
-            <span
-              style={{
-                background: "linear-gradient(135deg, #818CF8 0%, #C084FC 40%, #38BDF8 100%)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-                backgroundClip: "text",
-              }}
-            >
-              website in seconds
-            </span>
+            <span className="text-white">Test Headline 123</span>
           </h1>
 
           {/* Sub */}
