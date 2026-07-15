@@ -6,14 +6,19 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
+import { disableDevtoolsSourcePlugin } from "./.vite-plugins/disable-devtools-source.js";
 
 export default defineConfig({
-  plugins: [mcpPlugin()],
+  plugins: [disableDevtoolsSourcePlugin(), mcpPlugin()],
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // Disable dev-only source-tagging plugins that cause SSR/client hydration mismatches
+  // in the Replit preview. These are only useful for the Lovable editor overlay and
+  // are not needed for development runtime.
+  devtools: false,
   vite: {
     server: {
       host: "0.0.0.0",
