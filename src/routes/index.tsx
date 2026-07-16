@@ -106,6 +106,60 @@ function useScrolledPast(px: number) {
   return past;
 }
 
+// ─── Vertical infinite ticker ─────────────────────────────────────────────────
+
+const TICKER_ITEMS = [
+  { icon: "⚡", text: "SaaS dashboard with dark mode" },
+  { icon: "☕", text: "Coffee shop with online ordering" },
+  { icon: "✦",  text: "Personal portfolio & blog" },
+  { icon: "🛍", text: "E-commerce store for handmade goods" },
+  { icon: "🍽", text: "Restaurant menu & reservations" },
+  { icon: "🏢", text: "Agency website with case studies" },
+  { icon: "📊", text: "Analytics dashboard for startups" },
+  { icon: "🎨", text: "Creative studio showcase" },
+  { icon: "💼", text: "Consulting firm landing page" },
+  { icon: "🎵", text: "Music artist portfolio" },
+  { icon: "🏋", text: "Fitness studio class schedule" },
+  { icon: "📚", text: "Online course landing page" },
+  { icon: "🌿", text: "Wellness brand & booking" },
+  { icon: "🚀", text: "Startup launch page with waitlist" },
+  { icon: "🏠", text: "Real estate listings site" },
+  { icon: "🎮", text: "Gaming studio showcase" },
+];
+
+// Duplicate for seamless loop
+const TICKER_DOUBLED = [...TICKER_ITEMS, ...TICKER_ITEMS];
+
+function VerticalTicker() {
+  return (
+    <div
+      className="relative w-full overflow-hidden"
+      style={{ height: 220, maskImage: "linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%)" }}
+    >
+      <motion.div
+        animate={{ y: ["0%", "-50%"] }}
+        transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
+        className="flex flex-col gap-2"
+      >
+        {TICKER_DOUBLED.map((item, i) => (
+          <div
+            key={i}
+            className="flex items-center justify-center gap-2.5 py-1.5"
+          >
+            <span className="text-lg leading-none">{item.icon}</span>
+            <span
+              className="text-sm font-medium text-white/50 whitespace-nowrap"
+              style={{ letterSpacing: "0.01em" }}
+            >
+              {item.text}
+            </span>
+          </div>
+        ))}
+      </motion.div>
+    </div>
+  );
+}
+
 // ─── Animated placeholder ─────────────────────────────────────────────────────
 
 function AnimatedPlaceholder({ visible, dark = false }: { visible: boolean; dark?: boolean }) {
@@ -152,57 +206,94 @@ function Reveal({ children, delay = 0, className = "" }: { children: React.React
   );
 }
 
-// ─── Animated dark background (Lovable.dev style) ─────────────────────────────
+// ─── 4K Animated dark background ──────────────────────────────────────────────
 
 function DarkMeshBackground() {
   return (
     <div className="fixed inset-0 -z-10 overflow-hidden" style={{ background: "#06060F" }}>
-      {/* Orb 1 — indigo, top-left */}
-      <div
-        className="animate-orb-1"
+      {/* Primary indigo orb — top-left, slow drift */}
+      <motion.div
+        animate={{ x: [0, 40, -20, 0], y: [0, -30, 20, 0], scale: [1, 1.08, 0.96, 1] }}
+        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
         style={{
           position: "absolute", borderRadius: "50%",
-          width: "70vw", height: "70vw",
-          top: "-25%", left: "-15%",
-          background: "radial-gradient(circle, rgba(99,102,241,0.32) 0%, rgba(99,102,241,0.08) 50%, transparent 70%)",
-          filter: "blur(40px)",
+          width: "75vw", height: "75vw",
+          top: "-30%", left: "-20%",
+          background: "radial-gradient(circle, rgba(99,102,241,0.38) 0%, rgba(99,102,241,0.10) 45%, transparent 68%)",
+          filter: "blur(45px)",
         }}
       />
-      {/* Orb 2 — purple, top-right */}
-      <div
-        className="animate-orb-2"
+      {/* Purple orb — top-right */}
+      <motion.div
+        animate={{ x: [0, -30, 15, 0], y: [0, 25, -15, 0], scale: [1, 0.94, 1.06, 1] }}
+        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut", delay: 3 }}
         style={{
           position: "absolute", borderRadius: "50%",
-          width: "55vw", height: "55vw",
-          top: "-15%", right: "-10%",
-          background: "radial-gradient(circle, rgba(168,85,247,0.28) 0%, rgba(168,85,247,0.06) 50%, transparent 70%)",
-          filter: "blur(50px)",
+          width: "60vw", height: "60vw",
+          top: "-18%", right: "-12%",
+          background: "radial-gradient(circle, rgba(168,85,247,0.32) 0%, rgba(168,85,247,0.07) 48%, transparent 68%)",
+          filter: "blur(52px)",
         }}
       />
-      {/* Orb 3 — cyan accent, bottom-center */}
-      <div
-        className="animate-orb-3"
+      {/* Cyan orb — bottom-center */}
+      <motion.div
+        animate={{ x: [0, 20, -40, 0], y: [0, -20, 10, 0] }}
+        transition={{ duration: 26, repeat: Infinity, ease: "easeInOut", delay: 8 }}
         style={{
           position: "absolute", borderRadius: "50%",
-          width: "40vw", height: "40vw",
-          bottom: "10%", left: "30%",
-          background: "radial-gradient(circle, rgba(6,182,212,0.18) 0%, transparent 65%)",
-          filter: "blur(60px)",
+          width: "50vw", height: "50vw",
+          bottom: "5%", left: "25%",
+          background: "radial-gradient(circle, rgba(6,182,212,0.22) 0%, transparent 62%)",
+          filter: "blur(65px)",
         }}
       />
-      {/* Subtle grid overlay */}
+      {/* Pink accent — bottom-right */}
+      <motion.div
+        animate={{ x: [0, -25, 10, 0], y: [0, 15, -25, 0] }}
+        transition={{ duration: 20, repeat: Infinity, ease: "easeInOut", delay: 5 }}
+        style={{
+          position: "absolute", borderRadius: "50%",
+          width: "35vw", height: "35vw",
+          bottom: "20%", right: "5%",
+          background: "radial-gradient(circle, rgba(244,63,94,0.14) 0%, transparent 65%)",
+          filter: "blur(55px)",
+        }}
+      />
+      {/* Fine grid */}
       <div
         style={{
           position: "absolute", inset: 0,
           backgroundImage: `
-            linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px)
+            linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px)
           `,
-          backgroundSize: "72px 72px",
+          backgroundSize: "64px 64px",
         }}
       />
-      {/* Bottom gradient to blend into white sections */}
-      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "30vh", background: "linear-gradient(to bottom, transparent, #06060F)" }} />
+      {/* Coarser grid overlay for depth */}
+      <div
+        style={{
+          position: "absolute", inset: 0,
+          backgroundImage: `
+            linear-gradient(rgba(255,255,255,0.042) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255,255,255,0.042) 1px, transparent 1px)
+          `,
+          backgroundSize: "256px 256px",
+        }}
+      />
+      {/* Dot field */}
+      <div
+        style={{
+          position: "absolute", inset: 0,
+          backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px)",
+          backgroundSize: "40px 40px",
+          backgroundPosition: "20px 20px",
+        }}
+      />
+      {/* Vignette */}
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 0%, transparent 50%, rgba(6,6,15,0.7) 100%)" }} />
+      {/* Bottom fade */}
+      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "35vh", background: "linear-gradient(to bottom, transparent, #06060F)" }} />
     </div>
   );
 }
@@ -400,17 +491,35 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
             className="mb-6 font-display font-bold leading-[1.04] tracking-tight"
             style={{ fontSize: "clamp(2.8rem, 6.5vw, 6.5rem)" }}
           >
-            <span className="text-white">Test Headline 123</span>
+            <span
+              className="bg-clip-text text-transparent"
+              style={{
+                backgroundImage: "linear-gradient(135deg, #fff 30%, rgba(167,139,250,0.9) 65%, rgba(96,165,250,0.85) 100%)",
+              }}
+            >
+              Warp your idea
+            </span>
+            <br />
+            <span className="text-white/90">into a website.</span>
           </h1>
 
           {/* Sub */}
           <p
-            className="mx-auto mb-10 max-w-[540px] text-balance leading-relaxed text-white/55"
+            className="mx-auto mb-10 max-w-[520px] text-balance leading-relaxed text-white/50"
             style={{ fontSize: "clamp(1rem, 1.4vw, 1.15rem)" }}
           >
-            Describe what you want. Warp builds it — live, editable, and ready to publish.
-            No code. No templates. Just you and an idea.
+            Describe anything. Warp builds it live — editable and ready to publish in under 30 seconds.
           </p>
+
+          {/* Vertical ticker — what can Warp build? */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.35, duration: 0.6 }}
+            className="mb-4"
+          >
+            <VerticalTicker />
+          </motion.div>
 
           {/* Prompt box */}
           <DarkPromptBox prompt={prompt} setPrompt={setPrompt} onSubmit={handleSubmit} />
