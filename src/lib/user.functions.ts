@@ -2,13 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-const STARTUP_CREDITS = 10;
-const DAILY_CREDITS = 5;
-export const REFERRAL_BONUS = 10;
+// Usage-based model: generous monthly allowance instead of tiny daily cap.
+const STARTUP_CREDITS = 500;  // ~100 builds worth; resets monthly
+const MONTHLY_TOPUP = 500;    // monthly allowance (no daily drip)
+export const REFERRAL_BONUS = 50;
 export const OWNER_EMAIL = "parulnirpesh@gmail.com";
 
-function today() {
-  return new Date().toISOString().slice(0, 10);
+function thisMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function genReferralCode() {
@@ -18,8 +20,7 @@ function genReferralCode() {
   return out;
 }
 
-// Ensures profile + credits exist, grants startup bonus once, tops up daily
-// credits, assigns a referral code, and seeds the owner/admin role.
+// Ensures profile + credits exist, grants welcome bonus, tops up monthly allowance.
 export const ensureUserSetup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -60,7 +61,7 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
         .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
     }
 
-    // Credits (writes go through the service role; users cannot mutate credits/ledger directly)
+    // Credits (writes go through service role)
     const { supabaseAdmin: creditAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existingCredits } = await supabase
       .from("credits")
@@ -69,26 +70,28 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (!existingCredits) {
+      // New user: grant welcome allowance
       await creditAdmin.from("credits").insert({
         user_id: userId,
         balance: STARTUP_CREDITS,
-        last_daily_claim: today(),
+        last_daily_claim: thisMonth(), // repurposing field for monthly tracking
       });
       await creditAdmin.from("credit_ledger").insert({
         user_id: userId,
         delta: STARTUP_CREDITS,
-        reason: "Welcome bonus",
+        reason: "Welcome allowance (500 credits ≈ 100 builds)",
       });
-    } else if (existingCredits.last_daily_claim !== today()) {
-      const newBalance = existingCredits.balance + DAILY_CREDITS;
+    } else if ((existingCredits.last_daily_claim ?? "").slice(0, 7) !== thisMonth()) {
+      // New month: top up allowance
+      const newBalance = existingCredits.balance + MONTHLY_TOPUP;
       await creditAdmin
         .from("credits")
-        .update({ balance: newBalance, last_daily_claim: today() })
+        .update({ balance: newBalance, last_daily_claim: thisMonth() })
         .eq("user_id", userId);
       await creditAdmin.from("credit_ledger").insert({
         user_id: userId,
-        delta: DAILY_CREDITS,
-        reason: "Daily credits",
+        delta: MONTHLY_TOPUP,
+        reason: `Monthly allowance — ${thisMonth()}`,
       });
     }
 
@@ -158,11 +161,50 @@ export const getLedger = createServerFn({ method: "GET" })
       .select("*")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(30);
+      .limit(50);
     return data ?? [];
   });
 
-// Referral stats for the current user (code + how many people they referred).
+// Usage stats for the usage dashboard
+export const getUsageStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const [creditsRes, ledgerRes] = await Promise.all([
+      supabase.from("credits").select("balance, last_daily_claim").eq("user_id", userId).maybeSingle(),
+      supabase
+        .from("credit_ledger")
+        .select("delta, reason, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
+
+    const balance = creditsRes.data?.balance ?? 0;
+    const lastReset = creditsRes.data?.last_daily_claim ?? thisMonth();
+    const ledger = ledgerRes.data ?? [];
+
+    // Calculate this month's spend
+    const monthStart = `${thisMonth()}-01`;
+    const monthlySpend = ledger
+      .filter((l) => l.created_at >= monthStart && l.delta < 0)
+      .reduce((s, l) => s + Math.abs(l.delta), 0);
+
+    // Next reset date
+    const now = new Date();
+    const nextReset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+
+    return {
+      balance,
+      monthlyAllowance: MONTHLY_TOPUP,
+      monthlySpend,
+      usedPercent: Math.min(100, Math.round((monthlySpend / MONTHLY_TOPUP) * 100)),
+      lastReset,
+      nextReset: nextReset.toISOString(),
+      recentActivity: ledger.slice(0, 20),
+    };
+  });
+
 export const getReferralInfo = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -183,9 +225,6 @@ export const getReferralInfo = createServerFn({ method: "GET" })
     };
   });
 
-// Redeems a referral code for the signed-in (new) user. Both the referrer and
-// the new user receive REFERRAL_BONUS credits. Idempotent: a user can only be
-// referred once.
 export const redeemReferral = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { code: string }) =>
@@ -195,7 +234,6 @@ export const redeemReferral = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const code = data.code.trim().toUpperCase();
 
-    // Already referred?
     const { data: existing } = await supabase
       .from("referrals")
       .select("id")
@@ -205,7 +243,6 @@ export const redeemReferral = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Find referrer by code
     const { data: referrer } = await supabaseAdmin
       .from("profiles")
       .select("id")
@@ -214,13 +251,11 @@ export const redeemReferral = createServerFn({ method: "POST" })
     if (!referrer) return { ok: false, reason: "invalid_code" as const };
     if (referrer.id === userId) return { ok: false, reason: "self" as const };
 
-    // Record the referral (unique on referred_id guards against races)
     const { error: refErr } = await supabaseAdmin
       .from("referrals")
       .insert({ referrer_id: referrer.id, referred_id: userId });
     if (refErr) return { ok: false, reason: "already_redeemed" as const };
 
-    // Grant bonus to both via service role
     for (const uid of [referrer.id, userId]) {
       const { data: c } = await supabaseAdmin
         .from("credits")
@@ -255,7 +290,6 @@ async function assertOwner(context: AuthedCtx) {
   });
   if (!isAdmin) throw new Error("Forbidden: owner access only");
 }
-
 
 export const getOwnerStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -339,7 +373,7 @@ export const getOwnerProjects = createServerFn({ method: "GET" })
 export const ownerGrantCredits = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { targetUserId: string; amount: number }) =>
-    z.object({ targetUserId: z.string().uuid(), amount: z.number().int().min(-1000).max(1000) }).parse(d),
+    z.object({ targetUserId: z.string().uuid(), amount: z.number().int().min(-1000).max(10000) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertOwner(context as never);

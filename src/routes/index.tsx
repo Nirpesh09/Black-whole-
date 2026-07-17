@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { motion, AnimatePresence, useInView } from "framer-motion";
+import { motion, AnimatePresence, useInView, useMotionValue, useTransform, useSpring } from "framer-motion";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -206,55 +206,79 @@ function Reveal({ children, delay = 0, className = "" }: { children: React.React
   );
 }
 
-// ─── 4K Animated dark background ──────────────────────────────────────────────
+// ─── Mouse-parallax animated dark background ──────────────────────────────────
 
 function DarkMeshBackground() {
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const springX = useSpring(mouseX, { stiffness: 40, damping: 28 });
+  const springY = useSpring(mouseY, { stiffness: 40, damping: 28 });
+
+  // Each orb moves a different fraction of the mouse offset for depth
+  const x1 = useTransform(springX, (v) => v * 0.04);
+  const y1 = useTransform(springY, (v) => v * 0.04);
+  const x2 = useTransform(springX, (v) => v * -0.06);
+  const y2 = useTransform(springY, (v) => v * -0.05);
+  const x3 = useTransform(springX, (v) => v * 0.025);
+  const y3 = useTransform(springY, (v) => v * 0.07);
+  const x4 = useTransform(springX, (v) => v * -0.035);
+  const y4 = useTransform(springY, (v) => v * -0.03);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      mouseX.set(e.clientX - window.innerWidth / 2);
+      mouseY.set(e.clientY - window.innerHeight / 2);
+    };
+    window.addEventListener("mousemove", handler, { passive: true });
+    return () => window.removeEventListener("mousemove", handler);
+  }, [mouseX, mouseY]);
+
   return (
     <div className="fixed inset-0 -z-10 overflow-hidden" style={{ background: "#06060F" }}>
-      {/* Primary indigo orb — top-left, slow drift */}
+      {/* Primary indigo orb — top-left, slow drift + mouse parallax */}
       <motion.div
-        animate={{ x: [0, 40, -20, 0], y: [0, -30, 20, 0], scale: [1, 1.08, 0.96, 1] }}
+        animate={{ scale: [1, 1.08, 0.96, 1] }}
         transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
         style={{
           position: "absolute", borderRadius: "50%",
           width: "75vw", height: "75vw",
           top: "-30%", left: "-20%",
+          x: x1, y: y1,
           background: "radial-gradient(circle, rgba(99,102,241,0.38) 0%, rgba(99,102,241,0.10) 45%, transparent 68%)",
           filter: "blur(45px)",
         }}
       />
       {/* Purple orb — top-right */}
       <motion.div
-        animate={{ x: [0, -30, 15, 0], y: [0, 25, -15, 0], scale: [1, 0.94, 1.06, 1] }}
+        animate={{ scale: [1, 0.94, 1.06, 1] }}
         transition={{ duration: 18, repeat: Infinity, ease: "easeInOut", delay: 3 }}
         style={{
           position: "absolute", borderRadius: "50%",
           width: "60vw", height: "60vw",
           top: "-18%", right: "-12%",
+          x: x2, y: y2,
           background: "radial-gradient(circle, rgba(168,85,247,0.32) 0%, rgba(168,85,247,0.07) 48%, transparent 68%)",
           filter: "blur(52px)",
         }}
       />
       {/* Cyan orb — bottom-center */}
       <motion.div
-        animate={{ x: [0, 20, -40, 0], y: [0, -20, 10, 0] }}
-        transition={{ duration: 26, repeat: Infinity, ease: "easeInOut", delay: 8 }}
         style={{
           position: "absolute", borderRadius: "50%",
           width: "50vw", height: "50vw",
           bottom: "5%", left: "25%",
+          x: x3, y: y3,
           background: "radial-gradient(circle, rgba(6,182,212,0.22) 0%, transparent 62%)",
           filter: "blur(65px)",
         }}
       />
       {/* Pink accent — bottom-right */}
       <motion.div
-        animate={{ x: [0, -25, 10, 0], y: [0, 15, -25, 0] }}
-        transition={{ duration: 20, repeat: Infinity, ease: "easeInOut", delay: 5 }}
         style={{
           position: "absolute", borderRadius: "50%",
           width: "35vw", height: "35vw",
           bottom: "20%", right: "5%",
+          x: x4, y: y4,
           background: "radial-gradient(circle, rgba(244,63,94,0.14) 0%, transparent 65%)",
           filter: "blur(55px)",
         }}
@@ -296,6 +320,59 @@ function DarkMeshBackground() {
       <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "35vh", background: "linear-gradient(to bottom, transparent, #06060F)" }} />
     </div>
   );
+}
+
+// ─── Word-stagger hero headline ────────────────────────────────────────────────
+
+function WordStagger({ text, gradient = false, delay = 0, reduced = false }: {
+  text: string; gradient?: boolean; delay?: number; reduced?: boolean;
+}) {
+  const words = text.split(" ");
+  return (
+    <>
+      {words.map((word, i) => (
+        <motion.span
+          key={word + i}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 36, filter: "blur(8px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: 0.62, ease: [0.22, 1, 0.36, 1], delay: delay + i * 0.085 }}
+          style={{ display: "inline-block", marginRight: "0.25em" }}
+          className={gradient ? "bg-clip-text text-transparent" : ""}
+        >
+          {word}
+        </motion.span>
+      ))}
+    </>
+  );
+}
+
+// ─── Count-up stat ─────────────────────────────────────────────────────────────
+
+function CountUp({ target, suffix = "", prefix = "", duration = 1.8 }: {
+  target: number; suffix?: string; prefix?: string; duration?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, amount: 0.5 });
+  const [display, setDisplay] = useState(0);
+  const reduced = usePrefersReducedMotion();
+
+  useEffect(() => {
+    if (!inView) return;
+    if (reduced) { setDisplay(target); return; }
+    const start = performance.now();
+    let raf: number;
+    function step(now: number) {
+      const p = Math.min(1, (now - start) / (duration * 1000));
+      // ease-out cubic
+      const ease = 1 - Math.pow(1 - p, 3);
+      setDisplay(Math.round(ease * target));
+      if (p < 1) raf = requestAnimationFrame(step);
+    }
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, target, duration, reduced]);
+
+  return <span ref={ref}>{prefix}{display.toLocaleString()}{suffix}</span>;
 }
 
 // ─── Guest Nav ────────────────────────────────────────────────────────────────
@@ -486,21 +563,22 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
             </span>
           </motion.div>
 
-          {/* Headline */}
+          {/* Headline — word-by-word stagger */}
           <h1
             className="mb-6 font-display font-bold leading-[1.04] tracking-tight"
             style={{ fontSize: "clamp(2.8rem, 6.5vw, 6.5rem)" }}
           >
             <span
-              className="bg-clip-text text-transparent"
               style={{
                 backgroundImage: "linear-gradient(135deg, #fff 30%, rgba(167,139,250,0.9) 65%, rgba(96,165,250,0.85) 100%)",
               }}
             >
-              Warp your idea
+              <WordStagger text="Warp your idea" gradient delay={0.1} reduced={reduced} />
             </span>
             <br />
-            <span className="text-white/90">into a website.</span>
+            <span className="text-white/90">
+              <WordStagger text="into a website." delay={0.38} reduced={reduced} />
+            </span>
           </h1>
 
           {/* Sub */}
@@ -543,22 +621,31 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
             ))}
           </motion.div>
 
-          {/* Stats */}
+          {/* Stats — count-up numbers driven by IntersectionObserver */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.7 }}
             className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-2"
           >
-            {[
-              { v: "10,000+", l: "sites built" },
-              { v: "< 30s",   l: "average build" },
-              { v: "Free",    l: "to start" },
-            ].map((s) => (
-              <span key={s.l} className="flex items-center gap-1.5 text-sm text-white/40">
-                <span className="font-semibold text-white/80">{s.v}</span>{s.l}
+            <span className="flex items-center gap-1.5 text-sm text-white/40">
+              <span className="font-semibold text-white/80">
+                <CountUp target={10000} suffix="+" />
               </span>
-            ))}
+              sites built
+            </span>
+            <span className="text-white/15">·</span>
+            <span className="flex items-center gap-1.5 text-sm text-white/40">
+              <span className="font-semibold text-white/80">&lt; 30s</span>
+              average build
+            </span>
+            <span className="text-white/15">·</span>
+            <span className="flex items-center gap-1.5 text-sm text-white/40">
+              <span className="font-semibold text-white/80">
+                <CountUp target={500} suffix=" credits" />
+              </span>
+              free to start
+            </span>
           </motion.div>
         </motion.div>
 

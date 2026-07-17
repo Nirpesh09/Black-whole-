@@ -10,7 +10,6 @@ export function estimateCredits(prompt: string) {
   return Math.max(1, Math.min(6, Math.ceil(len / 110)));
 }
 
-// Complexity-aware cost: factors prompt length AND feature complexity keywords.
 export function estimatePromptCost(prompt: string) {
   const text = prompt.trim();
   const base = Math.max(1, Math.ceil(text.length / 140));
@@ -31,7 +30,6 @@ export const analyzePrompt = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    // Two deductions: one for submitting the prompt, one for AI analysis.
     const submitCost = estimatePromptCost(data.prompt);
     const analysisCost = Math.max(1, Math.ceil(submitCost / 2));
     const total = submitCost + analysisCost;
@@ -42,34 +40,34 @@ export const analyzePrompt = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     const balance = credits?.balance ?? 0;
-    if (balance < total) throw new Error(`INSUFFICIENT_CREDITS:${total}:${balance}`);
 
-    // Credit mutations must go through the service role (users cannot write credits/ledger directly).
+    // Soft usage model: proceed even if balance is low; deduct what's available.
+    // Show a warning to the UI via the returned usageWarning flag instead of hard-blocking.
+    const usageWarning = balance < total;
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const spend = Math.min(total, balance);
 
-    // 1) Deduct on submit.
-    let newBalance = balance - submitCost;
-    await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
-    await supabaseAdmin
-      .from("credit_ledger")
-      .insert({ user_id: userId, delta: -submitCost, reason: "Prompt submitted" });
+    if (spend > 0) {
+      const newBalance = balance - spend;
+      await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
+      await supabaseAdmin.from("credit_ledger").insert({
+        user_id: userId,
+        delta: -spend,
+        reason: "Prompt submitted + analyzed",
+      });
+    }
 
     const { analyzePromptAI } = await import("./cosmic-agent.server");
     const result = await analyzePromptAI(data.prompt, (data.model as AIModel) ?? "gpt-4o-mini");
-
-    // 2) Deduct again after AI analysis.
-    newBalance -= analysisCost;
-    await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
-    await supabaseAdmin
-      .from("credit_ledger")
-      .insert({ user_id: userId, delta: -analysisCost, reason: "AI analyzed prompt" });
 
     return {
       ...result,
       estimatedCredits: estimatePromptCost(data.prompt),
       submitCost,
       analysisCost,
-      newBalance,
+      newBalance: Math.max(0, balance - spend),
+      usageWarning,
     };
   });
 
@@ -108,13 +106,15 @@ export const planBuild = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!project) throw new Error("Project not found");
 
+    // Soft usage model: check balance for informational purposes only.
+    // Never hard-block — show a non-blocking warning instead.
     const { data: credits } = await supabase
       .from("credits")
       .select("balance")
       .eq("user_id", userId)
       .maybeSingle();
     const balance = credits?.balance ?? 0;
-    if (balance < cost) throw new Error(`INSUFFICIENT_CREDITS:${cost}:${balance}`);
+    const usageWarning = balance < cost;
 
     const { planBuildAI, extractCloneUrl, fetchCloneReference } = await import(
       "./cosmic-agent.server"
@@ -129,7 +129,7 @@ export const planBuild = createServerFn({ method: "POST" })
       model: (data.model as AIModel) ?? "gpt-4o-mini",
     });
 
-    return { ...plan, cost, cloned: !!cloneReference };
+    return { ...plan, cost, cloned: !!cloneReference, usageWarning };
   });
 
 export const generateSite = createServerFn({ method: "POST" })
@@ -181,10 +181,8 @@ export const generateSite = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     const balance = credits?.balance ?? 0;
-    if (balance < cost) {
-      throw new Error(`INSUFFICIENT_CREDITS:${cost}:${balance}`);
-    }
 
+    // Soft usage model: generate regardless of balance. Deduct up to what's available.
     const { generateHtmlAI, extractCloneUrl, fetchCloneReference } = await import(
       "./cosmic-agent.server"
     );
@@ -200,14 +198,18 @@ export const generateSite = createServerFn({ method: "POST" })
       model: (data.model as AIModel) ?? "gpt-4o-mini",
     });
 
-    const newBalance = balance - cost;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
-    await supabaseAdmin.from("credit_ledger").insert({
-      user_id: userId,
-      delta: -cost,
-      reason: `Build: ${data.name}`,
-    });
+    const spend = Math.min(cost, balance);
+    const newBalance = Math.max(0, balance - spend);
+
+    if (spend > 0) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
+      await supabaseAdmin.from("credit_ledger").insert({
+        user_id: userId,
+        delta: -spend,
+        reason: `Build: ${data.name}`,
+      });
+    }
 
     await supabase
       .from("projects")
@@ -238,8 +240,9 @@ export const generateSite = createServerFn({ method: "POST" })
       files: code.map((f) => f.path),
       code,
       html,
-      cost,
+      cost: spend,
       newBalance,
+      usageWarning: balance < cost,
     };
   });
 

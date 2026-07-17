@@ -21,6 +21,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
+import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
@@ -94,6 +95,11 @@ const ApiAgentChatRoute = ApiAgentChatRouteImport.update({
 const AuthenticatedWarpMasterRoute = AuthenticatedWarpMasterRouteImport.update({
   id: '/warp-master',
   path: '/warp-master',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedUsageRoute = AuthenticatedUsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/agent': typeof AuthenticatedAgentRouteWithChildren
   '/owner': typeof AuthenticatedOwnerRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
@@ -222,6 +229,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/owner': typeof AuthenticatedOwnerRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
@@ -252,6 +260,7 @@ export interface FileRoutesById {
   '/_authenticated/agent': typeof AuthenticatedAgentRouteWithChildren
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/p/$slug': typeof PSlugRoute
@@ -282,6 +291,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/owner'
     | '/settings'
+    | '/usage'
     | '/warp-master'
     | '/api/agent-chat'
     | '/p/$slug'
@@ -309,6 +319,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/owner'
     | '/settings'
+    | '/usage'
     | '/warp-master'
     | '/api/agent-chat'
     | '/p/$slug'
@@ -338,6 +349,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent'
     | '/_authenticated/owner'
     | '/_authenticated/settings'
+    | '/_authenticated/usage'
     | '/_authenticated/warp-master'
     | '/api/agent-chat'
     | '/p/$slug'
@@ -454,6 +466,13 @@ declare module '@tanstack/react-router' {
       path: '/warp-master'
       fullPath: '/warp-master'
       preLoaderRoute: typeof AuthenticatedWarpMasterRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/usage': {
+      id: '/_authenticated/usage'
+      path: '/usage'
+      fullPath: '/usage'
+      preLoaderRoute: typeof AuthenticatedUsageRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
@@ -590,6 +609,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentRoute: typeof AuthenticatedAgentRouteWithChildren
   AuthenticatedOwnerRoute: typeof AuthenticatedOwnerRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedWarpMasterRoute: typeof AuthenticatedWarpMasterRoute
   AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRoute
 }
@@ -599,6 +619,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgentRoute: AuthenticatedAgentRouteWithChildren,
   AuthenticatedOwnerRoute: AuthenticatedOwnerRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedWarpMasterRoute: AuthenticatedWarpMasterRoute,
   AuthenticatedWorkspaceProjectIdRoute: AuthenticatedWorkspaceProjectIdRoute,
 }

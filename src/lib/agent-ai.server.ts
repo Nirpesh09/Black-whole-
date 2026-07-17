@@ -9,26 +9,53 @@ export const GEMINI_PRO = "google/gemini-2.5-pro";
 
 export type IntentClass = "conversation" | "real_action" | "code_generation";
 
-function gatewayKey(): string {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("Missing LOVABLE_API_KEY.");
-  return key;
+// Prefer the Lovable gateway when available; fall back to Google's OpenAI-compatible
+// endpoint when only GOOGLE_GENERATIVE_AI_API_KEY is present.
+type ProviderConfig =
+  | { kind: "lovable"; key: string }
+  | { kind: "google"; key: string };
+
+function resolveProvider(): ProviderConfig {
+  const lovable = process.env.LOVABLE_API_KEY;
+  if (lovable) return { kind: "lovable", key: lovable };
+  const google = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  if (google) return { kind: "google", key: google };
+  throw new Error("No AI key found. Set LOVABLE_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY.");
 }
 
 export function geminiProvider() {
+  const cfg = resolveProvider();
+  if (cfg.kind === "lovable") {
+    return createOpenAICompatible({
+      name: "lovable",
+      baseURL: "https://ai.gateway.lovable.dev/v1",
+      headers: {
+        "Lovable-API-Key": cfg.key,
+        "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+      },
+    });
+  }
+  // Google's OpenAI-compatible endpoint
   return createOpenAICompatible({
-    name: "lovable",
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    headers: {
-      "Lovable-API-Key": gatewayKey(),
-      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-    },
+    name: "google-openai-compat",
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+    headers: { Authorization: `Bearer ${cfg.key}` },
   });
+}
+
+// Resolve the right model id for the chosen provider.
+function resolveModelId(kind: "flash" | "pro"): string {
+  const cfg = resolveProvider();
+  if (cfg.kind === "lovable") {
+    return kind === "pro" ? GEMINI_PRO : GEMINI_FLASH;
+  }
+  // Google's OpenAI-compat endpoint uses its own model names
+  return kind === "pro" ? "gemini-2.5-pro" : "gemini-2.0-flash";
 }
 
 // model="flash" for chat/classify, "pro" for code generation / complex reasoning.
 export function geminiModel(kind: "flash" | "pro" = "flash") {
-  return geminiProvider()(kind === "pro" ? GEMINI_PRO : GEMINI_FLASH);
+  return geminiProvider()(resolveModelId(kind));
 }
 
 // The fixed platform identity prepended to every model call.

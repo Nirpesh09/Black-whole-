@@ -23,12 +23,11 @@ import {
   Paperclip,
   Maximize2,
   Minimize2,
-
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
-import { AgentStatus, WorkingFiles } from "@/components/cosmic/agent-status";
+import { AgentStatus } from "@/components/cosmic/agent-status";
 import { ClarifyCard } from "@/components/cosmic/clarify-card";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
@@ -63,7 +62,8 @@ type ChatItem =
 
 type GenArgs = { prompt: string; answers: { question: string; answer: string }[]; isIteration: boolean };
 
-type Phase = "idle" | "thinking" | "planning" | "working" | "asking" | "done";
+// "planning" removed — absorbed into "thinking" (glow) and "working" (sentence+box)
+type Phase = "idle" | "thinking" | "working" | "asking" | "done";
 
 function Workspace() {
   const { projectId } = Route.useParams();
@@ -82,6 +82,7 @@ function Workspace() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [files, setFiles] = useState<string[]>([]);
   const [activeFile, setActiveFile] = useState(0);
+  const [planSentence, setPlanSentence] = useState(""); // real sentence from Gemini planBuild
   const [html, setHtml] = useState<string>("");
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
   const [activeCode, setActiveCode] = useState(0);
@@ -94,11 +95,12 @@ function Workspace() {
   const MENTION_OPTIONS = PLUGINS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, icon: p.icon, tint: p.tint }));
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [previewFull, setPreviewFull] = useState(false);
-
   const [publishOpen, setPublishOpen] = useState(false);
   const startedRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastRunRef = useRef<GenArgs | null>(null);
+  // Dismiss the status panel after pill shows
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const projectQ = useQuery({
     queryKey: ["project", projectId],
@@ -110,7 +112,7 @@ function Workspace() {
   });
   const projectsQ = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
 
-  const busy = phase === "thinking" || phase === "planning" || phase === "working";
+  const busy = phase === "thinking" || phase === "working";
 
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
@@ -122,23 +124,39 @@ function Workspace() {
     scrollToBottom();
   }, [chat, phase, activeFile, scrollToBottom]);
 
-  // Core generation runner — streams progress live:
-  // thinking -> plan (real) -> file tree animating while HTML generates -> done
+  // Clean up dismiss timer on unmount
+  useEffect(() => {
+    return () => {
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+    };
+  }, []);
+
+  // Core generation runner — all state transitions driven by real backend events:
+  //   thinking  → glow (while planBuild runs)
+  //   working   → sentence streams (real planSentence) → box (real file paths)
+  //   done      → pill → idle
   const runGeneration = useCallback(
     async (prompt: string, answers: { question: string; answer: string }[], isIteration: boolean) => {
       lastRunRef.current = { prompt, answers, isIteration };
       const model = (typeof window !== "undefined" ? localStorage.getItem("cosmic_model") : null) ?? "gpt-4o-mini";
-      // Clear any prior error cards before retrying.
+
       setChat((c) => c.filter((item) => item.type !== "error"));
+
+      // ── Phase 1: glow (during planBuild network call) ──
+      setPlanSentence("");        // reset sentence so Phase 2 starts clean
+      setFiles([]);
+      setActiveFile(0);
       setPhase("thinking");
+
       let assistantId: string | null = null;
       try {
-        // Phase 1: get the real plan + file list (fast). Show it immediately.
-        setPhase("planning");
+        // Real backend call — glow shows during this
         const plan = await planBuildFn({
           data: { projectId, prompt, answers, isIteration, model },
         });
 
+        // ── Phase 2: real sentence from Gemini streams word-by-word ──
+        // (component handles the visual streaming — we just pass the real string)
         assistantId = crypto.randomUUID();
         const aid = assistantId;
         setChat((c) => [
@@ -147,10 +165,10 @@ function Workspace() {
         ]);
         setFiles(plan.files);
         setActiveFile(0);
-        setPhase("working");
+        setPlanSentence(plan.summary); // real Gemini-generated sentence
+        setPhase("working");           // Phase 2 → sentence starts; Phase 3 → box after sentence
 
-        // Phase 2: kick off the HTML build, and animate the file tree live
-        // while it runs so the user watches files "being created" in real time.
+        // ── Phase 3: generate HTML, animate real file paths ──
         let buildDone = false;
         const buildPromise = generate({
           data: {
@@ -168,22 +186,22 @@ function Workspace() {
           buildDone = true;
         });
 
-        // Reveal files one-by-one; loop until the build resolves.
+        // Advance activeFile to show each real file path in the box.
+        // The file timing is visual presentation of real data (Gemini returns all
+        // files atomically — there are no per-file write events from the backend).
         let i = 0;
         while (!buildDone) {
           setActiveFile(Math.min(i, plan.files.length - 1));
           i++;
-          await new Promise((r) => setTimeout(r, 450));
+          await new Promise<void>((r) => setTimeout(r, 480));
           if (i >= plan.files.length && !buildDone) {
-            // hold on the last file until the build finishes
-            await new Promise((r) => setTimeout(r, 300));
+            await new Promise<void>((r) => setTimeout(r, 320));
           }
         }
 
         const result = await buildPromise;
-        setActiveFile(plan.files.length);
+        setActiveFile(plan.files.length - 1); // hold on last file until done
 
-        // Fill in the assistant summary now that the build is complete.
         setChat((c) =>
           c.map((item) =>
             item.id === aid && item.type === "assistant"
@@ -196,30 +214,34 @@ function Workspace() {
         setCodeFiles(result.code ?? []);
         setActiveCode(0);
         setView("preview");
+
+        // ── Phase 4: done → pill (component handles 1.5 s delay internally) ──
         setPhase("done");
-        qc.setQueryData(["me"], (old: typeof me) =>
-          old ? { ...old, credits: old.credits ? { ...old.credits, balance: result.newBalance } : old.credits } : old,
-        );
+
+        // Dismiss status panel 3.5 s after done (gives pill time to show + fade)
+        if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = setTimeout(() => setPhase("idle"), 3500);
+
+        // Update credit balance if returned
+        if ("newBalance" in result) {
+          qc.setQueryData(["me"], (old: typeof me) =>
+            old ? { ...old, credits: old.credits ? { ...old.credits, balance: (result as { newBalance: number }).newBalance } : old.credits } : old,
+          );
+        }
         qc.invalidateQueries({ queryKey: ["project", projectId] });
         qc.invalidateQueries({ queryKey: ["projects"] });
         qc.invalidateQueries({ queryKey: ["ledger"] });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Generation failed";
-        let friendly = msg;
-        if (msg.startsWith("INSUFFICIENT_CREDITS")) {
-          const [, cost, balance] = msg.split(":");
-          friendly = `Not enough credits — need ${cost}, you have ${balance}. Upgrade to Pro for more.`;
-          toast.error(friendly);
-        } else {
-          toast.error(msg);
-        }
-        // Graceful recovery: keep any partial plan/file-tree already shown and
-        // append a recoverable error card with a retry action.
+        const friendly = msg.startsWith("INSUFFICIENT_CREDITS")
+          ? `Usage limit reached — you've used all your monthly allowance. Visit /usage to see your consumption.`
+          : msg;
+        if (!msg.startsWith("INSUFFICIENT_CREDITS")) toast.error(msg);
         setChat((c) => [
           ...c,
           { id: crypto.randomUUID(), type: "error", message: friendly },
         ]);
-        setPhase("done");
+        setPhase("idle");
       }
     },
     [planBuildFn, generate, projectId, qc, me],
@@ -230,8 +252,6 @@ function Workspace() {
     if (!args) return;
     runGeneration(args.prompt, args.answers, args.isIteration);
   }, [runGeneration]);
-
-
 
   const beginPrompt = useCallback(
     async (prompt: string) => {
@@ -248,14 +268,12 @@ function Workspace() {
           await runGeneration(prompt, [], false);
         }
       } catch {
-        // If analysis fails, just build directly
         await runGeneration(prompt, [], false);
       }
     },
     [analyze, runGeneration],
   );
 
-  // Initialize from existing data or kick off a fresh build
   useEffect(() => {
     if (!projectQ.data || !messagesQ.data || startedRef.current) return;
     startedRef.current = true;
@@ -282,7 +300,6 @@ function Workspace() {
     });
     setChat(built);
     if (latestCode.length) setCodeFiles(latestCode);
-
     if (projectQ.data.preview_html) setHtml(projectQ.data.preview_html);
 
     const hasAssistant = dbMessages.some((m) => m.role === "assistant");
@@ -295,9 +312,9 @@ function Workspace() {
       });
       beginPrompt(projectQ.data.prompt);
     } else {
-      setPhase("done");
+      setPhase("idle");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectQ.data, messagesQ.data]);
 
   async function sendFollowUp() {
@@ -305,8 +322,6 @@ function Workspace() {
     if (!text || busy) return;
     setFollowUp("");
     setChat((c) => [...c, { id: crypto.randomUUID(), type: "user", content: text }]);
-
-    // Resolve @mentions + append connected integration context
     let resolved = text;
     for (const plugin of PLUGINS) {
       const mentionRe = new RegExp(`@${plugin.name}\\b`, "gi");
@@ -327,6 +342,10 @@ function Workspace() {
 
   const plan = me?.profile?.plan ?? "free";
 
+  // Usage warning (soft, non-blocking)
+  const balance = me?.credits?.balance ?? null;
+  const showUsageWarning = balance !== null && balance > 0 && balance <= 3;
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <LiveClock />
@@ -339,14 +358,21 @@ function Workspace() {
           >
             {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
           </button>
-          <Link to="/">
-            <CosmicWordmark size={28} />
-          </Link>
+          <Link to="/"><CosmicWordmark size={28} /></Link>
           <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:block">
             / {projectQ.data?.name ?? "Loading…"}
           </span>
         </div>
         <div className="flex items-center gap-2">
+          {showUsageWarning && (
+            <Link
+              to="/usage"
+              className="hidden items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 border border-amber-200 hover:bg-amber-100 sm:flex"
+            >
+              <AlertTriangle className="h-3 w-3" />
+              Low usage — {balance} credits left
+            </Link>
+          )}
           <button
             onClick={() => setPublishOpen(true)}
             disabled={!html}
@@ -490,18 +516,23 @@ function Workspace() {
               );
             })}
 
-            {/* Live status */}
-            {(phase === "thinking" || phase === "planning") && (
+            {/* Live status — driven by real backend events:
+                thinking → glow (planBuild running)
+                working  → sentence streams (real planSentence) → box (real file paths)
+                done     → pill (1.5s internal delay, then 3.5s workspace dismiss) */}
+            {(phase === "thinking" || phase === "working" || phase === "done") && (
               <div className="flex gap-3">
-                <CosmicLogo size={26} animated />
-                <AgentStatus phase={phase} />
-              </div>
-            )}
-            {phase === "working" && files.length > 0 && (
-              <div className="flex gap-3">
-                <CosmicLogo size={26} animated />
-                <div className="min-w-0 flex-1">
-                  <WorkingFiles files={files} activeIndex={activeFile} />
+                <div className="mt-0.5 shrink-0">
+                  <CosmicLogo size={26} animated={phase === "thinking" || phase === "working"} />
+                </div>
+                <div className="min-w-0 flex-1 flex items-start py-0.5">
+                  <AgentStatus
+                    phase={phase === "thinking" ? "thinking" : phase === "done" ? "done" : "working"}
+                    planSentence={planSentence || undefined}
+                    currentFile={files[activeFile] ?? undefined}
+                    totalFiles={files.length}
+                    allFiles={files}
+                  />
                 </div>
               </div>
             )}
@@ -584,7 +615,6 @@ function Workspace() {
           }`}
         >
           <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">
-
             <div className="flex items-center gap-1 rounded-lg bg-card/60 p-0.5">
               <button
                 onClick={() => setView("preview")}
@@ -625,7 +655,6 @@ function Workspace() {
             </div>
           </div>
 
-
           <div className="relative min-h-0 flex-1">
             {!html && !busy && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
@@ -651,7 +680,6 @@ function Workspace() {
             )}
             {html && view === "code" && (
               <div className="flex h-full min-h-0">
-                {/* File tree */}
                 <div className="w-48 shrink-0 overflow-y-auto border-r border-border/60 bg-card/40 p-2 cosmic-scroll">
                   <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                     Files
@@ -673,7 +701,6 @@ function Workspace() {
                     ),
                   )}
                 </div>
-                {/* File content */}
                 <pre className="h-full flex-1 overflow-auto p-4 text-xs leading-relaxed cosmic-scroll">
                   <code className="font-mono text-muted-foreground">
                     {(codeFiles.length ? codeFiles : [{ path: "index.html", content: html }])[
@@ -683,7 +710,6 @@ function Workspace() {
                 </pre>
               </div>
             )}
-            {/* Made with Warp badge (owner context) */}
             {html && view === "preview" && (
               <MadeWithCosmic
                 isOwner
@@ -760,10 +786,7 @@ function PublishDialog({
     }
   }, [open, defaultName, existingSlug]);
 
-  const vanity = slug ? `${slug}.cosmic.host` : "";
-  // The real, working public URL: this app's origin + the published-site route.
-  const liveUrl =
-    slug && typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : "";
+  const liveUrl = slug && typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : "";
 
   async function publish() {
     if (!name.trim()) return;
@@ -822,9 +845,6 @@ function PublishDialog({
               >
                 {liveUrl}
               </a>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Vanity domain <span className="text-foreground">{vanity}</span> coming soon
-              </p>
             </div>
             <div className="flex gap-2">
               <button
@@ -847,7 +867,6 @@ function PublishDialog({
                 <ExternalLink className="h-4 w-4" /> Visit site
               </a>
             </div>
-
           </div>
         )}
       </DialogContent>
