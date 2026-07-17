@@ -10,7 +10,6 @@ import {
   Star, Play, ChevronRight, Sparkles,
 } from "lucide-react";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
-import { HomeBackground } from "@/components/cosmic/home-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
@@ -109,147 +108,45 @@ function useScrolledPast(px: number) {
 // ─── Horizontal brand logo marquee ────────────────────────────────────────────
 // Pure CSS infinite scroll — no JS timers, no layout jank.
 
-const BRAND_LOGOS = [
-  {
-    name: "Google",
-    svg: (
-      <svg viewBox="0 0 74 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <path d="M9.24 8.19v2.46h5.88c-.18 1.38-.64 2.39-1.34 3.1-.86.86-2.2 1.8-4.54 1.8-3.62 0-6.45-2.92-6.45-6.54s2.83-6.54 6.45-6.54c1.95 0 3.38.77 4.43 1.76L15.4 2.5C13.94 1.08 11.98 0 9.24 0 4.28 0 .11 4.04.11 9s4.17 9 9.13 9c2.68 0 4.7-.88 6.28-2.52 1.62-1.62 2.13-3.91 2.13-5.75 0-.57-.04-1.1-.13-1.54H9.24z" fill="rgba(255,255,255,0.55)"/>
-        <path d="M25 6.19c-3.21 0-5.83 2.44-5.83 5.81 0 3.34 2.62 5.81 5.83 5.81s5.83-2.46 5.83-5.81c0-3.37-2.62-5.81-5.83-5.81zm0 9.33c-1.76 0-3.28-1.45-3.28-3.52s1.52-3.52 3.28-3.52 3.28 1.46 3.28 3.52-1.52 3.52-3.28 3.52z" fill="rgba(255,255,255,0.55)"/>
-        <path d="M53.58 7.49h-.09c-.57-.68-1.67-1.3-3.06-1.3C47.53 6.19 45 8.72 45 12c0 3.26 2.53 5.81 5.43 5.81 1.39 0 2.49-.62 3.06-1.32h.09v.81c0 2.22-1.19 3.41-3.1 3.41-1.56 0-2.53-1.11-2.93-2.05l-2.24.93c.64 1.54 2.33 3.43 5.17 3.43 3.0 0 5.54-1.77 5.54-6.08V6.49h-2.44v1zm-2.93 8.03c-1.76 0-3.1-1.5-3.1-3.52s1.34-3.52 3.1-3.52c1.74 0 3.1 1.52 3.1 3.54s-1.36 3.5-3.1 3.5z" fill="rgba(255,255,255,0.55)"/>
-        <path d="M38 6.19c-3.21 0-5.83 2.44-5.83 5.81 0 3.34 2.62 5.81 5.83 5.81s5.83-2.46 5.83-5.81c0-3.37-2.62-5.81-5.83-5.81zm0 9.33c-1.76 0-3.28-1.45-3.28-3.52s1.52-3.52 3.28-3.52 3.28 1.46 3.28 3.52-1.52 3.52-3.28 3.52z" fill="rgba(255,255,255,0.55)"/>
-        <path d="M58 .54h2.56V17.8H58z" fill="rgba(255,255,255,0.55)"/>
-        <path d="M68.54 15.52l-3.27-9.03H62.7l4.93 11.21-2.81 6.24h2.48l7.59-17.45H72.4z" fill="rgba(255,255,255,0.55)"/>
-      </svg>
-    ),
-  },
-  {
-    name: "Stripe",
-    svg: (
-      <svg viewBox="0 0 60 25" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 18, width: "auto" }}>
-        <path d="M59.64 14.28h-8.06c.19 1.93 1.6 2.55 3.2 2.55 1.64 0 2.96-.37 4.05-.95v3.32a8.33 8.33 0 0 1-4.56 1.1c-4.01 0-6.83-2.5-6.83-7.48 0-4.19 2.39-7.52 6.3-7.52 3.92 0 5.96 3.28 5.96 7.5 0 .4-.04 1.26-.06 1.48zm-5.92-5.62c-1.03 0-2.17.73-2.17 2.58h4.25c0-1.85-1.07-2.58-2.08-2.58zM40.95 20.3c-1.44 0-2.32-.6-2.9-1.04l-.02 4.63-3.54.75V5.98h3.14l.19 1.02a4.7 4.7 0 0 1 3.18-1.27c2.9 0 5.62 2.6 5.62 7.4 0 5.23-2.7 7.17-5.67 7.17zM40 9.37c-.95 0-1.54.34-1.97.81l.03 6.43c.4.44.98.78 1.94.78 1.52 0 2.56-1.65 2.56-4.01 0-2.44-1.05-4.01-2.56-4.01zM28.24 5.98h3.55V20.3h-3.55zM25.52 4.29L22 5.06V2.53l3.52-.75zM21.08 6.35l-.23-1.06H17.7V20.3h3.54v-9.81c.83-1.13 2.24-.93 2.67-.78V6.35c-.45-.17-2.2-.48-2.83.0zM13.41 2.07L9.98 2.8l-.01 13.27c0 2.45 1.84 4.25 4.29 4.25 1.36 0 2.35-.25 2.9-.55v-2.9c-.53.22-3.1.96-3.1-1.48V9.1h3.1V6.35h-3.1zm-7.34 6.85c0-.51.42-.7 1.12-.7 1 0 2.26.3 3.26.83V5.88a8.7 8.7 0 0 0-3.26-.6C4.94 5.28 3 6.87 3 9.44c0 3.92 5.4 3.29 5.4 4.98 0 .6-.52.8-1.26.8-1.09 0-2.48-.44-3.58-1.05v3.25c1.22.52 2.44.74 3.58.74 2.73 0 4.6-1.35 4.6-3.96-.01-4.23-5.33-3.47-5.33-4.98z" fill="rgba(255,255,255,0.55)"/>
-      </svg>
-    ),
-  },
-  {
-    name: "PayPal",
-    svg: (
-      <svg viewBox="0 0 80 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="18" fill="rgba(255,255,255,0.55)" letterSpacing="-0.5">PayPal</text>
-      </svg>
-    ),
-  },
-  {
-    name: "Airbnb",
-    svg: (
-      <svg viewBox="0 0 80 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">airbnb</text>
-      </svg>
-    ),
-  },
-  {
-    name: "Notion",
-    svg: (
-      <svg viewBox="0 0 75 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Notion</text>
-      </svg>
-    ),
-  },
-  {
-    name: "Vercel",
-    svg: (
-      <svg viewBox="0 0 212 44" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 18, width: "auto" }}>
-        <path d="M212 0H0v44h212V0z" fill="transparent"/>
-        <path fillRule="evenodd" clipRule="evenodd" d="M24 4L44 38H4L24 4z" fill="rgba(255,255,255,0.55)"/>
-        <text x="55" y="32" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="26" fill="rgba(255,255,255,0.55)" letterSpacing="-0.5">Vercel</text>
-      </svg>
-    ),
-  },
-  {
-    name: "Linear",
-    svg: (
-      <svg viewBox="0 0 75 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Linear</text>
-      </svg>
-    ),
-  },
-  {
-    name: "Figma",
-    svg: (
-      <svg viewBox="0 0 65 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Figma</text>
-      </svg>
-    ),
-  },
-  {
-    name: "Shopify",
-    svg: (
-      <svg viewBox="0 0 82 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Shopify</text>
-      </svg>
-    ),
-  },
-  {
-    name: "GitHub",
-    svg: (
-      <svg viewBox="0 0 75 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">GitHub</text>
-      </svg>
-    ),
-  },
-  {
-    name: "Slack",
-    svg: (
-      <svg viewBox="0 0 65 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Slack</text>
-      </svg>
-    ),
-  },
-  {
-    name: "Twilio",
-    svg: (
-      <svg viewBox="0 0 70 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
-        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Twilio</text>
-      </svg>
-    ),
-  },
+// Clean, consistent text wordmarks in the app font — no fragile SVG paths.
+const BRAND_NAMES = [
+  "Google",
+  "Stripe",
+  "PayPal",
+  "Airbnb",
+  "Notion",
+  "Vercel",
+  "Linear",
+  "Figma",
+  "Shopify",
+  "GitHub",
+  "Slack",
+  "Twilio",
+  "Stripe",
+  "Notion",
+  "Linear",
+  "Vercel",
 ];
 
-// Quadruple for seamless infinite marquee
-const LOGOS_QUAD = [...BRAND_LOGOS, ...BRAND_LOGOS, ...BRAND_LOGOS, ...BRAND_LOGOS];
+// Duplicate enough times to fill the widest viewport while keeping one half-width loop.
+const LOGOS_ROW = [...BRAND_NAMES, ...BRAND_NAMES, ...BRAND_NAMES, ...BRAND_NAMES];
 
 function LogoMarquee() {
   return (
     <div
+      className="w-full overflow-hidden"
       style={{
-        width: "100%",
-        overflow: "hidden",
         maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)",
         WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          width: "max-content",
-          animation: "marquee-x 32s linear infinite",
-        }}
-      >
-        {LOGOS_QUAD.map((logo, i) => (
+      <div className="flex w-max animate-marquee-x">
+        {LOGOS_ROW.map((name, i) => (
           <div
             key={i}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              padding: "0 40px",
-              flexShrink: 0,
-              opacity: 0.7,
-              transition: "opacity 200ms",
-            }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.opacity = "1"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.opacity = "0.7"; }}
+            className="flex flex-none items-center px-8 sm:px-10 text-[15px] sm:text-[16px] font-semibold tracking-tight text-white/35 transition-opacity duration-200 hover:text-white/80"
           >
-            {logo.svg}
+            {name}
           </div>
         ))}
       </div>
@@ -1165,13 +1062,13 @@ function AuthenticatedHome() {
 
   return (
     <div className="relative min-h-screen">
-      <HomeBackground entered />
-      <header className="fixed top-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-4 rounded-full border border-black/8 bg-white/80 px-5 py-2.5 shadow-sm backdrop-blur-xl">
+      <DarkMeshBackground />
+      <header className="fixed top-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-4 rounded-full border border-white/10 bg-white/8 px-5 py-2.5 shadow-lg shadow-black/20 backdrop-blur-xl">
         <Link to="/"><CosmicWordmark /></Link>
         <nav className="hidden items-center gap-1 sm:flex">
-          <Link to="/pricing" className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">Pricing</Link>
-          <Link to="/showcase" className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">Showcase</Link>
-          <button onClick={() => setPluginsOpen(true)} className="rounded-full px-3 py-1.5 text-sm text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-800">Plugins</button>
+          <Link to="/pricing" className="rounded-full px-3 py-1.5 text-sm text-white/60 transition-colors hover:bg-white/10 hover:text-white">Pricing</Link>
+          <Link to="/showcase" className="rounded-full px-3 py-1.5 text-sm text-white/60 transition-colors hover:bg-white/10 hover:text-white">Showcase</Link>
+          <button onClick={() => setPluginsOpen(true)} className="rounded-full px-3 py-1.5 text-sm text-white/60 transition-colors hover:bg-white/10 hover:text-white">Plugins</button>
         </nav>
         <div className="flex items-center gap-2">
           {credits !== null && (
@@ -1186,8 +1083,8 @@ function AuthenticatedHome() {
       <main id="main-content" className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 pb-20 pt-24">
         <motion.div initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }} className="w-full text-center">
           <h1 className="mb-4 font-display text-[clamp(3.2rem,11vw,7.5rem)] font-700 leading-none tracking-tight text-gradient-cosmic drop-shadow-[0_2px_24px_rgba(140,90,255,0.25)]">Warp</h1>
-          <p className="mx-auto mb-10 max-w-lg text-balance text-lg leading-relaxed text-gray-700 drop-shadow-[0_1px_3px_rgba(255,255,255,0.8)]">Warp your idea into a website — in seconds.</p>
-          <motion.div animate={{ boxShadow: focused ? "0 0 0 2px rgba(120,80,255,0.45), 0 8px 50px rgba(120,80,255,0.18)" : "0 2px 24px rgba(0,0,0,0.10), 0 0 0 1px rgba(0,0,0,0.07)" }} transition={{ duration: 0.2 }} className="overflow-hidden rounded-3xl bg-white/88 backdrop-blur-2xl" style={{ backgroundColor: "rgba(255,255,255,0.88)" }}>
+          <p className="mx-auto mb-10 max-w-lg text-balance text-lg leading-relaxed text-white/55">Warp your idea into a website — in seconds.</p>
+          <motion.div animate={{ boxShadow: focused ? "0 0 0 2px rgba(120,80,255,0.45), 0 8px 50px rgba(120,80,255,0.18)" : "0 0 0 1px rgba(255,255,255,0.08), 0 8px 40px rgba(0,0,0,0.35)" }} transition={{ duration: 0.2 }} className="overflow-hidden rounded-3xl border border-white/10 bg-white/6 backdrop-blur-2xl" style={{ backgroundColor: "rgba(255,255,255,0.06)" }}>
             {connectedList.length > 0 && (
               <div className="flex flex-wrap gap-1.5 px-4 pt-3">
                 {connectedList.map((p) => { const Icon = p.icon; return (
@@ -1209,31 +1106,31 @@ function AuthenticatedHome() {
             )}
             <div className="flex items-end gap-3 px-4 py-3">
               <div className="relative flex-1 py-1">
-                <AnimatedPlaceholder visible={!prompt && !focused} />
+                <AnimatedPlaceholder visible={!prompt && !focused} dark />
                 <AtMentionTextarea textareaRef={taRef} value={prompt} onChange={setPrompt} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
-                  rows={1} placeholder="" className="max-h-[200px] min-h-[1.5rem] w-full resize-none bg-transparent text-[16px] text-gray-800 outline-none placeholder:text-gray-400" options={MENTION_OPTIONS} />
+                  rows={1} placeholder="" className="max-h-[200px] min-h-[1.5rem] w-full resize-none bg-transparent text-[16px] text-white/90 outline-none placeholder:text-white/40" options={MENTION_OPTIONS} />
               </div>
               <button onClick={() => submit()} disabled={!prompt.trim() || busy} className="mb-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-cosmic text-white shadow-lg transition-all hover:scale-105 hover:opacity-90 disabled:scale-100 disabled:opacity-30" aria-label="Build">
                 {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
               </button>
             </div>
-            <div className="flex items-center gap-1 border-t border-black/6 px-3 py-2">
+            <div className="flex items-center gap-1 border-t border-white/10 px-3 py-2">
               <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" className="hidden" onChange={onFiles} />
-              <button onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-700" aria-label="Attach"><Plus className="h-3.5 w-3.5" /> Attach</button>
-              <button onClick={() => setPluginsOpen(true)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-700">
-                Plugins {connectedList.length > 0 && <span className="rounded-full bg-primary/15 px-1 text-[9px] text-primary">{connectedList.length}</span>}
+              <button onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-white/45 transition-colors hover:bg-white/10 hover:text-white/80" aria-label="Attach"><Plus className="h-3.5 w-3.5" /> Attach</button>
+              <button onClick={() => setPluginsOpen(true)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-white/45 transition-colors hover:bg-white/10 hover:text-white/80">
+                Plugins {connectedList.length > 0 && <span className="rounded-full bg-primary/20 px-1 text-[9px] text-primary">{connectedList.length}</span>}
               </button>
               <div className="ml-auto relative">
-                <button onClick={() => setModelOpen((o) => !o)} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-700">
+                <button onClick={() => setModelOpen((o) => !o)} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-white/45 transition-colors hover:bg-white/10 hover:text-white/80">
                   {currentModel.label} <ChevronDown className="h-3 w-3" />
                 </button>
                 <AnimatePresence>
                   {modelOpen && (
-                    <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.14 }} className="absolute bottom-full right-0 mb-1.5 z-50 w-48 rounded-2xl border border-black/8 bg-white p-1.5 shadow-xl">
+                    <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.14 }} className="absolute bottom-full right-0 mb-1.5 z-50 w-48 rounded-2xl border border-white/10 bg-[#0F0F18] p-1.5 shadow-xl">
                       {MODEL_OPTIONS.map((m) => (
-                        <button key={m.id} onClick={() => selectModel(m.id)} className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors hover:bg-gray-50 ${selectedModel === m.id ? "text-gray-900" : "text-gray-500"}`}>
-                          <div><div className="text-sm font-medium">{m.label}</div><div className="text-[11px] text-gray-400">{m.sub}</div></div>
+                        <button key={m.id} onClick={() => selectModel(m.id)} className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors hover:bg-white/8 ${selectedModel === m.id ? "text-white" : "text-white/55"}`}>
+                          <div><div className="text-sm font-medium">{m.label}</div><div className="text-[11px] text-white/40">{m.sub}</div></div>
                           {selectedModel === m.id && <div className="h-1.5 w-1.5 rounded-full bg-primary" />}
                         </button>
                       ))}
@@ -1245,26 +1142,26 @@ function AuthenticatedHome() {
           </motion.div>
           <AnimatePresence>
             {clarifying && (
-              <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }} className="mt-3 rounded-3xl border border-black/7 bg-white/88 p-5 text-left shadow-sm backdrop-blur-2xl" style={{ backgroundColor: "rgba(255,255,255,0.88)" }}>
+              <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25 }} className="mt-3 rounded-3xl border border-white/10 bg-[#0F0F18]/90 p-5 text-left shadow-sm backdrop-blur-2xl">
                 <div className="mb-4 flex items-start justify-between gap-3">
-                  <p className="text-sm leading-relaxed text-gray-600">{clarifying.intro}</p>
+                  <p className="text-sm leading-relaxed text-white/65">{clarifying.intro}</p>
                   <div className="flex shrink-0 gap-2">
-                    <button onClick={autoAnswer} className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20"><Wand2 className="h-3.5 w-3.5" /> Auto-answer</button>
-                    <button onClick={() => setClarifying(null)} className="grid h-7 w-7 place-items-center rounded-full text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-700"><X className="h-3.5 w-3.5" /></button>
+                    <button onClick={autoAnswer} className="flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/25"><Wand2 className="h-3.5 w-3.5" /> Auto-answer</button>
+                    <button onClick={() => setClarifying(null)} className="grid h-7 w-7 place-items-center rounded-full text-white/45 transition-colors hover:bg-white/10 hover:text-white"><X className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>
                 <div className="space-y-4">
                   {clarifying.questions.map((q, qi) => (
                     <div key={qi}>
-                      <p className="mb-2 text-sm font-medium text-gray-800">{q.question}</p>
+                      <p className="mb-2 text-sm font-medium text-white/90">{q.question}</p>
                       <div className="flex flex-wrap gap-2">
                         {q.options.map((opt, oi) => {
                           const selected = clarifying.answers[qi] === opt;
                           const suggested = oi === q.suggested && clarifying.answers[qi] === null;
                           return (
-                            <button key={oi} onClick={() => selectAnswer(qi, opt)} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-all ${selected ? "border-primary/50 bg-primary/10 text-primary" : suggested ? "border-black/15 bg-black/5 text-gray-700" : "border-black/10 bg-transparent text-gray-500 hover:border-black/20 hover:text-gray-800"}`}>
+                            <button key={oi} onClick={() => selectAnswer(qi, opt)} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-all ${selected ? "border-primary/40 bg-primary/15 text-primary" : suggested ? "border-white/15 bg-white/8 text-white/80" : "border-white/10 bg-transparent text-white/55 hover:border-white/20 hover:text-white"}`}>
                               {selected && <Check className="h-3 w-3 shrink-0 text-primary" />}{opt}
-                              {suggested && !selected && <span className="rounded-full bg-black/8 px-1.5 text-[9px] text-gray-500">suggested</span>}
+                              {suggested && !selected && <span className="rounded-full bg-white/10 px-1.5 text-[9px] text-white/50">suggested</span>}
                             </button>
                           );
                         })}
@@ -1273,7 +1170,7 @@ function AuthenticatedHome() {
                   ))}
                 </div>
                 <div className="mt-5 flex items-center justify-between">
-                  <p className="text-xs text-gray-400">{clarifying.answers.every((a) => a !== null) ? "All answered — ready!" : `${clarifying.answers.filter((a) => a !== null).length} / ${clarifying.questions.length} answered`}</p>
+                  <p className="text-xs text-white/40">{clarifying.answers.every((a) => a !== null) ? "All answered — ready!" : `${clarifying.answers.filter((a) => a !== null).length} / ${clarifying.questions.length} answered`}</p>
                   <button onClick={buildWithAnswers} disabled={submitting} className="flex items-center gap-2 rounded-full bg-gradient-cosmic px-5 py-2 text-sm font-semibold text-white transition-all hover:scale-105 hover:shadow-lg disabled:scale-100 disabled:opacity-50">
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}Build Now
                   </button>
@@ -1284,13 +1181,13 @@ function AuthenticatedHome() {
           {!clarifying && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }} className="mt-5 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
-                <button key={s} onClick={() => { setPrompt(s); submit(s); }} disabled={busy} className="rounded-full border border-black/10 bg-white/75 px-4 py-1.5 text-sm text-gray-600 shadow-sm backdrop-blur transition-colors hover:border-black/15 hover:bg-white hover:text-gray-900 disabled:opacity-40">{s}</button>
+                <button key={s} onClick={() => { setPrompt(s); submit(s); }} disabled={busy} className="rounded-full border border-white/10 bg-white/6 px-4 py-1.5 text-sm text-white/60 shadow-sm backdrop-blur transition-colors hover:border-white/18 hover:bg-white/10 hover:text-white disabled:opacity-40">{s}</button>
               ))}
             </motion.div>
           )}
           {!clarifying && (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }} className="mt-6 flex justify-center">
-              <Link to="/agent" className="group flex items-center gap-2 rounded-full border border-primary/20 bg-white/80 px-4 py-2 text-sm font-medium text-gray-700 shadow-sm backdrop-blur transition-all hover:border-primary/40 hover:bg-white hover:shadow-md">
+              <Link to="/agent" className="group flex items-center gap-2 rounded-full border border-primary/25 bg-white/6 px-4 py-2 text-sm font-medium text-white/80 shadow-sm backdrop-blur transition-all hover:border-primary/40 hover:bg-white/10 hover:shadow-md">
                 <Bot className="h-4 w-4 text-primary" />Create your automation with Superagent
                 <span className="rounded-full bg-gradient-cosmic px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">New</span>
                 <ArrowRight className="h-3.5 w-3.5 text-primary transition-transform group-hover:translate-x-0.5" />
@@ -1301,20 +1198,20 @@ function AuthenticatedHome() {
         {projectsQ.data && projectsQ.data.length > 0 && (
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.3 }} className="mt-16 w-full">
             <div className="mb-4 flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-widest text-gray-500 drop-shadow-[0_1px_2px_rgba(255,255,255,0.8)]">Recent</p>
-              <Link to="/showcase" className="flex items-center gap-1 text-xs text-gray-500 transition-colors hover:text-gray-800">Showcase <ExternalLink className="h-3 w-3" /></Link>
+              <p className="text-xs font-medium uppercase tracking-widest text-white/45">Recent</p>
+              <Link to="/showcase" className="flex items-center gap-1 text-xs text-white/45 transition-colors hover:text-white">Showcase <ExternalLink className="h-3 w-3" /></Link>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {projectsQ.data.slice(0, 6).map((p) => (
-                <Link key={p.id} to="/workspace/$projectId" params={{ projectId: p.id }} search={{}} className="group rounded-2xl border border-black/8 bg-white/85 p-4 shadow-sm backdrop-blur-md transition-all hover:border-black/12 hover:bg-white hover:shadow-md" style={{ backgroundColor: "rgba(255,255,255,0.85)" }}>
+                <Link key={p.id} to="/workspace/$projectId" params={{ projectId: p.id }} search={{}} className="group rounded-2xl border border-white/8 bg-white/6 p-4 shadow-sm backdrop-blur-md transition-all hover:border-white/14 hover:bg-white/10 hover:shadow-md" style={{ backgroundColor: "rgba(255,255,255,0.06)" }}>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="truncate text-sm font-semibold text-gray-800">{p.name}</h3>
-                    {p.published ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-600 border border-emerald-200"><Globe className="h-2.5 w-2.5" />Live</span>
-                      : <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] capitalize text-gray-500">{p.status}</span>}
+                    <h3 className="truncate text-sm font-semibold text-white/90">{p.name}</h3>
+                    {p.published ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20"><Globe className="h-2.5 w-2.5" />Live</span>
+                      : <span className="shrink-0 rounded-full bg-white/8 px-2 py-0.5 text-[10px] capitalize text-white/50">{p.status}</span>}
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-gray-500">{p.prompt || "No description"}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-white/45">{p.prompt || "No description"}</p>
                   <div className="mt-3 flex items-center justify-between">
-                    <span className="text-[11px] text-gray-400">@{me?.profile?.display_name ?? "you"}</span>
+                    <span className="text-[11px] text-white/35">@{me?.profile?.display_name ?? "you"}</span>
                     <span className="flex items-center gap-1 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100">Open <ArrowRight className="h-3 w-3" /></span>
                   </div>
                 </Link>

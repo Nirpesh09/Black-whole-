@@ -171,6 +171,9 @@
   0%   { transform: translateX(0); }
   100% { transform: translateX(-50%); }
 }
+@utility animate-marquee-x {
+  animation: marquee-x 32s linear infinite;
+}
 
 /* ── Lovable-style orb animations ─────────────────────────────── */
 @keyframes orb-float-1 {
