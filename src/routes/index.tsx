@@ -106,56 +106,153 @@ function useScrolledPast(px: number) {
   return past;
 }
 
-// ─── Vertical infinite ticker ─────────────────────────────────────────────────
+// ─── Horizontal brand logo marquee ────────────────────────────────────────────
+// Pure CSS infinite scroll — no JS timers, no layout jank.
 
-const TICKER_ITEMS = [
-  { icon: "⚡", text: "SaaS dashboard with dark mode" },
-  { icon: "☕", text: "Coffee shop with online ordering" },
-  { icon: "✦",  text: "Personal portfolio & blog" },
-  { icon: "🛍", text: "E-commerce store for handmade goods" },
-  { icon: "🍽", text: "Restaurant menu & reservations" },
-  { icon: "🏢", text: "Agency website with case studies" },
-  { icon: "📊", text: "Analytics dashboard for startups" },
-  { icon: "🎨", text: "Creative studio showcase" },
-  { icon: "💼", text: "Consulting firm landing page" },
-  { icon: "🎵", text: "Music artist portfolio" },
-  { icon: "🏋", text: "Fitness studio class schedule" },
-  { icon: "📚", text: "Online course landing page" },
-  { icon: "🌿", text: "Wellness brand & booking" },
-  { icon: "🚀", text: "Startup launch page with waitlist" },
-  { icon: "🏠", text: "Real estate listings site" },
-  { icon: "🎮", text: "Gaming studio showcase" },
+const BRAND_LOGOS = [
+  {
+    name: "Google",
+    svg: (
+      <svg viewBox="0 0 74 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <path d="M9.24 8.19v2.46h5.88c-.18 1.38-.64 2.39-1.34 3.1-.86.86-2.2 1.8-4.54 1.8-3.62 0-6.45-2.92-6.45-6.54s2.83-6.54 6.45-6.54c1.95 0 3.38.77 4.43 1.76L15.4 2.5C13.94 1.08 11.98 0 9.24 0 4.28 0 .11 4.04.11 9s4.17 9 9.13 9c2.68 0 4.7-.88 6.28-2.52 1.62-1.62 2.13-3.91 2.13-5.75 0-.57-.04-1.1-.13-1.54H9.24z" fill="rgba(255,255,255,0.55)"/>
+        <path d="M25 6.19c-3.21 0-5.83 2.44-5.83 5.81 0 3.34 2.62 5.81 5.83 5.81s5.83-2.46 5.83-5.81c0-3.37-2.62-5.81-5.83-5.81zm0 9.33c-1.76 0-3.28-1.45-3.28-3.52s1.52-3.52 3.28-3.52 3.28 1.46 3.28 3.52-1.52 3.52-3.28 3.52z" fill="rgba(255,255,255,0.55)"/>
+        <path d="M53.58 7.49h-.09c-.57-.68-1.67-1.3-3.06-1.3C47.53 6.19 45 8.72 45 12c0 3.26 2.53 5.81 5.43 5.81 1.39 0 2.49-.62 3.06-1.32h.09v.81c0 2.22-1.19 3.41-3.1 3.41-1.56 0-2.53-1.11-2.93-2.05l-2.24.93c.64 1.54 2.33 3.43 5.17 3.43 3.0 0 5.54-1.77 5.54-6.08V6.49h-2.44v1zm-2.93 8.03c-1.76 0-3.1-1.5-3.1-3.52s1.34-3.52 3.1-3.52c1.74 0 3.1 1.52 3.1 3.54s-1.36 3.5-3.1 3.5z" fill="rgba(255,255,255,0.55)"/>
+        <path d="M38 6.19c-3.21 0-5.83 2.44-5.83 5.81 0 3.34 2.62 5.81 5.83 5.81s5.83-2.46 5.83-5.81c0-3.37-2.62-5.81-5.83-5.81zm0 9.33c-1.76 0-3.28-1.45-3.28-3.52s1.52-3.52 3.28-3.52 3.28 1.46 3.28 3.52-1.52 3.52-3.28 3.52z" fill="rgba(255,255,255,0.55)"/>
+        <path d="M58 .54h2.56V17.8H58z" fill="rgba(255,255,255,0.55)"/>
+        <path d="M68.54 15.52l-3.27-9.03H62.7l4.93 11.21-2.81 6.24h2.48l7.59-17.45H72.4z" fill="rgba(255,255,255,0.55)"/>
+      </svg>
+    ),
+  },
+  {
+    name: "Stripe",
+    svg: (
+      <svg viewBox="0 0 60 25" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 18, width: "auto" }}>
+        <path d="M59.64 14.28h-8.06c.19 1.93 1.6 2.55 3.2 2.55 1.64 0 2.96-.37 4.05-.95v3.32a8.33 8.33 0 0 1-4.56 1.1c-4.01 0-6.83-2.5-6.83-7.48 0-4.19 2.39-7.52 6.3-7.52 3.92 0 5.96 3.28 5.96 7.5 0 .4-.04 1.26-.06 1.48zm-5.92-5.62c-1.03 0-2.17.73-2.17 2.58h4.25c0-1.85-1.07-2.58-2.08-2.58zM40.95 20.3c-1.44 0-2.32-.6-2.9-1.04l-.02 4.63-3.54.75V5.98h3.14l.19 1.02a4.7 4.7 0 0 1 3.18-1.27c2.9 0 5.62 2.6 5.62 7.4 0 5.23-2.7 7.17-5.67 7.17zM40 9.37c-.95 0-1.54.34-1.97.81l.03 6.43c.4.44.98.78 1.94.78 1.52 0 2.56-1.65 2.56-4.01 0-2.44-1.05-4.01-2.56-4.01zM28.24 5.98h3.55V20.3h-3.55zM25.52 4.29L22 5.06V2.53l3.52-.75zM21.08 6.35l-.23-1.06H17.7V20.3h3.54v-9.81c.83-1.13 2.24-.93 2.67-.78V6.35c-.45-.17-2.2-.48-2.83.0zM13.41 2.07L9.98 2.8l-.01 13.27c0 2.45 1.84 4.25 4.29 4.25 1.36 0 2.35-.25 2.9-.55v-2.9c-.53.22-3.1.96-3.1-1.48V9.1h3.1V6.35h-3.1zm-7.34 6.85c0-.51.42-.7 1.12-.7 1 0 2.26.3 3.26.83V5.88a8.7 8.7 0 0 0-3.26-.6C4.94 5.28 3 6.87 3 9.44c0 3.92 5.4 3.29 5.4 4.98 0 .6-.52.8-1.26.8-1.09 0-2.48-.44-3.58-1.05v3.25c1.22.52 2.44.74 3.58.74 2.73 0 4.6-1.35 4.6-3.96-.01-4.23-5.33-3.47-5.33-4.98z" fill="rgba(255,255,255,0.55)"/>
+      </svg>
+    ),
+  },
+  {
+    name: "PayPal",
+    svg: (
+      <svg viewBox="0 0 80 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="18" fill="rgba(255,255,255,0.55)" letterSpacing="-0.5">PayPal</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Airbnb",
+    svg: (
+      <svg viewBox="0 0 80 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">airbnb</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Notion",
+    svg: (
+      <svg viewBox="0 0 75 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Notion</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Vercel",
+    svg: (
+      <svg viewBox="0 0 212 44" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 18, width: "auto" }}>
+        <path d="M212 0H0v44h212V0z" fill="transparent"/>
+        <path fillRule="evenodd" clipRule="evenodd" d="M24 4L44 38H4L24 4z" fill="rgba(255,255,255,0.55)"/>
+        <text x="55" y="32" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="26" fill="rgba(255,255,255,0.55)" letterSpacing="-0.5">Vercel</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Linear",
+    svg: (
+      <svg viewBox="0 0 75 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Linear</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Figma",
+    svg: (
+      <svg viewBox="0 0 65 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Figma</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Shopify",
+    svg: (
+      <svg viewBox="0 0 82 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Shopify</text>
+      </svg>
+    ),
+  },
+  {
+    name: "GitHub",
+    svg: (
+      <svg viewBox="0 0 75 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">GitHub</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Slack",
+    svg: (
+      <svg viewBox="0 0 65 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Slack</text>
+      </svg>
+    ),
+  },
+  {
+    name: "Twilio",
+    svg: (
+      <svg viewBox="0 0 70 22" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 20, width: "auto" }}>
+        <text x="0" y="17" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="17" fill="rgba(255,255,255,0.55)" letterSpacing="-0.3">Twilio</text>
+      </svg>
+    ),
+  },
 ];
 
-// Duplicate for seamless loop
-const TICKER_DOUBLED = [...TICKER_ITEMS, ...TICKER_ITEMS];
+// Quadruple for seamless infinite marquee
+const LOGOS_QUAD = [...BRAND_LOGOS, ...BRAND_LOGOS, ...BRAND_LOGOS, ...BRAND_LOGOS];
 
-function VerticalTicker() {
+function LogoMarquee() {
   return (
     <div
-      className="relative w-full overflow-hidden"
-      style={{ height: 220, maskImage: "linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%)" }}
+      style={{
+        width: "100%",
+        overflow: "hidden",
+        maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)",
+        WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)",
+      }}
     >
-      <motion.div
-        animate={{ y: ["0%", "-50%"] }}
-        transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
-        className="flex flex-col gap-2"
+      <div
+        style={{
+          display: "flex",
+          width: "max-content",
+          animation: "marquee-x 32s linear infinite",
+        }}
       >
-        {TICKER_DOUBLED.map((item, i) => (
+        {LOGOS_QUAD.map((logo, i) => (
           <div
             key={i}
-            className="flex items-center justify-center gap-2.5 py-1.5"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              padding: "0 40px",
+              flexShrink: 0,
+              opacity: 0.7,
+              transition: "opacity 200ms",
+            }}
+            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.opacity = "1"; }}
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.opacity = "0.7"; }}
           >
-            <span className="text-lg leading-none">{item.icon}</span>
-            <span
-              className="text-sm font-medium text-white/50 whitespace-nowrap"
-              style={{ letterSpacing: "0.01em" }}
-            >
-              {item.text}
-            </span>
+            {logo.svg}
           </div>
         ))}
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -563,40 +660,74 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
             </span>
           </motion.div>
 
-          {/* Headline — word-by-word stagger */}
+          {/* Headline — word-by-word stagger with working gradient */}
           <h1
-            className="mb-6 font-display font-bold leading-[1.04] tracking-tight"
-            style={{ fontSize: "clamp(2.8rem, 6.5vw, 6.5rem)" }}
+            className="mb-6 font-bold leading-[1.04] tracking-tight"
+            style={{ fontSize: "clamp(2.6rem, 6vw, 6rem)", fontWeight: 800, letterSpacing: "-0.03em" }}
           >
-            <span
-              style={{
-                backgroundImage: "linear-gradient(135deg, #fff 30%, rgba(167,139,250,0.9) 65%, rgba(96,165,250,0.85) 100%)",
-              }}
-            >
-              <WordStagger text="Warp your idea" gradient delay={0.1} reduced={reduced} />
+            {/* Gradient line — each word carries its own gradient clip so it's always visible */}
+            <span style={{ display: "block" }}>
+              {["Warp", "your", "idea"].map((word, i) => (
+                <motion.span
+                  key={word}
+                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 32, filter: "blur(8px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.1 + i * 0.09 }}
+                  style={{
+                    display: "inline-block",
+                    marginRight: "0.22em",
+                    backgroundImage: "linear-gradient(135deg, #ffffff 20%, #a78bfa 60%, #60a5fa 100%)",
+                    WebkitBackgroundClip: "text",
+                    WebkitTextFillColor: "transparent",
+                    backgroundClip: "text",
+                  }}
+                >
+                  {word}
+                </motion.span>
+              ))}
             </span>
-            <br />
-            <span className="text-white/90">
-              <WordStagger text="into a website." delay={0.38} reduced={reduced} />
+            {/* White line */}
+            <span style={{ display: "block" }}>
+              {["into", "a", "website."].map((word, i) => (
+                <motion.span
+                  key={word}
+                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 32, filter: "blur(8px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.37 + i * 0.09 }}
+                  style={{
+                    display: "inline-block",
+                    marginRight: "0.22em",
+                    color: "rgba(255,255,255,0.92)",
+                  }}
+                >
+                  {word}
+                </motion.span>
+              ))}
             </span>
           </h1>
 
-          {/* Sub */}
-          <p
-            className="mx-auto mb-10 max-w-[520px] text-balance leading-relaxed text-white/50"
-            style={{ fontSize: "clamp(1rem, 1.4vw, 1.15rem)" }}
+          {/* Sub — animated fade-up */}
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.65 }}
+            className="mx-auto mb-10 max-w-[520px] leading-relaxed"
+            style={{ fontSize: "clamp(1rem, 1.4vw, 1.15rem)", color: "rgba(255,255,255,0.48)", fontWeight: 400 }}
           >
             Describe anything. Warp builds it live — editable and ready to publish in under 30 seconds.
-          </p>
+          </motion.p>
 
-          {/* Vertical ticker — what can Warp build? */}
+          {/* Logo marquee — trusted by teams using */}
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35, duration: 0.6 }}
-            className="mb-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.75, duration: 0.8 }}
+            className="mb-10 w-full"
           >
-            <VerticalTicker />
+            <p className="mb-4 text-center text-xs font-medium uppercase tracking-[0.18em]" style={{ color: "rgba(255,255,255,0.22)" }}>
+              Builds sites for teams at
+            </p>
+            <LogoMarquee />
           </motion.div>
 
           {/* Prompt box */}

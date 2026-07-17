@@ -1,5 +1,7 @@
 // Server-only AI logic for the Warp agent.
-import { generateText, Output } from "ai";
+// Uses generateObject (not generateText + Output.object) for reliable structured output
+// across all providers including Google's OpenAI-compatible Gemini endpoint.
+import { generateObject, generateText } from "ai";
 import { z } from "zod";
 import { getModelProvider, type AIModel } from "./ai-gateway.server";
 
@@ -26,7 +28,7 @@ export async function fetchCloneReference(url: string): Promise<CloneReference |
     const timeout = setTimeout(() => controller.abort(), 12000);
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; WarpBot/1.0; +https://cosmicagent.lovable.app)",
+        "User-Agent": "Mozilla/5.0 (compatible; WarpBot/1.0; +https://warpbuilder.app)",
         Accept: "text/html,application/xhtml+xml",
       },
       redirect: "follow",
@@ -94,14 +96,24 @@ const analyzeSchema = z.object({
 
 export async function analyzePromptAI(prompt: string, model: AIModel = "gpt-4o-mini") {
   const provider = getModelProvider(model);
-  const { output } = await generateText({
-    model: provider,
-    output: Output.object({ schema: analyzeSchema }),
-    system: `${PERSONA}
+  try {
+    const { object } = await generateObject({
+      model: provider,
+      schema: analyzeSchema,
+      system: `${PERSONA}
 The user gives you a website idea. Analyze it and produce 2 to 4 short, high-impact clarifying questions that will make the final website dramatically better (e.g. style/vibe, color direction, target audience, key sections, tone). Each question must have 2-4 concrete clickable options. Pick the best default option index in "suggested". Keep "intro" to one friendly sentence acknowledging the idea. Always set needsClarification true unless the prompt is already extremely detailed.`,
-    prompt: `Website idea: """${prompt}"""`,
-  });
-  return output;
+      prompt: `Website idea: """${prompt}"""`,
+    });
+    return object;
+  } catch (err) {
+    // If structured output fails, return a safe no-clarification default
+    console.error("[analyzePromptAI] generateObject failed:", err);
+    return {
+      needsClarification: false,
+      intro: "Great idea! Building it now.",
+      questions: [] as ClarifyQuestion[],
+    };
+  }
 }
 
 // ---- Phase 1: fast planning (name, summary, plan, files) ----
@@ -128,19 +140,52 @@ export async function planBuildAI(opts: {
     : "";
   const clone = cloneBlock(opts.cloneReference);
 
-  const { output } = await generateText({
-    model: provider,
-    output: Output.object({ schema: planSchema }),
-    system: `${PERSONA}
+  try {
+    const { object } = await generateObject({
+      model: provider,
+      schema: planSchema,
+      system: `${PERSONA}
 
 You are about to build a website. Produce ONLY the build plan (no HTML yet) so the user can watch progress in real time.
 - "name": short product name (2-4 words).
-- "summary": one friendly first-person sentence describing what you'll build (e.g. "I built a sleek...").
+- "summary": one friendly first-person sentence describing what you'll build (e.g. "I'll build a sleek coffee shop site with online ordering and a warm amber palette.").
 - "plan": 3-7 concise present-tense action steps (e.g. "Set up the hero and layout"). If a CLONE TARGET is provided, the steps should describe recreating that site's sections.
 - "files": 3-10 realistic file paths you are conceptually creating (e.g. "index.html", "styles/main.css", "components/Hero.tsx").`,
-    prompt: `Idea: """${opts.prompt}"""\n\nUser preferences:\n${answerText}${iteration}${clone}`,
-  });
-  return output;
+      prompt: `Idea: """${opts.prompt}"""\n\nUser preferences:\n${answerText}${iteration}${clone}`,
+    });
+    return object;
+  } catch (err) {
+    console.error("[planBuildAI] generateObject failed:", err);
+    // Fallback: generate a minimal plan from plain text
+    const { text } = await generateText({
+      model: provider,
+      system: PERSONA,
+      prompt: `Give me a short name (2-4 words), a one-sentence summary starting with "I'll", three to five action steps, and three file names for building this website. Format as JSON with keys: name, summary, plan (array), files (array). Idea: """${opts.prompt}"""`,
+    });
+    try {
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]) as {
+          name?: string;
+          summary?: string;
+          plan?: string[];
+          files?: string[];
+        };
+        return {
+          name: parsed.name ?? "My Website",
+          summary: parsed.summary ?? "I'll build a beautiful website for you.",
+          plan: Array.isArray(parsed.plan) ? parsed.plan.slice(0, 7) : ["Design layout", "Build sections", "Polish and finalize"],
+          files: Array.isArray(parsed.files) ? parsed.files.slice(0, 10) : ["index.html", "styles.css", "script.js"],
+        };
+      }
+    } catch {}
+    return {
+      name: "My Website",
+      summary: "I'll build a beautiful, responsive website based on your idea.",
+      plan: ["Design the layout and hero section", "Build the main content sections", "Add styling and animations", "Polish and finalize"],
+      files: ["index.html", "styles.css", "script.js"],
+    };
+  }
 }
 
 // ---- Phase 2: generate the full HTML for the agreed plan ----
@@ -206,10 +251,7 @@ export async function generateHtmlAI(opts: {
     : "";
   const clone = cloneBlock(opts.cloneReference);
 
-  const { output } = await generateText({
-    model: provider,
-    output: Output.object({ schema: filesSchema }),
-    system: `${PERSONA}
+  const systemPrompt = `${PERSONA}
 
 You generate a COMPLETE, production-quality website as a small MULTI-FILE project in the "files" array. Each file has a "path" and full "content".
 
@@ -220,8 +262,9 @@ STRICT RULES:
 - Modern, premium, responsive design with strong visual hierarchy, generous spacing, smooth hover states, and tasteful animation.
 - You MAY load Google Fonts via a <link> tag and use images from https://images.unsplash.com or https://picsum.photos. No other external scripts/frameworks.
 - Make it genuinely impressive and complete (hero, real sections, footer) — never a placeholder.
-- If a CLONE TARGET is provided, faithfully recreate its layout, sections, copy and overall feel (you may refine and polish it).`,
-    prompt: `Build this website titled "${opts.name}".
+- If a CLONE TARGET is provided, faithfully recreate its layout, sections, copy and overall feel (you may refine and polish it).`;
+
+  const userPrompt = `Build this website titled "${opts.name}".
 
 Idea: """${opts.prompt}"""
 
@@ -229,12 +272,45 @@ Approved plan:
 ${opts.plan.map((p, i) => `${i + 1}. ${p}`).join("\n")}
 
 User preferences:
-${answerText}${iterationContext}${clone}`,
-  });
+${answerText}${iterationContext}${clone}`;
 
-  const files = (output.files ?? []).filter((f) => f.path && f.content);
-  const html = assembleHtml(files);
-  return { files, html };
+  try {
+    const { object } = await generateObject({
+      model: provider,
+      schema: filesSchema,
+      system: systemPrompt,
+      prompt: userPrompt,
+    });
+    const files = (object.files ?? []).filter((f) => f.path && f.content);
+    const html = assembleHtml(files);
+    return { files, html };
+  } catch (err) {
+    console.error("[generateHtmlAI] generateObject failed, falling back to generateText:", err);
+    // Fallback: ask for raw JSON in plain text mode
+    const { text } = await generateText({
+      model: provider,
+      system: systemPrompt,
+      prompt: `${userPrompt}
+
+IMPORTANT: Respond with ONLY a valid JSON object matching this schema exactly:
+{"files": [{"path": "index.html", "content": "..."}, {"path": "styles.css", "content": "..."}, {"path": "script.js", "content": "..."}]}
+No markdown, no explanation, just the raw JSON.`,
+    });
+    try {
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]) as { files?: GeneratedFile[] };
+        const files = (parsed.files ?? []).filter((f: GeneratedFile) => f.path && f.content);
+        if (files.length > 0) {
+          const html = assembleHtml(files);
+          return { files, html };
+        }
+      }
+    } catch (parseErr) {
+      console.error("[generateHtmlAI] JSON parse fallback also failed:", parseErr);
+    }
+    throw new Error("AI generation failed after all retries. Please try again.");
+  }
 }
 
 export async function autoAnswerAI(prompt: string, questions: ClarifyQuestion[]) {
