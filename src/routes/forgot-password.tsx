@@ -147,6 +147,7 @@ function ForgotPasswordPage() {
 
         <Link
           to="/auth"
+          search={{ redirect: undefined }}
           className="mt-5 flex items-center justify-center gap-1.5 text-sm text-[#818cf8] hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to sign in

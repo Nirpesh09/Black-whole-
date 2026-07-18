@@ -19,10 +19,6 @@ export default defineConfig({
   nitro: {
     preset: "vercel",
   },
-  // Disable dev-only source-tagging plugins that cause SSR/client hydration mismatches
-  // in the Replit preview. These are only useful for the Lovable editor overlay and
-  // are not needed for development runtime.
-  devtools: false,
   vite: {
     server: {
       host: "0.0.0.0",

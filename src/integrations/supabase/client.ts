@@ -41,10 +41,18 @@ function createSupabaseClient() {
     throw new Error(message);
   }
 
-  // Provide ws implementation for Node.js < 22 to suppress WebSocket warning
-  const wsImpl = typeof window === 'undefined'
-    ? (() => { try { return require('ws'); } catch { return undefined; } })()
-    : undefined;
+  // Node.js < 22 has no native WebSocket — provide the 'ws' package via `transport`.
+  // This eliminates the "Node.js 20 detected without native WebSocket support" warning.
+  const isServer = typeof window === 'undefined';
+  let wsTransport: unknown = undefined;
+  if (isServer) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      wsTransport = require('ws');
+    } catch {
+      // ws not available — realtime will fall back to polling
+    }
+  }
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: {
@@ -55,7 +63,9 @@ function createSupabaseClient() {
       persistSession: true,
       autoRefreshToken: true,
     },
-    ...(wsImpl ? { realtime: { webSocketImpl: wsImpl } as Record<string, unknown> } : {}),
+    realtime: wsTransport
+      ? ({ transport: wsTransport } as Record<string, unknown>)
+      : undefined,
   });
 }
 

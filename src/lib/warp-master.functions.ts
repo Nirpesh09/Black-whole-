@@ -189,7 +189,7 @@ function describePlan(plan: WarpMasterPlan): {
 // ─── Conversational response generator ───────────────────────────────────
 export const warpMasterConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { message: string; history: { role: string; text: string }[] }) =>
+  .validator((d: { message: string; history: { role: string; text: string }[] }) =>
     z.object({
       message: z.string().min(1).max(4000),
       history: z.array(z.object({ role: z.string(), text: z.string() })).max(20),
@@ -315,7 +315,7 @@ async function parseCommandToPlan(command: string): Promise<WarpMasterPlan> {
 // ─── Plan step (preview only, never mutates state) ────────────────────────
 export const planWarpMasterCommand = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { command: string }) =>
+  .validator((d: { command: string }) =>
     z.object({ command: z.string().min(1).max(4000) }).parse(d),
   )
   .handler(async ({ data, context }): Promise<WarpMasterProposal> => {
@@ -365,7 +365,7 @@ export const planWarpMasterCommand = createServerFn({ method: "POST" })
 // ─── Execute step (real mutations, requires explicit confirm) ─────────────
 export const executeWarpMasterPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { plan: WarpMasterPlan; command: string; confirm: boolean }) =>
+  .validator((d: { plan: WarpMasterPlan; command: string; confirm: boolean }) =>
     z
       .object({ plan: PlanSchema, command: z.string().min(1).max(4000), confirm: z.literal(true) })
       .parse(d),

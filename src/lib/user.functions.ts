@@ -118,7 +118,7 @@ export const getMe = createServerFn({ method: "GET" })
 
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { display_name?: string; avatar_url?: string }) =>
+  .validator((d: { display_name?: string; avatar_url?: string }) =>
     z
       .object({ display_name: z.string().max(80).optional(), avatar_url: z.string().max(500).optional() })
       .parse(d),
@@ -137,7 +137,7 @@ export const updateProfile = createServerFn({ method: "POST" })
 
 export const setPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { plan: "free" | "pro" }) =>
+  .validator((d: { plan: "free" | "pro" }) =>
     z.object({ plan: z.enum(["free", "pro"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -227,7 +227,7 @@ export const getReferralInfo = createServerFn({ method: "GET" })
 
 export const redeemReferral = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { code: string }) =>
+  .validator((d: { code: string }) =>
     z.object({ code: z.string().min(3).max(20) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -372,7 +372,7 @@ export const getOwnerProjects = createServerFn({ method: "GET" })
 
 export const ownerGrantCredits = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { targetUserId: string; amount: number }) =>
+  .validator((d: { targetUserId: string; amount: number }) =>
     z.object({ targetUserId: z.string().uuid(), amount: z.number().int().min(-1000).max(10000) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -398,7 +398,7 @@ export const ownerGrantCredits = createServerFn({ method: "POST" })
 
 export const ownerSetUserPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { targetUserId: string; plan: "free" | "pro" }) =>
+  .validator((d: { targetUserId: string; plan: "free" | "pro" }) =>
     z.object({ targetUserId: z.string().uuid(), plan: z.enum(["free", "pro"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
