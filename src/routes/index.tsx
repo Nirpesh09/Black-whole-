@@ -10,6 +10,7 @@ import {
   Star, Play, ChevronRight, Sparkles,
 } from "lucide-react";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
+import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
@@ -200,23 +201,166 @@ function Reveal({ children, delay = 0, className = "" }: { children: React.React
   );
 }
 
-// ─── Mouse-parallax animated dark background ──────────────────────────────────
+// ─── Lightning bolt background (authenticated) ─────────────────────────────────
+
+type Branch = { id: number; d: string; delay: number; dur: number; strokeW: number; color: string };
+
+function generateBranches(): Branch[] {
+  // Random seed per page-load — every refresh gives a fresh bolt pattern
+  const rnd = (min: number, max: number) => min + Math.random() * (max - min);
+  const colors = ["#FFE566", "#FFF176", "#93C5FD", "#C4B5FD", "#FFFFFF"];
+  const branches: Branch[] = [];
+  const origins: [number, number][] = [
+    [190, 120], [160, 230], [145, 300], [170, 420],
+    [195, 200], [155, 370], [180, 150],
+  ];
+  origins.forEach((pt, i) => {
+    const [ox, oy] = pt;
+    const angle = rnd(-160, -20);
+    const len = rnd(60, 160);
+    const rad = (angle * Math.PI) / 180;
+    const mx = ox + len * 0.45 * Math.cos(rad) + rnd(-20, 20);
+    const my = oy + len * 0.45 * Math.sin(rad) + rnd(-10, 10);
+    const ex = ox + len * Math.cos(rad);
+    const ey = oy + len * Math.sin(rad);
+    branches.push({
+      id: i,
+      d: `M ${ox},${oy} Q ${mx},${my} ${ex},${ey}`,
+      delay: rnd(0, 2.5),
+      dur: rnd(1.8, 3.5),
+      strokeW: rnd(0.5, 1.8),
+      color: colors[Math.floor(rnd(0, colors.length))],
+    });
+  });
+  return branches;
+}
+
+function LightningBackground() {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const branches = useState<Branch[]>(() => generateBranches())[0];
+
+  return (
+    <div className="fixed inset-0 overflow-hidden pointer-events-none" style={{ zIndex: 0, background: "#06060F" }}>
+
+      {/* Dark mesh + grid */}
+      <div style={{ position: "absolute", inset: 0, backgroundImage: "linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px)", backgroundSize: "72px 72px" }} />
+      <div style={{ position: "absolute", inset: 0, backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)", backgroundSize: "36px 36px", backgroundPosition: "18px 18px" }} />
+
+      {/* Deep indigo ambient glow behind bolt */}
+      <div className="animate-bolt-glow" style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "70vw", height: "120vh", background: "radial-gradient(ellipse, rgba(99,102,241,0.22) 0%, rgba(124,58,237,0.10) 40%, transparent 70%)", filter: "blur(60px)" }} />
+
+      {/* ── MAIN LIGHTNING BOLT SVG ── */}
+      <div
+        className="animate-bolt-flicker"
+        style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "min(55vw, 480px)", height: "min(90vh, 800px)" }}
+      >
+        <svg viewBox="0 0 300 580" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="bolt-glow" x="-80%" y="-30%" width="260%" height="160%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="14" result="blur1" />
+              <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur2" />
+              <feMerge>
+                <feMergeNode in="blur1" />
+                <feMergeNode in="blur2" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="arc-glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <linearGradient id="bolt-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%"   stopColor="#FFE566" />
+              <stop offset="35%"  stopColor="#FFF9C4" />
+              <stop offset="70%"  stopColor="#FFE566" />
+              <stop offset="100%" stopColor="#FFA500" />
+            </linearGradient>
+            <linearGradient id="bolt-outer" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%"   stopColor="#7C3AED" />
+              <stop offset="50%"  stopColor="#6366F1" />
+              <stop offset="100%" stopColor="#4F46E5" />
+            </linearGradient>
+          </defs>
+
+          {/* Outer purple halo bolt (wider, more blur) */}
+          <path
+            d="M 210,0 L 85,265 L 165,265 L 55,580 L 235,290 L 145,290 L 235,0 Z"
+            fill="url(#bolt-outer)"
+            filter="url(#bolt-glow)"
+            opacity="0.55"
+          />
+
+          {/* Core bright yellow bolt */}
+          <path
+            d="M 200,8 L 92,258 L 158,258 L 65,568 L 228,282 L 148,282 L 228,8 Z"
+            fill="url(#bolt-grad)"
+            filter="url(#bolt-glow)"
+            opacity="0.90"
+          />
+
+          {/* Hot white core highlight */}
+          <path
+            d="M 185,30 L 110,240 L 155,240 L 95,490 L 210,268 L 158,268 L 215,30 Z"
+            fill="rgba(255,255,255,0.55)"
+            opacity="0.7"
+          />
+
+          {/* Random branches */}
+          {branches.map((b) => (
+            <path
+              key={b.id}
+              d={b.d}
+              stroke={b.color}
+              strokeWidth={b.strokeW}
+              strokeLinecap="round"
+              fill="none"
+              filter="url(#arc-glow)"
+              style={{
+                strokeDasharray: 400,
+                animation: `arc-flash ${b.dur}s ease-in-out ${b.delay}s infinite`,
+              }}
+            />
+          ))}
+        </svg>
+      </div>
+
+      {/* Electric pulse rings */}
+      {[0, 0.8, 1.6].map((delay) => (
+        <div
+          key={delay}
+          style={{
+            position: "absolute",
+            top: "50%", left: "50%",
+            width: "180px", height: "500px",
+            borderRadius: "50%",
+            border: "1.5px solid rgba(255,220,50,0.25)",
+            transformOrigin: "top left",
+            animation: `electric-ring 2.4s ease-out ${delay}s infinite`,
+          }}
+        />
+      ))}
+
+      {/* Vignette edges */}
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 50%, transparent 30%, rgba(6,6,15,0.82) 100%)" }} />
+      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "30vh", background: "linear-gradient(to bottom, transparent, #06060F)" }} />
+    </div>
+  );
+}
+
+// ─── Mouse-parallax animated dark background (kept for public landing) ─────────
 
 function DarkMeshBackground() {
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
   const springX = useSpring(mouseX, { stiffness: 40, damping: 28 });
   const springY = useSpring(mouseY, { stiffness: 40, damping: 28 });
-
-  // Each orb moves a different fraction of the mouse offset for depth
   const x1 = useTransform(springX, (v) => v * 0.04);
   const y1 = useTransform(springY, (v) => v * 0.04);
   const x2 = useTransform(springX, (v) => v * -0.06);
   const y2 = useTransform(springY, (v) => v * -0.05);
-  const x3 = useTransform(springX, (v) => v * 0.025);
-  const y3 = useTransform(springY, (v) => v * 0.07);
-  const x4 = useTransform(springX, (v) => v * -0.035);
-  const y4 = useTransform(springY, (v) => v * -0.03);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -229,89 +373,12 @@ function DarkMeshBackground() {
 
   return (
     <div className="fixed inset-0 -z-10 overflow-hidden" style={{ background: "#06060F" }}>
-      {/* Primary indigo orb — top-left, slow drift + mouse parallax */}
-      <motion.div
-        animate={{ scale: [1, 1.08, 0.96, 1] }}
-        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-        style={{
-          position: "absolute", borderRadius: "50%",
-          width: "75vw", height: "75vw",
-          top: "-30%", left: "-20%",
-          x: x1, y: y1,
-          background: "radial-gradient(circle, rgba(99,102,241,0.38) 0%, rgba(99,102,241,0.10) 45%, transparent 68%)",
-          filter: "blur(45px)",
-        }}
-      />
-      {/* Purple orb — top-right */}
-      <motion.div
-        animate={{ scale: [1, 0.94, 1.06, 1] }}
-        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut", delay: 3 }}
-        style={{
-          position: "absolute", borderRadius: "50%",
-          width: "60vw", height: "60vw",
-          top: "-18%", right: "-12%",
-          x: x2, y: y2,
-          background: "radial-gradient(circle, rgba(168,85,247,0.32) 0%, rgba(168,85,247,0.07) 48%, transparent 68%)",
-          filter: "blur(52px)",
-        }}
-      />
-      {/* Cyan orb — bottom-center */}
-      <motion.div
-        style={{
-          position: "absolute", borderRadius: "50%",
-          width: "50vw", height: "50vw",
-          bottom: "5%", left: "25%",
-          x: x3, y: y3,
-          background: "radial-gradient(circle, rgba(6,182,212,0.22) 0%, transparent 62%)",
-          filter: "blur(65px)",
-        }}
-      />
-      {/* Pink accent — bottom-right */}
-      <motion.div
-        style={{
-          position: "absolute", borderRadius: "50%",
-          width: "35vw", height: "35vw",
-          bottom: "20%", right: "5%",
-          x: x4, y: y4,
-          background: "radial-gradient(circle, rgba(244,63,94,0.14) 0%, transparent 65%)",
-          filter: "blur(55px)",
-        }}
-      />
-      {/* Fine grid */}
-      <div
-        style={{
-          position: "absolute", inset: 0,
-          backgroundImage: `
-            linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px)
-          `,
-          backgroundSize: "64px 64px",
-        }}
-      />
-      {/* Coarser grid overlay for depth */}
-      <div
-        style={{
-          position: "absolute", inset: 0,
-          backgroundImage: `
-            linear-gradient(rgba(255,255,255,0.042) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255,255,255,0.042) 1px, transparent 1px)
-          `,
-          backgroundSize: "256px 256px",
-        }}
-      />
-      {/* Dot field */}
-      <div
-        style={{
-          position: "absolute", inset: 0,
-          backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px)",
-          backgroundSize: "40px 40px",
-          backgroundPosition: "20px 20px",
-        }}
-      />
-      {/* Vignette */}
+      <motion.div animate={{ scale: [1, 1.08, 0.96, 1] }} transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
+        style={{ position: "absolute", borderRadius: "50%", width: "75vw", height: "75vw", top: "-30%", left: "-20%", x: x1, y: y1, background: "radial-gradient(circle, rgba(99,102,241,0.38) 0%, transparent 68%)", filter: "blur(45px)" }} />
+      <motion.div animate={{ scale: [1, 0.94, 1.06, 1] }} transition={{ duration: 18, repeat: Infinity, ease: "easeInOut", delay: 3 }}
+        style={{ position: "absolute", borderRadius: "50%", width: "60vw", height: "60vw", top: "-18%", right: "-12%", x: x2, y: y2, background: "radial-gradient(circle, rgba(168,85,247,0.32) 0%, transparent 68%)", filter: "blur(52px)" }} />
+      <div style={{ position: "absolute", inset: 0, backgroundImage: "linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px)", backgroundSize: "64px 64px" }} />
       <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 0%, transparent 50%, rgba(6,6,15,0.7) 100%)" }} />
-      {/* Bottom fade */}
-      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "35vh", background: "linear-gradient(to bottom, transparent, #06060F)" }} />
     </div>
   );
 }
@@ -502,12 +569,22 @@ function DarkPromptBox({ prompt, setPrompt, onSubmit, busy = false }: {
   );
 }
 
-// ─── PUBLIC LANDING ───────────────────────────────────────────────────────────
+// ─── PUBLIC LANDING (rocket.new style) ────────────────────────────────────────
+
+const FEATURES = [
+  { icon: "⚡", title: "Build in seconds", desc: "Describe any website in plain English. Warp generates a complete, working site in under 30 seconds." },
+  { icon: "✦", title: "Fully editable", desc: "Every page, component, and style is yours to tweak. No locked templates, no vendor lock-in." },
+  { icon: "🌐", title: "Instant publishing", desc: "One click and your site goes live on a custom URL — shareable, SEO-ready, and always fast." },
+  { icon: "🔌", title: "Plugin ecosystem", desc: "Connect analytics, forms, payments, and more with built-in plugins that drop right into your build." },
+  { icon: "🎨", title: "AI design system", desc: "Warp picks fonts, palettes, and layouts that match your brand — then lets you override everything." },
+  { icon: "📱", title: "Mobile-first always", desc: "Every site is responsive by default. Looks great on any screen without extra work." },
+];
 
 function PublicLanding({ user, loading }: { user: object | null; loading: boolean }) {
   const [prompt, setPrompt] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
   const [tIdx, setTIdx] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
   const reduced = usePrefersReducedMotion();
 
   useEffect(() => {
@@ -520,6 +597,12 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
     return () => clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    const h = () => setScrolled(window.scrollY > 40);
+    window.addEventListener("scroll", h, { passive: true });
+    return () => window.removeEventListener("scroll", h);
+  }, []);
+
   function handleSubmit(val?: string) {
     const v = (val ?? prompt).trim();
     if (!v) return;
@@ -528,378 +611,320 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
   }
 
   return (
-    <div style={{ background: "#06060F" }}>
-      <DarkMeshBackground />
-      <GuestNav user={user} loading={loading} />
+    <div style={{ background: "#F7F6F2", color: "#111010", fontFamily: "var(--font-sans)" }}>
       <AuthModal open={authOpen} prompt={prompt} onClose={() => setAuthOpen(false)} />
 
-      {/* ══ HERO ═══════════════════════════════════════════════════════════ */}
-      <section className="relative flex min-h-screen flex-col items-center justify-center px-4 pb-28 pt-28">
-
-        <motion.div
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-          className="relative w-full max-w-[900px] text-center"
-        >
-          {/* Badge */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.88 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.2, duration: 0.4 }}
-            className="mb-8 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium text-white/70"
-            style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-            AI-powered website builder
-            <span className="ml-1 rounded-full bg-indigo-500/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
-              New
-            </span>
-          </motion.div>
-
-          {/* Headline — word-by-word stagger with working gradient */}
-          <h1
-            className="mb-6 font-bold leading-[1.04] tracking-tight"
-            style={{ fontSize: "clamp(2.6rem, 6vw, 6rem)", fontWeight: 800, letterSpacing: "-0.03em" }}
-          >
-            {/* Gradient line — each word carries its own gradient clip so it's always visible */}
-            <span style={{ display: "block" }}>
-              {["Warp", "your", "idea"].map((word, i) => (
-                <motion.span
-                  key={word}
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 32, filter: "blur(8px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.1 + i * 0.09 }}
-                  style={{
-                    display: "inline-block",
-                    marginRight: "0.22em",
-                    backgroundImage: "linear-gradient(135deg, #ffffff 20%, #a78bfa 60%, #60a5fa 100%)",
-                    WebkitBackgroundClip: "text",
-                    WebkitTextFillColor: "transparent",
-                    backgroundClip: "text",
-                  }}
-                >
-                  {word}
-                </motion.span>
-              ))}
-            </span>
-            {/* White line */}
-            <span style={{ display: "block" }}>
-              {["into", "a", "website."].map((word, i) => (
-                <motion.span
-                  key={word}
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 32, filter: "blur(8px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.37 + i * 0.09 }}
-                  style={{
-                    display: "inline-block",
-                    marginRight: "0.22em",
-                    color: "rgba(255,255,255,0.92)",
-                  }}
-                >
-                  {word}
-                </motion.span>
-              ))}
-            </span>
-          </h1>
-
-          {/* Sub — animated fade-up */}
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.65 }}
-            className="mx-auto mb-10 max-w-[520px] leading-relaxed"
-            style={{ fontSize: "clamp(1rem, 1.4vw, 1.15rem)", color: "rgba(255,255,255,0.48)", fontWeight: 400 }}
-          >
-            Describe anything. Warp builds it live — editable and ready to publish in under 30 seconds.
-          </motion.p>
-
-          {/* Logo marquee — trusted by teams using */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.75, duration: 0.8 }}
-            className="mb-10 w-full"
-          >
-            <p className="mb-4 text-center text-xs font-medium uppercase tracking-[0.18em]" style={{ color: "rgba(255,255,255,0.22)" }}>
-              Builds sites for teams at
-            </p>
-            <LogoMarquee />
-          </motion.div>
-
-          {/* Prompt box */}
-          <DarkPromptBox prompt={prompt} setPrompt={setPrompt} onSubmit={handleSubmit} />
-
-          {/* Template chips */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            className="mt-5 flex flex-wrap justify-center gap-2"
-          >
-            {SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                onClick={() => setPrompt(s)}
-                className="rounded-full px-4 py-1.5 text-sm text-white/55 transition-all hover:text-white/90"
-                style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
+      {/* ── NAV ─────────────────────────────────────────────────────────── */}
+      <header
+        style={{
+          position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
+          background: scrolled ? "rgba(247,246,242,0.95)" : "transparent",
+          borderBottom: scrolled ? "1px solid rgba(0,0,0,0.08)" : "none",
+          backdropFilter: scrolled ? "blur(12px)" : "none",
+          transition: "all 200ms ease",
+          padding: "0 clamp(1.5rem, 5vw, 4rem)",
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          height: 64,
+        }}
+      >
+        <Link to="/"><WarpWordmark /></Link>
+        <nav style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          {[{ href: "#features", label: "Features" }, { href: "#how-it-works", label: "How it works" }].map((item) => (
+            <a key={item.label} href={item.href}
+              style={{ padding: "8px 14px", borderRadius: 999, fontSize: 14, color: "rgba(17,16,16,0.60)", textDecoration: "none", transition: "color 150ms" }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = "#111010")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(17,16,16,0.60)")}
+            >
+              {item.label}
+            </a>
+          ))}
+          <Link to="/pricing"
+            style={{ padding: "8px 14px", borderRadius: 999, fontSize: 14, color: "rgba(17,16,16,0.60)", textDecoration: "none", transition: "color 150ms" }}
+          >Pricing</Link>
+        </nav>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {loading ? null : user ? <UserMenu /> : (
+            <>
+              <Link to="/auth" search={{ redirect: undefined }}
+                style={{ padding: "8px 16px", borderRadius: 999, fontSize: 14, fontWeight: 500, color: "rgba(17,16,16,0.65)", textDecoration: "none" }}>
+                Sign in
+              </Link>
+              <Link to="/auth" search={{ redirect: undefined }}
+                style={{ padding: "9px 20px", borderRadius: 999, fontSize: 14, fontWeight: 600, background: "#111010", color: "#F7F6F2", textDecoration: "none", transition: "opacity 150ms" }}
+                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.opacity = "0.85")}
+                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.opacity = "1")}
               >
-                {s}
-              </button>
-            ))}
-          </motion.div>
+                Get started free
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
 
-          {/* Stats — count-up numbers driven by IntersectionObserver */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.7 }}
-            className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-2"
-          >
-            <span className="flex items-center gap-1.5 text-sm text-white/40">
-              <span className="font-semibold text-white/80">
-                <CountUp target={10000} suffix="+" />
-              </span>
-              sites built
-            </span>
-            <span className="text-white/15">·</span>
-            <span className="flex items-center gap-1.5 text-sm text-white/40">
-              <span className="font-semibold text-white/80">&lt; 30s</span>
-              average build
-            </span>
-            <span className="text-white/15">·</span>
-            <span className="flex items-center gap-1.5 text-sm text-white/40">
-              <span className="font-semibold text-white/80">
-                <CountUp target={500} suffix=" credits" />
-              </span>
-              free to start
-            </span>
-          </motion.div>
-        </motion.div>
+      {/* ══ HERO ═══════════════════════════════════════════════════════════ */}
+      <section style={{ minHeight: "100svh", display: "flex", flexDirection: "column", padding: "80px clamp(1.5rem,5vw,4rem) 0", position: "relative", overflow: "hidden", background: "#F7F6F2" }}>
+        {/* Hero abstract gradient blob */}
+        <div style={{ position: "absolute", top: "-10%", right: "-5%", width: "55%", height: "130%", background: "radial-gradient(ellipse at 60% 40%, rgba(99,102,241,0.10) 0%, rgba(124,58,237,0.06) 40%, transparent 70%)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", bottom: "0", left: "0", right: "0", height: "1px", background: "rgba(0,0,0,0.08)" }} />
 
-        {/* Scroll indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.6 }}
-          className="absolute bottom-10 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5"
-        >
+        <div style={{ flex: 1, display: "flex", alignItems: "center", maxWidth: 1200, margin: "0 auto", width: "100%", gap: 60, paddingBottom: 80 }}>
+          {/* LEFT — copy */}
           <motion.div
-            className="h-10 w-5 rounded-full flex items-start justify-center pt-1.5"
-            style={{ border: "1.5px solid rgba(255,255,255,0.18)" }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 32 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+            style={{ flex: "1 1 540px", maxWidth: 620 }}
           >
+            {/* Stats pill */}
             <motion.div
-              className="h-1.5 w-1 rounded-full bg-white/60"
-              animate={{ y: [0, 12, 0] }}
-              transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}
-            />
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 }}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 28, fontSize: 13, color: "rgba(17,16,16,0.55)", fontWeight: 500 }}
+            >
+              <span style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: "#22C55E" }} />
+              <CountUp target={10000} suffix="+" /> builders have shipped with Warp
+            </motion.div>
+
+            <h1 style={{ fontSize: "clamp(3rem,6vw,5.5rem)", fontWeight: 800, lineHeight: 1.02, letterSpacing: "-0.04em", color: "#0C0B0B", marginBottom: 28 }}>
+              <motion.span
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, ease: [0.22,1,0.36,1], delay: 0.05 }}
+                style={{ display: "block" }}
+              >
+                Most AI tools help
+              </motion.span>
+              <motion.span
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, ease: [0.22,1,0.36,1], delay: 0.18 }}
+                style={{ display: "block" }}
+              >
+                you build faster.
+              </motion.span>
+              <motion.span
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, ease: [0.22,1,0.36,1], delay: 0.31 }}
+                style={{ display: "block", color: "#4F46E5" }}
+              >
+                Warp builds it for you.
+              </motion.span>
+            </h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.45 }}
+              style={{ fontSize: "clamp(1rem,1.3vw,1.15rem)", lineHeight: 1.65, color: "rgba(17,16,16,0.55)", marginBottom: 40, maxWidth: 480 }}
+            >
+              Describe any website in plain English. Warp generates a fully working, editable, publishable site in under 30 seconds — no code, no templates.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.58 }}
+              style={{ display: "flex", gap: 12, flexWrap: "wrap" }}
+            >
+              <Link to="/auth" search={{ redirect: undefined }}
+                style={{ padding: "14px 28px", borderRadius: 999, fontSize: 15, fontWeight: 700, background: "#111010", color: "#F7F6F2", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, transition: "transform 150ms, box-shadow 150ms", boxShadow: "0 4px 20px rgba(0,0,0,0.18)" }}
+                onMouseEnter={(e) => { const el = e.currentTarget as HTMLElement; el.style.transform = "translateY(-1px)"; el.style.boxShadow = "0 8px 28px rgba(0,0,0,0.25)"; }}
+                onMouseLeave={(e) => { const el = e.currentTarget as HTMLElement; el.style.transform = ""; el.style.boxShadow = "0 4px 20px rgba(0,0,0,0.18)"; }}
+              >
+                Start free <ArrowRight style={{ width: 16, height: 16 }} />
+              </Link>
+              <a href="#how-it-works"
+                style={{ padding: "14px 28px", borderRadius: 999, fontSize: 15, fontWeight: 600, background: "transparent", color: "#111010", textDecoration: "none", border: "1.5px solid rgba(17,16,16,0.18)", display: "inline-flex", alignItems: "center", gap: 8, transition: "border-color 150ms" }}
+                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.borderColor = "rgba(17,16,16,0.45)")}
+                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.borderColor = "rgba(17,16,16,0.18)")}
+              >
+                <Play style={{ width: 14, height: 14, fill: "#111010" }} /> See it in action
+              </a>
+            </motion.div>
           </motion.div>
-        </motion.div>
-      </section>
 
-      {/* ══ BELOW FOLD ═════════════════════════════════════════════════════ */}
-      <div style={{ background: "#FAFAF8" }}>
-
-        {/* ── 2A: Templates ───────────────────────────────────────────── */}
-        <section id="showcase" className="bg-white py-[clamp(4rem,8vw,7rem)] px-4">
-          <div className="mx-auto max-w-6xl">
-            <Reveal className="mb-14 text-center">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-500">Made with Warp</p>
-              <h2 className="font-display font-bold tracking-tight text-gray-900" style={{ fontSize: "clamp(1.7rem,3.5vw,2.8rem)" }}>
-                Real websites, built in seconds
-              </h2>
-              <p className="mt-3 text-gray-500">Click any template to use it as a starting prompt</p>
-            </Reveal>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {TEMPLATE_CARDS.map((card, i) => (
-                <Reveal key={card.label} delay={i * 0.06}>
-                  <button
-                    onClick={() => { setPrompt(`A ${card.label.toLowerCase()}`); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                    className="group w-full overflow-hidden rounded-2xl border border-black/7 bg-[#FAFAF8] shadow-sm"
-                    style={{ transition: "transform 220ms ease, box-shadow 220ms ease" }}
-                    onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.transform = "translateY(-6px)"; (e.currentTarget as HTMLElement).style.boxShadow = "0 16px 48px rgba(0,0,0,0.12)"; }}
-                    onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.transform = ""; (e.currentTarget as HTMLElement).style.boxShadow = ""; }}
-                  >
-                    <div className="relative h-44 overflow-hidden" style={{ background: `linear-gradient(135deg, ${card.color}14, ${card.color}2C)` }}>
-                      <div className="absolute inset-3 overflow-hidden rounded-lg bg-white shadow-lg">
-                        <div className="flex items-center gap-1 border-b bg-gray-50 px-2 py-1.5">
-                          <div className="flex gap-0.5">
-                            {["#FF5F57","#FEBC2E","#28C840"].map((c) => <div key={c} className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />)}
-                          </div>
-                          <div className="mx-auto h-1 w-14 rounded-full bg-gray-200" />
-                        </div>
-                        <div className="p-2 space-y-1.5">
-                          <div className="h-3 w-2/3 rounded-sm" style={{ background: card.color }} />
-                          <div className="h-1.5 w-full rounded-sm bg-gray-100" />
-                          <div className="h-1.5 w-4/5 rounded-sm bg-gray-100" />
-                          <div className="mt-2 grid grid-cols-3 gap-1">
-                            {[0,1,2].map((k) => <div key={k} className="h-8 rounded-sm" style={{ background: `${card.color}20` }} />)}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between px-4 py-3.5">
-                      <span className="text-sm font-semibold text-gray-800">{card.label}</span>
-                      <ChevronRight className="h-4 w-4 text-gray-300 opacity-0 transition-opacity group-hover:opacity-100" />
-                    </div>
-                  </button>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── 2B: How it works ────────────────────────────────────────── */}
-        <section id="how-it-works" className="py-[clamp(4rem,8vw,7rem)] px-4" style={{ background: "#FAFAF8" }}>
-          <div className="mx-auto max-w-5xl">
-            <Reveal className="mb-16 text-center">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-500">Simple process</p>
-              <h2 className="font-display font-bold tracking-tight text-gray-900" style={{ fontSize: "clamp(1.7rem,3.5vw,2.8rem)" }}>
-                From idea to live site in 3 steps
-              </h2>
-            </Reveal>
-            <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
-              {HOW_IT_WORKS.map((s, i) => (
-                <Reveal key={s.title} delay={i * 0.11} className="flex flex-col items-center text-center">
-                  <div
-                    className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl font-display text-xl font-bold text-white"
-                    style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}
-                  >
-                    {s.step}
-                  </div>
-                  <h3 className="mb-2 text-xl font-bold text-gray-900">{s.title}</h3>
-                  <p className="text-sm leading-relaxed text-gray-500 max-w-[220px]">{s.desc}</p>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── 2C: Live example ────────────────────────────────────────── */}
-        <section className="bg-white py-[clamp(4rem,8vw,7rem)] px-4">
-          <div className="mx-auto max-w-5xl">
-            <Reveal className="mb-14 text-center">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-500">See it live</p>
-              <h2 className="font-display font-bold tracking-tight text-gray-900" style={{ fontSize: "clamp(1.7rem,3.5vw,2.8rem)" }}>
-                A real site built with Warp
-              </h2>
-            </Reveal>
-            <Reveal>
-              <div className="overflow-hidden rounded-3xl shadow-2xl shadow-black/[0.08]" style={{ border: "1px solid rgba(0,0,0,0.07)" }}>
-                <div className="flex items-center gap-3 border-b bg-gray-50 px-5 py-3.5">
-                  <div className="flex gap-1.5">
-                    {["#FF5F57","#FEBC2E","#28C840"].map((c) => <div key={c} className="h-3 w-3 rounded-full" style={{ background: c }} />)}
-                  </div>
-                  <div className="mx-auto flex max-w-xs flex-1 items-center gap-2 rounded-md border bg-white px-3 py-1.5 text-xs text-gray-400">
-                    <Globe className="h-3 w-3 shrink-0" /><span className="truncate">studio-nova.warp.app</span>
-                  </div>
+          {/* RIGHT — visual mockup */}
+          <motion.div
+            initial={reduced ? { opacity: 0 } : { opacity: 0, x: 40 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+            style={{ flex: "1 1 420px", maxWidth: 520, display: "none" }}
+            className="lg:block"
+          >
+            <div style={{ borderRadius: 24, overflow: "hidden", border: "1px solid rgba(0,0,0,0.09)", boxShadow: "0 32px 80px rgba(0,0,0,0.12), 0 8px 20px rgba(0,0,0,0.06)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", background: "#F5F5F3", borderBottom: "1px solid rgba(0,0,0,0.07)" }}>
+                <div style={{ display: "flex", gap: 5 }}>
+                  {["#FF5F57","#FEBC2E","#28C840"].map((c) => <div key={c} style={{ width: 10, height: 10, borderRadius: "50%", background: c }} />)}
                 </div>
-                <div
-                  className="relative flex h-[420px] items-center justify-center md:h-[540px]"
-                  style={{ background: "linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 40%, #FDF4FF 100%)" }}
-                >
-                  <div className="text-center px-6 max-w-xl w-full">
-                    <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl shadow-lg" style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}>
-                      <Sparkles className="h-5 w-5 text-white" />
-                    </div>
-                    <h3 className="mb-2 font-display text-2xl font-bold text-gray-900">Studio Nova</h3>
-                    <p className="mb-6 text-sm text-gray-500">Creative agency · Built by Warp in 18 seconds</p>
-                    <div className="grid grid-cols-3 gap-3 mb-6">
-                      {["Brand Design","Web Dev","Motion"].map((s) => (
-                        <div key={s} className="rounded-xl bg-white/80 p-3 shadow-sm text-xs font-medium text-gray-700">{s}</div>
-                      ))}
-                    </div>
-                    <button
-                      onClick={() => { setPrompt("A creative agency website called Studio Nova"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                      className="rounded-full px-6 py-2.5 text-sm font-semibold text-white shadow transition-all hover:scale-105"
-                      style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}
-                    >
-                      Build something like this →
-                    </button>
-                  </div>
-                  <div className="absolute right-5 top-5 flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 shadow text-xs text-gray-600 backdrop-blur">
-                    <Play className="h-3 w-3 fill-green-500 text-green-500" />Live preview
-                  </div>
+                <div style={{ flex: 1, height: 22, background: "#EBEBEA", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 10, color: "rgba(0,0,0,0.4)" }}>my-portfolio.warp.app</span>
                 </div>
               </div>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* ── 2D: Testimonials ────────────────────────────────────────── */}
-        <section className="py-[clamp(4rem,8vw,7rem)] px-4" style={{ background: "#FAFAF8" }}>
-          <div className="mx-auto max-w-4xl">
-            <Reveal className="mb-14 text-center">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-500">Real stories</p>
-              <h2 className="font-display font-bold tracking-tight text-gray-900" style={{ fontSize: "clamp(1.7rem,3.5vw,2.8rem)" }}>
-                Builders love Warp
-              </h2>
-            </Reveal>
-            <Reveal>
-              <div className="relative overflow-hidden rounded-3xl bg-white p-10 shadow-sm md:p-14" style={{ border: "1px solid rgba(0,0,0,0.06)" }}>
-                <div className="absolute left-8 top-6 font-display text-9xl font-bold leading-none select-none" style={{ color: "rgba(99,102,241,0.07)" }}>"</div>
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={tIdx}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -20 }}
-                    transition={{ duration: 0.4 }}
-                    className="relative text-center"
-                  >
-                    <div className="mb-5 flex justify-center gap-1">
-                      {Array.from({ length: 5 }).map((_, i) => <Star key={i} className="h-4 w-4 fill-amber-400 text-amber-400" />)}
-                    </div>
-                    <p className="mb-8 font-display leading-relaxed text-gray-800" style={{ fontSize: "clamp(1.05rem,1.8vw,1.3rem)" }}>
-                      "{TESTIMONIALS[tIdx].quote}"
-                    </p>
-                    <div className="flex flex-col items-center">
-                      <div className="mb-2 grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)" }}>
-                        {TESTIMONIALS[tIdx].name.charAt(0)}
-                      </div>
-                      <p className="font-semibold text-gray-900">{TESTIMONIALS[tIdx].name}</p>
-                      <p className="text-sm text-gray-400">{TESTIMONIALS[tIdx].role}</p>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
-                <div className="mt-10 flex justify-center gap-2">
-                  {TESTIMONIALS.map((_, i) => (
-                    <button key={i} onClick={() => setTIdx(i)} className="h-1.5 rounded-full transition-all duration-300" style={{ width: i === tIdx ? "1.5rem" : "0.375rem", background: i === tIdx ? "#6366F1" : "#E5E7EB" }} />
+              <div style={{ background: "linear-gradient(160deg,#0C0B1A 0%,#1A0A2E 60%,#0A1628 100%)", padding: "32px 24px 24px", minHeight: 320 }}>
+                <div style={{ marginBottom: 20 }}>
+                  <div style={{ width: 48, height: 48, borderRadius: 12, background: "linear-gradient(135deg,#6366F1,#8B5CF6)", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <Sparkles style={{ width: 22, height: 22, color: "#fff" }} />
+                  </div>
+                  <div style={{ height: 18, width: "55%", background: "rgba(255,255,255,0.85)", borderRadius: 4, marginBottom: 10 }} />
+                  <div style={{ height: 10, width: "80%", background: "rgba(255,255,255,0.22)", borderRadius: 3, marginBottom: 6 }} />
+                  <div style={{ height: 10, width: "65%", background: "rgba(255,255,255,0.22)", borderRadius: 3 }} />
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 20 }}>
+                  {["#6366F1","#8B5CF6","#EC4899"].map((c, i) => (
+                    <div key={i} style={{ height: 72, borderRadius: 12, background: `${c}22`, border: `1px solid ${c}44` }} />
                   ))}
                 </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <div style={{ padding: "10px 20px", borderRadius: 999, background: "#6366F1", fontSize: 11, color: "#fff", fontWeight: 600 }}>View work</div>
+                  <div style={{ padding: "10px 20px", borderRadius: 999, background: "rgba(255,255,255,0.10)", fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Contact</div>
+                </div>
               </div>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* ── 2E: Final CTA ───────────────────────────────────────────── */}
-        <section className="bg-white py-[clamp(5rem,10vw,9rem)] px-4">
-          <div className="mx-auto max-w-2xl text-center">
-            <Reveal>
-              <h2 className="mb-4 font-display font-bold tracking-tight text-gray-900" style={{ fontSize: "clamp(2rem,4.5vw,3.75rem)" }}>
-                Ready to build yours?
-              </h2>
-              <p className="mb-10 text-gray-500" style={{ fontSize: "clamp(1rem,1.3vw,1.1rem)" }}>
-                No coding. No templates to wrestle. Just describe — and watch it appear.
-              </p>
-              <CtaBox onSubmit={(v) => { setPrompt(v); handleSubmit(v); }} />
-              <p className="mt-5 text-xs text-gray-400">Free to start · No credit card required · Live in under 30 seconds</p>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* ── Footer ──────────────────────────────────────────────────── */}
-        <footer className="border-t border-black/6 py-10 px-4">
-          <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 sm:flex-row sm:justify-between">
-            <CosmicWordmark />
-            <p className="text-sm text-gray-400">© {new Date().getFullYear()} Warp · AI website builder</p>
-            <div className="flex gap-4 text-sm text-gray-400">
-              <Link to="/auth" search={{ redirect: undefined }} className="hover:text-gray-700">Sign in</Link>
-              <Link to="/auth" search={{ redirect: undefined }} className="hover:text-gray-700">Sign up</Link>
+              <div style={{ background: "#F7F6F2", padding: "12px 16px", borderTop: "1px solid rgba(0,0,0,0.07)", display: "flex", alignItems: "center", gap: 6 }}>
+                <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#22C55E" }} />
+                <span style={{ fontSize: 11, color: "rgba(0,0,0,0.45)", fontWeight: 500 }}>Built with Warp in 18 seconds</span>
+              </div>
             </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ══ LOGO MARQUEE ═══════════════════════════════════════════════════ */}
+      <section style={{ background: "#EFEDE8", borderTop: "1px solid rgba(0,0,0,0.07)", borderBottom: "1px solid rgba(0,0,0,0.07)", padding: "20px 0" }}>
+        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(17,16,16,0.35)", marginBottom: 14 }}>
+          Trusted by builders at
+        </p>
+        <div className="w-full overflow-hidden" style={{ maskImage: "linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)" }}>
+          <div className="flex w-max animate-marquee-x">
+            {LOGOS_ROW.map((name, i) => (
+              <div key={i} style={{ padding: "0 36px", fontSize: 14, fontWeight: 700, color: "rgba(17,16,16,0.28)", letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{name}</div>
+            ))}
           </div>
-        </footer>
-      </div>
+        </div>
+      </section>
+
+      {/* ══ FEATURES ═══════════════════════════════════════════════════════ */}
+      <section id="features" style={{ background: "#111010", padding: "clamp(5rem,10vw,9rem) clamp(1.5rem,5vw,4rem)" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+          <Reveal>
+            <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(255,255,255,0.35)", marginBottom: 16 }}>Why Warp</p>
+            <h2 style={{ fontSize: "clamp(2rem,4vw,3.5rem)", fontWeight: 800, letterSpacing: "-0.04em", color: "#fff", marginBottom: 64, maxWidth: 560, lineHeight: 1.1 }}>
+              Everything you need.<br />Nothing you don't.
+            </h2>
+          </Reveal>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px,1fr))", gap: 2 }}>
+            {FEATURES.map((f, i) => (
+              <Reveal key={f.title} delay={i * 0.07}>
+                <div
+                  style={{ padding: "32px 28px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", transition: "background 200ms" }}
+                  onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.07)")}
+                  onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.04)")}
+                >
+                  <div style={{ fontSize: 28, marginBottom: 16 }}>{f.icon}</div>
+                  <h3 style={{ fontSize: 17, fontWeight: 700, color: "#fff", marginBottom: 10, letterSpacing: "-0.02em" }}>{f.title}</h3>
+                  <p style={{ fontSize: 14, color: "rgba(255,255,255,0.45)", lineHeight: 1.6 }}>{f.desc}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══ HOW IT WORKS ════════════════════════════════════════════════════ */}
+      <section id="how-it-works" style={{ background: "#F7F6F2", padding: "clamp(5rem,10vw,9rem) clamp(1.5rem,5vw,4rem)" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+          <Reveal>
+            <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(17,16,16,0.35)", marginBottom: 16 }}>Process</p>
+            <h2 style={{ fontSize: "clamp(2rem,4vw,3.5rem)", fontWeight: 800, letterSpacing: "-0.04em", color: "#0C0B0B", marginBottom: 72, lineHeight: 1.1 }}>
+              From idea to live site<br />in three steps.
+            </h2>
+          </Reveal>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px,1fr))", gap: 40 }}>
+            {HOW_IT_WORKS.map((s, i) => (
+              <Reveal key={s.step} delay={i * 0.12}>
+                <div>
+                  <div style={{ fontSize: 56, fontWeight: 900, letterSpacing: "-0.06em", color: "rgba(17,16,16,0.08)", lineHeight: 1, marginBottom: 16 }}>{s.step}</div>
+                  <h3 style={{ fontSize: 20, fontWeight: 700, color: "#0C0B0B", marginBottom: 10, letterSpacing: "-0.03em" }}>{s.title}</h3>
+                  <p style={{ fontSize: 15, color: "rgba(17,16,16,0.50)", lineHeight: 1.6 }}>{s.desc}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══ TESTIMONIALS ════════════════════════════════════════════════════ */}
+      <section style={{ background: "#0C0B0B", padding: "clamp(5rem,10vw,9rem) clamp(1.5rem,5vw,4rem)" }}>
+        <div style={{ maxWidth: 800, margin: "0 auto", textAlign: "center" }}>
+          <Reveal>
+            <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(255,255,255,0.30)", marginBottom: 48 }}>What builders say</p>
+          </Reveal>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={tIdx}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.38 }}
+            >
+              <div style={{ display: "flex", justifyContent: "center", gap: 4, marginBottom: 28 }}>
+                {Array.from({ length: 5 }).map((_, i) => <Star key={i} style={{ width: 16, height: 16, fill: "#F59E0B", color: "#F59E0B" }} />)}
+              </div>
+              <blockquote style={{ fontSize: "clamp(1.2rem,2.2vw,1.6rem)", fontWeight: 600, color: "rgba(255,255,255,0.88)", lineHeight: 1.5, letterSpacing: "-0.02em", marginBottom: 32 }}>
+                "{TESTIMONIALS[tIdx].quote}"
+              </blockquote>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                <div style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg,#6366F1,#8B5CF6)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700, color: "#fff", marginBottom: 4 }}>
+                  {TESTIMONIALS[tIdx].name.charAt(0)}
+                </div>
+                <span style={{ fontSize: 15, fontWeight: 600, color: "#fff" }}>{TESTIMONIALS[tIdx].name}</span>
+                <span style={{ fontSize: 13, color: "rgba(255,255,255,0.38)" }}>{TESTIMONIALS[tIdx].role}</span>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+          <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 40 }}>
+            {TESTIMONIALS.map((_, i) => (
+              <button key={i} onClick={() => setTIdx(i)} style={{ width: i === tIdx ? 24 : 6, height: 6, borderRadius: 999, background: i === tIdx ? "#6366F1" : "rgba(255,255,255,0.18)", border: "none", cursor: "pointer", transition: "all 300ms" }} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ══ FINAL CTA ═══════════════════════════════════════════════════════ */}
+      <section style={{ background: "#F7F6F2", padding: "clamp(6rem,12vw,10rem) clamp(1.5rem,5vw,4rem)" }}>
+        <div style={{ maxWidth: 700, margin: "0 auto", textAlign: "center" }}>
+          <Reveal>
+            <h2 style={{ fontSize: "clamp(2.5rem,5vw,4.5rem)", fontWeight: 900, letterSpacing: "-0.05em", color: "#0C0B0B", lineHeight: 1.05, marginBottom: 24 }}>
+              Ready to build<br />your website?
+            </h2>
+            <p style={{ fontSize: "clamp(1rem,1.3vw,1.15rem)", color: "rgba(17,16,16,0.50)", marginBottom: 40, lineHeight: 1.6 }}>
+              No credit card. No coding. Five free builds to start — yours in seconds.
+            </p>
+            <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+              <Link to="/auth" search={{ redirect: undefined }}
+                style={{ padding: "15px 36px", borderRadius: 999, fontSize: 16, fontWeight: 700, background: "#111010", color: "#F7F6F2", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 4px 20px rgba(0,0,0,0.18)" }}
+              >
+                Start building free <ArrowRight style={{ width: 16, height: 16 }} />
+              </Link>
+            </div>
+            <p style={{ marginTop: 20, fontSize: 12, color: "rgba(17,16,16,0.35)" }}>Free to start · No credit card required · Live in under 30 seconds</p>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ── Footer ──────────────────────────────────────────────────── */}
+      <footer style={{ borderTop: "1px solid rgba(0,0,0,0.08)", padding: "28px clamp(1.5rem,5vw,4rem)", background: "#F7F6F2" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
+          <WarpWordmark />
+          <p style={{ fontSize: 13, color: "rgba(17,16,16,0.38)" }}>© {new Date().getFullYear()} Warp · AI website builder</p>
+          <div style={{ display: "flex", gap: 20, fontSize: 13, color: "rgba(17,16,16,0.45)" }}>
+            <Link to="/auth" search={{ redirect: undefined }} style={{ color: "inherit", textDecoration: "none" }}>Sign in</Link>
+            <Link to="/auth" search={{ redirect: undefined }} style={{ color: "inherit", textDecoration: "none" }}>Sign up free</Link>
+            <Link to="/pricing" style={{ color: "inherit", textDecoration: "none" }}>Pricing</Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
@@ -1061,8 +1086,8 @@ function AuthenticatedHome() {
   }
 
   return (
-    <div className="relative min-h-screen">
-      <DarkMeshBackground />
+    <div className="relative min-h-screen" style={{ zIndex: 1 }}>
+      <LightningBackground />
       <header className="fixed top-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-4 rounded-full border border-white/10 bg-white/8 px-5 py-2.5 shadow-lg shadow-black/20 backdrop-blur-xl">
         <Link to="/"><CosmicWordmark /></Link>
         <nav className="hidden items-center gap-1 sm:flex">
