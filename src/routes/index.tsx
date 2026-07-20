@@ -690,9 +690,48 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
         <div style={{ maxWidth: 1240, margin: "0 auto", width: "100%", padding: "100px clamp(1.5rem,5vw,4rem) 80px", display: "flex", alignItems: "center", gap: "clamp(36px,5vw,80px)" }}>
           {/* LEFT */}
           <div style={{ flex: "1 1 480px", maxWidth: 580 }}>
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.5 }} style={{ display: "inline-flex", alignItems: "center", gap: 7, marginBottom: 36, padding: "7px 16px", borderRadius: 999, background: "rgba(0,0,0,0.06)", fontSize: 13, fontWeight: 600, color: "rgba(13,12,20,0.66)" }}>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.5 }} style={{ display: "inline-flex", alignItems: "center", gap: 7, marginBottom: 28, padding: "7px 16px", borderRadius: 999, background: "rgba(0,0,0,0.06)", fontSize: 13, fontWeight: 600, color: "rgba(13,12,20,0.66)" }}>
               <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22C55E", display: "inline-block" }} />
               <CountUp target={10000} suffix="+" /> builders have shipped with Warp
+            </motion.div>
+
+            {/* ── PROOF STRIP — photo cards before the headline ── */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.18 }}
+              style={{ display: "flex", gap: 10, marginBottom: 32, userSelect: "none", overflow: "visible" }}
+            >
+              {[
+                { src: "https://images.unsplash.com/photo-1547658719-da2b51169166?auto=format&fit=crop&w=400&q=80", label: "Portfolio", dy: 0 },
+                { src: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=400&q=80", label: "SaaS", dy: -8 },
+                { src: "https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&w=400&q=80", label: "Brand", dy: 4 },
+              ].map((card, ci) => (
+                <motion.div
+                  key={card.label}
+                  initial={{ opacity: 0, y: 28, scale: 0.92 }}
+                  animate={{ opacity: 1, y: card.dy, scale: 1 }}
+                  transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1], delay: 0.26 + ci * 0.10 }}
+                  whileHover={{ y: card.dy - 6, scale: 1.04, zIndex: 10 }}
+                  style={{ position: "relative", flex: "0 0 auto", width: 108, borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 28px rgba(0,0,0,0.14), 0 2px 6px rgba(0,0,0,0.08)", border: "1px solid rgba(0,0,0,0.07)", cursor: "default" }}
+                >
+                  <img src={card.src} alt={card.label} style={{ width: "100%", height: 76, objectFit: "cover", display: "block" }} loading="eager" />
+                  <div style={{ padding: "5px 8px 7px", background: "#fff", display: "flex", alignItems: "center", gap: 5 }}>
+                    <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#22C55E", display: "inline-block", flexShrink: 0 }} />
+                    <span style={{ fontSize: 10, fontWeight: 700, color: "rgba(13,12,20,0.55)", letterSpacing: "0.02em" }}>{card.label}</span>
+                  </div>
+                </motion.div>
+              ))}
+              {/* "30s" badge */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.7 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.58 }}
+                style={{ alignSelf: "center", marginLeft: 4, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: 64, height: 64, borderRadius: "50%", background: "#0D0C14", boxShadow: "0 6px 24px rgba(13,12,20,0.22)", flexShrink: 0 }}
+              >
+                <span style={{ fontSize: 18, fontWeight: 900, color: "#F5F4F0", letterSpacing: "-0.05em", lineHeight: 1 }}>30s</span>
+                <span style={{ fontSize: 8, fontWeight: 700, color: "rgba(245,244,240,0.45)", letterSpacing: "0.10em", textTransform: "uppercase", marginTop: 2 }}>build</span>
+              </motion.div>
             </motion.div>
 
             <h1 style={{ fontSize: "clamp(3.4rem,6vw,5.8rem)", fontWeight: 900, lineHeight: 0.96, letterSpacing: "-0.055em", color: "#0D0C14", marginBottom: 32 }}>
