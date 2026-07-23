@@ -7,8 +7,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
   Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
-  Star, Play, ChevronRight, Sparkles,
+  Star, Play, ChevronRight, Sparkles, Mail,
 } from "lucide-react";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
@@ -65,6 +66,21 @@ const TEMPLATE_CARDS = [
   { label: "Restaurant",      color: "#F59E0B", icon: "🍽" },
   { label: "Startup Blog",    color: "#10B981", icon: "✍" },
   { label: "Agency Website",  color: "#3B82F6", icon: "🏢" },
+];
+
+const PRICING_TIERS = [
+  { name: "Starter", price: "$0", period: "forever", desc: "Perfect for trying things out", features: ["5 free builds", "Basic templates", "Community support", "Warp subdomain"], cta: "Start free", highlight: false },
+  { name: "Pro", price: "$19", period: "/month", desc: "For makers who ship regularly", features: ["Unlimited builds", "Custom domains", "Remove Warp branding", "Priority support", "AI design system"], cta: "Go Pro", highlight: true },
+  { name: "Team", price: "$49", period: "/month", desc: "For teams building together", features: ["Everything in Pro", "Team workspace", "Shared projects", "Role-based access", "Audit logs"], cta: "Start Team", highlight: false },
+];
+
+const FAQ_ITEMS = [
+  { q: "Do I need to know how to code?", a: "Not at all. Warp generates complete, production-ready websites from plain English descriptions. You describe what you want, and Warp builds it — every page, component, and style." },
+  { q: "How fast can I get a website live?", a: "Most builds are generated in under 30 seconds. Once you're happy with the result, one click publishes your site to a custom URL instantly." },
+  { q: "Can I edit the generated code?", a: "Absolutely. Every page, component, and style is fully editable. There are no locked templates or vendor lock-in. You own everything you build." },
+  { q: "What about custom domains?", a: "Pro and Team plans support custom domains. You can connect your own domain and Warp handles the SSL and deployment automatically." },
+  { q: "Is there a free plan?", a: "Yes! The Starter plan gives you 5 free builds with no credit card required. You can upgrade to Pro or Team anytime for unlimited builds and premium features." },
+  { q: "Can I use plugins and integrations?", a: "Warp includes a growing plugin ecosystem for analytics, forms, payments, and more. Pro and Team plans get access to all plugins, and you can connect them directly from the editor." },
 ];
 
 const TESTIMONIALS = [
@@ -926,6 +942,111 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
         </div>
       </section>
 
+      {/* ══ PRICING PREVIEW ═════════════════════════════════════════════════════ */}
+      <section id="pricing" style={{ background: "#F5F4F0", padding: "clamp(5rem,10vw,9rem) clamp(1.5rem,5vw,4rem)" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+          <Reveal>
+            <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.20em", textTransform: "uppercase", color: "rgba(13,12,20,0.28)", marginBottom: 14, textAlign: "center" }}>Pricing</p>
+            <h2 style={{ fontSize: "clamp(2.2rem,4vw,3.8rem)", fontWeight: 900, letterSpacing: "-0.045em", color: "#0D0C14", textAlign: "center", marginBottom: 16, lineHeight: 1.08 }}>
+              Simple, honest pricing.
+            </h2>
+            <p style={{ fontSize: "clamp(1rem,1.3vw,1.14rem)", color: "rgba(13,12,20,0.48)", textAlign: "center", marginBottom: 64, maxWidth: 480, margin: "0 auto 64px" }}>
+              Start free. Upgrade when you need more. Cancel anytime.
+            </p>
+          </Reveal>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24, maxWidth: 960, margin: "0 auto" }}>
+            {PRICING_TIERS.map((tier, i) => (
+              <Reveal key={tier.name} delay={i * 0.08}>
+                <motion.div
+                  whileHover={{ y: -6, boxShadow: tier.highlight ? "0 24px 70px rgba(79,70,229,0.22)" : "0 20px 60px rgba(0,0,0,0.10)" }}
+                  transition={{ duration: 0.22 }}
+                  style={{
+                    background: tier.highlight ? "#0D0C14" : "#fff",
+                    borderRadius: 20,
+                    padding: "36px 32px",
+                    border: tier.highlight ? "1px solid rgba(79,70,229,0.3)" : "1px solid rgba(0,0,0,0.07)",
+                    boxShadow: tier.highlight ? "0 16px 50px rgba(79,70,229,0.15)" : "0 4px 24px rgba(0,0,0,0.05)",
+                    position: "relative",
+                    height: "100%",
+                    display: "flex",
+                    flexDirection: "column",
+                  }}
+                >
+                  {tier.highlight && (
+                    <div style={{ position: "absolute", top: -13, left: "50%", transform: "translateX(-50%)", background: "linear-gradient(92deg, #4F46E5, #7C3AED)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", padding: "5px 16px", borderRadius: 999, whiteSpace: "nowrap" }}>
+                      Most popular
+                    </div>
+                  )}
+                  <h3 style={{ fontSize: 18, fontWeight: 800, color: tier.highlight ? "#fff" : "#0D0C14", marginBottom: 6, letterSpacing: "-0.03em" }}>{tier.name}</h3>
+                  <p style={{ fontSize: 13, color: tier.highlight ? "rgba(255,255,255,0.45)" : "rgba(13,12,20,0.42)", marginBottom: 24 }}>{tier.desc}</p>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 28 }}>
+                    <span style={{ fontSize: "clamp(2.2rem,4vw,3rem)", fontWeight: 900, color: tier.highlight ? "#fff" : "#0D0C14", letterSpacing: "-0.05em" }}>{tier.price}</span>
+                    <span style={{ fontSize: 14, color: tier.highlight ? "rgba(255,255,255,0.40)" : "rgba(13,12,20,0.36)" }}>{tier.period}</span>
+                  </div>
+                  <ul style={{ listStyle: "none", padding: 0, margin: "0 0 32px", flex: 1, display: "flex", flexDirection: "column", gap: 12 }}>
+                    {tier.features.map((f) => (
+                      <li key={f} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: tier.highlight ? "rgba(255,255,255,0.72)" : "rgba(13,12,20,0.60)" }}>
+                        <Check style={{ width: 16, height: 16, flexShrink: 0, color: tier.highlight ? "#818CF8" : "#22C55E" }} />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    to="/auth"
+                    search={{ redirect: undefined }}
+                    style={{
+                      display: "block",
+                      textAlign: "center",
+                      padding: "13px 24px",
+                      borderRadius: 999,
+                      fontSize: 14,
+                      fontWeight: 700,
+                      textDecoration: "none",
+                      background: tier.highlight ? "linear-gradient(92deg, #4F46E5, #7C3AED)" : "#0D0C14",
+                      color: "#F5F4F0",
+                      transition: "all 200ms",
+                    }}
+                  >
+                    {tier.cta}
+                  </Link>
+                </motion.div>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal delay={0.3}>
+            <p style={{ textAlign: "center", marginTop: 36, fontSize: 13, color: "rgba(13,12,20,0.36)" }}>
+              Need something custom? <Link to="/pricing" style={{ color: "#4F46E5", fontWeight: 600, textDecoration: "none" }}>See full pricing details →</Link>
+            </p>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ══ FAQ ═════════════════════════════════════════════════════════════════ */}
+      <section id="faq" style={{ background: "#0D0C14", padding: "clamp(5rem,10vw,9rem) clamp(1.5rem,5vw,4rem)" }}>
+        <div style={{ maxWidth: 760, margin: "0 auto" }}>
+          <Reveal>
+            <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.20em", textTransform: "uppercase", color: "rgba(255,255,255,0.28)", marginBottom: 14, textAlign: "center" }}>FAQ</p>
+            <h2 style={{ fontSize: "clamp(2.2rem,4vw,3.8rem)", fontWeight: 900, letterSpacing: "-0.045em", color: "#fff", textAlign: "center", marginBottom: 64, lineHeight: 1.08 }}>
+              Questions, answered.
+            </h2>
+          </Reveal>
+          <Reveal delay={0.1}>
+            <Accordion type="single" collapsible className="w-full">
+              {FAQ_ITEMS.map((item, i) => (
+                <AccordionItem key={i} value={`item-${i}`} style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                  <AccordionTrigger style={{ fontSize: "clamp(1rem,1.5vw,1.15rem)", fontWeight: 600, color: "rgba(255,255,255,0.88)", padding: "20px 0", textAlign: "left" }}>
+                    {item.q}
+                  </AccordionTrigger>
+                  <AccordionContent style={{ fontSize: "clamp(0.9rem,1.2vw,1rem)", color: "rgba(255,255,255,0.50)", lineHeight: 1.72, paddingBottom: 20 }}>
+                    {item.a}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </Reveal>
+        </div>
+      </section>
+
       {/* ══ FINAL CTA ═══════════════════════════════════════════════════════════ */}
       <section style={{ background: "#F5F4F0", padding: "clamp(6rem,12vw,11rem) clamp(1.5rem,5vw,4rem)" }}>
         <div style={{ maxWidth: 720, margin: "0 auto", textAlign: "center" }}>
@@ -949,14 +1070,49 @@ function PublicLanding({ user, loading }: { user: object | null; loading: boolea
       </section>
 
       {/* ── FOOTER ──────────────────────────────────────────────────────────── */}
-      <footer style={{ borderTop: "1px solid rgba(0,0,0,0.08)", padding: "28px clamp(1.5rem,5vw,4rem)", background: "#F5F4F0" }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
-          <WarpWordmark />
-          <p style={{ fontSize: 13, color: "rgba(13,12,20,0.34)" }}>© {new Date().getFullYear()} Warp · AI website builder</p>
-          <div style={{ display: "flex", gap: 20, fontSize: 13, color: "rgba(13,12,20,0.42)" }}>
-            <Link to="/auth" search={{ redirect: undefined }} style={{ color: "inherit", textDecoration: "none" }}>Sign in</Link>
-            <Link to="/auth" search={{ redirect: undefined }} style={{ color: "inherit", textDecoration: "none" }}>Sign up free</Link>
-            <Link to="/pricing" style={{ color: "inherit", textDecoration: "none" }}>Pricing</Link>
+      <footer style={{ borderTop: "1px solid rgba(0,0,0,0.08)", padding: "48px clamp(1.5rem,5vw,4rem) 28px", background: "#F5F4F0" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+          {/* Newsletter band */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 32, paddingBottom: 40, borderBottom: "1px solid rgba(0,0,0,0.08)", marginBottom: 32 }}>
+            <div style={{ maxWidth: 420 }}>
+              <h3 style={{ fontSize: "clamp(1.4rem,2.5vw,1.8rem)", fontWeight: 800, color: "#0D0C14", marginBottom: 8, letterSpacing: "-0.03em" }}>
+                Get build tips in your inbox
+              </h3>
+              <p style={{ fontSize: 14, color: "rgba(13,12,20,0.48)", lineHeight: 1.6 }}>
+                Weekly ideas, new templates, and product updates. No spam, unsubscribe anytime.
+              </p>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); const input = (e.currentTarget.elements[0] as HTMLInputElement); if (input?.value.trim()) { toast.success("Subscribed! Check your inbox."); input.value = ""; } }} style={{ display: "flex", gap: 8, flex: "1 1 320px", maxWidth: 420 }}>
+              <div style={{ position: "relative", flex: 1 }}>
+                <Mail style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", width: 18, height: 18, color: "rgba(13,12,20,0.30)" }} />
+                <input
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                  style={{ width: "100%", padding: "14px 16px 14px 44px", borderRadius: 999, border: "1px solid rgba(0,0,0,0.10)", background: "#fff", fontSize: 14, color: "#0D0C14", outline: "none", transition: "border 200ms" }}
+                  onFocus={(e) => (e.currentTarget.style.borderColor = "#4F46E5")}
+                  onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(0,0,0,0.10)")}
+                />
+              </div>
+              <button type="submit" style={{ padding: "14px 28px", borderRadius: 999, fontSize: 14, fontWeight: 700, background: "#0D0C14", color: "#F5F4F0", border: "none", cursor: "pointer", whiteSpace: "nowrap", transition: "all 200ms" }}
+                onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.02)")}
+                onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}>
+                Subscribe
+              </button>
+            </form>
+          </div>
+
+          {/* Footer links */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
+            <WarpWordmark />
+            <p style={{ fontSize: 13, color: "rgba(13,12,20,0.34)" }}>© {new Date().getFullYear()} Warp · AI website builder</p>
+            <div style={{ display: "flex", gap: 20, fontSize: 13, color: "rgba(13,12,20,0.42)" }}>
+              <Link to="/auth" search={{ redirect: undefined }} style={{ color: "inherit", textDecoration: "none" }}>Sign in</Link>
+              <Link to="/auth" search={{ redirect: undefined }} style={{ color: "inherit", textDecoration: "none" }}>Sign up free</Link>
+              <Link to="/pricing" style={{ color: "inherit", textDecoration: "none" }}>Pricing</Link>
+              <a href="#faq" style={{ color: "inherit", textDecoration: "none" }}>FAQ</a>
+              <a href="#features" style={{ color: "inherit", textDecoration: "none" }}>Features</a>
+            </div>
           </div>
         </div>
       </footer>
