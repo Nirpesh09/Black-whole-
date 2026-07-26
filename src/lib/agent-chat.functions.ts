@@ -47,7 +47,7 @@ export const ensureAgent = createServerFn({ method: "POST" })
 // Load chat history for an agent, mapped to AI SDK UIMessage shape.
 export const getAgentMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -73,7 +73,7 @@ export const getAgentMessages = createServerFn({ method: "GET" })
 // Structured project context for an @mentioned project (PART 2).
 export const getProjectContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { projectId: string }) =>
+  .inputValidator((d: { projectId: string }) =>
     z.object({ projectId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -109,7 +109,7 @@ export const getProjectContext = createServerFn({ method: "GET" })
 // Version history of generated sites for an agent.
 export const listGeneratedVersions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -126,7 +126,7 @@ export const listGeneratedVersions = createServerFn({ method: "GET" })
 
 export const getGeneratedSite = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { siteId: string }) =>
+  .inputValidator((d: { siteId: string }) =>
     z.object({ siteId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -144,7 +144,7 @@ export const getGeneratedSite = createServerFn({ method: "GET" })
 // Publish a generated version into a real project (reuses the /p/:slug pipeline).
 export const publishGeneratedSite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { siteId: string; siteName: string }) =>
+  .inputValidator((d: { siteId: string; siteName: string }) =>
     z
       .object({ siteId: z.string().uuid(), siteName: z.string().min(1).max(60) })
       .parse(d),

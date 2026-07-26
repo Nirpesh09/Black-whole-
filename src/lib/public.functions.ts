@@ -43,7 +43,7 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 export const getPublishedSite = createServerFn({ method: "GET" })
-  .validator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(60) }).parse(d))
+  .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(60) }).parse(d))
   .handler(async ({ data }) => {
     const supabase = publicClient();
     const { data: project } = await supabase

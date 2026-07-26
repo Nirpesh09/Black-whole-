@@ -13,7 +13,7 @@ function slugify(input: string) {
 
 export const createProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { prompt: string }) =>
+  .inputValidator((d: { prompt: string }) =>
     z.object({ prompt: z.string().min(1).max(4000) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -42,7 +42,7 @@ export const createProject = createServerFn({ method: "POST" })
 
 export const getProject = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
     const { data: project, error } = await supabase
@@ -68,7 +68,7 @@ export const listProjects = createServerFn({ method: "GET" })
 
 export const getMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { projectId: string }) =>
+  .inputValidator((d: { projectId: string }) =>
     z.object({ projectId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -83,7 +83,7 @@ export const getMessages = createServerFn({ method: "GET" })
 
 export const deleteProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { error } = await supabase
@@ -97,7 +97,7 @@ export const deleteProject = createServerFn({ method: "POST" })
 
 export const publishProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { projectId: string; siteName: string }) =>
+  .inputValidator((d: { projectId: string; siteName: string }) =>
     z
       .object({ projectId: z.string().uuid(), siteName: z.string().min(1).max(60) })
       .parse(d),

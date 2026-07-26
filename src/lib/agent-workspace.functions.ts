@@ -10,7 +10,7 @@ import type { Json } from "@/integrations/supabase/types";
 // "entities" folder → the agent's real Supabase tables (with live row counts).
 export const listWorkspaceEntities = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -57,7 +57,7 @@ export const listWorkspaceFunctions = createServerFn({ method: "GET" }).handler(
 // ".agents" folder → the agent's real config as reference files.
 export const listWorkspaceDotAgents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -82,7 +82,7 @@ export const listWorkspaceDotAgents = createServerFn({ method: "GET" })
 
 export const listSavedFacts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -100,7 +100,7 @@ export const listSavedFacts = createServerFn({ method: "GET" })
 
 export const addSavedFact = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string; content: string }) =>
+  .inputValidator((d: { agentId: string; content: string }) =>
     z
       .object({ agentId: z.string().uuid(), content: z.string().min(1).max(500) })
       .parse(d),
@@ -125,7 +125,7 @@ export const addSavedFact = createServerFn({ method: "POST" })
 
 export const deleteSavedFact = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { factId: string }) =>
+  .inputValidator((d: { factId: string }) =>
     z.object({ factId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -142,7 +142,7 @@ export const deleteSavedFact = createServerFn({ method: "POST" })
 // Real conversation activity by day (for the calendar dots).
 export const getSessionActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -167,7 +167,7 @@ export const getSessionActivity = createServerFn({ method: "GET" })
 // Real summary of one day's conversations.
 export const getDaySummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string; date: string }) =>
+  .inputValidator((d: { agentId: string; date: string }) =>
     z
       .object({
         agentId: z.string().uuid(),
@@ -216,7 +216,7 @@ export const getDaySummary = createServerFn({ method: "GET" })
 
 export const getEnabledSkills = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -232,7 +232,7 @@ export const getEnabledSkills = createServerFn({ method: "GET" })
 
 export const setSkillEnabled = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string; skill: string; enabled: boolean }) =>
+  .inputValidator((d: { agentId: string; skill: string; enabled: boolean }) =>
     z
       .object({
         agentId: z.string().uuid(),
@@ -273,7 +273,7 @@ export const setSkillEnabled = createServerFn({ method: "POST" })
 
 export const getAgentSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -289,7 +289,7 @@ export const getAgentSettings = createServerFn({ method: "GET" })
 
 export const updateAgentSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string; patch: Record<string, unknown> }) =>
+  .inputValidator((d: { agentId: string; patch: Record<string, unknown> }) =>
     z
       .object({ agentId: z.string().uuid(), patch: z.record(z.string(), z.any()) })
       .parse(d),
@@ -321,7 +321,7 @@ export const updateAgentSettings = createServerFn({ method: "POST" })
 
 export const getActionLog = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {

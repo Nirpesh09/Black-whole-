@@ -6,7 +6,7 @@ import type { Json } from "@/integrations/supabase/types";
 // List all conversation threads for an agent, most-recently-updated first.
 export const listThreads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -24,7 +24,7 @@ export const listThreads = createServerFn({ method: "GET" })
 // Create a new thread and return it.
 export const createThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string; title?: string }) =>
+  .inputValidator((d: { agentId: string; title?: string }) =>
     z
       .object({ agentId: z.string().uuid(), title: z.string().max(80).optional() })
       .parse(d),
@@ -47,7 +47,7 @@ export const createThread = createServerFn({ method: "POST" })
 // Rename a thread.
 export const renameThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { threadId: string; title: string }) =>
+  .inputValidator((d: { threadId: string; title: string }) =>
     z
       .object({ threadId: z.string().uuid(), title: z.string().min(1).max(80) })
       .parse(d),
@@ -66,7 +66,7 @@ export const renameThread = createServerFn({ method: "POST" })
 // Delete a thread and its messages.
 export const deleteThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { threadId: string }) =>
+  .inputValidator((d: { threadId: string }) =>
     z.object({ threadId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -88,7 +88,7 @@ export const deleteThread = createServerFn({ method: "POST" })
 // Load chat history for a single thread, mapped to AI SDK UIMessage shape.
 export const getThreadMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { threadId: string }) =>
+  .inputValidator((d: { threadId: string }) =>
     z.object({ threadId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {

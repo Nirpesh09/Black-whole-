@@ -5,7 +5,7 @@ import { z } from "zod";
 /** Run a single automation with real AI, persist the run, and capture any new memory. */
 export const runAutomationAI = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { automationId: string }) =>
+  .inputValidator((d: { automationId: string }) =>
     z.object({ automationId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -87,7 +87,7 @@ export const runAutomationAI = createServerFn({ method: "POST" })
 /** Fetch the agent's run history, memory, and computed metrics. */
 export const getAgentActivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -134,7 +134,7 @@ export const getAgentActivity = createServerFn({ method: "POST" })
 /** Delete a stored memory entry. */
 export const deleteAgentMemory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { memoryId: string }) =>
+  .inputValidator((d: { memoryId: string }) =>
     z.object({ memoryId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {

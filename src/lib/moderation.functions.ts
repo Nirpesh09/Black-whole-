@@ -26,7 +26,7 @@ function safeHeader(name: string): string | null {
 /** Records a user action with IP / UA / country. Called after sign-in and key events. */
 export const logActivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { actionType: string; details?: Record<string, unknown> }) =>
+  .inputValidator((d: { actionType: string; details?: Record<string, unknown> }) =>
     z
       .object({
         actionType: z.string().min(1).max(60),

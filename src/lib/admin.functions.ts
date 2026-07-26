@@ -38,7 +38,7 @@ export const amIOwner = createServerFn({ method: "GET" })
 
 export const listUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { search?: string }) =>
+  .inputValidator((d: { search?: string }) =>
     z.object({ search: z.string().max(200).optional() }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
@@ -106,7 +106,7 @@ async function writeAudit(
 
 export const suspendUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(
+  .inputValidator(
     (d: {
       userId: string;
       until: string;
@@ -164,7 +164,7 @@ export const suspendUser = createServerFn({ method: "POST" })
 
 export const banUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { userId: string; reason?: string }) =>
+  .inputValidator((d: { userId: string; reason?: string }) =>
     z.object({ userId: z.string().uuid(), reason: z.string().max(1000).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -194,7 +194,7 @@ export const banUser = createServerFn({ method: "POST" })
 
 export const setUserStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { userId: string; status: "active" }) =>
+  .inputValidator((d: { userId: string; status: "active" }) =>
     z.object({ userId: z.string().uuid(), status: z.literal("active") }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -216,7 +216,7 @@ export const setUserStatus = createServerFn({ method: "POST" })
 
 export const resetUserPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
+  .inputValidator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -230,7 +230,7 @@ export const resetUserPassword = createServerFn({ method: "POST" })
 
 export const adjustCredits = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { userId: string; delta: number; reason: string }) =>
+  .inputValidator((d: { userId: string; delta: number; reason: string }) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -266,7 +266,7 @@ export const adjustCredits = createServerFn({ method: "POST" })
 
 export const listActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { userId?: string; actionType?: string; limit?: number }) =>
+  .inputValidator((d: { userId?: string; actionType?: string; limit?: number }) =>
     z
       .object({
         userId: z.string().uuid().optional(),
@@ -317,7 +317,7 @@ export const listFraudFlags = createServerFn({ method: "GET" })
 
 export const reviewFraudFlag = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { flagId: string; verdict: "legitimate" | "banned" }) =>
+  .inputValidator((d: { flagId: string; verdict: "legitimate" | "banned" }) =>
     z.object({ flagId: z.string().uuid(), verdict: z.enum(["legitimate", "banned"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {

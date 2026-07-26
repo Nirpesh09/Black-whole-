@@ -24,7 +24,7 @@ export function estimatePromptCost(prompt: string) {
 
 export const analyzePrompt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { prompt: string; model?: string }) =>
+  .inputValidator((d: { prompt: string; model?: string }) =>
     z.object({ prompt: z.string().min(1).max(4000), model: z.string().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -73,7 +73,7 @@ export const analyzePrompt = createServerFn({ method: "POST" })
 
 export const planBuild = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(
+  .inputValidator(
     (d: {
       projectId: string;
       prompt: string;
@@ -134,7 +134,7 @@ export const planBuild = createServerFn({ method: "POST" })
 
 export const generateSite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(
+  .inputValidator(
     (d: {
       projectId: string;
       prompt: string;
@@ -248,7 +248,7 @@ export const generateSite = createServerFn({ method: "POST" })
 
 export const autoAnswer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(
+  .inputValidator(
     (d: {
       prompt: string;
       questions: { question: string; options: string[]; suggested: number }[];

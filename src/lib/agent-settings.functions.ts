@@ -6,7 +6,7 @@ import { z } from "zod";
 
 export const getAgentConfig = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -26,7 +26,7 @@ export const getAgentConfig = createServerFn({ method: "GET" })
 
 export const updateAgentConfig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(
+  .inputValidator(
     (d: {
       agentId: string;
       name?: string;
@@ -73,7 +73,7 @@ function encode(value: string) {
 
 export const listAgentSecrets = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -89,7 +89,7 @@ export const listAgentSecrets = createServerFn({ method: "GET" })
 
 export const upsertAgentSecret = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string; name: string; value: string }) =>
+  .inputValidator((d: { agentId: string; name: string; value: string }) =>
     z
       .object({
         agentId: z.string().uuid(),
@@ -134,7 +134,7 @@ export const upsertAgentSecret = createServerFn({ method: "POST" })
 
 export const deleteAgentSecret = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { secretId: string }) =>
+  .inputValidator((d: { secretId: string }) =>
     z.object({ secretId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -152,7 +152,7 @@ export const deleteAgentSecret = createServerFn({ method: "POST" })
 
 export const listConnectors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { agentId: string }) =>
+  .inputValidator((d: { agentId: string }) =>
     z.object({ agentId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -168,7 +168,7 @@ export const listConnectors = createServerFn({ method: "GET" })
 
 export const setConnectorStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(
+  .inputValidator(
     (d: {
       agentId: string;
       connectorName: string;

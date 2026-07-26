@@ -19,6 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
 import { analyzePrompt } from "@/lib/agent.functions";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { HeroBackground } from "@/components/ui/prisma-hero";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 
@@ -474,12 +475,15 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       </header>
 
       {/* ══ HERO ══════════════════════════════════════════════════════════════════ */}
-      <section style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "96px 24px 72px", textAlign: "center" }}>
+      <section style={{ position: "relative", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "96px 24px 72px", textAlign: "center", overflow: "hidden" }}>
+        {/* Prisma video background */}
+        <HeroBackground />
+
         <motion.h1
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
-          style={{ fontSize: "clamp(2.8rem,7vw,5rem)", fontWeight: 800, letterSpacing: "-0.045em", color: C.text, marginBottom: 14, lineHeight: 1.06, maxWidth: 700 }}
+          style={{ position: "relative", zIndex: 1, fontSize: "clamp(2.8rem,7vw,5rem)", fontWeight: 800, letterSpacing: "-0.045em", color: "#FFFFFF", marginBottom: 14, lineHeight: 1.06, maxWidth: 700 }}
         >
           What will you build?
         </motion.h1>
@@ -488,7 +492,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.48, delay: 0.12 }}
-          style={{ fontSize: 18, color: C.muted, marginBottom: 36, maxWidth: 460, lineHeight: 1.6 }}
+          style={{ position: "relative", zIndex: 1, fontSize: 18, color: "rgba(255,255,255,0.72)", marginBottom: 36, maxWidth: 460, lineHeight: 1.6 }}
         >
           Turn ideas into websites in minutes — no coding needed
         </motion.p>
@@ -498,21 +502,23 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.48, delay: 0.2 }}
-          style={{ width: "100%", maxWidth: 660 }}
+          style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 660 }}
         >
           <div style={{
-            background: C.white,
-            border: `1px solid ${focused ? C.orange : C.border}`,
+            background: "rgba(15,13,11,0.72)",
+            backdropFilter: "blur(16px)",
+            WebkitBackdropFilter: "blur(16px)",
+            border: `1px solid ${focused ? C.orange : "rgba(255,255,255,0.14)"}`,
             borderRadius: 14,
             boxShadow: focused
-              ? `0 0 0 3px rgba(242,91,42,0.12), 0 4px 20px rgba(0,0,0,0.08)`
-              : "0 2px 12px rgba(0,0,0,0.06)",
+              ? `0 0 0 3px rgba(242,91,42,0.18), 0 4px 24px rgba(0,0,0,0.35)`
+              : "0 4px 24px rgba(0,0,0,0.30)",
             transition: "border-color 180ms, box-shadow 180ms",
             overflow: "hidden",
           }}>
             <div style={{ padding: "16px 18px 4px" }}>
               <div style={{ position: "relative", minHeight: 24 }}>
-                <AnimatedPlaceholder visible={!prompt && !focused} />
+                <AnimatedPlaceholder visible={!prompt && !focused} dark />
                 <textarea
                   ref={taRef}
                   value={prompt}
@@ -521,24 +527,24 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
                   onBlur={() => setFocused(false)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSubmit(); } }}
                   rows={1}
-                  style={{ width: "100%", resize: "none", background: "transparent", outline: "none", fontSize: 15, color: C.text, lineHeight: 1.6, maxHeight: 180, border: "none", padding: 0, display: "block", fontFamily: "inherit" }}
+                  style={{ width: "100%", resize: "none", background: "transparent", outline: "none", fontSize: 15, color: "#FFFFFF", lineHeight: 1.6, maxHeight: 180, border: "none", padding: 0, display: "block", fontFamily: "inherit" }}
                 />
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 14px 12px" }}>
-              <button style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 7, border: `1px solid ${C.border}`, background: "transparent", fontSize: 13, color: C.muted, cursor: "pointer", transition: "all 130ms" }}
-                onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#aaa"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.border; }}>
+              <button style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 7, border: "1px solid rgba(255,255,255,0.18)", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "all 130ms" }}
+                onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.4)"; e.currentTarget.style.color = "rgba(255,255,255,0.85)"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.18)"; e.currentTarget.style.color = "rgba(255,255,255,0.55)"; }}>
                 <Plus style={{ width: 14, height: 14 }} /> Attach
               </button>
               <button
                 onClick={handleSubmit}
                 disabled={!prompt.trim()}
-                style={{ width: 38, height: 38, borderRadius: "50%", background: prompt.trim() ? C.orange : C.bgAlt, border: "none", cursor: prompt.trim() ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", transition: "background 150ms" }}
+                style={{ width: 38, height: 38, borderRadius: "50%", background: prompt.trim() ? C.orange : "rgba(255,255,255,0.12)", border: "none", cursor: prompt.trim() ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", transition: "background 150ms" }}
                 onMouseEnter={(e) => prompt.trim() && (e.currentTarget.style.background = C.orangeHov)}
                 onMouseLeave={(e) => prompt.trim() && (e.currentTarget.style.background = C.orange)}
               >
-                <ArrowRight style={{ width: 18, height: 18, color: prompt.trim() ? "#fff" : C.muted }} />
+                <ArrowRight style={{ width: 18, height: 18, color: prompt.trim() ? "#fff" : "rgba(255,255,255,0.4)" }} />
               </button>
             </div>
           </div>
@@ -551,14 +557,14 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
                 <button
                   key={chip.label}
                   onClick={() => { setPrompt(`Build me a ${chip.label.toLowerCase()}`); setFocused(true); taRef.current?.focus(); }}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 14px", borderRadius: 10, border: `1px solid ${C.border}`, background: C.white, cursor: "pointer", minWidth: 68, transition: "all 130ms" }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 2px 8px rgba(0,0,0,0.07)"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.border; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 14px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(15,13,11,0.55)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", cursor: "pointer", minWidth: 68, transition: "all 130ms" }}
+                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 2px 12px rgba(0,0,0,0.3)"; }}
+                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.18)"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}
                 >
-                  <div style={{ width: 30, height: 30, borderRadius: 8, background: C.bgAlt, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <Icon style={{ width: 15, height: 15, color: C.muted }} />
+                  <div style={{ width: 30, height: 30, borderRadius: 8, background: "rgba(255,255,255,0.10)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <Icon style={{ width: 15, height: 15, color: "rgba(255,255,255,0.65)" }} />
                   </div>
-                  <span style={{ fontSize: 12, color: C.muted, fontWeight: 500 }}>{chip.label}</span>
+                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.65)", fontWeight: 500 }}>{chip.label}</span>
                 </button>
               );
             })}
@@ -567,9 +573,9 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           {/* Try example prompt */}
           <button
             onClick={tryExample}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 14, fontSize: 13, color: C.muted, background: "none", border: "none", cursor: "pointer", transition: "color 130ms" }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-            onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 14, fontSize: 13, color: "rgba(255,255,255,0.50)", background: "none", border: "none", cursor: "pointer", transition: "color 130ms" }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.85)")}
+            onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.50)")}
           >
             <RefreshCw style={{ width: 12, height: 12 }} />
             Try an example prompt
