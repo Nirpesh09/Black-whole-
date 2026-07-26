@@ -20,6 +20,7 @@ import { createProject, listProjects } from "@/lib/projects.functions";
 import { analyzePrompt } from "@/lib/agent.functions";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { HeroBackground } from "@/components/ui/prisma-hero";
+import { AetherBackground } from "@/components/ui/aether-hero";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 
@@ -646,7 +647,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
               <Reveal key={f.title} delay={i * 0.06}>
                 <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 14, padding: "22px 20px", height: "100%", transition: "all 140ms", cursor: "default" }}
                   onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 4px 20px rgba(0,0,0,0.08)"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.border; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
+                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.14)"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
                   <div style={{ fontSize: 26, marginBottom: 12 }}>{f.icon}</div>
                   <h3 style={{ fontSize: 15, fontWeight: 700, color: C.text, marginBottom: 8, letterSpacing: "-0.02em" }}>{f.title}</h3>
                   <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.65 }}>{f.desc}</p>
@@ -991,21 +992,22 @@ function AuthenticatedHome() {
       </aside>
 
       {/* ── MAIN ── */}
-      <main style={{ flex: 1, marginLeft: sideW, transition: "margin-left 200ms ease", minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <main style={{ flex: 1, marginLeft: sideW, transition: "margin-left 200ms ease", minHeight: "100vh", display: "flex", flexDirection: "column", position: "relative" }}>
+        <AetherBackground overlayGradient="linear-gradient(135deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.30) 100%)" />
 
         {/* Top bar */}
-        <div style={{ height: 54, borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", background: C.white, position: "sticky", top: 0, zIndex: 30 }}>
+        <div style={{ height: 54, borderBottom: "1px solid rgba(255,255,255,0.12)", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", background: "rgba(10,8,6,0.55)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)", position: "sticky", top: 0, zIndex: 30 }}>
           <button onClick={() => setSidebarOpen((o) => !o)}
-            style={{ padding: "7px", borderRadius: 8, border: "none", background: "transparent", cursor: "pointer", color: C.muted, display: "flex", alignItems: "center", transition: "background 120ms" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = C.bgAlt)}
+            style={{ padding: "7px", borderRadius: 8, border: "none", background: "transparent", cursor: "pointer", color: "rgba(255,255,255,0.65)", display: "flex", alignItems: "center", transition: "background 120ms" }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}>
             <LayoutGrid style={{ width: 17, height: 17 }} />
           </button>
           <Link to="/pricing"
-            style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 13, fontWeight: 600, color: C.text, textDecoration: "none", background: C.white, transition: "all 130ms" }}
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.22)", fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.85)", textDecoration: "none", background: "rgba(255,255,255,0.08)", transition: "all 130ms" }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.color = C.orange; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.border; (e.currentTarget as HTMLElement).style.color = C.text; }}>
+            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.22)"; (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.85)"; }}>
             <Zap style={{ width: 12, height: 12 }} /> Upgrade
           </Link>
         </div>
@@ -1013,22 +1015,24 @@ function AuthenticatedHome() {
         <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} connected={connected} onToggle={toggle} />
 
         {/* Hero prompt area */}
-        <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "48px 24px 36px" }}>
+        <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "48px 24px 36px", position: "relative", zIndex: 1 }}>
           <div style={{ width: "100%", maxWidth: 680 }}>
             <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.48 }}>
-              <h1 style={{ textAlign: "center", fontSize: "clamp(2rem,5vw,3.2rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 10 }}>
+              <h1 style={{ textAlign: "center", fontSize: "clamp(2rem,5vw,3.2rem)", fontWeight: 800, letterSpacing: "-0.04em", color: "#FFFFFF", marginBottom: 10 }}>
                 What will you build?
               </h1>
-              <p style={{ textAlign: "center", fontSize: 16, color: C.muted, marginBottom: 26 }}>
+              <p style={{ textAlign: "center", fontSize: 16, color: "rgba(255,255,255,0.65)", marginBottom: 26 }}>
                 Describe your idea and Warp will build it in seconds.
               </p>
 
               {/* Prompt box */}
               <div style={{
-                background: C.white,
-                border: `1px solid ${focused ? C.orange : C.border}`,
+                background: "rgba(12,10,8,0.70)",
+                backdropFilter: "blur(18px)",
+                WebkitBackdropFilter: "blur(18px)",
+                border: `1px solid ${focused ? C.orange : "rgba(255,255,255,0.14)"}`,
                 borderRadius: 14,
-                boxShadow: focused ? `0 0 0 3px rgba(242,91,42,0.10), 0 4px 18px rgba(0,0,0,0.07)` : "0 2px 10px rgba(0,0,0,0.06)",
+                boxShadow: focused ? `0 0 0 3px rgba(242,91,42,0.18), 0 4px 24px rgba(0,0,0,0.40)` : "0 4px 24px rgba(0,0,0,0.35)",
                 transition: "border-color 180ms, box-shadow 180ms",
                 overflow: "hidden",
                 marginBottom: 10,
@@ -1036,9 +1040,9 @@ function AuthenticatedHome() {
                 {connectedList.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "10px 14px 0" }}>
                     {connectedList.map((p) => { const Icon = p.icon; return (
-                      <span key={p.id} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 999, background: C.bgAlt, padding: "3px 10px 3px 8px", fontSize: 12, color: C.muted }}>
+                      <span key={p.id} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 999, background: "rgba(255,255,255,0.10)", padding: "3px 10px 3px 8px", fontSize: 12, color: "rgba(255,255,255,0.70)" }}>
                         <Icon style={{ width: 11, height: 11 }} />{p.name}
-                        <button onClick={() => toggle(p.id)} style={{ marginLeft: 2, background: "none", border: "none", cursor: "pointer", color: C.muted, display: "flex", padding: 0 }}><X style={{ width: 10, height: 10 }} /></button>
+                        <button onClick={() => toggle(p.id)} style={{ marginLeft: 2, background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.50)", display: "flex", padding: 0 }}><X style={{ width: 10, height: 10 }} /></button>
                       </span>
                     ); })}
                   </div>
@@ -1046,7 +1050,7 @@ function AuthenticatedHome() {
                 {attachments.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "10px 14px 0" }}>
                     {attachments.map((a, i) => (
-                      <span key={i} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 8, background: C.bgAlt, padding: "4px 8px", fontSize: 12, color: C.muted }}>
+                      <span key={i} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 8, background: "rgba(255,255,255,0.10)", padding: "4px 8px", fontSize: 12, color: "rgba(255,255,255,0.70)" }}>
                         {a}<button onClick={() => setAttachments((p) => p.filter((_, idx) => idx !== i))} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", padding: 0 }}><X style={{ width: 10, height: 10 }} /></button>
                       </span>
                     ))}
@@ -1065,22 +1069,22 @@ function AuthenticatedHome() {
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
                       rows={1}
                       placeholder=""
-                      className="w-full resize-none bg-transparent outline-none text-[15px] text-[#1C1917] max-h-[180px]"
+                      className="w-full resize-none bg-transparent outline-none text-[15px] text-white max-h-[180px]"
                       options={MENTION_OPTIONS}
                     />
                   </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", borderTop: `1px solid ${C.border}`, padding: "7px 12px" }}>
+                <div style={{ display: "flex", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.10)", padding: "7px 12px" }}>
                   <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" style={{ display: "none" }} onChange={onFiles} />
                   <button onClick={() => fileRef.current?.click()}
-                    style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: "transparent", fontSize: 13, color: C.muted, cursor: "pointer", transition: "background 120ms" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = C.bgAlt)} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
-                    <Plus style={{ width: 13, height: 13 }} /> Attach
+                     style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "background 120ms" }}
+                     onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                     <Plus style={{ width: 13, height: 13 }} /> Attach
                   </button>
                   <button onClick={() => setPluginsOpen(true)}
-                    style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: "transparent", fontSize: 13, color: C.muted, cursor: "pointer", transition: "background 120ms" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = C.bgAlt)} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                     style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "background 120ms" }}
+                     onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
                     Plugins
                     {connectedList.length > 0 && <span style={{ background: C.orange, color: "#fff", fontSize: 10, fontWeight: 700, padding: "1px 5px", borderRadius: 999 }}>{connectedList.length}</span>}
                   </button>
@@ -1089,20 +1093,20 @@ function AuthenticatedHome() {
                     {/* Model picker */}
                     <div style={{ position: "relative" }}>
                       <button onClick={() => setModelOpen((o) => !o)}
-                        style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 10px", borderRadius: 7, border: `1px solid ${C.border}`, background: "transparent", fontSize: 12, color: C.muted, cursor: "pointer" }}>
+                         style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 10px", borderRadius: 7, border: "1px solid rgba(255,255,255,0.18)", background: "transparent", fontSize: 12, color: "rgba(255,255,255,0.65)", cursor: "pointer" }}>
                         {currentModel.label} <ChevronDown style={{ width: 11, height: 11 }} />
                       </button>
                       <AnimatePresence>
                         {modelOpen && (
                           <motion.div initial={{ opacity: 0, y: -4, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.97 }} transition={{ duration: 0.13 }}
-                            style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, width: 180, background: C.white, border: `1px solid ${C.border}`, borderRadius: 10, padding: 6, boxShadow: "0 8px 28px rgba(0,0,0,0.11)", zIndex: 50 }}>
+                             style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, width: 180, background: "rgba(18,14,10,0.92)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 10, padding: 6, boxShadow: "0 8px 28px rgba(0,0,0,0.55)", zIndex: 50 }}>
                             {MODEL_OPTIONS.map((m) => (
                               <button key={m.id} onClick={() => selectModel(m.id)}
                                 style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, border: "none", background: "transparent", cursor: "pointer", textAlign: "left", transition: "background 110ms" }}
-                                onMouseEnter={(e) => (e.currentTarget.style.background = C.bgAlt)} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                                 onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
                                 <div>
-                                  <div style={{ fontSize: 13, fontWeight: 500, color: C.text }}>{m.label}</div>
-                                  <div style={{ fontSize: 11, color: C.muted }}>{m.sub}</div>
+                                   <div style={{ fontSize: 13, fontWeight: 500, color: "#fff" }}>{m.label}</div>
+                                   <div style={{ fontSize: 11, color: "rgba(255,255,255,0.50)" }}>{m.sub}</div>
                                 </div>
                                 {selectedModel === m.id && <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.orange }} />}
                               </button>
@@ -1114,12 +1118,12 @@ function AuthenticatedHome() {
 
                     {/* Submit */}
                     <button onClick={() => submit()} disabled={!prompt.trim() || busy}
-                      style={{ width: 36, height: 36, borderRadius: "50%", background: prompt.trim() && !busy ? C.orange : C.bgAlt, border: "none", cursor: prompt.trim() && !busy ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", transition: "background 150ms" }}
+                      style={{ width: 36, height: 36, borderRadius: "50%", background: prompt.trim() && !busy ? C.orange : "rgba(255,255,255,0.12)", border: "none", cursor: prompt.trim() && !busy ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", transition: "background 150ms" }}
                       onMouseEnter={(e) => prompt.trim() && !busy && (e.currentTarget.style.background = C.orangeHov)}
                       onMouseLeave={(e) => prompt.trim() && !busy && (e.currentTarget.style.background = C.orange)}>
                       {busy
-                        ? <Loader2 style={{ width: 15, height: 15, color: C.muted }} className="animate-spin" />
-                        : <ArrowUp style={{ width: 15, height: 15, color: prompt.trim() ? "#fff" : C.muted }} />}
+                        ? <Loader2 style={{ width: 15, height: 15, color: "rgba(255,255,255,0.55)" }} className="animate-spin" />
+                        : <ArrowUp style={{ width: 15, height: 15, color: prompt.trim() ? "#fff" : "rgba(255,255,255,0.35)" }} />}
                     </button>
                   </div>
                 </div>
@@ -1130,9 +1134,9 @@ function AuthenticatedHome() {
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 4 }}>
                   {SUGGESTIONS.map((s) => (
                     <button key={s} onClick={() => { setPrompt(s); submit(s); }} disabled={busy}
-                      style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${C.border}`, background: C.white, fontSize: 13, color: C.muted, cursor: "pointer", transition: "all 120ms" }}
-                      onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.color = C.text; }}
-                      onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.border; (e.currentTarget as HTMLElement).style.color = C.muted; }}>
+                       style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(12,10,8,0.55)", backdropFilter: "blur(8px)", fontSize: 13, color: "rgba(255,255,255,0.65)", cursor: "pointer", transition: "all 120ms" }}
+                       onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.color = "#fff"; }}
+                       onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.18)"; (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.65)"; }}>
                       {s}
                     </button>
                   ))}
@@ -1143,14 +1147,14 @@ function AuthenticatedHome() {
               <AnimatePresence>
                 {clarifying && (
                   <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}
-                    style={{ marginTop: 12, background: C.white, border: `1px solid ${C.border}`, borderRadius: 14, padding: 20, textAlign: "left" }}>
+                     style={{ marginTop: 12, background: "rgba(12,10,8,0.72)", backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 14, padding: 20, textAlign: "left" }}>
                     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 14 }}>
-                      <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.6, maxWidth: 480 }}>{clarifying.intro}</p>
+                       <p style={{ fontSize: 14, color: "rgba(255,255,255,0.65)", lineHeight: 1.6, maxWidth: 480 }}>{clarifying.intro}</p>
                       <div style={{ display: "flex", gap: 7, flexShrink: 0 }}>
-                        <button onClick={autoAnswer} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 12px", borderRadius: 8, background: C.bgAlt, border: "none", fontSize: 12, fontWeight: 600, color: C.text, cursor: "pointer" }}>
-                          <Wand2 style={{ width: 12, height: 12 }} /> Auto-answer
+                        <button onClick={autoAnswer} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 12px", borderRadius: 8, background: "rgba(255,255,255,0.10)", border: "none", fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,0.85)", cursor: "pointer" }}>
+                         <Wand2 style={{ width: 12, height: 12 }} /> Auto-answer
                         </button>
-                        <button onClick={() => setClarifying(null)} style={{ display: "grid", placeItems: "center", width: 28, height: 28, borderRadius: 8, border: "none", background: C.bgAlt, cursor: "pointer", color: C.muted }}>
+                         <button onClick={() => setClarifying(null)} style={{ display: "grid", placeItems: "center", width: 28, height: 28, borderRadius: 8, border: "none", background: "rgba(255,255,255,0.10)", cursor: "pointer", color: "rgba(255,255,255,0.55)" }}>
                           <X style={{ width: 13, height: 13 }} />
                         </button>
                       </div>
@@ -1158,17 +1162,17 @@ function AuthenticatedHome() {
                     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                       {clarifying.questions.map((q, qi) => (
                         <div key={qi}>
-                          <p style={{ fontSize: 14, fontWeight: 600, color: C.text, marginBottom: 8 }}>{q.question}</p>
+                           <p style={{ fontSize: 14, fontWeight: 600, color: "#fff", marginBottom: 8 }}>{q.question}</p>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                             {q.options.map((opt, oi) => {
                               const selected  = clarifying.answers[qi] === opt;
                               const suggested = oi === q.suggested && clarifying.answers[qi] === null;
                               return (
                                 <button key={oi} onClick={() => selectAnswer(qi, opt)}
-                                  style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 13px", borderRadius: 999, fontSize: 13, border: `1px solid ${selected ? C.orange : C.border}`, background: selected ? "rgba(242,91,42,0.07)" : "transparent", color: selected ? C.orange : C.muted, cursor: "pointer", transition: "all 110ms" }}>
+                                   style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 13px", borderRadius: 999, fontSize: 13, border: `1px solid ${selected ? C.orange : "rgba(255,255,255,0.18)"}`, background: selected ? "rgba(242,91,42,0.15)" : "transparent", color: selected ? C.orange : "rgba(255,255,255,0.65)", cursor: "pointer", transition: "all 110ms" }}>
                                   {selected && <Check style={{ width: 12, height: 12 }} />}
                                   {opt}
-                                  {suggested && !selected && <span style={{ fontSize: 10, background: C.bgAlt, borderRadius: 999, padding: "1px 6px", color: C.muted }}>suggested</span>}
+                                   {suggested && !selected && <span style={{ fontSize: 10, background: "rgba(255,255,255,0.10)", borderRadius: 999, padding: "1px 6px", color: "rgba(255,255,255,0.50)" }}>suggested</span>}
                                 </button>
                               );
                             })}
@@ -1177,7 +1181,7 @@ function AuthenticatedHome() {
                       ))}
                     </div>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 16 }}>
-                      <p style={{ fontSize: 12, color: C.muted }}>
+                       <p style={{ fontSize: 12, color: "rgba(255,255,255,0.50)" }}>
                         {clarifying.answers.every((a) => a !== null) ? "All answered — ready!" : `${clarifying.answers.filter((a) => a !== null).length} / ${clarifying.questions.length} answered`}
                       </p>
                       <button onClick={buildWithAnswers} disabled={submitting}
@@ -1195,27 +1199,27 @@ function AuthenticatedHome() {
 
         {/* Recent projects */}
         {projectsQ.data && projectsQ.data.length > 0 && (
-          <div style={{ padding: "0 24px 48px", maxWidth: 680, margin: "0 auto", width: "100%" }}>
+          <div style={{ padding: "0 24px 48px", maxWidth: 680, margin: "0 auto", width: "100%", position: "relative", zIndex: 1 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.13em", color: C.muted }}>Recent projects</p>
-              <Link to="/showcase" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: C.muted, textDecoration: "none", transition: "color 120ms" }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = C.text)} onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>
+               <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.13em", color: "rgba(255,255,255,0.45)" }}>Recent projects</p>
+              <Link to="/showcase" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "rgba(255,255,255,0.45)", textDecoration: "none", transition: "color 120ms" }}
+                 onMouseEnter={(e) => (e.currentTarget.style.color = "#fff")} onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.45)")}>
                 View all <ExternalLink style={{ width: 11, height: 11 }} />
               </Link>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
               {projectsQ.data.slice(0, 6).map((p) => (
                 <Link key={p.id} to="/workspace/$projectId" params={{ projectId: p.id }} search={{}}
-                  style={{ borderRadius: 12, border: `1px solid ${C.border}`, background: C.white, padding: "13px 15px", textDecoration: "none", display: "block", transition: "all 120ms" }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 3px 12px rgba(0,0,0,0.07)"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.border; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
+                   style={{ borderRadius: 12, border: "1px solid rgba(255,255,255,0.14)", background: "rgba(12,10,8,0.60)", backdropFilter: "blur(10px)", padding: "13px 15px", textDecoration: "none", display: "block", transition: "all 120ms" }}
+                   onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 3px 16px rgba(0,0,0,0.40)"; }}
+                   onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.14)"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
-                    <h3 style={{ fontSize: 13, fontWeight: 600, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</h3>
+                    <h3 style={{ fontSize: 13, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</h3>
                     {p.published
                       ? <span style={{ display: "flex", alignItems: "center", gap: 3, borderRadius: 999, background: "rgba(34,197,94,0.10)", border: "1px solid rgba(34,197,94,0.22)", padding: "2px 7px", fontSize: 10, fontWeight: 600, color: "#16a34a", whiteSpace: "nowrap" }}><Globe style={{ width: 9, height: 9 }} />Live</span>
-                      : <span style={{ borderRadius: 999, background: C.bgAlt, padding: "2px 7px", fontSize: 10, color: C.muted, textTransform: "capitalize", whiteSpace: "nowrap" }}>{p.status}</span>}
+                      : <span style={{ borderRadius: 999, background: "rgba(255,255,255,0.10)", padding: "2px 7px", fontSize: 10, color: "rgba(255,255,255,0.50)", textTransform: "capitalize", whiteSpace: "nowrap" }}>{p.status}</span>}
                   </div>
-                  <p style={{ fontSize: 12, color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.prompt || "No description"}</p>
+                   <p style={{ fontSize: 12, color: "rgba(255,255,255,0.50)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.prompt || "No description"}</p>
                 </Link>
               ))}
             </div>
