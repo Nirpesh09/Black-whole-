@@ -15,6 +15,10 @@ const TESTIMONIALS = [
 const WEBSITES_BUILT = 12847;
 
 function ParticleField() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // Stable seed so SSR renders nothing; client renders after mount
   const particles = useMemo(
     () =>
       Array.from({ length: 90 }).map((_, i) => ({
@@ -28,6 +32,8 @@ function ParticleField() {
       })),
     [],
   );
+
+  if (!mounted) return null;
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">

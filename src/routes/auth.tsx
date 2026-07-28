@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "@tanstack/react-router";
 import { AuthShowcase } from "@/components/auth/AuthShowcase";
@@ -36,21 +36,21 @@ function safeRedirect(raw?: string): string {
   return raw;
 }
 
-/** Animated floating orbs for the white right panel. */
+/** Animated floating orbs for the white right panel — client-only to avoid SSR mismatch. */
 function WhiteOrbs() {
-  const orbs = useMemo(
-    () =>
-      Array.from({ length: 6 }).map((_, i) => ({
-        id: i,
-        size: 180 + i * 60,
-        x: [10, 70, 30, 80, 15, 55][i],
-        y: [15, 60, 80, 20, 55, 40][i],
-        duration: 14 + i * 3,
-        delay: -i * 2.5,
-        color: i % 2 === 0 ? "rgba(242,83,42,0.06)" : "rgba(253,186,116,0.07)",
-      })),
-    [],
-  );
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+
+  const orbs = [
+    { id: 0, size: 180, x: 10, y: 15, duration: 14, delay:  0,   color: "rgba(242,83,42,0.06)" },
+    { id: 1, size: 240, x: 70, y: 60, duration: 17, delay: -2.5, color: "rgba(253,186,116,0.07)" },
+    { id: 2, size: 300, x: 30, y: 80, duration: 20, delay: -5,   color: "rgba(242,83,42,0.06)" },
+    { id: 3, size: 360, x: 80, y: 20, duration: 23, delay: -7.5, color: "rgba(253,186,116,0.07)" },
+    { id: 4, size: 420, x: 15, y: 55, duration: 26, delay: -10,  color: "rgba(242,83,42,0.06)" },
+    { id: 5, size: 480, x: 55, y: 40, duration: 29, delay: -12.5,color: "rgba(253,186,116,0.07)" },
+  ];
+
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       {orbs.map((o) => (
@@ -75,17 +75,18 @@ function WhiteOrbs() {
 
 /** Tiny mobile header strip shown below 1024 px. */
 function MobileStrip() {
-  const dots = useMemo(
-    () =>
-      Array.from({ length: 24 }).map((_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        size: 1 + Math.random() * 2,
-        duration: 7 + Math.random() * 8,
-        delay: -Math.random() * 12,
-      })),
-    [],
-  );
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // Fixed values — no Math.random() to avoid SSR/client mismatch
+  const dots = useMemo(() =>
+    Array.from({ length: 24 }).map((_, i) => ({
+      id: i,
+      left: ((i * 17 + 3) % 97),
+      size: 1 + (i % 3) * 0.5,
+      duration: 7 + (i % 5) * 1.6,
+      delay: -((i * 13) % 12),
+    })), []);
   return (
     <div
       className="relative flex h-[110px] items-center justify-center overflow-hidden lg:hidden"
