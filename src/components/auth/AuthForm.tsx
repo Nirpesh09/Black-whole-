@@ -18,7 +18,7 @@ function validateEmail(email: string): string | null {
   return null;
 }
 
-/** Floating-label input with focus glow + inline error + shake support. */
+/** Light-theme floating-label input. */
 function FloatingInput({
   id,
   label,
@@ -43,15 +43,14 @@ function FloatingInput({
   return (
     <div className="space-y-1">
       <div
-        className={`relative rounded-xl border bg-[rgba(255,255,255,0.03)] transition-all ${
-          error ? "animate-shake" : ""
-        }`}
+        className={`relative rounded-xl border transition-all duration-200 ${error ? "animate-shake" : ""}`}
         style={{
-          borderColor: error ? "#f87171" : focused ? "#6366f1" : "rgba(255,255,255,0.1)",
+          background: focused ? "#fff" : "#F7F7F5",
+          borderColor: error ? "#ef4444" : focused ? "#F2532A" : "#E5E3DE",
           boxShadow: error
-            ? "0 0 0 3px rgba(248,113,113,0.15)"
+            ? "0 0 0 3px rgba(239,68,68,0.12)"
             : focused
-              ? "0 0 0 3px rgba(99,102,241,0.18)"
+              ? "0 0 0 3px rgba(242,83,42,0.14)"
               : "none",
         }}
       >
@@ -62,7 +61,7 @@ function FloatingInput({
             top: floated ? 6 : "50%",
             transform: floated ? "none" : "translateY(-50%)",
             fontSize: floated ? 11 : 14,
-            color: error ? "#f87171" : floated ? "#818cf8" : "#94a3b8",
+            color: error ? "#ef4444" : floated ? "#F2532A" : "#94a3b8",
           }}
         >
           {label}
@@ -75,13 +74,11 @@ function FloatingInput({
           onFocusCapture={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full bg-transparent px-3 pb-2 pt-5 text-sm text-[#e2e8f0] outline-none"
+          className="w-full bg-transparent px-3 pb-2 pt-5 text-sm text-[#1C1917] outline-none"
         />
         {rightSlot && <div className="absolute right-3 top-1/2 -translate-y-1/2">{rightSlot}</div>}
       </div>
-      {error && (
-        <p className="animate-fade-slide-up px-1 text-xs text-[#f87171]">{error}</p>
-      )}
+      {error && <p className="animate-fade-slide-up px-1 text-xs text-[#ef4444]">{error}</p>}
     </div>
   );
 }
@@ -100,14 +97,11 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   const renderKey = useRef(0);
 
   useEffect(() => {
-    // capture referral code if present
     try {
       const params = new URLSearchParams(window.location.search);
       const ref = params.get("ref");
       if (ref) localStorage.setItem("cosmic_ref_code", ref.trim().toUpperCase());
-    } catch {
-      /* ignore */
-    }
+    } catch { /* ignore */ }
   }, []);
 
   function switchMode(next: Mode) {
@@ -165,15 +159,11 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   async function handleGoogle() {
     setGoogleLoading(true);
     try {
-      // Preserve the intended destination (e.g. an OAuth consent URL) through
-      // the full-page provider round-trip.
       const redirectUri =
         redirectTo && redirectTo !== "/"
           ? window.location.origin + redirectTo
           : window.location.origin;
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: redirectUri,
-      });
+      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: redirectUri });
       if (result.error) {
         toast.error("Google sign-in failed. Please try again.");
         setGoogleLoading(false);
@@ -193,67 +183,62 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
 
   return (
     <div className="flex w-full flex-col justify-center px-6 py-12 sm:px-12">
+      {/* Animated entrance wrapper */}
       <div
-        className="mx-auto w-full max-w-sm rounded-2xl border p-7"
-        style={{
-          background: "rgba(255,255,255,0.03)",
-          backdropFilter: "blur(20px)",
-          borderColor: "rgba(255,255,255,0.08)",
-        }}
+        className="mx-auto w-full max-w-sm"
+        style={{ animation: "authSlideUp 0.55s cubic-bezier(0.22,1,0.36,1) both" }}
       >
         {/* Mobile logo */}
-        <div className="mb-5 flex justify-center lg:hidden">
-          <WarpLogo size={44} />
+        <div className="mb-6 flex justify-center lg:hidden">
+          <div style={{ filter: "drop-shadow(0 4px 16px rgba(242,83,42,0.30))" }}>
+            <WarpLogo size={48} />
+          </div>
         </div>
 
-        <h1 className="animate-fade-slide-up text-center text-2xl font-bold text-[#e2e8f0]">
+        <h1
+          className="text-center text-2xl font-bold text-[#1C1917]"
+          style={{ letterSpacing: "-0.03em" }}
+        >
           {mode === "signin" ? "Welcome back" : "Create your account"}
         </h1>
-        <p
-          className="animate-fade-slide-up mt-1 text-center text-sm text-[#94a3b8]"
-          style={{ animationDelay: "60ms" }}
-        >
+        <p className="mt-1.5 text-center text-sm text-[#78716C]">
           Warp your idea into a website — in seconds.
         </p>
 
-        {/* Tab switcher with sliding pill */}
+        {/* Tab switcher */}
         <div
-          className="animate-fade-slide-up relative mt-6 grid grid-cols-2 rounded-xl border p-1"
-          style={{ animationDelay: "120ms", background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.08)" }}
+          className="relative mt-6 grid grid-cols-2 rounded-xl border p-1"
+          style={{ background: "#F7F7F5", borderColor: "#E5E3DE" }}
         >
           <span
-            className="absolute inset-y-1 w-[calc(50%-4px)] rounded-lg transition-transform duration-300"
+            className="absolute inset-y-1 w-[calc(50%-4px)] rounded-lg shadow-sm transition-transform duration-300"
             style={{
-              background: "linear-gradient(135deg,#6366f1,#7c3aed)",
+              background: "#fff",
+              border: "1px solid #E5E3DE",
               transform: mode === "signin" ? "translateX(4px)" : "translateX(calc(100% + 4px))",
             }}
           />
-          <button
-            type="button"
-            onClick={() => switchMode("signin")}
-            className="relative z-10 rounded-lg py-2 text-sm font-medium transition-colors"
-            style={{ color: mode === "signin" ? "#fff" : "#94a3b8" }}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode("signup")}
-            className="relative z-10 rounded-lg py-2 text-sm font-medium transition-colors"
-            style={{ color: mode === "signup" ? "#fff" : "#94a3b8" }}
-          >
-            Sign Up
-          </button>
+          {(["signin", "signup"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => switchMode(m)}
+              className="relative z-10 rounded-lg py-2 text-sm font-medium transition-colors"
+              style={{ color: mode === m ? "#1C1917" : "#78716C" }}
+            >
+              {m === "signin" ? "Sign In" : "Sign Up"}
+            </button>
+          ))}
         </div>
 
         {/* OAuth buttons */}
-        <div className="animate-fade-slide-up mt-6 space-y-3" style={{ animationDelay: "180ms" }}>
+        <div className="mt-5 space-y-3">
           <button
             type="button"
             onClick={handleGoogle}
             disabled={googleLoading}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium text-[#e2e8f0] transition-transform hover:-translate-y-0.5 disabled:opacity-60"
-            style={{ borderColor: "rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.03)" }}
+            className="group flex w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium text-[#1C1917] transition-all hover:-translate-y-0.5 hover:shadow-md disabled:opacity-60"
+            style={{ borderColor: "#E5E3DE", background: "#fff" }}
           >
             {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
             Continue with Google
@@ -261,8 +246,8 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
           <button
             type="button"
             onClick={handleGithub}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium text-[#e2e8f0] transition-transform hover:-translate-y-0.5"
-            style={{ borderColor: "rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.03)" }}
+            className="group flex w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium text-[#1C1917] transition-all hover:-translate-y-0.5 hover:shadow-md"
+            style={{ borderColor: "#E5E3DE", background: "#fff" }}
           >
             <GithubIcon />
             Continue with GitHub
@@ -270,16 +255,16 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
         </div>
 
         {/* Divider */}
-        <div className="my-5 flex items-center gap-3 text-xs text-[#64748b]">
-          <span className="h-px flex-1" style={{ background: "rgba(255,255,255,0.1)" }} />
+        <div className="my-5 flex items-center gap-3 text-xs text-[#A8A29E]">
+          <span className="h-px flex-1 bg-[#E5E3DE]" />
           or
-          <span className="h-px flex-1" style={{ background: "rgba(255,255,255,0.1)" }} />
+          <span className="h-px flex-1 bg-[#E5E3DE]" />
         </div>
 
         {/* Email form */}
         <form onSubmit={handleSubmit} className="space-y-3" key={renderKey.current}>
           {mode === "signup" && (
-            <div className="animate-fade-slide-up" style={{ animationDelay: "60ms" }}>
+            <div style={{ animation: "authSlideUp 0.3s cubic-bezier(0.22,1,0.36,1) both" }}>
               <FloatingInput
                 id="fullName"
                 label="Full name"
@@ -289,42 +274,38 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
               />
             </div>
           )}
-          <div className="animate-fade-slide-up" style={{ animationDelay: "120ms" }}>
-            <FloatingInput
-              id="email"
-              label="Email"
-              type="email"
-              value={email}
-              onChange={setEmail}
-              error={errors.email}
-              autoComplete="email"
-            />
-          </div>
-          <div className="animate-fade-slide-up" style={{ animationDelay: "180ms" }}>
-            <FloatingInput
-              id="password"
-              label="Password"
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={setPassword}
-              error={errors.password}
-              autoComplete={mode === "signup" ? "new-password" : "current-password"}
-              rightSlot={
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  className="text-[#94a3b8] transition-colors hover:text-[#e2e8f0]"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              }
-            />
-          </div>
+          <FloatingInput
+            id="email"
+            label="Email"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            error={errors.email}
+            autoComplete="email"
+          />
+          <FloatingInput
+            id="password"
+            label="Password"
+            type={showPassword ? "text" : "password"}
+            value={password}
+            onChange={setPassword}
+            error={errors.password}
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            rightSlot={
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                className="text-[#A8A29E] transition-colors hover:text-[#1C1917]"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            }
+          />
 
           {mode === "signin" && (
             <div className="text-right">
-              <a href="/forgot-password" className="text-xs text-[#818cf8] hover:underline">
+              <a href="/forgot-password" className="text-xs text-[#F2532A] hover:underline">
                 Forgot password?
               </a>
             </div>
@@ -333,11 +314,11 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
           <button
             type="submit"
             disabled={loading || success}
-            className="animate-fade-slide-up flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg transition-opacity hover:opacity-90 disabled:opacity-80"
-            style={{ animationDelay: "240ms", background: "linear-gradient(135deg,#6366f1,#7c3aed)" }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md disabled:opacity-80"
+            style={{ background: success ? "#16a34a" : "linear-gradient(135deg,#F2532A,#d94020)" }}
           >
             {success ? (
-              <Check className="h-5 w-5" />
+              <><Check className="h-5 w-5" /> Done!</>
             ) : loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : mode === "signin" ? (
@@ -348,12 +329,12 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-sm text-[#94a3b8]">
+        <p className="mt-5 text-center text-sm text-[#78716C]">
           {mode === "signin" ? "Don't have an account? " : "Already have an account? "}
           <button
             type="button"
             onClick={() => switchMode(mode === "signin" ? "signup" : "signin")}
-            className="font-medium text-[#818cf8] hover:underline"
+            className="font-medium text-[#F2532A] hover:underline"
           >
             {mode === "signin" ? "Sign up" : "Sign in"}
           </button>
@@ -376,7 +357,7 @@ function GoogleIcon() {
 
 function GithubIcon() {
   return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="#e2e8f0" aria-hidden="true">
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="#1C1917" aria-hidden="true">
       <path d="M12 .5C5.73.5.5 5.74.5 12.02c0 5.1 3.29 9.42 7.86 10.95.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.41-1.27.74-1.56-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .98-.31 3.2 1.18a11.1 11.1 0 0 1 5.83 0c2.22-1.49 3.2-1.18 3.2-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.42.36.79 1.08.79 2.18v3.23c0 .31.21.67.8.56A10.97 10.97 0 0 0 23.5 12C23.5 5.74 18.27.5 12 .5z" />
     </svg>
   );

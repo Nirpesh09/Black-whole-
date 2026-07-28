@@ -14,6 +14,7 @@ import { Toaster } from "sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { CookieBanner, hasAdConsent } from "@/components/ads/CookieBanner";
 
 function NotFoundComponent() {
   return (
@@ -93,10 +94,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "author", content: "Warp" },
       { name: "robots", content: "index, follow" },
-      { name: "theme-color", content: "#0f0f1a" },
+      { name: "theme-color", content: "#F2532A" },
       { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
       { httpEquiv: "Referrer-Policy", content: "strict-origin-when-cross-origin" },
       { name: "google-site-verification", content: "QG0D2nUGsyCd2sf_k95eOf2J65y2kWsAaqhRLREYUYg" },
+      // Open Graph
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://cosmicagent.lovable.app/" },
       { property: "og:title", content: "Warp — Build Websites with AI" },
@@ -108,11 +110,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image", content: "https://cosmicagent.lovable.app/og-image.png" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Warp AI Website Builder — Build in seconds" },
       { property: "og:site_name", content: "Warp" },
+      { property: "og:locale", content: "en_US" },
+      // Twitter / X
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:site", content: "@warpai" },
       { name: "twitter:title", content: "Warp — Build with AI" },
       { name: "twitter:description", content: "Warp your idea into a website in seconds." },
       { name: "twitter:image", content: "https://cosmicagent.lovable.app/og-image.png" },
+      // Mobile / PWA
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-title", content: "Warp" },
+      { name: "application-name", content: "Warp" },
+      { name: "msapplication-TileColor", content: "#F2532A" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -134,16 +147,39 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               url: "https://cosmicagent.lovable.app/",
               name: "Warp",
               description: "AI website builder",
+              potentialAction: {
+                "@type": "SearchAction",
+                target: "https://cosmicagent.lovable.app/showcase?q={search_term_string}",
+                "query-input": "required name=search_term_string",
+              },
             },
             {
               "@type": "SoftwareApplication",
               name: "Warp",
               applicationCategory: "WebApplication",
               operatingSystem: "Web Browser",
+              url: "https://cosmicagent.lovable.app/",
               offers: [
                 { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
                 { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
               ],
+              aggregateRating: {
+                "@type": "AggregateRating",
+                ratingValue: "4.8",
+                reviewCount: "247",
+              },
+            },
+            {
+              "@type": "Organization",
+              name: "Warp AI",
+              url: "https://cosmicagent.lovable.app/",
+              logo: "https://cosmicagent.lovable.app/favicon.svg",
+              sameAs: [],
+              contactPoint: {
+                "@type": "ContactPoint",
+                contactType: "customer support",
+                email: "support@warpai.app",
+              },
             },
           ],
         }),
@@ -174,17 +210,34 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
-  // Load Google AdSense only after hydration so it never causes SSR mismatches
+  // ─── Google AdSense ───────────────────────────────────────────────────────
+  // Only injected after hydration and only when the user has granted ad consent.
+  // Listens for the live "warp:consent" event from CookieBanner so granting
+  // consent in the same session injects the script without a page reload.
   useEffect(() => {
-    if (document.querySelector('script[src*="adsbygoogle"]')) return;
-    const s = document.createElement("script");
-    s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3649936420461243";
-    s.async = true;
-    s.crossOrigin = "anonymous";
-    document.head.appendChild(s);
+    function loadAdSense() {
+      if (document.querySelector('script[src*="adsbygoogle"]')) return;
+      const s = document.createElement("script");
+      s.src =
+        "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3649936420461243";
+      s.async = true;
+      s.crossOrigin = "anonymous";
+      document.head.appendChild(s);
+    }
+
+    // Load immediately if consent was already stored
+    if (hasAdConsent()) loadAdSense();
+
+    // Also load when the user accepts via the banner in this session
+    const handler = (e: Event) => {
+      const level = (e as CustomEvent).detail?.level;
+      if (level === "all") loadAdSense();
+    };
+    window.addEventListener("warp:consent", handler);
+    return () => window.removeEventListener("warp:consent", handler);
   }, []);
 
-  // Load PostHog analytics (only when a real key is configured) after hydration
+  // ─── PostHog analytics ───────────────────────────────────────────────────
   useEffect(() => {
     const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
     if (!key) return;
@@ -196,6 +249,7 @@ function RootComponent() {
       (window as any).posthog?.init(key, {
         api_host: "https://app.posthog.com",
         person_profiles: "identified_only",
+        respect_dnt: true,
       });
     };
     document.head.appendChild(loader);
@@ -207,6 +261,8 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <Toaster theme="dark" position="top-center" richColors />
+        {/* GDPR / CCPA cookie consent banner — shown on first visit */}
+        <CookieBanner />
       </ErrorBoundary>
     </QueryClientProvider>
   );

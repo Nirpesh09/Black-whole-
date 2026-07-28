@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -72,6 +73,7 @@ type Config = {
 type Settings = Record<string, unknown>;
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<TabId>("general");
 
   useEffect(() => {
@@ -637,6 +639,7 @@ function SecurityTab() {
     try {
       await supabase.auth.signOut({ scope: "global" });
       toast.success("Signed out of all devices");
+      navigate({ to: "/", replace: true });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not sign out");
     } finally {

@@ -1,11 +1,24 @@
 User-agent: *
 Allow: /
+Allow: /pricing
+Allow: /showcase
+Allow: /privacy
+Allow: /terms
+Allow: /auth
+Allow: /p/
 
-# Keep authenticated app areas and internal APIs out of search results
+# Keep authenticated areas and internal APIs out of search results
 Disallow: /api/
 Disallow: /agent/api/
+Disallow: /.mcp/
 Disallow: /workspace/
 Disallow: /settings
 Disallow: /owner
+Disallow: /admin
+Disallow: /usage
+Disallow: /agent/
+
+# Crawl-delay hint for polite bots
+Crawl-delay: 2
 
 Sitemap: https://cosmicagent.lovable.app/sitemap.xml

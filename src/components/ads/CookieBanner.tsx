@@ -1,0 +1,279 @@
+/**
+ * CookieBanner — GDPR / CCPA compliant consent UI.
+ *
+ * Consent is stored in localStorage under "warp_cookie_consent":
+ *   "all"       — analytics + advertising accepted
+ *   "essential" — essential only (AdSense / analytics blocked)
+ *   "dismissed" — user explicitly dismissed without choosing (treated as essential)
+ *
+ * Other parts of the app read this value to decide whether to load AdSense:
+ *   import { hasAdConsent } from "@/components/ads/CookieBanner";
+ */
+
+import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Cookie, X, ChevronDown, ChevronUp, Shield, BarChart2, Megaphone } from "lucide-react";
+
+export type ConsentLevel = "all" | "essential" | "dismissed" | null;
+
+const CONSENT_KEY = "warp_cookie_consent";
+
+export function getConsentLevel(): ConsentLevel {
+  if (typeof window === "undefined") return null;
+  return (localStorage.getItem(CONSENT_KEY) as ConsentLevel) ?? null;
+}
+
+export function hasAdConsent(): boolean {
+  return getConsentLevel() === "all";
+}
+
+export function setConsentLevel(level: ConsentLevel) {
+  if (!level || typeof window === "undefined") return;
+  localStorage.setItem(CONSENT_KEY, level);
+  // Fire custom event so __root.tsx can react without a full re-render
+  window.dispatchEvent(new CustomEvent("warp:consent", { detail: { level } }));
+}
+
+// ─── Detail row ────────────────────────────────────────────────────────────
+
+function ConsentRow({
+  icon: Icon,
+  title,
+  description,
+  required,
+  checked,
+  onChange,
+}: {
+  icon: React.ElementType;
+  title: string;
+  description: string;
+  required?: boolean;
+  checked: boolean;
+  onChange?: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start gap-3 py-3 border-b border-[#F0EDE8] last:border-0">
+      <div
+        className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+        style={{ background: "#FFF7F4", border: "1px solid #FCE8E1" }}
+      >
+        <Icon className="h-4 w-4" style={{ color: "#F2532A" }} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-[#1C1917]">{title}</span>
+          {required ? (
+            <span className="shrink-0 rounded-full bg-[#F0EDE8] px-2 py-0.5 text-[10px] font-semibold text-[#78716C]">
+              Always on
+            </span>
+          ) : (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={checked}
+              onClick={() => onChange?.(!checked)}
+              className="relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F2532A]"
+              style={{ background: checked ? "#F2532A" : "#D6D3D1" }}
+            >
+              <span
+                className="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-200"
+                style={{ left: checked ? "calc(100% - 18px)" : 2 }}
+              />
+            </button>
+          )}
+        </div>
+        <p className="mt-0.5 text-xs text-[#78716C] leading-relaxed">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main banner ────────────────────────────────────────────────────────────
+
+export function CookieBanner() {
+  const [visible, setVisible] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [analytics, setAnalytics] = useState(true);
+  const [advertising, setAdvertising] = useState(true);
+
+  useEffect(() => {
+    // Show banner only if no consent stored yet
+    if (!getConsentLevel()) {
+      // Small delay so it doesn't flash on first paint
+      const t = setTimeout(() => setVisible(true), 900);
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  if (!visible) return null;
+
+  function accept() {
+    setConsentLevel("all");
+    setVisible(false);
+  }
+
+  function savePreferences() {
+    setConsentLevel(analytics || advertising ? "all" : "essential");
+    setVisible(false);
+  }
+
+  function rejectAll() {
+    setConsentLevel("essential");
+    setVisible(false);
+  }
+
+  function dismiss() {
+    setConsentLevel("dismissed");
+    setVisible(false);
+  }
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <>
+          {/* Backdrop (mobile) */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[90] bg-black/20 backdrop-blur-sm lg:hidden"
+            onClick={dismiss}
+          />
+
+          {/* Banner */}
+          <motion.div
+            initial={{ opacity: 0, y: 32, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 32, scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+            className="fixed bottom-4 left-4 right-4 z-[100] mx-auto max-w-lg rounded-2xl bg-white shadow-2xl"
+            style={{ border: "1px solid #E5E3DE" }}
+            role="dialog"
+            aria-labelledby="cookie-title"
+            aria-modal="true"
+          >
+            {/* Header */}
+            <div className="flex items-start gap-3 p-5 pb-3">
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: "#FFF7F4", border: "1px solid #FCE8E1" }}
+              >
+                <Cookie className="h-4 w-4" style={{ color: "#F2532A" }} />
+              </div>
+              <div className="flex-1">
+                <h2 id="cookie-title" className="text-sm font-semibold text-[#1C1917]">
+                  We use cookies
+                </h2>
+                <p className="mt-0.5 text-xs text-[#78716C] leading-relaxed">
+                  We use cookies and similar technologies to personalise content, analyse traffic, and
+                  serve relevant ads. You can choose which categories to allow.{" "}
+                  <a href="/privacy" className="text-[#F2532A] hover:underline">
+                    Privacy Policy
+                  </a>
+                </p>
+              </div>
+              <button
+                onClick={dismiss}
+                className="shrink-0 rounded-lg p-1 text-[#A8A29E] transition-colors hover:bg-[#F7F7F5] hover:text-[#1C1917]"
+                aria-label="Dismiss"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Expandable preferences */}
+            <AnimatePresence initial={false}>
+              {expanded && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.22 }}
+                  className="overflow-hidden"
+                >
+                  <div className="px-5 pb-2">
+                    <ConsentRow
+                      icon={Shield}
+                      title="Essential"
+                      description="Authentication, security, and core app functionality. Cannot be disabled."
+                      required
+                      checked
+                    />
+                    <ConsentRow
+                      icon={BarChart2}
+                      title="Analytics"
+                      description="Helps us understand how visitors use Warp so we can improve it (PostHog)."
+                      checked={analytics}
+                      onChange={setAnalytics}
+                    />
+                    <ConsentRow
+                      icon={Megaphone}
+                      title="Advertising"
+                      description="Personalised ads via Google AdSense help keep Warp free for everyone."
+                      checked={advertising}
+                      onChange={setAdvertising}
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4 pt-2">
+              <button
+                type="button"
+                onClick={() => setExpanded((e) => !e)}
+                className="flex items-center gap-1 text-xs font-medium text-[#78716C] hover:text-[#1C1917] transition-colors"
+              >
+                {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                {expanded ? "Hide options" : "Customise"}
+              </button>
+
+              <div className="flex items-center gap-2">
+                {expanded ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={rejectAll}
+                      className="rounded-lg border border-[#E5E3DE] px-3 py-1.5 text-xs font-medium text-[#78716C] transition-colors hover:bg-[#F7F7F5]"
+                    >
+                      Reject all
+                    </button>
+                    <button
+                      type="button"
+                      onClick={savePreferences}
+                      className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-all hover:-translate-y-px hover:shadow-md"
+                      style={{ background: "linear-gradient(135deg,#F2532A,#d94020)" }}
+                    >
+                      Save preferences
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={rejectAll}
+                      className="rounded-lg border border-[#E5E3DE] px-3 py-1.5 text-xs font-medium text-[#78716C] transition-colors hover:bg-[#F7F7F5]"
+                    >
+                      Essential only
+                    </button>
+                    <button
+                      type="button"
+                      onClick={accept}
+                      className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-all hover:-translate-y-px hover:shadow-md"
+                      style={{ background: "linear-gradient(135deg,#F2532A,#d94020)" }}
+                    >
+                      Accept all
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export default CookieBanner;

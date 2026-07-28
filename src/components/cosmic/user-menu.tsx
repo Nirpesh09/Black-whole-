@@ -26,7 +26,7 @@ export function UserMenu() {
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
-    navigate({ to: "/auth", search: { redirect: undefined }, replace: true });
+    navigate({ to: "/", replace: true });
   }
 
   return (

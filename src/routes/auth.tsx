@@ -36,6 +36,44 @@ function safeRedirect(raw?: string): string {
   return raw;
 }
 
+/** Animated floating orbs for the white right panel. */
+function WhiteOrbs() {
+  const orbs = useMemo(
+    () =>
+      Array.from({ length: 6 }).map((_, i) => ({
+        id: i,
+        size: 180 + i * 60,
+        x: [10, 70, 30, 80, 15, 55][i],
+        y: [15, 60, 80, 20, 55, 40][i],
+        duration: 14 + i * 3,
+        delay: -i * 2.5,
+        color: i % 2 === 0 ? "rgba(242,83,42,0.06)" : "rgba(253,186,116,0.07)",
+      })),
+    [],
+  );
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      {orbs.map((o) => (
+        <div
+          key={o.id}
+          className="absolute rounded-full"
+          style={{
+            width: o.size,
+            height: o.size,
+            left: `${o.x}%`,
+            top: `${o.y}%`,
+            transform: "translate(-50%,-50%)",
+            background: o.color,
+            filter: "blur(40px)",
+            animation: `authFloat ${o.duration}s ease-in-out ${o.delay}s infinite alternate`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Tiny mobile header strip shown below 1024 px. */
 function MobileStrip() {
   const dots = useMemo(
     () =>
@@ -50,27 +88,27 @@ function MobileStrip() {
   );
   return (
     <div
-      className="relative flex h-[120px] items-center justify-center overflow-hidden lg:hidden"
-      style={{ background: "linear-gradient(160deg, #07070f 0%, #1a1a2e 100%)" }}
+      className="relative flex h-[110px] items-center justify-center overflow-hidden lg:hidden"
+      style={{ background: "#0a0a0a" }}
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {dots.map((p) => (
           <span
             key={p.id}
-            className="animate-float-up absolute bottom-0 rounded-full bg-[#a5b4fc]"
+            className="animate-float-up absolute bottom-0 rounded-full bg-[#F2532A]"
             style={{
               left: `${p.left}%`,
               width: p.size,
               height: p.size,
-              boxShadow: "0 0 6px #818cf8",
+              boxShadow: "0 0 6px #F2532A",
               animationDuration: `${p.duration}s`,
               animationDelay: `${p.delay}s`,
             }}
           />
         ))}
       </div>
-      <div className="relative z-10" style={{ filter: "drop-shadow(0 0 14px rgba(99,102,241,0.5))" }}>
-        <WarpLogo size={56} />
+      <div className="relative z-10" style={{ filter: "drop-shadow(0 0 14px rgba(242,83,42,0.55))" }}>
+        <WarpLogo size={52} />
       </div>
     </div>
   );
@@ -88,16 +126,38 @@ function AuthPage() {
   }, [navigate, target]);
 
   return (
-    <div
-      className="min-h-screen lg:grid lg:grid-cols-[55%_45%]"
-      style={{ background: "linear-gradient(160deg, #07070f 0%, #1a1a2e 100%)" }}
-    >
-      <AuthShowcase />
-      <MobileStrip />
-      <main id="main-content" className="flex min-h-[calc(100vh-120px)] items-center lg:min-h-screen">
-        <AuthForm redirectTo={target} />
-      </main>
-    </div>
+    <>
+      {/* Inject keyframes once */}
+      <style>{`
+        @keyframes authFloat {
+          from { transform: translate(-50%,-50%) scale(1); }
+          to   { transform: translate(-50%,-50%) scale(1.18) translate(12px,-8px); }
+        }
+        @keyframes authSlideUp {
+          from { opacity: 0; transform: translateY(22px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
+
+      <div className="min-h-screen lg:grid lg:grid-cols-[55%_45%]">
+        {/* Left: dark/black animated showcase */}
+        <AuthShowcase />
+
+        {/* Mobile strip (visible only < lg) */}
+        <MobileStrip />
+
+        {/* Right: white panel with animated orbs */}
+        <main
+          id="main-content"
+          className="relative flex min-h-[calc(100vh-110px)] items-center overflow-hidden bg-white lg:min-h-screen"
+        >
+          <WhiteOrbs />
+          <div className="relative z-10 w-full">
+            <AuthForm redirectTo={target} />
+          </div>
+        </main>
+      </div>
+    </>
   );
 }
 
