@@ -233,6 +233,8 @@ export const Route = createFileRoute("/api/agent-chat")({
           confidence < 0.6
             ? `Your confidence is low — ask ONE short clarifying question instead of guessing.`
             : ``,
+          `ALWAYS reply to the user, even for a short greeting, a thank-you, a one-word message or an off-topic remark — never stay silent and never respond with an empty message.`,
+          `If the request is vague, missing a key detail (audience, style, target URL, scope, which project), or could reasonably mean two different things, ask ONE short, specific clarifying question first and offer 2-3 concrete options the user can pick from. If the request is clear enough, just do it — do not interrogate the user.`,
           `Cite web results inline as markdown links. Be concise and use markdown.`,
           `Prior memory:\n${memoryBlock}`,
           projectContext,
