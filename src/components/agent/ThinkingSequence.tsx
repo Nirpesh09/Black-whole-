@@ -244,8 +244,6 @@ export function ThinkingSequence({
               <BreathingGlow />
               <StatusLabel label={taskLabel} />
             </div>
-
-          >
             {actions.map((a) => (
               <ActionBox key={a.key} action={a} />
             ))}
