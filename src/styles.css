@@ -380,3 +380,8 @@ a[aria-label*="Lovable"] {
   .animate-shake,
   .animate-fade-slide-up { animation: none !important; }
 }
+
+@keyframes warp-shimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
