@@ -615,6 +615,7 @@ type LogRow = {
   executed_at: string;
 };
 function SecurityTab() {
+  const navigate = useNavigate();
   const { agentId } = useAgentContext();
   const logFn = useServerFn(getActionLog);
   const [log, setLog] = useState<LogRow[]>([]);
