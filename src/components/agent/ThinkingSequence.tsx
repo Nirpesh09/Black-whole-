@@ -144,14 +144,64 @@ function BreathingGlow() {
   );
 }
 
+/**
+ * Derives the human status verb for the current task from the REAL running
+ * tools first, and otherwise from what the user actually asked for.
+ */
+export function taskStatusLabel(userText: string, parts: AnyPart[]): string {
+  const running = parts.filter(
+    (p) =>
+      typeof p?.type === "string" &&
+      p.type.startsWith("tool-") &&
+      p.state !== "output-available" &&
+      p.state !== "output-error",
+  );
+  const active = running[running.length - 1];
+  if (active) {
+    const name = String(active.type).replace(/^tool-/, "");
+    if (name === "web_search") return "Researching";
+    if (name === "check_site_online") return "Checking";
+    if (name === "generate_website") return "Building";
+    if (name === "query_project_data") return "Analyzing";
+    if (name === "create_automation" || name === "run_automation") return "Working";
+    return "Working";
+  }
+
+  const t = (userText || "").toLowerCase();
+  if (!t) return "Thinking";
+  if (/\b(search|research|find|look up|latest|news|competitor|who is|what is happening)\b/.test(t))
+    return "Researching";
+  if (/\b(build|create|make|design|website|site|landing page|app|page|clone|redesign)\b/.test(t))
+    return "Building";
+  if (/\b(fix|update|change|edit|improve|refactor|add|remove|deploy|run|automate)\b/.test(t))
+    return "Working";
+  if (/\b(analy[sz]e|report|summar|compare|review|check|audit|metrics|data)\b/.test(t))
+    return "Analyzing";
+  if (/\b(write|draft|copy|blog|email|caption|post)\b/.test(t)) return "Writing";
+  return "Thinking";
+}
+
+function StatusLabel({ label }: { label: string }) {
+  return (
+    <span
+      className="ml-2.5 bg-[linear-gradient(90deg,#8A8A8A_0%,#1A1A1A_45%,#8A8A8A_90%)] bg-[length:220%_100%] bg-clip-text text-sm font-medium text-transparent"
+      style={{ animation: "warp-shimmer 1.8s linear infinite" }}
+    >
+      {label}…
+    </span>
+  );
+}
+
 export function ThinkingSequence({
   parts,
   streaming,
   hasText,
+  taskLabel = "Thinking",
 }: {
   parts: AnyPart[];
   streaming: boolean;
   hasText: boolean;
+  taskLabel?: string;
 }) {
   const actions = useMemo(() => collectActions(parts), [parts]);
 
@@ -174,9 +224,11 @@ export function ThinkingSequence({
             className="flex h-6 items-center"
           >
             <BreathingGlow />
+            <StatusLabel label={taskLabel} />
           </motion.div>
         )}
       </AnimatePresence>
+
 
       <AnimatePresence>
         {showBoxes && (
