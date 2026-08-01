@@ -15,15 +15,9 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  // Vercel deployment target: build output is tuned for Vercel Functions.
-  nitro: {
-    preset: "vercel",
-  },
   vite: {
     server: {
       host: "0.0.0.0",
-      port: 5000,
-      strictPort: true,
       allowedHosts: true,
     },
   },
