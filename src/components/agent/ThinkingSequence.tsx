@@ -240,6 +240,12 @@ export function ThinkingSequence({
             transition={{ duration: 0.2 }}
             className="mb-2 flex flex-col items-start gap-2"
           >
+            <div className="flex items-center">
+              <BreathingGlow />
+              <StatusLabel label={taskLabel} />
+            </div>
+
+          >
             {actions.map((a) => (
               <ActionBox key={a.key} action={a} />
             ))}
