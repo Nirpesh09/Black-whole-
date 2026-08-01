@@ -10,8 +10,7 @@ if (typeof globalThis.WebSocket === "undefined") {
     // ws v8+ exports the constructor directly; handle both CJS shapes.
     const WS: typeof WebSocket = ws?.default ?? ws;
     if (typeof WS === "function") {
-      // @ts-expect-error — extending globalThis with a non-standard key
-      globalThis.WebSocket = WS;
+      (globalThis as { WebSocket?: unknown }).WebSocket = WS;
     }
   } catch {
     // ws package not available — realtime will fall back to long-polling
