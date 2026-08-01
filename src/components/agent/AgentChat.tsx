@@ -12,7 +12,7 @@ import { MentionDropdown, type MentionProject } from "./MentionDropdown";
 import { LivePreviewPanel, type ActiveSite } from "./LivePreviewPanel";
 import { toolKind } from "./ExecutionLog";
 import { AgentOrb } from "./AgentOrb";
-import { ThinkingSequence } from "./ThinkingSequence";
+import { ThinkingSequence, taskStatusLabel } from "./ThinkingSequence";
 import { useAgentContext } from "./agent-context";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -209,6 +209,18 @@ export function AgentChat({
     [messages],
   );
 
+  // Task-aware status verb: "Researching", "Building", "Analyzing", "Thinking"…
+  const lastUserText = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role !== "user") continue;
+      const t = (messages[i].parts ?? [])
+        .map((p) => ((p as AnyPart).type === "text" ? (p as AnyPart).text : ""))
+        .join("");
+      if (t && t !== GREETING_SEED) return t;
+    }
+    return "";
+  }, [messages]);
+
   // ---- Live orb presence, DERIVED FROM THE REAL SSE STREAM (never scripted). ----
   const prevBusy = useRef(false);
   useEffect(() => {
@@ -335,7 +347,12 @@ export function AgentChat({
           )}
 
           {visibleMessages.map((m) => (
-            <MessageBubble key={m.id} message={m} streaming={busy} />
+            <MessageBubble
+              key={m.id}
+              message={m}
+              streaming={busy}
+              lastUserText={lastUserText}
+            />
           ))}
 
           {status === "submitted" && (
@@ -343,7 +360,12 @@ export function AgentChat({
               <div className="grid h-8 w-8 shrink-0 place-items-center">
                 <AgentOrb size={32} state="thinking" />
               </div>
-              <ThinkingSequence parts={[]} streaming hasText={false} />
+              <ThinkingSequence
+                parts={[]}
+                streaming
+                hasText={false}
+                taskLabel={taskStatusLabel(lastUserText, [])}
+              />
             </div>
           )}
           {error && (
@@ -446,7 +468,15 @@ export function AgentChat({
   );
 }
 
-function MessageBubble({ message, streaming }: { message: UIMessage; streaming: boolean }) {
+function MessageBubble({
+  message,
+  streaming,
+  lastUserText = "",
+}: {
+  message: UIMessage;
+  streaming: boolean;
+  lastUserText?: string;
+}) {
   const isUser = message.role === "user";
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
@@ -498,7 +528,14 @@ function MessageBubble({ message, streaming }: { message: UIMessage; streaming: 
         )}
 
         {/* STEP 1 (glow) + STEP 3 (live-typing action boxes) — real SSE only */}
-        {!isUser && <ThinkingSequence parts={parts} streaming={streaming} hasText={!!text} />}
+        {!isUser && (
+          <ThinkingSequence
+            parts={parts}
+            streaming={streaming}
+            hasText={!!text}
+            taskLabel={taskStatusLabel(lastUserText, parts)}
+          />
+        )}
 
         {(isUser || text || streaming) &&
           (isUser ? (
