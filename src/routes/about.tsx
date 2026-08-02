@@ -1,0 +1,148 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, Sparkles, Mail, Users, Target, Shield } from "lucide-react";
+import { WarpWordmark } from "@/components/WarpLogo";
+
+export const Route = createFileRoute("/about")({
+  head: () => ({
+    meta: [
+      { title: "About Warp — The AI website builder" },
+      {
+        name: "description",
+        content:
+          "Warp is an AI builder that turns a plain-language prompt into a real, publishable website. Learn who we are, how the product works, and how to reach us.",
+      },
+      { property: "og:title", content: "About Warp — The AI website builder" },
+      {
+        property: "og:description",
+        content:
+          "Who we are, how Warp turns prompts into real websites, and how to contact the team.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "index, follow" },
+    ],
+    links: [{ rel: "canonical", href: "/about" }],
+  }),
+  component: AboutPage,
+});
+
+function Section({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: React.ElementType;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mb-10">
+      <div className="mb-3 flex items-center gap-3">
+        <div
+          className="flex h-8 w-8 items-center justify-center rounded-lg"
+          style={{ background: "#FFF7F4", border: "1px solid #FCE8E1" }}
+        >
+          <Icon className="h-4 w-4" style={{ color: "#F2532A" }} />
+        </div>
+        <h2 className="text-lg font-semibold text-[#1C1917]">{title}</h2>
+      </div>
+      <div className="space-y-3 text-sm leading-relaxed text-[#44403C]">{children}</div>
+    </section>
+  );
+}
+
+function AboutPage() {
+  return (
+    <div className="min-h-screen bg-white">
+      <header className="sticky top-0 z-40 border-b border-[#F0EDE8] bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center gap-4 px-6 py-4">
+          <Link
+            to="/"
+            className="flex items-center gap-2 text-sm text-[#78716C] transition-colors hover:text-[#1C1917]"
+          >
+            <ArrowLeft className="h-4 w-4" /> Home
+          </Link>
+          <div className="flex-1" />
+          <WarpWordmark size={26} />
+        </div>
+      </header>
+
+      <main id="main-content" className="mx-auto max-w-3xl px-6 py-14">
+        <div className="mb-12 text-center">
+          <div
+            className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"
+            style={{ background: "#FFF7F4", border: "1px solid #FCE8E1" }}
+          >
+            <Sparkles className="h-7 w-7" style={{ color: "#F2532A" }} />
+          </div>
+          <h1 className="text-3xl font-bold text-[#1C1917]" style={{ letterSpacing: "-0.03em" }}>
+            About Warp
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#44403C]">
+            Warp is an AI website builder. You describe what you want in plain language, and Warp's
+            agent plans the page, writes the real code, shows it building live, and publishes it on a
+            shareable URL — no coding required.
+          </p>
+        </div>
+
+        <Section icon={Target} title="What we're building">
+          <p>
+            Most people who need a website don't need a design tool — they need the finished site.
+            Warp collapses that gap: one prompt in, a working site out. Behind the chat is a real
+            agent that researches, reasons through the request, generates the source, and renders it
+            in a live preview you can iterate on by simply asking for changes.
+          </p>
+          <p>
+            Everything Warp produces is real output you can inspect, publish, and keep. There are no
+            mock screens or stock templates pretending to be your site.
+          </p>
+        </Section>
+
+        <Section icon={Users} title="Who it's for">
+          <p>
+            Founders validating an idea, freelancers shipping client work, small businesses that need
+            a presence this week, and builders who'd rather describe a change than hunt for the right
+            CSS property.
+          </p>
+        </Section>
+
+        <Section icon={Shield} title="How we handle your data">
+          <p>
+            Accounts, projects, and generated sites are stored on managed cloud infrastructure with
+            row-level access rules so your projects are visible only to you and anyone you invite.
+            Advertising and analytics cookies load only after you accept them in the consent banner.
+          </p>
+          <p>
+            Full detail lives in our{" "}
+            <Link to="/privacy" className="font-medium text-[#F2532A] underline underline-offset-2">
+              Privacy Policy
+            </Link>{" "}
+            and{" "}
+            <Link to="/terms" className="font-medium text-[#F2532A] underline underline-offset-2">
+              Terms of Service
+            </Link>
+            .
+          </p>
+        </Section>
+
+        <Section icon={Mail} title="Contact us">
+          <p>
+            Questions, bug reports, partnership or press enquiries, privacy requests, and data
+            deletion requests all go to the same place:
+          </p>
+          <p>
+            <a
+              href="mailto:parulnirpesh@gmail.com"
+              className="font-medium text-[#F2532A] underline underline-offset-2"
+            >
+              parulnirpesh@gmail.com
+            </a>
+          </p>
+          <p className="text-[#78716C]">
+            We aim to reply to every message within two business days.
+          </p>
+        </Section>
+      </main>
+    </div>
+  );
+}

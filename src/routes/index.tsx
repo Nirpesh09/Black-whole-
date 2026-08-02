@@ -23,6 +23,8 @@ import { HeroBackground } from "@/components/ui/prisma-hero";
 import { AetherBackground } from "@/components/ui/aether-hero";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { AdBanner } from "@/components/ads/AdUnit";
+
 
 export type AIModel = "gpt-4o-mini" | "gemini-flash";
 type ClarifyQuestion = { question: string; options: string[]; suggested: number };
@@ -597,6 +599,13 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           </div>
         </div>
       </section>
+
+      {/* ══ AD (below hero, before How it works) ═════════════════════════════════ */}
+      <div style={{ maxWidth: 1160, margin: "0 auto", padding: "28px 24px 0" }}>
+        <AdBanner slot="1234567890" />
+      </div>
+
+
 
       {/* ══ HOW IT WORKS ══════════════════════════════════════════════════════════ */}
       <section id="how-it-works" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
