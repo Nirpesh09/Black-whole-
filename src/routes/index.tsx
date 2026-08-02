@@ -598,6 +598,13 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </div>
       </section>
 
+      {/* ══ AD (below hero, before How it works) ═════════════════════════════════ */}
+      <div style={{ maxWidth: 1160, margin: "0 auto", padding: "28px 24px 0" }}>
+        <AdBanner slot="1234567890" />
+      </div>
+
+
+
       {/* ══ HOW IT WORKS ══════════════════════════════════════════════════════════ */}
       <section id="how-it-works" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 1160, margin: "0 auto" }}>
