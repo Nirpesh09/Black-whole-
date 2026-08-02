@@ -12,23 +12,42 @@ export function useAuth() {
   useEffect(() => {
     mounted.current = true;
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
-      if (!mounted.current) return;
-      setSession(s);
-      setUser(s?.user ?? null);
-      setLoading(false);
-    });
+    let unsubscribe: (() => void) | undefined;
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted.current) return;
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
+    try {
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+        if (!mounted.current) return;
+        setSession(s);
+        setUser(s?.user ?? null);
+        setLoading(false);
+      });
+      unsubscribe = () => sub.subscription.unsubscribe();
+
+      void supabase.auth.getSession()
+        .then(({ data }) => {
+          if (!mounted.current) return;
+          setSession(data.session);
+          setUser(data.session?.user ?? null);
+        })
+        .catch((error: unknown) => {
+          console.error("Unable to restore the authentication session:", error);
+        })
+        .finally(() => {
+          if (mounted.current) setLoading(false);
+        });
+    } catch (error) {
+      // Authentication must fail closed without taking down public pages. This
+      // also keeps the site usable if a deployment briefly misses its runtime
+      // bindings while they are being refreshed.
+      console.error("Unable to initialize authentication:", error);
+      setSession(null);
+      setUser(null);
       setLoading(false);
-    });
+    }
 
     return () => {
       mounted.current = false;
-      sub.subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, []);
 
