@@ -23,6 +23,8 @@ import { HeroBackground } from "@/components/ui/prisma-hero";
 import { AetherBackground } from "@/components/ui/aether-hero";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { AdBanner } from "@/components/ads/AdUnit";
+
 
 export type AIModel = "gpt-4o-mini" | "gemini-flash";
 type ClarifyQuestion = { question: string; options: string[]; suggested: number };
