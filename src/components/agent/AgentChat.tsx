@@ -4,7 +4,8 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, User, Square, X } from "lucide-react";
+import { ArrowUp, User, Square, X, Globe } from "lucide-react";
+import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "./ComposerPlus";
 import { supabase } from "@/integrations/supabase/client";
 import { getThreadMessages } from "@/lib/agent-threads.functions";
 import { renameThread } from "@/lib/agent-threads.functions";
@@ -220,6 +221,8 @@ export function AgentChat({
     }
     return "";
   }, [messages]);
+
+  const detectedUrls = useMemo(() => detectUrls(input), [input]);
 
   // ---- Live orb presence, DERIVED FROM THE REAL SSE STREAM (never scripted). ----
   const prevBusy = useRef(false);
