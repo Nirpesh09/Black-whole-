@@ -532,6 +532,7 @@ export const Route = createFileRoute("/api/agent-chat")({
             : {
                 web_search: allTools.web_search,
                 check_site_online: allTools.check_site_online,
+                browse_website: allTools.browse_website,
                 query_project_data: allTools.query_project_data,
                 create_automation: allTools.create_automation,
                 run_automation: allTools.run_automation,
