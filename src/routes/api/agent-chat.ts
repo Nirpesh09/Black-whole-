@@ -243,7 +243,11 @@ export const Route = createFileRoute("/api/agent-chat")({
           .join("\n");
 
         // ---- Tools available per intent. ----
-        const conversationOnly = intent === "conversation";
+        // A pasted website URL always counts as a real action: the user wants
+        // the agent to actually open that page.
+        const mentionsUrl =
+          /\b(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?\b/i.test(lastUserText);
+        const conversationOnly = intent === "conversation" && !mentionsUrl;
         const allowGenerate = intent === "code_generation";
 
         // ---- Skills gate: only expose tools whose capability pack is enabled. ----
@@ -303,6 +307,53 @@ export const Route = createFileRoute("/api/agent-chat")({
                 summary: res.online
                   ? `${res.url} is online (HTTP ${res.status}).`
                   : `${res.url} is NOT reachable${res.status ? ` (HTTP ${res.status})` : ""}.`,
+              };
+            },
+          }),
+          browse_website: tool({
+            description:
+              "Open a website like a real browser: loads the page, reads its visible text, and captures a live screenshot. Use this whenever the user pastes or names a website URL and wants you to look at it, review it, or describe it.",
+            inputSchema: z.object({
+              url: z.string().describe("The full website URL to open"),
+            }),
+            execute: async ({ url }) => {
+              const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+              let title = "";
+              let text = "";
+              let status = 0;
+              let error: string | undefined;
+              try {
+                const res = await fetch(target, {
+                  headers: { "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0)" },
+                  redirect: "follow",
+                });
+                status = res.status;
+                const html = await res.text();
+                title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
+                text = html
+                  .replace(/<script[\s\S]*?<\/script>/gi, " ")
+                  .replace(/<style[\s\S]*?<\/style>/gi, " ")
+                  .replace(/<[^>]+>/g, " ")
+                  .replace(/&nbsp;/g, " ")
+                  .replace(/\s+/g, " ")
+                  .trim()
+                  .slice(0, 4000);
+              } catch (e) {
+                error = e instanceof Error ? e.message : "Could not open the page";
+              }
+              // Keyless public screenshot service — renders the live page as an image.
+              const screenshot = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(
+                target,
+              )}?w=1280&h=800`;
+              const out = { url: target, status, title, screenshot, error, text };
+              await logAction("browse_website", { url: target }, { status, title }, !error, error);
+              return {
+                ...out,
+                summary: error
+                  ? `Could not open ${target}: ${error}`
+                  : `Opened ${target} (HTTP ${status}) — "${title || "untitled"}".`,
+                instructions:
+                  "Embed the screenshot in your reply as markdown: ![Screenshot of the site](SCREENSHOT_URL) using the screenshot field, then summarise what the page contains.",
               };
             },
           }),
@@ -485,6 +536,7 @@ export const Route = createFileRoute("/api/agent-chat")({
             : {
                 web_search: allTools.web_search,
                 check_site_online: allTools.check_site_online,
+                browse_website: allTools.browse_website,
                 query_project_data: allTools.query_project_data,
                 create_automation: allTools.create_automation,
                 run_automation: allTools.run_automation,

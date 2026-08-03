@@ -4,7 +4,8 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, User, Square, X } from "lucide-react";
+import { ArrowUp, User, Square, X, Globe } from "lucide-react";
+import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "./ComposerPlus";
 import { supabase } from "@/integrations/supabase/client";
 import { getThreadMessages } from "@/lib/agent-threads.functions";
 import { renameThread } from "@/lib/agent-threads.functions";
@@ -221,6 +222,8 @@ export function AgentChat({
     return "";
   }, [messages]);
 
+  const detectedUrls = useMemo(() => detectUrls(input), [input]);
+
   // ---- Live orb presence, DERIVED FROM THE REAL SSE STREAM (never scripted). ----
   const prevBusy = useRef(false);
   useEffect(() => {
@@ -396,9 +399,29 @@ export function AgentChat({
               </span>
             </div>
           )}
+          {detectedUrls.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              {detectedUrls.map((u) => (
+                <span
+                  key={u}
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                  style={{ background: "rgba(22,163,74,0.12)", color: "#15803D" }}
+                >
+                  <Globe className="h-3 w-3" />
+                  {u}
+                </span>
+              ))}
+              <span className="text-[11px]" style={{ color: "#6B6B6B" }}>
+                Superagent will open this in a real browser and screenshot it
+              </span>
+            </div>
+          )}
           <div
             className="relative flex items-end gap-2 rounded-xl border p-2"
-            style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}
+            style={{
+              borderColor: detectedUrls.length > 0 ? "#16A34A" : "#E5E5E0",
+              background: "#FFFFFF",
+            }}
           >
             {showMentions && (
               <MentionDropdown
@@ -408,21 +431,30 @@ export function AgentChat({
                 onClose={() => setShowMentions(false)}
               />
             )}
-            <textarea
-              ref={inputRef}
-              value={input}
-              onChange={(e) => handleInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !showMentions) {
-                  e.preventDefault();
-                  submit();
-                }
+            <ComposerPlusMenu
+              onPrompt={(t) => {
+                handleInput(t);
+                inputRef.current?.focus();
               }}
-              rows={1}
-              placeholder="Message Superagent…  type @ to mention a project"
-              className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
-              style={{ color: "#1A1A1A", height: "auto" }}
             />
+            <div className="relative min-w-0 flex-1">
+              <UrlHighlightOverlay value={input} />
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(e) => handleInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !showMentions) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+                rows={1}
+                placeholder="Message Superagent…  type @ to mention a project, or paste a website URL"
+                className="relative max-h-40 min-h-[40px] w-full resize-none bg-transparent px-2 py-2 text-sm outline-none"
+                style={{ color: "#1A1A1A", height: "auto" }}
+              />
+            </div>
             {busy ? (
               <button
                 onClick={stop}
