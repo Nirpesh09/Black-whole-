@@ -243,7 +243,11 @@ export const Route = createFileRoute("/api/agent-chat")({
           .join("\n");
 
         // ---- Tools available per intent. ----
-        const conversationOnly = intent === "conversation";
+        // A pasted website URL always counts as a real action: the user wants
+        // the agent to actually open that page.
+        const mentionsUrl =
+          /\b(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?\b/i.test(lastUserText);
+        const conversationOnly = intent === "conversation" && !mentionsUrl;
         const allowGenerate = intent === "code_generation";
 
         // ---- Skills gate: only expose tools whose capability pack is enabled. ----
