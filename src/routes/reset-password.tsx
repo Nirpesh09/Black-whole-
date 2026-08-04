@@ -1,0 +1,90 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Loader2, LockKeyhole } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { WarpLogo } from "@/components/WarpLogo";
+
+export const Route = createFileRoute("/reset-password")({
+  head: () => ({
+    meta: [
+      { title: "Choose a new password — Warp" },
+      { name: "description", content: "Securely choose a new password for your Warp account." },
+      { property: "og:title", content: "Choose a new password — Warp" },
+      { property: "og:description", content: "Securely reset your Warp account password." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: ResetPasswordPage,
+});
+
+function ResetPasswordPage() {
+  const navigate = useNavigate();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [ready, setReady] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const recovery = window.location.hash.includes("type=recovery") || window.location.search.includes("type=recovery");
+    const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
+      if (!active) return;
+      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
+    });
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      if (data.session && recovery) setReady(true);
+      else if (!recovery) setInvalid(true);
+    });
+    return () => {
+      active = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (password.length < 8) return toast.error("Use at least 8 characters.");
+    if (password !== confirm) return toast.error("Passwords do not match.");
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      toast.success("Password updated successfully.");
+      navigate({ to: "/agent", replace: true });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update password");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
+      <div className="w-full max-w-sm border border-border bg-card p-7 shadow-sm">
+        <div className="mb-6 flex justify-center"><WarpLogo size={46} /></div>
+        <LockKeyhole className="mx-auto h-7 w-7 text-primary" />
+        <h1 className="mt-3 text-center text-2xl font-bold text-foreground">Choose a new password</h1>
+        {invalid ? (
+          <div className="mt-5 text-center">
+            <p className="text-sm text-muted-foreground">This recovery link is missing or has expired.</p>
+            <Link to="/forgot-password" className="mt-4 inline-flex text-sm font-semibold text-primary hover:underline">Request a new link</Link>
+          </div>
+        ) : !ready ? (
+          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Verifying recovery link…</div>
+        ) : (
+          <form onSubmit={submit} className="mt-6 space-y-3">
+            <input type="password" required autoComplete="new-password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring" />
+            <input type="password" required autoComplete="new-password" placeholder="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring" />
+            <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update password"}
+            </button>
+          </form>
+        )}
+      </div>
+    </main>
+  );
+}

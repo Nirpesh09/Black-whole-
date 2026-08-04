@@ -42,6 +42,47 @@ function textOf(m: UIMessage): string {
     .trim();
 }
 
+function safeWebsiteUrl(input: string): URL {
+  const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP websites can be opened');
+  const host = url.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.endsWith('.local') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  ) {
+    throw new Error('Private and local network addresses cannot be opened');
+  }
+  return url;
+}
+
+function readablePageText(html: string): { title: string; text: string; consentDetected: boolean } {
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').trim();
+  const consentDetected = /cookie|consent|privacy preferences|accept all/i.test(html);
+  const withoutOverlays = html
+    .replace(/<(?:dialog|aside)[^>]*(?:cookie|consent|privacy)[^>]*>[\s\S]*?<\/(?:dialog|aside)>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ');
+  return {
+    title,
+    consentDetected,
+    text: withoutOverlays
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 6000),
+  };
+}
+
 export const Route = createFileRoute("/api/agent-chat")({
   server: {
     handlers: {
@@ -317,35 +358,47 @@ export const Route = createFileRoute("/api/agent-chat")({
               url: z.string().describe("The full website URL to open"),
             }),
             execute: async ({ url }) => {
-              const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+              let target = "";
               let title = "";
               let text = "";
               let status = 0;
+              let consentDetected = false;
               let error: string | undefined;
               try {
+                target = safeWebsiteUrl(url).toString();
                 const res = await fetch(target, {
-                  headers: { "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0)" },
+                  headers: {
+                    "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0; +https://warpai.lovable.app)",
+                    Accept: "text/html,application/xhtml+xml",
+                    "Accept-Language": "en-US,en;q=0.9",
+                    DNT: "1",
+                  },
                   redirect: "follow",
+                  signal: AbortSignal.timeout(12_000),
                 });
                 status = res.status;
-                const html = await res.text();
-                title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
-                text = html
-                  .replace(/<script[\s\S]*?<\/script>/gi, " ")
-                  .replace(/<style[\s\S]*?<\/style>/gi, " ")
-                  .replace(/<[^>]+>/g, " ")
-                  .replace(/&nbsp;/g, " ")
-                  .replace(/\s+/g, " ")
-                  .trim()
-                  .slice(0, 4000);
+                if (!res.ok) throw new Error(`Website returned HTTP ${res.status}`);
+                const contentType = res.headers.get("content-type") ?? "";
+                if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
+                  throw new Error("The URL did not return a web page");
+                }
+                const contentLength = Number(res.headers.get("content-length") ?? 0);
+                if (contentLength > 3_000_000) throw new Error("The page is too large to inspect safely");
+                const parsed = readablePageText((await res.text()).slice(0, 3_000_000));
+                title = parsed.title;
+                text = parsed.text;
+                consentDetected = parsed.consentDetected;
               } catch (e) {
-                error = e instanceof Error ? e.message : "Could not open the page";
+                error = e instanceof DOMException && e.name === "TimeoutError"
+                  ? "The website took longer than 12 seconds to respond"
+                  : e instanceof Error ? e.message : "Could not open the page";
               }
-              // Keyless public screenshot service — renders the live page as an image.
-              const screenshot = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(
-                target,
-              )}?w=1280&h=800`;
-              const out = { url: target, status, title, screenshot, error, text };
+              // Full-page capture with a short render wait. noanimate prevents long
+              // animated pages from delaying/stalling the capture.
+              const screenshot = target
+                ? `https://image.thum.io/get/fullpage/noanimate/wait/3/width/1280/${target}`
+                : null;
+              const out = { url: target || url, status, title, screenshot, error, text, consentDetected };
               await logAction("browse_website", { url: target }, { status, title }, !error, error);
               return {
                 ...out,
@@ -353,7 +406,7 @@ export const Route = createFileRoute("/api/agent-chat")({
                   ? `Could not open ${target}: ${error}`
                   : `Opened ${target} (HTTP ${status}) — "${title || "untitled"}".`,
                 instructions:
-                  "Embed the screenshot in your reply as markdown: ![Screenshot of the site](SCREENSHOT_URL) using the screenshot field, then summarise what the page contains.",
+                  "When screenshot is present, embed it in your reply as markdown using the screenshot field. Summarise the page content, and mention if a consent banner was detected and excluded from the text extraction.",
               };
             },
           }),

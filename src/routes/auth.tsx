@@ -121,9 +121,16 @@ function AuthPage() {
   const target = safeRedirect(redirectParam);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: target });
+    let active = true;
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!active || error || !data.user) return;
+      const stored = sessionStorage.getItem("warp_auth_redirect");
+      sessionStorage.removeItem("warp_auth_redirect");
+      navigate({ to: safeRedirect(stored ?? target), replace: true });
     });
+    return () => {
+      active = false;
+    };
   }, [navigate, target]);
 
   return (

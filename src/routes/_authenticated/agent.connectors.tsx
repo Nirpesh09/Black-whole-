@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, Loader2, Plug, Blocks, Server, Search, Sparkles, BarChart3 } from "lucide-react";
-import { listConnectors, setConnectorStatus } from "@/lib/agent-settings.functions";
+import { Check, Loader2, Plug, Blocks, Server, Search, Sparkles, BarChart3, RefreshCw, CircleAlert } from "lucide-react";
+import { checkIntegrationHealth, listConnectors, setConnectorStatus } from "@/lib/agent-settings.functions";
 import { getEnabledSkills, setSkillEnabled } from "@/lib/agent-workspace.functions";
 import { useAgentContext } from "@/components/agent/agent-context";
 
@@ -75,9 +75,24 @@ function ConnectorsTab() {
   const { agentId } = useAgentContext();
   const listFn = useServerFn(listConnectors);
   const setFn = useServerFn(setConnectorStatus);
+  const healthFn = useServerFn(checkIntegrationHealth);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [healthLoading, setHealthLoading] = useState(true);
+  const [health, setHealth] = useState<{ key: string; name: string; status: string; detail: string }[]>([]);
+
+  async function refreshHealth() {
+    setHealthLoading(true);
+    try {
+      const result = await healthFn();
+      setHealth(result.services);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not check service status");
+    } finally {
+      setHealthLoading(false);
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -96,6 +111,10 @@ function ConnectorsTab() {
       }
     })();
   }, [agentId, listFn]);
+
+  useEffect(() => {
+    void refreshHealth();
+  }, [healthFn]);
 
   async function toggle(c: Connector) {
     if (!c.available) return;
@@ -117,6 +136,30 @@ function ConnectorsTab() {
 
   return (
     <>
+      <div className="mb-6 border-b pb-6" style={{ borderColor: "#E5E5E0" }}>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>Connection wizard</h3>
+            <p className="mt-0.5 text-xs" style={{ color: "#6B6B6B" }}>Automatic checks for the services powering your agent.</p>
+          </div>
+          <button type="button" onClick={() => void refreshHealth()} disabled={healthLoading} className="grid h-9 w-9 place-items-center rounded-lg border disabled:opacity-60" style={{ borderColor: "#E5E5E0" }} aria-label="Check connections">
+            <RefreshCw className={`h-4 w-4 ${healthLoading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {healthLoading && health.length === 0 ? (
+            <div className="col-span-full flex items-center gap-2 py-4 text-sm" style={{ color: "#6B6B6B" }}><Loader2 className="h-4 w-4 animate-spin" /> Checking services…</div>
+          ) : health.map((service) => {
+            const connected = service.status === "connected";
+            return (
+              <div key={service.key} className="flex items-start gap-3 rounded-lg border p-3" style={{ borderColor: connected ? "#BBF7D0" : "#FED7AA", background: connected ? "#F0FDF4" : "#FFF7ED" }}>
+                {connected ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-700" /> : <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" />}
+                <div className="min-w-0"><p className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>{service.name}</p><p className="mt-0.5 text-xs" style={{ color: "#6B6B6B" }}>{service.detail}</p></div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
       <p className="mb-5 text-sm" style={{ color: "#6B6B6B" }}>
         Give your agent access to the tools you already use. More providers unlock as their
         credentials are added.
