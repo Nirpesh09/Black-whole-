@@ -166,6 +166,46 @@ export const listConnectors = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
+export const checkIntegrationHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const started = Date.now();
+    const { error } = await context.supabase
+      .from("agents")
+      .select("id", { head: true, count: "exact" })
+      .eq("user_id", context.userId);
+    const configured = (name: string) => Boolean(process.env[name]);
+    return {
+      checkedAt: new Date().toISOString(),
+      services: [
+        {
+          key: "backend",
+          name: "Warp Cloud",
+          status: error ? "error" : "connected",
+          detail: error ? "Backend check failed" : `Auth and data online · ${Date.now() - started}ms`,
+        },
+        {
+          key: "ai",
+          name: "Warp AI",
+          status: configured("LOVABLE_API_KEY") ? "connected" : "action_required",
+          detail: configured("LOVABLE_API_KEY") ? "AI gateway ready" : "AI gateway needs configuration",
+        },
+        {
+          key: "search",
+          name: "Web research",
+          status: configured("TAVILY_API_KEY") ? "connected" : "action_required",
+          detail: configured("TAVILY_API_KEY") ? "Live search ready" : "Search connector needs configuration",
+        },
+        {
+          key: "payments",
+          name: "Stripe payments",
+          status: configured("STRIPE_WEBHOOK_SECRET") ? "connected" : "action_required",
+          detail: configured("STRIPE_WEBHOOK_SECRET") ? "Webhook verification ready" : "Webhook secret needs configuration",
+        },
+      ],
+    };
+  });
+
 export const setConnectorStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(

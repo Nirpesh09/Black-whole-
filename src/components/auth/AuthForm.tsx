@@ -159,17 +159,22 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   async function handleGoogle() {
     setGoogleLoading(true);
     try {
-      const redirectUri =
-        redirectTo && redirectTo !== "/"
-          ? window.location.origin + redirectTo
-          : window.location.origin;
-      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: redirectUri });
+      // OAuth must return to a public same-origin URL. Sending the provider
+      // directly to a protected route races session hydration and causes an
+      // auth redirect loop on mobile/full-page OAuth flows.
+      sessionStorage.setItem("warp_auth_redirect", redirectTo);
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: `${window.location.origin}/auth`,
+      });
       if (result.error) {
         toast.error("Google sign-in failed. Please try again.");
         setGoogleLoading(false);
         return;
       }
       if (result.redirected) return;
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) throw new Error("Google sign-in did not create a session.");
+      sessionStorage.removeItem("warp_auth_redirect");
       navigate({ to: redirectTo });
     } catch {
       toast.error("Google sign-in failed.");
