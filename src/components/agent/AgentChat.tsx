@@ -569,6 +569,9 @@ function MessageBubble({
           />
         )}
 
+        {/* Persistent list of the files the agent really created this turn. */}
+        {!isUser && <CreatedFiles parts={parts} />}
+
         {(isUser || text || streaming) &&
           (isUser ? (
             // STEP 2 for the agent is plain, box-less streaming text; only the
