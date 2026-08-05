@@ -594,7 +594,10 @@ export const Route = createFileRoute("/api/agent-chat")({
                 version,
                 project_id: pid,
                 code: html,
-                summary: `Generated version ${version} (${html.length.toLocaleString()} chars).`,
+                files: files.map((f) => ({ path: f.path, bytes: f.content.length })),
+                summary: `Created ${files.length} file${files.length === 1 ? "" : "s"} (v${version}): ${files
+                  .map((f) => f.path)
+                  .join(", ")}.`,
               };
             },
           }),
