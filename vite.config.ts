@@ -16,9 +16,25 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    // Published builds occasionally miss the VITE_* injection, which crashed the
+    // whole app with "Missing Supabase environment variable(s)". These are public
+    // values (project URL + publishable anon key), so bake them in as a fallback.
+    define: {
+      "process.env.SUPABASE_URL": JSON.stringify(
+        process.env["SUPABASE_URL"] ??
+          process.env["VITE_SUPABASE_URL"] ??
+          "https://eaeluuiwakbgtcdlytia.supabase.co",
+      ),
+      "process.env.SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
+        process.env["SUPABASE_PUBLISHABLE_KEY"] ??
+          process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
+          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZWx1dWl3YWtiZ3RjZGx5dGlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxOTQwODUsImV4cCI6MjA5Nzc3MDA4NX0.e79ShyQ2odimHDP7OZaI41vLkmmpyF7C4_MBk9CBhmQ",
+      ),
+    },
     server: {
       host: "0.0.0.0",
       allowedHosts: true,
     },
   },
 });
+
