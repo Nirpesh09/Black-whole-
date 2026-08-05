@@ -543,7 +543,26 @@ export const Route = createFileRoute("/api/agent-chat")({
                 previousHtml = prev?.generated_code ?? null;
               }
 
-              const html = await generateSiteHtml({ prompt, previousHtml });
+              // Multi-file build (index.html + styles.css + script.js + …), same
+              // engine the workspace builder uses — so the panel can show every
+              // file that was really created.
+              let files: { path: string; content: string }[] = [];
+              let html = "";
+              try {
+                const { generateHtmlAI } = await import("@/lib/cosmic-agent.server");
+                const built = await generateHtmlAI({
+                  prompt,
+                  answers: [],
+                  previousHtml,
+                  plan: [prompt],
+                  name: prompt.slice(0, 60),
+                });
+                files = built.files;
+                html = built.html;
+              } catch {
+                html = await generateSiteHtml({ prompt, previousHtml });
+                files = [{ path: "index.html", content: html }];
+              }
 
               const { data: last } = await supabase
                 .from("agent_generated_sites")
