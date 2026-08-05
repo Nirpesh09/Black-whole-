@@ -14,6 +14,7 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
+import { detectUrls } from "@/components/agent/ComposerPlus";
 import { useEnsureSetup, useRedeemReferral, useMe } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
