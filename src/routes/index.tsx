@@ -14,6 +14,7 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
+import { detectUrls } from "@/components/agent/ComposerPlus";
 import { useEnsureSetup, useRedeemReferral, useMe } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject, listProjects } from "@/lib/projects.functions";
@@ -511,7 +512,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
             background: "rgba(15,13,11,0.72)",
             backdropFilter: "blur(16px)",
             WebkitBackdropFilter: "blur(16px)",
-            border: `1px solid ${focused ? C.orange : "rgba(255,255,255,0.14)"}`,
+            border: `1px solid ${detectUrls(prompt).length > 0 ? "#16A34A" : focused ? C.orange : "rgba(255,255,255,0.14)"}`,
             borderRadius: 14,
             boxShadow: focused
               ? `0 0 0 3px rgba(242,91,42,0.18), 0 4px 24px rgba(0,0,0,0.35)`
@@ -519,8 +520,18 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
             transition: "border-color 180ms, box-shadow 180ms",
             overflow: "hidden",
           }}>
+            {detectUrls(prompt).length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, padding: "12px 18px 0" }}>
+                {detectUrls(prompt).map((u) => (
+                  <span key={u} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 999, background: "rgba(22,163,74,0.18)", color: "#4ADE80", padding: "3px 10px", fontSize: 12, fontWeight: 500 }}>
+                    <Globe style={{ width: 11, height: 11 }} />{u}
+                  </span>
+                ))}
+              </div>
+            )}
             <div style={{ padding: "16px 18px 4px" }}>
               <div style={{ position: "relative", minHeight: 24 }}>
+
                 <AnimatedPlaceholder visible={!prompt && !focused} dark />
                 <textarea
                   ref={taRef}
@@ -1039,14 +1050,27 @@ function AuthenticatedHome() {
                 background: "rgba(12,10,8,0.70)",
                 backdropFilter: "blur(18px)",
                 WebkitBackdropFilter: "blur(18px)",
-                border: `1px solid ${focused ? C.orange : "rgba(255,255,255,0.14)"}`,
+                border: `1px solid ${detectUrls(prompt).length > 0 ? "#16A34A" : focused ? C.orange : "rgba(255,255,255,0.14)"}`,
                 borderRadius: 14,
                 boxShadow: focused ? `0 0 0 3px rgba(242,91,42,0.18), 0 4px 24px rgba(0,0,0,0.40)` : "0 4px 24px rgba(0,0,0,0.35)",
                 transition: "border-color 180ms, box-shadow 180ms",
                 overflow: "hidden",
                 marginBottom: 10,
               }}>
+                {detectUrls(prompt).length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, padding: "10px 14px 0" }}>
+                    {detectUrls(prompt).map((u) => (
+                      <span key={u} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 999, background: "rgba(22,163,74,0.18)", color: "#4ADE80", padding: "3px 10px", fontSize: 12, fontWeight: 500 }}>
+                        <Globe style={{ width: 11, height: 11 }} />{u}
+                      </span>
+                    ))}
+                    <span style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>
+                      The agent will open this site and screenshot it
+                    </span>
+                  </div>
+                )}
                 {connectedList.length > 0 && (
+
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "10px 14px 0" }}>
                     {connectedList.map((p) => { const Icon = p.icon; return (
                       <span key={p.id} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 999, background: "rgba(255,255,255,0.10)", padding: "3px 10px 3px 8px", fontSize: 12, color: "rgba(255,255,255,0.70)" }}>

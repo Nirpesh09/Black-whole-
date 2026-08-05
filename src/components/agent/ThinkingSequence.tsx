@@ -32,12 +32,14 @@ function actionText(part: AnyPart): string {
   switch (name) {
     case "web_search":
       return input?.query ? `Searching the web: ${input.query}` : "Searching the web";
+    case "browse_website":
+      return input?.url ? `Opening in browser: ${input.url}` : "Opening the website";
     case "check_site_online":
       return input?.url ? `Checking site: ${input.url}` : "Checking site status";
     case "generate_website":
       return input?.prompt
-        ? `Generating site: ${String(input.prompt).slice(0, 80)}`
-        : "Generating live site";
+        ? `Writing files: ${String(input.prompt).slice(0, 80)}`
+        : "Writing project files";
     case "query_project_data":
       return "Reading project data";
     case "create_automation":
@@ -61,6 +63,16 @@ function collectActions(parts: AnyPart[]): ActionState[] {
     // Prefer the real tool call id so the same box keeps typing as its input fills in.
     const key = p.toolCallId ?? p.id ?? `${type}-${i}`;
     out.push({ key, text: actionText(p), done, error });
+
+    // Real per-file steps returned by the backend (multi-file builds).
+    const files = p?.output?.files;
+    if (Array.isArray(files)) {
+      files.forEach((f: AnyPart, fi: number) => {
+        const path = typeof f === "string" ? f : f?.path;
+        if (!path) return;
+        out.push({ key: `${key}-file-${fi}`, text: `Created file: ${path}`, done: true, error: false });
+      });
+    }
   });
   return out;
 }
@@ -161,6 +173,7 @@ export function taskStatusLabel(userText: string, parts: AnyPart[]): string {
     const name = String(active.type).replace(/^tool-/, "");
     if (name === "web_search") return "Researching";
     if (name === "check_site_online") return "Checking";
+    if (name === "browse_website") return "Browsing";
     if (name === "generate_website") return "Building";
     if (name === "query_project_data") return "Analyzing";
     if (name === "create_automation" || name === "run_automation") return "Working";

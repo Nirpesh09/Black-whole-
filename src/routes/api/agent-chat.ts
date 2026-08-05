@@ -276,6 +276,7 @@ export const Route = createFileRoute("/api/agent-chat")({
             : ``,
           `ALWAYS reply to the user, even for a short greeting, a thank-you, a one-word message or an off-topic remark — never stay silent and never respond with an empty message.`,
           `If the request is vague, missing a key detail (audience, style, target URL, scope, which project), or could reasonably mean two different things, ask ONE short, specific clarifying question first and offer 2-3 concrete options the user can pick from. If the request is clear enough, just do it — do not interrogate the user.`,
+          `If the user's message contains ANY website URL or bare domain, you MUST call browse_website on that exact URL before answering — actually open the page, then describe what you saw and embed the returned screenshot as markdown. Never answer about a URL from memory.`,
           `Cite web results inline as markdown links. Be concise and use markdown.`,
           `Prior memory:\n${memoryBlock}`,
           projectContext,
@@ -543,7 +544,26 @@ export const Route = createFileRoute("/api/agent-chat")({
                 previousHtml = prev?.generated_code ?? null;
               }
 
-              const html = await generateSiteHtml({ prompt, previousHtml });
+              // Multi-file build (index.html + styles.css + script.js + …), same
+              // engine the workspace builder uses — so the panel can show every
+              // file that was really created.
+              let files: { path: string; content: string }[] = [];
+              let html = "";
+              try {
+                const { generateHtmlAI } = await import("@/lib/cosmic-agent.server");
+                const built = await generateHtmlAI({
+                  prompt,
+                  answers: [],
+                  previousHtml,
+                  plan: [prompt],
+                  name: prompt.slice(0, 60),
+                });
+                files = built.files;
+                html = built.html;
+              } catch {
+                html = await generateSiteHtml({ prompt, previousHtml });
+                files = [{ path: "index.html", content: html }];
+              }
 
               const { data: last } = await supabase
                 .from("agent_generated_sites")
@@ -575,7 +595,10 @@ export const Route = createFileRoute("/api/agent-chat")({
                 version,
                 project_id: pid,
                 code: html,
-                summary: `Generated version ${version} (${html.length.toLocaleString()} chars).`,
+                files: files.map((f) => ({ path: f.path, bytes: f.content.length })),
+                summary: `Created ${files.length} file${files.length === 1 ? "" : "s"} (v${version}): ${files
+                  .map((f) => f.path)
+                  .join(", ")}.`,
               };
             },
           }),

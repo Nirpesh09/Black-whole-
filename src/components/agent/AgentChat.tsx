@@ -569,6 +569,9 @@ function MessageBubble({
           />
         )}
 
+        {/* Persistent list of the files the agent really created this turn. */}
+        {!isUser && <CreatedFiles parts={parts} />}
+
         {(isUser || text || streaming) &&
           (isUser ? (
             // STEP 2 for the agent is plain, box-less streaming text; only the
@@ -592,6 +595,49 @@ function MessageBubble({
     </div>
   );
 }
+
+/** Files the agent really wrote this turn, listed from the tool output. */
+function CreatedFiles({ parts }: { parts: AnyPart[] }) {
+  const files: { path: string; bytes?: number }[] = [];
+  for (const p of parts) {
+    const out = p?.output?.files;
+    if (!Array.isArray(out)) continue;
+    for (const f of out) {
+      const path = typeof f === "string" ? f : f?.path;
+      if (path) files.push({ path, bytes: typeof f === "object" ? f?.bytes : undefined });
+    }
+  }
+  if (files.length === 0) return null;
+  return (
+    <div
+      className="my-2 overflow-hidden rounded-xl border text-sm"
+      style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}
+    >
+      <div
+        className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide"
+        style={{ background: "#F7F7F5", color: "#6B6B6B" }}
+      >
+        Created {files.length} file{files.length === 1 ? "" : "s"}
+      </div>
+      <ul>
+        {files.map((f) => (
+          <li
+            key={f.path}
+            className="flex items-center justify-between gap-3 px-3 py-1.5 font-mono text-xs"
+            style={{ color: "#1A1A1A", borderTop: "1px solid #F1F1EE" }}
+          >
+            <span className="truncate">{f.path}</span>
+            <span className="shrink-0" style={{ color: "#16A34A" }}>
+              ✓{f.bytes ? ` ${(f.bytes / 1024).toFixed(1)} KB` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+
 
 /**
  * StreamingWords — conversational reply words fade in individually as they
