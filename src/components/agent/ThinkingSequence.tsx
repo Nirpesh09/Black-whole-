@@ -63,6 +63,16 @@ function collectActions(parts: AnyPart[]): ActionState[] {
     // Prefer the real tool call id so the same box keeps typing as its input fills in.
     const key = p.toolCallId ?? p.id ?? `${type}-${i}`;
     out.push({ key, text: actionText(p), done, error });
+
+    // Real per-file steps returned by the backend (multi-file builds).
+    const files = p?.output?.files;
+    if (Array.isArray(files)) {
+      files.forEach((f: AnyPart, fi: number) => {
+        const path = typeof f === "string" ? f : f?.path;
+        if (!path) return;
+        out.push({ key: `${key}-file-${fi}`, text: `Created file: ${path}`, done: true, error: false });
+      });
+    }
   });
   return out;
 }
