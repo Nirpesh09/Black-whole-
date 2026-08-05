@@ -32,12 +32,14 @@ function actionText(part: AnyPart): string {
   switch (name) {
     case "web_search":
       return input?.query ? `Searching the web: ${input.query}` : "Searching the web";
+    case "browse_website":
+      return input?.url ? `Opening in browser: ${input.url}` : "Opening the website";
     case "check_site_online":
       return input?.url ? `Checking site: ${input.url}` : "Checking site status";
     case "generate_website":
       return input?.prompt
-        ? `Generating site: ${String(input.prompt).slice(0, 80)}`
-        : "Generating live site";
+        ? `Writing files: ${String(input.prompt).slice(0, 80)}`
+        : "Writing project files";
     case "query_project_data":
       return "Reading project data";
     case "create_automation":
