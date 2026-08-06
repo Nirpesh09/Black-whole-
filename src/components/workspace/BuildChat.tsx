@@ -24,9 +24,7 @@ function toUIMessages(rows: HistoryRow[]): UIMessage[] {
   return rows.map((r) => {
     const p = (r.parts ?? {}) as { ui?: AnyPart[] };
     const parts =
-      Array.isArray(p.ui) && p.ui.length
-        ? p.ui
-        : [{ type: "text", text: r.content ?? "" }];
+      Array.isArray(p.ui) && p.ui.length ? p.ui : [{ type: "text", text: r.content ?? "" }];
     return { id: r.id, role: r.role === "user" ? "user" : "assistant", parts } as UIMessage;
   });
 }
@@ -270,8 +268,8 @@ export function BuildChat({
             <CosmicLogo size={56} />
             <h3 className="mt-4 text-base font-semibold">Your agent is ready</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              Ask it to build or change your site, research something live, or paste a website URL
-              — it will open the page, screenshot it, read your files and write real code.
+              Ask it to build or change your site, research something live, or paste a website URL —
+              it will open the page, screenshot it, read your files and write real code.
             </p>
           </div>
         )}

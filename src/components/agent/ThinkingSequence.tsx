@@ -76,7 +76,12 @@ function collectActions(parts: AnyPart[]): ActionState[] {
       files.forEach((f: AnyPart, fi: number) => {
         const path = typeof f === "string" ? f : f?.path;
         if (!path) return;
-        out.push({ key: `${key}-file-${fi}`, text: `Created file: ${path}`, done: true, error: false });
+        out.push({
+          key: `${key}-file-${fi}`,
+          text: `Created file: ${path}`,
+          done: true,
+          error: false,
+        });
       });
     }
   });
@@ -187,7 +192,6 @@ export function taskStatusLabel(userText: string, parts: AnyPart[]): string {
     return "Working";
   }
 
-
   const t = (userText || "").toLowerCase();
   if (!t) return "Thinking";
   if (/\b(search|research|find|look up|latest|news|competitor|who is|what is happening)\b/.test(t))
@@ -249,7 +253,6 @@ export function ThinkingSequence({
           </motion.div>
         )}
       </AnimatePresence>
-
 
       <AnimatePresence>
         {showBoxes && (

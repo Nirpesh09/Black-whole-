@@ -171,8 +171,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 .update({
                   preview_html: built.html,
                   status: "built",
-                  name:
-                    project.name === "New Project" && name ? name.slice(0, 120) : project.name,
+                  name: project.name === "New Project" && name ? name.slice(0, 120) : project.name,
                 })
                 .eq("id", projectId)
                 .eq("user_id", userId);

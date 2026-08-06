@@ -113,7 +113,6 @@ function Workspace() {
   const balance = me?.credits?.balance ?? null;
   const showUsageWarning = balance !== null && balance > 0 && balance <= 3;
 
-
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <LiveClock />
@@ -124,9 +123,15 @@ function Workspace() {
             onClick={() => setSidebarOpen((o) => !o)}
             className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary"
           >
-            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+            {sidebarOpen ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" />
+            )}
           </button>
-          <Link to="/"><CosmicWordmark size={28} /></Link>
+          <Link to="/">
+            <CosmicWordmark size={28} />
+          </Link>
           <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:block">
             / {projectQ.data?.name ?? "Loading…"}
           </span>
@@ -207,7 +212,6 @@ function Workspace() {
           }`}
         >
           <BuildChat projectId={projectId} initialPrompt={seedPrompt} onSite={onSite} />
-
         </section>
 
         {/* Preview / Code panel */}
@@ -254,7 +258,11 @@ function Workspace() {
                 aria-label={previewFull ? "Exit full screen" : "Open full screen"}
                 title={previewFull ? "Exit full screen" : "Full screen preview"}
               >
-                {previewFull ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                {previewFull ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
               </button>
             </div>
           </div>
@@ -268,7 +276,10 @@ function Workspace() {
             )}
             {busy && !html && (
               <div className="flex h-full flex-col items-center justify-center gap-4">
-                <motion.div animate={{ rotate: 360 }} transition={{ duration: 3, repeat: Infinity, ease: "linear" }}>
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                >
                   <CosmicLogo size={56} animated={false} />
                 </motion.div>
                 <p className="text-sm text-muted-foreground">Warp is building your site…</p>
@@ -390,7 +401,8 @@ function PublishDialog({
     }
   }, [open, defaultName, existingSlug]);
 
-  const liveUrl = slug && typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : "";
+  const liveUrl =
+    slug && typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : "";
 
   async function publish() {
     if (!name.trim()) return;
@@ -412,7 +424,8 @@ function PublishDialog({
         <DialogHeader>
           <DialogTitle className="font-display">Publish your site</DialogTitle>
           <DialogDescription>
-            Choose a name. Your site goes live at <span className="text-accent">name.cosmic.host</span>.
+            Choose a name. Your site goes live at{" "}
+            <span className="text-accent">name.cosmic.host</span>.
           </DialogDescription>
         </DialogHeader>
 
@@ -420,11 +433,19 @@ function PublishDialog({
           <div className="space-y-4">
             <div>
               <label className="mb-1.5 block text-sm font-medium">Site name</label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="my-awesome-site" />
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="my-awesome-site"
+              />
               <p className="mt-1.5 text-xs text-muted-foreground">
                 Will be published at{" "}
                 <span className="text-foreground">
-                  {name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site"}.cosmic.host
+                  {name
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-|-$/g, "") || "site"}
+                  .cosmic.host
                 </span>
               </p>
             </div>
@@ -433,7 +454,11 @@ function PublishDialog({
               disabled={loading || !name.trim()}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-cosmic py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Rocket className="h-4 w-4" />
+              )}
               Publish to Warp
             </button>
           </div>
