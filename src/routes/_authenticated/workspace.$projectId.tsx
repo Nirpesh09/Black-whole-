@@ -1,15 +1,13 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
-  ArrowUp,
   Code2,
   Eye,
   Loader2,
-  Plus,
   Rocket,
   PanelLeftClose,
   PanelLeftOpen,
@@ -18,20 +16,14 @@ import {
   Copy,
   Check,
   AlertTriangle,
-  RotateCcw,
-  Puzzle,
-  Paperclip,
   Maximize2,
   Minimize2,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
-import { AgentStatus } from "@/components/cosmic/agent-status";
-import { ClarifyCard } from "@/components/cosmic/clarify-card";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
-import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
-import { AtMentionTextarea } from "@/components/cosmic/at-mention";
+import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import {
   Dialog,
   DialogContent,
@@ -40,12 +32,10 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { getProject, getMessages, listProjects } from "@/lib/projects.functions";
-import { analyzePrompt, planBuild, generateSite } from "@/lib/agent.functions";
+import { getProject, listProjects } from "@/lib/projects.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { setPlan } from "@/lib/user.functions";
 import { useMe } from "@/hooks/use-me";
-import type { ClarifyQuestion } from "@/lib/cosmic-agent.server";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (s: Record<string, unknown>): { fresh?: boolean } => ({
@@ -54,17 +44,6 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   component: Workspace,
 });
 
-type ChatItem =
-  | { id: string; type: "user"; content: string }
-  | { id: string; type: "assistant"; content: string; plan?: string[]; files?: string[] }
-  | { id: string; type: "questions"; questions: ClarifyQuestion[] }
-  | { id: string; type: "error"; message: string };
-
-type GenArgs = { prompt: string; answers: { question: string; answer: string }[]; isIteration: boolean };
-
-// "planning" removed — absorbed into "thinking" (glow) and "working" (sentence+box)
-type Phase = "idle" | "thinking" | "working" | "asking" | "done";
-
 function Workspace() {
   const { projectId } = Route.useParams();
   const { fresh } = Route.useSearch();
@@ -72,279 +51,68 @@ function Workspace() {
   const qc = useQueryClient();
   const { data: me } = useMe();
 
-  const analyze = useServerFn(analyzePrompt);
-  const planBuildFn = useServerFn(planBuild);
-  const generate = useServerFn(generateSite);
   const publishFn = useServerFn(publishProject);
   const setPlanFn = useServerFn(setPlan);
 
-  const [chat, setChat] = useState<ChatItem[]>([]);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [files, setFiles] = useState<string[]>([]);
-  const [activeFile, setActiveFile] = useState(0);
-  const [planSentence, setPlanSentence] = useState(""); // real sentence from Gemini planBuild
   const [html, setHtml] = useState<string>("");
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
   const [activeCode, setActiveCode] = useState(0);
   const [view, setView] = useState<"preview" | "code">("preview");
-  const [followUp, setFollowUp] = useState("");
-  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
-  const composerFileRef = useRef<HTMLInputElement>(null);
-  const { connected, toggle } = useConnectedPlugins();
-  const MENTION_OPTIONS = PLUGINS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, icon: p.icon, tint: p.tint }));
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const startedRef = useRef(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const lastRunRef = useRef<GenArgs | null>(null);
-  // Dismiss the status panel after pill shows
-  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [seedPrompt, setSeedPrompt] = useState<string | null>(null);
+  const seededRef = useRef(false);
 
   const projectQ = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => getProject({ data: { id: projectId } }),
   });
-  const messagesQ = useQuery({
-    queryKey: ["messages", projectId],
-    queryFn: () => getMessages({ data: { projectId } }),
-  });
   const projectsQ = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
 
-  const busy = phase === "thinking" || phase === "working";
+  const busy = false;
 
-  const scrollToBottom = useCallback(() => {
-    requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-    });
-  }, []);
-
+  // Hydrate the preview from what's already stored for this project.
   useEffect(() => {
-    scrollToBottom();
-  }, [chat, phase, activeFile, scrollToBottom]);
+    if (projectQ.data?.preview_html) setHtml(projectQ.data.preview_html);
+  }, [projectQ.data?.preview_html]);
 
-  // Clean up dismiss timer on unmount
+  // A brand-new project auto-starts from its brief exactly once.
   useEffect(() => {
-    return () => {
-      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-    };
-  }, []);
-
-  // Core generation runner — all state transitions driven by real backend events:
-  //   thinking  → glow (while planBuild runs)
-  //   working   → sentence streams (real planSentence) → box (real file paths)
-  //   done      → pill → idle
-  const runGeneration = useCallback(
-    async (prompt: string, answers: { question: string; answer: string }[], isIteration: boolean) => {
-      lastRunRef.current = { prompt, answers, isIteration };
-      const model = (typeof window !== "undefined" ? localStorage.getItem("cosmic_model") : null) ?? "gpt-4o-mini";
-
-      setChat((c) => c.filter((item) => item.type !== "error"));
-
-      // ── Phase 1: glow (during planBuild network call) ──
-      setPlanSentence("");        // reset sentence so Phase 2 starts clean
-      setFiles([]);
-      setActiveFile(0);
-      setPhase("thinking");
-
-      let assistantId: string | null = null;
-      try {
-        // Real backend call — glow shows during this
-        const plan = await planBuildFn({
-          data: { projectId, prompt, answers, isIteration, model },
-        });
-
-        // ── Phase 2: real sentence from Gemini streams word-by-word ──
-        // (component handles the visual streaming — we just pass the real string)
-        assistantId = crypto.randomUUID();
-        const aid = assistantId;
-        setChat((c) => [
-          ...c,
-          { id: aid, type: "assistant", content: "", plan: plan.plan, files: plan.files },
-        ]);
-        setFiles(plan.files);
-        setActiveFile(0);
-        setPlanSentence(plan.summary); // real Gemini-generated sentence
-        setPhase("working");           // Phase 2 → sentence starts; Phase 3 → box after sentence
-
-        // ── Phase 3: generate HTML, animate real file paths ──
-        let buildDone = false;
-        const buildPromise = generate({
-          data: {
-            projectId,
-            prompt,
-            answers,
-            isIteration,
-            name: plan.name,
-            summary: plan.summary,
-            plan: plan.plan,
-            files: plan.files,
-            model,
-          },
-        }).finally(() => {
-          buildDone = true;
-        });
-
-        // Advance activeFile to show each real file path in the box.
-        // The file timing is visual presentation of real data (Gemini returns all
-        // files atomically — there are no per-file write events from the backend).
-        let i = 0;
-        while (!buildDone) {
-          setActiveFile(Math.min(i, plan.files.length - 1));
-          i++;
-          await new Promise<void>((r) => setTimeout(r, 480));
-          if (i >= plan.files.length && !buildDone) {
-            await new Promise<void>((r) => setTimeout(r, 320));
-          }
-        }
-
-        const result = await buildPromise;
-        setActiveFile(plan.files.length - 1); // hold on last file until done
-
-        setChat((c) =>
-          c.map((item) =>
-            item.id === aid && item.type === "assistant"
-              ? { ...item, content: result.summary }
-              : item,
-          ),
-        );
-
-        setHtml(result.html);
-        setCodeFiles(result.code ?? []);
-        setActiveCode(0);
-        setView("preview");
-
-        // ── Phase 4: done → pill (component handles 1.5 s delay internally) ──
-        setPhase("done");
-
-        // Dismiss status panel 3.5 s after done (gives pill time to show + fade)
-        if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-        dismissTimerRef.current = setTimeout(() => setPhase("idle"), 3500);
-
-        // Update credit balance if returned
-        if ("newBalance" in result) {
-          qc.setQueryData(["me"], (old: typeof me) =>
-            old ? { ...old, credits: old.credits ? { ...old.credits, balance: (result as { newBalance: number }).newBalance } : old.credits } : old,
-          );
-        }
-        qc.invalidateQueries({ queryKey: ["project", projectId] });
-        qc.invalidateQueries({ queryKey: ["projects"] });
-        qc.invalidateQueries({ queryKey: ["ledger"] });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Generation failed";
-        const friendly = msg.startsWith("INSUFFICIENT_CREDITS")
-          ? `Usage limit reached — you've used all your monthly allowance. Visit /usage to see your consumption.`
-          : msg;
-        if (!msg.startsWith("INSUFFICIENT_CREDITS")) toast.error(msg);
-        setChat((c) => [
-          ...c,
-          { id: crypto.randomUUID(), type: "error", message: friendly },
-        ]);
-        setPhase("idle");
-      }
-    },
-    [planBuildFn, generate, projectId, qc, me],
-  );
-
-  const retryLast = useCallback(() => {
-    const args = lastRunRef.current;
-    if (!args) return;
-    runGeneration(args.prompt, args.answers, args.isIteration);
-  }, [runGeneration]);
-
-  const beginPrompt = useCallback(
-    async (prompt: string) => {
-      setPhase("thinking");
-      try {
-        const res = await analyze({ data: { prompt } });
-        if (res.needsClarification && res.questions.length > 0) {
-          setChat((c) => [
-            ...c,
-            { id: crypto.randomUUID(), type: "questions", questions: res.questions },
-          ]);
-          setPhase("asking");
-        } else {
-          await runGeneration(prompt, [], false);
-        }
-      } catch {
-        await runGeneration(prompt, [], false);
-      }
-    },
-    [analyze, runGeneration],
-  );
-
-  useEffect(() => {
-    if (!projectQ.data || !messagesQ.data || startedRef.current) return;
-    startedRef.current = true;
-
-    const dbMessages = messagesQ.data;
-    let latestCode: { path: string; content: string }[] = [];
-    const built: ChatItem[] = dbMessages.map((m) => {
-      if (m.role === "assistant") {
-        const parts = (m.parts ?? {}) as {
-          plan?: string[];
-          files?: string[];
-          code?: { path: string; content: string }[];
-        };
-        if (parts.code && parts.code.length) latestCode = parts.code;
-        return {
-          id: m.id,
-          type: "assistant" as const,
-          content: m.content ?? "",
-          plan: parts.plan,
-          files: parts.files,
-        };
-      }
-      return { id: m.id, type: "user" as const, content: m.content ?? "" };
-    });
-    setChat(built);
-    if (latestCode.length) setCodeFiles(latestCode);
-    if (projectQ.data.preview_html) setHtml(projectQ.data.preview_html);
-
-    const hasAssistant = dbMessages.some((m) => m.role === "assistant");
-    if (fresh && !hasAssistant && projectQ.data.prompt) {
+    if (!projectQ.data || seededRef.current) return;
+    seededRef.current = true;
+    if (fresh && projectQ.data.prompt && !projectQ.data.preview_html) {
+      setSeedPrompt(projectQ.data.prompt);
       navigate({
         to: "/workspace/$projectId",
         params: { projectId },
         search: {},
         replace: true,
       });
-      beginPrompt(projectQ.data.prompt);
-    } else {
-      setPhase("idle");
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectQ.data, messagesQ.data]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectQ.data]);
 
-  async function sendFollowUp() {
-    const text = followUp.trim();
-    if (!text || busy) return;
-    setFollowUp("");
-    setChat((c) => [...c, { id: crypto.randomUUID(), type: "user", content: text }]);
-    let resolved = text;
-    for (const plugin of PLUGINS) {
-      const mentionRe = new RegExp(`@${plugin.name}\\b`, "gi");
-      if (mentionRe.test(resolved)) {
-        resolved = resolved.replace(mentionRe, `${plugin.name} (${plugin.promptHint})`);
-      }
-    }
-    const ctx = getConnectedPromptContext(connected);
-    await runGeneration(ctx ? `${resolved}\n\n${ctx}` : resolved, [], true);
-  }
-
-  function onAnswers(answers: { question: string; answer: string }[]) {
-    const summary = answers.map((a) => a.answer).join(" · ");
-    setChat((c) => [...c, { id: crypto.randomUUID(), type: "user", content: summary }]);
-    const prompt = projectQ.data?.prompt ?? "";
-    runGeneration(prompt, answers, false);
-  }
+  const onSite = useCallback(
+    (site: BuiltSite) => {
+      setHtml(site.html);
+      if (site.files.length) setCodeFiles(site.files);
+      setActiveCode(0);
+      setView("preview");
+      qc.invalidateQueries({ queryKey: ["project", projectId] });
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+    },
+    [qc, projectId],
+  );
 
   const plan = me?.profile?.plan ?? "free";
 
   // Usage warning (soft, non-blocking)
   const balance = me?.credits?.balance ?? null;
   const showUsageWarning = balance !== null && balance > 0 && balance <= 3;
+
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
