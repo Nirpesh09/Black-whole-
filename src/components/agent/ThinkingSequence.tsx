@@ -37,15 +37,21 @@ function actionText(part: AnyPart): string {
     case "check_site_online":
       return input?.url ? `Checking site: ${input.url}` : "Checking site status";
     case "generate_website":
+    case "build_website":
       return input?.prompt
         ? `Writing files: ${String(input.prompt).slice(0, 80)}`
         : "Writing project files";
+    case "read_file":
+      return input?.path ? `Reading file: ${input.path}` : "Reading a file";
+    case "list_files":
+      return "Listing project files";
     case "query_project_data":
       return "Reading project data";
     case "create_automation":
       return input?.name ? `Creating automation: ${input.name}` : "Creating automation";
     case "run_automation":
       return "Running automation";
+
     default:
       return name.replace(/_/g, " ");
   }
@@ -70,7 +76,12 @@ function collectActions(parts: AnyPart[]): ActionState[] {
       files.forEach((f: AnyPart, fi: number) => {
         const path = typeof f === "string" ? f : f?.path;
         if (!path) return;
-        out.push({ key: `${key}-file-${fi}`, text: `Created file: ${path}`, done: true, error: false });
+        out.push({
+          key: `${key}-file-${fi}`,
+          text: `Created file: ${path}`,
+          done: true,
+          error: false,
+        });
       });
     }
   });
@@ -174,7 +185,8 @@ export function taskStatusLabel(userText: string, parts: AnyPart[]): string {
     if (name === "web_search") return "Researching";
     if (name === "check_site_online") return "Checking";
     if (name === "browse_website") return "Browsing";
-    if (name === "generate_website") return "Building";
+    if (name === "generate_website" || name === "build_website") return "Building";
+    if (name === "read_file" || name === "list_files") return "Reading";
     if (name === "query_project_data") return "Analyzing";
     if (name === "create_automation" || name === "run_automation") return "Working";
     return "Working";
@@ -241,7 +253,6 @@ export function ThinkingSequence({
           </motion.div>
         )}
       </AnimatePresence>
-
 
       <AnimatePresence>
         {showBoxes && (
