@@ -131,7 +131,17 @@ function Bubble({
           taskLabel={taskStatusLabel(lastUserText, parts)}
         />
         <SearchResults parts={parts} />
+        {plansFromParts(parts).map(({ key, plan }) => (
+          <PlanCard
+            key={key}
+            plan={plan}
+            disabled={streaming}
+            onApprove={(p) => onSend(approvalMessage(p))}
+            onEdit={(p, change) => onSend(editMessage(p, change))}
+          />
+        ))}
         <CreatedFiles parts={parts} />
+
         {text && (
           <div className="prose prose-sm max-w-none text-sm leading-relaxed prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-a:text-primary prose-li:text-foreground prose-code:text-foreground">
             <ReactMarkdown>{text}</ReactMarkdown>
