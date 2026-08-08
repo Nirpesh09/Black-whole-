@@ -30,8 +30,13 @@ function actionText(part: AnyPart): string {
   const name = type.replace(/^tool-/, "");
   const input = part?.input ?? part?.args ?? {};
   switch (name) {
+    case "analyze_request":
+      return "Analysing the brief — audience, tone and design direction";
+    case "propose_plan":
+      return input?.title ? `Planning: ${input.title}` : "Writing the build plan";
     case "web_search":
       return input?.query ? `Searching the web: ${input.query}` : "Searching the web";
+
     case "browse_website":
       return input?.url ? `Opening in browser: ${input.url}` : "Opening the website";
     case "check_site_online":
