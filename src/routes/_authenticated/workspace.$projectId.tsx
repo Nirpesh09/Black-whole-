@@ -162,52 +162,7 @@ function Workspace() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* History sidebar */}
-        <AnimatePresence initial={false}>
-          {sidebarOpen && (
-            <motion.aside
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 256, opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
-              className="shrink-0 overflow-hidden border-r border-border/60 bg-sidebar"
-            >
-              <div className="flex h-full w-64 flex-col">
-                <div className="p-3">
-                  <Link
-                    to="/"
-                    className="flex items-center gap-2 rounded-lg border border-border/60 bg-card/50 px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
-                  >
-                    <MessageSquarePlus className="h-4 w-4" /> New project
-                  </Link>
-                </div>
-                <div className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  History
-                </div>
-                <div className="flex-1 space-y-1 overflow-y-auto p-2 cosmic-scroll">
-                  {projectsQ.data?.map((p) => (
-                    <Link
-                      key={p.id}
-                      to="/workspace/$projectId"
-                      params={{ projectId: p.id }}
-                      search={{}}
-                      className={`block truncate rounded-lg px-3 py-2 text-sm transition-colors ${
-                        p.id === projectId
-                          ? "bg-secondary text-foreground"
-                          : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-                      }`}
-                    >
-                      {p.name}
-                      {p.published && <span className="ml-1.5 text-xs text-accent">●</span>}
-                    </Link>
-                  ))}
-                  {projectsQ.data?.length === 0 && (
-                    <p className="px-3 py-2 text-sm text-muted-foreground">No projects yet.</p>
-                  )}
-                </div>
-              </div>
-            </motion.aside>
-          )}
-        </AnimatePresence>
+
 
         {/* Chat panel */}
         <section
