@@ -457,6 +457,15 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           </nav>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {!authLoading && user && (
+              <button
+                onClick={() => setGithubOpen(true)}
+                className="hidden sm:flex"
+                style={{ alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8, fontSize: 14, fontWeight: 500, border: `1px solid ${C.border}`, background: "transparent", color: C.muted, cursor: "pointer" }}
+              >
+                <Github size={15} /> Connect GitHub
+              </button>
+            )}
             {authLoading ? null : user ? <UserMenu /> : (
               <>
                 <Link to="/auth" search={{ redirect: undefined }}
