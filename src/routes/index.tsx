@@ -8,8 +8,9 @@ import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
   Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
   Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
-  RefreshCw, Home, FolderOpen,
+  RefreshCw, Home, FolderOpen, Github,
 } from "lucide-react";
+import { GithubDialog } from "@/components/github/GithubDialog";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
@@ -380,6 +381,7 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
 function PublicLanding({ user, loading: authLoading }: { user: object | null; loading: boolean }) {
   const [prompt, setPrompt] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
+  const [githubOpen, setGithubOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const [exampleIdx, setExampleIdx] = useState(0);
   const [tIdx, setTIdx] = useState(0);
@@ -422,6 +424,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
   return (
     <div style={{ background: C.bg, color: C.text, minHeight: "100vh", fontFamily: "var(--font-sans)" }}>
       <AuthModal open={authOpen} prompt={prompt} onClose={() => setAuthOpen(false)} />
+      <GithubDialog open={githubOpen} onOpenChange={setGithubOpen} />
 
       {/* ══ NAV ═══════════════════════════════════════════════════════════════════ */}
       <header style={{
@@ -457,6 +460,15 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           </nav>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {!authLoading && user && (
+              <button
+                onClick={() => setGithubOpen(true)}
+                className="hidden sm:flex"
+                style={{ alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8, fontSize: 14, fontWeight: 500, border: `1px solid ${C.border}`, background: "transparent", color: C.muted, cursor: "pointer" }}
+              >
+                <Github size={15} /> Connect GitHub
+              </button>
+            )}
             {authLoading ? null : user ? <UserMenu /> : (
               <>
                 <Link to="/auth" search={{ redirect: undefined }}

@@ -2,16 +2,14 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   Code2,
   Eye,
   Loader2,
   Rocket,
-  PanelLeftClose,
-  PanelLeftOpen,
-  MessageSquarePlus,
+  Github,
   ExternalLink,
   Copy,
   Check,
@@ -24,6 +22,8 @@ import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
+import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
+import { GithubDialog } from "@/components/github/GithubDialog";
 import { ActivityPanel } from "@/components/agent/ActivityPanel";
 import type { Activity } from "@/components/agent/activity";
 import {
@@ -34,7 +34,8 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { getProject, listProjects } from "@/lib/projects.functions";
+import { getProject } from "@/lib/projects.functions";
+import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { setPlan } from "@/lib/user.functions";
 import { useMe } from "@/hooks/use-me";
@@ -62,17 +63,18 @@ function Workspace() {
   const [view, setView] = useState<"preview" | "code" | "activity">("preview");
   const [activity, setActivity] = useState<Activity | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [githubOpen, setGithubOpen] = useState(false);
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [seedPrompt, setSeedPrompt] = useState<string | null>(null);
   const seededRef = useRef(false);
+  const pushFn = useServerFn(pushProjectToGithub);
 
   const projectQ = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => getProject({ data: { id: projectId } }),
   });
-  const projectsQ = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
+
 
   const busy = false;
 
@@ -97,6 +99,8 @@ function Workspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectQ.data]);
 
+  const autoSync = !!projectQ.data?.github_sync && !!projectQ.data?.github_repo;
+
   const onSite = useCallback(
     (site: BuiltSite) => {
       setHtml(site.html);
@@ -106,9 +110,18 @@ function Workspace() {
       qc.invalidateQueries({ queryKey: ["project", projectId] });
       qc.invalidateQueries({ queryKey: ["projects"] });
       qc.invalidateQueries({ queryKey: ["me"] });
+
+      // Keep the linked repository up to date when auto-sync is on.
+      if (autoSync) {
+        const files = site.files.length ? site.files : [{ path: "index.html", content: site.html }];
+        pushFn({ data: { projectId, files } })
+          .then((r) => toast.success(`Synced to ${r.repo}`))
+          .catch(() => toast.error("GitHub auto-sync failed"));
+      }
     },
-    [qc, projectId],
+    [qc, projectId, autoSync, pushFn],
   );
+
 
   const plan = me?.profile?.plan ?? "free";
 
@@ -121,23 +134,12 @@ function Workspace() {
       <LiveClock />
       {/* Top bar */}
       <header className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setSidebarOpen((o) => !o)}
-            className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary"
-          >
-            {sidebarOpen ? (
-              <PanelLeftClose className="h-4 w-4" />
-            ) : (
-              <PanelLeftOpen className="h-4 w-4" />
-            )}
-          </button>
-          <Link to="/">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link to="/" className="shrink-0">
             <CosmicWordmark size={28} />
           </Link>
-          <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:block">
-            / {projectQ.data?.name ?? "Loading…"}
-          </span>
+          <span className="text-muted-foreground">/</span>
+          <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
         </div>
         <div className="flex items-center gap-2">
           {showUsageWarning && (
@@ -150,6 +152,16 @@ function Workspace() {
             </Link>
           )}
           <button
+            onClick={() => setGithubOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-secondary"
+            title="GitHub"
+          >
+            <Github className="h-4 w-4" />
+            <span className="hidden sm:inline">
+              {projectQ.data?.github_repo ? "Synced" : "GitHub"}
+            </span>
+          </button>
+          <button
             onClick={() => setPublishOpen(true)}
             disabled={!html}
             className="flex items-center gap-1.5 rounded-lg bg-gradient-cosmic px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
@@ -160,53 +172,9 @@ function Workspace() {
         </div>
       </header>
 
+
       <div className="flex min-h-0 flex-1">
-        {/* History sidebar */}
-        <AnimatePresence initial={false}>
-          {sidebarOpen && (
-            <motion.aside
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 256, opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
-              className="shrink-0 overflow-hidden border-r border-border/60 bg-sidebar"
-            >
-              <div className="flex h-full w-64 flex-col">
-                <div className="p-3">
-                  <Link
-                    to="/"
-                    className="flex items-center gap-2 rounded-lg border border-border/60 bg-card/50 px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary"
-                  >
-                    <MessageSquarePlus className="h-4 w-4" /> New project
-                  </Link>
-                </div>
-                <div className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  History
-                </div>
-                <div className="flex-1 space-y-1 overflow-y-auto p-2 cosmic-scroll">
-                  {projectsQ.data?.map((p) => (
-                    <Link
-                      key={p.id}
-                      to="/workspace/$projectId"
-                      params={{ projectId: p.id }}
-                      search={{}}
-                      className={`block truncate rounded-lg px-3 py-2 text-sm transition-colors ${
-                        p.id === projectId
-                          ? "bg-secondary text-foreground"
-                          : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-                      }`}
-                    >
-                      {p.name}
-                      {p.published && <span className="ml-1.5 text-xs text-accent">●</span>}
-                    </Link>
-                  ))}
-                  {projectsQ.data?.length === 0 && (
-                    <p className="px-3 py-2 text-sm text-muted-foreground">No projects yet.</p>
-                  )}
-                </div>
-              </div>
-            </motion.aside>
-          )}
-        </AnimatePresence>
+
 
         {/* Chat panel */}
         <section
@@ -396,6 +364,20 @@ function Workspace() {
           qc.invalidateQueries({ queryKey: ["project", projectId] });
           qc.invalidateQueries({ queryKey: ["projects"] });
           return res.slug;
+        }}
+      />
+
+      <GithubDialog
+        open={githubOpen}
+        onOpenChange={setGithubOpen}
+        projectId={projectId}
+        projectName={projectQ.data?.name ?? "my-site"}
+        files={codeFiles.length ? codeFiles : html ? [{ path: "index.html", content: html }] : []}
+        linkedRepo={projectQ.data?.github_repo ?? null}
+        autoSync={!!projectQ.data?.github_sync}
+        onPulled={(h) => {
+          setHtml(h);
+          setView("preview");
         }}
       />
     </div>
