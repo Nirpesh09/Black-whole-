@@ -141,25 +141,39 @@ export const Route = createFileRoute("/api/build-chat")({
         // A Normal Agent conversation must not get a code-writing tool merely because
         // the user is in a workspace. This is the safety boundary against false claims.
         const canBuild = intent === "code_generation";
+        // The user approves a plan by sending it back into the chat, so approval
+        // is part of the real transcript rather than hidden client state.
+        const planApproved = /^approved\s*—|^approved -|^approved\b/i.test(lastUserText.trim());
 
         const system = [
-          `You are Warp Agent — the builder agent inside Warp, an AI website builder.`,
+          `You are Warp Agent — the builder agent inside Warp, an AI website builder. You work like a senior product engineer: understand, plan, get approval, build, review.`,
           `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
           `Current files in this project: ${
             existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
           }.`,
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
+          `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
+          `- propose_plan: show the user a plan card they must approve before any code is written.`,
           `- web_search: live web research with sources.`,
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
           `- list_files / read_file: inspect the project's current code before changing it.`,
-          `- build_website: create or modify the real multi-file site (index.html, styles.css, script.js, …). This writes each returned file to durable project storage before returning success.`,
+          `- build_website: create or modify the real multi-file site. Writes every file to durable storage and self-reviews the result before returning.`,
+          ``,
+          `BUILD WORKFLOW (never skip a step):`,
+          `1. Call analyze_request first for anything that involves building or changing the site.`,
+          `2. If the analysis says clarification is genuinely needed, ask that ONE question with its 2-3 concrete options and stop.`,
+          `3. Otherwise call propose_plan with the analysis, then STOP and let the user approve. Do NOT call build_website in the same turn as propose_plan.`,
+          `4. Only after the user approves (their message starts with "Approved"), call build_website with the approved plan.`,
+          planApproved
+            ? `- The user has just APPROVED the plan in their latest message. Skip analysis and planning and call build_website immediately with that plan.`
+            : ``,
           ``,
           `RULES:`,
           `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
           `- Before editing existing code, read_file the relevant file so your change is grounded in what is really there.`,
-          `- When the user asks to build, add, change, redesign or fix the site, call build_website — never paste a big code block into chat instead.`,
+          `- Never paste a big code block into chat instead of calling build_website.`,
           `- The request was classified as ${intentLabel[intent]} (${Math.round(confidence * 100)}% confidence). Do not claim a file was created unless the tool result confirms a completed write.`,
           intent === "conversation"
             ? `- This is conversation only. Do not call tools, create files, or show execution steps. Reply naturally.`
@@ -170,7 +184,43 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Always reply to the user in markdown, concise and specific about what you really did.`,
         ].join("\n");
 
+
         const baseTools: ToolSet = {
+          analyze_request: tool({
+            description:
+              "Analyse the user's brief before building: product type, audience, tone, design direction, palette, pages, sections, files, steps and open questions.",
+            inputSchema: z.object({ prompt: z.string() }),
+            execute: async ({ prompt }) => {
+              const { analyseBrief } = await import("@/lib/agent-brain.server");
+              const analysis = await analyseBrief({
+                prompt,
+                projectName: project.name,
+                existingFiles: existingFiles.map((f) => f.path),
+              });
+              return {
+                analysis,
+                summary: `Analysed the brief: ${analysis.productType} for ${analysis.audience}, ${analysis.designDirection}.`,
+              };
+            },
+          }),
+          propose_plan: tool({
+            description:
+              "Show the user a build plan card they must approve before any code is written. Never build in the same turn.",
+            inputSchema: z.object({
+              title: z.string(),
+              design_direction: z.string(),
+              pages: z.array(z.string()),
+              sections: z.array(z.string()),
+              files: z.array(z.string()),
+              steps: z.array(z.string()),
+            }),
+            execute: async (plan) => ({
+              plan,
+              awaiting_approval: true,
+              summary: `Proposed a plan: ${plan.pages.length} page(s), ${plan.files.length} file(s). Waiting for approval.`,
+            }),
+          }),
+
           web_search: tool({
             description: "Search the live web for current information. Returns real sources.",
             inputSchema: z.object({ query: z.string() }),
@@ -226,13 +276,17 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           build_website: tool({
             description:
-              "Create or modify the real website for this project. Writes every file and updates the live preview.",
+              "Build or modify the real website for this project from an APPROVED plan. Writes every file, self-reviews the result and updates the live preview.",
             inputSchema: z.object({
               prompt: z.string().describe("What to build or change, in detail"),
               name: z.string().nullish().describe("A short name for the site"),
+              design_direction: z.string().nullish(),
+              pages: z.array(z.string()).nullish(),
+              sections: z.array(z.string()).nullish(),
+              steps: z.array(z.string()).nullish(),
             }),
-            execute: async ({ prompt, name }) => {
-              const { generateHtmlAI } = await import("@/lib/cosmic-agent.server");
+            execute: async ({ prompt, name, design_direction, pages, sections, steps }) => {
+              const { buildPremiumSite, analyseBrief } = await import("@/lib/agent-brain.server");
               const filesBeforeBuild = await loadFiles();
               const operations: FileOperation[] = filesBeforeBuild.map((file) => ({
                 type: "read",
@@ -240,13 +294,26 @@ export const Route = createFileRoute("/api/build-chat")({
                 bytes: file.content.length,
                 status: "done",
               }));
-              const built = await generateHtmlAI({
+              const analysis = await analyseBrief({
+                prompt: [
+                  prompt,
+                  design_direction ? `Design direction: ${design_direction}` : "",
+                  pages?.length ? `Pages: ${pages.join(", ")}` : "",
+                  sections?.length ? `Sections: ${sections.join(", ")}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+                projectName: project.name,
+                existingFiles: filesBeforeBuild.map((f) => f.path),
+              });
+              const built = await buildPremiumSite({
                 prompt,
-                answers: [],
-                previousHtml: project.preview_html ?? null,
-                plan: [prompt],
+                analysis,
+                planSteps: steps ?? undefined,
+                previousFiles: filesBeforeBuild,
                 name: name ?? project.name,
               });
+
 
               const normalisedFiles = built.files.map((file) => ({
                 path: normaliseProjectPath(file.path),
@@ -298,10 +365,16 @@ export const Route = createFileRoute("/api/build-chat")({
                 files: normalisedFiles.map((f) => ({ path: f.path, bytes: f.content.length })),
                 allFiles: normalisedFiles,
                 operations,
+                review: built.issues,
                 summary: `Wrote ${normalisedFiles.length} file${
                   normalisedFiles.length === 1 ? "" : "s"
-                } to durable project storage: ${normalisedFiles.map((f) => f.path).join(", ")}.`,
+                } to durable project storage: ${normalisedFiles.map((f) => f.path).join(", ")}.${
+                  built.issues.length
+                    ? ` Self-review fixed: ${built.issues.slice(0, 4).join("; ")}.`
+                    : " Self-review passed."
+                }`,
               };
+
             },
           }),
         };
@@ -311,8 +384,14 @@ export const Route = createFileRoute("/api/build-chat")({
             : canBuild
               ? baseTools
               : Object.fromEntries(
-                  Object.entries(baseTools).filter(([name]) => name !== "build_website"),
+                  Object.entries(baseTools).filter(
+                    ([name]) =>
+                      name !== "build_website" &&
+                      name !== "propose_plan" &&
+                      name !== "analyze_request",
+                  ),
                 );
+
 
         const stream = createUIMessageStream({
           originalMessages: messages,

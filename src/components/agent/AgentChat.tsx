@@ -15,6 +15,8 @@ import { toolKind } from "./ExecutionLog";
 import { AgentOrb } from "./AgentOrb";
 import { ThinkingSequence, taskStatusLabel } from "./ThinkingSequence";
 import { useAgentContext } from "./agent-context";
+import { PlanCard, plansFromParts, approvalMessage, editMessage } from "./PlanCard";
+
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -355,8 +357,10 @@ export function AgentChat({
               message={m}
               streaming={busy}
               lastUserText={lastUserText}
+              onSend={(text) => sendMessage({ text })}
             />
           ))}
+
 
           {status === "submitted" && (
             <div className="flex gap-3">
@@ -504,11 +508,14 @@ function MessageBubble({
   message,
   streaming,
   lastUserText = "",
+  onSend,
 }: {
   message: UIMessage;
   streaming: boolean;
   lastUserText?: string;
+  onSend: (text: string) => void;
 }) {
+
   const isUser = message.role === "user";
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
@@ -569,8 +576,21 @@ function MessageBubble({
           />
         )}
 
+        {/* Plan cards — nothing is built until the user approves one. */}
+        {!isUser &&
+          plansFromParts(parts).map(({ key, plan }) => (
+            <PlanCard
+              key={key}
+              plan={plan}
+              disabled={streaming}
+              onApprove={(p) => onSend(approvalMessage(p))}
+              onEdit={(p, change) => onSend(editMessage(p, change))}
+            />
+          ))}
+
         {/* Persistent list of the files the agent really created this turn. */}
         {!isUser && <CreatedFiles parts={parts} />}
+
 
         {(isUser || text || streaming) &&
           (isUser ? (
