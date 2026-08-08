@@ -24,6 +24,8 @@ import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
+import { ActivityPanel } from "@/components/agent/ActivityPanel";
+import type { Activity } from "@/components/agent/activity";
 import {
   Dialog,
   DialogContent,
@@ -57,7 +59,8 @@ function Workspace() {
   const [html, setHtml] = useState<string>("");
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
   const [activeCode, setActiveCode] = useState(0);
-  const [view, setView] = useState<"preview" | "code">("preview");
+  const [view, setView] = useState<"preview" | "code" | "activity">("preview");
+  const [activity, setActivity] = useState<Activity | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [previewFull, setPreviewFull] = useState(false);
@@ -211,7 +214,17 @@ function Workspace() {
             mobilePane === "chat" ? "flex" : "hidden"
           }`}
         >
-          <BuildChat projectId={projectId} initialPrompt={seedPrompt} onSite={onSite} />
+          <BuildChat
+            projectId={projectId}
+            initialPrompt={seedPrompt}
+            onSite={onSite}
+            activityOpen={view === "activity"}
+            onOpenActivity={(a) => {
+              setActivity(a);
+              setView("activity");
+              setMobilePane("preview");
+            }}
+          />
         </section>
 
         {/* Preview / Code panel */}
@@ -268,13 +281,16 @@ function Workspace() {
           </div>
 
           <div className="relative min-h-0 flex-1">
-            {!html && !busy && (
+            {view === "activity" && activity && (
+              <ActivityPanel activity={activity} onClose={() => setView("preview")} />
+            )}
+            {view !== "activity" && !html && !busy && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
                 <CosmicLogo size={48} />
                 <p className="text-sm">Your live preview will appear here.</p>
               </div>
             )}
-            {busy && !html && (
+            {view !== "activity" && busy && !html && (
               <div className="flex h-full flex-col items-center justify-center gap-4">
                 <motion.div
                   animate={{ rotate: 360 }}
