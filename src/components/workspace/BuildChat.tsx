@@ -215,16 +215,8 @@ export function BuildChat({
     }
   }, [messages, onSite]);
 
-  const lastUserText = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role !== "user") continue;
-      return ((messages[i].parts ?? []) as AnyPart[])
-        .filter((p) => p.type === "text")
-        .map((p) => p.text)
-        .join("");
-    }
-    return "";
-  }, [messages]);
+
+
 
   const detectedUrls = useMemo(() => detectUrls(input), [input]);
 
