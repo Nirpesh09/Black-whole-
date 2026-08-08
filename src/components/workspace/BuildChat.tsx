@@ -94,11 +94,14 @@ function Bubble({
   message,
   streaming,
   lastUserText,
+  onSend,
 }: {
   message: UIMessage;
   streaming: boolean;
   lastUserText: string;
+  onSend: (text: string) => void;
 }) {
+
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
     .filter((p) => p.type === "text")
