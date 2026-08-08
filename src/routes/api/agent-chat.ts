@@ -270,7 +270,15 @@ export const Route = createFileRoute("/api/agent-chat")({
             ? `Respond conversationally. Reference what you have already done in this session when relevant (e.g. "Since I already searched for X earlier…"). Do NOT call any tool and do NOT generate any file.`
             : intent === "real_action"
               ? `Take the real action using the available tools. Report the REAL result. Reference prior actions you took this session if they are relevant. If you lack a tool, say so honestly. Do NOT generate a website as a substitute.`
-              : `The user wants code. Call generate_website to build/modify a live site, then briefly summarise what you built. Call web_search in parallel if research is also needed.`,
+              : [
+                  `The user wants code. Follow this workflow and never skip a step:`,
+                  `1. Call analyze_request first to read the brief like a designer (product type, audience, tone, design direction, palette, pages, sections, files, steps, open questions).`,
+                  `2. If the analysis says clarification is genuinely needed, ask that ONE question with 2-3 concrete options and stop.`,
+                  `3. Otherwise call propose_plan and STOP — the user must approve the plan card before any code is written. Never call generate_website in the same turn as propose_plan.`,
+                  `4. Once the user's message starts with "Approved", skip straight to generate_website using that approved plan, then briefly summarise what you really built.`,
+                  `Call web_search in parallel if live research is also needed.`,
+                ].join("\n"),
+
           confidence < 0.6
             ? `Your confidence is low — ask ONE short clarifying question instead of guessing.`
             : ``,
@@ -511,17 +519,58 @@ export const Route = createFileRoute("/api/agent-chat")({
               return { ran: true, name: auto.name, report };
             },
           }),
+          analyze_request: tool({
+            description:
+              "Analyse the user's brief before building: product type, audience, tone, design direction, palette, pages, sections, files, steps and open questions.",
+            inputSchema: z.object({ prompt: z.string() }),
+            execute: async ({ prompt }) => {
+              const { analyseBrief } = await import("@/lib/agent-brain.server");
+              const analysis = await analyseBrief({ prompt });
+              return {
+                analysis,
+                summary: `Analysed the brief: ${analysis.productType} for ${analysis.audience}, ${analysis.designDirection}.`,
+              };
+            },
+          }),
+          propose_plan: tool({
+            description:
+              "Show the user a build plan card they must approve before any code is written. Never build in the same turn.",
+            inputSchema: z.object({
+              title: z.string(),
+              design_direction: z.string(),
+              pages: z.array(z.string()),
+              sections: z.array(z.string()),
+              files: z.array(z.string()),
+              steps: z.array(z.string()),
+            }),
+            execute: async (plan) => ({
+              plan,
+              awaiting_approval: true,
+              summary: `Proposed a plan: ${plan.pages.length} page(s), ${plan.files.length} file(s). Waiting for approval.`,
+            }),
+          }),
           generate_website: tool({
             description:
-              "Generate or modify a complete, live website/page/section from a natural-language prompt. Renders an inline live preview for the user.",
+              "Build or modify a complete, premium multi-file website from an APPROVED plan. Renders an inline live preview for the user.",
             inputSchema: z.object({
               prompt: z.string().describe("What to build or change"),
               project_id: z
                 .string()
                 .nullish()
                 .describe("Existing project id to iterate on, if any"),
+              design_direction: z.string().nullish(),
+              pages: z.array(z.string()).nullish(),
+              sections: z.array(z.string()).nullish(),
+              steps: z.array(z.string()).nullish(),
             }),
-            execute: async ({ prompt, project_id }) => {
+            execute: async ({
+              prompt,
+              project_id,
+              design_direction,
+              pages,
+              sections,
+              steps,
+            }) => {
               const pid = project_id ?? mentionedProjectId ?? null;
               let previousHtml: string | null = null;
               if (pid) {
@@ -544,18 +593,31 @@ export const Route = createFileRoute("/api/agent-chat")({
                 previousHtml = prev?.generated_code ?? null;
               }
 
-              // Multi-file build (index.html + styles.css + script.js + …), same
-              // engine the workspace builder uses — so the panel can show every
-              // file that was really created.
+              // Premium multi-file build with a real self-review pass — the same
+              // brain the workspace builder uses.
               let files: { path: string; content: string }[] = [];
               let html = "";
               try {
-                const { generateHtmlAI } = await import("@/lib/cosmic-agent.server");
-                const built = await generateHtmlAI({
+                const { buildPremiumSite, analyseBrief } = await import(
+                  "@/lib/agent-brain.server"
+                );
+                const analysis = await analyseBrief({
+                  prompt: [
+                    prompt,
+                    design_direction ? `Design direction: ${design_direction}` : "",
+                    pages?.length ? `Pages: ${pages.join(", ")}` : "",
+                    sections?.length ? `Sections: ${sections.join(", ")}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                });
+                const built = await buildPremiumSite({
                   prompt,
-                  answers: [],
-                  previousHtml,
-                  plan: [prompt],
+                  analysis,
+                  planSteps: steps ?? undefined,
+                  previousFiles: previousHtml
+                    ? [{ path: "index.html", content: previousHtml }]
+                    : undefined,
                   name: prompt.slice(0, 60),
                 });
                 files = built.files;
@@ -564,6 +626,7 @@ export const Route = createFileRoute("/api/agent-chat")({
                 html = await generateSiteHtml({ prompt, previousHtml });
                 files = [{ path: "index.html", content: html }];
               }
+
 
               const { data: last } = await supabase
                 .from("agent_generated_sites")

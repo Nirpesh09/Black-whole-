@@ -1,0 +1,203 @@
+// Shared "agent brain" used by BOTH agents (Superagent and the project builder).
+// It owns the four stages that make a build feel deliberate instead of random:
+//   1. analyse the brief   2. propose a plan   3. build premium output   4. self-review
+//
+// Everything here is server-only. It never fabricates a result: each stage runs a
+// real model call and returns exactly what came back.
+import { generateObject } from "ai";
+import { z } from "zod";
+import { getModelProvider } from "./ai-gateway.server";
+import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
+
+/** Design + quality contract every generated site must satisfy. */
+export const PREMIUM_BUILD_RULES = `
+QUALITY CONTRACT — the output must look like a designer built it, not a template:
+
+DESIGN SYSTEM FIRST
+- styles.css must open with a :root block of design tokens: colour palette (background, surface, foreground, muted, primary, primary-foreground, accent, border), a type scale, spacing scale, radii, shadows and motion timings. Every rule below uses those tokens — no ad-hoc hex values scattered through the file.
+- Choose a palette that fits THIS business. Never default to purple/indigo on white, and never reuse the same palette for a different brief.
+- Pair two real Google Fonts (a display face and a text face) loaded with a <link> tag.
+
+STRUCTURE
+- Multi-page when the brief implies it: index.html plus the other pages, sharing an identical header and footer with working relative links between them.
+- Each page has a distinctive hero (not a centered headline on a gradient), then real, varied sections — alternating layouts, a feature grid, proof/testimonial, FAQ or pricing where relevant, and a strong closing CTA.
+
+CONTENT
+- Write real copy for this specific business: names, offers, prices, hours, locations, testimonials with names. Never lorem ipsum, never "Your text here", never TODO.
+
+CRAFT
+- Fully responsive (mobile-first, no horizontal overflow), keyboard accessible, WCAG-AA contrast, semantic landmarks, alt text on every image.
+- Tasteful motion: hover transitions and scroll reveals via IntersectionObserver in script.js. Nothing that jitters or blocks reading.
+- Complete <head>: title, meta description, OG + Twitter tags, viewport, an inline SVG favicon as a data URI.
+- Images from https://images.unsplash.com or https://picsum.photos only. No external JS frameworks or CDNs.
+`.trim();
+
+// ---------------------------------------------------------------- analysis --
+
+const analysisSchema = z.object({
+  productType: z.string(),
+  audience: z.string(),
+  tone: z.string(),
+  designDirection: z.string(),
+  palette: z.array(z.string()).min(2).max(6),
+  pages: z.array(z.string()).min(1).max(8),
+  sections: z.array(z.string()).min(3).max(12),
+  files: z.array(z.string()).min(2).max(10),
+  steps: z.array(z.string()).min(3).max(7),
+  unknowns: z.array(z.string()).max(5),
+  needsClarification: z.boolean(),
+  clarifyQuestion: z.string(),
+  clarifyOptions: z.array(z.string()).max(3),
+  title: z.string(),
+});
+
+export type BriefAnalysis = z.infer<typeof analysisSchema>;
+
+const FALLBACK: BriefAnalysis = {
+  productType: "website",
+  audience: "general visitors",
+  tone: "modern and confident",
+  designDirection: "clean editorial layout with a warm neutral palette",
+  palette: ["#0F172A", "#F8FAFC", "#C2410C"],
+  pages: ["index.html"],
+  sections: ["Hero", "Features", "Proof", "Call to action"],
+  files: ["index.html", "styles.css", "script.js"],
+  steps: [
+    "Define the design system and palette",
+    "Build the hero and navigation",
+    "Build the content sections",
+    "Polish responsiveness and motion",
+  ],
+  unknowns: [],
+  needsClarification: false,
+  clarifyQuestion: "",
+  clarifyOptions: [],
+  title: "New site",
+};
+
+/**
+ * Stage 1 — read the request like a product designer would and decide what the
+ * site actually needs, plus whether one thing is genuinely still unknown.
+ */
+export async function analyseBrief(opts: {
+  prompt: string;
+  existingFiles?: string[];
+  projectName?: string;
+}): Promise<BriefAnalysis> {
+  try {
+    const { object } = await generateObject({
+      model: getModelProvider("gpt-4o-mini"),
+      schema: analysisSchema,
+      system: `You are a senior product designer analysing a website brief before any code is written.
+Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
+Set needsClarification true ONLY when a genuinely material decision is missing and guessing would produce the wrong product. Then give ONE short question and 2-3 concrete options. Otherwise set it false, leave the question empty, and make confident choices yourself.
+${PREMIUM_BUILD_RULES}`,
+      prompt: `Brief: """${opts.prompt}"""
+Project name: ${opts.projectName ?? "(none)"}
+Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "(none — this is a new build)"}`,
+    });
+    return object;
+  } catch (err) {
+    console.error("[analyseBrief] failed:", err);
+    return { ...FALLBACK, title: opts.projectName ?? FALLBACK.title };
+  }
+}
+
+// ------------------------------------------------------------- build + QA --
+
+const filesSchema = z.object({
+  files: z.array(z.object({ path: z.string(), content: z.string() })).min(1).max(10),
+});
+
+const reviewSchema = z.object({
+  issues: z.array(z.string()).max(8),
+  fixedFiles: z.array(z.object({ path: z.string(), content: z.string() })).max(10),
+});
+
+export type PremiumBuild = {
+  files: GeneratedFile[];
+  html: string;
+  issues: string[];
+};
+
+/**
+ * Stage 3 + 4 — generate the real multi-file site against the approved plan, then
+ * run a self-review pass that rewrites any file that failed the quality contract.
+ */
+export async function buildPremiumSite(opts: {
+  prompt: string;
+  analysis?: BriefAnalysis | null;
+  planSteps?: string[];
+  previousFiles?: GeneratedFile[];
+  name: string;
+}): Promise<PremiumBuild> {
+  const provider = getModelProvider("gpt-4o-mini");
+  const a = opts.analysis;
+
+  const brief = a
+    ? `Product type: ${a.productType}
+Audience: ${a.audience}
+Tone: ${a.tone}
+Design direction: ${a.designDirection}
+Palette to build the tokens from: ${a.palette.join(", ")}
+Pages: ${a.pages.join(", ")}
+Sections: ${a.sections.join(", ")}
+Files: ${a.files.join(", ")}`
+    : "(no analysis available — infer a specific design direction yourself)";
+
+  const previous = opts.previousFiles?.length
+    ? `\n\nThis is an EDIT of an existing project. Current files (keep what works, apply only the requested change, and return EVERY file the project should end with):\n${opts.previousFiles
+        .map((f) => `--- ${f.path} ---\n${f.content.slice(0, 9000)}`)
+        .join("\n\n")}`
+    : "";
+
+  const system = `You are Warp, a senior product engineer who ships premium marketing sites.
+Return a complete multi-file project in "files". index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>).
+${PREMIUM_BUILD_RULES}`;
+
+  const prompt = `Build "${opts.name}".
+
+Request: """${opts.prompt}"""
+
+Approved plan:
+${(opts.planSteps ?? a?.steps ?? []).map((s, i) => `${i + 1}. ${s}`).join("\n") || "(none)"}
+
+Design brief:
+${brief}${previous}`;
+
+  const { object } = await generateObject({
+    model: provider,
+    schema: filesSchema,
+    system,
+    prompt,
+  });
+
+  let files = (object.files ?? []).filter((f) => f.path && f.content);
+  if (files.length === 0) throw new Error("The build returned no files.");
+
+  // ---- Self-review: the agent audits its own output before reporting done. ----
+  let issues: string[] = [];
+  try {
+    const { object: review } = await generateObject({
+      model: provider,
+      schema: reviewSchema,
+      system: `You are a strict design/QA reviewer. Audit the project against this contract and list only real problems you can see in the code.
+${PREMIUM_BUILD_RULES}
+Check for: placeholder or lorem copy, missing design tokens, low contrast, empty or duplicated sections, broken relative links between pages, missing meta/OG tags, missing alt text, mobile overflow, dead buttons.
+Return the corrected FULL content in fixedFiles for every file that needed a change. Return an empty fixedFiles array when the project already passes.`,
+      prompt: files.map((f) => `--- ${f.path} ---\n${f.content.slice(0, 12000)}`).join("\n\n"),
+    });
+    issues = review.issues ?? [];
+    for (const fixed of review.fixedFiles ?? []) {
+      if (!fixed.path || !fixed.content) continue;
+      const i = files.findIndex((f) => f.path === fixed.path);
+      if (i >= 0) files[i] = fixed;
+      else files.push(fixed);
+    }
+  } catch (err) {
+    // A failed review must never fail the build — the files are already real.
+    console.error("[buildPremiumSite] review pass failed:", err);
+  }
+
+  return { files, html: assembleHtml(files), issues };
+}

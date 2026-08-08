@@ -7,6 +7,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { ThinkingSequence, taskStatusLabel } from "@/components/agent/ThinkingSequence";
+import {
+  PlanCard,
+  plansFromParts,
+  approvalMessage,
+  editMessage,
+} from "@/components/agent/PlanCard";
+
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -94,11 +101,14 @@ function Bubble({
   message,
   streaming,
   lastUserText,
+  onSend,
 }: {
   message: UIMessage;
   streaming: boolean;
   lastUserText: string;
+  onSend: (text: string) => void;
 }) {
+
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
     .filter((p) => p.type === "text")
@@ -128,7 +138,17 @@ function Bubble({
           taskLabel={taskStatusLabel(lastUserText, parts)}
         />
         <SearchResults parts={parts} />
+        {plansFromParts(parts).map(({ key, plan }) => (
+          <PlanCard
+            key={key}
+            plan={plan}
+            disabled={streaming}
+            onApprove={(p) => onSend(approvalMessage(p))}
+            onEdit={(p, change) => onSend(editMessage(p, change))}
+          />
+        ))}
         <CreatedFiles parts={parts} />
+
         {text && (
           <div className="prose prose-sm max-w-none text-sm leading-relaxed prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-a:text-primary prose-li:text-foreground prose-code:text-foreground">
             <ReactMarkdown>{text}</ReactMarkdown>
@@ -276,7 +296,14 @@ export function BuildChat({
         )}
 
         {messages.map((m) => (
-          <Bubble key={m.id} message={m} streaming={busy} lastUserText={lastUserText} />
+          <Bubble
+            key={m.id}
+            message={m}
+            streaming={busy}
+            lastUserText={lastUserText}
+            onSend={(text) => sendMessage({ text })}
+          />
+
         ))}
 
         {status === "submitted" && (
