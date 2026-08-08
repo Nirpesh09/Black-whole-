@@ -279,7 +279,14 @@ export function BuildChat({
         )}
 
         {messages.map((m) => (
-          <Bubble key={m.id} message={m} streaming={busy} lastUserText={lastUserText} />
+          <Bubble
+            key={m.id}
+            message={m}
+            streaming={busy}
+            lastUserText={lastUserText}
+            onSend={(text) => sendMessage({ text })}
+          />
+
         ))}
 
         {status === "submitted" && (
