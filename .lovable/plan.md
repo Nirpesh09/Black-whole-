@@ -1,73 +1,65 @@
-# Cosmic AI — Build Plan
+# Make Warp agents work like Lovable
 
-A premium, ultra-modern dark AI website builder. Real AI agent generates complete self-contained websites, previews them live, and publishes to `name.cosmic.host`.
+Goal: both agents (Superagent and the project/normal agent) stop feeling like a chatbot with tools and start behaving like Lovable: understand the request deeply, ask the right questions, show a real plan you approve, then build a genuinely premium multi-page site — and let you push the result to your own GitHub repo.
 
-## Scope reality check
-- **Fully real:** auth, credits, project/chat history, the AI agent (thinking → clarifying questions → action plan → working file-tree animation → generated site), live preview + code view, settings, showcase from real published projects, the publish flow + "Made with Cosmic" badge.
-- **Interpreted deliverable:** the agent generates **complete, self-contained sites** (one rich HTML document with embedded CSS/JS, optionally multi-"file" displayed in the tree but bundled for preview). A literal multi-file React-app deployer (a full Lovable clone) is the platform you're building inside and is out of reach for a single generated app — this is the strongest version that genuinely works end-to-end.
+## 1. Deep prompt analysis (new first step of every build)
 
-## Tech
-TanStack Start + React + Tailwind v4, Framer Motion (animations/transitions), Lucide React (icons), Lovable Cloud (auth, DB, storage), Lovable AI Gateway (`google/gemini-3-flash-preview`) via a server function for all agent logic.
+Before any code is written the agent runs an analysis pass that extracts:
+product type, audience, tone, brand feel, required pages/sections, content needs, and what is still unknown.
 
-## Design system
-- Deep black `#0A0A0A` base, layered near-black surfaces, cosmic violet→cyan glow accents. Semantic tokens only, defined in `src/styles.css`.
-- Fonts via `@fontsource`: **Outfit** (headings/logo) + **Inter** (body).
-- Subtle animated cosmic background (slow gradient-mesh / drifting dust) using Framer Motion + CSS, GPU-light. Glowing focus borders, micro-interactions, page transitions.
-- Pure, clean, spacious home page (Emergent.sh-style clarity) — not heavy/blue.
+If anything material is unknown, it asks **one** question card with 2-3 concrete tappable options (not a wall of text), the way Lovable does. Answers are remembered for the rest of the thread.
 
-## Routes
+## 2. Plan card with Approve / Edit
+
+The agent then streams a structured plan into the chat:
+
+```text
+Plan — Bakery landing site
+  Design direction  Warm editorial, cream + espresso, serif display
+  Pages             Home, Menu, Story, Order
+  Sections          Hero, signature bakes, story strip, hours/map, order CTA
+  Files             index.html, about.html, styles.css, script.js, assets
+  [ Approve & build ]   [ Edit plan ]
 ```
-/auth                  Login/Signup (email+pw toggle, Continue with Google), glowing Cosmic logo
-/                      Home: animated bg, centered glowing Prompt Bar (+ file/image attach), suggestion chips, profile dropdown
-/workspace/$projectId  50/50 split: chat+agent (left) | live preview/code toggle (right) + history sidebar
-/settings              Sidebar tabs: Account, Billing, API Keys, Appearance
-/showcase              Grid of real published projects
-/p/$slug               Public published site view (cosmic.host target) with badge
-```
-Auth-gated routes live under `_authenticated/`. `/auth`, `/showcase`, `/p/$slug` are public.
 
-## Backend (Lovable Cloud)
-Tables (RLS + grants, roles in separate `user_roles` table):
-- `profiles` — id→auth.users, display_name, avatar, plan (`free`/`pro`).
-- `credits` — user_id, balance, last_daily_grant_at. Signup grants **10**; daily login top-up to **+5** (capped logic server-side).
-- `credit_ledger` — debits/credits with reason (prompt analysis cost based on prompt length + estimated work).
-- `projects` — id, user_id, name, slug, status, published bool, published_html, created/updated.
-- `messages` — project_id, role, content, parts (action plan, tool/file events) as JSONB, ordered.
-- `showcase` view/query — published projects only (auto-populates `/showcase`).
-- `api_keys` — user_id, provider, encrypted key (user's own AI keys from Settings).
+Nothing is written until you press Approve. "Edit plan" lets you type a change and the plan regenerates.
 
-## AI agent (server function, streaming)
-Single `agent` server function with a competent, friendly developer persona that runs a structured loop:
-1. **Analyze prompt** → decide if clarifying questions are needed; return 2–4 targeted questions with suggested options.
-2. **Clarifying UI** — user can: tick/edit options + send manually, OR hit **Auto-answer** (AI fills best options) → send.
-3. **Action Plan** — emit a bulleted plan into chat before building.
-4. **Working state** — stream simulated-but-real file/step events ("Creating components/Header.tsx…") rendered as an animated terminal / file tree.
-5. **Generate** the complete self-contained site; store as `published_html` draft; render in preview iframe (`srcdoc`) with a Code view toggle.
-- Credits debited per submission based on analyzed prompt length/complexity; block when balance is 0 with a clear billing message (`402`/empty handling).
-- Animated agent status text swaps (Thinking… → Planning… → Working… → Done) like Replit/Lovable agents.
+## 3. Premium output, not template output
 
-## Publish system
-- Publish dialog: user picks a **name** → site goes live at `name.cosmic.host` style slug, served at `/p/$slug` (real, shareable).
-- **"Made with Cosmic" badge** fixed bottom-right of every published preview:
-  - Owner viewing + Free plan: badge shown, not removable; tooltip explains it's removable on Pro.
-  - Pro plan: badge hidden.
-  - Other visitors clicking it → redirect to the Cosmic marketing/home site.
-- Showcase auto-lists published projects.
+The build step is rewritten so every generated site gets:
 
-## Build order (one pass)
-1. Enable Lovable Cloud; create schema, RLS, grants, roles, triggers (auto-profile + signup credit grant).
-2. Design tokens + fonts + cosmic animated background component.
-3. Auth page (email/pw + Google via Lovable broker) + auth gate.
-4. Home page (prompt bar, attach, chips, profile dropdown) with entry→workspace transition.
-5. Workspace: chat panel, agent streaming + states, preview/code toggle, history sidebar.
-6. Credits wiring + daily grant logic.
-7. Settings (4 tabs incl. user API keys).
-8. Publish flow + badge logic + `/p/$slug` + `/showcase`.
-9. Verify end-to-end (auth → prompt → questions → plan → build → preview → publish) with a live browser pass.
+- A real design system first (CSS custom properties: palette, type scale, spacing, radii, shadows, motion tokens) generated per project — no two projects look the same, no default purple-on-white.
+- Multi-page output with shared header/footer, real copy written for the business (never lorem/placeholder), and real imagery sourced through the existing image pipeline.
+- Responsive layout, hover/scroll motion, accessible contrast, semantic HTML, meta/OG tags, favicon.
+- A self-review pass: after generation the agent inspects its own files against a quality checklist (contrast, empty sections, broken links, mobile overflow, placeholder text) and fixes issues before reporting done.
 
-## Technical notes / caveats
-- All AI + secrets stay server-side (`LOVABLE_API_KEY`); user-supplied keys stored encrypted, used server-side only.
-- Generated sites are sandboxed self-contained HTML in an iframe (`sandbox` attrs) for safety.
-- Google sign-in uses the Lovable OAuth broker; `configure_social_auth` enabled in the same step.
-- Framework is TanStack Start (not Next.js) — same React/Tailwind/Framer Motion/Lucide stack you specified.
-- Reference image wasn't attached; I'll match your written spec for home/login. Re-upload it if you want pixel-level matching.
+## 4. Lovable-style thinking and working UI
+
+Rework the streaming UI in both agents so it mirrors the real work:
+
+- Thinking phase: shimmer status that names the actual task ("Analyzing your prompt", "Researching bakeries", "Designing the palette").
+- Working phase: a live step list where each real tool call appears as its own row with spinner → green check, elapsed time, and the concrete subject ("Writing styles.css", "Opening warpai.lovable.app").
+- File rows stream as each file is really written, with size, and stay as a collapsible "Built 7 files" panel after the turn.
+- Errors show as a red row with the real message and a Retry action, never a silent success.
+
+Every button in these surfaces gets a real behavior: stop, retry, edit plan, open file, preview, publish, connect GitHub.
+
+## 5. GitHub button — push to your own repo
+
+- "Connect GitHub" in the workspace header and in Settings, using GitHub OAuth so each user connects their **own** account.
+- After connecting: "Push to GitHub" creates a new repo under your account and commits all project files; later pushes commit changes to the same repo with a message describing the change.
+- Repo link shown in the workspace, disconnect available in Settings.
+
+## 6. Consistency pass
+
+Superagent and the normal agent share one engine, one prompt architecture, one plan/approve flow, one thinking UI, and one build quality bar — so the cheaper agent is not a downgraded experience.
+
+## Technical notes
+
+- New shared module for the agent brain (analysis → clarify → plan → build → self-review) used by both `src/routes/api/agent-chat.ts` and `src/routes/api/build-chat.ts`, streamed as custom SSE data parts (`data-analysis`, `data-plan`, `data-step`, `data-file`, `data-review`).
+- Plan approval persists on the message so it survives reload; build only runs after an approve event.
+- Build tool rewritten to emit a design-token stylesheet plus multi-page files, each written to durable project storage before success is reported.
+- GitHub: OAuth app credentials stored as secrets, token per user in a new `user_github` table (RLS, owner-only), commits performed server-side via `createServerFn` using the GitHub contents/git API.
+- UI work in `ThinkingSequence.tsx`, `AgentChat.tsx`, `BuildChat.tsx`, plus a new plan card and GitHub connect components.
+
+This is a large change; it will land as one pass across the engine, the UI, and GitHub.
