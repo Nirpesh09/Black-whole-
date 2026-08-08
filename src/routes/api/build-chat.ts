@@ -232,7 +232,6 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Always reply to the user in markdown, concise and specific about what you really did.`,
         ].join("\n");
 
-
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.
         type StepData = {
@@ -403,7 +402,6 @@ export const Route = createFileRoute("/api/build-chat")({
                 name: name ?? project.name,
               });
 
-
               emitStep({
                 id: `${runId}-gen`,
                 label: "Writing the site",
@@ -531,7 +529,6 @@ export const Route = createFileRoute("/api/build-chat")({
                     : " Self-review passed."
                 }`,
               };
-
             },
           }),
         };
@@ -548,7 +545,6 @@ export const Route = createFileRoute("/api/build-chat")({
                       name !== "analyze_request",
                   ),
                 );
-
 
         const stream = createUIMessageStream({
           originalMessages: messages,

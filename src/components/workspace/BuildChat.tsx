@@ -15,7 +15,6 @@ import {
   editMessage,
 } from "@/components/agent/PlanCard";
 
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
 
@@ -50,7 +49,6 @@ function Bubble({
   onOpenActivity: (activity: Activity) => void;
   activityOpen: boolean;
 }) {
-
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
     .filter((p) => p.type === "text")
@@ -215,9 +213,6 @@ export function BuildChat({
     }
   }, [messages, onSite]);
 
-
-
-
   const detectedUrls = useMemo(() => detectUrls(input), [input]);
 
   const submit = useCallback(() => {
@@ -250,7 +245,6 @@ export function BuildChat({
             onOpenActivity={(a) => onOpenActivity?.(a)}
             activityOpen={!!activityOpen}
           />
-
         ))}
 
         {status === "submitted" && (
