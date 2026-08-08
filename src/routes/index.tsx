@@ -381,6 +381,7 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
 function PublicLanding({ user, loading: authLoading }: { user: object | null; loading: boolean }) {
   const [prompt, setPrompt] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
+  const [githubOpen, setGithubOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const [exampleIdx, setExampleIdx] = useState(0);
   const [tIdx, setTIdx] = useState(0);
