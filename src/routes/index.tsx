@@ -424,6 +424,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
   return (
     <div style={{ background: C.bg, color: C.text, minHeight: "100vh", fontFamily: "var(--font-sans)" }}>
       <AuthModal open={authOpen} prompt={prompt} onClose={() => setAuthOpen(false)} />
+      <GithubDialog open={githubOpen} onOpenChange={setGithubOpen} />
 
       {/* ══ NAV ═══════════════════════════════════════════════════════════════════ */}
       <header style={{
