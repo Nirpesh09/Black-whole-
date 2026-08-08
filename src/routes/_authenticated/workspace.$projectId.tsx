@@ -366,6 +366,20 @@ function Workspace() {
           return res.slug;
         }}
       />
+
+      <GithubDialog
+        open={githubOpen}
+        onOpenChange={setGithubOpen}
+        projectId={projectId}
+        projectName={projectQ.data?.name ?? "my-site"}
+        files={codeFiles.length ? codeFiles : html ? [{ path: "index.html", content: html }] : []}
+        linkedRepo={projectQ.data?.github_repo ?? null}
+        autoSync={!!projectQ.data?.github_sync}
+        onPulled={(h) => {
+          setHtml(h);
+          setView("preview");
+        }}
+      />
     </div>
   );
 }
