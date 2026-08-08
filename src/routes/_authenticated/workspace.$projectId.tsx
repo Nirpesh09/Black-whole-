@@ -63,17 +63,18 @@ function Workspace() {
   const [view, setView] = useState<"preview" | "code" | "activity">("preview");
   const [activity, setActivity] = useState<Activity | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [githubOpen, setGithubOpen] = useState(false);
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [seedPrompt, setSeedPrompt] = useState<string | null>(null);
   const seededRef = useRef(false);
+  const pushFn = useServerFn(pushProjectToGithub);
 
   const projectQ = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => getProject({ data: { id: projectId } }),
   });
-  const projectsQ = useQuery({ queryKey: ["projects"], queryFn: () => listProjects() });
+
 
   const busy = false;
 
