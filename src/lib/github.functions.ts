@@ -1,0 +1,215 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function tokenFor(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("github_connections")
+    .select("access_token, username, avatar_url")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return data as { access_token: string; username: string | null; avatar_url: string | null } | null;
+}
+
+export const githubStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const row = await tokenFor(context.userId);
+    return {
+      connected: !!row,
+      username: row?.username ?? null,
+      avatarUrl: row?.avatar_url ?? null,
+    };
+  });
+
+export const connectGithub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { token: string }) =>
+    z.object({ token: z.string().min(20).max(500) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { githubUser } = await import("@/lib/github.server");
+    const user = await githubUser(data.token);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("github_connections").upsert(
+      {
+        user_id: context.userId,
+        access_token: data.token,
+        username: user.login,
+        avatar_url: user.avatar_url,
+      },
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error(error.message);
+    return { connected: true, username: user.login, avatarUrl: user.avatar_url };
+  });
+
+export const disconnectGithub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("github_connections").delete().eq("user_id", context.userId);
+    return { connected: false };
+  });
+
+export const listGithubRepos = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const row = await tokenFor(context.userId);
+    if (!row) return [];
+    const { listRepos } = await import("@/lib/github.server");
+    const repos = await listRepos(row.access_token);
+    return repos.map((r) => ({ fullName: r.full_name, private: r.private, url: r.html_url }));
+  });
+
+/** Link an existing repo (pull) — the project is then automatically connected. */
+export const linkGithubRepo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { projectId: string; repo: string; autoSync?: boolean }) =>
+    z
+      .object({
+        projectId: z.string().uuid(),
+        repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+        autoSync: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const row = await tokenFor(context.userId);
+    if (!row) throw new Error("Connect GitHub first");
+    const { getRepo, readFile } = await import("@/lib/github.server");
+    const repo = await getRepo(row.access_token, data.repo);
+    const html = await readFile(row.access_token, data.repo, "index.html");
+
+    const update: Record<string, unknown> = {
+      github_repo: repo.full_name,
+      github_sync: data.autoSync ?? true,
+    };
+    if (html) update.preview_html = html;
+
+    const { error } = await context.supabase
+      .from("projects")
+      .update(update)
+      .eq("id", data.projectId);
+    if (error) throw new Error(error.message);
+    return { repo: repo.full_name, url: repo.html_url, pulledHtml: html };
+  });
+
+export const setGithubSync = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { projectId: string; autoSync: boolean }) =>
+    z.object({ projectId: z.string().uuid(), autoSync: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("projects")
+      .update({ github_sync: data.autoSync })
+      .eq("id", data.projectId);
+    if (error) throw new Error(error.message);
+    return { autoSync: data.autoSync };
+  });
+
+/** Create the repo if needed, then push the project's files. */
+export const pushProjectToGithub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      projectId: string;
+      repo?: string;
+      private?: boolean;
+      files?: { path: string; content: string }[];
+    }) =>
+      z
+        .object({
+          projectId: z.string().uuid(),
+          repo: z
+            .string()
+            .regex(/^[\w.-]+(\/[\w.-]+)?$/)
+            .optional(),
+          private: z.boolean().optional(),
+          files: z
+            .array(z.object({ path: z.string().min(1).max(200), content: z.string() }))
+            .max(60)
+            .optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const row = await tokenFor(context.userId);
+    if (!row) throw new Error("Connect GitHub first");
+
+    const { data: project, error: pErr } = await context.supabase
+      .from("projects")
+      .select("id, name, github_repo, preview_html, published_html")
+      .eq("id", data.projectId)
+      .maybeSingle();
+    if (pErr) throw new Error(pErr.message);
+    if (!project) throw new Error("Project not found");
+
+    const { createRepo, getRepo, putFile } = await import("@/lib/github.server");
+
+    let full = project.github_repo as string | null;
+    const requested = data.repo?.trim();
+    if (requested?.includes("/")) {
+      full = (await getRepo(row.access_token, requested)).full_name;
+    } else if (!full) {
+      const name =
+        (requested || project.name || "warp-site")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 60) || "warp-site";
+      full = (await createRepo(row.access_token, name, data.private ?? false)).full_name;
+    }
+
+    const html = (project.published_html || project.preview_html || "") as string;
+    const files = data.files?.length
+      ? data.files
+      : html
+        ? [{ path: "index.html", content: html }]
+        : [];
+    if (!files.length) throw new Error("Nothing to push yet — build your site first");
+
+    const stamp = new Date().toISOString();
+    for (const f of files) {
+      const path = f.path.replace(/^\/+/, "");
+      await putFile(row.access_token, full, path, f.content, `Warp AI sync ${stamp}`);
+    }
+    await putFile(
+      row.access_token,
+      full,
+      "README.md",
+      `# ${project.name}\n\nBuilt with [Warp AI](https://warpai.lovable.app). Last sync: ${stamp}\n`,
+      `Warp AI sync ${stamp}`,
+    );
+
+    await context.supabase
+      .from("projects")
+      .update({ github_repo: full, github_last_push_at: stamp })
+      .eq("id", data.projectId);
+
+    return { repo: full, url: `https://github.com/${full}`, pushed: files.length + 1 };
+  });
+
+export const pullProjectFromGithub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { projectId: string }) =>
+    z.object({ projectId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const row = await tokenFor(context.userId);
+    if (!row) throw new Error("Connect GitHub first");
+    const { data: project } = await context.supabase
+      .from("projects")
+      .select("github_repo")
+      .eq("id", data.projectId)
+      .maybeSingle();
+    const repo = project?.github_repo as string | undefined;
+    if (!repo) throw new Error("This project isn't linked to a repository yet");
+    const { readFile } = await import("@/lib/github.server");
+    const html = await readFile(row.access_token, repo, "index.html");
+    if (!html) throw new Error("No index.html found in the repository");
+    await context.supabase.from("projects").update({ preview_html: html }).eq("id", data.projectId);
+    return { repo, html };
+  });
