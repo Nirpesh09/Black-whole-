@@ -222,7 +222,10 @@ export function taskStatusLabel(userText: string, parts: AnyPart[]): string {
   const active = running[running.length - 1];
   if (active) {
     const name = String(active.type).replace(/^tool-/, "");
+    if (name === "analyze_request") return "Analyzing";
+    if (name === "propose_plan") return "Planning";
     if (name === "web_search") return "Researching";
+
     if (name === "check_site_online") return "Checking";
     if (name === "browse_website") return "Browsing";
     if (name === "generate_website" || name === "build_website") return "Building";
