@@ -57,7 +57,18 @@ function actionText(part: AnyPart): string {
   }
 }
 
-type ActionState = { key: string; text: string; done: boolean; error: boolean };
+type ActionState = {
+  key: string;
+  text: string;
+  done: boolean;
+  error: boolean;
+  errorText?: string;
+};
+
+function operationText(operation: AnyPart): string {
+  const verb = operation?.type === "read" ? "Reading file" : "Writing file";
+  return `${verb}: ${operation?.path ?? "project file"}`;
+}
 
 function collectActions(parts: AnyPart[]): ActionState[] {
   const out: ActionState[] = [];
@@ -68,17 +79,25 @@ function collectActions(parts: AnyPart[]): ActionState[] {
     const error = p.state === "output-error";
     // Prefer the real tool call id so the same box keeps typing as its input fills in.
     const key = p.toolCallId ?? p.id ?? `${type}-${i}`;
-    out.push({ key, text: actionText(p), done, error });
+    out.push({
+      key,
+      text: actionText(p),
+      done,
+      error,
+      errorText: error
+        ? String(p?.errorText ?? p?.output?.error ?? "The operation failed.")
+        : undefined,
+    });
 
-    // Real per-file steps returned by the backend (multi-file builds).
-    const files = p?.output?.files;
-    if (Array.isArray(files)) {
-      files.forEach((f: AnyPart, fi: number) => {
-        const path = typeof f === "string" ? f : f?.path;
-        if (!path) return;
+    // These steps are emitted only after the backend completed the corresponding
+    // read/write. They are not a client-side list of intended files.
+    const operations = p?.output?.operations;
+    if (Array.isArray(operations)) {
+      operations.forEach((operation: AnyPart, oi: number) => {
+        if (!operation?.path) return;
         out.push({
-          key: `${key}-file-${fi}`,
-          text: `Created file: ${path}`,
+          key: `${key}-operation-${oi}`,
+          text: operationText(operation),
           done: true,
           error: false,
         });
@@ -149,6 +168,22 @@ function ActionBox({ action }: { action: ActionState }) {
         >
           <Check className="h-2.5 w-2.5 text-white" />
         </motion.span>
+      )}
+      {action.error && (
+        <motion.span
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 400, damping: 18 }}
+          className="grid h-4 w-4 shrink-0 place-items-center rounded-full"
+          style={{ background: "#DC2626" }}
+        >
+          <span className="text-[10px] font-bold leading-none text-white">×</span>
+        </motion.span>
+      )}
+      {action.errorText && (
+        <span className="max-w-[min(70vw,520px)] truncate text-[10px]" title={action.errorText}>
+          {action.errorText}
+        </span>
       )}
     </motion.div>
   );
@@ -229,9 +264,11 @@ export function ThinkingSequence({
   taskLabel?: string;
 }) {
   const actions = useMemo(() => collectActions(parts), [parts]);
+  const classification = parts.find((part) => part?.type === "data-classify");
+  const conversationOnly = classification?.data?.intent === "conversation";
 
   // STEP 1: message sent, no real token and no real tool yet → glow only.
-  const showGlow = streaming && !hasText && actions.length === 0;
+  const showGlow = streaming && !conversationOnly && !hasText && actions.length === 0;
 
   // STEP 3: real tool boxes. Fade them all away once the run is over.
   const showBoxes = streaming && actions.length > 0;

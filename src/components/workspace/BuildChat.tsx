@@ -191,6 +191,7 @@ export function BuildChat({
         .from("messages")
         .select("id, role, content, parts")
         .eq("project_id", projectId)
+        .in("role", ["user", "assistant"])
         .order("created_at", { ascending: true });
       if (!alive) return;
       const history = toUIMessages((rows as HistoryRow[]) ?? []);

@@ -14,13 +14,41 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
-import { geminiModel, tavilySearch, checkSiteOnline } from "@/lib/agent-ai.server";
+import {
+  geminiModel,
+  tavilySearch,
+  checkSiteOnline,
+  classifyIntent,
+  type IntentClass,
+} from "@/lib/agent-ai.server";
 import { browsePage } from "@/lib/web-browse.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 
 type ChatBody = { messages?: UIMessage[]; projectId?: string };
 
 type CodeFile = { path: string; content: string };
+type FileOperation = {
+  type: "read" | "write";
+  path: string;
+  bytes?: number;
+  status: "done";
+};
+
+function normaliseProjectPath(input: string): string {
+  const path = input
+    .trim()
+    .replaceAll("\\", "/")
+    .replace(/^\.\/+/, "");
+  if (
+    !path ||
+    path.startsWith("/") ||
+    path.includes("\0") ||
+    path.split("/").some((segment) => segment === "..")
+  ) {
+    throw new Error(`Invalid project file path: ${input}`);
+  }
+  return path;
+}
 
 function textOf(m: UIMessage): string {
   return (m.parts ?? [])
@@ -53,15 +81,44 @@ export const Route = createFileRoute("/api/build-chat")({
           .maybeSingle();
         if (!project) return new Response("Project not found", { status: 404 });
 
-        // Latest real file set for this project (stored on the last assistant message).
+        // Project files are durable records in Supabase. They deliberately live in the
+        // existing messages table so imported projects do not require a separate storage
+        // service or an un-applied migration. Each build gets a file_set_id and each file
+        // is written as its own record; chat/tool metadata is not treated as file storage.
         async function loadFiles(): Promise<CodeFile[]> {
           const { data: rows } = await supabase
             .from("messages")
             .select("parts, role, created_at")
             .eq("project_id", projectId!)
-            .eq("role", "assistant")
+            .in("role", ["file", "assistant"])
             .order("created_at", { ascending: false })
-            .limit(12);
+            .limit(200);
+
+          const fileRow = (rows ?? []).find((r) => {
+            const parts = r.parts as { project_file?: { file_set_id?: string } } | null;
+            return !!parts?.project_file?.file_set_id;
+          });
+          const fileSetId = (
+            fileRow?.parts as { project_file?: { file_set_id?: string } } | undefined
+          )?.project_file?.file_set_id;
+          if (fileSetId) {
+            const files = (rows ?? [])
+              .map(
+                (r) =>
+                  (r.parts ?? {}) as {
+                    project_file?: { file_set_id?: string; path?: string; content?: string };
+                  },
+              )
+              .filter((parts) => parts.project_file?.file_set_id === fileSetId)
+              .map((parts) => ({
+                path: parts.project_file?.path ?? "",
+                content: parts.project_file?.content ?? "",
+              }))
+              .filter((f) => f.path && typeof f.content === "string");
+            if (files.length) return files;
+          }
+
+          // Backward compatibility for builds created before durable file records.
           for (const r of rows ?? []) {
             const parts = (r.parts ?? {}) as { code?: CodeFile[] };
             if (Array.isArray(parts.code) && parts.code.length) return parts.code;
@@ -72,6 +129,18 @@ export const Route = createFileRoute("/api/build-chat")({
         }
 
         const existingFiles = await loadFiles();
+        const lastUser = [...messages].reverse().find((m) => m.role === "user");
+        const lastUserText = lastUser ? textOf(lastUser) : "";
+        const { intent, confidence } = await classifyIntent(lastUserText, false);
+        const intentLabel: Record<IntentClass, string> = {
+          conversation: "conversation",
+          real_action: "real_action",
+          code_generation: "code_generation",
+        };
+
+        // A Normal Agent conversation must not get a code-writing tool merely because
+        // the user is in a workspace. This is the safety boundary against false claims.
+        const canBuild = intent === "code_generation";
 
         const system = [
           `You are Warp Agent — the builder agent inside Warp, an AI website builder.`,
@@ -85,17 +154,23 @@ export const Route = createFileRoute("/api/build-chat")({
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
           `- list_files / read_file: inspect the project's current code before changing it.`,
-          `- build_website: create or modify the real multi-file site (index.html, styles.css, script.js, …). This immediately updates the live preview the user is watching.`,
+          `- build_website: create or modify the real multi-file site (index.html, styles.css, script.js, …). This writes each returned file to durable project storage before returning success.`,
           ``,
           `RULES:`,
           `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
           `- Before editing existing code, read_file the relevant file so your change is grounded in what is really there.`,
           `- When the user asks to build, add, change, redesign or fix the site, call build_website — never paste a big code block into chat instead.`,
+          `- The request was classified as ${intentLabel[intent]} (${Math.round(confidence * 100)}% confidence). Do not claim a file was created unless the tool result confirms a completed write.`,
+          intent === "conversation"
+            ? `- This is conversation only. Do not call tools, create files, or show execution steps. Reply naturally.`
+            : intent === "real_action"
+              ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
+              : "",
           `- If the request is genuinely ambiguous (audience, style, scope), ask ONE short clarifying question with 2-3 concrete options. Otherwise just do it.`,
           `- Always reply to the user in markdown, concise and specific about what you really did.`,
         ].join("\n");
 
-        const tools: ToolSet = {
+        const baseTools: ToolSet = {
           web_search: tool({
             description: "Search the live web for current information. Returns real sources.",
             inputSchema: z.object({ query: z.string() }),
@@ -158,6 +233,13 @@ export const Route = createFileRoute("/api/build-chat")({
             }),
             execute: async ({ prompt, name }) => {
               const { generateHtmlAI } = await import("@/lib/cosmic-agent.server");
+              const filesBeforeBuild = await loadFiles();
+              const operations: FileOperation[] = filesBeforeBuild.map((file) => ({
+                type: "read",
+                path: file.path,
+                bytes: file.content.length,
+                status: "done",
+              }));
               const built = await generateHtmlAI({
                 prompt,
                 answers: [],
@@ -165,6 +247,41 @@ export const Route = createFileRoute("/api/build-chat")({
                 plan: [prompt],
                 name: name ?? project.name,
               });
+
+              const normalisedFiles = built.files.map((file) => ({
+                path: normaliseProjectPath(file.path),
+                content: file.content,
+              }));
+              const fileSetId = crypto.randomUUID();
+
+              // A successful tool result is emitted only after every file has been
+              // written to durable storage. If an insert fails, the tool throws and
+              // the AI SDK emits output-error instead of a fake checkmark.
+              for (const file of normalisedFiles) {
+                const { error } = await supabase.from("messages").insert({
+                  project_id: projectId,
+                  user_id: userId,
+                  // File records are intentionally not assistant messages. This keeps
+                  // durable code out of the chat transcript while retaining the
+                  // existing RLS/ownership boundary.
+                  role: "file",
+                  content: null,
+                  parts: {
+                    project_file: {
+                      file_set_id: fileSetId,
+                      path: file.path,
+                      content: file.content,
+                    },
+                  },
+                });
+                if (error) throw new Error(`Writing file ${file.path} failed: ${error.message}`);
+                operations.push({
+                  type: "write",
+                  path: file.path,
+                  bytes: file.content.length,
+                  status: "done",
+                });
+              }
 
               await supabase
                 .from("projects")
@@ -176,31 +293,34 @@ export const Route = createFileRoute("/api/build-chat")({
                 .eq("id", projectId)
                 .eq("user_id", userId);
 
-              await supabase.from("messages").insert({
-                project_id: projectId,
-                user_id: userId,
-                role: "assistant",
-                content: `Built ${built.files.length} file(s) for ${name ?? project.name}.`,
-                parts: { code: built.files, files: built.files.map((f) => f.path) },
-              });
-
               return {
                 code: built.html,
-                files: built.files.map((f) => ({ path: f.path, bytes: f.content.length })),
-                allFiles: built.files,
-                summary: `Created ${built.files.length} file${
-                  built.files.length === 1 ? "" : "s"
-                }: ${built.files.map((f) => f.path).join(", ")}.`,
+                files: normalisedFiles.map((f) => ({ path: f.path, bytes: f.content.length })),
+                allFiles: normalisedFiles,
+                operations,
+                summary: `Wrote ${normalisedFiles.length} file${
+                  normalisedFiles.length === 1 ? "" : "s"
+                } to durable project storage: ${normalisedFiles.map((f) => f.path).join(", ")}.`,
               };
             },
           }),
         };
-
-        const lastUser = [...messages].reverse().find((m) => m.role === "user");
+        const tools: ToolSet =
+          intent === "conversation"
+            ? {}
+            : canBuild
+              ? baseTools
+              : Object.fromEntries(
+                  Object.entries(baseTools).filter(([name]) => name !== "build_website"),
+                );
 
         const stream = createUIMessageStream({
           originalMessages: messages,
           execute: async ({ writer }) => {
+            writer.write({
+              type: "data-classify",
+              data: { intent, confidence, path: intentLabel[intent] },
+            });
             const result = streamText({
               model: geminiModel("flash"),
               system,
@@ -227,7 +347,12 @@ export const Route = createFileRoute("/api/build-chat")({
                   user_id: userId,
                   role: "assistant",
                   content: textOf(responseMessage),
-                  parts: JSON.parse(JSON.stringify({ ui: responseMessage.parts ?? [] })),
+                  parts: JSON.parse(
+                    JSON.stringify({
+                      ui: responseMessage.parts ?? [],
+                      intent_classification: intent,
+                    }),
+                  ),
                 });
               }
             } catch (e) {
