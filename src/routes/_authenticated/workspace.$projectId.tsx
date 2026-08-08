@@ -122,23 +122,12 @@ function Workspace() {
       <LiveClock />
       {/* Top bar */}
       <header className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setSidebarOpen((o) => !o)}
-            className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary"
-          >
-            {sidebarOpen ? (
-              <PanelLeftClose className="h-4 w-4" />
-            ) : (
-              <PanelLeftOpen className="h-4 w-4" />
-            )}
-          </button>
-          <Link to="/">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link to="/" className="shrink-0">
             <CosmicWordmark size={28} />
           </Link>
-          <span className="ml-2 hidden truncate text-sm text-muted-foreground sm:block">
-            / {projectQ.data?.name ?? "Loading…"}
-          </span>
+          <span className="text-muted-foreground">/</span>
+          <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
         </div>
         <div className="flex items-center gap-2">
           {showUsageWarning && (
@@ -151,6 +140,16 @@ function Workspace() {
             </Link>
           )}
           <button
+            onClick={() => setGithubOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-secondary"
+            title="GitHub"
+          >
+            <Github className="h-4 w-4" />
+            <span className="hidden sm:inline">
+              {projectQ.data?.github_repo ? "Synced" : "GitHub"}
+            </span>
+          </button>
+          <button
             onClick={() => setPublishOpen(true)}
             disabled={!html}
             className="flex items-center gap-1.5 rounded-lg bg-gradient-cosmic px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
@@ -160,6 +159,7 @@ function Workspace() {
           <UserMenu />
         </div>
       </header>
+
 
       <div className="flex min-h-0 flex-1">
 
