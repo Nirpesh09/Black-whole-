@@ -253,6 +253,16 @@ function Workspace() {
               >
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
+              {activity && (
+                <button
+                  onClick={() => setView("activity")}
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
+                    view === "activity" ? "bg-secondary text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  Activity
+                </button>
+              )}
             </div>
             <div className="flex items-center gap-2">
               {projectQ.data?.published && projectQ.data.slug && (
