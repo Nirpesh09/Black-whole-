@@ -2,16 +2,14 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   Code2,
   Eye,
   Loader2,
   Rocket,
-  PanelLeftClose,
-  PanelLeftOpen,
-  MessageSquarePlus,
+  Github,
   ExternalLink,
   Copy,
   Check,
@@ -24,6 +22,8 @@ import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
+import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
+import { GithubDialog } from "@/components/github/GithubDialog";
 import { ActivityPanel } from "@/components/agent/ActivityPanel";
 import type { Activity } from "@/components/agent/activity";
 import {
@@ -34,7 +34,8 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { getProject, listProjects } from "@/lib/projects.functions";
+import { getProject } from "@/lib/projects.functions";
+import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { setPlan } from "@/lib/user.functions";
 import { useMe } from "@/hooks/use-me";
