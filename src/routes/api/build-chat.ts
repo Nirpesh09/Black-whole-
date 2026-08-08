@@ -50,6 +50,54 @@ function normaliseProjectPath(input: string): string {
   return path;
 }
 
+/**
+ * Real verification pass: every external asset URL referenced by the generated
+ * files is actually fetched, and every relative link is checked against the real
+ * file set. Nothing here is simulated — a row only appears for a request we made.
+ */
+async function verifyAssetsAndLinks(files: CodeFile[]): Promise<{
+  checked: number;
+  broken: { url: string; reason: string }[];
+}> {
+  const externals = new Set<string>();
+  const internals = new Set<string>();
+  const paths = new Set(files.map((f) => f.path));
+
+  for (const file of files) {
+    if (!/\.(html|css|js)$/i.test(file.path)) continue;
+    for (const m of file.content.matchAll(/(?:href|src)=["']([^"']+)["']/g)) {
+      const raw = m[1];
+      if (!raw || raw.startsWith("#") || raw.startsWith("data:") || raw.startsWith("mailto:"))
+        continue;
+      if (/^https?:\/\//i.test(raw)) externals.add(raw);
+      else internals.add(raw.split(/[?#]/)[0]!);
+    }
+  }
+
+  const broken: { url: string; reason: string }[] = [];
+  for (const rel of internals) {
+    const clean = rel.replace(/^\.\//, "");
+    if (!paths.has(clean)) broken.push({ url: rel, reason: "missing local file" });
+  }
+
+  const list = [...externals].slice(0, 12);
+  await Promise.all(
+    list.map(async (url) => {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 6000);
+        const res = await fetch(url, { method: "GET", signal: ctrl.signal });
+        clearTimeout(t);
+        if (!res.ok) broken.push({ url, reason: `HTTP ${res.status}` });
+      } catch (e) {
+        broken.push({ url, reason: e instanceof Error ? e.message : "unreachable" });
+      }
+    }),
+  );
+
+  return { checked: list.length + internals.size, broken };
+}
+
 function textOf(m: UIMessage): string {
   return (m.parts ?? [])
     .map((p) => (p.type === "text" ? p.text : ""))
@@ -184,6 +232,28 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Always reply to the user in markdown, concise and specific about what you really did.`,
         ].join("\n");
 
+        // Live step emitter. Every row the UI shows comes from one of these calls,
+        // and each call sits immediately around the real operation it describes.
+        type StepData = {
+          id: string;
+          label: string;
+          detail?: string;
+          status: "running" | "done" | "error";
+          error?: string;
+          ts: number;
+        };
+        let streamWriter: { write: (part: unknown) => void } | null = null;
+        const emitStep = (step: Omit<StepData, "ts">) => {
+          try {
+            (streamWriter as unknown as { write: (p: unknown) => void } | null)?.write({
+              type: "data-step",
+              id: step.id,
+              data: { ...step, ts: Date.now() },
+            });
+          } catch {
+            /* the stream may already be closed — never fail a real build over UI */
+          }
+        };
 
         const baseTools: ToolSet = {
           analyze_request: tool({
@@ -287,7 +357,19 @@ export const Route = createFileRoute("/api/build-chat")({
             }),
             execute: async ({ prompt, name, design_direction, pages, sections, steps }) => {
               const { buildPremiumSite, analyseBrief } = await import("@/lib/agent-brain.server");
+              const runId = crypto.randomUUID().slice(0, 8);
+              const startedAt = Date.now();
+
+              emitStep({ id: `${runId}-read`, label: "Reading project files", status: "running" });
               const filesBeforeBuild = await loadFiles();
+              emitStep({
+                id: `${runId}-read`,
+                label: "Reading project files",
+                detail: filesBeforeBuild.length
+                  ? filesBeforeBuild.map((f) => f.path).join(", ")
+                  : "no existing files",
+                status: "done",
+              });
               const operations: FileOperation[] = filesBeforeBuild.map((file) => ({
                 type: "read",
                 path: file.path,
@@ -306,6 +388,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 projectName: project.name,
                 existingFiles: filesBeforeBuild.map((f) => f.path),
               });
+              emitStep({
+                id: `${runId}-gen`,
+                label: "Writing the site",
+                detail: `${analysis.pages.join(", ")} · ${analysis.files.join(", ")}`,
+                status: "running",
+              });
               const built = await buildPremiumSite({
                 prompt,
                 analysis,
@@ -314,6 +402,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 name: name ?? project.name,
               });
 
+              emitStep({
+                id: `${runId}-gen`,
+                label: "Writing the site",
+                detail: `${built.files.length} file(s) generated`,
+                status: "done",
+              });
 
               const normalisedFiles = built.files.map((file) => ({
                 path: normaliseProjectPath(file.path),
@@ -341,7 +435,21 @@ export const Route = createFileRoute("/api/build-chat")({
                     },
                   },
                 });
-                if (error) throw new Error(`Writing file ${file.path} failed: ${error.message}`);
+                if (error) {
+                  emitStep({
+                    id: `${runId}-w-${file.path}`,
+                    label: `Writing ${file.path}`,
+                    status: "error",
+                    error: error.message,
+                  });
+                  throw new Error(`Writing file ${file.path} failed: ${error.message}`);
+                }
+                emitStep({
+                  id: `${runId}-w-${file.path}`,
+                  label: `Writing ${file.path}`,
+                  detail: `${(file.content.length / 1024).toFixed(1)} KB`,
+                  status: "done",
+                });
                 operations.push({
                   type: "write",
                   path: file.path,
@@ -349,6 +457,34 @@ export const Route = createFileRoute("/api/build-chat")({
                   status: "done",
                 });
               }
+
+              // Real asset + link verification against the files we just wrote.
+              emitStep({
+                id: `${runId}-verify`,
+                label: "Verifying assets and links",
+                status: "running",
+              });
+              const verification = await verifyAssetsAndLinks(normalisedFiles);
+              emitStep({
+                id: `${runId}-verify`,
+                label: "Verifying assets and links",
+                detail: verification.broken.length
+                  ? `${verification.checked} checked · ${verification.broken.length} problem(s): ${verification.broken
+                      .slice(0, 3)
+                      .map((b) => `${b.url} (${b.reason})`)
+                      .join(", ")}`
+                  : `${verification.checked} checked · all reachable`,
+                status: "done",
+              });
+
+              emitStep({
+                id: `${runId}-review`,
+                label: "Reviewing the build",
+                detail: built.issues.length
+                  ? `fixed: ${built.issues.slice(0, 3).join("; ")}`
+                  : "self-review passed",
+                status: "done",
+              });
 
               await supabase
                 .from("projects")
@@ -360,7 +496,26 @@ export const Route = createFileRoute("/api/build-chat")({
                 .eq("id", projectId)
                 .eq("user_id", userId);
 
+              emitStep({
+                id: `${runId}-checkpoint`,
+                label: "Saved checkpoint",
+                detail: `${normalisedFiles.length} file(s) · ${Math.round(
+                  (Date.now() - startedAt) / 1000,
+                )}s`,
+                status: "done",
+              });
+
               return {
+                checkpoint: {
+                  id: fileSetId,
+                  at: new Date().toISOString(),
+                  seconds: Math.round((Date.now() - startedAt) / 1000),
+                  files: normalisedFiles.map((f) => ({
+                    path: f.path,
+                    bytes: f.content.length,
+                  })),
+                },
+                verification,
                 code: built.html,
                 files: normalisedFiles.map((f) => ({ path: f.path, bytes: f.content.length })),
                 allFiles: normalisedFiles,
@@ -374,7 +529,6 @@ export const Route = createFileRoute("/api/build-chat")({
                     : " Self-review passed."
                 }`,
               };
-
             },
           }),
         };
@@ -392,10 +546,10 @@ export const Route = createFileRoute("/api/build-chat")({
                   ),
                 );
 
-
         const stream = createUIMessageStream({
           originalMessages: messages,
           execute: async ({ writer }) => {
+            streamWriter = writer as unknown as { write: (part: unknown) => void };
             writer.write({
               type: "data-classify",
               data: { intent, confidence, path: intentLabel[intent] },

@@ -2,18 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import ReactMarkdown from "react-markdown";
-import { ArrowUp, Square, Globe, FileCode2, Check } from "lucide-react";
+import { ArrowUp, Square, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
-import { ThinkingSequence, taskStatusLabel } from "@/components/agent/ThinkingSequence";
+import { ActivityBox, BreathingGlow } from "@/components/agent/ActivityBox";
+import type { Activity } from "@/components/agent/activity";
 import {
   PlanCard,
   plansFromParts,
   approvalMessage,
   editMessage,
 } from "@/components/agent/PlanCard";
-
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -36,79 +36,19 @@ function toUIMessages(rows: HistoryRow[]): UIMessage[] {
   });
 }
 
-/** Persistent list of every file the agent really wrote in this turn. */
-function CreatedFiles({ parts }: { parts: AnyPart[] }) {
-  const files: { path: string; bytes: number }[] = [];
-  for (const p of parts) {
-    if (typeof p?.type !== "string" || !p.type.startsWith("tool-")) continue;
-    const out = p.output;
-    if (Array.isArray(out?.files)) {
-      for (const f of out.files) {
-        if (f?.path) files.push({ path: f.path, bytes: f.bytes ?? 0 });
-      }
-    }
-  }
-  if (files.length === 0) return null;
-  return (
-    <div className="rounded-xl border border-border/60 bg-card/50 p-3">
-      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        Created {files.length} file{files.length === 1 ? "" : "s"}
-      </p>
-      <ul className="space-y-1">
-        {files.map((f, i) => (
-          <li key={f.path + i} className="flex items-center gap-2 text-xs">
-            <FileCode2 className="h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="truncate font-mono">{f.path}</span>
-            {f.bytes > 0 && (
-              <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
-                {(f.bytes / 1024).toFixed(1)} KB
-              </span>
-            )}
-            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function SearchResults({ parts }: { parts: AnyPart[] }) {
-  const results: { title: string; url: string }[] = [];
-  for (const p of parts) {
-    if (p?.type === "tool-web_search" && Array.isArray(p.output?.results)) {
-      for (const r of p.output.results) if (r?.url) results.push({ title: r.title, url: r.url });
-    }
-  }
-  if (!results.length) return null;
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {results.slice(0, 6).map((r, i) => (
-        <a
-          key={r.url + i}
-          href={r.url}
-          target="_blank"
-          rel="noreferrer"
-          className="max-w-[220px] truncate rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
-        >
-          {r.title || r.url}
-        </a>
-      ))}
-    </div>
-  );
-}
-
 function Bubble({
   message,
   streaming,
-  lastUserText,
   onSend,
+  onOpenActivity,
+  activityOpen,
 }: {
   message: UIMessage;
   streaming: boolean;
-  lastUserText: string;
   onSend: (text: string) => void;
+  onOpenActivity: (activity: Activity) => void;
+  activityOpen: boolean;
 }) {
-
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
     .filter((p) => p.type === "text")
@@ -125,19 +65,27 @@ function Bubble({
     );
   }
 
+  const hasActivity = parts.some(
+    (p: AnyPart) =>
+      p?.type === "data-step" || (typeof p?.type === "string" && p.type.startsWith("tool-")),
+  );
+
   return (
     <div className="flex gap-3">
       <div className="mt-0.5 shrink-0">
-        <CosmicLogo size={26} animated={streaming && !text} />
+        {streaming && !text && !hasActivity ? (
+          <BreathingGlow size={26} />
+        ) : (
+          <CosmicLogo size={26} animated={false} />
+        )}
       </div>
       <div className="min-w-0 flex-1 space-y-3">
-        <ThinkingSequence
+        <ActivityBox
           parts={parts}
           streaming={streaming}
-          hasText={text.length > 0}
-          taskLabel={taskStatusLabel(lastUserText, parts)}
+          onOpen={onOpenActivity}
+          expanded={activityOpen}
         />
-        <SearchResults parts={parts} />
         {plansFromParts(parts).map(({ key, plan }) => (
           <PlanCard
             key={key}
@@ -147,7 +95,6 @@ function Bubble({
             onEdit={(p, change) => onSend(editMessage(p, change))}
           />
         ))}
-        <CreatedFiles parts={parts} />
 
         {text && (
           <div className="prose prose-sm max-w-none text-sm leading-relaxed prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-a:text-primary prose-li:text-foreground prose-code:text-foreground">
@@ -163,11 +110,16 @@ export function BuildChat({
   projectId,
   initialPrompt,
   onSite,
+  onOpenActivity,
+  activityOpen,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
   initialPrompt?: string | null;
   onSite: (site: BuiltSite) => void;
+  /** Clicking the activity box opens the full timeline in the preview pane. */
+  onOpenActivity?: (activity: Activity) => void;
+  activityOpen?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -261,17 +213,6 @@ export function BuildChat({
     }
   }, [messages, onSite]);
 
-  const lastUserText = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role !== "user") continue;
-      return ((messages[i].parts ?? []) as AnyPart[])
-        .filter((p) => p.type === "text")
-        .map((p) => p.text)
-        .join("");
-    }
-    return "";
-  }, [messages]);
-
   const detectedUrls = useMemo(() => detectUrls(input), [input]);
 
   const submit = useCallback(() => {
@@ -299,24 +240,16 @@ export function BuildChat({
           <Bubble
             key={m.id}
             message={m}
-            streaming={busy}
-            lastUserText={lastUserText}
+            streaming={busy && m.id === messages[messages.length - 1]?.id}
             onSend={(text) => sendMessage({ text })}
+            onOpenActivity={(a) => onOpenActivity?.(a)}
+            activityOpen={!!activityOpen}
           />
-
         ))}
 
         {status === "submitted" && (
           <div className="flex gap-3">
-            <div className="mt-0.5 shrink-0">
-              <CosmicLogo size={26} animated />
-            </div>
-            <ThinkingSequence
-              parts={[]}
-              streaming
-              hasText={false}
-              taskLabel={taskStatusLabel(lastUserText, [])}
-            />
+            <BreathingGlow size={26} />
           </div>
         )}
 
