@@ -7,6 +7,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { ThinkingSequence, taskStatusLabel } from "@/components/agent/ThinkingSequence";
+import {
+  PlanCard,
+  plansFromParts,
+  approvalMessage,
+  editMessage,
+} from "@/components/agent/PlanCard";
+
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
