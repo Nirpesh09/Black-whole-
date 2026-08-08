@@ -99,6 +99,8 @@ function Workspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectQ.data]);
 
+  const autoSync = !!projectQ.data?.github_sync && !!projectQ.data?.github_repo;
+
   const onSite = useCallback(
     (site: BuiltSite) => {
       setHtml(site.html);
@@ -108,9 +110,18 @@ function Workspace() {
       qc.invalidateQueries({ queryKey: ["project", projectId] });
       qc.invalidateQueries({ queryKey: ["projects"] });
       qc.invalidateQueries({ queryKey: ["me"] });
+
+      // Keep the linked repository up to date when auto-sync is on.
+      if (autoSync) {
+        const files = site.files.length ? site.files : [{ path: "index.html", content: site.html }];
+        pushFn({ data: { projectId, files } })
+          .then((r) => toast.success(`Synced to ${r.repo}`))
+          .catch(() => toast.error("GitHub auto-sync failed"));
+      }
     },
-    [qc, projectId],
+    [qc, projectId, autoSync, pushFn],
   );
+
 
   const plan = me?.profile?.plan ?? "free";
 
