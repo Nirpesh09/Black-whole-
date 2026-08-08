@@ -82,11 +82,11 @@ export const linkGithubRepo = createServerFn({ method: "POST" })
     const repo = await getRepo(row.access_token, data.repo);
     const html = await readFile(row.access_token, data.repo, "index.html");
 
-    const update: Record<string, unknown> = {
+    const update = {
       github_repo: repo.full_name,
       github_sync: data.autoSync ?? true,
+      ...(html ? { preview_html: html } : {}),
     };
-    if (html) update.preview_html = html;
 
     const { error } = await context.supabase
       .from("projects")
