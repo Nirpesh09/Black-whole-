@@ -1,4 +1,5 @@
-import { Check, AlertTriangle, Loader2, GitCommitHorizontal, X } from "lucide-react";
+import { Check, AlertTriangle, GitCommitHorizontal, X } from "lucide-react";
+import { BreathingGlow } from "./ActivityBox";
 import type { Activity, ActivityStep } from "./activity";
 import { summaryLine } from "./activity";
 
@@ -11,7 +12,7 @@ function StepRow({ step }: { step: ActivityStep }) {
     <li className="relative pl-6">
       <span className="absolute left-0 top-1.5">
         {step.status === "running" ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+          <BreathingGlow size={14} />
         ) : step.status === "error" ? (
           <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
         ) : (

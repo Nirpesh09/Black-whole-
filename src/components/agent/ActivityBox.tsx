@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ChevronRight, AlertTriangle, Loader2, GitCommitHorizontal } from "lucide-react";
+import { Check, ChevronRight, AlertTriangle, GitCommitHorizontal } from "lucide-react";
 import { collectActivity, summaryLine, type Activity, type AnyPart } from "./activity";
 
 const GLOW = "#6366F1";
@@ -79,7 +79,7 @@ export function ActivityBox({
     >
       <div className="flex items-center gap-2.5">
         {live ? (
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin" style={{ color: GLOW }} />
+          <span className="shrink-0"><BreathingGlow size={16} /></span>
         ) : failed ? (
           <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
         ) : (
@@ -95,6 +95,7 @@ export function ActivityBox({
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18 }}
               className="truncate text-sm font-medium text-foreground"
+            style={live ? { textShadow: `0 0 14px ${GLOW}66` } : undefined}
             >
               {live ? current?.label : summaryLine(activity)}
             </motion.p>

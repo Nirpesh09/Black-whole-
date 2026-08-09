@@ -21,6 +21,7 @@ import {
   pushProjectToGithub,
   pullProjectFromGithub,
   setGithubSync,
+  importGithubRepo,
 } from "@/lib/github.functions";
 
 const TOKEN_URL =
@@ -40,6 +41,7 @@ export function GithubDialog({
   linkedRepo,
   autoSync,
   onPulled,
+  onImported,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -49,6 +51,8 @@ export function GithubDialog({
   linkedRepo?: string | null;
   autoSync?: boolean;
   onPulled?: (html: string) => void;
+  /** Import mode (no projectId): fires with the new project id. */
+  onImported?: (projectId: string) => void;
 }) {
   const qc = useQueryClient();
   const status = useGithubStatus(open);
@@ -58,6 +62,7 @@ export function GithubDialog({
   const pull = useServerFn(pullProjectFromGithub);
   const link = useServerFn(linkGithubRepo);
   const setSync = useServerFn(setGithubSync);
+  const importRepo = useServerFn(importGithubRepo);
 
   const reposQ = useQuery({
     queryKey: ["github-repos"],
@@ -144,7 +149,55 @@ export function GithubDialog({
 
         {connected && (
           <div className="space-y-4">
+            {!projectId && (
+              <div className="rounded-xl border border-border/60 bg-card/50 p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Your repositories — click one to import
+                  </p>
+                  <button
+                    onClick={() => reposQ.refetch()}
+                    className="text-muted-foreground hover:text-foreground"
+                    aria-label="Refresh repositories"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${reposQ.isFetching ? "animate-spin" : ""}`} />
+                  </button>
+                </div>
+                <div className="mt-2 max-h-72 space-y-1 overflow-y-auto cosmic-scroll">
+                  {reposQ.isLoading && (
+                    <p className="px-2 py-3 text-sm text-muted-foreground">Loading repositories…</p>
+                  )}
+                  {reposQ.data?.map((r) => (
+                    <button
+                      key={r.fullName}
+                      disabled={!!busy}
+                      onClick={() =>
+                        run(`import:${r.fullName}`, async () => {
+                          const res = await importRepo({ data: { repo: r.fullName } });
+                          qc.invalidateQueries({ queryKey: ["projects"] });
+                          toast.success(`Imported ${r.fullName} · ${res.files} files`);
+                          onOpenChange(false);
+                          onImported?.(res.projectId);
+                        })
+                      }
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
+                    >
+                      <span className="truncate">{r.fullName}</span>
+                      {busy === `import:${r.fullName}` ? (
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                      ) : (
+                        r.private && <span className="text-[10px] uppercase">private</span>
+                      )}
+                    </button>
+                  ))}
+                  {reposQ.data?.length === 0 && (
+                    <p className="px-2 py-2 text-sm text-muted-foreground">No repositories found.</p>
+                  )}
+                </div>
+              </div>
+            )}
             {projectId && (
+
               <>
                 <div className="rounded-xl border border-border/60 bg-card/50 p-3">
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

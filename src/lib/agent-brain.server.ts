@@ -114,6 +114,53 @@ const reviewSchema = z.object({
   fixedFiles: z.array(z.object({ path: z.string(), content: z.string() })).max(10),
 });
 
+
+/**
+ * Guarantees a real multi-file project. When the model returns a single HTML
+ * document, its inline <style> and <script> blocks are extracted into real
+ * styles.css / script.js files and linked from the HTML.
+ */
+function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
+  const htmlFiles = files.filter((f) => /\.html?$/i.test(f.path));
+  if (files.length > 1 || htmlFiles.length !== 1) return files;
+
+  const html = htmlFiles[0];
+  let content = html.content;
+  const css: string[] = [];
+  const js: string[] = [];
+
+  content = content.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (_m, body: string) => {
+    css.push(body.trim());
+    return "";
+  });
+  content = content.replace(
+    /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi,
+    (_m, body: string) => {
+      js.push(body.trim());
+      return "";
+    },
+  );
+
+  const out: GeneratedFile[] = [];
+  if (css.length) {
+    out.push({ path: "styles.css", content: css.join("\n\n") });
+    if (!/href=["']styles\.css["']/.test(content)) {
+      content = content.replace(
+        /<\/head>/i,
+        '  <link rel="stylesheet" href="styles.css" />\n</head>',
+      );
+    }
+  }
+  if (js.length) {
+    out.push({ path: "script.js", content: js.join("\n\n") });
+    if (!/src=["']script\.js["']/.test(content)) {
+      content = content.replace(/<\/body>/i, '  <script src="script.js"></script>\n</body>');
+    }
+  }
+  if (!out.length) return files;
+  return [{ path: html.path, content }, ...out];
+}
+
 export type PremiumBuild = {
   files: GeneratedFile[];
   html: string;
@@ -152,7 +199,7 @@ Files: ${a.files.join(", ")}`
     : "";
 
   const system = `You are Warp, a senior product engineer who ships premium marketing sites.
-Return a complete multi-file project in "files". index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>).
+Return a complete MULTI-FILE project in "files" — never a single HTML file. At minimum: index.html, styles.css and script.js as SEPARATE entries (all CSS in styles.css, all JS in script.js, no inline <style> or inline <script> blocks), plus one file per additional page. index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>).
 ${PREMIUM_BUILD_RULES}`;
 
   const prompt = `Build "${opts.name}".
@@ -174,6 +221,8 @@ ${brief}${previous}`;
 
   let files = (object.files ?? []).filter((f) => f.path && f.content);
   if (files.length === 0) throw new Error("The build returned no files.");
+  files = splitSingleFile(files);
+
 
   // ---- Self-review: the agent audits its own output before reporting done. ----
   let issues: string[] = [];

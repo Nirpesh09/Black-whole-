@@ -248,8 +248,9 @@ export function BuildChat({
         ))}
 
         {status === "submitted" && (
-          <div className="flex gap-3">
+          <div className="flex items-center gap-3">
             <BreathingGlow size={26} />
+            <span className="warp-shimmer text-sm font-medium text-muted-foreground">Thinking…</span>
           </div>
         )}
 

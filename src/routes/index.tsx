@@ -842,6 +842,9 @@ function AuthenticatedHome() {
   const [analyzing, setAnalyzing]     = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [plusOpen, setPlusOpen]       = useState(false);
+  const [ghOpen, setGhOpen]           = useState(false);
+
   const [modelOpen, setModelOpen]     = useState(false);
   const [selectedModel, setSelectedModel] = useState<AIModel>("gpt-4o-mini");
   const [clarifying, setClarifying]   = useState<ClarifyState | null>(null);
@@ -1045,6 +1048,13 @@ function AuthenticatedHome() {
         </div>
 
         <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} connected={connected} onToggle={toggle} />
+        <GithubDialog
+          open={ghOpen}
+          onOpenChange={setGhOpen}
+          onImported={(projectId) =>
+            navigate({ to: "/workspace/$projectId", params: { projectId }, search: {} })
+          }
+        />
 
         {/* Hero prompt area */}
         <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "48px 24px 36px", position: "relative", zIndex: 1 }}>
@@ -1122,11 +1132,39 @@ function AuthenticatedHome() {
 
                 <div style={{ display: "flex", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.10)", padding: "7px 12px" }}>
                   <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" style={{ display: "none" }} onChange={onFiles} />
-                  <button onClick={() => fileRef.current?.click()}
-                     style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "background 120ms" }}
-                     onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
-                     <Plus style={{ width: 13, height: 13 }} /> Attach
-                  </button>
+                  <div style={{ position: "relative" }}>
+                    <button onClick={() => setPlusOpen((o) => !o)} aria-expanded={plusOpen}
+                       style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: plusOpen ? "rgba(255,255,255,0.12)" : "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "background 120ms" }}
+                       onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")} onMouseLeave={(e) => (e.currentTarget.style.background = plusOpen ? "rgba(255,255,255,0.12)" : "transparent")}>
+                       <Plus style={{ width: 13, height: 13, transform: plusOpen ? "rotate(45deg)" : "none", transition: "transform 150ms" }} /> Add
+                    </button>
+                    <AnimatePresence>
+                      {plusOpen && (
+                        <motion.div initial={{ opacity: 0, y: 6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.97 }} transition={{ duration: 0.14 }}
+                          style={{ position: "absolute", bottom: "calc(100% + 8px)", left: 0, width: 240, background: "rgba(18,14,10,0.94)", backdropFilter: "blur(14px)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 12, padding: 6, boxShadow: "0 10px 32px rgba(0,0,0,0.55)", zIndex: 60 }}>
+                          {[
+                            { icon: Plus, label: "Attach files", sub: "Images, PDFs, notes", run: () => fileRef.current?.click() },
+                            { icon: Sparkles, label: "Add a skill", sub: "Plugins & integrations", run: () => setPluginsOpen(true) },
+                            { icon: Github, label: "Connect GitHub", sub: "Import a repository", run: () => setGhOpen(true) },
+                          ].map((item) => {
+                            const Icon = item.icon;
+                            return (
+                              <button key={item.label} onClick={() => { setPlusOpen(false); item.run(); }}
+                                style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, padding: "9px 10px", borderRadius: 9, border: "none", background: "transparent", cursor: "pointer", textAlign: "left", transition: "background 110ms" }}
+                                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                                <Icon style={{ width: 15, height: 15, color: "rgba(255,255,255,0.75)", flexShrink: 0 }} />
+                                <span style={{ minWidth: 0 }}>
+                                  <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#fff" }}>{item.label}</span>
+                                  <span style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,0.50)" }}>{item.sub}</span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
                   <button onClick={() => setPluginsOpen(true)}
                      style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "background 120ms" }}
                      onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
@@ -1167,12 +1205,37 @@ function AuthenticatedHome() {
                       onMouseEnter={(e) => prompt.trim() && !busy && (e.currentTarget.style.background = C.orangeHov)}
                       onMouseLeave={(e) => prompt.trim() && !busy && (e.currentTarget.style.background = C.orange)}>
                       {busy
-                        ? <Loader2 style={{ width: 15, height: 15, color: "rgba(255,255,255,0.55)" }} className="animate-spin" />
+                        ? <motion.span
+                            style={{ width: 11, height: 11, borderRadius: "50%", background: "#fff", boxShadow: "0 0 14px rgba(255,255,255,0.9)" }}
+                            animate={{ scale: [0.75, 1.15, 0.75], opacity: [0.6, 1, 0.6] }}
+                            transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }} />
                         : <ArrowUp style={{ width: 15, height: 15, color: prompt.trim() ? "#fff" : "rgba(255,255,255,0.35)" }} />}
                     </button>
                   </div>
                 </div>
               </div>
+
+              {/* Thinking — pure glow, no spinner */}
+              <AnimatePresence>
+                {busy && (
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                    style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 10 }}>
+                    <span style={{ position: "relative", width: 18, height: 18, display: "inline-block" }}>
+                      {[0, 0.5, 1].map((d) => (
+                        <motion.span key={d} style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "radial-gradient(circle, rgba(242,91,42,0.65) 0%, transparent 70%)" }}
+                          animate={{ scale: [0.6, 1.7, 0.6], opacity: [0.6, 0, 0.6] }}
+                          transition={{ duration: 2.4, repeat: Infinity, delay: d, ease: "easeInOut" }} />
+                      ))}
+                      <motion.span style={{ position: "absolute", inset: "30%", borderRadius: "50%", background: C.orange, boxShadow: `0 0 16px ${C.orange}` }}
+                        animate={{ scale: [0.85, 1.15, 0.85] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }} />
+                    </span>
+                    <motion.span style={{ fontSize: 14, fontWeight: 500, color: "rgba(255,255,255,0.85)" }}
+                      animate={{ opacity: [0.55, 1, 0.55] }} transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}>
+                      {analyzing ? "Thinking through your idea" : "Setting up your workspace"}
+                    </motion.span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* Suggestion chips */}
               {!clarifying && (
