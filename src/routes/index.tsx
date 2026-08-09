@@ -1048,6 +1048,13 @@ function AuthenticatedHome() {
         </div>
 
         <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} connected={connected} onToggle={toggle} />
+        <GithubDialog
+          open={ghOpen}
+          onOpenChange={setGhOpen}
+          onImported={(projectId) =>
+            navigate({ to: "/workspace/$projectId", params: { projectId }, search: {} })
+          }
+        />
 
         {/* Hero prompt area */}
         <div style={{ flex: "1 0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "48px 24px 36px", position: "relative", zIndex: 1 }}>
@@ -1138,7 +1145,7 @@ function AuthenticatedHome() {
                           {[
                             { icon: Plus, label: "Attach files", sub: "Images, PDFs, notes", run: () => fileRef.current?.click() },
                             { icon: Sparkles, label: "Add a skill", sub: "Plugins & integrations", run: () => setPluginsOpen(true) },
-                            { icon: Github, label: "Connect GitHub", sub: "Import a repository", run: () => setGithubOpen(true) },
+                            { icon: Github, label: "Connect GitHub", sub: "Import a repository", run: () => setGhOpen(true) },
                           ].map((item) => {
                             const Icon = item.icon;
                             return (
