@@ -174,6 +174,8 @@ ${brief}${previous}`;
 
   let files = (object.files ?? []).filter((f) => f.path && f.content);
   if (files.length === 0) throw new Error("The build returned no files.");
+  files = splitSingleFile(files);
+
 
   // ---- Self-review: the agent audits its own output before reporting done. ----
   let issues: string[] = [];
