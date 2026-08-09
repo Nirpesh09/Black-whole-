@@ -842,6 +842,9 @@ function AuthenticatedHome() {
   const [analyzing, setAnalyzing]     = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [plusOpen, setPlusOpen]       = useState(false);
+  const [ghOpen, setGhOpen]           = useState(false);
+
   const [modelOpen, setModelOpen]     = useState(false);
   const [selectedModel, setSelectedModel] = useState<AIModel>("gpt-4o-mini");
   const [clarifying, setClarifying]   = useState<ClarifyState | null>(null);
