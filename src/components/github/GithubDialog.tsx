@@ -21,6 +21,7 @@ import {
   pushProjectToGithub,
   pullProjectFromGithub,
   setGithubSync,
+  importGithubRepo,
 } from "@/lib/github.functions";
 
 const TOKEN_URL =
@@ -40,6 +41,7 @@ export function GithubDialog({
   linkedRepo,
   autoSync,
   onPulled,
+  onImported,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -49,6 +51,8 @@ export function GithubDialog({
   linkedRepo?: string | null;
   autoSync?: boolean;
   onPulled?: (html: string) => void;
+  /** Import mode (no projectId): fires with the new project id. */
+  onImported?: (projectId: string) => void;
 }) {
   const qc = useQueryClient();
   const status = useGithubStatus(open);
@@ -58,6 +62,7 @@ export function GithubDialog({
   const pull = useServerFn(pullProjectFromGithub);
   const link = useServerFn(linkGithubRepo);
   const setSync = useServerFn(setGithubSync);
+  const importRepo = useServerFn(importGithubRepo);
 
   const reposQ = useQuery({
     queryKey: ["github-repos"],
