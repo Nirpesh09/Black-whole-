@@ -1205,12 +1205,37 @@ function AuthenticatedHome() {
                       onMouseEnter={(e) => prompt.trim() && !busy && (e.currentTarget.style.background = C.orangeHov)}
                       onMouseLeave={(e) => prompt.trim() && !busy && (e.currentTarget.style.background = C.orange)}>
                       {busy
-                        ? <Loader2 style={{ width: 15, height: 15, color: "rgba(255,255,255,0.55)" }} className="animate-spin" />
+                        ? <motion.span
+                            style={{ width: 11, height: 11, borderRadius: "50%", background: "#fff", boxShadow: "0 0 14px rgba(255,255,255,0.9)" }}
+                            animate={{ scale: [0.75, 1.15, 0.75], opacity: [0.6, 1, 0.6] }}
+                            transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }} />
                         : <ArrowUp style={{ width: 15, height: 15, color: prompt.trim() ? "#fff" : "rgba(255,255,255,0.35)" }} />}
                     </button>
                   </div>
                 </div>
               </div>
+
+              {/* Thinking — pure glow, no spinner */}
+              <AnimatePresence>
+                {busy && (
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                    style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 10 }}>
+                    <span style={{ position: "relative", width: 18, height: 18, display: "inline-block" }}>
+                      {[0, 0.5, 1].map((d) => (
+                        <motion.span key={d} style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "radial-gradient(circle, rgba(242,91,42,0.65) 0%, transparent 70%)" }}
+                          animate={{ scale: [0.6, 1.7, 0.6], opacity: [0.6, 0, 0.6] }}
+                          transition={{ duration: 2.4, repeat: Infinity, delay: d, ease: "easeInOut" }} />
+                      ))}
+                      <motion.span style={{ position: "absolute", inset: "30%", borderRadius: "50%", background: C.orange, boxShadow: `0 0 16px ${C.orange}` }}
+                        animate={{ scale: [0.85, 1.15, 0.85] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }} />
+                    </span>
+                    <motion.span style={{ fontSize: 14, fontWeight: 500, color: "rgba(255,255,255,0.85)" }}
+                      animate={{ opacity: [0.55, 1, 0.55] }} transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}>
+                      {analyzing ? "Thinking through your idea" : "Setting up your workspace"}
+                    </motion.span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* Suggestion chips */}
               {!clarifying && (
