@@ -213,3 +213,53 @@ export const pullProjectFromGithub = createServerFn({ method: "POST" })
     await context.supabase.from("projects").update({ preview_html: html }).eq("id", data.projectId);
     return { repo, html };
   });
+
+/**
+ * One-click import: pull a whole repository into a brand-new Warp project.
+ * No questions asked — the repo is downloaded, stored as project files and linked.
+ */
+export const importGithubRepo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { repo: string }) =>
+    z.object({ repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const row = await tokenFor(context.userId);
+    if (!row) throw new Error("Connect GitHub first");
+
+    const { downloadRepo } = await import("@/lib/github.server");
+    const files = await downloadRepo(row.access_token, data.repo);
+    if (!files.length) throw new Error("No importable files found in that repository");
+
+    const indexFile =
+      files.find((f) => f.path.toLowerCase() === "index.html") ??
+      files.find((f) => /\.html?$/i.test(f.path));
+
+    const { data: project, error } = await context.supabase
+      .from("projects")
+      .insert({
+        user_id: context.userId,
+        name: data.repo.split("/")[1].slice(0, 120),
+        prompt: `Imported from GitHub repository ${data.repo}`,
+        status: indexFile ? "built" : "draft",
+        preview_html: indexFile?.content ?? null,
+        github_repo: data.repo,
+        github_sync: true,
+      })
+      .select("id, name")
+      .single();
+    if (error) throw new Error(error.message);
+
+    const fileSetId = crypto.randomUUID();
+    const rows = files.map((f) => ({
+      project_id: project.id,
+      user_id: context.userId,
+      role: "file",
+      content: null,
+      parts: { project_file: { file_set_id: fileSetId, path: f.path, content: f.content } },
+    }));
+    const { error: fErr } = await context.supabase.from("messages").insert(rows);
+    if (fErr) throw new Error(fErr.message);
+
+    return { projectId: project.id as string, name: project.name as string, files: files.length };
+  });
