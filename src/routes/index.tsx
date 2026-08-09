@@ -1122,11 +1122,39 @@ function AuthenticatedHome() {
 
                 <div style={{ display: "flex", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.10)", padding: "7px 12px" }}>
                   <input ref={fileRef} type="file" multiple accept="image/*,.pdf,.txt,.md" style={{ display: "none" }} onChange={onFiles} />
-                  <button onClick={() => fileRef.current?.click()}
-                     style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "background 120ms" }}
-                     onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
-                     <Plus style={{ width: 13, height: 13 }} /> Attach
-                  </button>
+                  <div style={{ position: "relative" }}>
+                    <button onClick={() => setPlusOpen((o) => !o)} aria-expanded={plusOpen}
+                       style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: plusOpen ? "rgba(255,255,255,0.12)" : "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "background 120ms" }}
+                       onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")} onMouseLeave={(e) => (e.currentTarget.style.background = plusOpen ? "rgba(255,255,255,0.12)" : "transparent")}>
+                       <Plus style={{ width: 13, height: 13, transform: plusOpen ? "rotate(45deg)" : "none", transition: "transform 150ms" }} /> Add
+                    </button>
+                    <AnimatePresence>
+                      {plusOpen && (
+                        <motion.div initial={{ opacity: 0, y: 6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.97 }} transition={{ duration: 0.14 }}
+                          style={{ position: "absolute", bottom: "calc(100% + 8px)", left: 0, width: 240, background: "rgba(18,14,10,0.94)", backdropFilter: "blur(14px)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 12, padding: 6, boxShadow: "0 10px 32px rgba(0,0,0,0.55)", zIndex: 60 }}>
+                          {[
+                            { icon: Plus, label: "Attach files", sub: "Images, PDFs, notes", run: () => fileRef.current?.click() },
+                            { icon: Sparkles, label: "Add a skill", sub: "Plugins & integrations", run: () => setPluginsOpen(true) },
+                            { icon: Github, label: "Connect GitHub", sub: "Import a repository", run: () => setGithubOpen(true) },
+                          ].map((item) => {
+                            const Icon = item.icon;
+                            return (
+                              <button key={item.label} onClick={() => { setPlusOpen(false); item.run(); }}
+                                style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, padding: "9px 10px", borderRadius: 9, border: "none", background: "transparent", cursor: "pointer", textAlign: "left", transition: "background 110ms" }}
+                                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                                <Icon style={{ width: 15, height: 15, color: "rgba(255,255,255,0.75)", flexShrink: 0 }} />
+                                <span style={{ minWidth: 0 }}>
+                                  <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#fff" }}>{item.label}</span>
+                                  <span style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,0.50)" }}>{item.sub}</span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
                   <button onClick={() => setPluginsOpen(true)}
                      style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "none", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "background 120ms" }}
                      onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.10)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
