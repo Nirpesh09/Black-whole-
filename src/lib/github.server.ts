@@ -97,3 +97,36 @@ export async function readFile(token: string, repo: string, path: string) {
     return null;
   }
 }
+
+const IMPORTABLE = /\.(html?|css|m?js|jsx|ts|tsx|json|md|txt|svg|xml)$/i;
+
+/** List the importable text files of a repo's default branch. */
+export async function listRepoFiles(token: string, fullName: string, max = 60) {
+  const repo = await getRepo(token, fullName);
+  const tree = await gh<{ tree: { path: string; type: string; size?: number }[] }>(
+    token,
+    `/repos/${fullName}/git/trees/${encodeURIComponent(repo.default_branch)}?recursive=1`,
+  );
+  return (tree.tree ?? [])
+    .filter(
+      (n) =>
+        n.type === "blob" &&
+        IMPORTABLE.test(n.path) &&
+        !n.path.startsWith(".") &&
+        !n.path.startsWith("node_modules/") &&
+        (n.size ?? 0) < 400_000,
+    )
+    .slice(0, max)
+    .map((n) => n.path);
+}
+
+/** Download every importable file of a repo as { path, content }. */
+export async function downloadRepo(token: string, fullName: string) {
+  const paths = await listRepoFiles(token, fullName);
+  const out: { path: string; content: string }[] = [];
+  for (const path of paths) {
+    const content = await readFile(token, fullName, path);
+    if (typeof content === "string") out.push({ path, content });
+  }
+  return out;
+}
