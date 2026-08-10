@@ -15,7 +15,6 @@ import {
 } from "ai";
 import { z } from "zod";
 import {
-  geminiModel,
   tavilySearch,
   checkSiteOnline,
   classifyIntent,
