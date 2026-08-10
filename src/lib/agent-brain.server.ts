@@ -39,15 +39,15 @@ const analysisSchema = z.object({
   audience: z.string(),
   tone: z.string(),
   designDirection: z.string(),
-  palette: z.array(z.string()).min(2).max(6),
-  pages: z.array(z.string()).min(1).max(8),
-  sections: z.array(z.string()).min(3).max(12),
-  files: z.array(z.string()).min(2).max(10),
-  steps: z.array(z.string()).min(3).max(7),
-  unknowns: z.array(z.string()).max(5),
+  palette: z.array(z.string()),
+  pages: z.array(z.string()),
+  sections: z.array(z.string()),
+  files: z.array(z.string()),
+  steps: z.array(z.string()),
+  unknowns: z.array(z.string()),
   needsClarification: z.boolean(),
   clarifyQuestion: z.string(),
-  clarifyOptions: z.array(z.string()).max(3),
+  clarifyOptions: z.array(z.string()),
   title: z.string(),
 });
 
@@ -83,10 +83,11 @@ export async function analyseBrief(opts: {
   prompt: string;
   existingFiles?: string[];
   projectName?: string;
+  modelId?: string;
 }): Promise<BriefAnalysis> {
   try {
     const { object } = await generateObject({
-      model: getModelProvider("gpt-4o-mini"),
+      model: getModelProvider(opts.modelId),
       schema: analysisSchema,
       system: `You are a senior product designer analysing a website brief before any code is written.
 Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
@@ -106,12 +107,12 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
 // ------------------------------------------------------------- build + QA --
 
 const filesSchema = z.object({
-  files: z.array(z.object({ path: z.string(), content: z.string() })).min(1).max(10),
+  files: z.array(z.object({ path: z.string(), content: z.string() })),
 });
 
 const reviewSchema = z.object({
-  issues: z.array(z.string()).max(8),
-  fixedFiles: z.array(z.object({ path: z.string(), content: z.string() })).max(10),
+  issues: z.array(z.string()),
+  fixedFiles: z.array(z.object({ path: z.string(), content: z.string() })),
 });
 
 
@@ -177,8 +178,9 @@ export async function buildPremiumSite(opts: {
   planSteps?: string[];
   previousFiles?: GeneratedFile[];
   name: string;
+  modelId?: string;
 }): Promise<PremiumBuild> {
-  const provider = getModelProvider("gpt-4o-mini");
+  const provider = getModelProvider(opts.modelId);
   const a = opts.analysis;
 
   const brief = a
