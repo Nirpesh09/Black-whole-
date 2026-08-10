@@ -23,8 +23,10 @@ import {
 } from "@/lib/agent-ai.server";
 import { browsePage } from "@/lib/web-browse.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { resolveAllowedModel } from "@/lib/ai-models";
+import { getModelProvider } from "@/lib/ai-gateway.server";
 
-type ChatBody = { messages?: UIMessage[]; projectId?: string };
+type ChatBody = { messages?: UIMessage[]; projectId?: string; model?: string };
 
 type CodeFile = { path: string; content: string };
 type FileOperation = {
@@ -128,6 +130,17 @@ export const Route = createFileRoute("/api/build-chat")({
           .eq("user_id", userId)
           .maybeSingle();
         if (!project) return new Response("Project not found", { status: 404 });
+
+        // Top models are Pro-only; the owner always has full access.
+        const { data: sub } = await supabase
+          .from("subscriptions")
+          .select("status")
+          .eq("user_id", userId)
+          .maybeSingle();
+        const modelId = resolveAllowedModel(body.model, {
+          isPro: (sub as { status?: string } | null)?.status === "pro",
+          email: user.email,
+        });
 
         // Project files are durable records in Supabase. They deliberately live in the
         // existing messages table so imported projects do not require a separate storage
@@ -266,6 +279,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 prompt,
                 projectName: project.name,
                 existingFiles: existingFiles.map((f) => f.path),
+                modelId,
               });
               return {
                 analysis,
@@ -387,6 +401,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   .join("\n"),
                 projectName: project.name,
                 existingFiles: filesBeforeBuild.map((f) => f.path),
+                modelId,
               });
               emitStep({
                 id: `${runId}-gen`,
@@ -400,6 +415,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 planSteps: steps ?? undefined,
                 previousFiles: filesBeforeBuild,
                 name: name ?? project.name,
+                modelId,
               });
 
               emitStep({
@@ -555,7 +571,7 @@ export const Route = createFileRoute("/api/build-chat")({
               data: { intent, confidence, path: intentLabel[intent] },
             });
             const result = streamText({
-              model: geminiModel("flash"),
+              model: getModelProvider(modelId),
               system,
               messages: await convertToModelMessages(messages.slice(-30)),
               tools,
