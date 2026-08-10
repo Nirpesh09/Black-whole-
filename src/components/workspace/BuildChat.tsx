@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { ActivityBox, BreathingGlow } from "@/components/agent/ActivityBox";
+import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import type { Activity } from "@/components/agent/activity";
 import {
   PlanCard,
@@ -127,6 +128,9 @@ export function BuildChat({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const seededRef = useRef(false);
+  const { modelId, choose } = useModelChoice();
+  const modelRef = useRef(modelId);
+  modelRef.current = modelId;
   const lastSiteRef = useRef<string>("");
 
   const transport = useMemo(
@@ -138,7 +142,7 @@ export function BuildChat({
             "Content-Type": "application/json",
             Authorization: `Bearer ${tokenRef.current}`,
           },
-          body: { messages, projectId },
+          body: { messages, projectId, model: modelRef.current },
         }),
       }),
     [projectId],
@@ -283,6 +287,7 @@ export function BuildChat({
           className="relative flex items-end gap-2 rounded-xl border bg-card/60 p-2"
           style={{ borderColor: detectedUrls.length > 0 ? "#16A34A" : undefined }}
         >
+          <ModelPicker value={modelId} onChange={choose} />
           <ComposerPlusMenu
             onPrompt={(t) => {
               setInput(t);
