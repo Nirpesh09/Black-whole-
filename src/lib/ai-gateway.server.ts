@@ -1,18 +1,16 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { DEFAULT_MODEL_ID, findModel } from "./ai-models";
 
-export type AIModel = "gpt-4o-mini" | "gemini-flash";
+/** Legacy aliases kept so existing call sites keep working. */
+export type AIModel = "gpt-4o-mini" | "gemini-flash" | (string & {});
 
-// Model IDs for Lovable gateway
-const GATEWAY_MODEL_MAP: Record<AIModel, string> = {
-  "gpt-4o-mini": "google/gemini-3-flash-preview",
-  "gemini-flash": "google/gemini-3-flash-preview",
+const LEGACY_ALIASES: Record<string, string> = {
+  "gpt-4o-mini": DEFAULT_MODEL_ID,
+  "gemini-flash": DEFAULT_MODEL_ID,
 };
 
-// Google AI direct model IDs (OpenAI-compatible endpoint)
-const GOOGLE_MODEL_MAP: Record<AIModel, string> = {
-  "gpt-4o-mini": "gemini-2.0-flash",
-  "gemini-flash": "gemini-2.0-flash",
-};
+// Google AI direct model IDs (OpenAI-compatible endpoint), used only as a fallback.
+const GOOGLE_FALLBACK_MODEL = "gemini-2.0-flash";
 
 function getGatewayKey(): string | null {
   return process.env.LOVABLE_API_KEY ?? null;
@@ -32,30 +30,43 @@ function lovableGateway() {
   return createOpenAICompatible({
     name: "lovable",
     baseURL: "https://ai.gateway.lovable.dev/v1",
-    headers: { "Lovable-API-Key": key },
+    // Required: without this the SDK sends json_object and every structured
+    // (multi-file) generation fails with "response did not match schema".
+    supportsStructuredOutputs: true,
+    headers: {
+      "Lovable-API-Key": key,
+      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+    },
   });
 }
 
 function googleDirectProvider() {
   const key = getGoogleKey();
   if (!key) throw new Error("Missing GOOGLE_GENERATIVE_AI_API_KEY.");
-  // Google exposes an OpenAI-compatible endpoint — works seamlessly with the AI SDK.
   return createOpenAICompatible({
     name: "google-direct",
     baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+    supportsStructuredOutputs: true,
     headers: { Authorization: `Bearer ${key}` },
   });
 }
 
+/** Maps any incoming id (legacy alias or catalogue id) to a real gateway model id. */
+export function resolveGatewayModelId(model?: AIModel | null): string {
+  if (!model) return DEFAULT_MODEL_ID;
+  if (LEGACY_ALIASES[model]) return LEGACY_ALIASES[model];
+  return findModel(model).id;
+}
+
 /**
  * Returns an AI SDK model provider. Prefers the Lovable gateway (if key is
- * set), otherwise falls back to Google AI directly using GOOGLE_GENERATIVE_AI_API_KEY.
+ * set), otherwise falls back to Google AI directly.
  */
-export function getModelProvider(model: AIModel = "gpt-4o-mini") {
+export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
   if (getGatewayKey()) {
-    return lovableGateway()(GATEWAY_MODEL_MAP[model] ?? "google/gemini-3-flash-preview");
+    return lovableGateway()(resolveGatewayModelId(model));
   }
-  return googleDirectProvider()(GOOGLE_MODEL_MAP[model] ?? "gemini-2.0-flash");
+  return googleDirectProvider()(GOOGLE_FALLBACK_MODEL);
 }
 
 export function createLovableAiGatewayProvider(_lovableApiKey?: string) {
@@ -64,8 +75,7 @@ export function createLovableAiGatewayProvider(_lovableApiKey?: string) {
 }
 
 /**
- * Call Gemini directly for raw text / JSON output.
- * Checks GOOGLE_GENERATIVE_AI_API_KEY / GEMINI_API_KEY first, then gateway.
+ * Call the model directly for raw text / JSON output.
  */
 export async function callGeminiDirect(opts: {
   prompt: string;
@@ -74,16 +84,14 @@ export async function callGeminiDirect(opts: {
 }): Promise<string> {
   const apiKey = getGoogleKey();
 
-  if (apiKey) {
+  if (!getGatewayKey() && apiKey) {
     try {
       const { GoogleGenAI } = await import("@google/genai");
       const genai = new GoogleGenAI({ apiKey });
       const response = await genai.models.generateContent({
-        model: opts.model ?? "gemini-2.0-flash",
+        model: "gemini-2.0-flash",
         contents: opts.prompt,
-        config: opts.jsonMode
-          ? { responseMimeType: "application/json" }
-          : undefined,
+        config: opts.jsonMode ? { responseMimeType: "application/json" } : undefined,
       });
       return response.text ?? "";
     } catch (e) {
@@ -91,10 +99,9 @@ export async function callGeminiDirect(opts: {
     }
   }
 
-  // Final fallback via AI SDK (gateway or google direct)
   const { generateText } = await import("ai");
   const { text } = await generateText({
-    model: getModelProvider("gemini-flash"),
+    model: getModelProvider(opts.model),
     prompt: opts.prompt,
   });
   return text;
