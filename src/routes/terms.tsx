@@ -136,7 +136,7 @@ function TermsPage() {
       </main>
 
       <footer className="border-t border-[#F0EDE8] bg-[#FAFAF8] py-6 text-center text-xs text-[#A8A29E]">
-        <p>© {new Date().getFullYear()} Warp AI · <Link to="/terms" className="hover:text-[#F2532A]">Terms</Link> · <Link to="/privacy" className="hover:text-[#F2532A]">Privacy</Link></p>
+        <p>© {new Date().getFullYear()} Warp AI · <Link to="/terms" className="hover:text-[#F2532A]">Terms</Link> · <Link to="/privacy" className="hover:text-[#F2532A]">Privacy</Link> · <Link to="/adsense-policy" className="hover:text-[#F2532A]">Ads Policy</Link></p>
       </footer>
     </div>
   );
