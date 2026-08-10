@@ -88,7 +88,7 @@ const analyzeSchema = z.object({
   questions: z.array(
     z.object({
       question: z.string(),
-      options: z.array(z.string()).min(2).max(4),
+      options: z.array(z.string()),
       suggested: z.number(),
     }),
   ),
@@ -120,8 +120,8 @@ The user gives you a website idea. Analyze it and produce 2 to 4 short, high-imp
 const planSchema = z.object({
   name: z.string(),
   summary: z.string(),
-  plan: z.array(z.string()).min(3).max(7),
-  files: z.array(z.string()).min(3).max(10),
+  plan: z.array(z.string()),
+  files: z.array(z.string()),
 });
 
 export async function planBuildAI(opts: {
@@ -198,9 +198,7 @@ const filesSchema = z.object({
         path: z.string(),
         content: z.string(),
       }),
-    )
-    .min(1)
-    .max(8),
+    ),
 });
 
 export function assembleHtml(files: GeneratedFile[]): string {
