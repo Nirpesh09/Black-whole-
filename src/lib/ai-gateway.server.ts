@@ -1,4 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { createOpenAI } from "@ai-sdk/openai";
 import { DEFAULT_MODEL_ID, findModel } from "./ai-models";
 
 /** Legacy aliases kept so existing call sites keep working. */
@@ -40,6 +41,19 @@ function lovableGateway() {
   });
 }
 
+function lovableResponses() {
+  const key = getGatewayKey();
+  if (!key) throw new Error("Missing LOVABLE_API_KEY.");
+  return createOpenAI({
+    baseURL: "https://ai.gateway.lovable.dev/v1",
+    apiKey: key,
+    headers: {
+      "Lovable-API-Key": key,
+      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+    },
+  });
+}
+
 function googleDirectProvider() {
   const key = getGoogleKey();
   if (!key) throw new Error("Missing GOOGLE_GENERATIVE_AI_API_KEY.");
@@ -63,10 +77,28 @@ export function resolveGatewayModelId(model?: AIModel | null): string {
  * set), otherwise falls back to Google AI directly.
  */
 export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
+  const modelId = resolveGatewayModelId(model);
   if (getGatewayKey()) {
-    return lovableGateway()(resolveGatewayModelId(model));
+    return modelId.startsWith("openai/")
+      ? lovableResponses().responses(modelId)
+      : lovableGateway()(modelId);
   }
   return googleDirectProvider()(GOOGLE_FALLBACK_MODEL);
+}
+
+/** Request options required by stateless OpenAI Responses models. */
+export function getModelProviderOptions(model?: AIModel | null) {
+  const modelId = resolveGatewayModelId(model);
+  if (!getGatewayKey() || !modelId.startsWith("openai/")) return undefined;
+  return {
+    openai: {
+      forceReasoning: true,
+      reasoningEffort: "medium",
+      reasoningSummary: "auto",
+      store: false,
+      include: ["reasoning.encrypted_content"],
+    },
+  };
 }
 
 export function createLovableAiGatewayProvider(_lovableApiKey?: string) {

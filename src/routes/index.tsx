@@ -26,9 +26,11 @@ import { AetherBackground } from "@/components/ui/aether-hero";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { AdBanner } from "@/components/ads/AdUnit";
+import { WARP_MODELS, DEFAULT_MODEL_ID, type WarpModel } from "@/lib/ai-models";
+import { MODEL_STORAGE_KEY } from "@/components/agent/ModelPicker";
 
 
-export type AIModel = "gpt-4o-mini" | "gemini-flash";
+export type AIModel = string;
 type ClarifyQuestion = { question: string; options: string[]; suggested: number };
 type ClarifyState = { intro: string; questions: ClarifyQuestion[]; answers: (string | null)[]; pendingPrompt: string };
 
@@ -63,10 +65,13 @@ const SUGGESTIONS = [
 
 const MENTION_OPTIONS = PLUGINS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, icon: p.icon, tint: p.tint }));
 
-const MODEL_OPTIONS: { id: AIModel; label: string; sub: string }[] = [
-  { id: "gpt-4o-mini",  label: "Warp Standard", sub: "Fast & capable" },
-  { id: "gemini-flash", label: "Warp Turbo",    sub: "Ultra-fast" },
-];
+const MODEL_OPTIONS: { id: AIModel; label: string; sub: string; vendor: WarpModel["vendor"] }[] =
+  WARP_MODELS.map((model) => ({
+    id: model.id,
+    label: model.label,
+    sub: model.hint,
+    vendor: model.vendor,
+  }));
 
 const PLACEHOLDER_CYCLE = [
   "A landing page for my coffee shop…",
@@ -846,7 +851,7 @@ function AuthenticatedHome() {
   const [ghOpen, setGhOpen]           = useState(false);
 
   const [modelOpen, setModelOpen]     = useState(false);
-  const [selectedModel, setSelectedModel] = useState<AIModel>("gpt-4o-mini");
+  const [selectedModel, setSelectedModel] = useState<AIModel>(DEFAULT_MODEL_ID);
   const [clarifying, setClarifying]   = useState<ClarifyState | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
@@ -860,7 +865,7 @@ function AuthenticatedHome() {
   const displayName  = me?.profile?.display_name ?? "you";
 
   useEffect(() => {
-    const stored = localStorage.getItem("cosmic_model") as AIModel | null;
+    const stored = localStorage.getItem(MODEL_STORAGE_KEY) as AIModel | null;
     if (stored && MODEL_OPTIONS.some((m) => m.id === stored)) setSelectedModel(stored);
     const saved = localStorage.getItem("warp_pending_prompt");
     if (saved) { setPrompt(saved); localStorage.removeItem("warp_pending_prompt"); }
@@ -887,7 +892,7 @@ function AuthenticatedHome() {
     if (ta) { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 180) + "px"; }
   }, [prompt]);
 
-  function selectModel(id: AIModel) { setSelectedModel(id); localStorage.setItem("cosmic_model", id); setModelOpen(false); }
+  function selectModel(id: AIModel) { setSelectedModel(id); localStorage.setItem(MODEL_STORAGE_KEY, id); setModelOpen(false); }
 
   function buildResolvedPrompt(raw: string) {
     let resolved = raw;
@@ -1182,14 +1187,14 @@ function AuthenticatedHome() {
                       <AnimatePresence>
                         {modelOpen && (
                           <motion.div initial={{ opacity: 0, y: -4, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.97 }} transition={{ duration: 0.13 }}
-                             style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, width: 180, background: "rgba(18,14,10,0.92)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 10, padding: 6, boxShadow: "0 8px 28px rgba(0,0,0,0.55)", zIndex: 50 }}>
+                             style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, width: 280, maxHeight: 420, overflowY: "auto", background: "rgba(18,14,10,0.92)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 10, padding: 6, boxShadow: "0 8px 28px rgba(0,0,0,0.55)", zIndex: 50 }}>
                             {MODEL_OPTIONS.map((m) => (
                               <button key={m.id} onClick={() => selectModel(m.id)}
                                 style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, border: "none", background: "transparent", cursor: "pointer", textAlign: "left", transition: "background 110ms" }}
                                  onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
                                 <div>
                                    <div style={{ fontSize: 13, fontWeight: 500, color: "#fff" }}>{m.label}</div>
-                                   <div style={{ fontSize: 11, color: "rgba(255,255,255,0.50)" }}>{m.sub}</div>
+                                   <div style={{ fontSize: 11, color: "rgba(255,255,255,0.50)" }}>{m.vendor} · {m.sub}</div>
                                 </div>
                                 {selectedModel === m.id && <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.orange }} />}
                               </button>

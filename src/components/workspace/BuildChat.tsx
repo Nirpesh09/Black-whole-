@@ -113,6 +113,7 @@ export function BuildChat({
   onSite,
   onOpenActivity,
   activityOpen,
+  onBusyChange,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
@@ -121,6 +122,7 @@ export function BuildChat({
   /** Clicking the activity box opens the full timeline in the preview pane. */
   onOpenActivity?: (activity: Activity) => void;
   activityOpen?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [input, setInput] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -155,6 +157,10 @@ export function BuildChat({
 
   const busy = status === "submitted" || status === "streaming";
 
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+
   // Auth token + prior conversation for this project.
   useEffect(() => {
     let alive = true;
@@ -182,7 +188,8 @@ export function BuildChat({
   // Kick off the very first build automatically from the project brief.
   useEffect(() => {
     if (!historyLoaded || seededRef.current) return;
-    if (initialPrompt && messages.length === 0) {
+    const hasAssistantReply = messages.some((message) => message.role === "assistant");
+    if (initialPrompt && !hasAssistantReply) {
       seededRef.current = true;
       sendMessage({ text: initialPrompt });
     }

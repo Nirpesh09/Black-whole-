@@ -67,6 +67,7 @@ function Workspace() {
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [seedPrompt, setSeedPrompt] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const seededRef = useRef(false);
   const pushFn = useServerFn(pushProjectToGithub);
 
@@ -75,8 +76,6 @@ function Workspace() {
     queryFn: () => getProject({ data: { id: projectId } }),
   });
 
-
-  const busy = false;
 
   // Hydrate the preview from what's already stored for this project.
   useEffect(() => {
@@ -178,7 +177,7 @@ function Workspace() {
 
         {/* Chat panel */}
         <section
-          className={`w-full min-w-0 flex-col border-r border-border/60 md:flex md:w-1/2 ${
+          className={`w-full min-w-0 flex-col border-r border-border/60 md:flex md:w-[36%] lg:w-[32%] ${
             mobilePane === "chat" ? "flex" : "hidden"
           }`}
         >
@@ -187,6 +186,7 @@ function Workspace() {
             initialPrompt={seedPrompt}
             onSite={onSite}
             activityOpen={view === "activity"}
+            onBusyChange={setBusy}
             onOpenActivity={(a) => {
               setActivity(a);
               setView("activity");
@@ -200,7 +200,7 @@ function Workspace() {
           className={`min-w-0 flex-col bg-[oklch(0.1_0.006_286)] ${
             previewFull
               ? "fixed inset-0 z-[60] flex w-full"
-              : `relative w-full md:flex md:w-1/2 ${mobilePane === "preview" ? "flex" : "hidden"}`
+              : `relative w-full md:flex md:w-[64%] lg:w-[68%] ${mobilePane === "preview" ? "flex" : "hidden"}`
           }`}
         >
           <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">
