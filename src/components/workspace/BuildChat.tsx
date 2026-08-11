@@ -43,7 +43,6 @@ function Bubble({
   onSend,
   onOpenActivity,
   activityOpen,
-  onBusyChange,
 }: {
   message: UIMessage;
   streaming: boolean;
@@ -114,6 +113,7 @@ export function BuildChat({
   onSite,
   onOpenActivity,
   activityOpen,
+  onBusyChange,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
