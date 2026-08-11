@@ -91,6 +91,16 @@ export async function classifyIntent(
   message: string,
   hasMention: boolean,
 ): Promise<{ intent: IntentClass; confidence: number }> {
+  const normalized = message.trim().toLowerCase();
+  const explicitBuildIntent =
+    /\b(build|create|make|design|generate|redesign|rebuild|develop|code|implement|add|change|update|fix)\b[\s\S]{0,80}\b(website|site|landing page|web app|page|portfolio|store|dashboard|component|section|app)\b/i.test(
+      normalized,
+    ) ||
+    /\b(website|site|landing page|web app|page|portfolio|store|dashboard)\b[\s\S]{0,80}\b(build|create|make|design|generate|redesign|rebuild|develop|code|implement|add|change|update|fix)\b/i.test(
+      normalized,
+    );
+  if (explicitBuildIntent) return { intent: "code_generation", confidence: 0.99 };
+
   try {
     const { text } = await generateText({
       model: geminiModel("flash"),
@@ -122,8 +132,7 @@ ${hasMention ? "Note: the user @mentioned a project, so questions about that pro
     if (!Number.isFinite(confidence)) confidence = 0.7;
     return { intent, confidence };
   } catch {
-    // On any failure, default to safe conversation path.
-    return { intent: "conversation", confidence: 0.5 };
+    return { intent: explicitBuildIntent ? "code_generation" : "conversation", confidence: 0.5 };
   }
 }
 

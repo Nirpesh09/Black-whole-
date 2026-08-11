@@ -182,7 +182,8 @@ export function BuildChat({
   // Kick off the very first build automatically from the project brief.
   useEffect(() => {
     if (!historyLoaded || seededRef.current) return;
-    if (initialPrompt && messages.length === 0) {
+    const hasAssistantReply = messages.some((message) => message.role === "assistant");
+    if (initialPrompt && !hasAssistantReply) {
       seededRef.current = true;
       sendMessage({ text: initialPrompt });
     }

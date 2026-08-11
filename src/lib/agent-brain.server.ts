@@ -4,9 +4,9 @@
 //
 // Everything here is server-only. It never fabricates a result: each stage runs a
 // real model call and returns exactly what came back.
-import { generateObject } from "ai";
+import { Output, streamText } from "ai";
 import { z } from "zod";
-import { getModelProvider } from "./ai-gateway.server";
+import { getModelProvider, getModelProviderOptions } from "./ai-gateway.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
 
 /** Design + quality contract every generated site must satisfy. */
@@ -86,9 +86,10 @@ export async function analyseBrief(opts: {
   modelId?: string;
 }): Promise<BriefAnalysis> {
   try {
-    const { object } = await generateObject({
+    const result = streamText({
       model: getModelProvider(opts.modelId),
-      schema: analysisSchema,
+      output: Output.object({ schema: analysisSchema }),
+      providerOptions: getModelProviderOptions(opts.modelId),
       system: `You are a senior product designer analysing a website brief before any code is written.
 Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
 Set needsClarification true ONLY when a genuinely material decision is missing and guessing would produce the wrong product. Then give ONE short question and 2-3 concrete options. Otherwise set it false, leave the question empty, and make confident choices yourself.
@@ -97,7 +98,7 @@ ${PREMIUM_BUILD_RULES}`,
 Project name: ${opts.projectName ?? "(none)"}
 Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "(none — this is a new build)"}`,
     });
-    return object;
+    return await result.output;
   } catch (err) {
     console.error("[analyseBrief] failed:", err);
     return { ...FALLBACK, title: opts.projectName ?? FALLBACK.title };
@@ -214,12 +215,14 @@ ${(opts.planSteps ?? a?.steps ?? []).map((s, i) => `${i + 1}. ${s}`).join("\n") 
 Design brief:
 ${brief}${previous}`;
 
-  const { object } = await generateObject({
+  const buildResult = streamText({
     model: provider,
-    schema: filesSchema,
+    output: Output.object({ schema: filesSchema }),
+    providerOptions: getModelProviderOptions(opts.modelId),
     system,
     prompt,
   });
+  const object = await buildResult.output;
 
   let files = (object.files ?? []).filter((f) => f.path && f.content);
   if (files.length === 0) throw new Error("The build returned no files.");
@@ -229,15 +232,17 @@ ${brief}${previous}`;
   // ---- Self-review: the agent audits its own output before reporting done. ----
   let issues: string[] = [];
   try {
-    const { object: review } = await generateObject({
+    const reviewResult = streamText({
       model: provider,
-      schema: reviewSchema,
+      output: Output.object({ schema: reviewSchema }),
+      providerOptions: getModelProviderOptions(opts.modelId),
       system: `You are a strict design/QA reviewer. Audit the project against this contract and list only real problems you can see in the code.
 ${PREMIUM_BUILD_RULES}
 Check for: placeholder or lorem copy, missing design tokens, low contrast, empty or duplicated sections, broken relative links between pages, missing meta/OG tags, missing alt text, mobile overflow, dead buttons.
 Return the corrected FULL content in fixedFiles for every file that needed a change. Return an empty fixedFiles array when the project already passes.`,
       prompt: files.map((f) => `--- ${f.path} ---\n${f.content.slice(0, 12000)}`).join("\n\n"),
     });
+    const review = await reviewResult.output;
     issues = review.issues ?? [];
     for (const fixed of review.fixedFiles ?? []) {
       if (!fixed.path || !fixed.content) continue;

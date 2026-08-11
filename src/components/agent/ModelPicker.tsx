@@ -5,21 +5,21 @@ import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/useSubscription";
 import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel } from "@/lib/ai-models";
 
-const STORAGE_KEY = "warp:model";
+export const MODEL_STORAGE_KEY = "warp:model";
 
 /** Remembers the chosen model between sessions, falling back to the default. */
 export function useModelChoice() {
   const [modelId, setModelId] = useState<string>(DEFAULT_MODEL_ID);
 
   useEffect(() => {
-    const saved = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+    const saved = typeof window !== "undefined" ? localStorage.getItem(MODEL_STORAGE_KEY) : null;
     if (saved) setModelId(findModel(saved).id);
   }, []);
 
   const choose = (id: string) => {
     setModelId(id);
     try {
-      localStorage.setItem(STORAGE_KEY, id);
+      localStorage.setItem(MODEL_STORAGE_KEY, id);
     } catch {
       /* private mode — the choice just won't persist */
     }
@@ -69,7 +69,7 @@ export function ModelPicker({
           <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Choose a model
           </p>
-          <div className="max-h-80 overflow-y-auto pb-1">
+          <div className="max-h-[28rem] overflow-y-auto pb-1">
             {WARP_MODELS.map((m) => {
               const allowed = canUseModel(m.id, { isPro, email: user?.email });
               return (
@@ -105,7 +105,7 @@ export function ModelPicker({
                       )}
                     </span>
                     <span className="block truncate text-[11px] text-muted-foreground">
-                      {m.hint}
+                      {m.vendor} · {m.hint}
                     </span>
                   </span>
                 </button>

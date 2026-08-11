@@ -23,7 +23,7 @@ import {
 import { browsePage } from "@/lib/web-browse.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel } from "@/lib/ai-models";
-import { getModelProvider } from "@/lib/ai-gateway.server";
+import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 
 type ChatBody = { messages?: UIMessage[]; projectId?: string; model?: string };
 
@@ -224,10 +224,10 @@ export const Route = createFileRoute("/api/build-chat")({
           `BUILD WORKFLOW (never skip a step):`,
           `1. Call analyze_request first for anything that involves building or changing the site.`,
           `2. If the analysis says clarification is genuinely needed, ask that ONE question with its 2-3 concrete options and stop.`,
-          `3. Otherwise call propose_plan with the analysis, then STOP and let the user approve. Do NOT call build_website in the same turn as propose_plan.`,
-          `4. Only after the user approves (their message starts with "Approved"), call build_website with the approved plan.`,
+           `3. Otherwise call propose_plan, then continue immediately to build_website in the same run. The plan is a visible checkpoint, not a blocker.`,
+           `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
           planApproved
-            ? `- The user has just APPROVED the plan in their latest message. Skip analysis and planning and call build_website immediately with that plan.`
+             ? `- The user has approved the plan. Call build_website immediately.`
             : ``,
           ``,
           `RULES:`,
@@ -288,7 +288,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           propose_plan: tool({
             description:
-              "Show the user a build plan card they must approve before any code is written. Never build in the same turn.",
+               "Show the build plan as a visible checkpoint, then continue building in the same run.",
             inputSchema: z.object({
               title: z.string(),
               design_direction: z.string(),
@@ -299,8 +299,8 @@ export const Route = createFileRoute("/api/build-chat")({
             }),
             execute: async (plan) => ({
               plan,
-              awaiting_approval: true,
-              summary: `Proposed a plan: ${plan.pages.length} page(s), ${plan.files.length} file(s). Waiting for approval.`,
+               awaiting_approval: false,
+               summary: `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
             }),
           }),
 
@@ -501,7 +501,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: "done",
               });
 
-              await supabase
+              const { error: projectUpdateError } = await supabase
                 .from("projects")
                 .update({
                   preview_html: built.html,
@@ -510,6 +510,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 })
                 .eq("id", projectId)
                 .eq("user_id", userId);
+              if (projectUpdateError) {
+                throw new Error(`Saving preview failed: ${projectUpdateError.message}`);
+              }
 
               emitStep({
                 id: `${runId}-checkpoint`,
@@ -574,7 +577,8 @@ export const Route = createFileRoute("/api/build-chat")({
               system,
               messages: await convertToModelMessages(messages.slice(-30)),
               tools,
-              stopWhen: stepCountIs(10),
+              stopWhen: stepCountIs(50),
+              providerOptions: getModelProviderOptions(modelId),
             });
             writer.merge(result.toUIMessageStream());
           },
