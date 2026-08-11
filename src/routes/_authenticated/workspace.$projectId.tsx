@@ -67,6 +67,7 @@ function Workspace() {
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [seedPrompt, setSeedPrompt] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const seededRef = useRef(false);
   const pushFn = useServerFn(pushProjectToGithub);
 
@@ -75,8 +76,6 @@ function Workspace() {
     queryFn: () => getProject({ data: { id: projectId } }),
   });
 
-
-  const busy = false;
 
   // Hydrate the preview from what's already stored for this project.
   useEffect(() => {
@@ -187,6 +186,7 @@ function Workspace() {
             initialPrompt={seedPrompt}
             onSite={onSite}
             activityOpen={view === "activity"}
+            onBusyChange={setBusy}
             onOpenActivity={(a) => {
               setActivity(a);
               setView("activity");

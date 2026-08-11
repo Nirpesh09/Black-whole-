@@ -43,6 +43,7 @@ function Bubble({
   onSend,
   onOpenActivity,
   activityOpen,
+  onBusyChange,
 }: {
   message: UIMessage;
   streaming: boolean;
@@ -121,6 +122,7 @@ export function BuildChat({
   /** Clicking the activity box opens the full timeline in the preview pane. */
   onOpenActivity?: (activity: Activity) => void;
   activityOpen?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [input, setInput] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -154,6 +156,10 @@ export function BuildChat({
   });
 
   const busy = status === "submitted" || status === "streaming";
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
 
   // Auth token + prior conversation for this project.
   useEffect(() => {

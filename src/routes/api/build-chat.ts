@@ -433,8 +433,7 @@ export const Route = createFileRoute("/api/build-chat")({
               // A successful tool result is emitted only after every file has been
               // written to durable storage. If an insert fails, the tool throws and
               // the AI SDK emits output-error instead of a fake checkmark.
-              for (const file of normalisedFiles) {
-                const { error } = await supabase.from("messages").insert({
+              const fileRows = normalisedFiles.map((file) => ({
                   project_id: projectId,
                   user_id: userId,
                   // File records are intentionally not assistant messages. This keeps
@@ -449,16 +448,18 @@ export const Route = createFileRoute("/api/build-chat")({
                       content: file.content,
                     },
                   },
+                }));
+              const { error: fileWriteError } = await supabase.from("messages").insert(fileRows);
+              if (fileWriteError) {
+                emitStep({
+                  id: `${runId}-write`,
+                  label: `Writing ${normalisedFiles.length} project files`,
+                  status: "error",
+                  error: fileWriteError.message,
                 });
-                if (error) {
-                  emitStep({
-                    id: `${runId}-w-${file.path}`,
-                    label: `Writing ${file.path}`,
-                    status: "error",
-                    error: error.message,
-                  });
-                  throw new Error(`Writing file ${file.path} failed: ${error.message}`);
-                }
+                throw new Error(`Writing project files failed: ${fileWriteError.message}`);
+              }
+              for (const file of normalisedFiles) {
                 emitStep({
                   id: `${runId}-w-${file.path}`,
                   label: `Writing ${file.path}`,
