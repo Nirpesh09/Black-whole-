@@ -36,8 +36,9 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-const TABS = ["Overview", "Users", "AI Detection", "Activity", "Audit"] as const;
+const TABS = ["Overview", "Users", "AI Detection", "Activity", "Audit", "Broadcast"] as const;
 type Tab = (typeof TABS)[number];
+
 
 function AdminPage() {
   const checkAdmin = useServerFn(amIAdmin);
