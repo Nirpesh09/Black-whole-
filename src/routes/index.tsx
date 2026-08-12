@@ -8,8 +8,12 @@ import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
   Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
   Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
-  RefreshCw, Home, FolderOpen, Github,
+  RefreshCw, Home, FolderOpen, Github, Trophy,
 } from "lucide-react";
+import { WhatsNewBell } from "@/components/rewards/WhatsNewBell";
+import { BroadcastPopup } from "@/components/rewards/BroadcastPopup";
+import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
+import { touchActivity } from "@/lib/rewards.functions";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { UserMenu } from "@/components/cosmic/user-menu";
@@ -858,6 +862,7 @@ function AuthenticatedHome() {
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef   = useRef<HTMLTextAreaElement>(null);
   const redeemReferral = useRedeemReferral();
+  const touch = useServerFn(touchActivity);
   const { connected, toggle, connectedList } = useConnectedPlugins();
   const credits      = me?.credits?.balance ?? null;
   const currentModel = MODEL_OPTIONS.find((m) => m.id === selectedModel) ?? MODEL_OPTIONS[0];
@@ -875,6 +880,7 @@ function AuthenticatedHome() {
     if (!user) return;
     (async () => {
       await ensure().catch(() => {});
+      await touch().catch(() => {});
       try {
         const code = localStorage.getItem("cosmic_ref_code");
         if (code) {
@@ -994,6 +1000,7 @@ function AuthenticatedHome() {
             { label: "Home",        icon: Home,       to: "/"         },
             { label: "My Projects", icon: FolderOpen, to: "/showcase" },
             { label: "Templates",   icon: LayoutGrid, to: "/pricing"  },
+            { label: "Badges",      icon: Trophy,     to: "/badges"   },
             { label: "Agent",       icon: Bot,        to: "/agent",   badge: "New" },
           ].map((item) => {
             const Icon = item.icon;
@@ -1044,13 +1051,18 @@ function AuthenticatedHome() {
             title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}>
             <LayoutGrid style={{ width: 17, height: 17 }} />
           </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <WhatsNewBell enabled={!!user} className="!text-white/70 hover:!bg-white/10 hover:!text-white" />
           <Link to="/pricing"
             style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.22)", fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.85)", textDecoration: "none", background: "rgba(255,255,255,0.08)", transition: "all 130ms" }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.color = C.orange; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.22)"; (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.85)"; }}>
             <Zap style={{ width: 12, height: 12 }} /> Upgrade
           </Link>
+          </div>
         </div>
+        <BroadcastPopup enabled={!!user} />
+        <BadgeUnlockWatcher enabled={!!user} />
 
         <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} connected={connected} onToggle={toggle} />
         <GithubDialog
