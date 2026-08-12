@@ -215,14 +215,20 @@ ${(opts.planSteps ?? a?.steps ?? []).map((s, i) => `${i + 1}. ${s}`).join("\n") 
 Design brief:
 ${brief}${previous}`;
 
-  const buildResult = streamText({
-    model: provider,
-    output: Output.object({ schema: filesSchema }),
-    providerOptions: getModelProviderOptions(opts.modelId),
-    system,
-    prompt,
-  });
-  const object = await buildResult.output;
+  let object: z.infer<typeof filesSchema>;
+  try {
+    const buildResult = streamText({
+      model: provider,
+      output: Output.object({ schema: filesSchema }),
+      providerOptions: getModelProviderOptions(opts.modelId),
+      system,
+      prompt,
+    });
+    object = await buildResult.output;
+  } catch (err) {
+    console.error("[buildPremiumSite] generation failed:", err);
+    throwDescribedAiError(err, opts.modelId);
+  }
 
   let files = (object.files ?? []).filter((f) => f.path && f.content);
   if (files.length === 0) throw new Error("The build returned no files.");
