@@ -8,6 +8,7 @@ import { Output, streamText } from "ai";
 import { z } from "zod";
 import { getModelProvider, getModelProviderOptions } from "./ai-gateway.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
+import { throwDescribedAiError } from "./ai-errors";
 
 /** Design + quality contract every generated site must satisfy. */
 export const PREMIUM_BUILD_RULES = `
@@ -215,14 +216,20 @@ ${(opts.planSteps ?? a?.steps ?? []).map((s, i) => `${i + 1}. ${s}`).join("\n") 
 Design brief:
 ${brief}${previous}`;
 
-  const buildResult = streamText({
-    model: provider,
-    output: Output.object({ schema: filesSchema }),
-    providerOptions: getModelProviderOptions(opts.modelId),
-    system,
-    prompt,
-  });
-  const object = await buildResult.output;
+  let object: z.infer<typeof filesSchema>;
+  try {
+    const buildResult = streamText({
+      model: provider,
+      output: Output.object({ schema: filesSchema }),
+      providerOptions: getModelProviderOptions(opts.modelId),
+      system,
+      prompt,
+    });
+    object = await buildResult.output;
+  } catch (err) {
+    console.error("[buildPremiumSite] generation failed:", err);
+    return throwDescribedAiError(err, opts.modelId);
+  }
 
   let files = (object.files ?? []).filter((f) => f.path && f.content);
   if (files.length === 0) throw new Error("The build returned no files.");
