@@ -8,6 +8,7 @@ import { Output, streamText } from "ai";
 import { z } from "zod";
 import { getModelProvider, getModelProviderOptions } from "./ai-gateway.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
+import { throwDescribedAiError } from "./ai-errors";
 
 /** Design + quality contract every generated site must satisfy. */
 export const PREMIUM_BUILD_RULES = `
@@ -227,7 +228,7 @@ ${brief}${previous}`;
     object = await buildResult.output;
   } catch (err) {
     console.error("[buildPremiumSite] generation failed:", err);
-    throwDescribedAiError(err, opts.modelId);
+    return throwDescribedAiError(err, opts.modelId);
   }
 
   let files = (object.files ?? []).filter((f) => f.path && f.content);
