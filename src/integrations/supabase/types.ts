@@ -641,6 +641,128 @@ export type Database = {
         }
         Relationships: []
       }
+      badges: {
+        Row: {
+          created_at: string
+          description: string
+          icon_asset: string
+          id: string
+          key: string
+          name: string
+          requirement_type: string
+          requirement_value: number
+          sort_order: number
+          tier: string
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          icon_asset: string
+          id?: string
+          key: string
+          name: string
+          requirement_type: string
+          requirement_value: number
+          sort_order?: number
+          tier: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          icon_asset?: string
+          id?: string
+          key?: string
+          name?: string
+          requirement_type?: string
+          requirement_value?: number
+          sort_order?: number
+          tier?: string
+        }
+        Relationships: []
+      }
+      broadcast_dismissals: {
+        Row: {
+          broadcast_id: string
+          dismissed_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          broadcast_id: string
+          dismissed_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          broadcast_id?: string
+          dismissed_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "broadcast_dismissals_broadcast_id_fkey"
+            columns: ["broadcast_id"]
+            isOneToOne: false
+            referencedRelation: "broadcast_notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      broadcast_notifications: {
+        Row: {
+          active: boolean
+          description: string
+          id: string
+          image_url: string | null
+          sent_at: string
+          sent_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          description: string
+          id?: string
+          image_url?: string | null
+          sent_at?: string
+          sent_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          description?: string
+          id?: string
+          image_url?: string | null
+          sent_at?: string
+          sent_by?: string | null
+        }
+        Relationships: []
+      }
+      changelog_entries: {
+        Row: {
+          body: string
+          created_by: string | null
+          id: string
+          published_at: string
+          tag: string
+          title: string
+        }
+        Insert: {
+          body: string
+          created_by?: string | null
+          id?: string
+          published_at?: string
+          tag?: string
+          title: string
+        }
+        Update: {
+          body?: string
+          created_by?: string | null
+          id?: string
+          published_at?: string
+          tag?: string
+          title?: string
+        }
+        Relationships: []
+      }
       credit_ledger: {
         Row: {
           created_at: string
@@ -792,28 +914,37 @@ export type Database = {
       }
       profiles: {
         Row: {
+          activity_streak: number
           avatar_url: string | null
+          changelog_seen_at: string | null
           created_at: string
           display_name: string | null
           id: string
+          last_active_on: string | null
           plan: string
           referral_code: string | null
           updated_at: string
         }
         Insert: {
+          activity_streak?: number
           avatar_url?: string | null
+          changelog_seen_at?: string | null
           created_at?: string
           display_name?: string | null
           id: string
+          last_active_on?: string | null
           plan?: string
           referral_code?: string | null
           updated_at?: string
         }
         Update: {
+          activity_streak?: number
           avatar_url?: string | null
+          changelog_seen_at?: string | null
           created_at?: string
           display_name?: string | null
           id?: string
+          last_active_on?: string | null
           plan?: string
           referral_code?: string | null
           updated_at?: string
@@ -927,6 +1058,35 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_badges: {
+        Row: {
+          badge_id: string
+          earned_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          badge_id: string
+          earned_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          badge_id?: string
+          earned_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_badges_badge_id_fkey"
+            columns: ["badge_id"]
+            isOneToOne: false
+            referencedRelation: "badges"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
