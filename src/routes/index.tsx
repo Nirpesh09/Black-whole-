@@ -8,8 +8,11 @@ import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
   Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
   Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
-  RefreshCw, Home, FolderOpen, Github,
+  RefreshCw, Home, FolderOpen, Github, Trophy,
 } from "lucide-react";
+import { WhatsNewBell } from "@/components/rewards/WhatsNewBell";
+import { BroadcastPopup } from "@/components/rewards/BroadcastPopup";
+import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { UserMenu } from "@/components/cosmic/user-menu";
@@ -994,6 +997,7 @@ function AuthenticatedHome() {
             { label: "Home",        icon: Home,       to: "/"         },
             { label: "My Projects", icon: FolderOpen, to: "/showcase" },
             { label: "Templates",   icon: LayoutGrid, to: "/pricing"  },
+            { label: "Badges",      icon: Trophy,     to: "/badges"   },
             { label: "Agent",       icon: Bot,        to: "/agent",   badge: "New" },
           ].map((item) => {
             const Icon = item.icon;
@@ -1044,13 +1048,18 @@ function AuthenticatedHome() {
             title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}>
             <LayoutGrid style={{ width: 17, height: 17 }} />
           </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <WhatsNewBell enabled={!!user} />
           <Link to="/pricing"
             style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.22)", fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.85)", textDecoration: "none", background: "rgba(255,255,255,0.08)", transition: "all 130ms" }}
             onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.color = C.orange; }}
             onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.22)"; (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.85)"; }}>
             <Zap style={{ width: 12, height: 12 }} /> Upgrade
           </Link>
+          </div>
         </div>
+        <BroadcastPopup enabled={!!user} />
+        <BadgeUnlockWatcher enabled={!!user} />
 
         <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} connected={connected} onToggle={toggle} />
         <GithubDialog
