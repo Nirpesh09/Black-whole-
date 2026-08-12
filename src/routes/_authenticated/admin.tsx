@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { sendBroadcast, listBroadcasts } from "@/lib/rewards.functions";
 import {
   amIAdmin,
   listUsers,
@@ -535,5 +536,81 @@ function AuditTab() {
         )}
       </div>
     </Card>
+  );
+}
+
+// ─── Broadcast: send an announcement to every signed-in user ────────────────
+function BroadcastTab() {
+  const send = useServerFn(sendBroadcast);
+  const list = useServerFn(listBroadcasts);
+  const qc = useQueryClient();
+  const [description, setDescription] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+
+  const { data } = useQuery({ queryKey: ["adminBroadcasts"], queryFn: () => list() });
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      send({ data: { description: description.trim(), imageUrl: imageUrl.trim() || null } }),
+    onSuccess: () => {
+      toast.success("Announcement sent to all users");
+      setDescription("");
+      setImageUrl("");
+      qc.invalidateQueries({ queryKey: ["adminBroadcasts"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not send"),
+  });
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <h2 className="mb-3 text-sm font-semibold">New announcement</h2>
+        <Label className="text-xs">Image URL (optional)</Label>
+        <Input
+          value={imageUrl}
+          onChange={(e) => setImageUrl(e.target.value)}
+          placeholder="https://…"
+          className="mb-3 mt-1"
+        />
+        <Label className="text-xs">Message</Label>
+        <Textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={5}
+          placeholder="What do you want every user to see?"
+          className="mt-1"
+        />
+        <Button
+          className="mt-3 w-full"
+          disabled={!description.trim() || mutation.isPending}
+          onClick={() => mutation.mutate()}
+        >
+          {mutation.isPending ? "Sending…" : "Send to all users"}
+        </Button>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Appears instantly as a popup for every signed-in user, once per person.
+        </p>
+      </Card>
+
+      <Card>
+        <h2 className="mb-3 text-sm font-semibold">Recent announcements</h2>
+        <div className="space-y-3">
+          {(data?.broadcasts ?? []).length === 0 && (
+            <p className="text-xs text-muted-foreground">Nothing sent yet.</p>
+          )}
+          {(data?.broadcasts ?? []).map((b: { id: string; description: string; image_url: string | null; sent_at: string }) => (
+            <div key={b.id} className="rounded-lg border p-3" style={{ borderColor: "#E5E5E0" }}>
+              <p className="text-[11px] text-muted-foreground">
+                {new Date(b.sent_at).toLocaleString()}
+              </p>
+              <p className="mt-1 text-sm">{b.description}</p>
+              {b.image_url && (
+                <img src={b.image_url} alt="Announcement" loading="lazy" className="mt-2 max-h-32 rounded-md object-cover" />
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
   );
 }
