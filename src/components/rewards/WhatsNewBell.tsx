@@ -6,7 +6,7 @@ import { Bell, X } from "lucide-react";
 import { getChangelog, markChangelogSeen } from "@/lib/rewards.functions";
 
 /** What's New bell — unread dot until the panel is opened. */
-export function WhatsNewBell({ enabled = true }: { enabled?: boolean }) {
+export function WhatsNewBell({ enabled = true, className = "" }: { enabled?: boolean; className?: string }) {
   const fetchLog = useServerFn(getChangelog);
   const markSeen = useServerFn(markChangelogSeen);
   const qc = useQueryClient();
@@ -36,7 +36,7 @@ export function WhatsNewBell({ enabled = true }: { enabled?: boolean }) {
         type="button"
         onClick={toggle}
         aria-label="What's new"
-        className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+        className={`relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground ${className}`}
       >
         <Bell className="h-[18px] w-[18px]" />
         {unread > 0 && (
