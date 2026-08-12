@@ -104,6 +104,8 @@ function AdminPage() {
         {tab === "AI Detection" && <FraudTab />}
         {tab === "Activity" && <ActivityTab />}
         {tab === "Audit" && <AuditTab />}
+        {tab === "Broadcast" && <BroadcastTab />}
+
       </div>
     </div>
   );
