@@ -1,0 +1,128 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Search, Flame } from "lucide-react";
+import { searchProfiles } from "@/lib/profiles.functions";
+import { BadgeMedal, OwnerCrest } from "@/components/rewards/BadgeMedal";
+import { Input } from "@/components/ui/input";
+
+export const Route = createFileRoute("/people")({
+  head: () => ({
+    meta: [
+      { title: "Creators on Warp — find builders and their badges" },
+      {
+        name: "description",
+        content:
+          "Search Warp creators, see the badges they've earned from real activity and explore the sites they've published.",
+      },
+      { property: "og:title", content: "Creators on Warp" },
+      {
+        property: "og:description",
+        content: "Search Warp creators, their badges and their published sites.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: PeoplePage,
+});
+
+function PeoplePage() {
+  const [q, setQ] = useState("");
+  const debounced = useDebounced(q, 250);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["profiles-search", debounced],
+    queryFn: () => searchProfiles({ data: { q: debounced } }),
+  });
+
+  const people = data ?? [];
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="mx-auto w-full max-w-5xl px-6 py-10">
+        <Link
+          to="/"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back
+        </Link>
+
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Creators</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Find people building on Warp — badges are earned from real activity.
+        </p>
+
+        <div className="relative mt-6">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search by name, @username or tagline"
+            className="h-12 rounded-2xl pl-10 text-base"
+            aria-label="Search creators"
+          />
+        </div>
+
+        {isLoading ? (
+          <p className="mt-8 text-sm text-muted-foreground">Searching…</p>
+        ) : people.length === 0 ? (
+          <p className="mt-8 text-sm text-muted-foreground">No creators found yet.</p>
+        ) : (
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            {people.map((p) => {
+              const isOwner = p.badges.some((b) => b.key === "warp_owner");
+              return (
+                <Link
+                  key={p.id}
+                  to="/u/$username"
+                  params={{ username: p.username ?? p.id }}
+                  className="group flex gap-4 rounded-2xl border border-border bg-card p-4 transition-shadow hover:shadow-lg"
+                >
+                  <img
+                    src={
+                      p.avatar_url ||
+                      `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(p.username ?? p.id)}`
+                    }
+                    alt={`${p.display_name ?? p.username} avatar`}
+                    className="h-14 w-14 shrink-0 rounded-2xl object-cover"
+                    loading="lazy"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1.5 font-semibold text-foreground">
+                      {isOwner && <OwnerCrest size={20} />}
+                      <span className="truncate">{p.display_name || p.username}</span>
+                    </p>
+                    {p.username && (
+                      <p className="truncate text-xs text-muted-foreground">@{p.username}</p>
+                    )}
+                    {p.tagline && (
+                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.tagline}</p>
+                    )}
+                    <div className="mt-2 flex items-center gap-1">
+                      {p.badges.slice(0, 5).map((b) => (
+                        <BadgeMedal key={b.key} tier={b.tier} size={22} animated={false} />
+                      ))}
+                      <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <Flame className="h-3.5 w-3.5" /> {p.activity_streak}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function useDebounced(value: string, ms: number) {
+  const [v, setV] = useState(value);
+  useMemo(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
