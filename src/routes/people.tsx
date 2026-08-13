@@ -120,7 +120,7 @@ function PeoplePage() {
 
 function useDebounced(value: string, ms: number) {
   const [v, setV] = useState(value);
-  useMemo(() => {
+  useEffect(() => {
     const t = setTimeout(() => setV(value), ms);
     return () => clearTimeout(t);
   }, [value, ms]);
