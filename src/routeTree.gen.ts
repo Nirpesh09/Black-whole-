@@ -30,6 +30,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
 import { Route as AuthenticatedBadgesRouteImport } from './routes/_authenticated/badges'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
+import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
@@ -153,6 +154,11 @@ const AuthenticatedOwnerRoute = AuthenticatedOwnerRouteImport.update({
   path: '/owner',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -261,6 +267,7 @@ export interface FileRoutesByFullPath {
   '/agent': typeof AuthenticatedAgentRouteWithChildren
   '/badges': typeof AuthenticatedBadgesRoute
   '/owner': typeof AuthenticatedOwnerRoute
+  '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
@@ -298,6 +305,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/badges': typeof AuthenticatedBadgesRoute
   '/owner': typeof AuthenticatedOwnerRoute
+  '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
@@ -338,6 +346,7 @@ export interface FileRoutesById {
   '/_authenticated/agent': typeof AuthenticatedAgentRouteWithChildren
   '/_authenticated/badges': typeof AuthenticatedBadgesRoute
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
+  '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
@@ -378,6 +387,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/badges'
     | '/owner'
+    | '/profile'
     | '/settings'
     | '/usage'
     | '/warp-master'
@@ -415,6 +425,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/badges'
     | '/owner'
+    | '/profile'
     | '/settings'
     | '/usage'
     | '/warp-master'
@@ -454,6 +465,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent'
     | '/_authenticated/badges'
     | '/_authenticated/owner'
+    | '/_authenticated/profile'
     | '/_authenticated/settings'
     | '/_authenticated/usage'
     | '/_authenticated/warp-master'
@@ -647,6 +659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOwnerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/profile': {
+      id: '/_authenticated/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -788,6 +807,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentRoute: typeof AuthenticatedAgentRouteWithChildren
   AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
   AuthenticatedOwnerRoute: typeof AuthenticatedOwnerRoute
+  AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedWarpMasterRoute: typeof AuthenticatedWarpMasterRoute
@@ -799,6 +819,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgentRoute: AuthenticatedAgentRouteWithChildren,
   AuthenticatedBadgesRoute: AuthenticatedBadgesRoute,
   AuthenticatedOwnerRoute: AuthenticatedOwnerRoute,
+  AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedWarpMasterRoute: AuthenticatedWarpMasterRoute,
