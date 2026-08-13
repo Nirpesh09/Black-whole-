@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { assertAdmin } from "./admin.server";
+import { OWNER_EMAIL } from "./user.functions";
 
 export type BadgeRow = {
   id: string;
