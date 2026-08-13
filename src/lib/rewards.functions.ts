@@ -53,11 +53,17 @@ async function loadStats(supabase: any, userId: string, email?: string | null) {
     founderRank = (count ?? 0) + 1;
   }
 
+  const isOwner = !!email && email.toLowerCase() === OWNER_EMAIL;
+  const profileComplete =
+    !!profile?.username && !!profile?.bio && !!profile?.avatar_url && profile?.is_public === true;
+
   return {
     sites: sites ?? 0,
     publishes: publishes ?? 0,
     streak: profile?.activity_streak ?? 0,
     founderRank,
+    isOwner,
+    verified: profileComplete && (publishes ?? 0) > 0,
     changelogSeenAt: (profile?.changelog_seen_at as string | null) ?? null,
   };
 }
