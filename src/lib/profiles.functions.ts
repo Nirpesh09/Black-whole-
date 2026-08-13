@@ -1,0 +1,193 @@
+// Public creator profiles: directory search, profile pages and self-editing.
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { z } from "zod";
+
+function publicClient() {
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
+  return createClient<Database>(process.env["SUPABASE_URL"]!, key, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
+        const h = new Headers(init?.headers);
+        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
+          h.delete("Authorization");
+        h.set("apikey", key);
+        return fetch(input, { ...init, headers: h });
+      },
+    },
+  });
+}
+
+const PUBLIC_COLUMNS =
+  "id, username, display_name, avatar_url, banner_url, bio, tagline, location, website_url, activity_streak, created_at";
+
+export type PublicProfile = {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  banner_url: string | null;
+  bio: string | null;
+  tagline: string | null;
+  location: string | null;
+  website_url: string | null;
+  activity_streak: number;
+  created_at: string;
+};
+
+export type ProfileBadge = { key: string; name: string; tier: string; earned_at: string };
+
+/** Directory search — public, no auth required. */
+export const searchProfiles = createServerFn({ method: "GET" })
+  .inputValidator((d: { q?: string }) =>
+    z.object({ q: z.string().max(60).optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const supabase = publicClient();
+    let query = supabase
+      .from("profiles")
+      .select(PUBLIC_COLUMNS)
+      .eq("is_public", true)
+      .order("activity_streak", { ascending: false })
+      .limit(48);
+
+    const q = (data.q ?? "").trim();
+    if (q) query = query.or(`username.ilike.%${q}%,display_name.ilike.%${q}%,tagline.ilike.%${q}%`);
+
+    const { data: rows } = await query;
+    const profiles = (rows ?? []) as unknown as PublicProfile[];
+    if (!profiles.length) return [] as (PublicProfile & { badges: ProfileBadge[] })[];
+
+    const { data: badgeRows } = await supabase
+      .from("user_badges")
+      .select("user_id, earned_at, badges(key, name, tier)")
+      .in(
+        "user_id",
+        profiles.map((p) => p.id),
+      );
+
+    const byUser = new Map<string, ProfileBadge[]>();
+    for (const r of (badgeRows ?? []) as unknown as {
+      user_id: string;
+      earned_at: string;
+      badges: { key: string; name: string; tier: string } | null;
+    }[]) {
+      if (!r.badges) continue;
+      const list = byUser.get(r.user_id) ?? [];
+      list.push({ ...r.badges, earned_at: r.earned_at });
+      byUser.set(r.user_id, list);
+    }
+
+    return profiles.map((p) => ({ ...p, badges: byUser.get(p.id) ?? [] }));
+  });
+
+/** A single public profile with badges and published sites. */
+export const getPublicProfile = createServerFn({ method: "GET" })
+  .inputValidator((d: { username: string }) =>
+    z.object({ username: z.string().min(1).max(60) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const supabase = publicClient();
+    const { data: rows } = await supabase
+      .from("profiles")
+      .select(PUBLIC_COLUMNS)
+      .eq("is_public", true)
+      .ilike("username", data.username)
+      .limit(1);
+
+    const profile = (rows ?? [])[0] as unknown as PublicProfile | undefined;
+    if (!profile) return null;
+
+    const [{ data: badgeRows }, { data: sites }] = await Promise.all([
+      supabase
+        .from("user_badges")
+        .select("earned_at, badges(key, name, tier, description)")
+        .eq("user_id", profile.id),
+      supabase
+        .from("projects")
+        .select("id, name, slug, prompt, updated_at")
+        .eq("user_id", profile.id)
+        .eq("published", true)
+        .order("updated_at", { ascending: false })
+        .limit(12),
+    ]);
+
+    const badges = ((badgeRows ?? []) as unknown as {
+      earned_at: string;
+      badges: { key: string; name: string; tier: string; description: string } | null;
+    }[])
+      .filter((r) => r.badges)
+      .map((r) => ({ ...r.badges!, earned_at: r.earned_at }));
+
+    return { profile, badges, sites: sites ?? [] };
+  });
+
+/** The caller's own editable profile. */
+export const getMyPublicProfile = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("profiles")
+      .select(`${PUBLIC_COLUMNS}, is_public`)
+      .eq("id", context.userId)
+      .maybeSingle();
+    return data;
+  });
+
+const USERNAME = /^[a-zA-Z0-9_]{3,24}$/;
+
+export const updateMyPublicProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      username?: string;
+      display_name?: string;
+      tagline?: string;
+      bio?: string;
+      banner_url?: string;
+      avatar_url?: string;
+      location?: string;
+      website_url?: string;
+      is_public?: boolean;
+    }) =>
+      z
+        .object({
+          username: z.string().optional(),
+          display_name: z.string().max(60).optional(),
+          tagline: z.string().max(120).optional(),
+          bio: z.string().max(600).optional(),
+          banner_url: z.string().max(600).optional(),
+          avatar_url: z.string().max(600).optional(),
+          location: z.string().max(80).optional(),
+          website_url: z.string().max(200).optional(),
+          is_public: z.boolean().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const patch: Record<string, unknown> = { ...data };
+
+    if (typeof data.username === "string") {
+      const u = data.username.trim();
+      if (!USERNAME.test(u))
+        throw new Error("Username must be 3-24 characters: letters, numbers or underscore.");
+      const { data: taken } = await context.supabase
+        .from("profiles")
+        .select("id")
+        .ilike("username", u)
+        .neq("id", context.userId)
+        .maybeSingle();
+      if (taken) throw new Error("That username is already taken.");
+      patch["username"] = u;
+    }
+
+    const { error } = await context.supabase
+      .from("profiles")
+      .update(patch as never)
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
