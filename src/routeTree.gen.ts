@@ -35,6 +35,7 @@ import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authentic
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
+import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
@@ -176,6 +177,11 @@ const PSlugRoute = PSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UUsernameRoute = UUsernameRouteImport.update({
+  id: '/u/$username',
+  path: '/u/$username',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -254,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
@@ -289,6 +296,7 @@ export interface FileRoutesByTo {
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
@@ -327,6 +335,7 @@ export interface FileRoutesById {
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
@@ -365,6 +374,7 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
+    | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/agent/$threadId'
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
+    | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/agent/$threadId'
@@ -437,6 +448,7 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
+    | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/agent/$threadId'
@@ -468,6 +480,7 @@ export interface RootRouteChildren {
   ApiAgentChatRoute: typeof ApiAgentChatRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   PSlugRoute: typeof PSlugRoute
+  UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
 }
@@ -656,6 +669,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/u/$username': {
+      id: '/u/$username'
+      path: '/u/$username'
+      fullPath: '/u/$username'
+      preLoaderRoute: typeof UUsernameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -789,6 +809,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentChatRoute: ApiAgentChatRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   PSlugRoute: PSlugRoute,
+  UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
 }
