@@ -16,6 +16,7 @@ import { Route as AdsensePolicyRouteImport } from './routes/adsense-policy'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -29,12 +30,14 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
 import { Route as AuthenticatedBadgesRouteImport } from './routes/_authenticated/badges'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
+import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
+import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
@@ -77,6 +80,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleRoute = PeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PricingRoute = PricingRouteImport.update({
@@ -146,6 +154,11 @@ const AuthenticatedOwnerRoute = AuthenticatedOwnerRouteImport.update({
   path: '/owner',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -174,6 +187,11 @@ const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
 const PSlugRoute = PSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UUsernameRoute = UUsernameRouteImport.update({
+  id: '/u/$username',
+  path: '/u/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
@@ -235,6 +253,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
+  '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -248,12 +267,14 @@ export interface FileRoutesByFullPath {
   '/agent': typeof AuthenticatedAgentRouteWithChildren
   '/badges': typeof AuthenticatedBadgesRoute
   '/owner': typeof AuthenticatedOwnerRoute
+  '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
@@ -271,6 +292,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
+  '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -283,12 +305,14 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/badges': typeof AuthenticatedBadgesRoute
   '/owner': typeof AuthenticatedOwnerRoute
+  '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
@@ -308,6 +332,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
+  '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -321,12 +346,14 @@ export interface FileRoutesById {
   '/_authenticated/agent': typeof AuthenticatedAgentRouteWithChildren
   '/_authenticated/badges': typeof AuthenticatedBadgesRoute
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
+  '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
+  '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
@@ -346,6 +373,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/forgot-password'
     | '/mcp'
+    | '/people'
     | '/pricing'
     | '/privacy'
     | '/reset-password'
@@ -359,12 +387,14 @@ export interface FileRouteTypes {
     | '/agent'
     | '/badges'
     | '/owner'
+    | '/profile'
     | '/settings'
     | '/usage'
     | '/warp-master'
     | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
+    | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/agent/$threadId'
@@ -382,6 +412,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/forgot-password'
     | '/mcp'
+    | '/people'
     | '/pricing'
     | '/privacy'
     | '/reset-password'
@@ -394,12 +425,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/badges'
     | '/owner'
+    | '/profile'
     | '/settings'
     | '/usage'
     | '/warp-master'
     | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
+    | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/agent/$threadId'
@@ -418,6 +451,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/forgot-password'
     | '/mcp'
+    | '/people'
     | '/pricing'
     | '/privacy'
     | '/reset-password'
@@ -431,12 +465,14 @@ export interface FileRouteTypes {
     | '/_authenticated/agent'
     | '/_authenticated/badges'
     | '/_authenticated/owner'
+    | '/_authenticated/profile'
     | '/_authenticated/settings'
     | '/_authenticated/usage'
     | '/_authenticated/warp-master'
     | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
+    | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/agent/$threadId'
@@ -456,6 +492,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   McpRoute: typeof McpRoute
+  PeopleRoute: typeof PeopleRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -468,6 +505,7 @@ export interface RootRouteChildren {
   ApiAgentChatRoute: typeof ApiAgentChatRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   PSlugRoute: typeof PSlugRoute
+  UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
 }
@@ -521,6 +559,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people': {
+      id: '/people'
+      path: '/people'
+      fullPath: '/people'
+      preLoaderRoute: typeof PeopleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pricing': {
@@ -614,6 +659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOwnerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/profile': {
+      id: '/_authenticated/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -654,6 +706,13 @@ declare module '@tanstack/react-router' {
       path: '/p/$slug'
       fullPath: '/p/$slug'
       preLoaderRoute: typeof PSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$username': {
+      id: '/u/$username'
+      path: '/u/$username'
+      fullPath: '/u/$username'
+      preLoaderRoute: typeof UUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.lovable/oauth/consent': {
@@ -748,6 +807,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentRoute: typeof AuthenticatedAgentRouteWithChildren
   AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
   AuthenticatedOwnerRoute: typeof AuthenticatedOwnerRoute
+  AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedWarpMasterRoute: typeof AuthenticatedWarpMasterRoute
@@ -759,6 +819,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgentRoute: AuthenticatedAgentRouteWithChildren,
   AuthenticatedBadgesRoute: AuthenticatedBadgesRoute,
   AuthenticatedOwnerRoute: AuthenticatedOwnerRoute,
+  AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedWarpMasterRoute: AuthenticatedWarpMasterRoute,
@@ -776,6 +837,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   McpRoute: McpRoute,
+  PeopleRoute: PeopleRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -789,6 +851,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentChatRoute: ApiAgentChatRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   PSlugRoute: PSlugRoute,
+  UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
 }

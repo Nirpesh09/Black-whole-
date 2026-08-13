@@ -916,38 +916,59 @@ export type Database = {
         Row: {
           activity_streak: number
           avatar_url: string | null
+          banner_url: string | null
+          bio: string | null
           changelog_seen_at: string | null
           created_at: string
           display_name: string | null
           id: string
+          is_public: boolean
           last_active_on: string | null
+          location: string | null
           plan: string
           referral_code: string | null
+          tagline: string | null
           updated_at: string
+          username: string | null
+          website_url: string | null
         }
         Insert: {
           activity_streak?: number
           avatar_url?: string | null
+          banner_url?: string | null
+          bio?: string | null
           changelog_seen_at?: string | null
           created_at?: string
           display_name?: string | null
           id: string
+          is_public?: boolean
           last_active_on?: string | null
+          location?: string | null
           plan?: string
           referral_code?: string | null
+          tagline?: string | null
           updated_at?: string
+          username?: string | null
+          website_url?: string | null
         }
         Update: {
           activity_streak?: number
           avatar_url?: string | null
+          banner_url?: string | null
+          bio?: string | null
           changelog_seen_at?: string | null
           created_at?: string
           display_name?: string | null
           id?: string
+          is_public?: boolean
           last_active_on?: string | null
+          location?: string | null
           plan?: string
           referral_code?: string | null
+          tagline?: string | null
           updated_at?: string
+          username?: string | null
+          website_url?: string | null
         }
         Relationships: []
       }

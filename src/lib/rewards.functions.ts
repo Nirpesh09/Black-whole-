@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { assertAdmin } from "./admin.server";
+import { OWNER_EMAIL } from "./user.functions";
 
 export type BadgeRow = {
   id: string;
@@ -27,7 +28,7 @@ export type BadgeState = {
 
 /** Real counters derived from the user's own rows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function loadStats(supabase: any, userId: string) {
+async function loadStats(supabase: any, userId: string, email?: string | null) {
 
   const [{ count: sites }, { count: publishes }, { data: profile }] = await Promise.all([
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", userId),
@@ -38,7 +39,7 @@ async function loadStats(supabase: any, userId: string) {
       .eq("published", true),
     supabase
       .from("profiles")
-      .select("activity_streak, created_at, changelog_seen_at")
+      .select("activity_streak, created_at, changelog_seen_at, username, bio, avatar_url, is_public")
       .eq("id", userId)
       .maybeSingle(),
   ]);
@@ -53,11 +54,17 @@ async function loadStats(supabase: any, userId: string) {
     founderRank = (count ?? 0) + 1;
   }
 
+  const isOwner = !!email && email.toLowerCase() === OWNER_EMAIL;
+  const profileComplete =
+    !!profile?.username && !!profile?.bio && !!profile?.avatar_url && profile?.is_public === true;
+
   return {
     sites: sites ?? 0,
     publishes: publishes ?? 0,
     streak: profile?.activity_streak ?? 0,
     founderRank,
+    isOwner,
+    verified: profileComplete && (publishes ?? 0) > 0,
     changelogSeenAt: (profile?.changelog_seen_at as string | null) ?? null,
   };
 }
@@ -76,6 +83,10 @@ function progressFor(b: BadgeRow, s: Awaited<ReturnType<typeof loadStats>>) {
         progress: s.founderRank <= b.requirement_value ? 1 : Math.min(s.sites, 500),
         target: s.founderRank <= b.requirement_value ? 1 : 500,
       };
+    case "owner":
+      return { progress: s.isOwner ? 1 : 0, target: 1 };
+    case "verified":
+      return { progress: s.verified ? 1 : 0, target: 1 };
     default:
       return { progress: 0, target: b.requirement_value };
   }
@@ -89,7 +100,7 @@ export const getBadgeState = createServerFn({ method: "GET" })
     const [{ data: badges }, { data: earned }, stats] = await Promise.all([
       supabase.from("badges").select("*").order("sort_order"),
       supabase.from("user_badges").select("badge_id, earned_at").eq("user_id", userId),
-      loadStats(supabase, userId),
+      loadStats(supabase, userId, (context.claims as { email?: string } | undefined)?.email ?? null),
     ]);
     const earnedMap = new Map((earned ?? []).map((e: any) => [e.badge_id, e.earned_at]));
     const list: BadgeState[] = ((badges ?? []) as BadgeRow[]).map((b) => {
@@ -117,7 +128,7 @@ export const syncBadges = createServerFn({ method: "POST" })
     const [{ data: badges }, { data: earned }, stats] = await Promise.all([
       supabase.from("badges").select("*").order("sort_order"),
       supabase.from("user_badges").select("badge_id").eq("user_id", userId),
-      loadStats(supabase, userId),
+      loadStats(supabase, userId, (context.claims as { email?: string } | undefined)?.email ?? null),
     ]);
     const has = new Set((earned ?? []).map((e: any) => e.badge_id));
     const toAward = ((badges ?? []) as BadgeRow[]).filter((b) => {

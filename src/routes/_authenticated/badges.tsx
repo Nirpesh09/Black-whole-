@@ -45,6 +45,15 @@ function BadgesPage() {
         >
           <ArrowLeft className="h-4 w-4" /> Back
         </Link>
+        <div className="mb-6 ml-4 inline-flex gap-4 text-sm font-medium">
+          <Link to="/profile" className="text-primary hover:underline">
+            Edit public profile
+          </Link>
+          <Link to="/people" className="text-primary hover:underline">
+            Browse creators
+          </Link>
+        </div>
+
 
         <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 sm:flex sm:justify-between">
           <div className="min-w-0">
