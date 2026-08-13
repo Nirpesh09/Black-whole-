@@ -83,6 +83,10 @@ function progressFor(b: BadgeRow, s: Awaited<ReturnType<typeof loadStats>>) {
         progress: s.founderRank <= b.requirement_value ? 1 : Math.min(s.sites, 500),
         target: s.founderRank <= b.requirement_value ? 1 : 500,
       };
+    case "owner":
+      return { progress: s.isOwner ? 1 : 0, target: 1 };
+    case "verified":
+      return { progress: s.verified ? 1 : 0, target: 1 };
     default:
       return { progress: 0, target: b.requirement_value };
   }
