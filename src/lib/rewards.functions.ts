@@ -27,7 +27,7 @@ export type BadgeState = {
 
 /** Real counters derived from the user's own rows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function loadStats(supabase: any, userId: string) {
+async function loadStats(supabase: any, userId: string, email?: string | null) {
 
   const [{ count: sites }, { count: publishes }, { data: profile }] = await Promise.all([
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", userId),
@@ -38,7 +38,7 @@ async function loadStats(supabase: any, userId: string) {
       .eq("published", true),
     supabase
       .from("profiles")
-      .select("activity_streak, created_at, changelog_seen_at")
+      .select("activity_streak, created_at, changelog_seen_at, username, bio, avatar_url, is_public")
       .eq("id", userId)
       .maybeSingle(),
   ]);
