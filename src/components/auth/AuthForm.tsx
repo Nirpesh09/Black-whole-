@@ -94,7 +94,12 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   const [success, setSuccess] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string | null; password?: string | null }>({});
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const runSignIn = useServerFn(signInSecure);
+  const runSignUp = useServerFn(signUpSecure);
   const renderKey = useRef(0);
+
 
   useEffect(() => {
     try {
