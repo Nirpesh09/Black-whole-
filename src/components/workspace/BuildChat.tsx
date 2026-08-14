@@ -90,7 +90,10 @@ function Bubble({
           onOpen={onOpenActivity}
           expanded={activityOpen}
         />
-        {plansFromParts(parts).map(({ key, plan }) => (
+        {plansFromParts(parts)
+          .filter(({ plan }) => !plan.awaiting_approval)
+          .map(({ key, plan }) => (
+
           <PlanCard
             key={key}
             plan={plan}
