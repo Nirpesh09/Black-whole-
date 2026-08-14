@@ -21,12 +21,14 @@ import {
   Users,
   Copy,
   Share2,
+  ShieldCheck,
 } from "lucide-react";
 import { CosmicBackground } from "@/components/cosmic/cosmic-background";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
 import { updateProfile, setPlan, getLedger, getReferralInfo } from "@/lib/user.functions";
+import { SecurityTab } from "@/components/settings/SecurityTab";
 import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -96,6 +98,7 @@ function SettingsPage() {
             className="rounded-2xl border border-border/60 bg-card/50 p-6 backdrop-blur"
           >
             {tab === "account" && <AccountTab />}
+            {tab === "security" && <SecurityTab />}
             {tab === "billing" && <BillingTab plan={me?.profile?.plan ?? "free"} balance={me?.credits?.balance ?? 0} />}
             {tab === "invite" && <InviteTab />}
             {tab === "keys" && <KeysTab />}
