@@ -47,7 +47,7 @@ function AdminLinks() {
     <>
       {admin?.isAdmin && (
         <Link
-          to="/admin"
+          to="/secure-admin-access"
           className="rounded-full px-3 py-2 text-sm transition-colors duration-200 hover:bg-[#F3F3F1]"
           style={{ color: "#6B6B6B" }}
         >

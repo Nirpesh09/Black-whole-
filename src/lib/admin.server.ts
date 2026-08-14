@@ -2,7 +2,10 @@
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Throws unless the caller holds the admin role. Uses the RLS-scoped user client. */
+/**
+ * Throws unless the caller holds the admin role AND a live admin grant issued
+ * by the isolated /secure-admin-access entry point (role + fresh 2FA).
+ */
 export async function assertAdmin(
   supabase: SupabaseClient<Database>,
   userId: string,
@@ -13,4 +16,9 @@ export async function assertAdmin(
   });
   if (error) throw new Error("Authorization check failed");
   if (!data) throw new Error("FORBIDDEN");
+
+  const { hasValidGrant } = await import("./admin-session.server");
+  if (!(await hasValidGrant(userId))) {
+    throw new Error("ADMIN_GRANT_REQUIRED: verify two-factor at /secure-admin-access");
+  }
 }

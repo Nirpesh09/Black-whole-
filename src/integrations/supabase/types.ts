@@ -113,6 +113,63 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_ip_blocks: {
+        Row: {
+          blocked_until: string
+          created_at: string
+          id: string
+          ip_address: string
+          reason: string | null
+        }
+        Insert: {
+          blocked_until: string
+          created_at?: string
+          id?: string
+          ip_address: string
+          reason?: string | null
+        }
+        Update: {
+          blocked_until?: string
+          created_at?: string
+          id?: string
+          ip_address?: string
+          reason?: string | null
+        }
+        Relationships: []
+      }
+      admin_login_log: {
+        Row: {
+          created_at: string
+          detail: string | null
+          email: string | null
+          id: string
+          ip_address: string | null
+          outcome: string
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail?: string | null
+          email?: string | null
+          id?: string
+          ip_address?: string | null
+          outcome: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string | null
+          email?: string | null
+          id?: string
+          ip_address?: string | null
+          outcome?: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       agent_action_log: {
         Row: {
           agent_id: string | null
@@ -874,6 +931,30 @@ export type Database = {
         }
         Relationships: []
       }
+      login_attempts: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          ip_address: string | null
+          successful: boolean
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          ip_address?: string | null
+          successful?: boolean
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          ip_address?: string | null
+          successful?: boolean
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           content: string | null
@@ -912,6 +993,30 @@ export type Database = {
           },
         ]
       }
+      mfa_recovery_codes: {
+        Row: {
+          code_hash: string
+          created_at: string
+          id: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          code_hash: string
+          created_at?: string
+          id?: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           activity_streak: number
@@ -925,10 +1030,14 @@ export type Database = {
           is_public: boolean
           last_active_on: string | null
           location: string | null
+          onboarding_completed_at: string | null
           plan: string
           referral_code: string | null
+          referral_source: string | null
+          referral_source_other: string | null
           tagline: string | null
           updated_at: string
+          user_role: string | null
           username: string | null
           website_url: string | null
         }
@@ -944,10 +1053,14 @@ export type Database = {
           is_public?: boolean
           last_active_on?: string | null
           location?: string | null
+          onboarding_completed_at?: string | null
           plan?: string
           referral_code?: string | null
+          referral_source?: string | null
+          referral_source_other?: string | null
           tagline?: string | null
           updated_at?: string
+          user_role?: string | null
           username?: string | null
           website_url?: string | null
         }
@@ -963,10 +1076,14 @@ export type Database = {
           is_public?: boolean
           last_active_on?: string | null
           location?: string | null
+          onboarding_completed_at?: string | null
           plan?: string
           referral_code?: string | null
+          referral_source?: string | null
+          referral_source_other?: string | null
           tagline?: string | null
           updated_at?: string
+          user_role?: string | null
           username?: string | null
           website_url?: string | null
         }

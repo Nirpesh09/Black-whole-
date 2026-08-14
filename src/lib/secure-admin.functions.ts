@@ -1,0 +1,147 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+/**
+ * Isolated admin access. Reaching the admin console requires, on the server:
+ *   1. a real `admin` row in user_roles (has_role), and
+ *   2. a fresh TOTP verification, which mints a short-lived httpOnly grant.
+ * A normal signed-in session alone is never sufficient.
+ */
+
+export const ADMIN_GRANT_MINUTES = 30;
+export const ADMIN_RATE_LIMIT = 5;
+export const ADMIN_RATE_WINDOW_MIN = 15;
+export const ADMIN_BLOCK_MINUTES = 60;
+
+export type AdminEntryState = {
+  isAdmin: boolean;
+  hasMfa: boolean;
+  hasGrant: boolean;
+  blocked: boolean;
+  blockedMinutes: number;
+  attemptsLeft: number;
+};
+
+/** What the admin entry screen should show for this visitor. */
+export const getAdminEntryState = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdminEntryState> => {
+    const admin = await import("./admin-session.server");
+    const request = getRequest();
+    const ip = admin.clientIpOf(request.headers);
+
+    const { data: isAdminRow } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    const isAdmin = !!isAdminRow;
+
+    const block = await admin.getIpBlock(ip);
+    const attempts = await admin.recentFailures(ip);
+
+    const { data: factors } = await context.supabase.auth.mfa.listFactors();
+    const hasMfa = (factors?.totp ?? []).some((f) => f.status === "verified");
+
+    return {
+      isAdmin,
+      hasMfa,
+      hasGrant: await admin.hasValidGrant(context.userId),
+      blocked: block > 0,
+      blockedMinutes: block,
+      attemptsLeft: Math.max(0, ADMIN_RATE_LIMIT - attempts),
+    };
+  });
+
+/**
+ * Verifies a TOTP code against the user's enrolled factor and, on success,
+ * mints the encrypted 30-minute admin grant cookie.
+ */
+export const unlockAdminConsole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ code: z.string().min(6).max(20) }).parse(data))
+  .handler(async ({ data, context }) => {
+    const admin = await import("./admin-session.server");
+    const request = getRequest();
+    const ip = admin.clientIpOf(request.headers);
+    const ua = request.headers.get("user-agent");
+    const email = (context.claims?.email as string | undefined) ?? null;
+
+    const blocked = await admin.getIpBlock(ip);
+    if (blocked > 0) {
+      return { ok: false as const, error: `Blocked. Try again in ${blocked} minutes.` };
+    }
+
+    const { data: isAdminRow } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdminRow) {
+      await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "denied", detail: "not an admin" });
+      await admin.escalate(ip);
+      return { ok: false as const, error: "Access denied." };
+    }
+
+    const { data: factors } = await context.supabase.auth.mfa.listFactors();
+    const factor = (factors?.totp ?? []).find((f) => f.status === "verified");
+    if (!factor) {
+      await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "denied", detail: "no verified TOTP factor" });
+      return { ok: false as const, error: "Enrol two-factor authentication before using the admin console.", needsMfa: true };
+    }
+
+    const code = data.code.trim().replace(/\s/g, "");
+    let verified = false;
+
+    if (/^\d{6}$/.test(code)) {
+      const { data: challenge, error: challengeError } = await context.supabase.auth.mfa.challenge({
+        factorId: factor.id,
+      });
+      if (!challengeError && challenge) {
+        const { error: verifyError } = await context.supabase.auth.mfa.verify({
+          factorId: factor.id,
+          challengeId: challenge.id,
+          code,
+        });
+        verified = !verifyError;
+      }
+    } else {
+      verified = await admin.consumeRecoveryCode(context.userId, code);
+    }
+
+    if (!verified) {
+      await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "failed", detail: "bad 2FA code" });
+      const failures = await admin.escalate(ip);
+      return {
+        ok: false as const,
+        error:
+          failures >= ADMIN_RATE_LIMIT
+            ? `Too many attempts. This IP is blocked for ${ADMIN_BLOCK_MINUTES} minutes.`
+            : "Incorrect code.",
+      };
+    }
+
+    await admin.mintGrant(context.userId);
+    await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "success", detail: null });
+    return { ok: true as const };
+  });
+
+export const lockAdminConsole = createServerFn({ method: "POST" }).handler(async () => {
+  const admin = await import("./admin-session.server");
+  await admin.clearGrant();
+  return { ok: true as const };
+});
+
+/** Admin login log, itself gated by admin role + a live grant. */
+export const listAdminLoginLog = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await import("./admin-session.server");
+    await admin.requireAdminGrant(context.supabase, context.userId);
+    const { data } = await context.supabase
+      .from("admin_login_log")
+      .select("id, email, ip_address, user_agent, outcome, detail, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    return { rows: data ?? [] };
+  });
