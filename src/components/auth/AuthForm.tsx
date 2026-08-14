@@ -113,7 +113,8 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const emailErr = validateEmail(email);
-    const passwordErr = validatePassword(password);
+    const passwordErr =
+      mode === "signup" ? validatePasswordPolicy(password) : password ? null : "Enter your password.";
     if (emailErr || passwordErr) {
       setErrors({ email: emailErr, password: passwordErr });
       return;
@@ -121,34 +122,78 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
     setErrors({});
     setLoading(true);
     try {
-      if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { display_name: fullName.trim() || email.split("@")[0], full_name: fullName.trim() || undefined },
-          },
-        });
-        if (error) throw error;
-        const { data: sess } = await supabase.auth.getSession();
-        if (sess.session) {
-          await finishSuccess();
-        } else {
-          toast.success("Account created! Check your email to confirm, then sign in.");
-          switchMode("signin");
-          setLoading(false);
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        await finishSuccess();
+      // Both paths run server-side: the password policy and the account
+      // lockout are enforced there, not in the browser.
+      const result =
+        mode === "signup"
+          ? await runSignUp({ data: { email, password, displayName: fullName.trim() || undefined } })
+          : await runSignIn({ data: { email, password } });
+
+      if (!result.ok) {
+        setLoading(false);
+        setErrors({ password: result.error });
+        toast.error(result.error);
+        return;
       }
+
+      if ("needsEmailConfirm" in result && result.needsEmailConfirm) {
+        toast.success("Account created! Check your email to confirm, then sign in.");
+        switchMode("signin");
+        setLoading(false);
+        return;
+      }
+
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: result.accessToken,
+        refresh_token: result.refreshToken,
+      });
+      if (sessionError) throw sessionError;
+
+      // If the account has an authenticator app, ask for the code before
+      // letting the session be used.
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const factor = (factors?.totp ?? []).find((f) => f.status === "verified");
+      if (factor) {
+        setMfaFactorId(factor.id);
+        setLoading(false);
+        return;
+      }
+
+      await finishSuccess();
     } catch (err) {
       setLoading(false);
       toast.error(err instanceof Error ? err.message : "Authentication failed");
     }
   }
+
+  async function submitMfa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaFactorId) return;
+    setLoading(true);
+    const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({
+      factorId: mfaFactorId,
+    });
+    if (challengeError || !challenge) {
+      setLoading(false);
+      toast.error("Could not verify the code. Try again.");
+      return;
+    }
+    const { error } = await supabase.auth.mfa.verify({
+      factorId: mfaFactorId,
+      challengeId: challenge.id,
+      code: mfaCode.trim(),
+    });
+    if (error) {
+      setLoading(false);
+      toast.error("That code didn't match.");
+      return;
+    }
+    setMfaFactorId(null);
+    setMfaCode("");
+    await finishSuccess();
+  }
+
+
 
   async function finishSuccess() {
     setLoading(false);
