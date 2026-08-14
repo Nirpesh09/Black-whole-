@@ -63,7 +63,7 @@ function Workspace() {
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
   const [activeCode, setActiveCode] = useState(0);
   const [view, setView] = useState<"preview" | "code" | "activity" | "plan">("preview");
-  const [plan, setPlan] = useState<AgentPlan | null>(null);
+  const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
   const approvePlanRef = useRef<(() => void) | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
@@ -193,7 +193,7 @@ function Workspace() {
             planOpen={view === "plan"}
             onBusyChange={setBusy}
             onPlan={(p, opts) => {
-              setPlan(p);
+              setAgentPlan(p);
               approvePlanRef.current = opts?.approve ?? null;
               if (!p && view === "plan") setView("preview");
               if (p && opts?.open) {
@@ -235,7 +235,7 @@ function Workspace() {
               >
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
-              {plan && (
+              {agentPlan && (
                 <button
                   onClick={() => setView("plan")}
                   className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
@@ -283,9 +283,9 @@ function Workspace() {
           </div>
 
           <div className="relative min-h-0 flex-1">
-            {view === "plan" && plan && (
+            {view === "plan" && agentPlan && (
               <PlanPanel
-                plan={plan}
+                plan={agentPlan}
                 disabled={busy}
                 onApprove={() => {
                   approvePlanRef.current?.();
