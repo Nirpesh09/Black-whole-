@@ -40,7 +40,7 @@ function Onboarding() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!valid || userRole === "" || source === "") return;
+    if (!valid) return;
     setSaving(true);
     const res = await save({
       data: {
