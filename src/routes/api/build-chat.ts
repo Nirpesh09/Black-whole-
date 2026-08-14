@@ -341,8 +341,9 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
           propose_plan: tool({
-            description:
-               "Show the build plan as a visible checkpoint, then continue building in the same run.",
+            description: planMode
+              ? "Present the complete plan for the user to approve. No code is written in plan mode."
+              : "Show the build plan as a visible checkpoint, then continue building in the same run.",
             inputSchema: z.object({
               title: z.string(),
               design_direction: z.string(),
@@ -352,11 +353,14 @@ export const Route = createFileRoute("/api/build-chat")({
               steps: z.array(z.string()),
             }),
             execute: async (plan) => ({
-              plan,
-               awaiting_approval: false,
-               summary: `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
+              plan: { ...plan, awaiting_approval: planMode },
+              awaiting_approval: planMode,
+              summary: planMode
+                ? `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Waiting for your approval.`
+                : `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
             }),
           }),
+
 
           web_search: tool({
             description: "Search the live web for current information. Returns real sources.",
