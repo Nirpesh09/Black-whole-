@@ -25,7 +25,14 @@ import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 
-type ChatBody = { messages?: UIMessage[]; projectId?: string; model?: string };
+type ChatBody = {
+  messages?: UIMessage[];
+  projectId?: string;
+  model?: string;
+  /** Power Mode: draft with the chosen model, then refine with Mistral Codestral. */
+  powerMode?: boolean;
+};
+
 
 type CodeFile = { path: string; content: string };
 type FileOperation = {
