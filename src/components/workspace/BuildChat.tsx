@@ -258,6 +258,26 @@ export function BuildChat({
     setInput("");
   }, [input, busy, sendMessage]);
 
+  // The plan produced in Plan mode never fills the chat: it lives in a compact
+  // bar above the composer, and its full text opens in the preview pane.
+  const pendingPlan = useMemo(() => latestPendingPlan(messages as { parts?: AnyPart[] }[]), [
+    messages,
+  ]);
+
+  const approvePlan = useCallback(() => {
+    if (!pendingPlan || busy) return;
+    setBuildMode("build");
+    onPlan?.(null);
+    sendMessage({ text: approvalMessage(pendingPlan) });
+  }, [pendingPlan, busy, sendMessage, onPlan]);
+
+  useEffect(() => {
+    onPlan?.(pendingPlan, { approve: approvePlan });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPlan]);
+
+
+
   return (
     <>
       <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-4 cosmic-scroll">
