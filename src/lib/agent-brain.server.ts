@@ -272,5 +272,27 @@ Return the corrected FULL content in fixedFiles for every file that needed a cha
     console.error("[buildPremiumSite] review pass failed:", err);
   }
 
-  return { files, html: assembleHtml(files), issues };
+  // ---- Power Mode: a second, independent refinement pass by Mistral Codestral. ----
+  let refineNotes: string[] | undefined;
+  let refineSkipped: string | undefined;
+  if (opts.powerMode) {
+    opts.onStage?.("refine", "running", "Codestral refinement pass");
+    const { refineWithMistral } = await import("./power-mode.server");
+    const refined = await refineWithMistral(files, { prompt: opts.prompt });
+    files = refined.files;
+    refineNotes = refined.notes;
+    refineSkipped = refined.skippedReason;
+    opts.onStage?.(
+      "refine",
+      "done",
+      refined.ran
+        ? refined.notes.length
+          ? `${refined.notes.length} fix(es) applied`
+          : "no changes needed"
+        : (refined.skippedReason ?? "skipped"),
+    );
+  }
+
+  return { files, html: assembleHtml(files), issues, refineNotes, refineSkipped };
+
 }
