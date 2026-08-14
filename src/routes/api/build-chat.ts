@@ -208,12 +208,45 @@ export const Route = createFileRoute("/api/build-chat")({
           code_generation: "code_generation",
         };
 
-        // A Normal Agent conversation must not get a code-writing tool merely because
-        // the user is in a workspace. This is the safety boundary against false claims.
-        const canBuild = intent === "code_generation";
         // The user approves a plan by sending it back into the chat, so approval
         // is part of the real transcript rather than hidden client state.
         const planApproved = /^approved\s*—|^approved -|^approved\b/i.test(lastUserText.trim());
+
+        // Plan mode: the agent researches and designs a full plan, and writes no
+        // code at all until the user approves it from the plan bar.
+        const planMode = body.mode === "plan" && !planApproved && intent !== "conversation";
+
+        // A Normal Agent conversation must not get a code-writing tool merely because
+        // the user is in a workspace. This is the safety boundary against false claims.
+        const canBuild = intent === "code_generation" && !planMode;
+
+        // Planning is a deeper, more expensive run than a plain build turn.
+        const PLAN_CREDITS = 2;
+        if (planMode) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: credits } = await supabaseAdmin
+            .from("credits")
+            .select("balance")
+            .eq("user_id", userId)
+            .maybeSingle();
+          const balance = credits?.balance ?? 0;
+          if (balance < PLAN_CREDITS) {
+            return new Response(
+              `Plan mode needs ${PLAN_CREDITS} credits and you have ${balance}. Switch to Build mode or top up.`,
+              { status: 402 },
+            );
+          }
+          await supabaseAdmin
+            .from("credits")
+            .update({ balance: balance - PLAN_CREDITS })
+            .eq("user_id", userId);
+          await supabaseAdmin.from("credit_ledger").insert({
+            user_id: userId,
+            delta: -PLAN_CREDITS,
+            reason: "Plan mode — full plan before build",
+          });
+        }
+
 
         const system = [
           `You are Warp Agent — the builder agent inside Warp, an AI website builder. You work like a senior product engineer: understand, plan, get approval, build, review.`,
