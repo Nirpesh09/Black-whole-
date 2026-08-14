@@ -387,6 +387,10 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
             }
           />
 
+          {mode === "signup" && <PasswordStrength password={password} />}
+
+
+
           {mode === "signin" && (
             <div className="text-right">
               <a href="/forgot-password" className="text-xs text-[#F2532A] hover:underline">
