@@ -120,6 +120,8 @@ export function BuildChat({
   onOpenActivity,
   activityOpen,
   onBusyChange,
+  onPlan,
+  planOpen,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
@@ -129,6 +131,9 @@ export function BuildChat({
   onOpenActivity?: (activity: Activity) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  /** Pending plan changes — the preview pane shows the full plan. */
+  onPlan?: (plan: AgentPlan | null, opts?: { open?: boolean; approve?: () => void }) => void;
+  planOpen?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -142,6 +147,9 @@ export function BuildChat({
   const [powerMode, setPowerMode] = useState(false);
   const powerRef = useRef(powerMode);
   powerRef.current = powerMode;
+  const [buildMode, setBuildMode] = useState<"build" | "plan">("build");
+  const modeRef = useRef(buildMode);
+  modeRef.current = buildMode;
   const lastSiteRef = useRef<string>("");
 
   const transport = useMemo(
@@ -158,11 +166,13 @@ export function BuildChat({
             projectId,
             model: modelRef.current,
             powerMode: powerRef.current,
+            mode: modeRef.current,
           },
         }),
       }),
     [projectId],
   );
+
 
 
   const { messages, sendMessage, status, setMessages, stop, error } = useChat({
