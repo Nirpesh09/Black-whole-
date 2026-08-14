@@ -95,6 +95,8 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string | null; password?: string | null }>({});
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [adminPortal, setAdminPortal] = useState(false);
+  const [adminNotice, setAdminNotice] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
   const runSignIn = useServerFn(signInSecure);
   const runSignUp = useServerFn(signUpSecure);
@@ -104,6 +106,7 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
+      if (params.get("admin") === "1") setAdminPortal(true);
       const ref = params.get("ref");
       if (ref) localStorage.setItem("cosmic_ref_code", ref.trim().toUpperCase());
     } catch { /* ignore */ }
@@ -132,10 +135,16 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
       const result =
         mode === "signup"
           ? await runSignUp({ data: { email, password, displayName: fullName.trim() || undefined } })
-          : await runSignIn({ data: { email, password } });
+          : await runSignIn({ data: { email, password, adminPortal } });
 
       if (!result.ok) {
         setLoading(false);
+        if ("adminPortal" in result && result.adminPortal) {
+          setAdminNotice(true);
+          setErrors({});
+          toast.error(result.error);
+          return;
+        }
         setErrors({ password: result.error });
         toast.error(result.error);
         return;
@@ -203,7 +212,10 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   async function finishSuccess() {
     setLoading(false);
     setSuccess(true);
-    setTimeout(() => navigate({ to: redirectTo }), 650);
+    setTimeout(
+      () => navigate({ to: adminPortal ? "/secure-admin-access" : redirectTo }),
+      650,
+    );
   }
 
   async function handleGoogle() {
@@ -250,11 +262,39 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
           </div>
         </div>
 
+        {adminPortal && (
+          <div className="mb-4 rounded-xl border border-[#F2532A]/30 bg-[#FFF7ED] px-4 py-3 text-center">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#C2410C]">
+              Secure admin entry
+            </p>
+            <p className="mt-1 text-xs text-[#78716C]">
+              Sign in, then verify your authenticator code to unlock the console.
+            </p>
+          </div>
+        )}
+
+        {adminNotice && !adminPortal && (
+          <div className="mb-4 rounded-xl border border-[#F2532A]/40 bg-[#FFF7ED] px-4 py-3">
+            <p className="text-sm font-semibold text-[#1C1917]">
+              Administrators don&apos;t sign in here
+            </p>
+            <p className="mt-1 text-xs text-[#78716C]">
+              Your account has admin access. Use the secure admin entry point instead:
+            </p>
+            <a
+              href="/auth?admin=1"
+              className="mt-2 inline-flex rounded-lg bg-[#F2532A] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              Go to secure admin sign-in
+            </a>
+          </div>
+        )}
+
         <h1
           className="text-center text-2xl font-bold text-[#1C1917]"
           style={{ letterSpacing: "-0.03em" }}
         >
-          {mode === "signin" ? "Welcome back" : "Create your account"}
+          {adminPortal ? "Admin sign-in" : mode === "signin" ? "Welcome back" : "Create your account"}
         </h1>
         <p className="mt-1.5 text-center text-sm text-[#78716C]">
           Warp your idea into a website — in seconds.
