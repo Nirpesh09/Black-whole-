@@ -9,7 +9,10 @@ export type AgentPlan = {
   files?: string[];
   steps?: string[];
   approved?: boolean;
+  /** True when the plan came from Plan mode and no code was written yet. */
+  awaiting_approval?: boolean;
 };
+
 
 /**
  * The plan card the agent streams before it writes any code. Nothing is built
