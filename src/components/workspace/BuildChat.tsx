@@ -318,7 +318,48 @@ export function BuildChat({
       </div>
 
       <div className="shrink-0 border-t border-border/60 p-3">
+        {/* Pending plan — compact, above the composer, never inside the chat. */}
+        {pendingPlan && (
+          <div className="mb-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+              Plan ready — approve to build
+            </p>
+            <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
+              {pendingPlan.title || "Proposed build"}
+            </p>
+            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+              {[
+                pendingPlan.pages?.length ? `${pendingPlan.pages.length} pages` : null,
+                pendingPlan.files?.length ? `${pendingPlan.files.length} files` : null,
+                pendingPlan.steps?.length ? `${pendingPlan.steps.length} steps` : null,
+                pendingPlan.design_direction,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                onClick={approvePlan}
+                disabled={busy}
+                className="rounded-lg bg-gradient-cosmic px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+              >
+                Approve &amp; build
+              </button>
+              <button
+                onClick={() => onPlan?.(pendingPlan, { open: true, approve: approvePlan })}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                  planOpen
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border/70 text-foreground"
+                }`}
+              >
+                See full plan
+              </button>
+            </div>
+          </div>
+        )}
         {detectedUrls.length > 0 && (
+
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             {detectedUrls.map((u) => (
               <span
