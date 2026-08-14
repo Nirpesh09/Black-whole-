@@ -380,7 +380,30 @@ export function BuildChat({
           className="relative flex items-end gap-2 rounded-xl border bg-card/60 p-2"
           style={{ borderColor: detectedUrls.length > 0 ? "#16A34A" : undefined }}
         >
+          <div className="flex h-9 shrink-0 items-center rounded-lg border border-border/70 bg-muted/50 p-0.5">
+            {(["build", "plan"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setBuildMode(m)}
+                aria-pressed={buildMode === m}
+                title={
+                  m === "plan"
+                    ? "Plan mode: research and design a full plan first (costs 2 credits)"
+                    : "Build mode: build straight away"
+                }
+                className={`h-8 rounded-md px-2.5 text-xs font-medium capitalize transition ${
+                  buildMode === m
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
           <ModelPicker value={modelId} onChange={choose} />
+
           <button
             type="button"
             onClick={() => setPowerMode((p) => !p)}
