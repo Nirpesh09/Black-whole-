@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { WarpLogo } from "@/components/WarpLogo";
+import { PasswordStrength } from "@/components/auth/PasswordStrength";
+import { validatePasswordPolicy } from "@/lib/password-policy";
+import { signInSecure, signUpSecure } from "@/lib/security.functions";
 
 type Mode = "signin" | "signup";
-
-function validatePassword(password: string): string | null {
-  if (password.length < 6) return "Password must be at least 6 characters.";
-  return null;
-}
 
 function validateEmail(email: string): string | null {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
   return null;
 }
+
 
 /** Light-theme floating-label input. */
 function FloatingInput({
