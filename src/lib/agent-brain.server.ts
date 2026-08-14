@@ -224,6 +224,7 @@ Design brief:
 ${brief}${previous}`;
 
   let object: z.infer<typeof filesSchema>;
+  opts.onStage?.("draft", "running", "Drafting the project");
   try {
     const buildResult = streamText({
       model: provider,
@@ -241,6 +242,8 @@ ${brief}${previous}`;
   let files = (object.files ?? []).filter((f) => f.path && f.content);
   if (files.length === 0) throw new Error("The build returned no files.");
   files = splitSingleFile(files);
+  opts.onStage?.("draft", "done", `${files.length} file(s) drafted`);
+
 
 
   // ---- Self-review: the agent audits its own output before reporting done. ----
