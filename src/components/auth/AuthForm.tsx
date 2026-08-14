@@ -316,8 +316,37 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
           <span className="h-px flex-1 bg-[#E5E3DE]" />
         </div>
 
+        {/* Two-factor step */}
+        {mfaFactorId && (
+          <form onSubmit={submitMfa} className="mt-5 space-y-3">
+            <p className="text-sm text-[#78716C]">
+              Enter the 6-digit code from your authenticator app.
+            </p>
+            <FloatingInput
+              id="mfa"
+              label="Authentication code"
+              value={mfaCode}
+              onChange={setMfaCode}
+              autoComplete="one-time-code"
+            />
+            <button
+              type="submit"
+              disabled={loading || mfaCode.trim().length < 6}
+              className="w-full rounded-xl px-4 py-3 text-sm font-semibold text-white disabled:opacity-70"
+              style={{ background: "linear-gradient(135deg,#F2532A,#d94020)" }}
+            >
+              {loading ? "Verifying…" : "Verify code"}
+            </button>
+          </form>
+        )}
+
         {/* Email form */}
-        <form onSubmit={handleSubmit} className="space-y-3" key={renderKey.current}>
+        <form
+          onSubmit={handleSubmit}
+          className={`space-y-3 ${mfaFactorId ? "hidden" : ""}`}
+          key={renderKey.current}
+        >
+
           {mode === "signup" && (
             <div style={{ animation: "authSlideUp 0.3s cubic-bezier(0.22,1,0.36,1) both" }}>
               <FloatingInput
