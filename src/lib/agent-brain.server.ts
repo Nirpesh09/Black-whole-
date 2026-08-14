@@ -168,6 +168,9 @@ export type PremiumBuild = {
   files: GeneratedFile[];
   html: string;
   issues: string[];
+  /** Notes from the Power Mode refinement pass, when it ran. */
+  refineNotes?: string[];
+  refineSkipped?: string;
 };
 
 /**
@@ -181,7 +184,11 @@ export async function buildPremiumSite(opts: {
   previousFiles?: GeneratedFile[];
   name: string;
   modelId?: string;
+  /** Power Mode: run a second Mistral Codestral refinement pass over the draft. */
+  powerMode?: boolean;
+  onStage?: (stage: "draft" | "refine", status: "running" | "done", detail?: string) => void;
 }): Promise<PremiumBuild> {
+
   const provider = getModelProvider(opts.modelId);
   const a = opts.analysis;
 
