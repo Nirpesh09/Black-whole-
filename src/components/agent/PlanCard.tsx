@@ -150,6 +150,19 @@ export function plansFromParts(parts: any[]): { key: string; plan: AgentPlan }[]
   return out;
 }
 
+/** The newest plan that is still waiting for the user to approve it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function latestPendingPlan(messages: { parts?: any[] }[]): AgentPlan | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const plans = plansFromParts((messages[i]?.parts ?? []) as any[]);
+    const pending = [...plans].reverse().find(({ plan }) => plan.awaiting_approval);
+    if (pending) return pending.plan;
+    if (plans.length) return null;
+  }
+  return null;
+}
+
+
 export function approvalMessage(plan: AgentPlan): string {
   return `Approved — build this plan exactly as proposed:\n${JSON.stringify(plan)}`;
 }
