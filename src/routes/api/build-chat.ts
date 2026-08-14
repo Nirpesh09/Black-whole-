@@ -31,7 +31,10 @@ type ChatBody = {
   model?: string;
   /** Power Mode: draft with the chosen model, then refine with Mistral Codestral. */
   powerMode?: boolean;
+  /** "plan" produces an approvable plan only; "build" writes real code. */
+  mode?: "build" | "plan";
 };
+
 
 
 type CodeFile = { path: string; content: string };
