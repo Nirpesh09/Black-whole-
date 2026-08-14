@@ -573,16 +573,21 @@ export const Route = createFileRoute("/api/build-chat")({
         const tools: ToolSet =
           intent === "conversation"
             ? {}
-            : canBuild
-              ? baseTools
-              : Object.fromEntries(
-                  Object.entries(baseTools).filter(
-                    ([name]) =>
-                      name !== "build_website" &&
-                      name !== "propose_plan" &&
-                      name !== "analyze_request",
-                  ),
-                );
+            : planMode
+              ? Object.fromEntries(
+                  Object.entries(baseTools).filter(([name]) => name !== "build_website"),
+                )
+              : canBuild
+                ? baseTools
+                : Object.fromEntries(
+                    Object.entries(baseTools).filter(
+                      ([name]) =>
+                        name !== "build_website" &&
+                        name !== "propose_plan" &&
+                        name !== "analyze_request",
+                    ),
+                  );
+
 
         const stream = createUIMessageStream({
           originalMessages: messages,
