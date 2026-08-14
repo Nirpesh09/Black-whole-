@@ -36,11 +36,13 @@ export const Route = createFileRoute("/_authenticated/settings")({
 
 const TABS = [
   { id: "account", label: "Account", icon: User },
+  { id: "security", label: "Security", icon: ShieldCheck },
   { id: "billing", label: "Billing", icon: CreditCard },
   { id: "invite", label: "Invite & Earn", icon: Gift },
   { id: "keys", label: "API Keys", icon: KeyRound },
   { id: "appearance", label: "Appearance", icon: Palette },
 ] as const;
+
 
 type TabId = (typeof TABS)[number]["id"];
 
