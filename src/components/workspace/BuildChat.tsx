@@ -12,9 +12,12 @@ import type { Activity } from "@/components/agent/activity";
 import {
   PlanCard,
   plansFromParts,
+  latestPendingPlan,
   approvalMessage,
   editMessage,
+  type AgentPlan,
 } from "@/components/agent/PlanCard";
+
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -87,15 +90,18 @@ function Bubble({
           onOpen={onOpenActivity}
           expanded={activityOpen}
         />
-        {plansFromParts(parts).map(({ key, plan }) => (
-          <PlanCard
-            key={key}
-            plan={plan}
-            disabled={streaming}
-            onApprove={(p) => onSend(approvalMessage(p))}
-            onEdit={(p, change) => onSend(editMessage(p, change))}
-          />
-        ))}
+        {plansFromParts(parts)
+          .filter(({ plan }) => !plan.awaiting_approval)
+          .map(({ key, plan }) => (
+            <PlanCard
+              key={key}
+              plan={plan}
+              disabled={streaming}
+              onApprove={(p) => onSend(approvalMessage(p))}
+              onEdit={(p, change) => onSend(editMessage(p, change))}
+            />
+          ))}
+
 
         {text && (
           <div className="prose prose-sm max-w-none text-sm leading-relaxed prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-a:text-primary prose-li:text-foreground prose-code:text-foreground">
@@ -114,6 +120,8 @@ export function BuildChat({
   onOpenActivity,
   activityOpen,
   onBusyChange,
+  onPlan,
+  planOpen,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
@@ -123,6 +131,9 @@ export function BuildChat({
   onOpenActivity?: (activity: Activity) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  /** Pending plan changes — the preview pane shows the full plan. */
+  onPlan?: (plan: AgentPlan | null, opts?: { open?: boolean; approve?: () => void }) => void;
+  planOpen?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -136,6 +147,9 @@ export function BuildChat({
   const [powerMode, setPowerMode] = useState(false);
   const powerRef = useRef(powerMode);
   powerRef.current = powerMode;
+  const [buildMode, setBuildMode] = useState<"build" | "plan">("build");
+  const modeRef = useRef(buildMode);
+  modeRef.current = buildMode;
   const lastSiteRef = useRef<string>("");
 
   const transport = useMemo(
@@ -152,11 +166,13 @@ export function BuildChat({
             projectId,
             model: modelRef.current,
             powerMode: powerRef.current,
+            mode: modeRef.current,
           },
         }),
       }),
     [projectId],
   );
+
 
 
   const { messages, sendMessage, status, setMessages, stop, error } = useChat({
@@ -242,6 +258,26 @@ export function BuildChat({
     setInput("");
   }, [input, busy, sendMessage]);
 
+  // The plan produced in Plan mode never fills the chat: it lives in a compact
+  // bar above the composer, and its full text opens in the preview pane.
+  const pendingPlan = useMemo(() => latestPendingPlan(messages as { parts?: AnyPart[] }[]), [
+    messages,
+  ]);
+
+  const approvePlan = useCallback(() => {
+    if (!pendingPlan || busy) return;
+    setBuildMode("build");
+    onPlan?.(null);
+    sendMessage({ text: approvalMessage(pendingPlan) });
+  }, [pendingPlan, busy, sendMessage, onPlan]);
+
+  useEffect(() => {
+    onPlan?.(pendingPlan, { approve: approvePlan });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPlan]);
+
+
+
   return (
     <>
       <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-4 cosmic-scroll">
@@ -282,7 +318,48 @@ export function BuildChat({
       </div>
 
       <div className="shrink-0 border-t border-border/60 p-3">
+        {/* Pending plan — compact, above the composer, never inside the chat. */}
+        {pendingPlan && (
+          <div className="mb-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+              Plan ready — approve to build
+            </p>
+            <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
+              {pendingPlan.title || "Proposed build"}
+            </p>
+            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+              {[
+                pendingPlan.pages?.length ? `${pendingPlan.pages.length} pages` : null,
+                pendingPlan.files?.length ? `${pendingPlan.files.length} files` : null,
+                pendingPlan.steps?.length ? `${pendingPlan.steps.length} steps` : null,
+                pendingPlan.design_direction,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                onClick={approvePlan}
+                disabled={busy}
+                className="rounded-lg bg-gradient-cosmic px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+              >
+                Approve &amp; build
+              </button>
+              <button
+                onClick={() => onPlan?.(pendingPlan, { open: true, approve: approvePlan })}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                  planOpen
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border/70 text-foreground"
+                }`}
+              >
+                See full plan
+              </button>
+            </div>
+          </div>
+        )}
         {detectedUrls.length > 0 && (
+
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             {detectedUrls.map((u) => (
               <span
@@ -303,7 +380,30 @@ export function BuildChat({
           className="relative flex items-end gap-2 rounded-xl border bg-card/60 p-2"
           style={{ borderColor: detectedUrls.length > 0 ? "#16A34A" : undefined }}
         >
+          <div className="flex h-9 shrink-0 items-center rounded-lg border border-border/70 bg-muted/50 p-0.5">
+            {(["build", "plan"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setBuildMode(m)}
+                aria-pressed={buildMode === m}
+                title={
+                  m === "plan"
+                    ? "Plan mode: research and design a full plan first (costs 2 credits)"
+                    : "Build mode: build straight away"
+                }
+                className={`h-8 rounded-md px-2.5 text-xs font-medium capitalize transition ${
+                  buildMode === m
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
           <ModelPicker value={modelId} onChange={choose} />
+
           <button
             type="button"
             onClick={() => setPowerMode((p) => !p)}

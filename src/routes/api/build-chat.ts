@@ -31,7 +31,10 @@ type ChatBody = {
   model?: string;
   /** Power Mode: draft with the chosen model, then refine with Mistral Codestral. */
   powerMode?: boolean;
+  /** "plan" produces an approvable plan only; "build" writes real code. */
+  mode?: "build" | "plan";
 };
+
 
 
 type CodeFile = { path: string; content: string };
@@ -205,12 +208,45 @@ export const Route = createFileRoute("/api/build-chat")({
           code_generation: "code_generation",
         };
 
-        // A Normal Agent conversation must not get a code-writing tool merely because
-        // the user is in a workspace. This is the safety boundary against false claims.
-        const canBuild = intent === "code_generation";
         // The user approves a plan by sending it back into the chat, so approval
         // is part of the real transcript rather than hidden client state.
         const planApproved = /^approved\s*—|^approved -|^approved\b/i.test(lastUserText.trim());
+
+        // Plan mode: the agent researches and designs a full plan, and writes no
+        // code at all until the user approves it from the plan bar.
+        const planMode = body.mode === "plan" && !planApproved && intent !== "conversation";
+
+        // A Normal Agent conversation must not get a code-writing tool merely because
+        // the user is in a workspace. This is the safety boundary against false claims.
+        const canBuild = intent === "code_generation" && !planMode;
+
+        // Planning is a deeper, more expensive run than a plain build turn.
+        const PLAN_CREDITS = 2;
+        if (planMode) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: credits } = await supabaseAdmin
+            .from("credits")
+            .select("balance")
+            .eq("user_id", userId)
+            .maybeSingle();
+          const balance = credits?.balance ?? 0;
+          if (balance < PLAN_CREDITS) {
+            return new Response(
+              `Plan mode needs ${PLAN_CREDITS} credits and you have ${balance}. Switch to Build mode or top up.`,
+              { status: 402 },
+            );
+          }
+          await supabaseAdmin
+            .from("credits")
+            .update({ balance: balance - PLAN_CREDITS })
+            .eq("user_id", userId);
+          await supabaseAdmin.from("credit_ledger").insert({
+            user_id: userId,
+            delta: -PLAN_CREDITS,
+            reason: "Plan mode — full plan before build",
+          });
+        }
+
 
         const system = [
           `You are Warp Agent — the builder agent inside Warp, an AI website builder. You work like a senior product engineer: understand, plan, get approval, build, review.`,
@@ -228,14 +264,25 @@ export const Route = createFileRoute("/api/build-chat")({
           `- list_files / read_file: inspect the project's current code before changing it.`,
           `- build_website: create or modify the real multi-file site. Writes every file to durable storage and self-reviews the result before returning.`,
           ``,
-          `BUILD WORKFLOW (never skip a step):`,
-          `1. Call analyze_request first for anything that involves building or changing the site.`,
-          `2. If the analysis says clarification is genuinely needed, ask that ONE question with its 2-3 concrete options and stop.`,
-           `3. Otherwise call propose_plan, then continue immediately to build_website in the same run. The plan is a visible checkpoint, not a blocker.`,
-           `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
+          planMode
+            ? [
+                `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
+                `1. Call analyze_request on the user's brief.`,
+                `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
+                `3. Call propose_plan exactly once with a complete, specific plan: title, design direction (palette, type, motion), every page, every section, every file, and ordered build steps.`,
+                `4. Then write a short markdown summary of the plan and stop. Tell the user to press "Approve & build" to start the build.`,
+              ].join("\n")
+            : [
+                `BUILD WORKFLOW (never skip a step):`,
+                `1. Call analyze_request first for anything that involves building or changing the site.`,
+                `2. If the analysis says clarification is genuinely needed, ask that ONE question with its 2-3 concrete options and stop.`,
+                `3. Otherwise call propose_plan, then continue immediately to build_website in the same run. The plan is a visible checkpoint, not a blocker.`,
+                `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
+              ].join("\n"),
           planApproved
-             ? `- The user has approved the plan. Call build_website immediately.`
+             ? `- The user has approved the plan. Call build_website immediately and build exactly what the approved plan describes.`
             : ``,
+
           ``,
           `RULES:`,
           `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
@@ -294,8 +341,9 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
           propose_plan: tool({
-            description:
-               "Show the build plan as a visible checkpoint, then continue building in the same run.",
+            description: planMode
+              ? "Present the complete plan for the user to approve. No code is written in plan mode."
+              : "Show the build plan as a visible checkpoint, then continue building in the same run.",
             inputSchema: z.object({
               title: z.string(),
               design_direction: z.string(),
@@ -305,11 +353,14 @@ export const Route = createFileRoute("/api/build-chat")({
               steps: z.array(z.string()),
             }),
             execute: async (plan) => ({
-              plan,
-               awaiting_approval: false,
-               summary: `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
+              plan: { ...plan, awaiting_approval: planMode },
+              awaiting_approval: planMode,
+              summary: planMode
+                ? `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Waiting for your approval.`
+                : `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
             }),
           }),
+
 
           web_search: tool({
             description: "Search the live web for current information. Returns real sources.",
@@ -573,16 +624,21 @@ export const Route = createFileRoute("/api/build-chat")({
         const tools: ToolSet =
           intent === "conversation"
             ? {}
-            : canBuild
-              ? baseTools
-              : Object.fromEntries(
-                  Object.entries(baseTools).filter(
-                    ([name]) =>
-                      name !== "build_website" &&
-                      name !== "propose_plan" &&
-                      name !== "analyze_request",
-                  ),
-                );
+            : planMode
+              ? Object.fromEntries(
+                  Object.entries(baseTools).filter(([name]) => name !== "build_website"),
+                )
+              : canBuild
+                ? baseTools
+                : Object.fromEntries(
+                    Object.entries(baseTools).filter(
+                      ([name]) =>
+                        name !== "build_website" &&
+                        name !== "propose_plan" &&
+                        name !== "analyze_request",
+                    ),
+                  );
+
 
         const stream = createUIMessageStream({
           originalMessages: messages,

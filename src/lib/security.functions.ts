@@ -10,10 +10,13 @@ const credentials = z.object({
   displayName: z.string().max(80).optional(),
 });
 
+/** The single, unlisted entry point administrators must use. */
+export const ADMIN_SIGN_IN_PATH = "/auth?admin=1";
+
 export type AuthResult =
   | { ok: true; accessToken: string; refreshToken: string; needsEmailConfirm?: false }
   | { ok: true; needsEmailConfirm: true }
-  | { ok: false; error: string };
+  | { ok: false; error: string; adminPortal?: boolean };
 
 /**
  * Server-side sign-up. The password policy is enforced here (and by the
@@ -52,7 +55,12 @@ export const signUpSecure = createServerFn({ method: "POST" })
  * 15 minutes locks the account, tracked in the database (not the browser).
  */
 export const signInSecure = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => credentials.omit({ displayName: true }).parse(data))
+  .inputValidator((data: unknown) =>
+    credentials
+      .omit({ displayName: true })
+      .extend({ adminPortal: z.boolean().optional() })
+      .parse(data),
+  )
   .handler(async ({ data }): Promise<AuthResult> => {
     const {
       createPublicAuthClient,
@@ -89,6 +97,24 @@ export const signInSecure = createServerFn({ method: "POST" })
     }
 
     await recordLoginAttempt(data.email, ip, true);
+
+    // Administrators may not sign in through the normal form. The check runs
+    // server-side against the real role table, after the password is verified,
+    // so it never reveals which addresses are administrators.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
+      _user_id: result.user.id,
+      _role: "admin",
+    });
+    if (isAdmin && !data.adminPortal) {
+      return {
+        ok: false,
+        adminPortal: true,
+        error:
+          "This is an administrator account. Don't sign in here — use the secure admin entry point.",
+      };
+    }
+
     return {
       ok: true,
       accessToken: result.session.access_token,

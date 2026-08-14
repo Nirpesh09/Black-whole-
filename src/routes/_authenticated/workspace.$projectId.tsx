@@ -25,6 +25,8 @@ import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ActivityPanel } from "@/components/agent/ActivityPanel";
+import { PlanPanel } from "@/components/agent/PlanPanel";
+import type { AgentPlan } from "@/components/agent/PlanCard";
 import type { Activity } from "@/components/agent/activity";
 import {
   Dialog,
@@ -60,7 +62,9 @@ function Workspace() {
   const [html, setHtml] = useState<string>("");
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
   const [activeCode, setActiveCode] = useState(0);
-  const [view, setView] = useState<"preview" | "code" | "activity">("preview");
+  const [view, setView] = useState<"preview" | "code" | "activity" | "plan">("preview");
+  const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
+  const approvePlanRef = useRef<(() => void) | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const [githubOpen, setGithubOpen] = useState(false);
@@ -186,7 +190,17 @@ function Workspace() {
             initialPrompt={seedPrompt}
             onSite={onSite}
             activityOpen={view === "activity"}
+            planOpen={view === "plan"}
             onBusyChange={setBusy}
+            onPlan={(p, opts) => {
+              setAgentPlan(p);
+              approvePlanRef.current = opts?.approve ?? null;
+              if (!p && view === "plan") setView("preview");
+              if (p && opts?.open) {
+                setView("plan");
+                setMobilePane("preview");
+              }
+            }}
             onOpenActivity={(a) => {
               setActivity(a);
               setView("activity");
@@ -221,6 +235,16 @@ function Workspace() {
               >
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
+              {agentPlan && (
+                <button
+                  onClick={() => setView("plan")}
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
+                    view === "plan" ? "bg-secondary text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  Plan
+                </button>
+              )}
               {activity && (
                 <button
                   onClick={() => setView("activity")}
@@ -259,16 +283,27 @@ function Workspace() {
           </div>
 
           <div className="relative min-h-0 flex-1">
+            {view === "plan" && agentPlan && (
+              <PlanPanel
+                plan={agentPlan}
+                disabled={busy}
+                onApprove={() => {
+                  approvePlanRef.current?.();
+                  setView("preview");
+                }}
+                onClose={() => setView("preview")}
+              />
+            )}
             {view === "activity" && activity && (
               <ActivityPanel activity={activity} onClose={() => setView("preview")} />
             )}
-            {view !== "activity" && !html && !busy && (
+            {view !== "activity" && view !== "plan" && !html && !busy && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
                 <CosmicLogo size={48} />
                 <p className="text-sm">Your live preview will appear here.</p>
               </div>
             )}
-            {view !== "activity" && busy && !html && (
+            {view !== "activity" && view !== "plan" && busy && !html && (
               <div className="flex h-full flex-col items-center justify-center gap-4">
                 <motion.div
                   animate={{ rotate: 360 }}
