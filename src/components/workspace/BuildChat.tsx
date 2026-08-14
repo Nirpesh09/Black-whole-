@@ -12,9 +12,12 @@ import type { Activity } from "@/components/agent/activity";
 import {
   PlanCard,
   plansFromParts,
+  latestPendingPlan,
   approvalMessage,
   editMessage,
+  type AgentPlan,
 } from "@/components/agent/PlanCard";
+
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
