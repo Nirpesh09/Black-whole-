@@ -133,6 +133,9 @@ export function BuildChat({
   const { modelId, choose } = useModelChoice();
   const modelRef = useRef(modelId);
   modelRef.current = modelId;
+  const [powerMode, setPowerMode] = useState(false);
+  const powerRef = useRef(powerMode);
+  powerRef.current = powerMode;
   const lastSiteRef = useRef<string>("");
 
   const transport = useMemo(
@@ -144,11 +147,17 @@ export function BuildChat({
             "Content-Type": "application/json",
             Authorization: `Bearer ${tokenRef.current}`,
           },
-          body: { messages, projectId, model: modelRef.current },
+          body: {
+            messages,
+            projectId,
+            model: modelRef.current,
+            powerMode: powerRef.current,
+          },
         }),
       }),
     [projectId],
   );
+
 
   const { messages, sendMessage, status, setMessages, stop, error } = useChat({
     id: projectId,
