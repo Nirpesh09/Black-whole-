@@ -264,14 +264,25 @@ export const Route = createFileRoute("/api/build-chat")({
           `- list_files / read_file: inspect the project's current code before changing it.`,
           `- build_website: create or modify the real multi-file site. Writes every file to durable storage and self-reviews the result before returning.`,
           ``,
-          `BUILD WORKFLOW (never skip a step):`,
-          `1. Call analyze_request first for anything that involves building or changing the site.`,
-          `2. If the analysis says clarification is genuinely needed, ask that ONE question with its 2-3 concrete options and stop.`,
-           `3. Otherwise call propose_plan, then continue immediately to build_website in the same run. The plan is a visible checkpoint, not a blocker.`,
-           `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
+          planMode
+            ? [
+                `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
+                `1. Call analyze_request on the user's brief.`,
+                `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
+                `3. Call propose_plan exactly once with a complete, specific plan: title, design direction (palette, type, motion), every page, every section, every file, and ordered build steps.`,
+                `4. Then write a short markdown summary of the plan and stop. Tell the user to press "Approve & build" to start the build.`,
+              ].join("\n")
+            : [
+                `BUILD WORKFLOW (never skip a step):`,
+                `1. Call analyze_request first for anything that involves building or changing the site.`,
+                `2. If the analysis says clarification is genuinely needed, ask that ONE question with its 2-3 concrete options and stop.`,
+                `3. Otherwise call propose_plan, then continue immediately to build_website in the same run. The plan is a visible checkpoint, not a blocker.`,
+                `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
+              ].join("\n"),
           planApproved
-             ? `- The user has approved the plan. Call build_website immediately.`
+             ? `- The user has approved the plan. Call build_website immediately and build exactly what the approved plan describes.`
             : ``,
+
           ``,
           `RULES:`,
           `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
