@@ -25,7 +25,14 @@ import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 
-type ChatBody = { messages?: UIMessage[]; projectId?: string; model?: string };
+type ChatBody = {
+  messages?: UIMessage[];
+  projectId?: string;
+  model?: string;
+  /** Power Mode: draft with the chosen model, then refine with Mistral Codestral. */
+  powerMode?: boolean;
+};
+
 
 type CodeFile = { path: string; content: string };
 type FileOperation = {
@@ -408,6 +415,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 detail: `${analysis.pages.join(", ")} · ${analysis.files.join(", ")}`,
                 status: "running",
               });
+              const powerMode = body.powerMode === true;
               const built = await buildPremiumSite({
                 prompt,
                 analysis,
@@ -415,7 +423,18 @@ export const Route = createFileRoute("/api/build-chat")({
                 previousFiles: filesBeforeBuild,
                 name: name ?? project.name,
                 modelId,
+                powerMode,
+                onStage: (stage, status, detail) => {
+                  if (stage === "draft" && !powerMode) return;
+                  emitStep({
+                    id: `${runId}-${stage}`,
+                    label: stage === "draft" ? "Drafting with the base model" : "Refining with Codestral",
+                    detail,
+                    status,
+                  });
+                },
               });
+
 
               emitStep({
                 id: `${runId}-gen`,

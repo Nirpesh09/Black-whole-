@@ -168,6 +168,9 @@ export type PremiumBuild = {
   files: GeneratedFile[];
   html: string;
   issues: string[];
+  /** Notes from the Power Mode refinement pass, when it ran. */
+  refineNotes?: string[];
+  refineSkipped?: string;
 };
 
 /**
@@ -181,7 +184,11 @@ export async function buildPremiumSite(opts: {
   previousFiles?: GeneratedFile[];
   name: string;
   modelId?: string;
+  /** Power Mode: run a second Mistral Codestral refinement pass over the draft. */
+  powerMode?: boolean;
+  onStage?: (stage: "draft" | "refine", status: "running" | "done", detail?: string) => void;
 }): Promise<PremiumBuild> {
+
   const provider = getModelProvider(opts.modelId);
   const a = opts.analysis;
 
@@ -217,6 +224,7 @@ Design brief:
 ${brief}${previous}`;
 
   let object: z.infer<typeof filesSchema>;
+  opts.onStage?.("draft", "running", "Drafting the project");
   try {
     const buildResult = streamText({
       model: provider,
@@ -234,6 +242,8 @@ ${brief}${previous}`;
   let files = (object.files ?? []).filter((f) => f.path && f.content);
   if (files.length === 0) throw new Error("The build returned no files.");
   files = splitSingleFile(files);
+  opts.onStage?.("draft", "done", `${files.length} file(s) drafted`);
+
 
 
   // ---- Self-review: the agent audits its own output before reporting done. ----
@@ -262,5 +272,27 @@ Return the corrected FULL content in fixedFiles for every file that needed a cha
     console.error("[buildPremiumSite] review pass failed:", err);
   }
 
-  return { files, html: assembleHtml(files), issues };
+  // ---- Power Mode: a second, independent refinement pass by Mistral Codestral. ----
+  let refineNotes: string[] | undefined;
+  let refineSkipped: string | undefined;
+  if (opts.powerMode) {
+    opts.onStage?.("refine", "running", "Codestral refinement pass");
+    const { refineWithMistral } = await import("./power-mode.server");
+    const refined = await refineWithMistral(files, { prompt: opts.prompt });
+    files = refined.files;
+    refineNotes = refined.notes;
+    refineSkipped = refined.skippedReason;
+    opts.onStage?.(
+      "refine",
+      "done",
+      refined.ran
+        ? refined.notes.length
+          ? `${refined.notes.length} fix(es) applied`
+          : "no changes needed"
+        : (refined.skippedReason ?? "skipped"),
+    );
+  }
+
+  return { files, html: assembleHtml(files), issues, refineNotes, refineSkipped };
+
 }

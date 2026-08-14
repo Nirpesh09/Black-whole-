@@ -1,0 +1,173 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Loader2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  getAdminEntryState,
+  unlockAdminConsole,
+  lockAdminConsole,
+} from "@/lib/secure-admin.functions";
+import { AdminPage } from "@/components/admin/AdminConsole";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+export const Route = createFileRoute("/_authenticated/secure-admin-access")({
+  head: () => ({
+    meta: [
+      { title: "Restricted access" },
+      { name: "robots", content: "noindex, nofollow" },
+      { name: "description", content: "Restricted area." },
+    ],
+  }),
+  component: SecureAdminAccess,
+});
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F7F5] px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-[#E5E3DE] bg-white p-7 shadow-sm">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function SecureAdminAccess() {
+  const qc = useQueryClient();
+  const fetchState = useServerFn(getAdminEntryState);
+  const unlock = useServerFn(unlockAdminConsole);
+  const lock = useServerFn(lockAdminConsole);
+  const [code, setCode] = useState("");
+
+  const { data: state, isLoading } = useQuery({
+    queryKey: ["adminEntryState"],
+    queryFn: () => fetchState(),
+    refetchInterval: 60_000,
+  });
+
+  const unlockMutation = useMutation({
+    mutationFn: (value: string) => unlock({ data: { code: value } }),
+    onSuccess: (res) => {
+      if (res.ok) {
+        toast.success("Admin console unlocked for 30 minutes.");
+        setCode("");
+        void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+      } else {
+        toast.error(res.error);
+        void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+      }
+    },
+    onError: () => toast.error("Verification failed."),
+  });
+
+  if (isLoading) {
+    return (
+      <Shell>
+        <p className="flex items-center gap-2 text-sm text-[#6B6B6B]">
+          <Loader2 className="h-4 w-4 animate-spin" /> Checking access…
+        </p>
+      </Shell>
+    );
+  }
+
+  // Deliberately identical messaging for non-admins and blocked visitors.
+  if (!state?.isAdmin) {
+    return (
+      <Shell>
+        <ShieldAlert className="h-6 w-6 text-[#ef4444]" />
+        <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Restricted</h1>
+        <p className="mt-1 text-sm text-[#6B6B6B]">This area is not available for your account.</p>
+        <Link to="/agent" className="mt-4 inline-block text-sm font-medium text-[#6366F1] underline">
+          Back to Warp
+        </Link>
+      </Shell>
+    );
+  }
+
+  if (state.blocked) {
+    return (
+      <Shell>
+        <ShieldAlert className="h-6 w-6 text-[#ef4444]" />
+        <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Temporarily blocked</h1>
+        <p className="mt-1 text-sm text-[#6B6B6B]">
+          Too many failed attempts from this network. Try again in {state.blockedMinutes} minutes.
+        </p>
+      </Shell>
+    );
+  }
+
+  if (state.hasGrant) {
+    return (
+      <div>
+        <div className="flex items-center justify-between border-b border-[#E5E3DE] bg-white px-5 py-2.5">
+          <span className="flex items-center gap-2 text-xs font-medium text-[#16a34a]">
+            <ShieldCheck className="h-3.5 w-3.5" /> Verified admin session · expires after 30 minutes idle
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              await lock({});
+              void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+            }}
+          >
+            Lock console
+          </Button>
+        </div>
+        <AdminPage />
+      </div>
+    );
+  }
+
+  if (!state.hasMfa) {
+    return (
+      <Shell>
+        <Lock className="h-6 w-6 text-[#F2532A]" />
+        <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Two-factor required</h1>
+        <p className="mt-1 text-sm text-[#6B6B6B]">
+          Admins must have an authenticator app enrolled before the console can be opened.
+        </p>
+        <Link
+          to="/settings"
+          className="mt-4 inline-block text-sm font-medium text-[#6366F1] underline"
+        >
+          Set up two-factor authentication
+        </Link>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell>
+      <Lock className="h-6 w-6 text-[#F2532A]" />
+      <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Admin verification</h1>
+      <p className="mt-1 text-sm text-[#6B6B6B]">
+        Enter the 6-digit code from your authenticator app, or a recovery code.
+      </p>
+      <form
+        className="mt-5 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (code.trim().length >= 6) unlockMutation.mutate(code.trim());
+        }}
+      >
+        <Input
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          inputMode="text"
+          autoComplete="one-time-code"
+          placeholder="123456"
+          className="text-center text-lg tracking-[0.3em]"
+        />
+        <Button type="submit" className="w-full" disabled={unlockMutation.isPending}>
+          {unlockMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify and open console"}
+        </Button>
+      </form>
+      <p className="mt-3 text-center text-[11px] text-[#94a3b8]">
+        {state.attemptsLeft} attempt{state.attemptsLeft === 1 ? "" : "s"} left before this network is blocked.
+      </p>
+    </Shell>
+  );
+}

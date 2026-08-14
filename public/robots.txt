@@ -22,3 +22,6 @@ Disallow: /agent/
 Crawl-delay: 2
 
 Sitemap: https://cosmicagent.lovable.app/sitemap.xml
+
+# Isolated admin entry point
+Disallow: /secure-admin-access

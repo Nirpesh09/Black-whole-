@@ -1,0 +1,77 @@
+// Server-only helpers for password auth hardening: lockout tracking and a
+// publishable-key Supabase client used to perform sign-in/sign-up server side.
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createHash, randomBytes } from "node:crypto";
+import type { Database } from "@/integrations/supabase/types";
+
+export const LOCKOUT_MAX_FAILURES = 10;
+export const LOCKOUT_WINDOW_MIN = 15;
+
+export function createPublicAuthClient(): SupabaseClient<Database> {
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) throw new Error("Authentication is temporarily unavailable.");
+  return createClient<Database>(url, key, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) {
+          headers.delete("Authorization");
+        }
+        headers.set("apikey", key);
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
+}
+
+export function sha256(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+export function randomCode(bytes = 5): string {
+  return randomBytes(bytes).toString("hex").toUpperCase().match(/.{1,5}/g)!.join("-");
+}
+
+/** How many minutes the account is locked for, or 0 when it is not locked. */
+export async function lockoutMinutesRemaining(email: string): Promise<number> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - LOCKOUT_WINDOW_MIN * 60_000).toISOString();
+  const { data } = await supabaseAdmin
+    .from("login_attempts")
+    .select("created_at, successful")
+    .eq("email", email.toLowerCase())
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (!data) return 0;
+  const failures: { created_at: string }[] = [];
+  for (const row of data) {
+    if (row.successful) break;
+    failures.push(row);
+  }
+  if (failures.length < LOCKOUT_MAX_FAILURES) return 0;
+  const oldest = failures[failures.length - 1]!;
+  const unlockAt = new Date(oldest.created_at).getTime() + LOCKOUT_WINDOW_MIN * 60_000;
+  return Math.max(0, Math.ceil((unlockAt - Date.now()) / 60_000));
+}
+
+export async function recordLoginAttempt(email: string, ip: string | null, successful: boolean) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await supabaseAdmin.from("login_attempts").insert({
+    email: email.toLowerCase(),
+    ip_address: ip,
+    successful,
+  });
+}
+
+export function clientIp(headers: Headers): string | null {
+  return (
+    headers.get("cf-connecting-ip") ??
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    headers.get("x-real-ip") ??
+    null
+  );
+}

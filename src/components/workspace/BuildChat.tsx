@@ -133,6 +133,9 @@ export function BuildChat({
   const { modelId, choose } = useModelChoice();
   const modelRef = useRef(modelId);
   modelRef.current = modelId;
+  const [powerMode, setPowerMode] = useState(false);
+  const powerRef = useRef(powerMode);
+  powerRef.current = powerMode;
   const lastSiteRef = useRef<string>("");
 
   const transport = useMemo(
@@ -144,11 +147,17 @@ export function BuildChat({
             "Content-Type": "application/json",
             Authorization: `Bearer ${tokenRef.current}`,
           },
-          body: { messages, projectId, model: modelRef.current },
+          body: {
+            messages,
+            projectId,
+            model: modelRef.current,
+            powerMode: powerRef.current,
+          },
         }),
       }),
     [projectId],
   );
+
 
   const { messages, sendMessage, status, setMessages, stop, error } = useChat({
     id: projectId,
@@ -295,6 +304,20 @@ export function BuildChat({
           style={{ borderColor: detectedUrls.length > 0 ? "#16A34A" : undefined }}
         >
           <ModelPicker value={modelId} onChange={choose} />
+          <button
+            type="button"
+            onClick={() => setPowerMode((p) => !p)}
+            aria-pressed={powerMode}
+            title="Power Mode: draft with your model, then refine with Codestral"
+            className={`h-9 shrink-0 rounded-lg border px-2.5 text-xs font-medium transition ${
+              powerMode
+                ? "border-primary/40 bg-primary/10 text-primary"
+                : "border-border/70 bg-muted/50 text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            ⚡ Power
+          </button>
+
           <ComposerPlusMenu
             onPrompt={(t) => {
               setInput(t);

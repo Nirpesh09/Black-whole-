@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { WarpLogo } from "@/components/WarpLogo";
+import { PasswordStrength } from "@/components/auth/PasswordStrength";
+import { validatePasswordPolicy } from "@/lib/password-policy";
+import { signInSecure, signUpSecure } from "@/lib/security.functions";
 
 type Mode = "signin" | "signup";
-
-function validatePassword(password: string): string | null {
-  if (password.length < 6) return "Password must be at least 6 characters.";
-  return null;
-}
 
 function validateEmail(email: string): string | null {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
   return null;
 }
+
 
 /** Light-theme floating-label input. */
 function FloatingInput({
@@ -94,7 +94,12 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   const [success, setSuccess] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string | null; password?: string | null }>({});
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const runSignIn = useServerFn(signInSecure);
+  const runSignUp = useServerFn(signUpSecure);
   const renderKey = useRef(0);
+
 
   useEffect(() => {
     try {
@@ -113,7 +118,8 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const emailErr = validateEmail(email);
-    const passwordErr = validatePassword(password);
+    const passwordErr =
+      mode === "signup" ? validatePasswordPolicy(password) : password ? null : "Enter your password.";
     if (emailErr || passwordErr) {
       setErrors({ email: emailErr, password: passwordErr });
       return;
@@ -121,34 +127,78 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
     setErrors({});
     setLoading(true);
     try {
-      if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { display_name: fullName.trim() || email.split("@")[0], full_name: fullName.trim() || undefined },
-          },
-        });
-        if (error) throw error;
-        const { data: sess } = await supabase.auth.getSession();
-        if (sess.session) {
-          await finishSuccess();
-        } else {
-          toast.success("Account created! Check your email to confirm, then sign in.");
-          switchMode("signin");
-          setLoading(false);
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        await finishSuccess();
+      // Both paths run server-side: the password policy and the account
+      // lockout are enforced there, not in the browser.
+      const result =
+        mode === "signup"
+          ? await runSignUp({ data: { email, password, displayName: fullName.trim() || undefined } })
+          : await runSignIn({ data: { email, password } });
+
+      if (!result.ok) {
+        setLoading(false);
+        setErrors({ password: result.error });
+        toast.error(result.error);
+        return;
       }
+
+      if ("needsEmailConfirm" in result && result.needsEmailConfirm) {
+        toast.success("Account created! Check your email to confirm, then sign in.");
+        switchMode("signin");
+        setLoading(false);
+        return;
+      }
+
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: result.accessToken,
+        refresh_token: result.refreshToken,
+      });
+      if (sessionError) throw sessionError;
+
+      // If the account has an authenticator app, ask for the code before
+      // letting the session be used.
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const factor = (factors?.totp ?? []).find((f) => f.status === "verified");
+      if (factor) {
+        setMfaFactorId(factor.id);
+        setLoading(false);
+        return;
+      }
+
+      await finishSuccess();
     } catch (err) {
       setLoading(false);
       toast.error(err instanceof Error ? err.message : "Authentication failed");
     }
   }
+
+  async function submitMfa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaFactorId) return;
+    setLoading(true);
+    const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({
+      factorId: mfaFactorId,
+    });
+    if (challengeError || !challenge) {
+      setLoading(false);
+      toast.error("Could not verify the code. Try again.");
+      return;
+    }
+    const { error } = await supabase.auth.mfa.verify({
+      factorId: mfaFactorId,
+      challengeId: challenge.id,
+      code: mfaCode.trim(),
+    });
+    if (error) {
+      setLoading(false);
+      toast.error("That code didn't match.");
+      return;
+    }
+    setMfaFactorId(null);
+    setMfaCode("");
+    await finishSuccess();
+  }
+
+
 
   async function finishSuccess() {
     setLoading(false);
@@ -266,8 +316,37 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
           <span className="h-px flex-1 bg-[#E5E3DE]" />
         </div>
 
+        {/* Two-factor step */}
+        {mfaFactorId && (
+          <form onSubmit={submitMfa} className="mt-5 space-y-3">
+            <p className="text-sm text-[#78716C]">
+              Enter the 6-digit code from your authenticator app.
+            </p>
+            <FloatingInput
+              id="mfa"
+              label="Authentication code"
+              value={mfaCode}
+              onChange={setMfaCode}
+              autoComplete="one-time-code"
+            />
+            <button
+              type="submit"
+              disabled={loading || mfaCode.trim().length < 6}
+              className="w-full rounded-xl px-4 py-3 text-sm font-semibold text-white disabled:opacity-70"
+              style={{ background: "linear-gradient(135deg,#F2532A,#d94020)" }}
+            >
+              {loading ? "Verifying…" : "Verify code"}
+            </button>
+          </form>
+        )}
+
         {/* Email form */}
-        <form onSubmit={handleSubmit} className="space-y-3" key={renderKey.current}>
+        <form
+          onSubmit={handleSubmit}
+          className={`space-y-3 ${mfaFactorId ? "hidden" : ""}`}
+          key={renderKey.current}
+        >
+
           {mode === "signup" && (
             <div style={{ animation: "authSlideUp 0.3s cubic-bezier(0.22,1,0.36,1) both" }}>
               <FloatingInput
@@ -307,6 +386,10 @@ export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
               </button>
             }
           />
+
+          {mode === "signup" && <PasswordStrength password={password} />}
+
+
 
           {mode === "signin" && (
             <div className="text-right">
