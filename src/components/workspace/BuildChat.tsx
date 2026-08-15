@@ -144,9 +144,10 @@ export function BuildChat({
   const { modelId, choose } = useModelChoice();
   const modelRef = useRef(modelId);
   modelRef.current = modelId;
-  const [powerMode, setPowerMode] = useState(false);
-  const powerRef = useRef(powerMode);
-  powerRef.current = powerMode;
+  // Max mode also runs the second refinement pass.
+  const powerRef = useRef(modelId === "max");
+  powerRef.current = modelId === "max";
+
   const [buildMode, setBuildMode] = useState<"build" | "plan">("build");
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
