@@ -1,6 +1,6 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenAI } from "@ai-sdk/openai";
-import { DEFAULT_MODEL_ID, findModel } from "./ai-models";
+import { DEFAULT_MODEL_ID, gatewayModelFor } from "./ai-models";
 
 /** Legacy aliases kept so existing call sites keep working. */
 export type AIModel = "gpt-4o-mini" | "gemini-flash" | (string & {});
@@ -67,9 +67,9 @@ function googleDirectProvider() {
 
 /** Maps any incoming id (legacy alias or catalogue id) to a real gateway model id. */
 export function resolveGatewayModelId(model?: AIModel | null): string {
-  if (!model) return DEFAULT_MODEL_ID;
-  if (LEGACY_ALIASES[model]) return LEGACY_ALIASES[model];
-  return findModel(model).id;
+  if (!model) return gatewayModelFor(DEFAULT_MODEL_ID);
+  const aliased = LEGACY_ALIASES[model] ?? model;
+  return gatewayModelFor(aliased);
 }
 
 /**
