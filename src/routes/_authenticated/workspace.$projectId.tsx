@@ -181,9 +181,9 @@ function Workspace() {
 
         {/* Chat panel */}
         <section
-          className={`w-full min-w-0 flex-col border-r border-border/60 md:flex md:w-[36%] lg:w-[32%] ${
-            mobilePane === "chat" ? "flex" : "hidden"
-          }`}
+          className={`w-full min-w-0 flex-col border-r border-border/60 transition-[width] duration-700 ease-in-out md:flex ${
+            html ? "md:w-[36%] lg:w-[32%]" : "md:w-full"
+          } ${mobilePane === "chat" ? "flex" : "hidden"}`}
         >
           <BuildChat
             projectId={projectId}
@@ -214,7 +214,9 @@ function Workspace() {
           className={`min-w-0 flex-col bg-[oklch(0.1_0.006_286)] ${
             previewFull
               ? "fixed inset-0 z-[60] flex w-full"
-              : `relative w-full md:flex md:w-[64%] lg:w-[68%] ${mobilePane === "preview" ? "flex" : "hidden"}`
+              : `relative w-full transition-[width] duration-700 ease-in-out ${
+                  html ? "md:flex md:w-[64%] lg:w-[68%]" : "md:hidden md:w-0"
+                } ${mobilePane === "preview" ? "flex" : "hidden"}`
           }`}
         >
           <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">

@@ -1,17 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Loader2, Fingerprint, ScanFace, ShieldAlert, ShieldCheck } from "lucide-react";
+import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
+import {
+  startBiometricRegistration,
+  finishBiometricRegistration,
+  startBiometricVerification,
+  finishBiometricVerification,
+} from "@/lib/biometric.functions";
 import {
   getAdminEntryState,
-  unlockAdminConsole,
   lockAdminConsole,
 } from "@/lib/secure-admin.functions";
 import { AdminPage } from "@/components/admin/AdminConsole";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/secure-admin-access")({
   head: () => ({
@@ -37,29 +42,55 @@ function Shell({ children }: { children: React.ReactNode }) {
 function SecureAdminAccess() {
   const qc = useQueryClient();
   const fetchState = useServerFn(getAdminEntryState);
-  const unlock = useServerFn(unlockAdminConsole);
   const lock = useServerFn(lockAdminConsole);
-  const [code, setCode] = useState("");
+  const beginRegister = useServerFn(startBiometricRegistration);
+  const completeRegister = useServerFn(finishBiometricRegistration);
+  const beginVerify = useServerFn(startBiometricVerification);
+  const completeVerify = useServerFn(finishBiometricVerification);
+  const [busy, setBusy] = useState(false);
+
+  async function enrolDevice() {
+    setBusy(true);
+    try {
+      const { options } = await beginRegister({});
+      const attestation = await startRegistration({ optionsJSON: options as never });
+      const res = await completeRegister({ data: { response: attestation, label: "Admin device" } });
+      if (!res.ok) toast.error(res.error);
+      else {
+        toast.success("Biometric device registered.");
+        void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Biometric setup was cancelled.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyDevice() {
+    setBusy(true);
+    try {
+      const start = await beginVerify({});
+      if (!start.ok) {
+        toast.error(start.error);
+        return;
+      }
+      const assertion = await startAuthentication({ optionsJSON: start.options as never });
+      const res = await completeVerify({ data: { response: assertion, grantAdmin: true } });
+      if (!res.ok) toast.error(res.error);
+      else toast.success("Verified.");
+      void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Biometric check was cancelled.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const { data: state, isLoading } = useQuery({
     queryKey: ["adminEntryState"],
     queryFn: () => fetchState(),
     refetchInterval: 60_000,
-  });
-
-  const unlockMutation = useMutation({
-    mutationFn: (value: string) => unlock({ data: { code: value } }),
-    onSuccess: (res) => {
-      if (res.ok) {
-        toast.success("Admin console unlocked for 30 minutes.");
-        setCode("");
-        void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
-      } else {
-        toast.error(res.error);
-        void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
-      }
-    },
-    onError: () => toast.error("Verification failed."),
   });
 
   if (isLoading) {
@@ -121,50 +152,32 @@ function SecureAdminAccess() {
     );
   }
 
-  if (!state.hasMfa) {
+  if (!state.hasBiometric) {
     return (
       <Shell>
-        <Lock className="h-6 w-6 text-[#F2532A]" />
-        <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Two-factor required</h1>
+        <ScanFace className="h-6 w-6 text-[#F2532A]" />
+        <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Register your biometrics</h1>
         <p className="mt-1 text-sm text-[#6B6B6B]">
-          Admins must have an authenticator app enrolled before the console can be opened.
+          Admin access uses your device's face or fingerprint scan instead of a code. Register this
+          device once — the credential is stored on your account and verified on every entry.
         </p>
-        <Link
-          to="/settings"
-          className="mt-4 inline-block text-sm font-medium text-[#6366F1] underline"
-        >
-          Set up two-factor authentication
-        </Link>
+        <Button className="mt-5 w-full" onClick={enrolDevice} disabled={busy}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Scan face or fingerprint</>)}
+        </Button>
       </Shell>
     );
   }
 
   return (
     <Shell>
-      <Lock className="h-6 w-6 text-[#F2532A]" />
-      <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Admin verification</h1>
+      <ScanFace className="h-6 w-6 text-[#F2532A]" />
+      <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Biometric verification</h1>
       <p className="mt-1 text-sm text-[#6B6B6B]">
-        Enter the 6-digit code from your authenticator app, or a recovery code.
+        Scan your face or fingerprint to open the console for 30 minutes.
       </p>
-      <form
-        className="mt-5 space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (code.trim().length >= 6) unlockMutation.mutate(code.trim());
-        }}
-      >
-        <Input
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          inputMode="text"
-          autoComplete="one-time-code"
-          placeholder="123456"
-          className="text-center text-lg tracking-[0.3em]"
-        />
-        <Button type="submit" className="w-full" disabled={unlockMutation.isPending}>
-          {unlockMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify and open console"}
-        </Button>
-      </form>
+      <Button className="mt-5 w-full" onClick={verifyDevice} disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Verify and open console</>)}
+      </Button>
       <p className="mt-3 text-center text-[11px] text-[#94a3b8]">
         {state.attemptsLeft} attempt{state.attemptsLeft === 1 ? "" : "s"} left before this network is blocked.
       </p>
