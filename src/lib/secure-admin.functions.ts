@@ -18,6 +18,7 @@ export const ADMIN_BLOCK_MINUTES = 60;
 export type AdminEntryState = {
   isAdmin: boolean;
   hasMfa: boolean;
+  hasBiometric: boolean;
   hasGrant: boolean;
   blocked: boolean;
   blockedMinutes: number;
@@ -43,10 +44,13 @@ export const getAdminEntryState = createServerFn({ method: "GET" })
 
     const { data: factors } = await context.supabase.auth.mfa.listFactors();
     const hasMfa = (factors?.totp ?? []).some((f) => f.status === "verified");
+    const { listCredentials } = await import("./webauthn.server");
+    const hasBiometric = (await listCredentials(context.userId)).length > 0;
 
     return {
       isAdmin,
       hasMfa,
+      hasBiometric,
       hasGrant: await admin.hasValidGrant(context.userId),
       blocked: block > 0,
       blockedMinutes: block,
