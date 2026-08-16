@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, ShieldCheck, ShieldAlert, Copy } from "lucide-react";
+import { Loader2, ShieldCheck, ShieldAlert, Copy, Fingerprint } from "lucide-react";
+import { startRegistration } from "@simplewebauthn/browser";
+import {
+  listMyBiometrics,
+  startBiometricRegistration,
+  finishBiometricRegistration,
+  removeBiometric,
+} from "@/lib/biometric.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -108,7 +115,8 @@ export function SecurityTab() {
       <div>
         <h2 className="font-display text-lg font-semibold">Security</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Two-factor authentication and password controls for your account.
+          Optional two-factor authentication, biometric devices and password controls. Everything
+          here is opt-in — enable only what you want.
         </p>
       </div>
 
@@ -130,8 +138,8 @@ export function SecurityTab() {
         {!loading && !verified.length && !enrolling && (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
-              Protect your account with a 6-digit code from Google Authenticator, 1Password or Authy.
-              Required for admin access.
+              Optional. Protect your account with a 6-digit code from Google Authenticator,
+              1Password or Authy. You can turn it off again at any time.
             </p>
             <Button className="mt-4" onClick={startEnroll}>
               Set up two-factor
@@ -214,6 +222,8 @@ export function SecurityTab() {
         )}
       </section>
 
+      <BiometricSection />
+
       {/* Password */}
       <section className="rounded-2xl border border-border bg-card p-5">
         <h3 className="text-sm font-semibold">Change password</h3>
@@ -231,5 +241,84 @@ export function SecurityTab() {
         </Button>
       </section>
     </div>
+  );
+}
+
+/** Optional passkey / biometric devices. Admins must have one to open the console. */
+function BiometricSection() {
+  const listDevices = useServerFn(listMyBiometrics);
+  const beginRegister = useServerFn(startBiometricRegistration);
+  const completeRegister = useServerFn(finishBiometricRegistration);
+  const drop = useServerFn(removeBiometric);
+  const [devices, setDevices] = useState<{ id: string; label: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    try {
+      const res = await listDevices();
+      setDevices(res.devices);
+    } catch {
+      setDevices([]);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function add() {
+    setBusy(true);
+    try {
+      const { options } = await beginRegister({});
+      const attestation = await startRegistration({ optionsJSON: options as never });
+      const res = await completeRegister({ data: { response: attestation, label: "This device" } });
+      if (!res.ok) toast.error(res.error);
+      else {
+        toast.success("Biometric device added.");
+        void load();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Setup cancelled.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-center gap-2">
+        <Fingerprint className="h-5 w-5 text-primary" />
+        <h3 className="text-sm font-semibold">
+          Face / fingerprint {devices.length ? "· enabled" : "· not set up"}
+        </h3>
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Optional for everyone, and required for the admin console. Uses your device's built-in
+        biometric scanner — nothing biometric leaves your device, only a public key is stored.
+      </p>
+      {!!devices.length && (
+        <ul className="mt-3 space-y-2">
+          {devices.map((d) => (
+            <li key={d.id} className="flex items-center justify-between text-sm">
+              <span>{d.label}</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={async () => {
+                  await drop({ data: { id: d.id } });
+                  void load();
+                }}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button className="mt-4" onClick={add} disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add this device"}
+      </Button>
+    </section>
   );
 }
