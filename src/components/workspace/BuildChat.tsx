@@ -6,7 +6,8 @@ import { ArrowUp, Square, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
-import { ActivityBox, BreathingGlow } from "@/components/agent/ActivityBox";
+import { BreathingGlow } from "@/components/agent/ActivityBox";
+import { ActivityChecklist } from "@/components/agent/ActivityChecklist";
 import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import type { Activity } from "@/components/agent/activity";
 import {
@@ -84,12 +85,7 @@ function Bubble({
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-3">
-        <ActivityBox
-          parts={parts}
-          streaming={streaming}
-          onOpen={onOpenActivity}
-          expanded={activityOpen}
-        />
+        <ActivityChecklist parts={parts} streaming={streaming} onOpen={onOpenActivity} />
         {plansFromParts(parts)
           .filter(({ plan }) => !plan.awaiting_approval)
           .map(({ key, plan }) => (
