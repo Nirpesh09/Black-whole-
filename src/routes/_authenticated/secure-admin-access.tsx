@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Fingerprint, ScanFace, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -13,7 +13,6 @@ import {
 } from "@/lib/biometric.functions";
 import {
   getAdminEntryState,
-  unlockAdminConsole,
   lockAdminConsole,
 } from "@/lib/secure-admin.functions";
 import { AdminPage } from "@/components/admin/AdminConsole";
