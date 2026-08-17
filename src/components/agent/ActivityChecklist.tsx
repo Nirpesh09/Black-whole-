@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronDown, ChevronRight, Loader2, X, Maximize2 } from "lucide-react";
 import { collectActivity, summaryLine, type Activity, type ActivityStep, type AnyPart } from "./activity";
+import { BuildProgress } from "./BuildProgress";
 
 /**
  * Itemised, Lovable-style execution checklist.
@@ -56,48 +57,48 @@ function Row({ step }: { step: ActivityStep }) {
   return (
     <motion.li
       layout
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22 }}
-      className="rounded-xl px-2 py-1.5 transition-colors hover:bg-secondary/50"
+      transition={{ duration: 0.18 }}
+      className="rounded-lg px-1.5 py-1 transition-colors hover:bg-secondary/60"
     >
       <button
         type="button"
         onClick={() => canExpand && setOpen((v) => !v)}
-        className="flex w-full items-start gap-2.5 text-left"
+        className="flex w-full items-start gap-2 text-left"
       >
-        <span className="mt-0.5 shrink-0">
+        <span className="mt-[3px] shrink-0">
           {step.status === "running" ? (
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
           ) : step.status === "error" ? (
-            <X className="h-4 w-4 text-destructive" />
+            <X className="h-3.5 w-3.5 text-destructive" />
           ) : (
-            <Check className="h-4 w-4 text-emerald-500" />
+            <Check className="h-3.5 w-3.5 text-emerald-500" />
           )}
         </span>
         <span className="min-w-0 flex-1">
           <span
-            className={`block truncate text-sm ${
+            className={`block truncate text-[13px] leading-5 ${
               step.status === "running"
                 ? "font-medium text-foreground"
                 : step.status === "error"
                   ? "text-destructive"
-                  : "text-foreground/80"
+                  : "text-foreground/75"
             }`}
           >
             {labelFor(step)}
           </span>
           {(step.detail || step.error) && !open && (
-            <span className="block truncate text-xs text-muted-foreground">
+            <span className="block truncate text-[11px] leading-4 text-muted-foreground">
               {step.error ?? step.detail}
             </span>
           )}
         </span>
         {canExpand &&
           (open ? (
-            <ChevronDown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <ChevronDown className="mt-1 h-3 w-3 shrink-0 text-muted-foreground" />
           ) : (
-            <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <ChevronRight className="mt-1 h-3 w-3 shrink-0 text-muted-foreground" />
           ))}
       </button>
 
@@ -107,14 +108,12 @@ function Row({ step }: { step: ActivityStep }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden pl-6"
+            className="overflow-hidden pl-5"
           >
-            {step.error && (
-              <p className="py-1 text-xs text-destructive">{step.error}</p>
-            )}
-            <ul className="space-y-0.5 py-1">
+            {step.error && <p className="py-0.5 text-[11px] text-destructive">{step.error}</p>}
+            <ul className="space-y-0.5 py-0.5">
               {items.map((it) => (
-                <li key={it} className="truncate font-mono text-[11px] text-muted-foreground">
+                <li key={it} className="truncate font-mono text-[10px] text-muted-foreground">
                   {it}
                 </li>
               ))}
@@ -140,26 +139,32 @@ export function ActivityChecklist({
   const failed = activity.steps.some((s) => s.status === "error");
 
   return (
-    <div className="rounded-2xl border border-border/60 bg-card/60 p-2 backdrop-blur">
-      <ul className="space-y-0.5">
-        {activity.steps.map((s) => (
-          <Row key={s.key} step={s} />
-        ))}
-      </ul>
-      {!activity.running && (
-        <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/50 px-2 pt-2">
-          <span className={`truncate text-xs ${failed ? "text-destructive" : "text-muted-foreground"}`}>
-            {summaryLine(activity)}
-          </span>
-          <button
-            type="button"
-            onClick={() => onOpen(activity)}
-            className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
-          >
-            <Maximize2 className="h-3 w-3" /> Details
-          </button>
-        </div>
-      )}
+    <div className="space-y-2">
+      {activity.running && <BuildProgress activity={activity} />}
+      <div className="rounded-xl border border-border/60 bg-card/95 p-1.5 shadow-sm backdrop-blur">
+        <ul className="space-y-0">
+          {activity.steps.map((s) => (
+            <Row key={s.key} step={s} />
+          ))}
+        </ul>
+        {!activity.running && (
+          <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/50 px-1.5 pt-1.5">
+            <span
+              className={`truncate text-[11px] ${failed ? "text-destructive" : "text-muted-foreground"}`}
+            >
+              {summaryLine(activity)}
+            </span>
+            <button
+              type="button"
+              onClick={() => onOpen(activity)}
+              className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+            >
+              <Maximize2 className="h-3 w-3" /> Details
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
