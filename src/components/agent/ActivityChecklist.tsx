@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronDown, ChevronRight, Loader2, X, Maximize2 } from "lucide-react";
 import { collectActivity, summaryLine, type Activity, type ActivityStep, type AnyPart } from "./activity";
+import { BuildProgress } from "./BuildProgress";
 
 /**
  * Itemised, Lovable-style execution checklist.
