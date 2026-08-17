@@ -301,11 +301,20 @@ export function BuildChat({
         ))}
 
         {status === "submitted" && (
-          <div className="flex items-center gap-3">
-            <BreathingGlow size={26} />
-            <span className="warp-shimmer text-sm font-medium text-muted-foreground">Thinking…</span>
-          </div>
+          <BuildProgress
+            activity={{
+              steps: [],
+              running: true,
+              files: [],
+              searches: 0,
+              screenshots: [],
+              checkpoint: null,
+              seconds: 0,
+            }}
+            fallbackLabel={buildMode === "plan" ? "Planning your build" : "Starting your build"}
+          />
         )}
+
 
         {error && (
           <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
