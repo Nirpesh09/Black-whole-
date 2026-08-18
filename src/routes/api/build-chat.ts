@@ -249,7 +249,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
 
         const system = [
-          `You are Warp Agent — the builder agent inside Warp, an AI website builder. You work like a senior product engineer: understand, plan, get approval, build, review.`,
+          `You are Warp Agent — the concise builder inside Warp. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
           `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
           `Current files in this project: ${
             existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
@@ -257,7 +257,7 @@ export const Route = createFileRoute("/api/build-chat")({
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
           `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
-          `- propose_plan: show the user a plan card they must approve before any code is written.`,
+          `- propose_plan: record a visible build checkpoint. In Build mode it is never an approval blocker.`,
           `- web_search: live web research with sources.`,
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
@@ -275,8 +275,8 @@ export const Route = createFileRoute("/api/build-chat")({
             : [
                 `BUILD WORKFLOW (never skip a step):`,
                 `1. Call analyze_request first for anything that involves building or changing the site.`,
-                `2. If the analysis says clarification is genuinely needed, ask that ONE question with its 2-3 concrete options and stop.`,
-                `3. Otherwise call propose_plan, then continue immediately to build_website in the same run. The plan is a visible checkpoint, not a blocker.`,
+                `2. Make sensible product and design assumptions yourself. NEVER ask a clarifying question in Build mode.`,
+                `3. Call propose_plan, then MUST call build_website in the same run. The plan is a visible checkpoint, never a blocker.`,
                 `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
           planApproved
@@ -294,8 +294,10 @@ export const Route = createFileRoute("/api/build-chat")({
             : intent === "real_action"
               ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
               : "",
-          `- If the request is genuinely ambiguous (audience, style, scope), ask ONE short clarifying question with 2-3 concrete options. Otherwise just do it.`,
-          `- Always reply to the user in markdown, concise and specific about what you really did.`,
+          planMode
+            ? `- Plan mode may ask at most one short question only when a missing fact makes a safe plan impossible.`
+            : `- Build mode must never ask questions. Choose strong defaults and build immediately.`,
+          `- Final reply: English only, at most 2 short sentences and 35 words. Do not narrate the plan, repeat tool details, list every file, or include code.`,
         ].join("\n");
 
         // Live step emitter. Every row the UI shows comes from one of these calls,

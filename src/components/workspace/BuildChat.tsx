@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import ReactMarkdown from "react-markdown";
-import { ArrowUp, Square, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { BreathingGlow } from "@/components/agent/ActivityBox";
-import { BuildProgress } from "@/components/agent/BuildProgress";
 import { ActivityChecklist } from "@/components/agent/ActivityChecklist";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import {
+  PromptInput,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputTools,
+} from "@/components/ai-elements/prompt-input";
+import { Shimmer } from "@/components/ai-elements/shimmer";
+import { Button } from "@/components/ui/button";
 import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import type { Activity } from "@/components/agent/activity";
 import {
@@ -60,14 +68,17 @@ function Bubble({
     .filter((p) => p.type === "text")
     .map((p) => p.text)
     .join("");
+  const visibleText = text
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/[^\x09\x0A\x0D\x20-\x7E]/g, "")
+    .trim()
+    .slice(0, 420);
 
   if (message.role === "user") {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground">
-          {text}
-        </div>
-      </div>
+      <Message from="user">
+        <MessageContent className="max-w-[85%] bg-primary text-primary-foreground">{text}</MessageContent>
+      </Message>
     );
   }
 
@@ -100,10 +111,12 @@ function Bubble({
           ))}
 
 
-        {text && (
-          <div className="prose prose-sm max-w-none text-sm leading-relaxed prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-a:text-primary prose-li:text-foreground prose-code:text-foreground">
-            <ReactMarkdown>{text}</ReactMarkdown>
-          </div>
+        {visibleText && (
+          <Message from="assistant">
+            <MessageContent>
+              <MessageResponse className="text-sm leading-6">{visibleText}</MessageResponse>
+            </MessageContent>
+          </Message>
         )}
       </div>
     </div>
@@ -302,18 +315,12 @@ export function BuildChat({
         ))}
 
         {status === "submitted" && (
-          <BuildProgress
-            activity={{
-              steps: [],
-              running: true,
-              files: [],
-              searches: 0,
-              screenshots: [],
-              checkpoint: null,
-              seconds: 0,
-            }}
-            fallbackLabel={buildMode === "plan" ? "Planning your build" : "Starting your build"}
-          />
+          <div className="flex items-center gap-3 py-1">
+            <BreathingGlow size={22} />
+            <Shimmer className="text-sm font-medium">
+              {buildMode === "plan" ? "Planning" : "Thinking"}
+            </Shimmer>
+          </div>
         )}
 
 
@@ -345,23 +352,20 @@ export function BuildChat({
                 .join(" · ")}
             </p>
             <div className="mt-2.5 flex gap-2">
-              <button
+              <Button
                 onClick={approvePlan}
                 disabled={busy}
-                className="rounded-lg bg-gradient-cosmic px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+                size="sm"
               >
                 Approve &amp; build
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => onPlan?.(pendingPlan, { open: true, approve: approvePlan })}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                  planOpen
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border/70 text-foreground"
-                }`}
+                variant="outline"
+                size="sm"
               >
                 See full plan
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -383,33 +387,28 @@ export function BuildChat({
             </span>
           </div>
         )}
-        <div
-          className={`relative rounded-2xl border bg-card p-2 shadow-[0_12px_40px_-28px_hsl(var(--primary)/0.7)] transition-colors focus-within:border-primary/50 ${
-            detectedUrls.length > 0 ? "border-emerald-500" : "border-border/70"
+        <PromptInput
+          onSubmit={() => submit()}
+          className={`rounded-xl bg-background shadow-lg transition-colors ${
+            detectedUrls.length > 0 ? "border-emerald-500" : "border-border"
           }`}
         >
           <div className="relative">
             <UrlHighlightOverlay value={input} />
-            <textarea
+            <PromptInputTextarea
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  submit();
-                }
-              }}
-              rows={2}
-              placeholder="Ask Warp to build or change anything… or paste a website URL"
-              className="relative max-h-52 min-h-[56px] w-full resize-none bg-transparent px-2.5 py-2 text-sm leading-6 outline-none placeholder:text-muted-foreground"
+              placeholder="Ask Warp to build or change anything…"
+              className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
             />
           </div>
 
-          <div className="mt-1 flex items-center gap-1.5">
+          <PromptInputFooter>
+            <PromptInputTools>
             <div className="flex h-8 shrink-0 items-center rounded-lg border border-border/70 bg-muted/60 p-0.5">
               {(["build", "plan"] as const).map((m) => (
-                <button
+                <Button
                   key={m}
                   type="button"
                   onClick={() => setBuildMode(m)}
@@ -419,14 +418,16 @@ export function BuildChat({
                       ? "Plan mode: research and design a full plan first (costs 2 credits)"
                       : "Build mode: build straight away"
                   }
-                  className={`h-7 rounded-md px-2.5 text-xs font-medium capitalize transition ${
+                  variant="ghost"
+                  size="sm"
+                  className={`h-7 px-2.5 capitalize ${
                     buildMode === m
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {m}
-                </button>
+                </Button>
               ))}
             </div>
             <ModelPicker value={modelId} onChange={choose} />
@@ -436,27 +437,10 @@ export function BuildChat({
                 inputRef.current?.focus();
               }}
             />
-            <div className="flex-1" />
-            {busy ? (
-              <button
-                onClick={stop}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-foreground"
-                aria-label="Stop"
-              >
-                <Square className="h-4 w-4" />
-              </button>
-            ) : (
-              <button
-                onClick={submit}
-                disabled={!input.trim()}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-cosmic text-white transition-transform hover:scale-105 disabled:scale-100 disabled:opacity-40"
-                aria-label="Send"
-              >
-                <ArrowUp className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        </div>
+            </PromptInputTools>
+            <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />
+          </PromptInputFooter>
+        </PromptInput>
 
       </div>
     </>
