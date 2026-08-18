@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ChevronDown, ChevronRight, Loader2, X, Maximize2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Circle, X, Maximize2 } from "lucide-react";
 import { collectActivity, summaryLine, type Activity, type ActivityStep, type AnyPart } from "./activity";
-import { BuildProgress } from "./BuildProgress";
+import { Shimmer } from "@/components/ai-elements/shimmer";
 
 /**
  * Itemised, Lovable-style execution checklist.
@@ -69,7 +69,7 @@ function Row({ step }: { step: ActivityStep }) {
       >
         <span className="mt-[3px] shrink-0">
           {step.status === "running" ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+            <Circle className="h-3.5 w-3.5 fill-primary/20 text-primary" />
           ) : step.status === "error" ? (
             <X className="h-3.5 w-3.5 text-destructive" />
           ) : (
@@ -137,33 +137,65 @@ export function ActivityChecklist({
   const activity = collectActivity(parts, streaming);
   if (!activity.steps.length) return null;
   const failed = activity.steps.some((s) => s.status === "error");
+  const active = [...activity.steps].reverse().find((step) => step.status === "running");
+  const completed = activity.steps.filter((step) => step.status !== "running").length;
+  const [open, setOpen] = useState(false);
 
   return (
-    <div className="space-y-2">
-      {activity.running && <BuildProgress activity={activity} />}
-      <div className="rounded-xl border border-border/60 bg-card/95 p-1.5 shadow-sm backdrop-blur">
-        <ul className="space-y-0">
-          {activity.steps.map((s) => (
-            <Row key={s.key} step={s} />
-          ))}
-        </ul>
-        {!activity.running && (
-          <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/50 px-1.5 pt-1.5">
-            <span
-              className={`truncate text-[11px] ${failed ? "text-destructive" : "text-muted-foreground"}`}
-            >
-              {summaryLine(activity)}
-            </span>
-            <button
-              type="button"
-              onClick={() => onOpen(activity)}
-              className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-primary hover:underline"
-            >
-              <Maximize2 className="h-3 w-3" /> Details
-            </button>
-          </div>
+    <div className="overflow-hidden rounded-lg border border-border bg-background shadow-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-muted/40"
+      >
+        {activity.running ? (
+          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" />
+        ) : failed ? (
+          <X className="h-3.5 w-3.5 shrink-0 text-destructive" />
+        ) : (
+          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
         )}
-      </div>
+        <span className="min-w-0 flex-1 truncate text-xs font-medium">
+          {activity.running ? (
+            <Shimmer>{active?.label ?? "Working"}</Shimmer>
+          ) : (
+            summaryLine(activity)
+          )}
+        </span>
+        <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+          {completed}/{activity.steps.length}
+        </span>
+        {open ? (
+          <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
+        ) : (
+          <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+        )}
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden border-t border-border/60"
+          >
+            <ul className="space-y-0 px-1.5 py-1">
+              {activity.steps.map((step) => (
+                <Row key={step.key} step={step} />
+              ))}
+            </ul>
+            <div className="flex justify-end border-t border-border/50 px-2 py-1.5">
+              <button
+                type="button"
+                onClick={() => onOpen(activity)}
+                className="flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+              >
+                <Maximize2 className="h-3 w-3" /> Full activity
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

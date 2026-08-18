@@ -93,7 +93,7 @@ export async function analyseBrief(opts: {
       providerOptions: getModelProviderOptions(opts.modelId),
       system: `You are a senior product designer analysing a website brief before any code is written.
 Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
-Set needsClarification true ONLY when a genuinely material decision is missing and guessing would produce the wrong product. Then give ONE short question and 2-3 concrete options. Otherwise set it false, leave the question empty, and make confident choices yourself.
+Make confident product and design assumptions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions. Use English only.
 ${PREMIUM_BUILD_RULES}`,
       prompt: `Brief: """${opts.prompt}"""
 Project name: ${opts.projectName ?? "(none)"}
