@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { BreathingGlow } from "@/components/agent/ActivityBox";
-import { ActivityChecklist } from "@/components/agent/ActivityChecklist";
+import { ActivityStream } from "@/components/agent/ActivityStream";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import {
   PromptInput,
