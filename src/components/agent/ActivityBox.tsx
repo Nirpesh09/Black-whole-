@@ -3,31 +3,38 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronRight, AlertTriangle, GitCommitHorizontal } from "lucide-react";
 import { collectActivity, summaryLine, type Activity, type AnyPart } from "./activity";
 
-const GLOW = "#6366F1";
+/** Warm neutral amber/gold — the Phase 1 thinking tone. */
+const GLOW = "#F0A63A";
 
 /**
- * STEP 1 — a pure, smooth breathing glow. No box, no text, no spinner.
+ * PHASE 1 — a pure, soft, diffuse breathing glow. No box, no text, no spinner.
+ * 25% -> 60% -> 25% opacity, 1.2s per breath, 32-40px blur, warm amber.
  * Shown from the moment a message is sent until the first REAL event arrives.
  */
 export function BreathingGlow({ size = 34 }: { size?: number }) {
   return (
-    <div className="relative" style={{ width: size, height: size }} aria-label="Thinking">
-      {[0, 0.6, 1.2].map((delay) => (
-        <motion.span
-          key={delay}
-          className="absolute inset-0 rounded-full"
-          style={{ background: `radial-gradient(circle, ${GLOW}55 0%, transparent 70%)` }}
-          animate={{ scale: [0.7, 1.6, 0.7], opacity: [0.55, 0, 0.55] }}
-          transition={{ duration: 2.6, repeat: Infinity, delay, ease: "easeInOut" }}
-        />
-      ))}
+    <motion.div
+      className="relative"
+      style={{ width: size, height: size }}
+      aria-label="Thinking"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
       <motion.span
-        className="absolute inset-[28%] rounded-full"
-        style={{ background: GLOW, boxShadow: `0 0 18px ${GLOW}` }}
-        animate={{ scale: [0.85, 1.15, 0.85], opacity: [0.75, 1, 0.75] }}
-        transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute inset-0 rounded-full"
+        style={{ background: GLOW, filter: "blur(36px)" }}
+        animate={{ opacity: [0.25, 0.6, 0.25] }}
+        transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
       />
-    </div>
+      <motion.span
+        className="absolute inset-[22%] rounded-full"
+        style={{ background: GLOW, filter: "blur(8px)" }}
+        animate={{ opacity: [0.25, 0.6, 0.25] }}
+        transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+      />
+    </motion.div>
   );
 }
 

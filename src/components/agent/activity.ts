@@ -19,6 +19,10 @@ export type ActivityStep = {
   input?: unknown;
   output?: unknown;
   kind: "tool" | "step";
+  /** Real grouping key so multi-file operations collapse under one row. */
+  group?: "read" | "write";
+  /** Real file path when this row is a per-file sub-operation. */
+  path?: string;
 };
 
 export type Activity = {
@@ -102,6 +106,8 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
         status: ActivityStep["status"];
         error?: string;
         ts?: number;
+        group?: "read" | "write";
+        path?: string;
       };
       const step: ActivityStep = {
         key: `step:${d.id}`,
@@ -111,6 +117,8 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
         error: d.error,
         ts: d.ts,
         kind: "step",
+        group: d.group,
+        path: d.path,
       };
       if (d.ts) {
         firstTs = firstTs || d.ts;
