@@ -19,6 +19,10 @@ export type ActivityStep = {
   input?: unknown;
   output?: unknown;
   kind: "tool" | "step";
+  /** Real grouping key so multi-file operations collapse under one row. */
+  group?: "read" | "write";
+  /** Real file path when this row is a per-file sub-operation. */
+  path?: string;
 };
 
 export type Activity = {
