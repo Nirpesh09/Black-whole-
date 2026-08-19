@@ -89,15 +89,15 @@ function Bubble({
 
   return (
     <div className="flex gap-3">
-      <div className="mt-0.5 shrink-0">
-        {streaming && !text && !hasActivity ? (
-          <BreathingGlow size={26} />
-        ) : (
-          <CosmicLogo size={26} animated={false} />
-        )}
-      </div>
       <div className="min-w-0 flex-1 space-y-3">
-        <ActivityChecklist parts={parts} streaming={streaming} onOpen={onOpenActivity} />
+        {streaming && !text && !hasActivity && (
+          <div className="flex items-center gap-2.5">
+            <BreathingGlow size={20} />
+            <Shimmer className="text-sm font-medium">Thinking</Shimmer>
+          </div>
+        )}
+        <ActivityStream parts={parts} streaming={streaming} onOpen={onOpenActivity} />
+
         {plansFromParts(parts)
           .filter(({ plan }) => !plan.awaiting_approval)
           .map(({ key, plan }) => (
