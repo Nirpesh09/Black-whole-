@@ -544,13 +544,21 @@ export const Route = createFileRoute("/api/build-chat")({
                     },
                   },
                 }));
+              emitStep({
+                id: `${runId}-write`,
+                label: "Writing files",
+                detail: `${normalisedFiles.length} file(s)`,
+                status: "running",
+                group: "write",
+              });
               const { error: fileWriteError } = await supabase.from("messages").insert(fileRows);
               if (fileWriteError) {
                 emitStep({
                   id: `${runId}-write`,
-                  label: `Writing ${normalisedFiles.length} project files`,
+                  label: "Writing files",
                   status: "error",
                   error: fileWriteError.message,
+                  group: "write",
                 });
                 throw new Error(`Writing project files failed: ${fileWriteError.message}`);
               }
@@ -560,6 +568,8 @@ export const Route = createFileRoute("/api/build-chat")({
                   label: `Writing ${file.path}`,
                   detail: `${(file.content.length / 1024).toFixed(1)} KB`,
                   status: "done",
+                  group: "write",
+                  path: file.path,
                 });
                 operations.push({
                   type: "write",
@@ -568,6 +578,14 @@ export const Route = createFileRoute("/api/build-chat")({
                   status: "done",
                 });
               }
+
+              emitStep({
+                id: `${runId}-write`,
+                label: "Writing files",
+                detail: `${normalisedFiles.length} file(s) written to project storage`,
+                status: "done",
+                group: "write",
+              });
 
               // Real asset + link verification against the files we just wrote.
               emitStep({
@@ -597,6 +615,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: "done",
               });
 
+              emitStep({
+                id: `${runId}-db`,
+                label: "Modifying database",
+                detail: "projects.preview_html, projects.status",
+                status: "running",
+              });
               const { error: projectUpdateError } = await supabase
                 .from("projects")
                 .update({
@@ -607,8 +631,20 @@ export const Route = createFileRoute("/api/build-chat")({
                 .eq("id", projectId)
                 .eq("user_id", userId);
               if (projectUpdateError) {
+                emitStep({
+                  id: `${runId}-db`,
+                  label: "Modifying database",
+                  status: "error",
+                  error: projectUpdateError.message,
+                });
                 throw new Error(`Saving preview failed: ${projectUpdateError.message}`);
               }
+              emitStep({
+                id: `${runId}-db`,
+                label: "Modifying database",
+                detail: "projects.preview_html, projects.status",
+                status: "done",
+              });
 
               emitStep({
                 id: `${runId}-checkpoint`,
