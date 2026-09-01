@@ -368,6 +368,22 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
 
 
+          ask_clarification: tool({
+            description:
+              "Ask the user ONE clarifying question when the brief is genuinely too vague to build safely. The run stops until they answer.",
+            inputSchema: z.object({
+              reason: z.string(),
+              question: z.string(),
+              options: z.array(z.string()),
+            }),
+            execute: async ({ reason, question, options }) => ({
+              reason,
+              question,
+              options: options.slice(0, 4),
+              awaiting_answer: true,
+              summary: "Waiting for your answer.",
+            }),
+          }),
           web_search: tool({
             description: "Search the live web for current information. Returns real sources.",
             inputSchema: z.object({ query: z.string() }),
