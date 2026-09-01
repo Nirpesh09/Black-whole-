@@ -437,7 +437,12 @@ export const Route = createFileRoute("/api/build-chat")({
               const runId = crypto.randomUUID().slice(0, 8);
               const startedAt = Date.now();
 
-              emitStep({ id: `${runId}-read`, label: "Reading project files", status: "running" });
+              emitStep({
+                id: `${runId}-read`,
+                label: "Reading files",
+                status: "running",
+                group: "read",
+              });
               const filesBeforeBuild = await loadFiles();
               if (filesBeforeBuild.length) {
                 // One real sub-row per file actually read.
@@ -454,11 +459,12 @@ export const Route = createFileRoute("/api/build-chat")({
               }
               emitStep({
                 id: `${runId}-read`,
-                label: "Reading project files",
+                label: "Reading files",
                 detail: filesBeforeBuild.length
                   ? `${filesBeforeBuild.length} file(s)`
                   : "no existing files",
                 status: "done",
+                group: "read",
               });
               const operations: FileOperation[] = filesBeforeBuild.map((file) => ({
                 type: "read",
