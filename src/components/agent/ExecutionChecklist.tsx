@@ -88,29 +88,34 @@ function toNodes(steps: ActivityStep[]): Node[] {
   const groupIndex = new Map<string, number>();
 
   for (const step of steps) {
-    if (step.group && step.path) {
+    if (step.group) {
       const at = groupIndex.get(step.group);
       if (at === undefined) {
         groupIndex.set(step.group, nodes.length);
         nodes.push({
           key: `group:${step.group}`,
-          label: GROUP_LABEL[step.group],
+          label: step.path ? GROUP_LABEL[step.group] : step.label,
+          detail: step.path ? undefined : step.detail,
+          error: step.error,
           status: step.status,
-          children: [step],
+          children: step.path ? [step] : [],
         });
-      } else {
-        const node = nodes[at];
+        continue;
+      }
+      const node = nodes[at];
+      if (step.path) {
         const existing = node.children.findIndex((c) => c.path === step.path);
         if (existing >= 0) node.children[existing] = step;
         else node.children.push(step);
-        node.status = node.children.some((c) => c.status === "running")
-          ? "running"
-          : node.children.some((c) => c.status === "error")
-            ? "error"
-            : "done";
-        node.detail = `${node.children.length} file${node.children.length === 1 ? "" : "s"}`;
-        node.error = node.children.find((c) => c.error)?.error;
+      } else {
+        // Parent lifecycle event for this group (running -> done/error).
+        node.label = step.label;
+        node.detail = step.detail;
+        node.error = step.error;
+        node.status = step.status;
       }
+      if (node.children.some((c) => c.status === "running")) node.status = "running";
+      if (node.children.some((c) => c.status === "error")) node.status = "error";
       continue;
     }
     nodes.push({

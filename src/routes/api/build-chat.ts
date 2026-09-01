@@ -258,6 +258,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `You have REAL tools and you must actually use them instead of guessing:`,
           `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
           `- propose_plan: record a visible build checkpoint. In Build mode it is never an approval blocker.`,
+          `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
           `- web_search: live web research with sources.`,
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
@@ -294,9 +295,10 @@ export const Route = createFileRoute("/api/build-chat")({
             : intent === "real_action"
               ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
               : "",
+          `- ask_clarification is the ONLY way to ask a question. Never ask in plain prose. Use it at most once per run, only when the brief is so vague that any build would be a guess (e.g. "make me a website"), and always give 2-3 concrete options. After calling it, stop and write nothing else.`,
           planMode
-            ? `- Plan mode may ask at most one short question only when a missing fact makes a safe plan impossible.`
-            : `- Build mode must never ask questions. Choose strong defaults and build immediately.`,
+            ? `- Plan mode may call ask_clarification once when a missing fact makes a safe plan impossible.`
+            : `- Build mode must not call ask_clarification unless the brief names no product at all. Otherwise choose strong defaults and build immediately.`,
           `- Final reply: English only, at most 2 short sentences and 35 words. Do not narrate the plan, repeat tool details, list every file, or include code.`,
         ].join("\n");
 
@@ -309,6 +311,10 @@ export const Route = createFileRoute("/api/build-chat")({
           status: "running" | "done" | "error";
           error?: string;
           ts: number;
+          /** Real grouping for multi-file operations, so the UI can nest them. */
+          group?: "read" | "write";
+          /** Real file path for a per-file sub-operation. */
+          path?: string;
         };
         let streamWriter: { write: (part: unknown) => void } | null = null;
         const emitStep = (step: Omit<StepData, "ts">) => {
@@ -364,6 +370,22 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
 
 
+          ask_clarification: tool({
+            description:
+              "Ask the user ONE clarifying question when the brief is genuinely too vague to build safely. The run stops until they answer.",
+            inputSchema: z.object({
+              reason: z.string(),
+              question: z.string(),
+              options: z.array(z.string()),
+            }),
+            execute: async ({ reason, question, options }) => ({
+              reason,
+              question,
+              options: options.slice(0, 4),
+              awaiting_answer: true,
+              summary: "Waiting for your answer.",
+            }),
+          }),
           web_search: tool({
             description: "Search the live web for current information. Returns real sources.",
             inputSchema: z.object({ query: z.string() }),
@@ -433,15 +455,34 @@ export const Route = createFileRoute("/api/build-chat")({
               const runId = crypto.randomUUID().slice(0, 8);
               const startedAt = Date.now();
 
-              emitStep({ id: `${runId}-read`, label: "Reading project files", status: "running" });
-              const filesBeforeBuild = await loadFiles();
               emitStep({
                 id: `${runId}-read`,
-                label: "Reading project files",
+                label: "Reading files",
+                status: "running",
+                group: "read",
+              });
+              const filesBeforeBuild = await loadFiles();
+              if (filesBeforeBuild.length) {
+                // One real sub-row per file actually read.
+                for (const file of filesBeforeBuild) {
+                  emitStep({
+                    id: `${runId}-r-${file.path}`,
+                    label: `Reading ${file.path}`,
+                    detail: `${(file.content.length / 1024).toFixed(1)} KB`,
+                    status: "done",
+                    group: "read",
+                    path: file.path,
+                  });
+                }
+              }
+              emitStep({
+                id: `${runId}-read`,
+                label: "Reading files",
                 detail: filesBeforeBuild.length
-                  ? filesBeforeBuild.map((f) => f.path).join(", ")
+                  ? `${filesBeforeBuild.length} file(s)`
                   : "no existing files",
                 status: "done",
+                group: "read",
               });
               const operations: FileOperation[] = filesBeforeBuild.map((file) => ({
                 type: "read",
@@ -521,13 +562,21 @@ export const Route = createFileRoute("/api/build-chat")({
                     },
                   },
                 }));
+              emitStep({
+                id: `${runId}-write`,
+                label: "Writing files",
+                detail: `${normalisedFiles.length} file(s)`,
+                status: "running",
+                group: "write",
+              });
               const { error: fileWriteError } = await supabase.from("messages").insert(fileRows);
               if (fileWriteError) {
                 emitStep({
                   id: `${runId}-write`,
-                  label: `Writing ${normalisedFiles.length} project files`,
+                  label: "Writing files",
                   status: "error",
                   error: fileWriteError.message,
+                  group: "write",
                 });
                 throw new Error(`Writing project files failed: ${fileWriteError.message}`);
               }
@@ -537,6 +586,8 @@ export const Route = createFileRoute("/api/build-chat")({
                   label: `Writing ${file.path}`,
                   detail: `${(file.content.length / 1024).toFixed(1)} KB`,
                   status: "done",
+                  group: "write",
+                  path: file.path,
                 });
                 operations.push({
                   type: "write",
@@ -545,6 +596,14 @@ export const Route = createFileRoute("/api/build-chat")({
                   status: "done",
                 });
               }
+
+              emitStep({
+                id: `${runId}-write`,
+                label: "Writing files",
+                detail: `${normalisedFiles.length} file(s) written to project storage`,
+                status: "done",
+                group: "write",
+              });
 
               // Real asset + link verification against the files we just wrote.
               emitStep({
@@ -574,6 +633,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: "done",
               });
 
+              emitStep({
+                id: `${runId}-db`,
+                label: "Modifying database",
+                detail: "projects.preview_html, projects.status",
+                status: "running",
+              });
               const { error: projectUpdateError } = await supabase
                 .from("projects")
                 .update({
@@ -584,8 +649,20 @@ export const Route = createFileRoute("/api/build-chat")({
                 .eq("id", projectId)
                 .eq("user_id", userId);
               if (projectUpdateError) {
+                emitStep({
+                  id: `${runId}-db`,
+                  label: "Modifying database",
+                  status: "error",
+                  error: projectUpdateError.message,
+                });
                 throw new Error(`Saving preview failed: ${projectUpdateError.message}`);
               }
+              emitStep({
+                id: `${runId}-db`,
+                label: "Modifying database",
+                detail: "projects.preview_html, projects.status",
+                status: "done",
+              });
 
               emitStep({
                 id: `${runId}-checkpoint`,

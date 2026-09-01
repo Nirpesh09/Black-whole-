@@ -6,7 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { BreathingGlow } from "@/components/agent/ActivityBox";
-import { ActivityStream } from "@/components/agent/ActivityStream";
+import { ExecutionChecklist } from "@/components/agent/ExecutionChecklist";
+import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
+import { collectActivity } from "@/components/agent/activity";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import {
   PromptInput,
@@ -82,6 +84,7 @@ function Bubble({
     );
   }
 
+  const clarify = clarificationFromParts(parts);
   const hasActivity = parts.some(
     (p: AnyPart) =>
       p?.type === "data-step" || (typeof p?.type === "string" && p.type.startsWith("tool-")),
@@ -96,7 +99,25 @@ function Bubble({
             <Shimmer className="text-sm font-medium">Thinking</Shimmer>
           </div>
         )}
-        <ActivityStream parts={parts} streaming={streaming} onOpen={onOpenActivity} />
+        <ExecutionChecklist parts={parts} streaming={streaming} />
+        {hasActivity && !streaming && (
+          <button
+            type="button"
+            onClick={() => onOpenActivity(collectActivity(parts, false))}
+            className="text-[11px] font-medium text-primary hover:underline"
+          >
+            Full activity
+          </button>
+        )}
+
+        {clarify && (
+          <ClarificationCard
+            key={clarify.key}
+            clarification={clarify.clarification}
+            disabled={streaming}
+            onSubmit={(answer) => onSend(answer)}
+          />
+        )}
 
         {plansFromParts(parts)
           .filter(({ plan }) => !plan.awaiting_approval)

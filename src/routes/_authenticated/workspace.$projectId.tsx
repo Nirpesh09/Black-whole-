@@ -72,6 +72,8 @@ function Workspace() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [seedPrompt, setSeedPrompt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Full-screen chat while the agent is working; split view only after a real build.
+  const split = !!html && !busy;
   const seededRef = useRef(false);
   const pushFn = useServerFn(pushProjectToGithub);
 
@@ -177,12 +179,14 @@ function Workspace() {
 
 
       <div className="flex min-h-0 flex-1">
+        {/* Chat stays full-screen while the agent is working; it splits into
+            two panels only once a real build has finished. */}
 
 
         {/* Chat panel */}
         <section
           className={`w-full min-w-0 flex-col border-r border-border/60 transition-[width] duration-700 ease-in-out md:flex ${
-            html ? "md:w-[36%] lg:w-[32%]" : "md:w-full"
+            split ? "md:w-[36%] lg:w-[32%]" : "md:w-full"
           } ${mobilePane === "chat" ? "flex" : "hidden"}`}
         >
           <BuildChat
@@ -215,7 +219,7 @@ function Workspace() {
             previewFull
               ? "fixed inset-0 z-[60] flex w-full"
               : `relative w-full transition-[width] duration-700 ease-in-out ${
-                  html ? "md:flex md:w-[64%] lg:w-[68%]" : "md:hidden md:w-0"
+                  split ? "md:flex md:w-[64%] lg:w-[68%]" : "md:hidden md:w-0"
                 } ${mobilePane === "preview" ? "flex" : "hidden"}`
           }`}
         >
