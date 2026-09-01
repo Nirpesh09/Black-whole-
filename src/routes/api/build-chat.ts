@@ -309,6 +309,10 @@ export const Route = createFileRoute("/api/build-chat")({
           status: "running" | "done" | "error";
           error?: string;
           ts: number;
+          /** Real grouping for multi-file operations, so the UI can nest them. */
+          group?: "read" | "write";
+          /** Real file path for a per-file sub-operation. */
+          path?: string;
         };
         let streamWriter: { write: (part: unknown) => void } | null = null;
         const emitStep = (step: Omit<StepData, "ts">) => {
