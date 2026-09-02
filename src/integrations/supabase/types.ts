@@ -1105,6 +1105,8 @@ export type Database = {
           status: string
           updated_at: string
           user_id: string
+          vercel_project_id: string | null
+          vercel_url: string | null
         }
         Insert: {
           created_at?: string
@@ -1121,6 +1123,8 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id: string
+          vercel_project_id?: string | null
+          vercel_url?: string | null
         }
         Update: {
           created_at?: string
@@ -1137,6 +1141,8 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id?: string
+          vercel_project_id?: string | null
+          vercel_url?: string | null
         }
         Relationships: []
       }
@@ -1226,6 +1232,57 @@ export type Database = {
           },
         ]
       }
+      user_provider_connections: {
+        Row: {
+          api_format: string
+          available_models: Json
+          base_url: string | null
+          created_at: string
+          encrypted_key: string
+          id: string
+          key_hint: string | null
+          label: string | null
+          last_error: string | null
+          provider: string
+          updated_at: string
+          usage: Json | null
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          api_format?: string
+          available_models?: Json
+          base_url?: string | null
+          created_at?: string
+          encrypted_key: string
+          id?: string
+          key_hint?: string | null
+          label?: string | null
+          last_error?: string | null
+          provider: string
+          updated_at?: string
+          usage?: Json | null
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          api_format?: string
+          available_models?: Json
+          base_url?: string | null
+          created_at?: string
+          encrypted_key?: string
+          id?: string
+          key_hint?: string | null
+          label?: string | null
+          last_error?: string | null
+          provider?: string
+          updated_at?: string
+          usage?: Json | null
+          user_id?: string
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1243,6 +1300,54 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vercel_connections: {
+        Row: {
+          account_name: string | null
+          created_at: string
+          encrypted_token: string
+          id: string
+          team_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_name?: string | null
+          created_at?: string
+          encrypted_token: string
+          id?: string
+          team_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_name?: string | null
+          created_at?: string
+          encrypted_token?: string
+          id?: string
+          team_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vercel_oauth_states: {
+        Row: {
+          created_at: string
+          state: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          state: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          state?: string
           user_id?: string
         }
         Relationships: []
