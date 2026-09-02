@@ -36,14 +36,12 @@ import { Route as AuthenticatedSecureAdminAccessRouteImport } from './routes/_au
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
-import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
-import { Route as AuthenticatedAgentThreadIdRouteImport } from './routes/_authenticated/agent.$threadId'
 import { Route as AuthenticatedAgentConnectorsRouteImport } from './routes/_authenticated/agent.connectors'
 import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authenticated/agent.files'
 import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenticated/agent.memory'
@@ -187,11 +185,6 @@ const AuthenticatedWarpMasterRoute = AuthenticatedWarpMasterRouteImport.update({
   path: '/warp-master',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ApiAgentChatRoute = ApiAgentChatRouteImport.update({
-  id: '/api/agent-chat',
-  path: '/api/agent-chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
   id: '/api/build-chat',
   path: '/api/build-chat',
@@ -223,12 +216,6 @@ const AuthenticatedAgentIndexRoute = AuthenticatedAgentIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAgentRoute,
 } as any)
-const AuthenticatedAgentThreadIdRoute =
-  AuthenticatedAgentThreadIdRouteImport.update({
-    id: '/$threadId',
-    path: '/$threadId',
-    getParentRoute: () => AuthenticatedAgentRoute,
-  } as any)
 const AuthenticatedAgentConnectorsRoute =
   AuthenticatedAgentConnectorsRouteImport.update({
     id: '/connectors',
@@ -286,13 +273,11 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
-  '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
-  '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
@@ -326,13 +311,11 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
-  '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
-  '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
@@ -369,13 +352,11 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
-  '/api/agent-chat': typeof ApiAgentChatRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
-  '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/_authenticated/agent/files': typeof AuthenticatedAgentFilesRoute
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
@@ -412,13 +393,11 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/warp-master'
-    | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
     | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
-    | '/agent/$threadId'
     | '/agent/connectors'
     | '/agent/files'
     | '/agent/memory'
@@ -452,13 +431,11 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/warp-master'
-    | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
     | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
-    | '/agent/$threadId'
     | '/agent/connectors'
     | '/agent/files'
     | '/agent/memory'
@@ -494,13 +471,11 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/usage'
     | '/_authenticated/warp-master'
-    | '/api/agent-chat'
     | '/api/build-chat'
     | '/p/$slug'
     | '/u/$username'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
-    | '/_authenticated/agent/$threadId'
     | '/_authenticated/agent/connectors'
     | '/_authenticated/agent/files'
     | '/_authenticated/agent/memory'
@@ -527,7 +502,6 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
-  ApiAgentChatRoute: typeof ApiAgentChatRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   PSlugRoute: typeof PSlugRoute
   UUsernameRoute: typeof UUsernameRoute
@@ -726,13 +700,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWarpMasterRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/agent-chat': {
-      id: '/api/agent-chat'
-      path: '/api/agent-chat'
-      fullPath: '/api/agent-chat'
-      preLoaderRoute: typeof ApiAgentChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/build-chat': {
       id: '/api/build-chat'
       path: '/api/build-chat'
@@ -775,13 +742,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentIndexRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
     }
-    '/_authenticated/agent/$threadId': {
-      id: '/_authenticated/agent/$threadId'
-      path: '/$threadId'
-      fullPath: '/agent/$threadId'
-      preLoaderRoute: typeof AuthenticatedAgentThreadIdRouteImport
-      parentRoute: typeof AuthenticatedAgentRoute
-    }
     '/_authenticated/agent/connectors': {
       id: '/_authenticated/agent/connectors'
       path: '/connectors'
@@ -821,7 +781,6 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAgentRouteChildren {
-  AuthenticatedAgentThreadIdRoute: typeof AuthenticatedAgentThreadIdRoute
   AuthenticatedAgentConnectorsRoute: typeof AuthenticatedAgentConnectorsRoute
   AuthenticatedAgentFilesRoute: typeof AuthenticatedAgentFilesRoute
   AuthenticatedAgentMemoryRoute: typeof AuthenticatedAgentMemoryRoute
@@ -830,7 +789,6 @@ interface AuthenticatedAgentRouteChildren {
 }
 
 const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
-  AuthenticatedAgentThreadIdRoute: AuthenticatedAgentThreadIdRoute,
   AuthenticatedAgentConnectorsRoute: AuthenticatedAgentConnectorsRoute,
   AuthenticatedAgentFilesRoute: AuthenticatedAgentFilesRoute,
   AuthenticatedAgentMemoryRoute: AuthenticatedAgentMemoryRoute,
@@ -891,7 +849,6 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
-  ApiAgentChatRoute: ApiAgentChatRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   PSlugRoute: PSlugRoute,
   UUsernameRoute: UUsernameRoute,
