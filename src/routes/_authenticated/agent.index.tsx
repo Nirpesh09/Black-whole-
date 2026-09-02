@@ -2,18 +2,21 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { SuperagentLogo } from "@/components/agent/SuperagentLogo";
-import { listThreads, createThread } from "@/lib/agent-threads.functions";
-import { useAgentContext } from "@/components/agent/agent-context";
+import { listProjects, createProject } from "@/lib/projects.functions";
 
 export const Route = createFileRoute("/_authenticated/agent/")({
   component: AgentIndex,
 });
 
+/**
+ * The old parallel chat path has been retired: there is now ONE builder, the
+ * project workspace. /agent forwards to the user's most recent project and
+ * creates one when they have none.
+ */
 function AgentIndex() {
-  const { agentId, refreshThreads } = useAgentContext();
   const navigate = useNavigate();
-  const listFn = useServerFn(listThreads);
-  const createFn = useServerFn(createThread);
+  const listFn = useServerFn(listProjects);
+  const createFn = useServerFn(createProject);
   const done = useRef(false);
 
   useEffect(() => {
@@ -21,26 +24,26 @@ function AgentIndex() {
     done.current = true;
     (async () => {
       try {
-        const rows = (await listFn({ data: { agentId } })) as { id: string }[];
-        if (rows.length) {
-          navigate({ to: "/agent/$threadId", params: { threadId: rows[0].id }, replace: true });
-          return;
-        }
-        const t = (await createFn({ data: { agentId } })) as { id: string };
-        refreshThreads();
-        navigate({ to: "/agent/$threadId", params: { threadId: t.id }, replace: true });
+        const rows = (await listFn()) as { id: string }[];
+        const target = rows.length
+          ? rows[0]
+          : ((await createFn({ data: { prompt: "New project" } })) as { id: string });
+        navigate({
+          to: "/workspace/$projectId",
+          params: { projectId: target.id },
+          replace: true,
+        });
       } catch {
-        /* stay on loader */
+        navigate({ to: "/", replace: true });
       }
     })();
-  }, [agentId, listFn, createFn, navigate, refreshThreads]);
+  }, [listFn, createFn, navigate]);
 
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
       <SuperagentLogo size={56} />
-
       <p className="text-sm" style={{ color: "#6B6B6B" }}>
-        Opening your conversation…
+        Opening your workspace…
       </p>
     </div>
   );
