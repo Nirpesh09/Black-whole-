@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { Command } from "cmdk";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  MessageSquare,
   Plug,
   Folder,
   Brain,
@@ -12,8 +11,6 @@ import {
   Search,
 } from "lucide-react";
 
-export type PaletteThread = { id: string; title: string | null };
-
 const PAGES = [
   { label: "Plugins", to: "/agent/connectors", icon: Plug },
   { label: "Files", to: "/agent/files", icon: Folder },
@@ -22,18 +19,16 @@ const PAGES = [
 ] as const;
 
 /**
- * CommandPalette — real fuzzy-search overlay (Cmd/Ctrl+K) to jump to any thread,
- * page, or action. Built on cmdk; not a stub.
+ * CommandPalette — real fuzzy-search overlay (Cmd/Ctrl+K) to jump to any
+ * workspace page or action. Built on cmdk; not a stub.
  */
 export function CommandPalette({
   open,
   onClose,
-  threads,
   onNewChat,
 }: {
   open: boolean;
   onClose: () => void;
-  threads: PaletteThread[];
   onNewChat: () => void;
 }) {
   const navigate = useNavigate();
@@ -70,7 +65,7 @@ export function CommandPalette({
             <Search className="h-4 w-4" style={{ color: "#9A9A94" }} />
             <Command.Input
               autoFocus
-              placeholder="Search threads, pages, actions…"
+              placeholder="Search pages and actions…"
               className="w-full bg-transparent py-3.5 text-sm outline-none"
               style={{ color: "#1A1A1A" }}
             />
@@ -81,7 +76,7 @@ export function CommandPalette({
             </Command.Empty>
 
             <Command.Group heading="Actions" className="cmdk-group">
-              <PaletteItem onSelect={() => go(onNewChat)} icon={Plus} label="New chat" accent />
+              <PaletteItem onSelect={() => go(onNewChat)} icon={Plus} label="New build" accent />
             </Command.Group>
 
             <Command.Group heading="Pages" className="cmdk-group">
@@ -95,20 +90,6 @@ export function CommandPalette({
               ))}
             </Command.Group>
 
-            {threads.length > 0 && (
-              <Command.Group heading="Conversations" className="cmdk-group">
-                {threads.map((t) => (
-                  <PaletteItem
-                    key={t.id}
-                    icon={MessageSquare}
-                    label={t.title || "New chat"}
-                    onSelect={() =>
-                      go(() => navigate({ to: "/agent/$threadId", params: { threadId: t.id } }))
-                    }
-                  />
-                ))}
-              </Command.Group>
-            )}
           </Command.List>
         </Command>
       </div>

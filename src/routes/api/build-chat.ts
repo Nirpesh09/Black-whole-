@@ -490,44 +490,62 @@ export const Route = createFileRoute("/api/build-chat")({
                 bytes: file.content.length,
                 status: "done",
               }));
-              const analysis = await analyseBrief({
-                prompt: [
+              // Generation failures are REAL failures. They surface as a failed
+              // step carrying the real model/gateway error and abort the tool —
+              // never a degraded single-file result presented as success.
+              let analysis: Awaited<ReturnType<typeof analyseBrief>>;
+              let built: Awaited<ReturnType<typeof buildPremiumSite>>;
+              try {
+                analysis = await analyseBrief({
+                  prompt: [
+                    prompt,
+                    design_direction ? `Design direction: ${design_direction}` : "",
+                    pages?.length ? `Pages: ${pages.join(", ")}` : "",
+                    sections?.length ? `Sections: ${sections.join(", ")}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                  projectName: project.name,
+                  existingFiles: filesBeforeBuild.map((f) => f.path),
+                  modelId,
+                });
+                emitStep({
+                  id: `${runId}-gen`,
+                  label: "Writing the site",
+                  detail: `${analysis.pages.join(", ")} · ${analysis.files.join(", ")}`,
+                  status: "running",
+                });
+                const powerMode = body.powerMode === true;
+                built = await buildPremiumSite({
                   prompt,
-                  design_direction ? `Design direction: ${design_direction}` : "",
-                  pages?.length ? `Pages: ${pages.join(", ")}` : "",
-                  sections?.length ? `Sections: ${sections.join(", ")}` : "",
-                ]
-                  .filter(Boolean)
-                  .join("\n"),
-                projectName: project.name,
-                existingFiles: filesBeforeBuild.map((f) => f.path),
-                modelId,
-              });
-              emitStep({
-                id: `${runId}-gen`,
-                label: "Writing the site",
-                detail: `${analysis.pages.join(", ")} · ${analysis.files.join(", ")}`,
-                status: "running",
-              });
-              const powerMode = body.powerMode === true;
-              const built = await buildPremiumSite({
-                prompt,
-                analysis,
-                planSteps: steps ?? undefined,
-                previousFiles: filesBeforeBuild,
-                name: name ?? project.name,
-                modelId,
-                powerMode,
-                onStage: (stage, status, detail) => {
-                  if (stage === "draft" && !powerMode) return;
-                  emitStep({
-                    id: `${runId}-${stage}`,
-                    label: stage === "draft" ? "Drafting with the base model" : "Refining with Codestral",
-                    detail,
-                    status,
-                  });
-                },
-              });
+                  analysis,
+                  planSteps: steps ?? undefined,
+                  previousFiles: filesBeforeBuild,
+                  name: name ?? project.name,
+                  modelId,
+                  powerMode,
+                  onStage: (stage, status, detail) => {
+                    if (stage === "draft" && !powerMode) return;
+                    emitStep({
+                      id: `${runId}-${stage}`,
+                      label:
+                        stage === "draft" ? "Drafting with the base model" : "Refining with Codestral",
+                      detail,
+                      status,
+                    });
+                  },
+                });
+              } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                emitStep({
+                  id: `${runId}-gen`,
+                  label: "Writing the site",
+                  status: "error",
+                  error: message,
+                });
+                throw new Error(`Build failed — no files were written. ${message}`);
+              }
+
 
 
               emitStep({
