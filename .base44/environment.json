@@ -1,0 +1,17 @@
+{
+  "previewPort": 3000,
+  "healthPath": "/",
+  "startCommand": "docker compose -f docker-compose.base44.yml up -d",
+  "secrets": [
+    {
+      "name": "GOOGLE_GENERATIVE_AI_API_KEY",
+      "description": "Google Gemini API key (Google AI Studio) — powers the Cosmic AI agent. Alternatively LOVABLE_API_KEY works. Not required to boot; only needed to actually run the AI builder.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "SUPABASE_SERVICE_ROLE_KEY",
+      "description": "Supabase service role key for the project at SUPABASE_URL — used by server-side admin operations. Not required to boot; only needed for admin/server-side writes.",
+      "requiredAtBoot": false
+    }
+  ]
+}
