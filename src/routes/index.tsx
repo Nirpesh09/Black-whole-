@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
   Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
-  Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
+  Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
   RefreshCw, Home, FolderOpen, Github, Trophy,
 } from "lucide-react";
 import { WhatsNewBell } from "@/components/rewards/WhatsNewBell";
@@ -15,7 +15,6 @@ import { BroadcastPopup } from "@/components/rewards/BroadcastPopup";
 import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
 import { touchActivity } from "@/lib/rewards.functions";
 import { GithubDialog } from "@/components/github/GithubDialog";
-import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
@@ -27,6 +26,7 @@ import { analyzePrompt } from "@/lib/agent.functions";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { HeroBackground } from "@/components/ui/prisma-hero";
 import { AetherBackground } from "@/components/ui/aether-hero";
+import { PremiumSections } from "@/components/cosmic/premium-sections";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { AdBanner } from "@/components/ads/AdUnit";
@@ -98,33 +98,6 @@ const CATEGORY_CHIPS = [
   { label: "E-commerce", icon: Sparkles },
 ];
 
-const PRICING_TIERS = [
-  { name: "Starter", price: "$0",  period: "forever",  desc: "Perfect for trying things out",     features: ["5 free builds", "Basic templates", "Community support", "Warp subdomain"],                          cta: "Start free",  highlight: false },
-  { name: "Pro",     price: "$19", period: "/month",   desc: "For makers who ship regularly",      features: ["Unlimited builds", "Custom domains", "Remove Warp branding", "Priority support", "AI design system"], cta: "Go Pro",      highlight: true  },
-  { name: "Team",    price: "$49", period: "/month",   desc: "For teams building together",        features: ["Everything in Pro", "Team workspace", "Shared projects", "Role-based access", "Audit logs"],          cta: "Start Team",  highlight: false },
-];
-
-const FAQ_ITEMS = [
-  { q: "Do I need to know how to code?",       a: "Not at all. Warp generates complete, production-ready websites from plain English descriptions. You describe what you want, and Warp builds it — every page, component, and style." },
-  { q: "How fast can I get a website live?",   a: "Most builds are generated in under 30 seconds. Once you're happy with the result, one click publishes your site to a custom URL instantly." },
-  { q: "Can I edit the generated code?",       a: "Absolutely. Every page, component, and style is fully editable. There are no locked templates or vendor lock-in. You own everything you build." },
-  { q: "What about custom domains?",           a: "Pro and Team plans support custom domains. You can connect your own domain and Warp handles the SSL and deployment automatically." },
-  { q: "Is there a free plan?",                a: "Yes! The Starter plan gives you 5 free builds with no credit card required. You can upgrade to Pro or Team anytime." },
-];
-
-const TESTIMONIALS = [
-  { name: "Sarah K.",  role: "Freelance Designer",  quote: "Built my entire agency portfolio in under 3 minutes. Clients can't believe how fast I deliver now." },
-  { name: "Marcus T.", role: "SaaS Founder",         quote: "Warp replaced a $5k/month dev retainer for our marketing site. Every iteration ships in seconds." },
-  { name: "Priya M.",  role: "Content Creator",      quote: "Zero coding experience. Now I have a beautiful blog I actually own and can update anytime." },
-  { name: "James O.",  role: "Product Manager",      quote: "What used to take a sprint now takes an afternoon. Rapid prototype validation is game-changing." },
-];
-
-const HOW_IT_WORKS = [
-  { step: "01", title: "Describe it",    desc: "Tell Warp what you want in plain English. One sentence or a full brief, it handles both.",                                                 photo: "https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&w=1200&q=80" },
-  { step: "02", title: "Warp builds it", desc: "In under 30 seconds, a fully working website is generated — every page, styled and ready to preview live.",                              photo: "https://images.unsplash.com/photo-1555099962-4199c345e5dd?auto=format&fit=crop&w=1200&q=80" },
-  { step: "03", title: "Launch it",      desc: "One click deploys to a custom URL. Share it, sell it, or keep tweaking — it's forever yours.",                                           photo: "https://images.unsplash.com/photo-1432888498266-38ffec3eaf0a?auto=format&fit=crop&w=1200&q=80" },
-];
-
 const EXAMPLE_PROMPTS = [
   "A landing page for a coffee shop with online ordering",
   "A SaaS dashboard with analytics and dark mode",
@@ -132,9 +105,6 @@ const EXAMPLE_PROMPTS = [
   "A startup pricing page with three tiers",
   "A restaurant website with photo gallery",
 ];
-
-const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Microsoft", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Slack"];
-const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
@@ -393,18 +363,12 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
   const [githubOpen, setGithubOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const [exampleIdx, setExampleIdx] = useState(0);
-  const [tIdx, setTIdx] = useState(0);
   const scrolled = useScrolledPast(60);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("warp_pending_prompt");
     if (saved) { setPrompt(saved); localStorage.removeItem("warp_pending_prompt"); }
-  }, []);
-
-  useEffect(() => {
-    const id = setInterval(() => setTIdx((i) => (i + 1) % TESTIMONIALS.length), 4800);
-    return () => clearInterval(id);
   }, []);
 
   useEffect(() => {
@@ -618,217 +582,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </motion.div>
       </section>
 
-      {/* ══ COMPANY LOGOS ══════════════════════════════════════════════════════════ */}
-      <section style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "20px 0" }}>
-        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 14 }}>
-          Trusted by builders at
-        </p>
-        <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)" }}>
-          <div className="flex w-max animate-marquee-x">
-            {LOGOS_ROW.map((name, i) => (
-              <div key={i} style={{ padding: "0 32px", fontSize: 15, fontWeight: 700, color: "rgba(28,25,23,0.28)", letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{name}</div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ AD (below hero, before How it works) ═════════════════════════════════ */}
-      <div style={{ maxWidth: 1160, margin: "0 auto", padding: "28px 24px 0" }}>
-        <AdBanner slot="1234567890" />
-      </div>
-
-
-
-      {/* ══ HOW IT WORKS ══════════════════════════════════════════════════════════ */}
-      <section id="how-it-works" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-          <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>How it works</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
-              Idea to live site. Three steps.
-            </h2>
-          </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20 }}>
-            {HOW_IT_WORKS.map((s, i) => (
-              <Reveal key={s.step} delay={i * 0.1}>
-                <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 16, overflow: "hidden", transition: "box-shadow 150ms" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.boxShadow = "0 8px 28px rgba(0,0,0,0.09)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "none")}>
-                  <img src={s.photo} alt={s.title} style={{ width: "100%", height: 190, objectFit: "cover", display: "block" }} loading="lazy" />
-                  <div style={{ padding: "22px 22px 26px" }}>
-                    <p style={{ fontSize: 11, fontWeight: 700, color: C.orange, letterSpacing: "0.10em", textTransform: "uppercase", marginBottom: 8 }}>Step {s.step}</p>
-                    <h3 style={{ fontSize: 19, fontWeight: 700, color: C.text, marginBottom: 10, letterSpacing: "-0.025em" }}>{s.title}</h3>
-                    <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.68 }}>{s.desc}</p>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ FEATURES ══════════════════════════════════════════════════════════════ */}
-      <section id="features" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-          <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>Features</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
-              Everything to ship. Nothing to learn.
-            </h2>
-          </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16 }}>
-            {[
-              { icon: "⚡", title: "Build in 30 seconds",   desc: "Describe any website in plain English. Warp generates every page, component, and style automatically." },
-              { icon: "✦",  title: "Fully editable",        desc: "Every part of your site is yours to tweak. No locked templates or vendor lock-in." },
-              { icon: "🌐", title: "Instant publishing",    desc: "One click puts your site live on a custom URL — shareable, SEO-ready, and fast." },
-              { icon: "🎨", title: "AI design system",      desc: "Warp picks fonts, palettes, and layouts that match your brand — then lets you override everything." },
-              { icon: "📱", title: "Mobile-first always",   desc: "Every site is responsive by default. Looks great on any screen without extra work." },
-              { icon: "🔌", title: "Plugin ecosystem",      desc: "Connect analytics, forms, payments, and more with built-in plugins." },
-            ].map((f, i) => (
-              <Reveal key={f.title} delay={i * 0.06}>
-                <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 14, padding: "22px 20px", height: "100%", transition: "all 140ms", cursor: "default" }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 4px 20px rgba(0,0,0,0.08)"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.14)"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
-                  <div style={{ fontSize: 26, marginBottom: 12 }}>{f.icon}</div>
-                  <h3 style={{ fontSize: 15, fontWeight: 700, color: C.text, marginBottom: 8, letterSpacing: "-0.02em" }}>{f.title}</h3>
-                  <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.65 }}>{f.desc}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ TESTIMONIALS ══════════════════════════════════════════════════════════ */}
-      <section style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 720, margin: "0 auto", textAlign: "center" }}>
-          <Reveal>
-            <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 44 }}>What builders say</p>
-          </Reveal>
-          <AnimatePresence mode="wait">
-            <motion.div key={tIdx} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.32 }}>
-              <div style={{ display: "flex", justifyContent: "center", gap: 3, marginBottom: 22 }}>
-                {[0,1,2,3,4].map(j => <Star key={j} style={{ width: 16, height: 16, fill: "#F59E0B", color: "#F59E0B" }} />)}
-              </div>
-              <blockquote style={{ fontSize: "clamp(1.1rem,2.2vw,1.45rem)", fontWeight: 600, color: C.text, lineHeight: 1.55, letterSpacing: "-0.02em", marginBottom: 28 }}>
-                "{TESTIMONIALS[tIdx].quote}"
-              </blockquote>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-                <div style={{ width: 38, height: 38, borderRadius: "50%", background: C.orange, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 700, color: "#fff", marginBottom: 4 }}>
-                  {TESTIMONIALS[tIdx].name.charAt(0)}
-                </div>
-                <span style={{ fontSize: 14, fontWeight: 600, color: C.text }}>{TESTIMONIALS[tIdx].name}</span>
-                <span style={{ fontSize: 13, color: C.muted }}>{TESTIMONIALS[tIdx].role}</span>
-              </div>
-            </motion.div>
-          </AnimatePresence>
-          <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 32 }}>
-            {TESTIMONIALS.map((_, j) => (
-              <button key={j} onClick={() => setTIdx(j)}
-                style={{ width: j === tIdx ? 22 : 6, height: 6, borderRadius: 999, background: j === tIdx ? C.orange : C.border, border: "none", cursor: "pointer", transition: "all 260ms" }} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ PRICING ═══════════════════════════════════════════════════════════════ */}
-      <section id="pricing" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1060, margin: "0 auto" }}>
-          <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>Pricing</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 10 }}>Simple, honest pricing</h2>
-            <p style={{ textAlign: "center", fontSize: 16, color: C.muted, marginBottom: 52 }}>Start free. Upgrade when you need more. Cancel anytime.</p>
-          </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", gap: 18, maxWidth: 880, margin: "0 auto" }}>
-            {PRICING_TIERS.map((tier, i) => (
-              <Reveal key={tier.name} delay={i * 0.08}>
-                <div style={{ background: tier.highlight ? C.dark : C.white, borderRadius: 16, padding: "30px 26px", border: `1.5px solid ${tier.highlight ? C.dark : C.border}`, position: "relative", height: "100%", display: "flex", flexDirection: "column", transition: "box-shadow 140ms" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.boxShadow = "0 8px 28px rgba(0,0,0,0.10)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "none")}>
-                  {tier.highlight && (
-                    <div style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: C.orange, color: "#fff", fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 14px", borderRadius: 999, whiteSpace: "nowrap" }}>
-                      Most popular
-                    </div>
-                  )}
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: tier.highlight ? "#fff" : C.text, marginBottom: 4 }}>{tier.name}</h3>
-                  <p style={{ fontSize: 13, color: tier.highlight ? "rgba(255,255,255,0.50)" : C.muted, marginBottom: 18 }}>{tier.desc}</p>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 22 }}>
-                    <span style={{ fontSize: "2.2rem", fontWeight: 800, color: tier.highlight ? "#fff" : C.text, letterSpacing: "-0.04em" }}>{tier.price}</span>
-                    <span style={{ fontSize: 13, color: tier.highlight ? "rgba(255,255,255,0.42)" : C.muted }}>{tier.period}</span>
-                  </div>
-                  <ul style={{ listStyle: "none", padding: 0, margin: "0 0 24px", flex: 1, display: "flex", flexDirection: "column", gap: 9 }}>
-                    {tier.features.map((f) => (
-                      <li key={f} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 13.5, color: tier.highlight ? "rgba(255,255,255,0.72)" : C.muted }}>
-                        <Check style={{ width: 14, height: 14, flexShrink: 0, color: C.orange }} />{f}
-                      </li>
-                    ))}
-                  </ul>
-                  <button onClick={() => setAuthOpen(true)}
-                    style={{ display: "block", width: "100%", textAlign: "center", padding: "11px", borderRadius: 9, fontSize: 14, fontWeight: 700, background: tier.highlight ? C.orange : "transparent", color: tier.highlight ? "#fff" : C.text, border: `1.5px solid ${tier.highlight ? C.orange : C.border}`, cursor: "pointer", transition: "all 140ms" }}
-                    onMouseEnter={(e) => { if (!tier.highlight) { e.currentTarget.style.borderColor = C.orange; e.currentTarget.style.color = C.orange; } else { e.currentTarget.style.background = C.orangeHov; } }}
-                    onMouseLeave={(e) => { if (!tier.highlight) { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.text; } else { e.currentTarget.style.background = C.orange; } }}>
-                    {tier.cta}
-                  </button>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ FAQ ════════════════════════════════════════════════════════════════════ */}
-      <section id="faq" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 660, margin: "0 auto" }}>
-          <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>FAQ</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 44 }}>Questions, answered</h2>
-          </Reveal>
-          <Reveal delay={0.1}>
-            <Accordion type="single" collapsible className="w-full">
-              {FAQ_ITEMS.map((item, i) => (
-                <AccordionItem key={i} value={`item-${i}`} style={{ borderBottom: `1px solid ${C.border}` }}>
-                  <AccordionTrigger style={{ fontSize: 15, fontWeight: 600, color: C.text, padding: "18px 0", textAlign: "left" }}>{item.q}</AccordionTrigger>
-                  <AccordionContent style={{ fontSize: 14, color: C.muted, lineHeight: 1.72, paddingBottom: 18 }}>{item.a}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* ══ FINAL CTA ══════════════════════════════════════════════════════════════ */}
-      <section style={{ background: C.dark, padding: "clamp(5rem,10vw,8rem) 24px", textAlign: "center" }}>
-        <Reveal>
-          <h2 style={{ fontSize: "clamp(2.2rem,5vw,3.8rem)", fontWeight: 800, color: "#fff", letterSpacing: "-0.045em", marginBottom: 18 }}>
-            Start building today
-          </h2>
-          <p style={{ fontSize: 16, color: "rgba(255,255,255,0.50)", marginBottom: 36, maxWidth: 420, margin: "0 auto 36px" }}>
-            No credit card. No coding. Five free builds to start.
-          </p>
-          <button onClick={() => setAuthOpen(true)}
-            style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "13px 32px", borderRadius: 9, fontSize: 15, fontWeight: 700, background: C.orange, color: "#fff", border: "none", cursor: "pointer", transition: "background 140ms" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = C.orangeHov)}
-            onMouseLeave={(e) => (e.currentTarget.style.background = C.orange)}>
-            Create free account <ArrowRight style={{ width: 17, height: 17 }} />
-          </button>
-          <p style={{ marginTop: 18, fontSize: 12, color: "rgba(255,255,255,0.28)" }}>Free forever · No credit card · Live in 30 seconds</p>
-        </Reveal>
-      </section>
-
-      {/* ══ FOOTER ══════════════════════════════════════════════════════════════════ */}
-      <footer style={{ background: C.bg, borderTop: `1px solid ${C.border}`, padding: "28px 24px" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
-          <WarpNavLogo />
-          <p style={{ fontSize: 13, color: C.muted }}>© {new Date().getFullYear()} Warp · AI website builder</p>
-          <div style={{ display: "flex", gap: 20, fontSize: 13 }}>
-            {[["Log in", "/auth"], ["Pricing", "#pricing"], ["FAQ", "#faq"], ["Features", "#features"]].map(([label, href]) => (
-              <a key={label} href={href} style={{ color: C.muted, textDecoration: "none", transition: "color 120ms" }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-                onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>{label}</a>
-            ))}
-          </div>
-        </div>
-      </footer>
+      <PremiumSections onCta={() => setAuthOpen(true)} />
     </div>
   );
 }
