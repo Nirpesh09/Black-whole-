@@ -146,10 +146,43 @@ export const Route = createFileRoute("/api/build-chat")({
           .select("status")
           .eq("user_id", userId)
           .maybeSingle();
-        const modelId = resolveAllowedModel(body.model, {
-          isPro: (sub as { status?: string } | null)?.status === "pro",
-          email: user.email,
-        });
+        const isPro = (sub as { status?: string } | null)?.status === "pro";
+
+        // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
+        let modelId = resolveAllowedModel(body.model, { isPro, email: user.email });
+        let byokRelease: (() => void) | null = null;
+        if (body.model?.startsWith("connection:")) {
+          const [, connectionId, ...modelParts] = body.model.split(":");
+          const wanted = modelParts.join(":");
+          const { data: conn } = await supabase
+            .from("user_provider_connections")
+            .select("id, provider, base_url, api_format, encrypted_key, available_models")
+            .eq("id", connectionId)
+            .eq("user_id", userId)
+            .maybeSingle();
+          if (!conn) return new Response("Provider connection not found", { status: 404 });
+          const models = (conn.available_models as string[] | null) ?? [];
+          if (!models.includes(wanted)) {
+            return new Response("That model is not available on this connection", { status: 400 });
+          }
+          const { decryptSecret } = await import("@/lib/provider-crypto.server");
+          const { providerDef } = await import("@/lib/providers.server");
+          const base =
+            conn.base_url ?? providerDef(conn.provider)?.baseUrl ?? "";
+          if (!base) return new Response("This connection has no base URL", { status: 400 });
+          const { byokToken, registerByokKey, releaseByokKey } = await import(
+            "@/lib/ai-gateway.server"
+          );
+          const token = byokToken({
+            format: conn.api_format ?? "openai",
+            baseUrl: base,
+            modelId: wanted,
+          });
+          registerByokKey(token, decryptSecret(conn.encrypted_key));
+          modelId = token;
+          byokRelease = () => releaseByokKey(token);
+        }
+
 
         // Project files are durable records in Supabase. They deliberately live in the
         // existing messages table so imported projects do not require a separate storage
@@ -782,6 +815,8 @@ export const Route = createFileRoute("/api/build-chat")({
               }
             } catch (e) {
               console.error("build-chat persist error", e);
+            } finally {
+              byokRelease?.();
             }
           },
         });
