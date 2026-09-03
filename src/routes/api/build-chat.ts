@@ -815,6 +815,8 @@ export const Route = createFileRoute("/api/build-chat")({
               }
             } catch (e) {
               console.error("build-chat persist error", e);
+            } finally {
+              byokRelease?.();
             }
           },
         });
