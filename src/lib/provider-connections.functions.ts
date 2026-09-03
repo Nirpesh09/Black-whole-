@@ -76,7 +76,7 @@ export const connectProvider = createServerFn({ method: "POST" })
       .select("id")
       .eq("user_id", userId)
       .eq("provider", data.provider)
-      .eq("label", data.label ?? null)
+      .is("label", data.label ?? null)
       .maybeSingle();
 
     if (existing) {
