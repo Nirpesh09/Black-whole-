@@ -71,13 +71,16 @@ export const connectProvider = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     };
 
-    const { data: existing } = await supabase
+    const labelFilter = data.label ?? null;
+    const existingQuery = supabase
       .from("user_provider_connections")
       .select("id")
       .eq("user_id", userId)
-      .eq("provider", data.provider)
-      .is("label", data.label ?? null)
-      .maybeSingle();
+      .eq("provider", data.provider);
+    const { data: existing } = await (labelFilter === null
+      ? existingQuery.is("label", null)
+      : existingQuery.eq("label", labelFilter)
+    ).maybeSingle();
 
     if (existing) {
       const { error } = await supabase
