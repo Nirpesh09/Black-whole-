@@ -65,6 +65,51 @@ function googleDirectProvider() {
   });
 }
 
+/**
+ * BYOK support — a model id of the form
+ *   byok|<format>|<baseUrl>|<modelId>
+ * is routed to the user's own provider using the key registered for this
+ * request. Keys live only in memory for the duration of the run.
+ */
+const byokKeys = new Map<string, string>();
+
+export function byokToken(opts: { format: string; baseUrl: string; modelId: string }) {
+  return `byok|${opts.format}|${opts.baseUrl}|${opts.modelId}`;
+}
+
+export function registerByokKey(token: string, apiKey: string) {
+  byokKeys.set(token, apiKey);
+}
+
+export function releaseByokKey(token: string) {
+  byokKeys.delete(token);
+}
+
+export function isByok(model?: string | null): boolean {
+  return !!model && model.startsWith("byok|");
+}
+
+function byokProvider(token: string) {
+  const [, format, baseUrl, ...rest] = token.split("|");
+  const modelId = rest.join("|");
+  const apiKey = byokKeys.get(token);
+  if (!apiKey) throw new Error("This provider connection is unavailable for this run.");
+  if (format === "anthropic") {
+    return createOpenAICompatible({
+      name: "byok-anthropic",
+      baseURL: `${baseUrl.replace(/\/$/, "")}`,
+      supportsStructuredOutputs: false,
+      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+    })(modelId);
+  }
+  return createOpenAICompatible({
+    name: "byok",
+    baseURL: baseUrl.replace(/\/$/, ""),
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${apiKey}` },
+  })(modelId);
+}
+
 /** Maps any incoming id (legacy alias or catalogue id) to a real gateway model id. */
 export function resolveGatewayModelId(model?: AIModel | null): string {
   if (!model) return gatewayModelFor(DEFAULT_MODEL_ID);
@@ -77,6 +122,7 @@ export function resolveGatewayModelId(model?: AIModel | null): string {
  * set), otherwise falls back to Google AI directly.
  */
 export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
+  if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGatewayKey()) {
     return modelId.startsWith("openai/")
@@ -88,6 +134,7 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
 
 /** Request options required by stateless OpenAI Responses models. */
 export function getModelProviderOptions(model?: AIModel | null) {
+  if (isByok(model)) return undefined;
   const modelId = resolveGatewayModelId(model);
   if (!getGatewayKey() || !modelId.startsWith("openai/")) return undefined;
   return {
