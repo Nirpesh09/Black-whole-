@@ -431,7 +431,9 @@ function PublishDialog({
   defaultName,
   existingSlug,
   onPublish,
+  projectId,
 }: {
+  projectId: string;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   defaultName: string;
