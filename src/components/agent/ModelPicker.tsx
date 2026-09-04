@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { ChevronDown, Lock, Plug, Sparkles } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/useSubscription";
 import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel } from "@/lib/ai-models";
+import { listProviderConnections } from "@/lib/provider-connections.functions";
+import { providerDef } from "@/lib/providers.catalog";
+import { ProviderModal } from "./ProviderModal";
 
 export const MODEL_STORAGE_KEY = "warp:model";
 
@@ -12,7 +17,8 @@ export function useModelChoice() {
 
   useEffect(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem(MODEL_STORAGE_KEY) : null;
-    if (saved) setModelId(findModel(saved).id);
+    // `connection:<id>:<model>` ids are BYOK selections and pass through as-is.
+    if (saved) setModelId(saved.startsWith("connection:") ? saved : findModel(saved).id);
   }, []);
 
   const choose = (id: string) => {
@@ -27,7 +33,11 @@ export function useModelChoice() {
   return { modelId, choose };
 }
 
-/** Power / Max switch. Max is locked for free accounts. */
+/**
+ * Power / Max switch plus the user's own connected provider models.
+ * Max is Pro-only; BYOK models are always allowed because the user pays the
+ * provider directly.
+ */
 export function ModelPicker({
   value,
   onChange,
@@ -37,48 +47,110 @@ export function ModelPicker({
 }) {
   const { user } = useAuth();
   const { isPro } = useSubscription();
+  const [open, setOpen] = useState(false);
+  const [providersOpen, setProvidersOpen] = useState(false);
+  const list = useServerFn(listProviderConnections);
+
+  const { data: connections = [] } = useQuery({
+    queryKey: ["provider-connections"],
+    queryFn: () => list(),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+
+  const byok = value.startsWith("connection:");
+  const byokModel = byok ? value.split(":").slice(2).join(":") : null;
+  const activeLabel = byok ? byokModel : findModel(value).label;
 
   return (
-    <div
-      role="group"
-      aria-label="Build mode"
-      className="flex h-9 shrink-0 items-center rounded-lg border border-border/70 bg-muted/50 p-0.5"
-    >
-      {WARP_MODELS.map((m) => {
-        const allowed = canUseModel(m.id, { isPro, email: user?.email });
-        const active = m.id === value;
-        return (
-          <button
-            key={m.id}
-            type="button"
-            aria-pressed={active}
-            title={allowed ? `${m.label} — ${m.hint}` : `${m.label} is available on Pro`}
-            onClick={() => allowed && onChange(m.id)}
-            className={`relative flex h-8 items-center gap-1 overflow-hidden rounded-md px-3 text-xs font-semibold transition ${
-              active
-                ? "bg-background text-foreground shadow-sm"
-                : allowed
-                  ? "text-muted-foreground hover:text-foreground"
-                  : "cursor-not-allowed text-muted-foreground/60"
-            }`}
-          >
-            {!allowed && <Lock className="h-3 w-3" />}
-            <span className="relative z-10">{m.label}</span>
-            {active && (
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    "linear-gradient(100deg, transparent 30%, hsl(var(--primary) / 0.28) 50%, transparent 70%)",
-                  backgroundSize: "220% 100%",
-                  animation: "warp-shimmer 2.4s linear infinite",
-                }}
-              />
-            )}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <div className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex h-9 max-w-[220px] items-center gap-1.5 rounded-lg border border-border/70 bg-muted/50 px-3 text-xs font-semibold text-foreground"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-primary" />
+          <span className="truncate">{activeLabel}</span>
+          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+        </button>
+
+        {open && (
+          <div className="absolute bottom-11 left-0 z-40 max-h-[60vh] w-72 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
+            <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Warp modes
+            </p>
+            {WARP_MODELS.map((m) => {
+              const allowed = canUseModel(m.id, { isPro, email: user?.email });
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  disabled={!allowed}
+                  onClick={() => {
+                    onChange(m.id);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${
+                    value === m.id ? "bg-primary/10" : "hover:bg-muted"
+                  } ${allowed ? "" : "cursor-not-allowed opacity-60"}`}
+                >
+                  {!allowed && <Lock className="mt-0.5 h-3 w-3" />}
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{m.label}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {allowed ? m.hint : "Available on Pro"}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+
+            {connections.map((c) => {
+              const models = ((c.available_models as string[] | null) ?? []).slice(0, 40);
+              if (!models.length) return null;
+              return (
+                <div key={c.id}>
+                  <p className="mt-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {providerDef(c.provider)?.name ?? c.provider} · your key
+                  </p>
+                  {models.map((m) => {
+                    const id = `connection:${c.id}:${m}`;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          onChange(id);
+                          setOpen(false);
+                        }}
+                        className={`block w-full truncate rounded-lg px-2 py-1.5 text-left font-mono text-[11px] transition ${
+                          value === id ? "bg-primary/10" : "hover:bg-muted"
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => {
+                setProvidersOpen(true);
+                setOpen(false);
+              }}
+              className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border/60 px-2 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Plug className="h-3.5 w-3.5" /> Connect a provider…
+            </button>
+          </div>
+        )}
+      </div>
+
+      <ProviderModal open={providersOpen} onClose={() => setProvidersOpen(false)} />
+    </>
   );
 }

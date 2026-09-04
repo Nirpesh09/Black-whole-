@@ -47,6 +47,7 @@ import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenticated/agent.memory'
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
+import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -245,6 +246,11 @@ const AuthenticatedWorkspaceProjectIdRoute =
     path: '/workspace/$projectId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicVercelCallbackRoute = ApiPublicVercelCallbackRouteImport.update({
+  id: '/api/public/vercel/callback',
+  path: '/api/public/vercel/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -284,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
+  '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -322,6 +329,7 @@ export interface FileRoutesByTo {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
+  '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -363,6 +371,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
+  '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -404,6 +413,7 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/agent/'
+    | '/api/public/vercel/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -442,6 +452,7 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/agent'
+    | '/api/public/vercel/callback'
   id:
     | '__root__'
     | '/'
@@ -482,6 +493,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/settings'
     | '/_authenticated/workspace/$projectId'
     | '/_authenticated/agent/'
+    | '/api/public/vercel/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -507,6 +519,7 @@ export interface RootRouteChildren {
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiPublicVercelCallbackRoute: typeof ApiPublicVercelCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -777,6 +790,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspaceProjectIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/vercel/callback': {
+      id: '/api/public/vercel/callback'
+      path: '/api/public/vercel/callback'
+      fullPath: '/api/public/vercel/callback'
+      preLoaderRoute: typeof ApiPublicVercelCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -854,6 +874,7 @@ const rootRouteChildren: RootRouteChildren = {
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiPublicVercelCallbackRoute: ApiPublicVercelCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
