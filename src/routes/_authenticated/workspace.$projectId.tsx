@@ -23,6 +23,7 @@ import { UserMenu } from "@/components/cosmic/user-menu";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
+import { VercelPublish } from "@/components/workspace/VercelPublish";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ActivityPanel } from "@/components/agent/ActivityPanel";
 import { PlanPanel } from "@/components/agent/PlanPanel";
@@ -396,6 +397,7 @@ function Workspace() {
       </div>
 
       <PublishDialog
+        projectId={projectId}
         open={publishOpen}
         onOpenChange={setPublishOpen}
         defaultName={projectQ.data?.name ?? "my-site"}
@@ -479,6 +481,8 @@ function PublishDialog({
             <span className="text-accent">name.cosmic.host</span>.
           </DialogDescription>
         </DialogHeader>
+
+        <VercelPublish projectId={projectId} />
 
         {!slug ? (
           <div className="space-y-4">
