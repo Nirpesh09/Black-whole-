@@ -1105,7 +1105,9 @@ export type Database = {
           status: string
           updated_at: string
           user_id: string
+          vercel_deployment_id: string | null
           vercel_project_id: string | null
+          vercel_state: string | null
           vercel_url: string | null
         }
         Insert: {
@@ -1123,7 +1125,9 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id: string
+          vercel_deployment_id?: string | null
           vercel_project_id?: string | null
+          vercel_state?: string | null
           vercel_url?: string | null
         }
         Update: {
@@ -1141,7 +1145,9 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id?: string
+          vercel_deployment_id?: string | null
           vercel_project_id?: string | null
+          vercel_state?: string | null
           vercel_url?: string | null
         }
         Relationships: []
