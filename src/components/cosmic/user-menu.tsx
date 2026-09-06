@@ -83,13 +83,6 @@ export function UserMenu() {
               <Settings className="mr-2 h-4 w-4" /> Settings
             </Link>
           </DropdownMenuItem>
-          {me?.isOwner && (
-            <DropdownMenuItem asChild>
-              <Link to="/owner" className="cursor-pointer">
-                <ShieldCheck className="mr-2 h-4 w-4 text-accent" /> Owner Panel
-              </Link>
-            </DropdownMenuItem>
-          )}
 
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={signOut} className="cursor-pointer text-destructive focus:text-destructive">
