@@ -1097,7 +1097,9 @@ function AuthenticatedHome() {
                 borderRadius: 14,
                 boxShadow: focused ? `0 0 0 3px rgba(242,91,42,0.18), 0 4px 24px rgba(0,0,0,0.40)` : "0 4px 24px rgba(0,0,0,0.35)",
                 transition: "border-color 180ms, box-shadow 180ms",
-                overflow: "hidden",
+                overflow: "visible",
+                position: "relative",
+                zIndex: 30,
                 marginBottom: 10,
               }}>
                 {detectUrls(prompt).length > 0 && (
@@ -1162,7 +1164,7 @@ function AuthenticatedHome() {
                     <AnimatePresence>
                       {plusOpen && (
                         <motion.div initial={{ opacity: 0, y: 6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.97 }} transition={{ duration: 0.14 }}
-                          style={{ position: "absolute", bottom: "calc(100% + 8px)", left: 0, width: 240, background: "rgba(18,14,10,0.94)", backdropFilter: "blur(14px)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 12, padding: 6, boxShadow: "0 10px 32px rgba(0,0,0,0.55)", zIndex: 60 }}>
+                          style={{ position: "absolute", bottom: "calc(100% + 8px)", left: 0, width: 240, background: "#16120F", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 12, padding: 6, boxShadow: "0 18px 48px rgba(0,0,0,0.70)", zIndex: 200 }}>
                           {[
                             { icon: Plus, label: "Attach files", sub: "Images, PDFs, notes", run: () => fileRef.current?.click() },
                             { icon: Sparkles, label: "Add a skill", sub: "Plugins & integrations", run: () => setPluginsOpen(true) },
@@ -1203,7 +1205,7 @@ function AuthenticatedHome() {
                       <AnimatePresence>
                         {modelOpen && (
                           <motion.div initial={{ opacity: 0, y: -4, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.97 }} transition={{ duration: 0.13 }}
-                             style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, width: 280, maxHeight: 420, overflowY: "auto", background: "rgba(18,14,10,0.92)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 10, padding: 6, boxShadow: "0 8px 28px rgba(0,0,0,0.55)", zIndex: 50 }}>
+                             style={{ position: "absolute", bottom: "calc(100% + 6px)", right: 0, width: 280, maxHeight: 420, overflowY: "auto", background: "#16120F", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 10, padding: 6, boxShadow: "0 18px 48px rgba(0,0,0,0.70)", zIndex: 200 }}>
                             {MODEL_OPTIONS.map((m) => (
                               <button key={m.id} onClick={() => selectModel(m.id)} disabled={m.locked && !modelUnlocked}
                                 style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, border: "none", background: "transparent", cursor: "pointer", textAlign: "left", transition: "background 110ms" }}

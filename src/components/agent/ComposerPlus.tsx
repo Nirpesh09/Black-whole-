@@ -7,7 +7,6 @@ import {
   Sparkles,
   Plug,
   Database,
-  Shield,
   Terminal,
   BarChart3,
 } from "lucide-react";
@@ -100,7 +99,6 @@ const INTEGRATIONS: Action[] = [
 ];
 
 const OWNER: Action[] = [
-  { icon: Shield, label: "Admin panel", hint: "Users, moderation, audit", to: "/secure-admin-access" },
   { icon: Terminal, label: "Warp Master", hint: "Owner control console", to: "/warp-master" },
 ];
 

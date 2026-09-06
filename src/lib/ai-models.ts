@@ -1,7 +1,10 @@
 // Warp build modes. The old raw model catalogue is gone — users now pick
 // between two curated modes, each backed by a real gateway model.
-//   Power — fast, single-pass build. Free for everyone.
-//   Max   — frontier model plus a refinement pass. Pro / owner only.
+//   Power — fast, single-pass build.
+//   Max   — frontier model plus a refinement pass.
+// Both run on Warp's own inference budget, so both are Pro / owner only.
+// Free accounts build by connecting their own provider API key (BYOK), which
+// bypasses these modes entirely.
 
 export const OWNER_EMAIL = "parulnirpesh@gmail.com";
 
@@ -24,7 +27,7 @@ export const WARP_MODELS: WarpModel[] = [
     id: "power",
     label: "Power",
     hint: "Fast, reliable builds for everyday work",
-    locked: false,
+    locked: true,
     gateway: "google/gemini-3.6-flash",
     refine: false,
     vendor: "Warp",
@@ -58,7 +61,7 @@ export function isOwnerEmail(email?: string | null): boolean {
   return (email ?? "").toLowerCase() === OWNER_EMAIL;
 }
 
-/** Free users get Power only; Pro and the owner get Max too. */
+/** Warp-hosted modes are Pro/owner only. Free users connect their own key. */
 export function canUseModel(id: string, opts: { isPro: boolean; email?: string | null }): boolean {
   const model = WARP_MODELS.find((m) => m.id === id);
   if (!model) return false;
@@ -66,6 +69,11 @@ export function canUseModel(id: string, opts: { isPro: boolean; email?: string |
 }
 
 /** Resolves a requested mode to one the user is actually allowed to run. */
+/** True when this id runs on a user-supplied provider key. */
+export function isOwnKeyModel(id?: string | null): boolean {
+  return !!id && id.startsWith("connection:");
+}
+
 export function resolveAllowedModel(
   id: string | undefined | null,
   opts: { isPro: boolean; email?: string | null },

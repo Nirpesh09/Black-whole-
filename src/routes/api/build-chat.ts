@@ -22,7 +22,7 @@ import {
 } from "@/lib/agent-ai.server";
 import { browsePage } from "@/lib/web-browse.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
-import { resolveAllowedModel } from "@/lib/ai-models";
+import { resolveAllowedModel, canUseModel, isOwnKeyModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 
 type ChatBody = {
@@ -181,6 +181,15 @@ export const Route = createFileRoute("/api/build-chat")({
           registerByokKey(token, decryptSecret(conn.encrypted_key));
           modelId = token;
           byokRelease = () => releaseByokKey(token);
+        }
+
+        // Warp-hosted Power/Max run on Warp's inference budget: Pro and owner
+        // only. Everyone else builds with their own connected provider key.
+        if (!isOwnKeyModel(body.model) && !canUseModel(modelId, { isPro, email: user.email })) {
+          return new Response(
+            "Power and Max run on Warp's own models and need a Pro plan. Connect your own provider API key to keep building for free.",
+            { status: 402 },
+          );
         }
 
 

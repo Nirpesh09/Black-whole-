@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Fingerprint, ScanFace, ShieldAlert, ShieldCheck } from "lucide-react";
 import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
@@ -14,9 +14,11 @@ import {
 import {
   getAdminEntryState,
   lockAdminConsole,
+  unlockAdminConsole,
 } from "@/lib/secure-admin.functions";
 import { AdminPage } from "@/components/admin/AdminConsole";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/secure-admin-access")({
   head: () => ({
@@ -39,15 +41,54 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Explains, in plain words, why a browser refused the scan. */
+function biometricMessage(err: unknown): string {
+  const name = (err as { name?: string } | null)?.name ?? "";
+  if (name === "NotAllowedError")
+    return "The scan was cancelled or blocked. If this page is inside a preview frame, open it in its own browser tab and try again.";
+  if (name === "InvalidStateError") return "This device is already registered on your account.";
+  if (name === "SecurityError")
+    return "This address can't use face or fingerprint sign-in. Open the site on its real domain over https.";
+  if (name === "NotSupportedError") return "This device has no face or fingerprint scanner available.";
+  return err instanceof Error ? err.message : "The scan did not complete.";
+}
+
 function SecureAdminAccess() {
   const qc = useQueryClient();
   const fetchState = useServerFn(getAdminEntryState);
   const lock = useServerFn(lockAdminConsole);
+  const unlockWithCode = useServerFn(unlockAdminConsole);
   const beginRegister = useServerFn(startBiometricRegistration);
   const completeRegister = useServerFn(finishBiometricRegistration);
   const beginVerify = useServerFn(startBiometricVerification);
   const completeVerify = useServerFn(finishBiometricVerification);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [useCode, setUseCode] = useState(false);
+  const [support, setSupport] = useState<{ ready: boolean; framed: boolean } | null>(null);
+
+  // Real capability probe: WebAuthn needs a secure context, a platform
+  // authenticator, and a top-level (or permitted) browsing context.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const framed = typeof window !== "undefined" && window.top !== window.self;
+      let ready = false;
+      try {
+        ready =
+          typeof window !== "undefined" &&
+          window.isSecureContext &&
+          typeof window.PublicKeyCredential !== "undefined" &&
+          (await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+      } catch {
+        ready = false;
+      }
+      if (!cancelled) setSupport({ ready, framed });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function enrolDevice() {
     setBusy(true);
@@ -61,7 +102,7 @@ function SecureAdminAccess() {
         void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Biometric setup was cancelled.");
+      toast.error(biometricMessage(err));
     } finally {
       setBusy(false);
     }
@@ -81,11 +122,26 @@ function SecureAdminAccess() {
       else toast.success("Verified.");
       void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Biometric check was cancelled.");
+      toast.error(biometricMessage(err));
     } finally {
       setBusy(false);
     }
   }
+
+  async function submitCode() {
+    setBusy(true);
+    try {
+      const res = await unlockWithCode({ data: { code } });
+      if (!res.ok) toast.error(res.error);
+      else {
+        setCode("");
+        void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
 
   const { data: state, isLoading } = useQuery({
     queryKey: ["adminEntryState"],
@@ -152,18 +208,60 @@ function SecureAdminAccess() {
     );
   }
 
+  const CodeFallback = state.hasMfa ? (
+    <div className="mt-5 border-t border-[#E5E3DE] pt-4">
+      {useCode ? (
+        <div className="space-y-2">
+          <Input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="6-digit code or recovery code"
+            autoComplete="one-time-code"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && code.length >= 6) void submitCode();
+            }}
+          />
+          <Button className="w-full" onClick={submitCode} disabled={busy || code.length < 6}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Unlock with code"}
+          </Button>
+        </div>
+      ) : (
+        <button
+          className="w-full text-center text-xs font-medium text-[#6366F1] underline"
+          onClick={() => setUseCode(true)}
+        >
+          Use your two-factor code instead
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  const NotSupported = support && !support.ready ? (
+    <p className="mt-3 rounded-lg bg-[#FFF4EC] p-3 text-[12px] leading-relaxed text-[#8a5a3b]">
+      {support.framed
+        ? "Face and fingerprint sign-in is blocked inside a preview frame. Open this page in its own browser tab to scan."
+        : "This browser or device has no face or fingerprint scanner available for this site."}
+    </p>
+  ) : null;
+
   if (!state.hasBiometric) {
     return (
       <Shell>
         <ScanFace className="h-6 w-6 text-[#F2532A]" />
         <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Register your biometrics</h1>
         <p className="mt-1 text-sm text-[#6B6B6B]">
-          Admin access uses your device's face or fingerprint scan instead of a code. Register this
-          device once — the credential is stored on your account and verified on every entry.
+          Admin access uses your device's face or fingerprint scan. Register this device once — the
+          credential stays on your account and is checked on every entry.
         </p>
-        <Button className="mt-5 w-full" onClick={enrolDevice} disabled={busy}>
+        <Button
+          className="mt-5 w-full"
+          onClick={enrolDevice}
+          disabled={busy || support?.ready === false}
+        >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Scan face or fingerprint</>)}
         </Button>
+        {NotSupported}
+        {CodeFallback}
       </Shell>
     );
   }
@@ -175,12 +273,18 @@ function SecureAdminAccess() {
       <p className="mt-1 text-sm text-[#6B6B6B]">
         Scan your face or fingerprint to open the console for 30 minutes.
       </p>
-      <Button className="mt-5 w-full" onClick={verifyDevice} disabled={busy}>
+      <Button
+        className="mt-5 w-full"
+        onClick={verifyDevice}
+        disabled={busy || support?.ready === false}
+      >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Verify and open console</>)}
       </Button>
+      {NotSupported}
       <p className="mt-3 text-center text-[11px] text-[#94a3b8]">
         {state.attemptsLeft} attempt{state.attemptsLeft === 1 ? "" : "s"} left before this network is blocked.
       </p>
+      {CodeFallback}
     </Shell>
   );
 }
