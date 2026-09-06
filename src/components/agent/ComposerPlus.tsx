@@ -7,7 +7,6 @@ import {
   Sparkles,
   Plug,
   Database,
-  Shield,
   Terminal,
   BarChart3,
 } from "lucide-react";
