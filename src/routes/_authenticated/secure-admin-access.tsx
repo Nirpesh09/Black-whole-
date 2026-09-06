@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Fingerprint, ScanFace, ShieldAlert, ShieldCheck } from "lucide-react";
 import { startRegistration, startAuthentication } from "@simplewebauthn/browser";
@@ -14,9 +14,11 @@ import {
 import {
   getAdminEntryState,
   lockAdminConsole,
+  unlockAdminConsole,
 } from "@/lib/secure-admin.functions";
 import { AdminPage } from "@/components/admin/AdminConsole";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/secure-admin-access")({
   head: () => ({
