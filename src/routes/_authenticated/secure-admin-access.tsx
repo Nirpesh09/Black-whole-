@@ -39,15 +39,54 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Explains, in plain words, why a browser refused the scan. */
+function biometricMessage(err: unknown): string {
+  const name = (err as { name?: string } | null)?.name ?? "";
+  if (name === "NotAllowedError")
+    return "The scan was cancelled or blocked. If this page is inside a preview frame, open it in its own browser tab and try again.";
+  if (name === "InvalidStateError") return "This device is already registered on your account.";
+  if (name === "SecurityError")
+    return "This address can't use face or fingerprint sign-in. Open the site on its real domain over https.";
+  if (name === "NotSupportedError") return "This device has no face or fingerprint scanner available.";
+  return err instanceof Error ? err.message : "The scan did not complete.";
+}
+
 function SecureAdminAccess() {
   const qc = useQueryClient();
   const fetchState = useServerFn(getAdminEntryState);
   const lock = useServerFn(lockAdminConsole);
+  const unlockWithCode = useServerFn(unlockAdminConsole);
   const beginRegister = useServerFn(startBiometricRegistration);
   const completeRegister = useServerFn(finishBiometricRegistration);
   const beginVerify = useServerFn(startBiometricVerification);
   const completeVerify = useServerFn(finishBiometricVerification);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [useCode, setUseCode] = useState(false);
+  const [support, setSupport] = useState<{ ready: boolean; framed: boolean } | null>(null);
+
+  // Real capability probe: WebAuthn needs a secure context, a platform
+  // authenticator, and a top-level (or permitted) browsing context.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const framed = typeof window !== "undefined" && window.top !== window.self;
+      let ready = false;
+      try {
+        ready =
+          typeof window !== "undefined" &&
+          window.isSecureContext &&
+          typeof window.PublicKeyCredential !== "undefined" &&
+          (await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+      } catch {
+        ready = false;
+      }
+      if (!cancelled) setSupport({ ready, framed });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function enrolDevice() {
     setBusy(true);
@@ -61,7 +100,7 @@ function SecureAdminAccess() {
         void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Biometric setup was cancelled.");
+      toast.error(biometricMessage(err));
     } finally {
       setBusy(false);
     }
@@ -81,11 +120,26 @@ function SecureAdminAccess() {
       else toast.success("Verified.");
       void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Biometric check was cancelled.");
+      toast.error(biometricMessage(err));
     } finally {
       setBusy(false);
     }
   }
+
+  async function submitCode() {
+    setBusy(true);
+    try {
+      const res = await unlockWithCode({ data: { code } });
+      if (!res.ok) toast.error(res.error);
+      else {
+        setCode("");
+        void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
 
   const { data: state, isLoading } = useQuery({
     queryKey: ["adminEntryState"],
