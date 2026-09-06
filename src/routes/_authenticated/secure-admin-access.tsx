@@ -208,18 +208,60 @@ function SecureAdminAccess() {
     );
   }
 
+  const CodeFallback = state.hasMfa ? (
+    <div className="mt-5 border-t border-[#E5E3DE] pt-4">
+      {useCode ? (
+        <div className="space-y-2">
+          <Input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="6-digit code or recovery code"
+            autoComplete="one-time-code"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && code.length >= 6) void submitCode();
+            }}
+          />
+          <Button className="w-full" onClick={submitCode} disabled={busy || code.length < 6}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Unlock with code"}
+          </Button>
+        </div>
+      ) : (
+        <button
+          className="w-full text-center text-xs font-medium text-[#6366F1] underline"
+          onClick={() => setUseCode(true)}
+        >
+          Use your two-factor code instead
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  const NotSupported = support && !support.ready ? (
+    <p className="mt-3 rounded-lg bg-[#FFF4EC] p-3 text-[12px] leading-relaxed text-[#8a5a3b]">
+      {support.framed
+        ? "Face and fingerprint sign-in is blocked inside a preview frame. Open this page in its own browser tab to scan."
+        : "This browser or device has no face or fingerprint scanner available for this site."}
+    </p>
+  ) : null;
+
   if (!state.hasBiometric) {
     return (
       <Shell>
         <ScanFace className="h-6 w-6 text-[#F2532A]" />
         <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Register your biometrics</h1>
         <p className="mt-1 text-sm text-[#6B6B6B]">
-          Admin access uses your device's face or fingerprint scan instead of a code. Register this
-          device once — the credential is stored on your account and verified on every entry.
+          Admin access uses your device's face or fingerprint scan. Register this device once — the
+          credential stays on your account and is checked on every entry.
         </p>
-        <Button className="mt-5 w-full" onClick={enrolDevice} disabled={busy}>
+        <Button
+          className="mt-5 w-full"
+          onClick={enrolDevice}
+          disabled={busy || support?.ready === false}
+        >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Scan face or fingerprint</>)}
         </Button>
+        {NotSupported}
+        {CodeFallback}
       </Shell>
     );
   }
@@ -231,12 +273,18 @@ function SecureAdminAccess() {
       <p className="mt-1 text-sm text-[#6B6B6B]">
         Scan your face or fingerprint to open the console for 30 minutes.
       </p>
-      <Button className="mt-5 w-full" onClick={verifyDevice} disabled={busy}>
+      <Button
+        className="mt-5 w-full"
+        onClick={verifyDevice}
+        disabled={busy || support?.ready === false}
+      >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Fingerprint className="mr-2 h-4 w-4" /> Verify and open console</>)}
       </Button>
+      {NotSupported}
       <p className="mt-3 text-center text-[11px] text-[#94a3b8]">
         {state.attemptsLeft} attempt{state.attemptsLeft === 1 ? "" : "s"} left before this network is blocked.
       </p>
+      {CodeFallback}
     </Shell>
   );
 }
