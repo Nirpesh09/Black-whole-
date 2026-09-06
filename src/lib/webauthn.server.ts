@@ -7,11 +7,25 @@ const CHALLENGE_TTL_MS = 5 * 60_000;
 /** Expected origin + relying-party id, derived from the live request. */
 export function rpFromRequest(): { origin: string; rpID: string } {
   const request = getRequest();
-  const origin =
-    request.headers.get("origin") ??
-    new URL(request.url).origin;
+  const headerOrigin = request.headers.get("origin");
+  const referer = request.headers.get("referer");
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+
+  let origin = headerOrigin ?? "";
+  if (!origin && referer) {
+    try {
+      origin = new URL(referer).origin;
+    } catch {
+      /* malformed referer — fall through */
+    }
+  }
+  if (!origin && forwardedHost) origin = `${forwardedProto}://${forwardedHost}`;
+  if (!origin) origin = new URL(request.url).origin;
+
   return { origin, rpID: new URL(origin).hostname };
 }
+
 
 export function toBase64Url(bytes: Uint8Array): string {
   let binary = "";
