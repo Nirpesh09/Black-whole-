@@ -1,0 +1,93 @@
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { WarpWordmark } from "@/components/WarpLogo";
+
+export const Route = createFileRoute("/docs")({
+  component: DocsLayout,
+});
+
+const NAV: { to: string; label: string; blurb: string }[] = [
+  { to: "/docs", label: "Overview", blurb: "What Warp is and how it works" },
+  { to: "/docs/getting-started", label: "Getting started", blurb: "Your first build, step by step" },
+  { to: "/docs/prompting", label: "Writing good prompts", blurb: "Get the site you actually pictured" },
+  { to: "/docs/api-keys", label: "Connecting your API key", blurb: "Build for free with your own provider" },
+  { to: "/docs/editing", label: "Editing and iterating", blurb: "Refining a build after the first pass" },
+  { to: "/docs/publishing", label: "Publishing and GitHub", blurb: "Going live and keeping code in sync" },
+  { to: "/docs/credits", label: "Credits and plans", blurb: "What each action costs" },
+  { to: "/docs/security", label: "Security and privacy", blurb: "How your account and keys are protected" },
+  { to: "/docs/troubleshooting", label: "Troubleshooting", blurb: "Fixes for the most common problems" },
+  { to: "/docs/faq", label: "FAQ", blurb: "Short answers to frequent questions" },
+];
+
+function DocsLayout() {
+  return (
+    <div className="min-h-screen bg-white">
+      <header className="sticky top-0 z-40 border-b border-[#E5E3DE] bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
+          <Link to="/" className="flex items-center gap-2 text-[#1A1A1A]">
+            <WarpWordmark />
+          </Link>
+          <Link
+            to="/"
+            className="flex items-center gap-1.5 text-sm font-medium text-[#6B6B6B] transition-colors hover:text-[#1A1A1A]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Warp
+          </Link>
+        </div>
+      </header>
+
+      <div className="mx-auto flex max-w-6xl gap-10 px-5 py-10">
+        <aside className="hidden w-60 shrink-0 lg:block">
+          <nav className="sticky top-24">
+            <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-[#9A9A95]">
+              Documentation
+            </p>
+            <ul className="space-y-0.5">
+              {NAV.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    activeOptions={{ exact: item.to === "/docs" }}
+                    activeProps={{
+                      className:
+                        "block rounded-lg bg-[#FFF1EB] px-3 py-2 text-[13.5px] font-semibold text-[#B23A18]",
+                    }}
+                    inactiveProps={{
+                      className:
+                        "block rounded-lg px-3 py-2 text-[13.5px] text-[#5A5A5A] transition-colors hover:bg-[#F7F7F5] hover:text-[#1A1A1A]",
+                    }}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </aside>
+
+        <main className="min-w-0 flex-1 pb-20">
+          <Outlet />
+
+          <nav className="mt-16 border-t border-[#E5E3DE] pt-8 lg:hidden">
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-[#9A9A95]">
+              All documentation
+            </p>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {NAV.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className="block rounded-xl border border-[#E5E3DE] p-3 transition-colors hover:border-[#F2532A]/40"
+                  >
+                    <span className="block text-sm font-semibold text-[#1A1A1A]">{item.label}</span>
+                    <span className="block text-xs text-[#6B6B6B]">{item.blurb}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </main>
+      </div>
+    </div>
+  );
+}
