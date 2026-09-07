@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdsensePolicyRouteImport } from './routes/adsense-policy'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PeopleRouteImport } from './routes/people'
@@ -35,6 +36,14 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
+import { Route as DocsIndexRouteImport } from './routes/docs.index'
+import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
+import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
+import { Route as DocsEditingRouteImport } from './routes/docs.editing'
+import { Route as DocsGettingStartedRouteImport } from './routes/docs.getting-started'
+import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
+import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
+import { Route as DocsSecurityRouteImport } from './routes/docs.security'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -69,6 +78,11 @@ const AdsensePolicyRoute = AdsensePolicyRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -179,6 +193,46 @@ const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
   path: '/api/build-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsIndexRoute = DocsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsApiKeysRoute = DocsApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsCreditsRoute = DocsCreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsEditingRoute = DocsEditingRouteImport.update({
+  id: '/editing',
+  path: '/editing',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsGettingStartedRoute = DocsGettingStartedRouteImport.update({
+  id: '/getting-started',
+  path: '/getting-started',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsPromptingRoute = DocsPromptingRouteImport.update({
+  id: '/prompting',
+  path: '/prompting',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsPublishingRoute = DocsPublishingRouteImport.update({
+  id: '/publishing',
+  path: '/publishing',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsSecurityRoute = DocsSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => DocsRoute,
+} as any)
 const PSlugRoute = PSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -245,6 +299,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
   '/auth': typeof AuthRoute
+  '/docs': typeof DocsRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
@@ -266,8 +321,16 @@ export interface FileRoutesByFullPath {
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/credits': typeof DocsCreditsRoute
+  '/docs/editing': typeof DocsEditingRoute
+  '/docs/getting-started': typeof DocsGettingStartedRoute
+  '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/security': typeof DocsSecurityRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
+  '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -303,8 +366,16 @@ export interface FileRoutesByTo {
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/credits': typeof DocsCreditsRoute
+  '/docs/editing': typeof DocsEditingRoute
+  '/docs/getting-started': typeof DocsGettingStartedRoute
+  '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/security': typeof DocsSecurityRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
+  '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -322,6 +393,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
   '/auth': typeof AuthRoute
+  '/docs': typeof DocsRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
@@ -343,8 +415,16 @@ export interface FileRoutesById {
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/credits': typeof DocsCreditsRoute
+  '/docs/editing': typeof DocsEditingRoute
+  '/docs/getting-started': typeof DocsGettingStartedRoute
+  '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/security': typeof DocsSecurityRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
+  '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -362,6 +442,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/adsense-policy'
     | '/auth'
+    | '/docs'
     | '/forgot-password'
     | '/mcp'
     | '/people'
@@ -383,8 +464,16 @@ export interface FileRouteTypes {
     | '/usage'
     | '/warp-master'
     | '/api/build-chat'
+    | '/docs/api-keys'
+    | '/docs/credits'
+    | '/docs/editing'
+    | '/docs/getting-started'
+    | '/docs/prompting'
+    | '/docs/publishing'
+    | '/docs/security'
     | '/p/$slug'
     | '/u/$username'
+    | '/docs/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/agent/connectors'
@@ -420,8 +509,16 @@ export interface FileRouteTypes {
     | '/usage'
     | '/warp-master'
     | '/api/build-chat'
+    | '/docs/api-keys'
+    | '/docs/credits'
+    | '/docs/editing'
+    | '/docs/getting-started'
+    | '/docs/prompting'
+    | '/docs/publishing'
+    | '/docs/security'
     | '/p/$slug'
     | '/u/$username'
+    | '/docs'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/agent/connectors'
@@ -438,6 +535,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/adsense-policy'
     | '/auth'
+    | '/docs'
     | '/forgot-password'
     | '/mcp'
     | '/people'
@@ -459,8 +557,16 @@ export interface FileRouteTypes {
     | '/_authenticated/usage'
     | '/_authenticated/warp-master'
     | '/api/build-chat'
+    | '/docs/api-keys'
+    | '/docs/credits'
+    | '/docs/editing'
+    | '/docs/getting-started'
+    | '/docs/prompting'
+    | '/docs/publishing'
+    | '/docs/security'
     | '/p/$slug'
     | '/u/$username'
+    | '/docs/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/agent/connectors'
@@ -478,6 +584,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdsensePolicyRoute: typeof AdsensePolicyRoute
   AuthRoute: typeof AuthRoute
+  DocsRoute: typeof DocsRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   McpRoute: typeof McpRoute
   PeopleRoute: typeof PeopleRoute
@@ -533,6 +640,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -682,6 +796,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBuildChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/': {
+      id: '/docs/'
+      path: '/'
+      fullPath: '/docs/'
+      preLoaderRoute: typeof DocsIndexRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/api-keys': {
+      id: '/docs/api-keys'
+      path: '/api-keys'
+      fullPath: '/docs/api-keys'
+      preLoaderRoute: typeof DocsApiKeysRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/credits': {
+      id: '/docs/credits'
+      path: '/credits'
+      fullPath: '/docs/credits'
+      preLoaderRoute: typeof DocsCreditsRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/editing': {
+      id: '/docs/editing'
+      path: '/editing'
+      fullPath: '/docs/editing'
+      preLoaderRoute: typeof DocsEditingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/getting-started': {
+      id: '/docs/getting-started'
+      path: '/getting-started'
+      fullPath: '/docs/getting-started'
+      preLoaderRoute: typeof DocsGettingStartedRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/prompting': {
+      id: '/docs/prompting'
+      path: '/prompting'
+      fullPath: '/docs/prompting'
+      preLoaderRoute: typeof DocsPromptingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/publishing': {
+      id: '/docs/publishing'
+      path: '/publishing'
+      fullPath: '/docs/publishing'
+      preLoaderRoute: typeof DocsPublishingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/security': {
+      id: '/docs/security'
+      path: '/security'
+      fullPath: '/docs/security'
+      preLoaderRoute: typeof DocsSecurityRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/p/$slug': {
       id: '/p/$slug'
       path: '/p/$slug'
@@ -808,12 +978,37 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface DocsRouteChildren {
+  DocsApiKeysRoute: typeof DocsApiKeysRoute
+  DocsCreditsRoute: typeof DocsCreditsRoute
+  DocsEditingRoute: typeof DocsEditingRoute
+  DocsGettingStartedRoute: typeof DocsGettingStartedRoute
+  DocsPromptingRoute: typeof DocsPromptingRoute
+  DocsPublishingRoute: typeof DocsPublishingRoute
+  DocsSecurityRoute: typeof DocsSecurityRoute
+  DocsIndexRoute: typeof DocsIndexRoute
+}
+
+const DocsRouteChildren: DocsRouteChildren = {
+  DocsApiKeysRoute: DocsApiKeysRoute,
+  DocsCreditsRoute: DocsCreditsRoute,
+  DocsEditingRoute: DocsEditingRoute,
+  DocsGettingStartedRoute: DocsGettingStartedRoute,
+  DocsPromptingRoute: DocsPromptingRoute,
+  DocsPublishingRoute: DocsPublishingRoute,
+  DocsSecurityRoute: DocsSecurityRoute,
+  DocsIndexRoute: DocsIndexRoute,
+}
+
+const DocsRouteWithChildren = DocsRoute._addFileChildren(DocsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
   AdsensePolicyRoute: AdsensePolicyRoute,
   AuthRoute: AuthRoute,
+  DocsRoute: DocsRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   McpRoute: McpRoute,
   PeopleRoute: PeopleRoute,

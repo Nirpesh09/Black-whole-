@@ -1,0 +1,104 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { DocTitle, Lead, H2, P, UL, Table, Note } from "@/components/docs/doc-ui";
+
+export const Route = createFileRoute("/docs/")({
+  head: () => ({
+    meta: [
+      { title: "Warp Documentation — Build websites with AI" },
+      {
+        name: "description",
+        content:
+          "Complete documentation for Warp: how the AI builder works, writing prompts, connecting your own API key, editing, publishing, credits, and security.",
+      },
+      { property: "og:title", content: "Warp Documentation — Build websites with AI" },
+      {
+        property: "og:description",
+        content:
+          "Guides for building, editing, and publishing websites with the Warp AI builder, plus credits, keys and security reference.",
+      },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: DocsOverview,
+});
+
+function DocsOverview() {
+  return (
+    <article>
+      <DocTitle kicker="Documentation">How Warp works</DocTitle>
+      <Lead>
+        Warp turns a plain-language description into a working website. You write what you want,
+        the agent researches, plans, writes the files, checks its own work, and hands you a live
+        preview you can keep editing. This documentation explains every part of that loop, from
+        your first prompt to a published site on your own domain.
+      </Lead>
+
+      <H2 id="pipeline">The build pipeline</H2>
+      <P>
+        A Warp build is not a single call to a language model. Each request moves through a fixed
+        sequence of stages, and you can watch every stage happen in the activity panel next to the
+        chat. Nothing in that panel is decorative: each line appears because the server emitted a
+        real event for it.
+      </P>
+      <Table
+        head={["Stage", "What happens"]}
+        rows={[
+          ["Analyse", "The agent reads your brief, extracts the real goal, audience, tone, and required pages, and decides whether anything essential is missing."],
+          ["Clarify", "If something genuinely changes the outcome — a booking flow versus a brochure page, for example — you get two or three short questions instead of a guess."],
+          ["Research", "When your prompt mentions a website, the agent opens it, screenshots it, and reads the page so the build reflects the real thing rather than an assumption."],
+          ["Plan", "A written plan lists the pages, sections, and data the build needs. In Plan mode you approve it before a single file is written."],
+          ["Write", "Files are generated one at a time. Each file appears in the checklist as it is created, with its real path."],
+          ["Review", "The agent re-reads what it produced, looks for broken links, missing sections, and inconsistent styling, and repairs them before handing over."],
+        ]}
+      />
+
+      <H2 id="who">Who Warp is for</H2>
+      <P>
+        Warp is built for people who know exactly what they want on a page but do not want to spend
+        a week assembling it. Small business owners use it for a site that actually describes their
+        business instead of a template's placeholder text. Freelancers use it to put a client
+        concept in front of someone within an hour. Developers use it as a first draft they then
+        take into their own editor through GitHub.
+      </P>
+      <P>
+        You do not need to know HTML or CSS to get a finished result. If you do know them, nothing
+        is hidden from you: every file the agent writes is yours, readable, and exportable.
+      </P>
+
+      <H2 id="start-here">Start here</H2>
+      <UL>
+        <li>
+          <Link to="/docs/getting-started" className="font-medium text-[#B23A18] underline">
+            Getting started
+          </Link>{" "}
+          — create an account and finish your first build.
+        </li>
+        <li>
+          <Link to="/docs/prompting" className="font-medium text-[#B23A18] underline">
+            Writing good prompts
+          </Link>{" "}
+          — the single biggest factor in the quality of a build.
+        </li>
+        <li>
+          <Link to="/docs/api-keys" className="font-medium text-[#B23A18] underline">
+            Connecting your API key
+          </Link>{" "}
+          — how free accounts build using their own provider account.
+        </li>
+        <li>
+          <Link to="/docs/publishing" className="font-medium text-[#B23A18] underline">
+            Publishing and GitHub
+          </Link>{" "}
+          — put the finished site online and keep the code in sync.
+        </li>
+      </UL>
+
+      <Note title="A note on honesty">
+        Warp does not pretend to do things it cannot. If a build fails, the error you see is the
+        real error from the model or the provider, not a friendly stand-in. If the agent could not
+        reach a website you linked, it says so instead of inventing the contents.
+      </Note>
+    </article>
+  );
+}
