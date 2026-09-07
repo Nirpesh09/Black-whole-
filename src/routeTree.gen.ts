@@ -38,9 +38,12 @@ import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authentic
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
+import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
 import { Route as DocsEditingRouteImport } from './routes/docs.editing'
 import { Route as DocsGettingStartedRouteImport } from './routes/docs.getting-started'
 import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
+import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
+import { Route as DocsSecurityRouteImport } from './routes/docs.security'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -200,6 +203,11 @@ const DocsApiKeysRoute = DocsApiKeysRouteImport.update({
   path: '/api-keys',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsCreditsRoute = DocsCreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsEditingRoute = DocsEditingRouteImport.update({
   id: '/editing',
   path: '/editing',
@@ -213,6 +221,16 @@ const DocsGettingStartedRoute = DocsGettingStartedRouteImport.update({
 const DocsPromptingRoute = DocsPromptingRouteImport.update({
   id: '/prompting',
   path: '/prompting',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsPublishingRoute = DocsPublishingRouteImport.update({
+  id: '/publishing',
+  path: '/publishing',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsSecurityRoute = DocsSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
   getParentRoute: () => DocsRoute,
 } as any)
 const PSlugRoute = PSlugRouteImport.update({
@@ -304,9 +322,12 @@ export interface FileRoutesByFullPath {
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/security': typeof DocsSecurityRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
@@ -346,9 +367,12 @@ export interface FileRoutesByTo {
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/security': typeof DocsSecurityRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs': typeof DocsIndexRoute
@@ -392,9 +416,12 @@ export interface FileRoutesById {
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/security': typeof DocsSecurityRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
@@ -438,9 +465,12 @@ export interface FileRouteTypes {
     | '/warp-master'
     | '/api/build-chat'
     | '/docs/api-keys'
+    | '/docs/credits'
     | '/docs/editing'
     | '/docs/getting-started'
     | '/docs/prompting'
+    | '/docs/publishing'
+    | '/docs/security'
     | '/p/$slug'
     | '/u/$username'
     | '/docs/'
@@ -480,9 +510,12 @@ export interface FileRouteTypes {
     | '/warp-master'
     | '/api/build-chat'
     | '/docs/api-keys'
+    | '/docs/credits'
     | '/docs/editing'
     | '/docs/getting-started'
     | '/docs/prompting'
+    | '/docs/publishing'
+    | '/docs/security'
     | '/p/$slug'
     | '/u/$username'
     | '/docs'
@@ -525,9 +558,12 @@ export interface FileRouteTypes {
     | '/_authenticated/warp-master'
     | '/api/build-chat'
     | '/docs/api-keys'
+    | '/docs/credits'
     | '/docs/editing'
     | '/docs/getting-started'
     | '/docs/prompting'
+    | '/docs/publishing'
+    | '/docs/security'
     | '/p/$slug'
     | '/u/$username'
     | '/docs/'
@@ -774,6 +810,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsApiKeysRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/credits': {
+      id: '/docs/credits'
+      path: '/credits'
+      fullPath: '/docs/credits'
+      preLoaderRoute: typeof DocsCreditsRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/editing': {
       id: '/docs/editing'
       path: '/editing'
@@ -793,6 +836,20 @@ declare module '@tanstack/react-router' {
       path: '/prompting'
       fullPath: '/docs/prompting'
       preLoaderRoute: typeof DocsPromptingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/publishing': {
+      id: '/docs/publishing'
+      path: '/publishing'
+      fullPath: '/docs/publishing'
+      preLoaderRoute: typeof DocsPublishingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/security': {
+      id: '/docs/security'
+      path: '/security'
+      fullPath: '/docs/security'
+      preLoaderRoute: typeof DocsSecurityRouteImport
       parentRoute: typeof DocsRoute
     }
     '/p/$slug': {
@@ -923,17 +980,23 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface DocsRouteChildren {
   DocsApiKeysRoute: typeof DocsApiKeysRoute
+  DocsCreditsRoute: typeof DocsCreditsRoute
   DocsEditingRoute: typeof DocsEditingRoute
   DocsGettingStartedRoute: typeof DocsGettingStartedRoute
   DocsPromptingRoute: typeof DocsPromptingRoute
+  DocsPublishingRoute: typeof DocsPublishingRoute
+  DocsSecurityRoute: typeof DocsSecurityRoute
   DocsIndexRoute: typeof DocsIndexRoute
 }
 
 const DocsRouteChildren: DocsRouteChildren = {
   DocsApiKeysRoute: DocsApiKeysRoute,
+  DocsCreditsRoute: DocsCreditsRoute,
   DocsEditingRoute: DocsEditingRoute,
   DocsGettingStartedRoute: DocsGettingStartedRoute,
   DocsPromptingRoute: DocsPromptingRoute,
+  DocsPublishingRoute: DocsPublishingRoute,
+  DocsSecurityRoute: DocsSecurityRoute,
   DocsIndexRoute: DocsIndexRoute,
 }
 
