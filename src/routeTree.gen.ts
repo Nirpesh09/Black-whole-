@@ -40,10 +40,12 @@ import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
 import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
 import { Route as DocsEditingRouteImport } from './routes/docs.editing'
+import { Route as DocsFaqRouteImport } from './routes/docs.faq'
 import { Route as DocsGettingStartedRouteImport } from './routes/docs.getting-started'
 import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
 import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
 import { Route as DocsSecurityRouteImport } from './routes/docs.security'
+import { Route as DocsTroubleshootingRouteImport } from './routes/docs.troubleshooting'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -213,6 +215,11 @@ const DocsEditingRoute = DocsEditingRouteImport.update({
   path: '/editing',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsFaqRoute = DocsFaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsGettingStartedRoute = DocsGettingStartedRouteImport.update({
   id: '/getting-started',
   path: '/getting-started',
@@ -231,6 +238,11 @@ const DocsPublishingRoute = DocsPublishingRouteImport.update({
 const DocsSecurityRoute = DocsSecurityRouteImport.update({
   id: '/security',
   path: '/security',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsTroubleshootingRoute = DocsTroubleshootingRouteImport.update({
+  id: '/troubleshooting',
+  path: '/troubleshooting',
   getParentRoute: () => DocsRoute,
 } as any)
 const PSlugRoute = PSlugRouteImport.update({
@@ -324,10 +336,12 @@ export interface FileRoutesByFullPath {
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
+  '/docs/faq': typeof DocsFaqRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/troubleshooting': typeof DocsTroubleshootingRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
@@ -369,10 +383,12 @@ export interface FileRoutesByTo {
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
+  '/docs/faq': typeof DocsFaqRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/troubleshooting': typeof DocsTroubleshootingRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs': typeof DocsIndexRoute
@@ -418,10 +434,12 @@ export interface FileRoutesById {
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
+  '/docs/faq': typeof DocsFaqRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/troubleshooting': typeof DocsTroubleshootingRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
@@ -467,10 +485,12 @@ export interface FileRouteTypes {
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
+    | '/docs/faq'
     | '/docs/getting-started'
     | '/docs/prompting'
     | '/docs/publishing'
     | '/docs/security'
+    | '/docs/troubleshooting'
     | '/p/$slug'
     | '/u/$username'
     | '/docs/'
@@ -512,10 +532,12 @@ export interface FileRouteTypes {
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
+    | '/docs/faq'
     | '/docs/getting-started'
     | '/docs/prompting'
     | '/docs/publishing'
     | '/docs/security'
+    | '/docs/troubleshooting'
     | '/p/$slug'
     | '/u/$username'
     | '/docs'
@@ -560,10 +582,12 @@ export interface FileRouteTypes {
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
+    | '/docs/faq'
     | '/docs/getting-started'
     | '/docs/prompting'
     | '/docs/publishing'
     | '/docs/security'
+    | '/docs/troubleshooting'
     | '/p/$slug'
     | '/u/$username'
     | '/docs/'
@@ -824,6 +848,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsEditingRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/faq': {
+      id: '/docs/faq'
+      path: '/faq'
+      fullPath: '/docs/faq'
+      preLoaderRoute: typeof DocsFaqRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/getting-started': {
       id: '/docs/getting-started'
       path: '/getting-started'
@@ -850,6 +881,13 @@ declare module '@tanstack/react-router' {
       path: '/security'
       fullPath: '/docs/security'
       preLoaderRoute: typeof DocsSecurityRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/troubleshooting': {
+      id: '/docs/troubleshooting'
+      path: '/troubleshooting'
+      fullPath: '/docs/troubleshooting'
+      preLoaderRoute: typeof DocsTroubleshootingRouteImport
       parentRoute: typeof DocsRoute
     }
     '/p/$slug': {
@@ -982,10 +1020,12 @@ interface DocsRouteChildren {
   DocsApiKeysRoute: typeof DocsApiKeysRoute
   DocsCreditsRoute: typeof DocsCreditsRoute
   DocsEditingRoute: typeof DocsEditingRoute
+  DocsFaqRoute: typeof DocsFaqRoute
   DocsGettingStartedRoute: typeof DocsGettingStartedRoute
   DocsPromptingRoute: typeof DocsPromptingRoute
   DocsPublishingRoute: typeof DocsPublishingRoute
   DocsSecurityRoute: typeof DocsSecurityRoute
+  DocsTroubleshootingRoute: typeof DocsTroubleshootingRoute
   DocsIndexRoute: typeof DocsIndexRoute
 }
 
@@ -993,10 +1033,12 @@ const DocsRouteChildren: DocsRouteChildren = {
   DocsApiKeysRoute: DocsApiKeysRoute,
   DocsCreditsRoute: DocsCreditsRoute,
   DocsEditingRoute: DocsEditingRoute,
+  DocsFaqRoute: DocsFaqRoute,
   DocsGettingStartedRoute: DocsGettingStartedRoute,
   DocsPromptingRoute: DocsPromptingRoute,
   DocsPublishingRoute: DocsPublishingRoute,
   DocsSecurityRoute: DocsSecurityRoute,
+  DocsTroubleshootingRoute: DocsTroubleshootingRoute,
   DocsIndexRoute: DocsIndexRoute,
 }
 
