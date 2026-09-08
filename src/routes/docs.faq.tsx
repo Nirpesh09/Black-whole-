@@ -1,0 +1,118 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { DocTitle, Lead, H2, P } from "@/components/docs/doc-ui";
+
+export const Route = createFileRoute("/docs/faq")({
+  head: () => ({
+    meta: [
+      { title: "Warp FAQ — Frequently asked questions" },
+      {
+        name: "description",
+        content:
+          "Short answers about Warp: who owns the code, whether coding knowledge is needed, costs, custom domains, exporting, editing published sites, and account deletion.",
+      },
+      { property: "og:title", content: "Warp FAQ — Frequently asked questions" },
+      {
+        property: "og:description",
+        content: "Ownership, costs, exporting, domains, and account questions answered briefly.",
+      },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Faq,
+});
+
+const QA: { q: string; a: string }[] = [
+  {
+    q: "Do I need to know how to code?",
+    a: "No. You describe the site in ordinary sentences and read the result. Everything the agent writes is real code, but you never have to open it. If you do know how to code, you can take the whole project into GitHub and edit it yourself.",
+  },
+  {
+    q: "Who owns what Warp builds?",
+    a: "You do. The prompts you write and the files the agent produces are yours to use commercially, modify, host anywhere, and take with you if you stop using Warp.",
+  },
+  {
+    q: "Can I really use Warp for free?",
+    a: "Yes. Connect your own AI provider key and the builder is free — you pay your provider directly for the model calls. Free accounts also get a daily credit allowance for Warp's hosted models.",
+  },
+  {
+    q: "How much does a build cost on my own key?",
+    a: "It depends entirely on the model you pick. A single-page build is typically a few cents on a mid-tier model and noticeably more on a frontier one. Your provider's dashboard is the authoritative record.",
+  },
+  {
+    q: "Can I use my own domain?",
+    a: "Yes. Connect the project to GitHub, deploy it through a host that reads a repository, and point your domain at that host. DNS is configured at your registrar.",
+  },
+  {
+    q: "Can I export the code?",
+    a: "Yes, through GitHub. Connect a repository and push — you get an ordinary repository with full history that works in any editor and on any host.",
+  },
+  {
+    q: "Can I keep editing after publishing?",
+    a: "Yes, and there is no limit on republishing. Visitors always see the last version you published, never work in progress.",
+  },
+  {
+    q: "Is my project visible to anyone else?",
+    a: "No. Projects are private until you publish them, and database-level rules mean another account cannot read your rows even if the application asked for them.",
+  },
+  {
+    q: "What happens to my sites if I cancel Pro?",
+    a: "Nothing is deleted. Your projects, files, and published sites remain. The account returns to the free plan, so the hosted Power and Max modes are no longer available unless you connect your own key.",
+  },
+  {
+    q: "Why does the agent ask me questions instead of just building?",
+    a: "Only when the answer genuinely changes the outcome. A booking flow and a brochure page are different sites; guessing wrong wastes far more of your time than one question does.",
+  },
+  {
+    q: "Does Warp copy other people's websites?",
+    a: "No. When you link a reference, the agent reads it for structure, tone, and facts, then writes original content and styling.",
+  },
+  {
+    q: "Can the agent write text about my business?",
+    a: "It can, and it writes convincingly — which is exactly why you should check it. Anything factual you did not supply (hours, prices, phone numbers, credentials) is a placeholder and must be replaced before publishing.",
+  },
+  {
+    q: "Which languages are supported?",
+    a: "You can prompt in any language the underlying model handles well, and ask for the site content itself to be written in a specific language.",
+  },
+  {
+    q: "Can I delete my account?",
+    a: "Yes. Request deletion from your account settings and your data is removed. Revoke any provider API keys in the provider's own dashboard as well.",
+  },
+];
+
+function Faq() {
+  return (
+    <article>
+      <DocTitle kicker="Reference">Frequently asked questions</DocTitle>
+      <Lead>
+        Short answers to the questions that come up most. Longer explanations live in the guides —
+        start with{" "}
+        <Link to="/docs/getting-started" className="font-medium text-[#B23A18] underline">
+          Getting started
+        </Link>{" "}
+        if you are new.
+      </Lead>
+
+      {QA.map((item, i) => (
+        <section key={i}>
+          <H2 id={`q-${i}`}>{item.q}</H2>
+          <P>{item.a}</P>
+        </section>
+      ))}
+
+      <H2 id="more">Something not answered here?</H2>
+      <P>
+        Try{" "}
+        <Link to="/docs/troubleshooting" className="font-medium text-[#B23A18] underline">
+          Troubleshooting
+        </Link>{" "}
+        for problem-solving, or get in touch through the{" "}
+        <Link to="/about" className="font-medium text-[#B23A18] underline">
+          about page
+        </Link>
+        .
+      </P>
+    </article>
+  );
+}
