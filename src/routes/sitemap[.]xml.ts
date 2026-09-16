@@ -14,12 +14,27 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
+        // Only pages with real, substantive content go here. Empty/thin
+        // pages (showcase before it has published sites, auth/login forms)
+        // are deliberately excluded — Google flagged the site for "low
+        // value content" partly because those were the pages submitted.
         const entries: SitemapEntry[] = [
           { path: "/", changefreq: "weekly", priority: "1.0" },
+          { path: "/about", changefreq: "monthly", priority: "0.8" },
           { path: "/pricing", changefreq: "monthly", priority: "0.9" },
-          { path: "/agent", changefreq: "monthly", priority: "0.9" },
-          { path: "/showcase", changefreq: "daily", priority: "0.8" },
-          { path: "/auth", changefreq: "monthly", priority: "0.7" },
+          { path: "/agent", changefreq: "monthly", priority: "0.8" },
+          { path: "/docs", changefreq: "weekly", priority: "0.8" },
+          { path: "/docs/getting-started", changefreq: "monthly", priority: "0.7" },
+          { path: "/docs/prompting", changefreq: "monthly", priority: "0.7" },
+          { path: "/docs/publishing", changefreq: "monthly", priority: "0.7" },
+          { path: "/docs/editing", changefreq: "monthly", priority: "0.7" },
+          { path: "/docs/api-keys", changefreq: "monthly", priority: "0.6" },
+          { path: "/docs/credits", changefreq: "monthly", priority: "0.6" },
+          { path: "/docs/security", changefreq: "monthly", priority: "0.6" },
+          { path: "/docs/faq", changefreq: "monthly", priority: "0.7" },
+          { path: "/docs/troubleshooting", changefreq: "monthly", priority: "0.6" },
+          { path: "/privacy", changefreq: "yearly", priority: "0.5" },
+          { path: "/terms", changefreq: "yearly", priority: "0.5" },
         ];
 
         const urls = entries.map((e) =>

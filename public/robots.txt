@@ -1,13 +1,16 @@
 User-agent: *
 Allow: /
 Allow: /pricing
-Allow: /showcase
+Allow: /about
+Allow: /docs
 Allow: /privacy
 Allow: /terms
-Allow: /auth
 Allow: /p/
 
-# Keep authenticated areas and internal APIs out of search results
+# Keep authenticated areas, login forms, and internal APIs out of search
+# results. /showcase is excluded until it has real published sites —
+# an empty "No published sites yet" page is exactly the kind of thin
+# content Google's AdSense review flags.
 Disallow: /api/
 Disallow: /agent/api/
 Disallow: /.mcp/
@@ -17,6 +20,10 @@ Disallow: /owner
 Disallow: /admin
 Disallow: /usage
 Disallow: /agent/
+Disallow: /auth
+Disallow: /showcase
+Disallow: /forgot-password
+Disallow: /reset-password
 
 # Crawl-delay hint for polite bots
 Crawl-delay: 2
