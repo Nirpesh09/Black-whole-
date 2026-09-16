@@ -136,25 +136,26 @@ const EXAMPLE_PROMPTS = [
 const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Microsoft", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Slack"];
 const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
 
-// Per-company wordmark styling so the logo wall reads as real brand marks
-// instead of a plain gray text list.
-const LOGO_MARKS: Record<string, { glyph?: string; weight?: number; tracking?: string; italic?: boolean; upper?: boolean }> = {
-  "Atlassian": { glyph: "ring",    weight: 700, tracking: "-0.03em" },
-  "Boeing":    { glyph: "circle",  weight: 800, tracking: "0.02em", upper: true },
-  "ClickUp":   { glyph: "ring",    weight: 700, tracking: "-0.03em" },
-  "Coinbase":  { glyph: "circle",  weight: 500, tracking: "0.00em" },
-  "Duolingo":  { glyph: "ring",    weight: 800, tracking: "-0.02em" },
-  "Google":    { glyph: "square",  weight: 500, tracking: "0.00em" },
-  "Gusto":     { glyph: "diamond", weight: 700, tracking: "-0.02em" },
-  "Microsoft": { glyph: "square",  weight: 600, tracking: "0.01em" },
-  "Shopify":   { glyph: "diamond", weight: 700, tracking: "-0.02em" },
-  "Stripe":    { glyph: "circle",  weight: 700, tracking: "-0.03em" },
-  "Vercel":    { glyph: "diamond", weight: 600, tracking: "-0.01em" },
-  "Linear":    { glyph: "circle",  weight: 600, tracking: "-0.02em" },
-  "Figma":     { glyph: "ring",    weight: 600, tracking: "-0.03em" },
-  "Notion":    { glyph: "square",  weight: 600, tracking: "0.01em" },
-  "GitHub":    { glyph: "circle",  weight: 600, tracking: "-0.02em" },
-  "Slack":     { glyph: "ring",    weight: 700, tracking: "-0.04em" },
+// Real brand logos (official monochrome SVGs from the Simple Icons CDN).
+// If a logo image fails to load, the name falls back to styled text so the
+// wall never shows a broken image.
+const LOGO_MARKS: Record<string, { slug: string; weight?: number; tracking?: string }> = {
+  "Atlassian": { slug: "atlassian", weight: 700, tracking: "-0.03em" },
+  "Boeing":    { slug: "boeing",    weight: 800, tracking: "0.02em" },
+  "ClickUp":   { slug: "clickup",   weight: 700, tracking: "-0.03em" },
+  "Coinbase":  { slug: "coinbase",  weight: 500, tracking: "0.00em" },
+  "Duolingo":  { slug: "duolingo",  weight: 800, tracking: "-0.02em" },
+  "Google":    { slug: "google",    weight: 500, tracking: "0.00em" },
+  "Gusto":    { slug: "gusto",     weight: 700, tracking: "-0.02em" },
+  "Microsoft": { slug: "microsoft", weight: 600, tracking: "0.01em" },
+  "Shopify":   { slug: "shopify",   weight: 700, tracking: "-0.02em" },
+  "Stripe":    { slug: "stripe",    weight: 700, tracking: "-0.03em" },
+  "Vercel":    { slug: "vercel",    weight: 600, tracking: "-0.01em" },
+  "Linear":    { slug: "linear",     weight: 600, tracking: "-0.02em" },
+  "Figma":     { slug: "figma",     weight: 600, tracking: "-0.03em" },
+  "Notion":    { slug: "notion",    weight: 600, tracking: "0.01em" },
+  "GitHub":    { slug: "github",    weight: 600, tracking: "-0.02em" },
+  "Slack":     { slug: "slack",     weight: 700, tracking: "-0.04em" },
 };
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
@@ -649,30 +650,34 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)" }}>
           <div className="flex w-max animate-marquee-x" style={{ gap: 0 }}>
             {LOGOS_ROW.map((name, i) => {
-              const mark = LOGO_MARKS[name] ?? {};
+              const mark = LOGO_MARKS[name];
               return (
                 <div
                   key={i}
                   style={{
-                    display: "flex", alignItems: "center", gap: 9,
-                    padding: "0 40px", whiteSpace: "nowrap",
-                    fontSize: 17, lineHeight: 1,
-                    fontWeight: mark.weight ?? 700,
-                    letterSpacing: mark.tracking ?? "-0.02em",
-                    fontStyle: mark.italic ? "italic" : "normal",
-                    textTransform: mark.upper ? "uppercase" : "none",
-                    color: "rgba(28,25,23,0.42)",
-                    transition: "color 160ms",
+                    display: "flex", alignItems: "center", gap: 10,
+                    padding: "0 44px", whiteSpace: "nowrap",
+                    color: "rgba(28,25,23,0.45)",
+                    transition: "color 160ms, opacity 160ms",
                     cursor: "default",
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.85)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.42)")}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.9)")}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.45)")}
                 >
-                  {mark.glyph === "circle" && <span style={{ width: 9, height: 9, borderRadius: "50%", border: "2.5px solid currentColor", display: "inline-block" }} />}
-                  {mark.glyph === "square" && <span style={{ width: 9, height: 9, borderRadius: 2.5, background: "currentColor", display: "inline-block" }} />}
-                  {mark.glyph === "diamond" && <span style={{ width: 9, height: 9, background: "currentColor", transform: "rotate(45deg)", display: "inline-block" }} />}
-                  {mark.glyph === "ring" && <span style={{ width: 9, height: 9, borderRadius: "50%", background: "currentColor", display: "inline-block" }} />}
-                  {name}
+                  {mark && (
+                    <img
+                      src={`https://cdn.simpleicons.org/${mark.slug}/28251d`}
+                      alt=""
+                      loading="lazy"
+                      width={20}
+                      height={20}
+                      style={{ width: 20, height: 20, objectFit: "contain", display: "block", opacity: 0.75, filter: "grayscale(100%)" }}
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                    />
+                  )}
+                  <span style={{ fontSize: 17, lineHeight: 1, fontWeight: mark?.weight ?? 700, letterSpacing: mark?.tracking ?? "-0.02em" }}>
+                    {name}
+                  </span>
                 </div>
               );
             })}
