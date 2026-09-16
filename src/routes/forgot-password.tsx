@@ -11,7 +11,7 @@ export const Route = createFileRoute("/forgot-password")({
       { title: "Reset password — Warp" },
       { name: "description", content: "Reset your Warp account password." },
     ],
-    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/forgot-password" }],
+    links: [{ rel: "canonical", href: "https://warpai.lovable.app/forgot-password" }],
   }),
   component: ForgotPasswordPage,
 });

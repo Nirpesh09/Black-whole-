@@ -10,7 +10,7 @@ export const Route = createFileRoute("/privacy")({
       { property: "og:title", content: "Privacy Policy — Warp" },
       { name: "robots", content: "index, follow" },
     ],
-    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/privacy" }],
+    links: [{ rel: "canonical", href: "https://warpai.lovable.app/privacy" }],
   }),
   component: PrivacyPage,
 });

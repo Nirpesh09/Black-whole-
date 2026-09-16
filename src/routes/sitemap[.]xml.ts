@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
-const BASE_URL = "https://cosmicagent.lovable.app";
+const BASE_URL = "https://warpai.lovable.app";
 
 interface SitemapEntry {
   path: string;

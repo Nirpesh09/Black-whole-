@@ -13,9 +13,9 @@ export const Route = createFileRoute("/showcase")({
       { name: "description", content: "Explore real websites built and published with Warp." },
       { property: "og:title", content: "Showcase — Warp" },
       { property: "og:description", content: "Explore real websites built and published with Warp." },
-      { property: "og:url", content: "https://cosmicagent.lovable.app/showcase" },
+      { property: "og:url", content: "https://warpai.lovable.app/showcase" },
     ],
-    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/showcase" }],
+    links: [{ rel: "canonical", href: "https://warpai.lovable.app/showcase" }],
   }),
   component: ShowcasePage,
 });

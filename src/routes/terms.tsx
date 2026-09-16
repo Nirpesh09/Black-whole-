@@ -10,7 +10,7 @@ export const Route = createFileRoute("/terms")({
       { property: "og:title", content: "Terms of Service — Warp" },
       { name: "robots", content: "index, follow" },
     ],
-    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/terms" }],
+    links: [{ rel: "canonical", href: "https://warpai.lovable.app/terms" }],
   }),
   component: TermsPage,
 });

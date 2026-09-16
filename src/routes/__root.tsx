@@ -100,14 +100,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "google-site-verification", content: "QG0D2nUGsyCd2sf_k95eOf2J65y2kWsAaqhRLREYUYg" },
       // Open Graph
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://cosmicagent.lovable.app/" },
+      { property: "og:url", content: "https://warpai.lovable.app/" },
       { property: "og:title", content: "Warp — Build Websites with AI" },
       {
         property: "og:description",
         content:
           "Describe your idea. Warp builds and publishes a real website in seconds. No code needed.",
       },
-      { property: "og:image", content: "https://cosmicagent.lovable.app/og-image.png" },
+      { property: "og:image", content: "https://warpai.lovable.app/og-image.png" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: "Warp AI Website Builder — Build in seconds" },
@@ -118,7 +118,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@warpai" },
       { name: "twitter:title", content: "Warp — Build with AI" },
       { name: "twitter:description", content: "Warp your idea into a website in seconds." },
-      { name: "twitter:image", content: "https://cosmicagent.lovable.app/og-image.png" },
+      { name: "twitter:image", content: "https://warpai.lovable.app/og-image.png" },
       // Mobile / PWA
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -131,7 +131,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "canonical", href: "https://cosmicagent.lovable.app/" },
+      { rel: "canonical", href: "https://warpai.lovable.app/" },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.json" },
@@ -144,12 +144,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "@graph": [
             {
               "@type": "WebSite",
-              url: "https://cosmicagent.lovable.app/",
+              url: "https://warpai.lovable.app/",
               name: "Warp",
               description: "AI website builder",
               potentialAction: {
                 "@type": "SearchAction",
-                target: "https://cosmicagent.lovable.app/showcase?q={search_term_string}",
+                target: "https://warpai.lovable.app/showcase?q={search_term_string}",
                 "query-input": "required name=search_term_string",
               },
             },
@@ -158,7 +158,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               name: "Warp",
               applicationCategory: "WebApplication",
               operatingSystem: "Web Browser",
-              url: "https://cosmicagent.lovable.app/",
+              url: "https://warpai.lovable.app/",
               offers: [
                 { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
                 { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
@@ -172,8 +172,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             {
               "@type": "Organization",
               name: "Warp AI",
-              url: "https://cosmicagent.lovable.app/",
-              logo: "https://cosmicagent.lovable.app/favicon.svg",
+              url: "https://warpai.lovable.app/",
+              logo: "https://warpai.lovable.app/favicon.svg",
               sameAs: [],
               contactPoint: {
                 "@type": "ContactPoint",

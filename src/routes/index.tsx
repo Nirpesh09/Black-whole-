@@ -40,7 +40,7 @@ type ClarifyState = { intro: string; questions: ClarifyQuestion[]; answers: (str
 
 export const Route = createFileRoute("/")({
   ssr: false,
-  head: () => ({ links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/" }] }),
+  head: () => ({ links: [{ rel: "canonical", href: "https://warpai.lovable.app/" }] }),
   component: HomePage,
 });
 

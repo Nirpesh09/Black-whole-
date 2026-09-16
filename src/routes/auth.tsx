@@ -24,7 +24,7 @@ export const Route = createFileRoute("/auth")({
         content: "Describe an idea. Watch it become a real, published website.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/auth" }],
+    links: [{ rel: "canonical", href: "https://warpai.lovable.app/auth" }],
   }),
   component: AuthPage,
 });

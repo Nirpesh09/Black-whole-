@@ -15,9 +15,9 @@ export const Route = createFileRoute("/pricing")({
           "Simple pricing for Warp. Start free, upgrade to Pro for unlimited AI websites, custom domains, and the Warp Agent.",
       },
       { property: "og:title", content: "Pricing — Warp" },
-      { property: "og:url", content: "https://cosmicagent.lovable.app/pricing" },
+      { property: "og:url", content: "https://warpai.lovable.app/pricing" },
     ],
-    links: [{ rel: "canonical", href: "https://cosmicagent.lovable.app/pricing" }],
+    links: [{ rel: "canonical", href: "https://warpai.lovable.app/pricing" }],
   }),
   component: PricingPage,
 });
