@@ -71,6 +71,13 @@ export async function verifyProvider(opts: {
   apiKey: string;
   baseUrl?: string;
   format?: ApiFormat;
+  /**
+   * Manual model id override (custom endpoints only). Some OpenAI-compatible
+   * servers don't implement GET /models — when that listing call fails or
+   * comes back empty, we fall back to a real, minimal chat-completion probe
+   * against this exact model id instead of hard-failing the whole connection.
+   */
+  modelId?: string;
 }): Promise<VerifyResult> {
   const def = providerDef(opts.provider);
   const format = opts.format ?? def?.format ?? "openai";
@@ -116,11 +123,38 @@ export async function verifyProvider(opts: {
     const res = await fetch(`${base}/models`, {
       headers: { Authorization: `Bearer ${opts.apiKey}` },
     });
+    if (res.ok) {
+      const json = (await res.json()) as { data?: { id: string }[] };
+      let models = (json.data ?? []).map((m) => m.id);
+      // Guarantee a manually supplied model id is selectable even if the
+      // endpoint's own listing under- or mis-reports it.
+      if (opts.modelId && !models.includes(opts.modelId)) models = [opts.modelId, ...models];
+      if (models.length) return { ok: true, models };
+    }
+
+    // Listing failed or came back empty — many OpenAI-compatible servers
+    // don't implement GET /models at all. If the caller gave us a specific
+    // model id, do a REAL minimal completion call against exactly that model
+    // instead of failing the whole connection.
+    if (opts.modelId) {
+      const probe = await fetch(`${base}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${opts.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: opts.modelId,
+          messages: [{ role: "user", content: "ping" }],
+          max_tokens: 1,
+        }),
+      });
+      if (probe.ok) return { ok: true, models: [opts.modelId] };
+      return { ok: false, error: await readError(probe) };
+    }
+
     if (!res.ok) return { ok: false, error: await readError(res) };
-    const json = (await res.json()) as { data?: { id: string }[] };
-    const models = (json.data ?? []).map((m) => m.id);
-    if (!models.length) return { ok: false, error: "The endpoint returned no models" };
-    return { ok: true, models };
+    return { ok: false, error: "The endpoint returned no models" };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

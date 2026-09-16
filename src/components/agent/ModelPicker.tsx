@@ -8,6 +8,7 @@ import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel } from "@/lib/ai-
 import { listProviderConnections } from "@/lib/provider-connections.functions";
 import { providerDef } from "@/lib/providers.catalog";
 import { ProviderModal } from "./ProviderModal";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export const MODEL_STORAGE_KEY = "warp:model";
 
@@ -37,6 +38,12 @@ export function useModelChoice() {
  * Power / Max switch plus the user's own connected provider models.
  * Max is Pro-only; BYOK models are always allowed because the user pays the
  * provider directly.
+ *
+ * Rendered through a Radix Popover (portal + built-in collision detection)
+ * instead of a manually absolute-positioned div — the composer wraps its
+ * children in an `overflow-hidden` group, which used to clip this dropdown
+ * on small/mobile screens. The portal escapes that clipping and Radix keeps
+ * the panel fully on-screen no matter where the trigger sits.
  */
 export function ModelPicker({
   value,
@@ -64,91 +71,99 @@ export function ModelPicker({
 
   return (
     <>
-      <div className="relative shrink-0">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex h-9 max-w-[220px] items-center gap-1.5 rounded-lg border border-border/70 bg-muted/50 px-3 text-xs font-semibold text-foreground"
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="flex h-9 max-w-[220px] shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/50 px-3 text-xs font-semibold text-foreground"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <span className="truncate">{activeLabel}</span>
+            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+          </button>
+        </PopoverTrigger>
+
+        <PopoverContent
+          align="start"
+          side="top"
+          sideOffset={8}
+          collisionPadding={12}
+          avoidCollisions
+          className="z-50 max-h-[60vh] w-72 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl"
         >
-          <Sparkles className="h-3.5 w-3.5 text-primary" />
-          <span className="truncate">{activeLabel}</span>
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-        </button>
-
-        {open && (
-          <div className="absolute bottom-11 left-0 z-40 max-h-[60vh] w-72 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
-            <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Warp modes
-            </p>
-            {WARP_MODELS.map((m) => {
-              const allowed = canUseModel(m.id, { isPro, email: user?.email });
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  disabled={!allowed}
-                  onClick={() => {
-                    onChange(m.id);
-                    setOpen(false);
-                  }}
-                  className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${
-                    value === m.id ? "bg-primary/10" : "hover:bg-muted"
-                  } ${allowed ? "" : "cursor-not-allowed opacity-60"}`}
-                >
-                  {!allowed && <Lock className="mt-0.5 h-3 w-3" />}
-                  <span className="min-w-0">
-                    <span className="block font-semibold">{m.label}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">
-                      {allowed ? m.hint : "Available on Pro"}
-                    </span>
+          <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Warp modes
+          </p>
+          {WARP_MODELS.map((m) => {
+            const allowed = canUseModel(m.id, { isPro, email: user?.email });
+            return (
+              <button
+                key={m.id}
+                type="button"
+                disabled={!allowed}
+                onClick={() => {
+                  if (!allowed) return;
+                  onChange(m.id);
+                  setOpen(false);
+                }}
+                aria-disabled={!allowed}
+                className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${
+                  value === m.id ? "bg-primary/10" : "hover:bg-muted"
+                } ${allowed ? "" : "cursor-not-allowed opacity-60"}`}
+              >
+                {!allowed && <Lock className="mt-0.5 h-3 w-3" />}
+                <span className="min-w-0">
+                  <span className="block font-semibold">{m.label}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {allowed ? m.hint : "Pro only — connect your own key below to use it for free"}
                   </span>
-                </button>
-              );
-            })}
+                </span>
+              </button>
+            );
+          })}
 
-            {connections.map((c) => {
-              const models = ((c.available_models as string[] | null) ?? []).slice(0, 40);
-              if (!models.length) return null;
-              return (
-                <div key={c.id}>
-                  <p className="mt-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    {providerDef(c.provider)?.name ?? c.provider} · your key
-                  </p>
-                  {models.map((m) => {
-                    const id = `connection:${c.id}:${m}`;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => {
-                          onChange(id);
-                          setOpen(false);
-                        }}
-                        className={`block w-full truncate rounded-lg px-2 py-1.5 text-left font-mono text-[11px] transition ${
-                          value === id ? "bg-primary/10" : "hover:bg-muted"
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
+          {connections.map((c) => {
+            const models = ((c.available_models as string[] | null) ?? []).slice(0, 40);
+            if (!models.length) return null;
+            return (
+              <div key={c.id}>
+                <p className="mt-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {providerDef(c.provider)?.name ?? c.provider} · your key
+                </p>
+                {models.map((m) => {
+                  const id = `connection:${c.id}:${m}`;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        onChange(id);
+                        setOpen(false);
+                      }}
+                      className={`block w-full truncate rounded-lg px-2 py-1.5 text-left font-mono text-[11px] transition ${
+                        value === id ? "bg-primary/10" : "hover:bg-muted"
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
 
-            <button
-              type="button"
-              onClick={() => {
-                setProvidersOpen(true);
-                setOpen(false);
-              }}
-              className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border/60 px-2 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Plug className="h-3.5 w-3.5" /> Connect a provider…
-            </button>
-          </div>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              setProvidersOpen(true);
+              setOpen(false);
+            }}
+            className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border/60 px-2 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Plug className="h-3.5 w-3.5" /> Connect a provider… (free)
+          </button>
+        </PopoverContent>
+      </Popover>
 
       <ProviderModal open={providersOpen} onClose={() => setProvidersOpen(false)} />
     </>

@@ -30,6 +30,8 @@ const connectSchema = z.object({
   label: z.string().max(60).nullable().optional(),
   baseUrl: z.string().url().max(300).nullable().optional(),
   apiFormat: z.enum(["openai", "anthropic", "google", "bedrock", "custom"]).optional(),
+  /** Manual model id override — custom OpenAI-compatible endpoints only. */
+  modelId: z.string().max(200).nullable().optional(),
 });
 
 /** Verifies the key with a REAL provider request, then stores it encrypted. */
@@ -50,6 +52,7 @@ export const connectProvider = createServerFn({ method: "POST" })
       apiKey: data.apiKey,
       baseUrl: baseUrl ?? undefined,
       format: format === "custom" ? "openai" : format,
+      modelId: data.modelId?.trim() || undefined,
     });
 
     if (!result.ok) {

@@ -14,6 +14,10 @@ export type ProviderDef = {
   /** True when the provider exposes a real usage/credit endpoint we can read. */
   usageEndpoint?: boolean;
   help?: string;
+  /** Direct link to create a NEW free API key (shown by the "Free API" quick picker). */
+  getKeyUrl?: string;
+  /** True for providers with a genuinely free tier — surfaced in the quick picker. */
+  freeTier?: boolean;
 };
 
 export const PROVIDERS: ProviderDef[] = [
@@ -40,6 +44,9 @@ export const PROVIDERS: ProviderDef[] = [
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     keyPlaceholder: "AIza…",
     dashboard: "https://aistudio.google.com/app/apikey",
+    getKeyUrl: "https://aistudio.google.com/app/apikey",
+    freeTier: true,
+    help: "Google AI Studio gives every account a free Gemini API key with a daily quota.",
   },
   {
     id: "mistral",
@@ -56,7 +63,10 @@ export const PROVIDERS: ProviderDef[] = [
     baseUrl: "https://openrouter.ai/api/v1",
     keyPlaceholder: "sk-or-…",
     dashboard: "https://openrouter.ai/credits",
+    getKeyUrl: "https://openrouter.ai/keys",
     usageEndpoint: true,
+    freeTier: true,
+    help: "OpenRouter offers several free (:free) models — create a key, then pick one below.",
   },
   {
     id: "deepseek",
@@ -89,7 +99,8 @@ export const PROVIDERS: ProviderDef[] = [
     format: "custom",
     keyPlaceholder: "your API key",
     dashboard: "",
-    help: "Any OpenAI- or Anthropic-compatible endpoint",
+    freeTier: true,
+    help: "Any OpenAI-compatible endpoint. If it doesn't expose a model list, set the exact Model ID yourself below.",
   },
 ];
 

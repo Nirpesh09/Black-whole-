@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ExternalLink, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, Gift, Loader2, Plus, Trash2, X } from "lucide-react";
 import {
   listProviderConnections,
   connectProvider,
@@ -10,6 +10,10 @@ import {
 } from "@/lib/provider-connections.functions";
 import { startCodexLogin } from "@/lib/codex-login.functions";
 import { PROVIDERS, providerDef } from "@/lib/providers.catalog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+/** The 3 shortcuts surfaced by the "Free API" quick picker, in this order. */
+const FREE_API_QUICK_IDS = ["google", "openrouter", "custom"] as const;
 
 /**
  * Provider popup — connect your own API keys.
@@ -28,10 +32,12 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
   const [providerId, setProviderId] = useState("openai");
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
+  const [modelId, setModelId] = useState("");
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [freeApiOpen, setFreeApiOpen] = useState(false);
 
   const { data: connections = [] } = useQuery({
     queryKey: ["provider-connections"],
@@ -42,6 +48,17 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
   const def = providerDef(providerId);
 
   if (!open) return null;
+
+  function pickQuick(id: string) {
+    setProviderId(id);
+    setError(null);
+    setOk(null);
+    setFreeApiOpen(false);
+    const quickDef = providerDef(id);
+    if (quickDef?.getKeyUrl) {
+      window.open(quickDef.getKeyUrl, "_blank", "noopener");
+    }
+  }
 
   async function submit() {
     setBusy(true);
@@ -54,6 +71,7 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
           apiKey: apiKey.trim(),
           label: label.trim() || null,
           baseUrl: baseUrl.trim() || null,
+          modelId: providerId === "custom" ? modelId.trim() || null : null,
           apiFormat: providerId === "custom" ? "custom" : undefined,
         },
       })) as { ok: boolean; error?: string; models?: number };
@@ -71,18 +89,57 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-md">
       <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl">
-        <div className="mb-4 flex items-start justify-between">
+        <div className="mb-4 flex items-start justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold">Model providers</h2>
             <p className="text-xs text-muted-foreground">
               Connect your own keys. Keys are encrypted and never shown again.
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-md p-1 hover:bg-muted">
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            <Popover open={freeApiOpen} onOpenChange={setFreeApiOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                  title="Get a free API key"
+                >
+                  <Gift className="h-3.5 w-3.5" /> Free API
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 p-2">
+                <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Pick where to get a free key
+                </p>
+                <div className="space-y-1">
+                  {FREE_API_QUICK_IDS.map((id) => {
+                    const qd = providerDef(id);
+                    if (!qd) return null;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => pickQuick(id)}
+                        className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-muted"
+                      >
+                        <span>{qd.name}</span>
+                        {qd.getKeyUrl ? (
+                          <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground">manual</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+            <button onClick={onClose} aria-label="Close" className="rounded-md p-1 hover:bg-muted">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {connections.length > 0 && (
@@ -138,13 +195,18 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
                 setError(null);
                 setOk(null);
               }}
-              className={`rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
+              className={`relative rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
                 providerId === p.id
                   ? "border-primary bg-primary/5 text-foreground"
                   : "border-border text-muted-foreground hover:bg-muted"
               }`}
             >
               {p.name}
+              {p.freeTier && (
+                <span className="absolute -right-1.5 -top-1.5 rounded-full bg-emerald-500 px-1.5 py-[1px] text-[9px] font-bold leading-tight text-white">
+                  free
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -162,6 +224,14 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder={def?.baseUrl ?? "https://your-endpoint/v1"}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+            />
+          )}
+          {providerId === "custom" && (
+            <input
+              value={modelId}
+              onChange={(e) => setModelId(e.target.value)}
+              placeholder="Model ID (e.g. llama-3.1-70b) — required if the endpoint can't list models"
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
             />
           )}
