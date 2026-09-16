@@ -136,6 +136,27 @@ const EXAMPLE_PROMPTS = [
 const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Microsoft", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Slack"];
 const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
 
+// Per-company wordmark styling so the logo wall reads as real brand marks
+// instead of a plain gray text list.
+const LOGO_MARKS: Record<string, { glyph?: string; weight?: number; tracking?: string; italic?: boolean; upper?: boolean }> = {
+  "Atlassian": { glyph: "ring",    weight: 700, tracking: "-0.03em" },
+  "Boeing":    { glyph: "circle",  weight: 800, tracking: "0.02em", upper: true },
+  "ClickUp":   { glyph: "ring",    weight: 700, tracking: "-0.03em" },
+  "Coinbase":  { glyph: "circle",  weight: 500, tracking: "0.00em" },
+  "Duolingo":  { glyph: "ring",    weight: 800, tracking: "-0.02em" },
+  "Google":    { glyph: "square",  weight: 500, tracking: "0.00em" },
+  "Gusto":     { glyph: "diamond", weight: 700, tracking: "-0.02em" },
+  "Microsoft": { glyph: "square",  weight: 600, tracking: "0.01em" },
+  "Shopify":   { glyph: "diamond", weight: 700, tracking: "-0.02em" },
+  "Stripe":    { glyph: "circle",  weight: 700, tracking: "-0.03em" },
+  "Vercel":    { glyph: "diamond", weight: 600, tracking: "-0.01em" },
+  "Linear":    { glyph: "circle",  weight: 600, tracking: "-0.02em" },
+  "Figma":     { glyph: "ring",    weight: 600, tracking: "-0.03em" },
+  "Notion":    { glyph: "square",  weight: 600, tracking: "0.01em" },
+  "GitHub":    { glyph: "circle",  weight: 600, tracking: "-0.02em" },
+  "Slack":     { glyph: "ring",    weight: 700, tracking: "-0.04em" },
+};
+
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
 function useScrolledPast(px: number) {
@@ -438,10 +459,11 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       {/* ══ NAV ═══════════════════════════════════════════════════════════════════ */}
       <header style={{
         position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
-        background: scrolled ? "rgba(242,237,231,0.96)" : "transparent",
+        background: scrolled ? "rgba(242,237,231,0.72)" : "transparent",
         borderBottom: scrolled ? `1px solid ${C.border}` : "none",
-        backdropFilter: scrolled ? "blur(12px)" : "none",
-        WebkitBackdropFilter: scrolled ? "blur(12px)" : "none",
+        backdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
+        WebkitBackdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
+        boxShadow: scrolled ? "inset 0 -1px 0 rgba(255,255,255,0.55), 0 8px 32px rgba(0,0,0,0.08)" : "none",
         transition: "all 200ms ease",
       }}>
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 24px", height: 58, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
@@ -530,14 +552,15 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 660 }}
         >
           <div style={{
-            background: "rgba(15,13,11,0.72)",
-            backdropFilter: "blur(16px)",
-            WebkitBackdropFilter: "blur(16px)",
-            border: `1px solid ${detectUrls(prompt).length > 0 ? "#16A34A" : focused ? C.orange : "rgba(255,255,255,0.14)"}`,
-            borderRadius: 14,
+            // Frosted glass: translucent fill + heavy backdrop blur + light rim
+            background: "linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)) , rgba(15,13,11,0.38)",
+            backdropFilter: "blur(24px) saturate(150%)",
+            WebkitBackdropFilter: "blur(24px) saturate(150%)",
+            border: `1px solid ${detectUrls(prompt).length > 0 ? "#16A34A" : focused ? C.orange : "rgba(255,255,255,0.22)"}`,
+            borderRadius: 16,
             boxShadow: focused
-              ? `0 0 0 3px rgba(242,91,42,0.18), 0 4px 24px rgba(0,0,0,0.35)`
-              : "0 4px 24px rgba(0,0,0,0.30)",
+              ? `0 0 0 3px rgba(242,91,42,0.18), inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 24px rgba(0,0,0,0.35)`
+              : "inset 0 1px 0 rgba(255,255,255,0.14), 0 4px 24px rgba(0,0,0,0.30)",
             transition: "border-color 180ms, box-shadow 180ms",
             overflow: "hidden",
           }}>
@@ -592,7 +615,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
                 <button
                   key={chip.label}
                   onClick={() => { setPrompt(`Build me a ${chip.label.toLowerCase()}`); setFocused(true); taRef.current?.focus(); }}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 14px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(15,13,11,0.55)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", cursor: "pointer", minWidth: 68, transition: "all 130ms" }}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 14px", borderRadius: 12, border: "1px solid rgba(255,255,255,0.20)", background: "linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))", backdropFilter: "blur(18px) saturate(140%)", WebkitBackdropFilter: "blur(18px) saturate(140%)", cursor: "pointer", minWidth: 68, transition: "all 130ms", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.10)" }}
                   onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 2px 12px rgba(0,0,0,0.3)"; }}
                   onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.18)"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}
                 >
@@ -618,16 +641,41 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </motion.div>
       </section>
 
-      {/* ══ COMPANY LOGOS ══════════════════════════════════════════════════════════ */}
-      <section style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "20px 0" }}>
-        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 600, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 14 }}>
+      {/* ══ COMPANY LOGOS — professional wordmark wall ═════════════════════════ */}
+      <section style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "34px 0 38px" }}>
+        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(28,25,23,0.40)", marginBottom: 22 }}>
           Trusted by builders at
         </p>
-        <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%)" }}>
-          <div className="flex w-max animate-marquee-x">
-            {LOGOS_ROW.map((name, i) => (
-              <div key={i} style={{ padding: "0 32px", fontSize: 15, fontWeight: 700, color: "rgba(28,25,23,0.28)", letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{name}</div>
-            ))}
+        <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)" }}>
+          <div className="flex w-max animate-marquee-x" style={{ gap: 0 }}>
+            {LOGOS_ROW.map((name, i) => {
+              const mark = LOGO_MARKS[name] ?? {};
+              return (
+                <div
+                  key={i}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 9,
+                    padding: "0 40px", whiteSpace: "nowrap",
+                    fontSize: 17, lineHeight: 1,
+                    fontWeight: mark.weight ?? 700,
+                    letterSpacing: mark.tracking ?? "-0.02em",
+                    fontStyle: mark.italic ? "italic" : "normal",
+                    textTransform: mark.upper ? "uppercase" : "none",
+                    color: "rgba(28,25,23,0.42)",
+                    transition: "color 160ms",
+                    cursor: "default",
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.85)")}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.42)")}
+                >
+                  {mark.glyph === "circle" && <span style={{ width: 9, height: 9, borderRadius: "50%", border: "2.5px solid currentColor", display: "inline-block" }} />}
+                  {mark.glyph === "square" && <span style={{ width: 9, height: 9, borderRadius: 2.5, background: "currentColor", display: "inline-block" }} />}
+                  {mark.glyph === "diamond" && <span style={{ width: 9, height: 9, background: "currentColor", transform: "rotate(45deg)", display: "inline-block" }} />}
+                  {mark.glyph === "ring" && <span style={{ width: 9, height: 9, borderRadius: "50%", background: "currentColor", display: "inline-block" }} />}
+                  {name}
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
