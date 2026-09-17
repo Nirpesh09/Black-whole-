@@ -134,7 +134,7 @@ const EXAMPLE_PROMPTS = [
   "A restaurant website with photo gallery",
 ];
 
-const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Microsoft", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Slack"];
+const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Spotify", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Airbnb"];
 const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
 
 // Real brand logos (official monochrome SVGs from the Simple Icons CDN).
@@ -148,7 +148,7 @@ const LOGO_MARKS: Record<string, { slug: string; weight?: number; tracking?: str
   "Duolingo":  { slug: "duolingo",  weight: 800, tracking: "-0.02em" },
   "Google":    { slug: "google",    weight: 500, tracking: "0.00em" },
   "Gusto":    { slug: "gusto",     weight: 700, tracking: "-0.02em" },
-  "Microsoft": { slug: "microsoft", weight: 600, tracking: "0.01em" },
+  "Spotify":   { slug: "spotify",   weight: 700, tracking: "-0.02em" },
   "Shopify":   { slug: "shopify",   weight: 700, tracking: "-0.02em" },
   "Stripe":    { slug: "stripe",    weight: 700, tracking: "-0.03em" },
   "Vercel":    { slug: "vercel",    weight: 600, tracking: "-0.01em" },
@@ -156,7 +156,7 @@ const LOGO_MARKS: Record<string, { slug: string; weight?: number; tracking?: str
   "Figma":     { slug: "figma",     weight: 600, tracking: "-0.03em" },
   "Notion":    { slug: "notion",    weight: 600, tracking: "0.01em" },
   "GitHub":    { slug: "github",    weight: 600, tracking: "-0.02em" },
-  "Slack":     { slug: "slack",     weight: 700, tracking: "-0.04em" },
+  "Airbnb":    { slug: "airbnb",    weight: 700, tracking: "-0.02em" },
 };
 
 // ─── Utilities ────────────────────────────────────────────────────────────────

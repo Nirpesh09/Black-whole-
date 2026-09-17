@@ -1,7 +1,15 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Blocks, Check, ExternalLink, Gift, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, Gift, Loader2, Plus, Trash2, X } from "lucide-react";
+import openaiLogo from "@lobehub/icons-static-svg/icons/openai.svg";
+import anthropicLogo from "@lobehub/icons-static-svg/icons/anthropic.svg";
+import geminiLogo from "@lobehub/icons-static-svg/icons/gemini-color.svg";
+import mistralLogo from "@lobehub/icons-static-svg/icons/mistral-color.svg";
+import openrouterLogo from "@lobehub/icons-static-svg/icons/openrouter-color.svg";
+import deepseekLogo from "@lobehub/icons-static-svg/icons/deepseek-color.svg";
+import togetherLogo from "@lobehub/icons-static-svg/icons/together-color.svg";
+import bedrockLogo from "@lobehub/icons-static-svg/icons/bedrock-color.svg";
 import {
   listProviderConnections,
   connectProvider,
@@ -15,16 +23,18 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 /** The 3 shortcuts surfaced by the "Free API" quick picker, in this order. */
 const FREE_API_QUICK_IDS = ["google", "openrouter", "custom"] as const;
 
-/** Official brand marks (Simple Icons CDN slugs) for the provider grid. */
-const PROVIDER_LOGO_SLUGS: Record<string, string> = {
-  openai: "openai",
-  anthropic: "anthropic",
-  google: "googlegemini",
-  mistral: "mistralai",
-  openrouter: "openrouter",
-  deepseek: "deepseek",
-  together: "togetherai",
-  bedrock: "amazonaws",
+/** Official brand marks for the provider grid — bundled SVGs (LobeHub's
+ *  dedicated LLM-provider icon set), not a third-party CDN, since several
+ *  brand marks (OpenAI, Together, AWS) are missing from generic icon CDNs. */
+const PROVIDER_LOGOS: Record<string, string> = {
+  openai: openaiLogo,
+  anthropic: anthropicLogo,
+  google: geminiLogo,
+  mistral: mistralLogo,
+  openrouter: openrouterLogo,
+  deepseek: deepseekLogo,
+  together: togetherLogo,
+  bedrock: bedrockLogo,
 };
 
 /**
@@ -200,7 +210,7 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
 
         <div className="grid grid-cols-3 gap-2">
           {PROVIDERS.map((p) => {
-            const slug = PROVIDER_LOGO_SLUGS[p.id];
+            const logo = PROVIDER_LOGOS[p.id];
             return (
               <button
                 key={p.id}
@@ -215,19 +225,17 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
                     : "border-border text-muted-foreground hover:bg-muted"
                 }`}
               >
-                {slug ? (
+                {logo ? (
                   <img
-                    src={`https://cdn.simpleicons.org/${slug}`}
+                    src={logo}
                     alt=""
-                    loading="lazy"
                     width={16}
                     height={16}
                     className="h-4 w-4 shrink-0 object-contain"
-                    style={{ filter: providerId === p.id ? "none" : "grayscale(35%) opacity(0.85)" }}
-                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                    style={{ opacity: providerId === p.id ? 1 : 0.85 }}
                   />
                 ) : (
-                  <Blocks className="h-4 w-4 shrink-0 opacity-70" />
+                  <div className="h-4 w-4 shrink-0 rounded-sm bg-muted-foreground/20" />
                 )}
                 <span className="truncate">{p.name}</span>
                 {p.freeTier && (
