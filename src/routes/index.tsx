@@ -874,7 +874,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           <WarpNavLogo />
           <p style={{ fontSize: 13, color: C.muted }}>© {new Date().getFullYear()} Warp · AI website builder</p>
           <div style={{ display: "flex", gap: 20, fontSize: 13 }}>
-            {[["Log in", "/auth"], ["Pricing", "#pricing"], ["FAQ", "#faq"], ["Features", "#features"]].map(([label, href]) => (
+            {[["Pricing", "#pricing"], ["FAQ", "#faq"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([label, href]) => (
               <a key={label} href={href} style={{ color: C.muted, textDecoration: "none", transition: "color 120ms" }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
                 onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>{label}</a>
