@@ -1,17 +1,30 @@
-import { Check, AlertTriangle, GitCommitHorizontal, X } from "lucide-react";
+import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, AlertTriangle, ChevronRight, GitCommitHorizontal, X } from "lucide-react";
 import { BreathingGlow } from "./ActivityBox";
+import { StepReasoning } from "./StepReasoning";
 import type { Activity, ActivityStep } from "./activity";
 import { summaryLine } from "./activity";
 
-function StepRow({ step }: { step: ActivityStep }) {
+/** Does this step carry any real payload worth opening? */
+function hasReasoning(step: ActivityStep) {
   const input = step.input as Record<string, unknown> | undefined;
   const output = step.output as Record<string, unknown> | undefined;
-  const screenshot = typeof output?.screenshot === "string" ? (output.screenshot as string) : null;
+  return Boolean((input && Object.keys(input).length) || (output && Object.keys(output).length));
+}
+
+function StepRow({ step }: { step: ActivityStep }) {
+  const [open, setOpen] = useState(false);
+  const expandable = hasReasoning(step);
+  const output = step.output as Record<string, unknown> | undefined;
+  const screenshot =
+    typeof output?.screenshot === "string" ? (output.screenshot as string) : null;
+  const running = step.status === "running";
 
   return (
     <li className="relative pl-6">
       <span className="absolute left-0 top-1.5">
-        {step.status === "running" ? (
+        {running ? (
           <BreathingGlow size={14} />
         ) : step.status === "error" ? (
           <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
@@ -19,15 +32,54 @@ function StepRow({ step }: { step: ActivityStep }) {
           <Check className="h-3.5 w-3.5 text-emerald-500" />
         )}
       </span>
-      <p className="text-sm font-medium text-foreground">{step.label}</p>
-      {step.detail && <p className="mt-0.5 text-xs text-muted-foreground">{step.detail}</p>}
-      {step.error && <p className="mt-0.5 text-xs text-destructive">{step.error}</p>}
 
-      {input && Object.keys(input).length > 0 && (
-        <pre className="mt-1.5 max-h-32 overflow-auto rounded-lg bg-card/60 p-2 text-[11px] text-muted-foreground">
-          {JSON.stringify(input, null, 2).slice(0, 1200)}
-        </pre>
-      )}
+      <button
+        type="button"
+        onClick={() => expandable && setOpen((v) => !v)}
+        disabled={!expandable}
+        className={`group -mx-2 -my-1 flex w-[calc(100%+16px)] items-start gap-2 rounded-lg px-2 py-1 text-left transition-colors ${
+          expandable ? "cursor-pointer hover:bg-card/60" : "cursor-default"
+        }`}
+      >
+        <span className="min-w-0 flex-1">
+          <span
+            className="block text-sm font-medium text-foreground"
+            style={
+              running
+                ? { textShadow: "0 0 12px #F0A63A66" }
+                : undefined
+            }
+          >
+            {step.label}
+          </span>
+          {step.detail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{step.detail}</p>}
+          {step.error && <p className="mt-0.5 text-xs text-destructive">{step.error}</p>}
+        </span>
+        {expandable && (
+          <ChevronRight
+            className={`mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform group-hover:text-foreground ${
+              open ? "rotate-90" : ""
+            }`}
+          />
+        )}
+      </button>
+
+      <AnimatePresence initial={false}>
+        {open && expandable && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-1.5 rounded-lg border border-border/50 bg-card/40 px-3 py-2">
+              <StepReasoning step={step} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {screenshot && (
         <img
           src={screenshot}
@@ -45,7 +97,9 @@ function StepRow({ step }: { step: ActivityStep }) {
   );
 }
 
-/** The expanded, full timeline — rendered in the preview pane. */
+/** The expanded, full timeline — rendered in the preview pane. Every step
+ *  that carries real input/output is clickable to reveal why the agent did
+ *  it, built entirely from data the backend actually returned. */
 export function ActivityPanel({ activity, onClose }: { activity: Activity; onClose: () => void }) {
   return (
     <div className="flex h-full min-h-0 flex-col">

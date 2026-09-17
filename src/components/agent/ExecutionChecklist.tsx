@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronDown, ChevronRight, Loader2, X } from "lucide-react";
 import { collectActivity, type ActivityStep, type AnyPart } from "./activity";
+import { StepReasoning } from "./StepReasoning";
 
 /**
  * PHASE 4/5 — the itemised execution checklist.
@@ -52,7 +53,17 @@ function labelFor(label: string, status: ActivityStep["status"]) {
 function StatusIcon({ status, small }: { status: ActivityStep["status"]; small?: boolean }) {
   const size = small ? "h-3 w-3" : "h-3.5 w-3.5";
   if (status === "running")
-    return <Loader2 className={`${size} animate-spin text-amber-500`} aria-label="In progress" />;
+    return (
+      <span className="relative inline-flex">
+        <motion.span
+          className="absolute inset-[-4px] rounded-full bg-amber-400/50"
+          style={{ filter: "blur(4px)" }}
+          animate={{ opacity: [0.25, 0.65, 0.25], scale: [0.85, 1.08, 0.85] }}
+          transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+        />
+        <Loader2 className={`${size} relative animate-spin text-amber-500`} aria-label="In progress" />
+      </span>
+    );
   if (status === "error") return <X className={`${size} text-destructive`} aria-label="Failed" />;
   return <Check className={`${size} text-emerald-500`} aria-label="Completed" />;
 }
@@ -80,6 +91,9 @@ type Node = {
   error?: string;
   status: ActivityStep["status"];
   children: ActivityStep[];
+  /** The real underlying step, when this node isn't a file group — carries
+   *  its real input/output so the row can be opened to show why. */
+  step?: ActivityStep;
 };
 
 /** Fold the real steps into rows, grouping real per-file sub-operations. */
@@ -125,16 +139,28 @@ function toNodes(steps: ActivityStep[]): Node[] {
       error: step.error,
       status: step.status,
       children: [],
+      step,
     });
   }
   return nodes;
 }
 
+/** Does this step carry any real payload worth opening on click? */
+function hasReasoning(step?: ActivityStep) {
+  if (!step) return false;
+  const input = step.input as Record<string, unknown> | undefined;
+  const output = step.output as Record<string, unknown> | undefined;
+  return Boolean((input && Object.keys(input).length) || (output && Object.keys(output).length));
+}
+
 function Row({ node }: { node: Node }) {
   const [open, setOpen] = useState(false);
-  const expandable = node.children.length > 0;
+  const hasFiles = node.children.length > 0;
+  const hasWhy = !hasFiles && hasReasoning(node.step);
+  const expandable = hasFiles || hasWhy;
   // Auto-collapse once the parent finishes; still re-expandable at any time.
-  const expanded = expandable && (open || node.status === "running");
+  const expanded = hasFiles && (open || node.status === "running");
+  const whyOpen = hasWhy && open;
 
   return (
     <li className="py-[3px]">
@@ -172,13 +198,29 @@ function Row({ node }: { node: Node }) {
             )}
           </span>
           {expandable &&
-            (expanded ? (
+            ((expanded || whyOpen) ? (
               <ChevronDown className="mt-1 h-3 w-3 shrink-0 text-muted-foreground" />
             ) : (
               <ChevronRight className="mt-1 h-3 w-3 shrink-0 text-muted-foreground" />
             ))}
         </button>
       </div>
+
+      <AnimatePresence initial={false}>
+        {whyOpen && node.step && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden pl-[22px]"
+          >
+            <div className="mt-1 rounded-lg border border-border/50 bg-card/40 px-2.5 py-1.5">
+              <StepReasoning step={node.step} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence initial={false}>
         {expanded && (
