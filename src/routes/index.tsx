@@ -8,7 +8,7 @@ import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
   Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
   Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
-  RefreshCw, Home, FolderOpen, Github, Trophy,
+  RefreshCw, Home, FolderOpen, Github, Trophy, Plug,
 } from "lucide-react";
 import { WhatsNewBell } from "@/components/rewards/WhatsNewBell";
 import { BroadcastPopup } from "@/components/rewards/BroadcastPopup";
@@ -32,6 +32,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { AdBanner } from "@/components/ads/AdUnit";
 import { WARP_MODELS, DEFAULT_MODEL_ID, canUseModel } from "@/lib/ai-models";
 import { MODEL_STORAGE_KEY } from "@/components/agent/ModelPicker";
+import { ProviderModal } from "@/components/agent/ProviderModal";
 
 
 export type AIModel = string;
@@ -908,6 +909,7 @@ function AuthenticatedHome() {
   const [ghOpen, setGhOpen]           = useState(false);
 
   const [modelOpen, setModelOpen]     = useState(false);
+  const [providersOpen, setProvidersOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState<AIModel>(DEFAULT_MODEL_ID);
   const [clarifying, setClarifying]   = useState<ClarifyState | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -1122,6 +1124,7 @@ function AuthenticatedHome() {
         <BadgeUnlockWatcher enabled={!!user} />
 
         <PluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} connected={connected} onToggle={toggle} />
+        <ProviderModal open={providersOpen} onClose={() => setProvidersOpen(false)} />
         <GithubDialog
           open={ghOpen}
           onOpenChange={setGhOpen}
@@ -1143,12 +1146,16 @@ function AuthenticatedHome() {
 
               {/* Prompt box */}
               <div style={{
-                background: "rgba(12,10,8,0.70)",
-                backdropFilter: "blur(18px)",
-                WebkitBackdropFilter: "blur(18px)",
-                border: `1px solid ${detectUrls(prompt).length > 0 ? "#16A34A" : focused ? C.orange : "rgba(255,255,255,0.14)"}`,
+                // Frosted glass: translucent fill + heavy backdrop blur + light rim
+                // (same recipe as the public landing page hero prompt box).
+                background: "linear-gradient(135deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03)) , rgba(12,10,8,0.62)",
+                backdropFilter: "blur(24px) saturate(150%)",
+                WebkitBackdropFilter: "blur(24px) saturate(150%)",
+                border: `1px solid ${detectUrls(prompt).length > 0 ? "#16A34A" : focused ? C.orange : "rgba(255,255,255,0.20)"}`,
                 borderRadius: 14,
-                boxShadow: focused ? `0 0 0 3px rgba(242,91,42,0.18), 0 4px 24px rgba(0,0,0,0.40)` : "0 4px 24px rgba(0,0,0,0.35)",
+                boxShadow: focused
+                  ? `0 0 0 3px rgba(242,91,42,0.18), inset 0 1px 0 rgba(255,255,255,0.14), 0 4px 24px rgba(0,0,0,0.40)`
+                  : "inset 0 1px 0 rgba(255,255,255,0.10), 0 4px 24px rgba(0,0,0,0.35)",
                 transition: "border-color 180ms, box-shadow 180ms",
                 overflow: "visible",
                 position: "relative",
@@ -1273,6 +1280,15 @@ function AuthenticatedHome() {
                                 {selectedModel === m.id && <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.orange }} />}
                               </button>
                             ))}
+                            <button
+                              type="button"
+                              onClick={() => { setProvidersOpen(true); setModelOpen(false); }}
+                              style={{ marginTop: 4, display: "flex", width: "100%", alignItems: "center", gap: 8, borderTop: "1px solid rgba(255,255,255,0.12)", padding: "9px 10px 6px", borderRadius: 8, border: "none", borderTopWidth: 1, background: "transparent", cursor: "pointer", textAlign: "left", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,0.60)", transition: "background 110ms, color 110ms" }}
+                              onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.08)"; e.currentTarget.style.color = "#fff"; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(255,255,255,0.60)"; }}
+                            >
+                              <Plug style={{ width: 13, height: 13 }} /> Connect a provider… (free)
+                            </button>
                           </motion.div>
                         )}
                       </AnimatePresence>

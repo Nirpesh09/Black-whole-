@@ -410,8 +410,8 @@ export function BuildChat({
         )}
         <PromptInput
           onSubmit={() => submit()}
-          className={`rounded-xl bg-background shadow-lg transition-colors ${
-            detectedUrls.length > 0 ? "border-emerald-500" : "border-border"
+          className={`rounded-xl border bg-background/75 shadow-xl backdrop-blur-xl backdrop-saturate-150 transition-colors ${
+            detectedUrls.length > 0 ? "border-emerald-500" : "border-border/70"
           }`}
         >
           <div className="relative">

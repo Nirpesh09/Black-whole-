@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ExternalLink, Gift, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Blocks, Check, ExternalLink, Gift, Loader2, Plus, Trash2, X } from "lucide-react";
 import {
   listProviderConnections,
   connectProvider,
@@ -14,6 +14,18 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 /** The 3 shortcuts surfaced by the "Free API" quick picker, in this order. */
 const FREE_API_QUICK_IDS = ["google", "openrouter", "custom"] as const;
+
+/** Official brand marks (Simple Icons CDN slugs) for the provider grid. */
+const PROVIDER_LOGO_SLUGS: Record<string, string> = {
+  openai: "openai",
+  anthropic: "anthropic",
+  google: "googlegemini",
+  mistral: "mistralai",
+  openrouter: "openrouter",
+  deepseek: "deepseek",
+  together: "togetherai",
+  bedrock: "amazonaws",
+};
 
 /**
  * Provider popup — connect your own API keys.
@@ -187,28 +199,45 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
         )}
 
         <div className="grid grid-cols-3 gap-2">
-          {PROVIDERS.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => {
-                setProviderId(p.id);
-                setError(null);
-                setOk(null);
-              }}
-              className={`relative rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
-                providerId === p.id
-                  ? "border-primary bg-primary/5 text-foreground"
-                  : "border-border text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {p.name}
-              {p.freeTier && (
-                <span className="absolute -right-1.5 -top-1.5 rounded-full bg-emerald-500 px-1.5 py-[1px] text-[9px] font-bold leading-tight text-white">
-                  free
-                </span>
-              )}
-            </button>
-          ))}
+          {PROVIDERS.map((p) => {
+            const slug = PROVIDER_LOGO_SLUGS[p.id];
+            return (
+              <button
+                key={p.id}
+                onClick={() => {
+                  setProviderId(p.id);
+                  setError(null);
+                  setOk(null);
+                }}
+                className={`relative flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
+                  providerId === p.id
+                    ? "border-primary bg-primary/5 text-foreground"
+                    : "border-border text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {slug ? (
+                  <img
+                    src={`https://cdn.simpleicons.org/${slug}`}
+                    alt=""
+                    loading="lazy"
+                    width={16}
+                    height={16}
+                    className="h-4 w-4 shrink-0 object-contain"
+                    style={{ filter: providerId === p.id ? "none" : "grayscale(35%) opacity(0.85)" }}
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                  />
+                ) : (
+                  <Blocks className="h-4 w-4 shrink-0 opacity-70" />
+                )}
+                <span className="truncate">{p.name}</span>
+                {p.freeTier && (
+                  <span className="absolute -right-1.5 -top-1.5 rounded-full bg-emerald-500 px-1.5 py-[1px] text-[9px] font-bold leading-tight text-white">
+                    free
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         <div className="mt-4 space-y-2">
