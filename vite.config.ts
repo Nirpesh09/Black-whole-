@@ -10,11 +10,6 @@ import { disableDevtoolsSourcePlugin } from "./.vite-plugins/disable-devtools-so
 
 export default defineConfig({
   plugins: [disableDevtoolsSourcePlugin(), mcpPlugin()],
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
   vite: {
     // Published builds occasionally miss the VITE_* injection, which crashed the
     // whole app with "Missing Supabase environment variable(s)". These are public
