@@ -34,6 +34,9 @@ export default defineConfig({
     server: {
       host: "0.0.0.0",
       allowedHosts: true,
+      // Lovable's sandbox forces 8080; every other host (v0 preview, local dev)
+      // gets the conventional 3000 unless PORT says otherwise.
+      port: Number(process.env["PORT"] ?? process.env["DEV_PORT"]) || 3000,
     },
   },
 });
