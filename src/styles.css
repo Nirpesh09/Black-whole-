@@ -2,18 +2,6 @@
 @source "../src";
 @import "tw-animate-css";
 
-/* Cormorant Garamond (editorial serif) is self-hosted via @fontsource, like the
-   other faces here. The remote Google Fonts @import it replaced could not be
-   bundled by lightningcss and made this stylesheet fail to compile. */
-@import "@fontsource/cormorant-garamond/400.css";
-@import "@fontsource/cormorant-garamond/500.css";
-@import "@fontsource/cormorant-garamond/600.css";
-@import "@fontsource/cormorant-garamond/700.css";
-@import "@fontsource/cormorant-garamond/400-italic.css";
-@import "@fontsource/cormorant-garamond/500-italic.css";
-@import "@fontsource/cormorant-garamond/600-italic.css";
-@import "@fontsource/cormorant-garamond/700-italic.css";
-
 @import "@fontsource/inter/300.css";
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
@@ -38,8 +26,8 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
 
-  --font-sans: "Cormorant Garamond", Georgia, serif;
-  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: Georgia, "Times New Roman", serif;
+  --font-display: Georgia, "Times New Roman", serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -191,7 +179,7 @@
   }
 
   .hero-message--free {
-    font-family: "Cormorant Garamond", Georgia, serif;
+    font-family: Georgia, "Times New Roman", serif;
     font-style: italic;
     font-weight: 600;
     letter-spacing: -0.055em;
