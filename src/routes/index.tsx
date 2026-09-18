@@ -454,7 +454,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
   };
 
   return (
-    <div className="warp-home" style={{ background: C.bg, color: C.text, minHeight: "100vh", fontFamily: "var(--font-display)" }}>
+    <div style={{ background: C.bg, color: C.text, minHeight: "100vh", fontFamily: "var(--font-sans)" }}>
       <AuthModal open={authOpen} prompt={prompt} onClose={() => setAuthOpen(false)} />
       <GithubDialog open={githubOpen} onOpenChange={setGithubOpen} />
 
@@ -532,7 +532,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
-          style={{ position: "relative", zIndex: 1, fontSize: "clamp(2.8rem,7vw,5rem)", fontWeight: 800, letterSpacing: "-0.05em", color: "#FFFFFF", marginBottom: 14, lineHeight: 1.04, maxWidth: 700, textShadow: "0 2px 28px rgba(0,0,0,0.38)" }}
+          style={{ position: "relative", zIndex: 1, fontSize: "clamp(2.8rem,7vw,5rem)", fontWeight: 800, letterSpacing: "-0.045em", color: "#FFFFFF", marginBottom: 14, lineHeight: 1.06, maxWidth: 700 }}
         >
           What will you <span className="text-gradient-warm">build?</span>
         </motion.h1>
@@ -698,7 +698,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         <div style={{ maxWidth: 1160, margin: "0 auto" }}>
           <Reveal>
             <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>How it works</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.042em", color: C.text, marginBottom: 52 }}>
+            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
               Idea to <span className="text-gradient-brand">live site.</span> Three steps.
             </h2>
           </Reveal>
@@ -735,7 +735,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
                     </span>
                   </div>
                   <div style={{ padding: "24px 24px 28px" }}>
-                    <h3 style={{ fontSize: 20, fontWeight: 700, color: C.text, marginBottom: 10, letterSpacing: "-0.03em" }}>{s.title}</h3>
+                    <h3 style={{ fontSize: 20, fontWeight: 700, color: C.text, marginBottom: 10, letterSpacing: "-0.025em" }}>{s.title}</h3>
                     <p style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.7 }}>{s.desc}</p>
                   </div>
                 </div>
