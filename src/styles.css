@@ -169,6 +169,57 @@
   .glow-cosmic        { box-shadow: var(--glow-cosmic); }
   .shadow-elevated    { box-shadow: var(--shadow-elevated); }
 
+  .hero-message {
+    width: min(100%, 760px);
+    margin: 0;
+    color: #fff;
+    text-align: center;
+    font-size: clamp(2.8rem, 7vw, 5rem);
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    text-wrap: balance;
+    will-change: transform, opacity, filter;
+  }
+
+  .hero-message--orbit {
+    font-family: "Outfit", sans-serif;
+    background: linear-gradient(105deg, #fff 10%, #ffd8c8 48%, #fff 88%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .hero-message--free {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    letter-spacing: -0.055em;
+    color: #ffd6c7;
+  }
+
+  .hero-message--change {
+    font-family: "Inter", sans-serif;
+    font-weight: 300;
+    letter-spacing: -0.065em;
+    color: #fff;
+    text-shadow: 0 0 32px rgba(242, 91, 42, 0.45);
+  }
+
+  .hero-message--warp {
+    font-family: "Outfit", sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.06em;
+    background: linear-gradient(90deg, #fff 0%, #ff9b73 46%, #f25b2a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-message { transition: none; }
+  }
+
   .glass {
     background-color: oklch(1 0 0 / 72%);
     backdrop-filter: blur(18px);

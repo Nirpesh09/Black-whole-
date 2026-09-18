@@ -203,6 +203,44 @@ function AnimatedPlaceholder({ visible, dark = false }: { visible: boolean; dark
   );
 }
 
+// ─── Rotating hero headline ────────────────────────────────────────────────────
+
+const HERO_MESSAGES = [
+  { text: "What will you build today?", className: "hero-message hero-message--orbit" },
+  { text: "Build it completely 100% free", className: "hero-message hero-message--free" },
+  { text: "Change your life", className: "hero-message hero-message--change" },
+  { text: "Creativity runs on Warp", className: "hero-message hero-message--warp" },
+] as const;
+
+function RotatingHeroHeadline() {
+  const [index, setIndex] = useState(0);
+  const prefersReducedMotion = useRef(false);
+
+  useEffect(() => {
+    prefersReducedMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion.current) return;
+    const timer = window.setInterval(() => setIndex((current) => (current + 1) % HERO_MESSAGES.length), 3400);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const message = HERO_MESSAGES[index];
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.h1
+        key={index}
+        initial={{ opacity: 0, y: 22, filter: "blur(10px)" }}
+        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        exit={{ opacity: 0, y: -18, filter: "blur(10px)" }}
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        aria-live="polite"
+        className={message.className}
+      >
+        {message.text}
+      </motion.h1>
+    </AnimatePresence>
+  );
+}
+
 // ─── Scroll-reveal ────────────────────────────────────────────────────────────
 
 function Reveal({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
@@ -528,14 +566,9 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         {/* Prisma video background */}
         <HeroBackground />
 
-        <motion.h1
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
-          style={{ position: "relative", zIndex: 1, fontSize: "clamp(2.8rem,7vw,5rem)", fontWeight: 800, letterSpacing: "-0.045em", color: "#FFFFFF", marginBottom: 14, lineHeight: 1.06, maxWidth: 700 }}
-        >
-          What will you <span className="text-gradient-warm">build?</span>
-        </motion.h1>
+        <div style={{ position: "relative", zIndex: 1, width: "100%", minHeight: "clamp(5.4rem, 13vw, 7rem)", display: "grid", placeItems: "center", marginBottom: 14 }}>
+          <RotatingHeroHeadline />
+        </div>
 
         <motion.p
           initial={{ opacity: 0, y: 10 }}
