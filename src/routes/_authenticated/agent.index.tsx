@@ -34,7 +34,7 @@ function AgentIndex() {
           replace: true,
         });
       } catch {
-        navigate({ to: "/", replace: true });
+        navigate({ to: "/dashboard", replace: true });
       }
     })();
   }, [listFn, createFn, navigate]);
