@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { signOut as localSignOut } from "@/lib/local-auth";
 import { useMe } from "@/hooks/use-me";
 
 export function UserMenu() {
@@ -25,7 +25,7 @@ export function UserMenu() {
   async function signOut() {
     await qc.cancelQueries();
     qc.clear();
-    await supabase.auth.signOut();
+    localSignOut();
     navigate({ to: "/", replace: true });
   }
 

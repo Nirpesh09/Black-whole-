@@ -1,0 +1,30 @@
+services:
+  web:
+    image: oven/bun:1.2-slim
+    working_dir: /app
+    ports:
+      - "3000:3000"
+    volumes:
+      # Bind-mount the cloned source so edits are reflected live
+      - ./:/app
+      # Keep container-installed node_modules separate from the host
+      - /app/node_modules
+      # TanStack Start / Nitro build artifacts
+      - /app/.nitro
+      - /app/.tanstack
+      - /app/.output
+    env_file:
+      - ./.env.base44-defaults
+      - /run/base44/app.env
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      # Vite allowed hosts (platform-managed)
+      - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+    command: sh -c "bun install --frozen-lockfile && bun run dev"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
