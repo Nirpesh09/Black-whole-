@@ -23,8 +23,9 @@ export default defineConfig({
   },
   vite: {
     // Published builds occasionally miss the VITE_* injection, which crashed the
-    // whole app with "Missing Supabase environment variable(s)". These are public
-    // values (project URL + publishable anon key), so bake them in as a fallback.
+    // whole app with "Missing Supabase environment variable(s)". The values must
+    // be supplied as Vercel environment variables; an empty fallback keeps the
+    // build valid without embedding a malformed credential in the bundle.
     define: {
       "process.env.SUPABASE_URL": JSON.stringify(
         process.env["SUPABASE_URL"] ??
@@ -34,7 +35,7 @@ export default defineConfig({
       "process.env.SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
         process.env["SUPABASE_PUBLISHABLE_KEY"] ??
           process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
-          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZWx1dWl3YWt iYS5jb20iLCJpYXQiOjE3ODIxOTQwODUsImV4cCI6MjA5Nzc3MDA4NX0.e79ShyQ2odimHDP7OZaI",
+          "",
       ),
     },
     server: {
