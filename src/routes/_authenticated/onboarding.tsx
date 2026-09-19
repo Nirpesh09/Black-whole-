@@ -55,7 +55,7 @@ function Onboarding() {
       toast.error(res.error);
       return;
     }
-    navigate({ to: "/agent", replace: true });
+    navigate({ to: "/dashboard", replace: true });
   }
 
   return (
