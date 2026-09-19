@@ -5,7 +5,12 @@ export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth", search: { redirect: undefined } });
+    if (error || !data.user) {
+      throw redirect({
+        to: "/auth",
+        search: { redirect: location.pathname === "/" ? "/dashboard" : location.pathname },
+      });
+    }
 
     // New accounts answer the onboarding questions exactly once.
     if (!location.pathname.startsWith("/onboarding")) {

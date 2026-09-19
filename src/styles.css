@@ -174,6 +174,27 @@
   .cosmic-scroll::-webkit-scrollbar-thumb:hover { background: oklch(0 0 0 / 20%); }
 }
 
+/* Homepage hero headlines: explicit contrast keeps animated copy visible over every background. */
+.hero-message {
+  display: block;
+  max-width: min(92vw, 860px);
+  margin: 0;
+  color: #ffffff;
+  font-family: "Outfit", Inter, sans-serif;
+  font-size: clamp(2.4rem, 7vw, 5.75rem);
+  font-style: normal;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.065em;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.28);
+}
+.hero-message--orbit { color: #ffffff; }
+.hero-message--free { color: #a7f3d0; }
+.hero-message--change { color: #fef08a; }
+.hero-message--warp { color: #c4b5fd; }
+
 @keyframes marquee-x {
   0%   { transform: translateX(0); }
   100% { transform: translateX(-50%); }

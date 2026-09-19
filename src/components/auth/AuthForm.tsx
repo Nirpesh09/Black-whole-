@@ -83,7 +83,7 @@ function FloatingInput({
   );
 }
 
-export function AuthForm({ redirectTo = "/" }: { redirectTo?: string }) {
+export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string }) {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
