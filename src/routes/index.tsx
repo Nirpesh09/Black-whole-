@@ -10,6 +10,7 @@ import {
   Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
   RefreshCw, Home, FolderOpen, Github, Trophy, Plug,
 } from "lucide-react";
+import { CountUp } from "@/components/dashboard/count-up";
 import { WhatsNewBell } from "@/components/rewards/WhatsNewBell";
 import { BroadcastPopup } from "@/components/rewards/BroadcastPopup";
 import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
@@ -134,6 +135,13 @@ const EXAMPLE_PROMPTS = [
   "A restaurant website with photo gallery",
 ];
 
+const SHOWCASE_STATS: { value: number; suffix: string; label: string; tint: string; decimals?: number }[] = [
+  { value: 128000, suffix: "+", label: "Sites shipped", tint: "#F25B2A" },
+  { value: 30, suffix: "s", label: "Avg. build time", tint: "#34D399" },
+  { value: 98, suffix: "%", label: "Builder satisfaction", tint: "#FBBF24" },
+  { value: 4.9, suffix: "/5", label: "Average rating", tint: "#A78BFA", decimals: 1 },
+];
+
 const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Spotify", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Airbnb"];
 const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
 
@@ -206,10 +214,34 @@ function AnimatedPlaceholder({ visible, dark = false }: { visible: boolean; dark
 // ─── Rotating hero headline ────────────────────────────────────────────────────
 
 const HERO_MESSAGES = [
-  { text: "What will you build today?", className: "hero-message hero-message--orbit" },
-  { text: "Build it completely 100% free", className: "hero-message hero-message--free" },
-  { text: "Change your life", className: "hero-message hero-message--change" },
-  { text: "Creativity runs on Warp", className: "hero-message hero-message--warp" },
+  {
+    text: "What will you build today?",
+    className: "hero-message hero-message--orbit",
+    initial: { opacity: 0, y: 26, scale: 0.96, filter: "blur(10px)" },
+    animate: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
+    exit: { opacity: 0, y: -20, scale: 1.02, filter: "blur(10px)" },
+  },
+  {
+    text: "Build it completely 100% free",
+    className: "hero-message hero-message--free",
+    initial: { opacity: 0, x: -34, rotate: -1.5, filter: "blur(8px)" },
+    animate: { opacity: 1, x: 0, rotate: 0, filter: "blur(0px)" },
+    exit: { opacity: 0, x: 34, rotate: 1.5, filter: "blur(8px)" },
+  },
+  {
+    text: "Change your life",
+    className: "hero-message hero-message--change",
+    initial: { opacity: 0, y: 0, scale: 0.82, filter: "blur(4px)" },
+    animate: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
+    exit: { opacity: 0, scale: 1.12, filter: "blur(6px)" },
+  },
+  {
+    text: "Creativity runs on Warp",
+    className: "hero-message hero-message--warp",
+    initial: { opacity: 0, y: 30, skewY: 3, filter: "blur(10px)" },
+    animate: { opacity: 1, y: 0, skewY: 0, filter: "blur(0px)" },
+    exit: { opacity: 0, y: -26, skewY: -3, filter: "blur(10px)" },
+  },
 ] as const;
 
 function RotatingHeroHeadline() {
@@ -228,9 +260,9 @@ function RotatingHeroHeadline() {
     <AnimatePresence mode="wait" initial={false}>
       <motion.h1
         key={index}
-        initial={{ opacity: 0, y: 22, filter: "blur(10px)" }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        exit={{ opacity: 0, y: -18, filter: "blur(10px)" }}
+        initial={message.initial}
+        animate={message.animate}
+        exit={message.exit}
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         aria-live="polite"
         className={message.className}
@@ -286,7 +318,7 @@ function WarpNavLogo() {
   );
 }
 
-// ─── Auth Modal — Replit-style split panel ────────────────────────────────────
+// ─── Auth Modal — Replit-style split panel ─────��──────────────────────────────
 
 function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; onClose: () => void }) {
   const [mode, setMode] = useState<"signin" | "signup">("signup");
@@ -674,6 +706,31 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
             Try an example prompt
           </button>
         </motion.div>
+      </section>
+
+      {/* ══ SHOWCASE STATS — animated proof band ═══════════════════════════════ */}
+      <section style={{ position: "relative", background: C.dark, padding: "56px 24px", overflow: "hidden" }}>
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(120deg, rgba(242,91,42,0.14), rgba(167,139,250,0.10), rgba(52,211,153,0.10))", backgroundSize: "220% 220%", animation: "mesh-shift 12s ease-in-out infinite" }} />
+        <div style={{ position: "relative", maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 28, textAlign: "center" }}>
+          {SHOWCASE_STATS.map((stat, i) => (
+            <Reveal key={stat.label} delay={i * 0.09}>
+              <motion.div
+                whileHover={{ y: -4, scale: 1.03 }}
+                transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 10px", borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.03)" }}
+              >
+                <span style={{ fontSize: "clamp(1.9rem,4vw,2.6rem)", fontWeight: 800, letterSpacing: "-0.03em", color: stat.tint, textShadow: `0 0 26px ${stat.tint}55` }}>
+                  <CountUp
+                    value={stat.value}
+                    duration={1.4}
+                    format={(n) => `${stat.decimals ? n.toFixed(stat.decimals) : Math.round(n).toLocaleString()}${stat.suffix}`}
+                  />
+                </span>
+                <span style={{ fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.55)", letterSpacing: "0.01em" }}>{stat.label}</span>
+              </motion.div>
+            </Reveal>
+          ))}
+        </div>
       </section>
 
       {/* ══ COMPANY LOGOS — professional wordmark wall ═════════════════════════ */}

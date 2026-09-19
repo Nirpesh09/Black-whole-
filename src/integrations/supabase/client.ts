@@ -32,15 +32,19 @@ function createSupabaseClient() {
   const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
 
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-    const missing = [
-      ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
-      ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
-    ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}.`;
-    console.error(`[Supabase] ${message}`);
-    throw new Error(message);
+  // Missing env vars must never crash rendering (e.g. the homepage/login screen
+  // showing "Something went wrong"). Fall back to inert placeholder credentials
+  // so the client constructs successfully; any real auth/data call will simply
+  // fail at the network layer and surface through the caller's own try/catch.
+  const missing = [
+    ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
+    ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
+  ];
+  if (missing.length > 0) {
+    console.error(`[Supabase] Missing environment variable(s): ${missing.join(', ')}. Using inert placeholder client.`);
   }
+  const resolvedUrl = SUPABASE_URL || 'https://placeholder.supabase.co';
+  const resolvedKey = SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_placeholder_0000000000000000';
 
   // Node.js < 22 has no native WebSocket — provide the 'ws' package via `transport`.
   // This eliminates the "Node.js 20 detected without native WebSocket support" warning.
@@ -55,9 +59,9 @@ function createSupabaseClient() {
     }
   }
 
-  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  return createClient<Database>(resolvedUrl, resolvedKey, {
     global: {
-      fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
+      fetch: createSupabaseFetch(resolvedKey),
     },
     auth: {
       storage: brokeredPreviewStorage(),
