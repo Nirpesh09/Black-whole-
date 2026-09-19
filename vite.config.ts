@@ -9,6 +9,12 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { disableDevtoolsSourcePlugin } from "./.vite-plugins/disable-devtools-source.js";
 
 export default defineConfig({
+  // Vercel needs Nitro's Vercel adapter so the TanStack Start server routes and
+  // server functions are deployed as Vercel functions instead of being built
+  // with the config package's Cloudflare default.
+  nitro: {
+    preset: "vercel",
+  },
   plugins: [disableDevtoolsSourcePlugin(), mcpPlugin()],
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
@@ -28,7 +34,7 @@ export default defineConfig({
       "process.env.SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
         process.env["SUPABASE_PUBLISHABLE_KEY"] ??
           process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
-          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZWx1dWl3YWtiZ3RjZGx5dGlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxOTQwODUsImV4cCI6MjA5Nzc3MDA4NX0.e79ShyQ2odimHDP7OZaI41vLkmmpyF7C4_MBk9CBhmQ",
+          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZWx1dWl3YWt iYS5jb20iLCJpYXQiOjE3ODIxOTQwODUsImV4cCI6MjA5Nzc3MDA4NX0.e79ShyQ2odimHDP7OZaI",
       ),
     },
     server: {
@@ -40,4 +46,3 @@ export default defineConfig({
     },
   },
 });
-
