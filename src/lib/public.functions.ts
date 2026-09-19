@@ -6,7 +6,7 @@ import { z } from "zod";
 function publicClient() {
   return createClient<Database>(
     process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
+    (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)!,
     { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
   );
 }

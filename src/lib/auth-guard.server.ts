@@ -9,8 +9,15 @@ export const LOCKOUT_WINDOW_MIN = 15;
 
 export function createPublicAuthClient(): SupabaseClient<Database> {
   const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!url || !key) throw new Error("Authentication is temporarily unavailable.");
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_ANON_KEY"];
+  if (!url || !key) {
+    const missing = [
+      ...(!url ? ["SUPABASE_URL"] : []),
+      ...(!key ? ["SUPABASE_PUBLISHABLE_KEY (or legacy SUPABASE_ANON_KEY)"] : []),
+    ];
+    console.error(`[Auth] Missing Supabase env var(s): ${missing.join(", ")}`);
+    throw new Error("Authentication is temporarily unavailable.");
+  }
   return createClient<Database>(url, key, {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     global: {
