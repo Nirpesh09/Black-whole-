@@ -32,9 +32,21 @@ export default defineConfig({
           process.env["VITE_SUPABASE_URL"] ??
           "https://eaeluuiwakbgtcdlytia.supabase.co",
       ),
+      // The key is also accepted under the legacy SUPABASE_ANON_KEY name
+      // (older Lovable/Replit environments only define that one), so the
+      // build-time bake tries both before giving up.
       "process.env.SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
         process.env["SUPABASE_PUBLISHABLE_KEY"] ??
+          process.env["SUPABASE_ANON_KEY"] ??
           process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
+          process.env["VITE_SUPABASE_ANON_KEY"] ??
+          "",
+      ),
+      "process.env.SUPABASE_ANON_KEY": JSON.stringify(
+        process.env["SUPABASE_PUBLISHABLE_KEY"] ??
+          process.env["SUPABASE_ANON_KEY"] ??
+          process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
+          process.env["VITE_SUPABASE_ANON_KEY"] ??
           "",
       ),
     },
