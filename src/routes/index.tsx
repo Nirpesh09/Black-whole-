@@ -121,9 +121,9 @@ const TESTIMONIALS = [
 ];
 
 const HOW_IT_WORKS = [
-  { step: "01", title: "Describe it",    desc: "Tell Warp what you want in plain English. One sentence or a full brief, it handles both.",                                                 photo: "https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&w=1200&q=80" },
-  { step: "02", title: "Warp builds it", desc: "In under 30 seconds, a fully working website is generated — every page, styled and ready to preview live.",                              photo: "https://images.unsplash.com/photo-1555099962-4199c345e5dd?auto=format&fit=crop&w=1200&q=80" },
-  { step: "03", title: "Launch it",      desc: "One click deploys to a custom URL. Share it, sell it, or keep tweaking — it's forever yours.",                                           photo: "https://images.unsplash.com/photo-1432888498266-38ffec3eaf0a?auto=format&fit=crop&w=1200&q=80" },
+  { step: "01", title: "Describe it",    tag: "Plain English in",     desc: "Tell Warp what you want in plain English. One sentence or a full brief, it handles both.",                                                 photo: "https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
+  { step: "02", title: "Warp builds it", tag: "Full site in 30s",     desc: "In under 30 seconds, a fully working website is generated — every page, styled and ready to preview live.",                              photo: "https://images.unsplash.com/photo-1555099962-4199c345e5dd?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
+  { step: "03", title: "Launch it",      tag: "Live on your domain", desc: "One click deploys to a custom URL. Share it, sell it, or keep tweaking — it's forever yours.",                                           photo: "https://images.unsplash.com/photo-1432888498266-38ffec3eaf0a?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
 ];
 
 const EXAMPLE_PROMPTS = [
@@ -199,6 +199,44 @@ function AnimatedPlaceholder({ visible, dark = false }: { visible: boolean; dark
           {PLACEHOLDER_CYCLE[idx]}
         </motion.span>
       )}
+    </AnimatePresence>
+  );
+}
+
+// ─── Rotating hero headline ────────────────────────────────────────────────────
+
+const HERO_MESSAGES = [
+  { text: "What will you build today?", className: "hero-message hero-message--orbit" },
+  { text: "Build it completely 100% free", className: "hero-message hero-message--free" },
+  { text: "Change your life", className: "hero-message hero-message--change" },
+  { text: "Creativity runs on Warp", className: "hero-message hero-message--warp" },
+] as const;
+
+function RotatingHeroHeadline() {
+  const [index, setIndex] = useState(0);
+  const prefersReducedMotion = useRef(false);
+
+  useEffect(() => {
+    prefersReducedMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion.current) return;
+    const timer = window.setInterval(() => setIndex((current) => (current + 1) % HERO_MESSAGES.length), 3400);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const message = HERO_MESSAGES[index];
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.h1
+        key={index}
+        initial={{ opacity: 0, y: 22, filter: "blur(10px)" }}
+        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        exit={{ opacity: 0, y: -18, filter: "blur(10px)" }}
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        aria-live="polite"
+        className={message.className}
+      >
+        {message.text}
+      </motion.h1>
     </AnimatePresence>
   );
 }
@@ -528,14 +566,9 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         {/* Prisma video background */}
         <HeroBackground />
 
-        <motion.h1
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
-          style={{ position: "relative", zIndex: 1, fontSize: "clamp(2.8rem,7vw,5rem)", fontWeight: 800, letterSpacing: "-0.045em", color: "#FFFFFF", marginBottom: 14, lineHeight: 1.06, maxWidth: 700 }}
-        >
-          What will you build?
-        </motion.h1>
+        <div style={{ position: "relative", zIndex: 1, width: "100%", minHeight: "clamp(5.4rem, 13vw, 7rem)", display: "grid", placeItems: "center", marginBottom: 14 }}>
+          <RotatingHeroHeadline />
+        </div>
 
         <motion.p
           initial={{ opacity: 0, y: 10 }}
@@ -699,20 +732,44 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           <Reveal>
             <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>How it works</p>
             <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
-              Idea to live site. Three steps.
+              Idea to <span className="text-gradient-brand">live site.</span> Three steps.
             </h2>
           </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(292px, 1fr))", gap: 22 }}>
             {HOW_IT_WORKS.map((s, i) => (
               <Reveal key={s.step} delay={i * 0.1}>
-                <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 16, overflow: "hidden", transition: "box-shadow 150ms" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.boxShadow = "0 8px 28px rgba(0,0,0,0.09)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "none")}>
-                  <img src={s.photo} alt={s.title} style={{ width: "100%", height: 190, objectFit: "cover", display: "block" }} loading="lazy" />
-                  <div style={{ padding: "22px 22px 26px" }}>
-                    <p style={{ fontSize: 11, fontWeight: 700, color: C.orange, letterSpacing: "0.10em", textTransform: "uppercase", marginBottom: 8 }}>Step {s.step}</p>
-                    <h3 style={{ fontSize: 19, fontWeight: 700, color: C.text, marginBottom: 10, letterSpacing: "-0.025em" }}>{s.title}</h3>
-                    <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.68 }}>{s.desc}</p>
+                <div className="group"
+                  style={{ position: "relative", background: C.white, border: `1px solid ${C.border}`, borderRadius: 18, overflow: "hidden", height: "100%", transition: "transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease" }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.boxShadow = "0 24px 52px -20px rgba(28,25,23,0.42), 0 4px 14px -6px rgba(28,25,23,0.14)";
+                    e.currentTarget.style.borderColor = "rgba(28,25,23,0.16)";
+                    e.currentTarget.style.transform = "translateY(-6px)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.boxShadow = "none";
+                    e.currentTarget.style.borderColor = C.border;
+                    e.currentTarget.style.transform = "translateY(0)";
+                  }}>
+                  {/* Premium image plate — cinematic scrim, glass step chip, slow zoom on hover */}
+                  <div style={{ position: "relative", height: 232, overflow: "hidden", background: C.bgAlt }}>
+                    <img
+                      src={s.photo}
+                      alt={s.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.07]"
+                    />
+                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(14,12,11,0.84) 0%, rgba(14,12,11,0.34) 44%, rgba(14,12,11,0.02) 80%)" }} />
+                    <span style={{ position: "absolute", top: 14, left: 14, display: "inline-flex", alignItems: "center", padding: "5px 11px", borderRadius: 999, background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.30)", backdropFilter: "blur(12px) saturate(150%)", WebkitBackdropFilter: "blur(12px) saturate(150%)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: "0.10em", textTransform: "uppercase" }}>
+                      Step {s.step}
+                    </span>
+                    <span style={{ position: "absolute", bottom: 14, left: 16, right: 16, color: "#fff", fontSize: 13.5, fontWeight: 600, letterSpacing: "-0.01em", textShadow: "0 1px 12px rgba(0,0,0,0.45)" }}>
+                      {s.tag}
+                    </span>
+                  </div>
+                  <div style={{ padding: "24px 24px 28px" }}>
+                    <h3 style={{ fontSize: 20, fontWeight: 700, color: C.text, marginBottom: 10, letterSpacing: "-0.025em" }}>{s.title}</h3>
+                    <p style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.7 }}>{s.desc}</p>
                   </div>
                 </div>
               </Reveal>
