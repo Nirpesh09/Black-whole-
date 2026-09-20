@@ -30,6 +30,7 @@ import { HeroBackground } from "@/components/ui/prisma-hero";
 import { AetherBackground } from "@/components/ui/aether-hero";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { signUp as localSignUp, signIn as localSignIn, getCurrentUser as getCurrentLocalUser } from "@/lib/local-auth";
 import { AdBanner } from "@/components/ads/AdUnit";
 import { WARP_MODELS, DEFAULT_MODEL_ID, canUseModel } from "@/lib/ai-models";
 import { MODEL_STORAGE_KEY } from "@/components/agent/ModelPicker";
@@ -334,18 +335,7 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
   }
 
   async function handleGoogle() {
-    savePrompt();
-    setGoogleLoading(true);
-    try {
-      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-      if (result.error) { toast.error("Google sign-in failed."); setGoogleLoading(false); return; }
-      if (result.redirected) return;
-      onClose();
-      navigate({ to: "/" });
-    } catch {
-      toast.error("Google sign-in failed.");
-      setGoogleLoading(false);
-    }
+    toast.info("Google sign-in is coming soon — use email for now.");
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -354,21 +344,11 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
     savePrompt();
     setLoading(true);
     try {
-      if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email, password,
-          options: { emailRedirectTo: window.location.origin, data: { display_name: name.trim() || email.split("@")[0] } },
-        });
-        if (error) throw error;
-        const { data: sess } = await supabase.auth.getSession();
-        if (!sess.session) {
-          toast.success("Check your email to confirm your account, then sign in.");
-          setMode("signin"); setLoading(false); return;
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-      }
+      const result =
+        mode === "signup"
+          ? localSignUp(email, password, name.trim() || undefined)
+          : localSignIn(email, password);
+      if (!result.ok) throw new Error(result.error);
       onClose();
       navigate({ to: "/" });
     } catch (err) {
@@ -708,31 +688,6 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </motion.div>
       </section>
 
-      {/* ══ SHOWCASE STATS — animated proof band ═══════════════════════════════ */}
-      <section style={{ position: "relative", background: C.dark, padding: "56px 24px", overflow: "hidden" }}>
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(120deg, rgba(242,91,42,0.14), rgba(167,139,250,0.10), rgba(52,211,153,0.10))", backgroundSize: "220% 220%", animation: "mesh-shift 12s ease-in-out infinite" }} />
-        <div style={{ position: "relative", maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 28, textAlign: "center" }}>
-          {SHOWCASE_STATS.map((stat, i) => (
-            <Reveal key={stat.label} delay={i * 0.09}>
-              <motion.div
-                whileHover={{ y: -4, scale: 1.03 }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 10px", borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.03)" }}
-              >
-                <span style={{ fontSize: "clamp(1.9rem,4vw,2.6rem)", fontWeight: 800, letterSpacing: "-0.03em", color: stat.tint, textShadow: `0 0 26px ${stat.tint}55` }}>
-                  <CountUp
-                    value={stat.value}
-                    duration={1.4}
-                    format={(n) => `${stat.decimals ? n.toFixed(stat.decimals) : Math.round(n).toLocaleString()}${stat.suffix}`}
-                  />
-                </span>
-                <span style={{ fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.55)", letterSpacing: "0.01em" }}>{stat.label}</span>
-              </motion.div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
       {/* ══ COMPANY LOGOS — professional wordmark wall ═════════════════════════ */}
       <section style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "34px 0 38px" }}>
         <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(28,25,23,0.40)", marginBottom: 22 }}>
@@ -1011,7 +966,8 @@ function AuthenticatedHome() {
   const create     = useServerFn(createProject);
   const analyze    = useServerFn(analyzePrompt);
   const { data: me } = useMe(!!user);
-  const projectsQ  = useQuery({ queryKey: ["projects"], queryFn: () => listProjects(), enabled: !!user });
+  const isLocal = !!getCurrentLocalUser();
+  const projectsQ  = useQuery({ queryKey: ["projects"], queryFn: () => isLocal ? [] : listProjects(), enabled: !!user });
 
   const [prompt, setPrompt]           = useState("");
   const [focused, setFocused]         = useState(false);
@@ -1085,6 +1041,10 @@ function AuthenticatedHome() {
   }
 
   async function navigateToWorkspace(fullPrompt: string) {
+    if (isLocal) {
+      toast.info("AI building requires an AI provider key. Add one in Settings → API Keys.");
+      return;
+    }
     setSubmitting(true);
     try {
       const project = await create({ data: { prompt: fullPrompt } });
@@ -1101,6 +1061,11 @@ function AuthenticatedHome() {
     setClarifying(null);
     setAnalyzing(true);
     try {
+      if (isLocal) {
+        setAnalyzing(false);
+        await navigateToWorkspace(buildResolvedPrompt(value));
+        return;
+      }
       const res = await analyze({ data: { prompt: value, model: selectedModel } });
       queryClient.invalidateQueries({ queryKey: ["me"] });
       const spent = (res.submitCost ?? 0) + (res.analysisCost ?? 0);

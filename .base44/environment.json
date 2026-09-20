@@ -1,0 +1,27 @@
+{
+  "previewPort": 3000,
+  "healthPath": "/",
+  "startCommand": "docker compose -f docker-compose.base44.yml up -d",
+  "secrets": [
+    {
+      "name": "LOVABLE_API_KEY",
+      "description": "Lovable AI gateway key — powers the Cosmic AI agent. Get it from your Lovable project settings (lovable.dev > Project > Settings > API Keys).",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "SUPABASE_SERVICE_ROLE_KEY",
+      "description": "Supabase service role key for server-side admin operations (bypasses RLS). Get it from your Supabase project dashboard (Settings > API > service_role key).",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "GEMINI_API_KEY",
+      "description": "Google Gemini API key — alternative AI provider for the agent. Get it from Google AI Studio (aistudio.google.com).",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "RESEND_API_KEY",
+      "description": "Resend API key for transactional email. Get it from resend.com > API Keys.",
+      "requiredAtBoot": false
+    }
+  ]
+}

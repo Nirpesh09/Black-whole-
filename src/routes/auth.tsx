@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUser } from "@/lib/local-auth";
 import { useNavigate } from "@tanstack/react-router";
 import { AuthShowcase } from "@/components/auth/AuthShowcase";
 import { AuthForm } from "@/components/auth/AuthForm";
@@ -121,16 +121,12 @@ function AuthPage() {
   const target = safeRedirect(redirectParam);
 
   useEffect(() => {
-    let active = true;
-    supabase.auth.getUser().then(({ data, error }) => {
-      if (!active || error || !data.user) return;
+    const user = getCurrentUser();
+    if (user) {
       const stored = sessionStorage.getItem("warp_auth_redirect");
       sessionStorage.removeItem("warp_auth_redirect");
       navigate({ to: safeRedirect(stored ?? target), replace: true });
-    });
-    return () => {
-      active = false;
-    };
+    }
   }, [navigate, target]);
 
   return (
