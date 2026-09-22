@@ -93,25 +93,21 @@ export function AgentFace({
         <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>
           <circle cx="50" cy="50" r="46" fill="var(--color-card, #fff)" stroke={tone.ring} strokeWidth="2.5" />
           <motion.g animate={{ x: gaze }} transition={{ type: "spring", stiffness: 120, damping: 14 }}>
-            <motion.rect
+            <rect
               x="30"
               y={44 - eyeHeight / 2}
               rx={eyeHeight / 2}
               width="11"
               height={eyeHeight}
               fill={tone.ring}
-              animate={{ height: eyeHeight, y: 44 - eyeHeight / 2 }}
-              transition={{ duration: 0.08 }}
             />
-            <motion.rect
+            <rect
               x="59"
               y={44 - eyeHeight / 2}
               rx={eyeHeight / 2}
               width="11"
               height={eyeHeight}
               fill={tone.ring}
-              animate={{ height: eyeHeight, y: 44 - eyeHeight / 2 }}
-              transition={{ duration: 0.08 }}
             />
           </motion.g>
           <motion.path
