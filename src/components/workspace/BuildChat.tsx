@@ -5,11 +5,13 @@ import { Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
-import { BreathingGlow } from "@/components/agent/ActivityBox";
-import { ExecutionChecklist } from "@/components/agent/ExecutionChecklist";
+import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { AgentRun, ThinkingLine } from "@/components/agent/RunTimeline";
+import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import { collectActivity } from "@/components/agent/activity";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputFooter,
@@ -17,7 +19,6 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import type { Activity } from "@/components/agent/activity";
@@ -60,6 +61,7 @@ function Bubble({
   activityOpen,
   projectId,
   onUndo,
+  startedAt,
 }: {
   message: UIMessage;
   streaming: boolean;
@@ -68,6 +70,7 @@ function Bubble({
   activityOpen: boolean;
   projectId: string;
   onUndo?: () => void;
+  startedAt?: number;
 }) {
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
@@ -99,6 +102,7 @@ function Bubble({
           messageId={message.id}
           onSend={onSend}
           onUndo={onUndo}
+          startedAt={startedAt}
         />
         {hasActivity && !streaming && (
           <button
@@ -171,6 +175,7 @@ export function BuildChat({
   const powerRef = useRef(modelId === "max");
   powerRef.current = modelId === "max";
 
+  const [runStart, setRunStart] = useState<number | undefined>(undefined);
   const [buildMode, setBuildMode] = useState<"build" | "plan">("build");
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
@@ -273,11 +278,52 @@ export function BuildChat({
     }
   }, [messages, onSite]);
 
+  const restore = useServerFn(restorePreviewHtml);
+
+  /** Every real build this conversation produced, oldest first. */
+  const builds = useMemo(() => {
+    const out: { id: string; html: string; files: { path: string; content: string }[] }[] = [];
+    for (const m of messages) {
+      const built = [...((m.parts ?? []) as AnyPart[])]
+        .reverse()
+        .find((p) => p.type === "tool-build_website" && p.output?.code);
+      if (built) {
+        out.push({
+          id: m.id,
+          html: built.output.code as string,
+          files: (built.output.allFiles ?? []) as { path: string; content: string }[],
+        });
+      }
+    }
+    return out;
+  }, [messages]);
+
+  /** Undo is offered only when an earlier real build exists to go back to. */
+  const undoFor = useCallback(
+    (messageId: string) => {
+      const index = builds.findIndex((b) => b.id === messageId);
+      if (index <= 0) return undefined;
+      const previous = builds[index - 1];
+      return async () => {
+        const result = await restore({ data: { projectId, html: previous.html } });
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        lastSiteRef.current = `undo:${previous.id}`;
+        onSite({ html: previous.html, files: previous.files });
+        toast.success("Reverted to the previous version");
+      };
+    },
+    [builds, projectId, restore, onSite],
+  );
+
   const detectedUrls = useMemo(() => detectUrls(input), [input]);
 
   const submit = useCallback(() => {
     const text = input.trim();
     if (!text || busy) return;
+    setRunStart(Date.now());
     sendMessage({ text });
     setInput("");
   }, [input, busy, sendMessage]);
@@ -321,19 +367,20 @@ export function BuildChat({
             key={m.id}
             message={m}
             streaming={busy && m.id === messages[messages.length - 1]?.id}
-            onSend={(text) => sendMessage({ text })}
+            onSend={(text) => {
+              setRunStart(Date.now());
+              void sendMessage({ text });
+            }}
             onOpenActivity={(a) => onOpenActivity?.(a)}
             activityOpen={!!activityOpen}
+            projectId={projectId}
+            onUndo={undoFor(m.id)}
+            startedAt={runStart}
           />
         ))}
 
         {status === "submitted" && (
-          <div className="flex items-center gap-3 py-1">
-            <BreathingGlow size={22} />
-            <Shimmer className="text-sm font-medium">
-              {buildMode === "plan" ? "Planning" : "Thinking"}
-            </Shimmer>
-          </div>
+          <ThinkingLine hasFirstEvent={false} streaming startedAt={runStart} />
         )}
 
 
