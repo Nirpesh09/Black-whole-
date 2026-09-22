@@ -44,6 +44,22 @@ type HistoryRow = {
   parts: unknown;
 };
 
+/**
+ * A run that was interrupted leaves a tool call with no result behind. Sending
+ * that back to the model fails every later message with "An error occurred",
+ * so unfinished tool calls are dropped before the conversation is reused.
+ */
+function withoutDanglingToolCalls(messages: UIMessage[]): UIMessage[] {
+  return messages.map((message) => ({
+    ...message,
+    parts: (message.parts ?? []).filter((part) => {
+      if (!part.type?.startsWith("tool-")) return true;
+      const state = (part as { state?: string }).state;
+      return state === "output-available" || state === "output-error";
+    }),
+  }));
+}
+
 function toUIMessages(rows: HistoryRow[]): UIMessage[] {
   return rows.map((r) => {
     const p = (r.parts ?? {}) as { ui?: AnyPart[] };
@@ -192,7 +208,7 @@ export function BuildChat({
             Authorization: `Bearer ${tokenRef.current}`,
           },
           body: {
-            messages,
+            messages: withoutDanglingToolCalls(messages as UIMessage[]),
             projectId,
             model: modelRef.current,
             powerMode: powerRef.current,
