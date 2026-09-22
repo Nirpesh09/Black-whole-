@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 export type ResearchPayload = {
-  provider: "perplexity" | "tavily" | "none";
+  provider: "google" | "perplexity" | "tavily" | "none";
   query: string;
   answer: string | null;
   results: { title: string; url: string; snippet: string }[];
