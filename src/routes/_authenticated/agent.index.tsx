@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Brain, Folder, Plug, Settings, Telescope, TerminalSquare } from "lucide-react";
+import { ArrowRight, Brain, Folder, MessageSquare, Plug, Settings, TerminalSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SuperagentLogo } from "@/components/agent/SuperagentLogo";
 
@@ -10,13 +10,13 @@ export const Route = createFileRoute("/_authenticated/agent/")({
       {
         name: "description",
         content:
-          "Research live sources with Perplexity, organize context, and manage advanced AI work with Warp Superagent.",
+          "Chat with Warp Superagent while she searches the live web, opens real pages in a browser beside you, and runs real commands.",
       },
       { property: "og:title", content: "Superagent — Warp AI" },
       {
         property: "og:description",
         content:
-          "Research live sources with Perplexity, organize context, and manage advanced AI work with Warp Superagent.",
+          "Chat with Warp Superagent while she searches the live web, opens real pages in a browser beside you, and runs real commands.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -28,10 +28,10 @@ export const Route = createFileRoute("/_authenticated/agent/")({
 
 const CARDS = [
   {
-    to: "/agent/research" as const,
-    icon: Telescope,
-    title: "Research",
-    text: "Search live sources through Perplexity and keep every citation.",
+    to: "/agent/chat" as const,
+    icon: MessageSquare,
+    title: "Chat with her",
+    text: "Talk to Superagent while she searches, browses and runs real commands.",
   },
   {
     to: "/agent/commands" as const,
@@ -77,13 +77,13 @@ function AgentIndex() {
           Superagent
         </h1>
         <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-          Research live sources, organize reusable context, connect services, and prepare work
-          before opening a project builder.
+          She feels, thinks and executes: live search, a real browser you can watch, and real commands
+          on an isolated machine.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
           <Button asChild>
-            <Link to="/agent/research">
-              Start research <ArrowRight className="h-4 w-4" />
+            <Link to="/agent/chat">
+              Chat with Superagent <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
           <Button asChild variant="outline">
