@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, RotateCcw, FileText, X } from "lucide-react";
@@ -22,6 +22,15 @@ export function HistoryPanel({
   const listFn = useServerFn(listCheckpoints);
   const rollbackFn = useServerFn(rollbackToCheckpoint);
   const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
 
   const { data: rows } = useQuery({
     queryKey: ["checkpoints", projectId],
@@ -79,21 +88,26 @@ export function HistoryPanel({
                   </p>
                   <p className="mt-0.5 text-sm">{cp.summary}</p>
                   <div className="mt-2 flex items-center gap-2">
-                    <button
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
                       onClick={() => restore.mutate(cp.id)}
                       disabled={restore.isPending}
-                      className="flex items-center gap-1 rounded-lg border border-border/60 px-2 py-1 text-xs font-medium hover:bg-secondary disabled:opacity-50"
                     >
                       <RotateCcw className="h-3 w-3" /> Restore
-                    </button>
+                    </Button>
                     {cp.files_changed.length > 0 && (
-                      <button
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
                         onClick={() => setExpanded(expanded === cp.id ? null : cp.id)}
-                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-secondary"
+                        className="text-muted-foreground"
                       >
                         <FileText className="h-3 w-3" />
                         {cp.files_changed.length} file{cp.files_changed.length === 1 ? "" : "s"}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {expanded === cp.id && (
