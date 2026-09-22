@@ -20,7 +20,9 @@ import {
   RotateCcw,
   Terminal,
   ListChecks,
+  Users,
 } from "lucide-react";
+import { ShareDialog } from "@/components/workspace/ShareDialog";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
@@ -87,6 +89,7 @@ function Workspace() {
   const [githubOpen, setGithubOpen] = useState(false);
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   // The selected studio layout keeps the conversation rail and work canvas
   // stable from the first prompt, including before a preview exists.
@@ -190,6 +193,14 @@ function Workspace() {
             </Link>
           )}
           <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />
+          <Button
+            type="button" variant="outline" size="sm"
+            onClick={() => setShareOpen(true)}
+            title="Share this project with your team"
+          >
+            <Users className="h-4 w-4" />
+            <span className="hidden sm:inline">Share</span>
+          </Button>
           <Button
             type="button" variant="outline" size="sm"
             onClick={() => setGithubOpen(true)}
@@ -444,6 +455,14 @@ function Workspace() {
           return res.slug;
         }}
       />
+
+      <ShareDialog
+        projectId={projectId}
+        projectName={projectQ.data?.name ?? "this project"}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+      />
+
 
       <GithubDialog
         open={githubOpen}

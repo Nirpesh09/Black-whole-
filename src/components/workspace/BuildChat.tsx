@@ -31,6 +31,7 @@ import {
   editMessage,
   type AgentPlan,
 } from "@/components/agent/PlanCard";
+import { FloatingPlan } from "@/components/agent/FloatingPlan";
 
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -384,23 +385,59 @@ export function BuildChat({
     setInput("");
   }, [input, busy, modelId, sendMessage]);
 
-  // The plan produced in Plan mode never fills the chat: it lives in a compact
-  // bar above the composer, and its full text opens in the preview pane.
+  // The plan produced in Plan mode never fills the chat: it floats above the
+  // composer as an inspectable task list, and opens full size in the pane.
   const pendingPlan = useMemo(() => latestPendingPlan(messages as { parts?: AnyPart[] }[]), [
     messages,
   ]);
 
-  const approvePlan = useCallback(() => {
-    if (!pendingPlan || busy) return;
-    setBuildMode("build");
-    onPlan?.(null);
-    sendMessage({ text: approvalMessage(pendingPlan) });
-  }, [pendingPlan, busy, sendMessage, onPlan]);
+  /** The plan the user approved — kept so its tasks can track real progress. */
+  const [approvedPlan, setApprovedPlan] = useState<AgentPlan | null>(null);
+  const [planDismissed, setPlanDismissed] = useState(false);
 
   useEffect(() => {
-    onPlan?.(pendingPlan, { approve: approvePlan });
+    if (pendingPlan) {
+      setApprovedPlan(null);
+      setPlanDismissed(false);
+    }
+  }, [pendingPlan]);
+
+  /** Real streamed steps of the newest run, used for live task progress. */
+  const liveSteps = useMemo(() => {
+    const last = messages[messages.length - 1];
+    if (!last) return [];
+    return collectActivity((last.parts ?? []) as AnyPart[], busy).steps;
+  }, [messages, busy]);
+
+  const approvePlan = useCallback(
+    (plan?: AgentPlan) => {
+      const target = plan ?? pendingPlan;
+      if (!target || busy) return;
+      setApprovedPlan(target);
+      setBuildMode("build");
+      onPlan?.(null);
+      sendMessage({ text: approvalMessage(target) });
+    },
+    [pendingPlan, busy, sendMessage, onPlan, setBuildMode],
+  );
+
+  const requestPlanChanges = useCallback(
+    (plan: AgentPlan, change: string) => {
+      if (busy) return;
+      onPlan?.(null);
+      sendMessage({ text: editMessage(plan, change) });
+    },
+    [busy, sendMessage, onPlan],
+  );
+
+  useEffect(() => {
+    onPlan?.(pendingPlan, { approve: () => approvePlan() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPlan]);
+
+  const floatingPlan = approvedPlan ?? (buildMode === "plan" ? pendingPlan : null);
+
+
 
 
 
@@ -448,42 +485,18 @@ export function BuildChat({
       </div>
 
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
-        {/* Pending plan — compact, above the composer, never inside the chat. */}
-        {pendingPlan && (
-          <div className="mb-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
-              Plan ready — approve to build
-            </p>
-            <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
-              {pendingPlan.title || "Proposed build"}
-            </p>
-            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-              {[
-                pendingPlan.pages?.length ? `${pendingPlan.pages.length} pages` : null,
-                pendingPlan.files?.length ? `${pendingPlan.files.length} files` : null,
-                pendingPlan.steps?.length ? `${pendingPlan.steps.length} steps` : null,
-                pendingPlan.design_direction,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <div className="mt-2.5 flex gap-2">
-              <Button
-                onClick={approvePlan}
-                disabled={busy}
-                size="sm"
-              >
-                Approve &amp; build
-              </Button>
-              <Button
-                onClick={() => onPlan?.(pendingPlan, { open: true, approve: approvePlan })}
-                variant="outline"
-                size="sm"
-              >
-                See full plan
-              </Button>
-            </div>
-          </div>
+        {/* Inspectable plan — floats above the composer in Plan mode only. */}
+        {floatingPlan && !planDismissed && (
+          <FloatingPlan
+            plan={floatingPlan}
+            approved={!!approvedPlan}
+            busy={busy}
+            steps={liveSteps}
+            onApprove={(p) => approvePlan(p)}
+            onRequestChanges={requestPlanChanges}
+            onOpenFull={(p) => onPlan?.(p, { open: true, approve: () => approvePlan(p) })}
+            onDismiss={() => setPlanDismissed(true)}
+          />
         )}
         {detectedUrls.length > 0 && (
 

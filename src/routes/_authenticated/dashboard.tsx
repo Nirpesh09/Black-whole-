@@ -9,6 +9,7 @@ import { DashTopbar } from "@/components/dashboard/dash-topbar";
 import { RuixenMoonChat } from "@/components/dashboard/ruixen-moon-chat";
 import { ProjectGallery, type GalleryProject } from "@/components/dashboard/project-gallery";
 import { V } from "@/components/dashboard/v0-theme";
+import { InvitesPanel } from "@/components/dashboard/InvitesPanel";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -111,6 +112,9 @@ function Dashboard() {
               creating={creating}
               onSubmit={startProject}
             />
+            <div className="mt-10">
+              <InvitesPanel />
+            </div>
             <div className="mt-20 border-t border-[var(--d-border)] pt-9 sm:mt-28 sm:pt-11">
               <ProjectGallery
                 projects={gallery}
