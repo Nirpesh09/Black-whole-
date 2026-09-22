@@ -46,32 +46,15 @@ export default defineConfig({
   },
   vite: {
     // Published builds occasionally miss the VITE_* injection, which crashed the
-    // whole app with "Missing Supabase environment variable(s)". The values must
-    // be supplied as Vercel environment variables; an empty fallback keeps the
-    // build valid without embedding a malformed credential in the bundle.
+    // whole app with "Missing Supabase environment variable(s)" / "Invalid API
+    // key". Bake the resolved values in so both naming schemes always work.
     define: {
-      "process.env.SUPABASE_URL": JSON.stringify(
-        process.env["SUPABASE_URL"] ??
-          process.env["VITE_SUPABASE_URL"] ??
-          "https://eaeluuiwakbgtcdlytia.supabase.co",
-      ),
-      // The key is also accepted under the legacy SUPABASE_ANON_KEY name
-      // (older Lovable/Replit environments only define that one), so the
-      // build-time bake tries both before giving up.
-      "process.env.SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
-        process.env["SUPABASE_PUBLISHABLE_KEY"] ??
-          process.env["SUPABASE_ANON_KEY"] ??
-          process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
-          process.env["VITE_SUPABASE_ANON_KEY"] ??
-          "",
-      ),
-      "process.env.SUPABASE_ANON_KEY": JSON.stringify(
-        process.env["SUPABASE_PUBLISHABLE_KEY"] ??
-          process.env["SUPABASE_ANON_KEY"] ??
-          process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
-          process.env["VITE_SUPABASE_ANON_KEY"] ??
-          "",
-      ),
+      "process.env.SUPABASE_URL": JSON.stringify(SUPABASE_URL),
+      "process.env.SUPABASE_PUBLISHABLE_KEY": JSON.stringify(SUPABASE_KEY),
+      "process.env.SUPABASE_ANON_KEY": JSON.stringify(SUPABASE_KEY),
+      "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(SUPABASE_URL),
+      "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(SUPABASE_KEY),
+      "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify(SUPABASE_KEY),
     },
     server: {
       host: "0.0.0.0",
