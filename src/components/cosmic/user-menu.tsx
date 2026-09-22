@@ -30,11 +30,13 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
 
   return (
     <div className="flex items-center gap-3">
-      <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm backdrop-blur sm:flex">
-        <Zap className="h-3.5 w-3.5 text-accent" />
-        <span className="font-medium">{balance}</span>
-        <span className="text-muted-foreground">credits</span>
-      </div>
+      {showCredits && (
+        <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm backdrop-blur sm:flex">
+          <Zap className="h-3.5 w-3.5 text-accent" />
+          <span className="font-medium">{balance}</span>
+          <span className="text-muted-foreground">credits</span>
+        </div>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
