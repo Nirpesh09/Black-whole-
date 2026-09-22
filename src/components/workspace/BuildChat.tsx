@@ -50,14 +50,17 @@ type HistoryRow = {
  * so unfinished tool calls are dropped before the conversation is reused.
  */
 function withoutDanglingToolCalls(messages: UIMessage[]): UIMessage[] {
-  return messages.map((message) => ({
+  return messages
+    .map((message) => ({
     ...message,
     parts: (message.parts ?? []).filter((part) => {
       if (!part.type?.startsWith("tool-")) return true;
       const state = (part as { state?: string }).state;
       return state === "output-available" || state === "output-error";
-    }),
-  }));
+      }),
+    }))
+    // An assistant turn stripped down to nothing is rejected by the model.
+    .filter((message) => (message.parts ?? []).length > 0);
 }
 
 function toUIMessages(rows: HistoryRow[]): UIMessage[] {
