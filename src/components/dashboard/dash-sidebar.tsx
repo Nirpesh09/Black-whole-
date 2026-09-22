@@ -38,7 +38,7 @@ export function DashSidebar({
   return (
     <aside
       className="hidden w-64 shrink-0 flex-col border-r px-3.5 py-5 lg:flex"
-      style={{ borderColor: V.border, background: "rgba(10,10,14,0.6)", backdropFilter: "blur(20px)" }}
+      style={{ borderColor: V.border, background: V.surface, backdropFilter: "blur(20px)" }}
     >
       <Link to="/" className="mb-8 flex items-center gap-2.5 px-2">
         <WarpLogo size={30} animated={false} />
