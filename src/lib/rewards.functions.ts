@@ -99,7 +99,7 @@ export const getBadgeState = createServerFn({ method: "GET" })
     const [{ data: badges }, { data: earned }, stats] = await Promise.all([
       supabase.from("badges").select("*").order("sort_order"),
       supabase.from("user_badges").select("badge_id, earned_at").eq("user_id", userId),
-      loadStats(supabase, userId, (context.claims as { email?: string } | undefined)?.email ?? null),
+      loadStats(supabase, userId),
     ]);
     const earnedMap = new Map((earned ?? []).map((e: any) => [e.badge_id, e.earned_at]));
     const list: BadgeState[] = ((badges ?? []) as BadgeRow[]).map((b) => {
@@ -127,7 +127,7 @@ export const syncBadges = createServerFn({ method: "POST" })
     const [{ data: badges }, { data: earned }, stats] = await Promise.all([
       supabase.from("badges").select("*").order("sort_order"),
       supabase.from("user_badges").select("badge_id").eq("user_id", userId),
-      loadStats(supabase, userId, (context.claims as { email?: string } | undefined)?.email ?? null),
+      loadStats(supabase, userId),
     ]);
     const has = new Set((earned ?? []).map((e: any) => e.badge_id));
     const toAward = ((badges ?? []) as BadgeRow[]).filter((b) => {
