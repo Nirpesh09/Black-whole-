@@ -1,6 +1,7 @@
 # Task roadmap
 
 ## In progress
+- User emails: blocked until a sender domain is connected
 - Vercel OAuth + one-click publish (callback route live, needs client_id/secret from user)
 
 ## Done

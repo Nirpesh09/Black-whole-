@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { ExternalLink, FolderPlus, Loader2, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { V, spring, timeAgo } from "./v0-theme";
 
 export type GalleryProject = {
@@ -26,9 +27,9 @@ export function ProjectGallery({
   creating: boolean;
   query: string;
 }) {
-  const filtered = query.trim()
+  const filtered = (query.trim()
     ? projects.filter((p) => p.title.toLowerCase().includes(query.trim().toLowerCase()))
-    : projects;
+    : projects).slice(0, 6);
 
   return (
     <section>
@@ -139,16 +140,15 @@ function EmptyState({ onCreate, creating, hasQuery }: { onCreate: () => void; cr
         {hasQuery ? "Try a different search term." : "Describe an idea above and Warp will build your first project in seconds."}
       </p>
       {!hasQuery && (
-        <button
+        <Button
           type="button"
           onClick={onCreate}
           disabled={creating}
-          className="mt-5 flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-black transition hover:-translate-y-0.5 disabled:opacity-60"
-          style={{ background: "#fff" }}
+          className="mt-5"
         >
           {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
           Start building
-        </button>
+        </Button>
       )}
     </div>
   );

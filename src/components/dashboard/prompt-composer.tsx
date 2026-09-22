@@ -79,7 +79,7 @@ export function PromptComposer({
             </a>
 
             <div className="ml-auto flex items-center gap-2">
-              <span className="hidden text-[11px] sm:inline" style={{ color: V.faint }}>
+              <span className="hidden text-[11px] text-white/40 sm:inline">
                 {value.trim().length > 0 ? `${value.trim().length} chars` : "⏎ to build · ⇧⏎ new line"}
               </span>
               <Button

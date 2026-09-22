@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { createProject, listProjects } from "@/lib/projects.functions";
+import { useMe } from "@/hooks/use-me";
 import { DashBackground } from "@/components/dashboard/dash-background";
 import { DashTopbar } from "@/components/dashboard/dash-topbar";
 import { PromptComposer } from "@/components/dashboard/prompt-composer";
@@ -44,6 +45,7 @@ function projectTitle(project: Project) {
 function Dashboard() {
   const navigate = useNavigate();
   const { theme, toggle } = useDashTheme();
+  const { data: me } = useMe();
   const fetchProjects = useServerFn(listProjects);
   const makeProject = useServerFn(createProject);
   const [search, setSearch] = useState("");
@@ -98,7 +100,7 @@ function Dashboard() {
       <div className="relative min-h-screen">
         <main className="min-w-0">
           <DashTopbar
-            balance={0}
+            balance={me?.credits?.balance ?? 0}
             search={search}
             onSearch={setSearch}
             theme={theme}
