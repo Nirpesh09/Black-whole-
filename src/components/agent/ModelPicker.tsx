@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/useSubscription";
+import { useMe } from "@/hooks/use-me";
 import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel } from "@/lib/ai-models";
 import { listProviderConnections } from "@/lib/provider-connections.functions";
 import { providerDef } from "@/lib/providers.catalog";
@@ -55,6 +56,7 @@ export function ModelPicker({
 }) {
   const { user } = useAuth();
   const { isPro } = useSubscription();
+  const { data: me } = useMe(!!user);
   const [open, setOpen] = useState(false);
   const [providersOpen, setProvidersOpen] = useState(false);
   const list = useServerFn(listProviderConnections);
@@ -67,12 +69,12 @@ export function ModelPicker({
   });
 
   useEffect(() => {
-    if (!user || isPro || user.email?.toLowerCase() === "parulnirpesh@gmail.com") return;
+    if (!user || isPro || me?.isOwner) return;
     if (value.startsWith("connection:")) return;
     const firstConnection = connections.find((connection) => ((connection.available_models as string[] | null) ?? []).length > 0);
     const firstModel = (firstConnection?.available_models as string[] | null)?.[0];
     onChange(firstConnection && firstModel ? `connection:${firstConnection.id}:${firstModel}` : CONNECT_OWN_MODEL_ID);
-  }, [connections, isPro, onChange, user, value]);
+  }, [connections, isPro, me?.isOwner, onChange, user, value]);
 
   const byok = value.startsWith("connection:");
   const byokModel = byok ? value.split(":").slice(2).join(":") : null;
@@ -103,8 +105,8 @@ export function ModelPicker({
           <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Warp modes
           </p>
-          {WARP_MODELS.map((m) => {
-            const allowed = canUseModel(m.id, { isPro, email: user?.email });
+          {(isPro || me?.isOwner) && WARP_MODELS.map((m) => {
+            const allowed = canUseModel(m.id, { isPro: isPro || !!me?.isOwner });
             return (
               <button
                 key={m.id}
@@ -124,7 +126,7 @@ export function ModelPicker({
                 <span className="min-w-0">
                   <span className="block font-semibold">{m.label}</span>
                   <span className="block truncate text-[11px] text-muted-foreground">
-                    {allowed ? m.hint : "Pro only — connect your own key below to use it for free"}
+                    {m.hint}
                   </span>
                 </span>
               </button>
