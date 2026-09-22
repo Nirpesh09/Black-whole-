@@ -605,6 +605,49 @@ export const Route = createFileRoute("/api/build-chat")({
               return { path: f.path, content: f.content.slice(0, 24000), bytes: f.content.length };
             },
           }),
+          run_checks: tool({
+            description:
+              "Run real static checks over the project's real files: parse every script/TSX with a real parser, validate HTML tag nesting and inline scripts, validate JSON, and report real errors with real line numbers. This environment has NO shell, so shell commands cannot be executed — pass any command the user asked for in `commands` and it will be screened against the deny-list and honestly reported as not runnable.",
+            inputSchema: z.object({
+              commands: z.array(z.string()).nullish(),
+            }),
+            execute: async ({ commands }) => {
+              const id = `checks-${Date.now()}`;
+              emitStep({ id, label: "Running checks", status: "running" });
+              const files = await loadFiles();
+              const { runProjectChecks, denyReason } = await import("@/lib/project-checks.server");
+              const requested = commands ?? [];
+              const report = runProjectChecks(files, requested);
+
+              const notRunnable = requested
+                .filter((c) => !denyReason(c))
+                .map((c) => ({
+                  command: c,
+                  reason:
+                    "No shell exists in this environment (edge runtime, no operating system), so this command was not executed and no output was invented.",
+                }));
+
+              const errors = report.issues.filter((i) => i.severity === "error");
+              emitStep({
+                id,
+                label: "Ran checks",
+                detail: `${report.filesChecked} file(s) · ${errors.length} error(s) · ${
+                  report.issues.length - errors.length
+                } warning(s) · ${report.durationMs}ms`,
+                status: errors.length ? "error" : "done",
+              });
+
+              return {
+                ...report,
+                notRunnable,
+                summary: `${report.filesChecked} file(s) checked — ${errors.length} error(s), ${
+                  report.issues.length - errors.length
+                } warning(s).${report.rejected.length ? ` ${report.rejected.length} command(s) refused.` : ""}${
+                  notRunnable.length ? ` ${notRunnable.length} command(s) could not run: no shell here.` : ""
+                }`,
+              };
+            },
+          }),
           build_website: tool({
             description:
               "Build or modify the real website for this project from an APPROVED plan. Writes every file, self-reviews the result and updates the live preview.",
