@@ -116,8 +116,9 @@ export function AgentFace({
             strokeWidth="3"
             strokeLinecap="round"
             fill="none"
-            animate={state === "speaking" ? { d: [mouth, "M 38 66 Q 50 70 62 66", mouth] } : {}}
-            transition={{ duration: 0.5, repeat: state === "speaking" ? Infinity : 0 }}
+            animate={state === "speaking" ? { scaleY: [1, 0.55, 1] } : { scaleY: 1 }}
+            style={{ originX: "50px", originY: "68px" }}
+            transition={{ duration: 0.45, repeat: state === "speaking" ? Infinity : 0 }}
           />
         </svg>
       </motion.div>
