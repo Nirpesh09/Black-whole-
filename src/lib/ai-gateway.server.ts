@@ -203,6 +203,8 @@ export function getModelProviderOptions(
 ) {
   if (isByok(model)) return undefined;
   const modelId = resolveGatewayModelId(model);
+  // Own-key runs go to Google, which takes none of these Responses options.
+  if (getGoogleKey()) return undefined;
   if (!getGatewayKey() || !modelId.startsWith("openai/")) return undefined;
   return {
     openai: {
