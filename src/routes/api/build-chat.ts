@@ -116,6 +116,24 @@ function textOf(m: UIMessage): string {
     .trim();
 }
 
+/**
+ * An interrupted run leaves tool calls with no result, and the model rejects
+ * the whole conversation when it sees them. Drop them, plus any turn that is
+ * left empty, so later messages keep working.
+ */
+function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
+  return messages
+    .map((message) => ({
+      ...message,
+      parts: (message.parts ?? []).filter((part) => {
+        if (!part.type?.startsWith("tool-")) return true;
+        const state = (part as { state?: string }).state;
+        return state === "output-available" || state === "output-error";
+      }),
+    }))
+    .filter((message) => (message.parts ?? []).length > 0);
+}
+
 export const Route = createFileRoute("/api/build-chat")({
   server: {
     handlers: {
