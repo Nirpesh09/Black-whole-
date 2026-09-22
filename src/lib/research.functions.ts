@@ -10,15 +10,19 @@ export type ResearchPayload = {
   error?: string;
 };
 
-/** Live research for the Superagent research surface. Real sources only. */
+/**
+ * Live research for the Superagent research surface.
+ * Google Search by default (own key, no workspace credits). `deep` switches to
+ * Perplexity, which is billed, so it is always an explicit opt-in.
+ */
 export const runResearch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { query: string }) =>
-    z.object({ query: z.string().min(2).max(500) }).parse(d),
+  .inputValidator((d: { query: string; deep?: boolean }) =>
+    z.object({ query: z.string().min(2).max(500), deep: z.boolean().optional() }).parse(d),
   )
   .handler(async ({ data }): Promise<ResearchPayload> => {
     const { researchWeb } = await import("./research.server");
-    const res = await researchWeb(data.query, 8);
+    const res = await researchWeb(data.query, 8, data.deep ? "perplexity" : "google");
     return {
       provider: res.provider,
       query: data.query,
