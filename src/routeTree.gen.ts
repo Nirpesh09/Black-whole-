@@ -39,6 +39,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
+import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
 import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
@@ -215,6 +216,11 @@ const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
   path: '/api/build-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSuperagentChatRoute = ApiSuperagentChatRouteImport.update({
+  id: '/api/superagent-chat',
+  path: '/api/superagent-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -368,6 +374,7 @@ export interface FileRoutesByFullPath {
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -420,6 +427,7 @@ export interface FileRoutesByTo {
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -476,6 +484,7 @@ export interface FileRoutesById {
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -532,6 +541,7 @@ export interface FileRouteTypes {
     | '/usage'
     | '/warp-master'
     | '/api/build-chat'
+    | '/api/superagent-chat'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -584,6 +594,7 @@ export interface FileRouteTypes {
     | '/usage'
     | '/warp-master'
     | '/api/build-chat'
+    | '/api/superagent-chat'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -639,6 +650,7 @@ export interface FileRouteTypes {
     | '/_authenticated/usage'
     | '/_authenticated/warp-master'
     | '/api/build-chat'
+    | '/api/superagent-chat'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -686,6 +698,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
+  ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
   PSlugRoute: typeof PSlugRoute
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -903,6 +916,13 @@ declare module '@tanstack/react-router' {
       path: '/api/build-chat'
       fullPath: '/api/build-chat'
       preLoaderRoute: typeof ApiBuildChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/superagent-chat': {
+      id: '/api/superagent-chat'
+      path: '/api/superagent-chat'
+      fullPath: '/api/superagent-chat'
+      preLoaderRoute: typeof ApiSuperagentChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/': {
@@ -1172,6 +1192,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
+  ApiSuperagentChatRoute: ApiSuperagentChatRoute,
   PSlugRoute: PSlugRoute,
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
