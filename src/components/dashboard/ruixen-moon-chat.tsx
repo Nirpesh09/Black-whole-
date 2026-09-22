@@ -93,7 +93,6 @@ function MoonChatContent({ creating, onSubmit }: { creating: boolean; onSubmit: 
           <PromptInputTools>
             <PromptInputButton
               type="button"
-              tooltip="Attach files"
               onClick={attachments.openFileDialog}
               aria-label="Attach files"
               className="text-[var(--d-muted)] hover:bg-[var(--d-panel-strong)] hover:text-[var(--d-text)]"
