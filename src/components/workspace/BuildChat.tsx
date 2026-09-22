@@ -140,6 +140,8 @@ function Bubble({
   );
 }
 
+const seededProjects = new Set<string>();
+
 export function BuildChat({
   projectId,
   initialPrompt,
@@ -239,7 +241,8 @@ export function BuildChat({
     };
   }, [projectId, setMessages]);
 
-  // Kick off the very first build automatically from the project brief.
+  // Survives StrictMode double-mounts, which otherwise post the brief twice.
+  // (module-level: one entry per project, for the life of the tab)
   useEffect(() => {
     if (!historyLoaded || seededRef.current) return;
     const hasAssistantReply = messages.some((message) => message.role === "assistant");
@@ -251,8 +254,9 @@ export function BuildChat({
           (part) => part.type === "text" && part.text.trim() === (initialPrompt ?? "").trim(),
         ),
     );
-    if (initialPrompt && !hasAssistantReply && !alreadyAsked) {
+    if (initialPrompt && !hasAssistantReply && !alreadyAsked && !seededProjects.has(projectId)) {
       seededRef.current = true;
+      seededProjects.add(projectId);
       sendMessage({ text: initialPrompt });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
