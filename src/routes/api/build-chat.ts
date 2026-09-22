@@ -121,17 +121,90 @@ function textOf(m: UIMessage): string {
  * the whole conversation when it sees them. Drop them, plus any turn that is
  * left empty, so later messages keep working.
  */
-function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
+/**
+ * Past tool results carry whole generated sites. Replayed on every follow-up
+ * they blow past the model's request limit, which the gateway rejects with a
+ * bare 400. Keep the shape, shrink the payload.
+ */
+function shrink(value: unknown, depth = 0): unknown {
+  if (typeof value === "string") return value.length > 400 ? `${value.slice(0, 400)}… [truncated]` : value;
+  if (depth > 4) return undefined;
+  if (Array.isArray(value)) return value.slice(0, 20).map((item) => shrink(item, depth + 1));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, shrink(item, depth + 1)]),
+    );
+  }
+  return value;
+}
+
+function sanitizeHistory(messages: UIMessage[], keepToolParts = true): UIMessage[] {
+  const lastIndex = messages.length - 1;
   return messages
-    .map((message) => ({
+    .map((message, index) => ({
       ...message,
-      parts: (message.parts ?? []).filter((part) => {
-        if (!part.type?.startsWith("tool-")) return true;
-        const state = (part as { state?: string }).state;
-        return state === "output-available" || state === "output-error";
-      }),
+      parts: (message.parts ?? [])
+        .map((part) =>
+          part.type?.startsWith("tool-") && index < lastIndex
+            ? ({ ...part, input: shrink((part as { input?: unknown }).input), output: shrink((part as { output?: unknown }).output) } as typeof part)
+            : part,
+        )
+        .filter((part) => {
+          if (!part.type?.startsWith("tool-")) return true;
+          // A past tool exchange is rejected outright when this request
+          // declares no tools, which is the case for plain conversation.
+          if (!keepToolParts) return false;
+          const state = (part as { state?: string }).state;
+          return state === "output-available" || state === "output-error";
+        }),
     }))
-    .filter((message) => (message.parts ?? []).length > 0);
+    // Progress-only turns (activity events, no text or tool result) carry no
+    // content for the model and make the whole request invalid.
+    .filter((message) =>
+      (message.parts ?? []).some(
+        (part) =>
+          (part.type === "text" && part.text.trim().length > 0) ||
+          part.type === "reasoning" ||
+          part.type === "file" ||
+          part.type.startsWith("tool-"),
+      ),
+    );
+}
+
+/**
+ * Some models reject two turns in a row from the same speaker, which happens
+ * whenever an earlier reply failed. Fold them into one turn.
+ */
+function mergeSameRole<T extends { role: string; content: unknown }>(messages: T[]): T[] {
+  const out: T[] = [];
+  for (const message of messages) {
+    const previous = out[out.length - 1];
+    const mergeable =
+      previous &&
+      previous.role === message.role &&
+      (message.role === "user" || message.role === "assistant") &&
+      Array.isArray(previous.content) &&
+      Array.isArray(message.content);
+    if (mergeable) {
+      out[out.length - 1] = {
+        ...previous,
+        content: [...(previous.content as unknown[]), ...(message.content as unknown[])],
+      } as T;
+      continue;
+    }
+    out.push(message);
+  }
+  return out;
+}
+
+
+/** A turn that converts to no content at all makes the whole request invalid. */
+function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
+  return messages.filter((message) =>
+    typeof message.content === "string"
+      ? message.content.trim().length > 0
+      : Array.isArray(message.content) && message.content.length > 0,
+  );
 }
 
 export const Route = createFileRoute("/api/build-chat")({
@@ -809,7 +882,13 @@ export const Route = createFileRoute("/api/build-chat")({
             const result = streamText({
               model: getModelProvider(modelId),
               system,
-              messages: await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
+              messages: mergeSameRole(
+                withoutEmptyTurns(
+                  await convertToModelMessages(
+                    sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
+                  ),
+                ),
+              ),
               tools,
               stopWhen: stepCountIs(50),
               providerOptions: getModelProviderOptions(modelId),
