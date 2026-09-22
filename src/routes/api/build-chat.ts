@@ -150,8 +150,11 @@ function sanitizeHistory(messages: UIMessage[], keepToolParts = true): UIMessage
             : part,
         )
         .filter((part) => {
-        if (!part.type?.startsWith("tool-")) return true;
-        const state = (part as { state?: string }).state;
+          if (!part.type?.startsWith("tool-")) return true;
+          // A past tool exchange is rejected outright when this request
+          // declares no tools, which is the case for plain conversation.
+          if (!keepToolParts) return false;
+          const state = (part as { state?: string }).state;
           return state === "output-available" || state === "output-error";
         }),
     }))
