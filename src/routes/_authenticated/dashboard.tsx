@@ -188,6 +188,10 @@ function Dashboard() {
               />
             </div>
 
+            <div className="mt-8">
+              <ActivityChart ledger={ledger} />
+            </div>
+
             <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
               <ProjectGallery
                 projects={gallery}
