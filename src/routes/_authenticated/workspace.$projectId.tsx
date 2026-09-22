@@ -71,7 +71,6 @@ function Workspace() {
   const [githubOpen, setGithubOpen] = useState(false);
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [seedPrompt, setSeedPrompt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Full-screen chat while the agent is working; split view only after a real build.
   const split = !!html && !busy;
