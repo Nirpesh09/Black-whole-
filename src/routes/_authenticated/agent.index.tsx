@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Brain, Folder, Plug, Settings, Telescope } from "lucide-react";
+import { ArrowRight, Brain, Folder, Plug, Settings, Telescope, TerminalSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SuperagentLogo } from "@/components/agent/SuperagentLogo";
 
@@ -32,6 +32,12 @@ const CARDS = [
     icon: Telescope,
     title: "Research",
     text: "Search live sources through Perplexity and keep every citation.",
+  },
+  {
+    to: "/agent/commands" as const,
+    icon: TerminalSquare,
+    title: "Commands",
+    text: "Run real commands on a disposable machine with package installs.",
   },
   {
     to: "/agent/connectors" as const,
