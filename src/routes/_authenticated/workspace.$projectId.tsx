@@ -21,6 +21,7 @@ import {
   ListChecks,
   Users,
 } from "lucide-react";
+import { AdStrip } from "@/components/ads/AdStrip";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
@@ -381,7 +382,9 @@ function Workspace() {
               />
             )}
           </div>
+          {!previewFull && <AdStrip slot="5502318847" placement="panel" />}
         </section>
+
 
         {/* Mobile pane switch */}
         <div className="fixed inset-x-0 bottom-0 z-[60] grid h-14 grid-cols-4 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">

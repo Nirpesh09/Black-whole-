@@ -8,7 +8,7 @@ import {
   Brain,
   Settings as SettingsIcon,
   Search,
-  Telescope,
+  MessageSquare,
   TerminalSquare,
   ChevronDown,
 } from "lucide-react";
@@ -73,7 +73,7 @@ export function AgentSidebar() {
     }`;
 
   const NAV = [
-    { to: "/agent/research" as const, icon: Telescope, label: "Research" },
+    { to: "/agent/chat" as const, icon: MessageSquare, label: "Chat" },
     { to: "/agent/commands" as const, icon: TerminalSquare, label: "Commands" },
     { to: "/agent/connectors" as const, icon: Plug, label: "Plugins" },
     { to: "/agent/files" as const, icon: Folder, label: "Files" },

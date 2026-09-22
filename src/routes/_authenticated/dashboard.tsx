@@ -12,6 +12,7 @@ import { StudioPrompt } from "@/components/dashboard/StudioPrompt";
 import { RecentProjects, type RecentProject } from "@/components/dashboard/RecentProjects";
 import { InvitesPanel } from "@/components/dashboard/InvitesPanel";
 import { Button } from "@/components/ui/button";
+import { AdStrip } from "@/components/ads/AdStrip";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -119,6 +120,7 @@ function Dashboard() {
 
       <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-8">
         <StudioPrompt creating={creating} onSubmit={startProject} />
+        <AdStrip slot="4419920733" placement="inline" className="mt-8 rounded-xl border" />
         <div className="mt-10"><InvitesPanel /></div>
         <RecentProjects projects={gallery} loading={projectsQuery.isLoading} onCreate={() => startProject()} creating={creating} query={search} />
       </main>

@@ -1,15 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { CommandRun } from "./superagent-run.server";
 
-export type CommandRun = {
-  command: string;
-  stdout: string;
-  stderr: string;
-  exitCode: number;
-  durationMs: number;
-  network: string[];
-};
+export type { CommandRun };
 
 /**
  * Superagent command runner.
@@ -34,53 +28,6 @@ export const runSuperagentCommand = createServerFn({ method: "POST" })
       throw new Error("Superagent commands are available on the Pro plan.");
     }
 
-    const {
-      assertCommandAllowed,
-      appendLimited,
-      SUPERAGENT_ALLOWED_HOSTS,
-      SUPERAGENT_COMMAND_TIMEOUT_MS,
-      SUPERAGENT_SANDBOX_TIMEOUT_MS,
-    } = await import("./terminal-policy");
-    assertCommandAllowed(data.command, "superagent");
-
-    const apiKey = process.env['E2B_API_KEY'];
-    if (!apiKey) throw new Error("The isolated command runner is not configured.");
-
-    const { Sandbox } = await import("@e2b/code-interpreter");
-    const started = Date.now();
-    const sandbox = await Sandbox.create({
-      apiKey,
-      timeoutMs: SUPERAGENT_SANDBOX_TIMEOUT_MS,
-      metadata: { userId, surface: "superagent" },
-      network: {
-        allowOut: SUPERAGENT_ALLOWED_HOSTS,
-        denyOut: ({ allTraffic }) => [allTraffic],
-        allowPublicTraffic: false,
-      },
-    });
-
-    let stdout = "";
-    let stderr = "";
-    try {
-      const result = await sandbox.commands.run(data.command, {
-        cwd: "/home/user",
-        timeoutMs: SUPERAGENT_COMMAND_TIMEOUT_MS,
-        onStdout: (chunk) => {
-          stdout = appendLimited(stdout, chunk);
-        },
-        onStderr: (chunk) => {
-          stderr = appendLimited(stderr, chunk);
-        },
-      });
-      return {
-        command: data.command,
-        stdout,
-        stderr,
-        exitCode: result.exitCode,
-        durationMs: Date.now() - started,
-        network: SUPERAGENT_ALLOWED_HOSTS,
-      };
-    } finally {
-      await sandbox.kill().catch(() => false);
-    }
+    const { executeSuperagentCommand } = await import("./superagent-run.server");
+    return executeSuperagentCommand(userId, data.command);
   });
