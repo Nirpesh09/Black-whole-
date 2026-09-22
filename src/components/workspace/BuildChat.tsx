@@ -243,7 +243,15 @@ export function BuildChat({
   useEffect(() => {
     if (!historyLoaded || seededRef.current) return;
     const hasAssistantReply = messages.some((message) => message.role === "assistant");
-    if (initialPrompt && !hasAssistantReply) {
+    // The brief may already be in the history; never post it a second time.
+    const alreadyAsked = messages.some(
+      (message) =>
+        message.role === "user" &&
+        (message.parts ?? []).some(
+          (part) => part.type === "text" && part.text.trim() === (initialPrompt ?? "").trim(),
+        ),
+    );
+    if (initialPrompt && !hasAssistantReply && !alreadyAsked) {
       seededRef.current = true;
       sendMessage({ text: initialPrompt });
     }
