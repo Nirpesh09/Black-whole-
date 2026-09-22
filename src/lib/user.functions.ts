@@ -120,12 +120,14 @@ export const getMe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
+    // Reconcile first so the balance returned here is the real, current one.
+    await reconcileCredits(userId);
     const [{ data: profile }, { data: credits }, { data: isAdmin }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
       supabase.from("credits").select("*").eq("user_id", userId).maybeSingle(),
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     ]);
-    return { profile, credits, userId, isOwner: !!isAdmin };
+    return { profile, credits, userId, isOwner: !!isAdmin, monthlyAllowance: MONTHLY_TOPUP };
   });
 
 export const updateProfile = createServerFn({ method: "POST" })
