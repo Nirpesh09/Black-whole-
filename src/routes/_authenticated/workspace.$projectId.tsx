@@ -24,6 +24,7 @@ import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { VercelPublish } from "@/components/workspace/VercelPublish";
+import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ActivityPanel } from "@/components/agent/ActivityPanel";
 import { PlanPanel } from "@/components/agent/PlanPanel";
