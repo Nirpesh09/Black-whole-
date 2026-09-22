@@ -1,15 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { CommandRun } from "./superagent-run.server";
 
-export type CommandRun = {
-  command: string;
-  stdout: string;
-  stderr: string;
-  exitCode: number;
-  durationMs: number;
-  network: string[];
-};
+export type { CommandRun };
 
 /**
  * Superagent command runner.
