@@ -151,7 +151,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
             execute: async ({ command }) => {
               try {
                 const { executeSuperagentCommand } = await import(
-                  "@/lib/superagent-commands.functions"
+                  "@/lib/superagent-run.server"
                 );
                 const result = await executeSuperagentCommand(userId, command);
                 return {
