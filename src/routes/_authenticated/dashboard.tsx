@@ -6,7 +6,7 @@ import { createProject, listProjects } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
 import { DashBackground } from "@/components/dashboard/dash-background";
 import { DashTopbar } from "@/components/dashboard/dash-topbar";
-import { PromptComposer } from "@/components/dashboard/prompt-composer";
+import { RuixenMoonChat } from "@/components/dashboard/ruixen-moon-chat";
 import { ProjectGallery, type GalleryProject } from "@/components/dashboard/project-gallery";
 import { useDashTheme } from "@/components/dashboard/use-dash-theme";
 import { V } from "@/components/dashboard/v0-theme";
@@ -112,11 +112,11 @@ function Dashboard() {
           />
 
           <div className="mx-auto max-w-6xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
-            <PromptComposer
+            <RuixenMoonChat
               creating={creating}
-              onSubmit={(prompt) => startProject(prompt)}
+              onSubmit={startProject}
             />
-            <div className="mt-20 sm:mt-24">
+            <div className="mt-16 border-t border-[var(--d-border)] pt-10 sm:mt-20 sm:pt-12">
               <ProjectGallery
                 projects={gallery}
                 loading={projectsQuery.isLoading}
