@@ -58,23 +58,22 @@ function Bubble({
   onSend,
   onOpenActivity,
   activityOpen,
+  projectId,
+  onUndo,
 }: {
   message: UIMessage;
   streaming: boolean;
   onSend: (text: string) => void;
   onOpenActivity: (activity: Activity) => void;
   activityOpen: boolean;
+  projectId: string;
+  onUndo?: () => void;
 }) {
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
     .filter((p) => p.type === "text")
     .map((p) => p.text)
     .join("");
-  const visibleText = text
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/[^\x09\x0A\x0D\x20-\x7E]/g, "")
-    .trim()
-    .slice(0, 420);
 
   if (message.role === "user") {
     return (
@@ -93,13 +92,14 @@ function Bubble({
   return (
     <div className="flex gap-3">
       <div className="min-w-0 flex-1 space-y-3">
-        {streaming && !text && !hasActivity && (
-          <div className="flex items-center gap-2.5">
-            <BreathingGlow size={20} />
-            <Shimmer className="text-sm font-medium">Thinking</Shimmer>
-          </div>
-        )}
-        <ExecutionChecklist parts={parts} streaming={streaming} />
+        <AgentRun
+          parts={parts}
+          streaming={streaming}
+          projectId={projectId}
+          messageId={message.id}
+          onSend={onSend}
+          onUndo={onUndo}
+        />
         {hasActivity && !streaming && (
           <button
             type="button"
