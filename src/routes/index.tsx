@@ -34,6 +34,7 @@ import { AdBanner } from "@/components/ads/AdUnit";
 import { WARP_MODELS, DEFAULT_MODEL_ID, canUseModel } from "@/lib/ai-models";
 import { MODEL_STORAGE_KEY } from "@/components/agent/ModelPicker";
 import { ProviderModal } from "@/components/agent/ProviderModal";
+import { WarpLogo } from "@/components/WarpLogo";
 
 
 export type AIModel = string;
