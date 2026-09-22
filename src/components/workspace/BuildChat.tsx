@@ -131,14 +131,6 @@ function Bubble({
             />
           ))}
 
-
-        {visibleText && (
-          <Message from="assistant">
-            <MessageContent>
-              <MessageResponse className="text-sm leading-6">{visibleText}</MessageResponse>
-            </MessageContent>
-          </Message>
-        )}
       </div>
     </div>
   );
