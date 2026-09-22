@@ -207,6 +207,7 @@ export function BuildChat({
   const { messages, sendMessage, status, setMessages, stop, error } = useChat({
     id: projectId,
     transport,
+    onError: (e) => console.error("[build-chat] stream failed", e),
   });
 
   const busy = status === "submitted" || status === "streaming";
