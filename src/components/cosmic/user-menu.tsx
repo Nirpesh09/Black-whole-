@@ -12,7 +12,9 @@ import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard } from "lu
 import { useMe } from "@/hooks/use-me";
 import { cleanSignOut } from "@/lib/sign-out";
 
-export function UserMenu() {
+/** `showCredits` is off where the surrounding chrome already shows a balance
+ *  (the dashboard topbar), so the number never appears twice in one bar. */
+export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: me } = useMe();
