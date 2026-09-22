@@ -647,12 +647,12 @@ export const Route = createFileRoute("/api/build-chat")({
             inputSchema: z.object({ command: z.string().trim().min(1).max(1000) }),
             execute: async ({ command }) => {
               const stepId = `command-${crypto.randomUUID().slice(0, 8)}`;
-              emitStep({ id: stepId, label: "Running command", detail: command, status: "running", group: "check" });
+              emitStep({ id: stepId, label: "Running command", detail: command, status: "running" });
               const { assertCommandAllowed, appendLimited, TERMINAL_ALLOWED_HOSTS, TERMINAL_COMMAND_TIMEOUT_MS, TERMINAL_SANDBOX_TIMEOUT_MS } = await import("@/lib/terminal-policy");
               try {
                 assertCommandAllowed(command);
               } catch (error) {
-                emitStep({ id: stepId, label: "Command refused", detail: command, status: "error", group: "check" });
+                emitStep({ id: stepId, label: "Command refused", detail: command, status: "error" });
                 throw error;
               }
               const apiKey = process.env['E2B_API_KEY'];
@@ -676,7 +676,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   onStdout: (chunk) => { stdout = appendLimited(stdout, chunk); },
                   onStderr: (chunk) => { stderr = appendLimited(stderr, chunk); },
                 });
-                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}`, status: result.exitCode === 0 ? "done" : "error", group: "check" });
+                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}`, status: result.exitCode === 0 ? "done" : "error" });
                 return { command, stdout, stderr, exitCode: result.exitCode, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
               } finally {
                 await sandbox.kill().catch(() => false);
