@@ -66,7 +66,7 @@ function HeaderPresence() {
         className="font-display font-extrabold"
         style={{
           fontSize: 20,
-          letterSpacing: "-0.5px",
+          letterSpacing: "0",
           backgroundImage: "linear-gradient(90deg, #818cf8, #7c3aed)",
           WebkitBackgroundClip: "text",
           backgroundClip: "text",

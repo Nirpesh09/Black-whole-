@@ -10,7 +10,6 @@ import {
   MessageSquarePlus,
   RotateCcw,
   Search,
-  Sparkles,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { collectActivity, type Activity, type AnyPart } from "./activity";
 import { ExecutionChecklist } from "./ExecutionChecklist";
+import { BreathingGlow } from "./ActivityBox";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 
 /* ------------------------------------------------------------------ */
@@ -67,18 +67,7 @@ export function ThinkingLine({
       animate={{ opacity: 1, y: 0 }}
       className="flex items-center gap-2"
     >
-      {settled ? (
-        <Sparkles className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      ) : (
-        <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-          <motion.span
-            className="absolute inset-[-3px] rounded-full bg-primary/15"
-            animate={{ opacity: [0.2, 0.6, 0.2], scale: [0.8, 1.1, 0.8] }}
-            transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-          />
-          <Loader2 className="relative h-3.5 w-3.5 animate-spin text-primary" />
-        </span>
-      )}
+      {settled ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <BreathingGlow size={18} />}
       <span
         className={`text-[12px] tabular-nums ${
           settled ? "text-muted-foreground" : "font-medium text-foreground"

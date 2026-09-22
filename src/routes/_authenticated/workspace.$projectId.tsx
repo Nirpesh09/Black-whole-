@@ -18,7 +18,6 @@ import {
   Minimize2,
   MessageSquare,
   RotateCcw,
-  Terminal,
   ListChecks,
   Users,
 } from "lucide-react";
@@ -33,8 +32,6 @@ import { VercelPublish } from "@/components/workspace/VercelPublish";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ActivityPanel } from "@/components/agent/ActivityPanel";
-import { PlanPanel } from "@/components/agent/PlanPanel";
-import type { AgentPlan } from "@/components/agent/PlanCard";
 import type { Activity } from "@/components/agent/activity";
 import {
   Dialog,
@@ -48,7 +45,6 @@ import { getProject } from "@/lib/projects.functions";
 import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
-import { ProjectTerminal } from "@/components/workspace/ProjectTerminal";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
@@ -80,9 +76,7 @@ function Workspace() {
   const [html, setHtml] = useState<string>("");
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
   const [activeCode, setActiveCode] = useState(0);
-  const [view, setView] = useState<"preview" | "code" | "activity" | "plan" | "terminal">("preview");
-  const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
-  const approvePlanRef = useRef<(() => void) | null>(null);
+  const [view, setView] = useState<"preview" | "code" | "activity">("preview");
   const [activity, setActivity] = useState<Activity | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">("split");
@@ -240,17 +234,7 @@ function Workspace() {
             initialPrompt={seedPrompt}
             onSite={onSite}
             activityOpen={view === "activity"}
-            planOpen={view === "plan"}
             onBusyChange={setBusy}
-            onPlan={(p, opts) => {
-              setAgentPlan(p);
-              approvePlanRef.current = opts?.approve ?? null;
-              if (!p && view === "plan") setView("preview");
-              if (p && opts?.open) {
-                setView("plan");
-                setMobilePane("preview");
-              }
-            }}
             onOpenActivity={(a) => {
               setActivity(a);
               setView("activity");
@@ -283,20 +267,6 @@ function Workspace() {
               >
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
-              <button aria-selected={view === "terminal"}
-                onClick={() => setView("terminal")}
-                className="workspace-tab flex h-full shrink-0 items-center gap-1.5 px-0"
-              >
-                <Terminal className="h-3.5 w-3.5" /> Terminal
-              </button>
-              {agentPlan && (
-                 <button aria-selected={view === "plan"}
-                  onClick={() => setView("plan")}
-                   className="workspace-tab flex h-full shrink-0 items-center px-0"
-                >
-                  Plan
-                </button>
-              )}
               {activity && (
                  <button aria-selected={view === "activity"}
                   onClick={() => setView("activity")}
@@ -332,17 +302,6 @@ function Workspace() {
           </div>
 
           <div className="relative min-h-0 flex-1">
-            {view === "plan" && agentPlan && (
-              <PlanPanel
-                plan={agentPlan}
-                disabled={busy}
-                onApprove={() => {
-                  approvePlanRef.current?.();
-                  setView("preview");
-                }}
-                onClose={() => setView("preview")}
-              />
-            )}
             {view === "activity" && activity && (
               <ActivityPanel activity={activity} onClose={() => setView("preview")} />
             )}
@@ -355,14 +314,13 @@ function Workspace() {
                 </p>
               </div>
             )}
-            {view === "terminal" && <ProjectTerminal projectId={projectId} />}
-            {view !== "activity" && view !== "plan" && view !== "terminal" && !html && !busy && (
+            {view !== "activity" && !html && !busy && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
                 <CosmicLogo size={48} />
                 <p className="text-sm">Your live preview will appear here.</p>
               </div>
             )}
-            {view !== "activity" && view !== "plan" && view !== "terminal" && busy && !html && (
+            {view !== "activity" && busy && !html && (
               <div className="flex h-full flex-col items-center justify-center gap-4">
                 <motion.div
                   animate={{ rotate: 360 }}
@@ -423,13 +381,12 @@ function Workspace() {
         </section>
 
         {/* Mobile pane switch */}
-        <div className="fixed inset-x-0 bottom-0 z-[60] grid h-14 grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-[60] grid h-14 grid-cols-4 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
           {([
             { label: "Chat", icon: MessageSquare, pane: "chat" as const, target: "preview" as const },
             { label: "Preview", icon: Eye, pane: "preview" as const, target: "preview" as const },
             { label: "Code", icon: Code2, pane: "preview" as const, target: "code" as const },
             { label: "Activity", icon: ListChecks, pane: "preview" as const, target: "activity" as const },
-            { label: "Terminal", icon: Terminal, pane: "preview" as const, target: "terminal" as const },
           ]).map((item) => {
             const active = item.pane === "chat" ? mobilePane === "chat" : mobilePane === "preview" && view === item.target;
             const Icon = item.icon;

@@ -10,7 +10,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { AgentRun, ThinkingLine } from "@/components/agent/RunTimeline";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
-import { collectActivity } from "@/components/agent/activity";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
@@ -21,17 +20,8 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { CONNECT_OWN_MODEL_ID, ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
-import type { Activity } from "@/components/agent/activity";
+import { collectActivity, type Activity } from "@/components/agent/activity";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
-import {
-  PlanCard,
-  plansFromParts,
-  latestPendingPlan,
-  approvalMessage,
-  editMessage,
-  type AgentPlan,
-} from "@/components/agent/PlanCard";
-import { FloatingPlan } from "@/components/agent/FloatingPlan";
 
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -155,18 +145,6 @@ function Bubble({
           />
         )}
 
-        {plansFromParts(parts)
-          .filter(({ plan }) => !plan.awaiting_approval)
-          .map(({ key, plan }) => (
-            <PlanCard
-              key={key}
-              plan={plan}
-              disabled={streaming}
-              onApprove={(p) => onSend(approvalMessage(p))}
-              onEdit={(p, change) => onSend(editMessage(p, change))}
-            />
-          ))}
-
       </div>
     </div>
   );
@@ -179,8 +157,6 @@ export function BuildChat({
   onOpenActivity,
   activityOpen,
   onBusyChange,
-  onPlan,
-  planOpen,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
@@ -190,9 +166,6 @@ export function BuildChat({
   onOpenActivity?: (activity: Activity) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
-  /** Pending plan changes — the preview pane shows the full plan. */
-  onPlan?: (plan: AgentPlan | null, opts?: { open?: boolean; approve?: () => void }) => void;
-  planOpen?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -385,62 +358,6 @@ export function BuildChat({
     setInput("");
   }, [input, busy, modelId, sendMessage]);
 
-  // The plan produced in Plan mode never fills the chat: it floats above the
-  // composer as an inspectable task list, and opens full size in the pane.
-  const pendingPlan = useMemo(() => latestPendingPlan(messages as { parts?: AnyPart[] }[]), [
-    messages,
-  ]);
-
-  /** The plan the user approved — kept so its tasks can track real progress. */
-  const [approvedPlan, setApprovedPlan] = useState<AgentPlan | null>(null);
-  const [planDismissed, setPlanDismissed] = useState(false);
-
-  useEffect(() => {
-    if (pendingPlan) {
-      setApprovedPlan(null);
-      setPlanDismissed(false);
-    }
-  }, [pendingPlan]);
-
-  /** Real streamed steps of the newest run, used for live task progress. */
-  const liveSteps = useMemo(() => {
-    const last = messages[messages.length - 1];
-    if (!last) return [];
-    return collectActivity((last.parts ?? []) as AnyPart[], busy).steps;
-  }, [messages, busy]);
-
-  const approvePlan = useCallback(
-    (plan?: AgentPlan) => {
-      const target = plan ?? pendingPlan;
-      if (!target || busy) return;
-      setApprovedPlan(target);
-      setBuildMode("build");
-      onPlan?.(null);
-      sendMessage({ text: approvalMessage(target) });
-    },
-    [pendingPlan, busy, sendMessage, onPlan, setBuildMode],
-  );
-
-  const requestPlanChanges = useCallback(
-    (plan: AgentPlan, change: string) => {
-      if (busy) return;
-      onPlan?.(null);
-      sendMessage({ text: editMessage(plan, change) });
-    },
-    [busy, sendMessage, onPlan],
-  );
-
-  useEffect(() => {
-    onPlan?.(pendingPlan, { approve: () => approvePlan() });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingPlan]);
-
-  const floatingPlan = approvedPlan ?? (buildMode === "plan" ? pendingPlan : null);
-
-
-
-
-
   return (
     <>
       <div ref={scrollRef} className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground">
@@ -485,19 +402,6 @@ export function BuildChat({
       </div>
 
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
-        {/* Inspectable plan — floats above the composer in Plan mode only. */}
-        {floatingPlan && !planDismissed && (
-          <FloatingPlan
-            plan={floatingPlan}
-            approved={!!approvedPlan}
-            busy={busy}
-            steps={liveSteps}
-            onApprove={(p) => approvePlan(p)}
-            onRequestChanges={requestPlanChanges}
-            onOpenFull={(p) => onPlan?.(p, { open: true, approve: () => approvePlan(p) })}
-            onDismiss={() => setPlanDismissed(true)}
-          />
-        )}
         {detectedUrls.length > 0 && (
 
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -543,7 +447,7 @@ export function BuildChat({
                   aria-pressed={buildMode === m}
                   title={
                     m === "plan"
-                      ? "Plan mode: research and design a full plan first (costs 2 credits)"
+                      ? "Plan mode: research and return recommendations without changing files"
                       : "Build mode: build straight away"
                   }
                   variant="ghost"

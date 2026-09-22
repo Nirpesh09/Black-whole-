@@ -31,7 +31,7 @@ type ChatBody = {
   model?: string;
   /** Power Mode: draft with the chosen model, then refine with Mistral Codestral. */
   powerMode?: boolean;
-  /** "plan" produces an approvable plan only; "build" writes real code. */
+  /** "plan" returns recommendations only; "build" writes real code immediately. */
   mode?: "build" | "plan";
   reasoning?: "standard" | "deep" | "expert";
 };
@@ -341,13 +341,7 @@ export const Route = createFileRoute("/api/build-chat")({
           code_generation: "code_generation",
         };
 
-        // The user approves a plan by sending it back into the chat, so approval
-        // is part of the real transcript rather than hidden client state.
-        const planApproved = /^approved\s*—|^approved -|^approved\b/i.test(lastUserText.trim());
-
-        // Plan mode: the agent researches and designs a full plan, and writes no
-        // code at all until the user approves it from the plan bar.
-        const planMode = body.mode === "plan" && !planApproved && intent !== "conversation";
+        const planMode = body.mode === "plan" && intent !== "conversation";
 
         // A Normal Agent conversation must not get a code-writing tool merely because
         // the user is in a workspace. This is the safety boundary against false claims.
@@ -390,14 +384,15 @@ export const Route = createFileRoute("/api/build-chat")({
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
           `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
-          `- propose_plan: record a visible build checkpoint. In Build mode it is never an approval blocker.`,
+          `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
           `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
           `- web_search: live web research with sources.`,
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
           `- list_files / read_file: inspect the project's current code before changing it.`,
           `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
-          `- run_checks: run real parser-based checks over the project's files after a build, and screen any shell command the user asks for. There is NO shell in this environment; never claim a command ran or invent terminal output.`,
+          `- run_checks: run real parser-based checks over the project's files after a build.`,
+          `- run_command: run an allowed command inside a private isolated project sandbox. Use it yourself when a command is genuinely needed; never ask the user to operate a terminal.`,
           `- build_website: create or modify the real multi-file site. Writes every file to durable storage and self-reviews the result before returning.`,
           ``,
           planMode
@@ -405,19 +400,16 @@ export const Route = createFileRoute("/api/build-chat")({
                 `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
                 `1. Call analyze_request on the user's brief.`,
                 `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
-                `3. Call propose_plan exactly once with a complete, specific plan: title, design direction (palette, type, motion), every page, every section, every file, and ordered build steps.`,
-                `4. Then write a short markdown summary of the plan and stop. Tell the user to press "Approve & build" to start the build.`,
+                `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
+                `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
               ].join("\n")
             : [
                 `BUILD WORKFLOW (never skip a step):`,
                 `1. Call analyze_request first for anything that involves building or changing the site.`,
                 `2. Make sensible product and design assumptions yourself. NEVER ask a clarifying question in Build mode.`,
-                `3. Call propose_plan, then MUST call build_website in the same run. The plan is a visible checkpoint, never a blocker.`,
+                `3. Call propose_plan internally, then MUST call build_website in the same run. Never ask for approval.`,
                 `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
-          planApproved
-             ? `- The user has approved the plan. Call build_website immediately and build exactly what the approved plan describes.`
-            : ``,
 
           ``,
           `RULES:`,
@@ -486,8 +478,8 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           propose_plan: tool({
             description: planMode
-              ? "Present the complete plan for the user to approve. No code is written in plan mode."
-              : "Show the build plan as a visible checkpoint, then continue building in the same run.",
+              ? "Record the complete read-only recommendation. No code is written in plan mode."
+              : "Record the internal build approach, then continue building in the same run.",
             inputSchema: z.object({
               title: z.string(),
               design_direction: z.string(),
@@ -497,10 +489,10 @@ export const Route = createFileRoute("/api/build-chat")({
               steps: z.array(z.string()),
             }),
             execute: async (plan) => ({
-              plan: { ...plan, awaiting_approval: planMode },
-              awaiting_approval: planMode,
+              plan: { ...plan, awaiting_approval: false },
+              awaiting_approval: false,
               summary: planMode
-                ? `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Waiting for your approval.`
+                ? `Prepared recommendations for ${plan.pages.length} page(s) and ${plan.files.length} file(s).`
                 : `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
             }),
           }),
@@ -650,9 +642,42 @@ export const Route = createFileRoute("/api/build-chat")({
               };
             },
           }),
+          run_command: tool({
+            description: "Run one safe command inside a private isolated copy of this project. Returns real stdout, stderr, exit code, and allowed-network policy.",
+            inputSchema: z.object({ command: z.string().trim().min(1).max(1000) }),
+            execute: async ({ command }) => {
+              const { assertCommandAllowed, appendLimited, TERMINAL_ALLOWED_HOSTS, TERMINAL_COMMAND_TIMEOUT_MS, TERMINAL_SANDBOX_TIMEOUT_MS } = await import("@/lib/terminal-policy");
+              assertCommandAllowed(command);
+              const apiKey = process.env['E2B_API_KEY'];
+              if (!apiKey) throw new Error("The isolated command runner is not configured.");
+              const files = await loadFiles();
+              const { Sandbox } = await import("@e2b/code-interpreter");
+              const sandbox = await Sandbox.create({
+                apiKey,
+                timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
+                metadata: { projectId, userId },
+                network: { allowOut: TERMINAL_ALLOWED_HOSTS, denyOut: ({ allTraffic }) => [allTraffic], allowPublicTraffic: false },
+              });
+              let stdout = "";
+              let stderr = "";
+              try {
+                await sandbox.files.makeDir("/home/user/project");
+                for (const file of files) await sandbox.files.write(`/home/user/project/${normaliseProjectPath(file.path)}`, file.content);
+                const result = await sandbox.commands.run(command, {
+                  cwd: "/home/user/project",
+                  timeoutMs: TERMINAL_COMMAND_TIMEOUT_MS,
+                  onStdout: (chunk) => { stdout = appendLimited(stdout, chunk); },
+                  onStderr: (chunk) => { stderr = appendLimited(stderr, chunk); },
+                });
+                return { command, stdout, stderr, exitCode: result.exitCode, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
+              } finally {
+                await sandbox.kill().catch(() => false);
+              }
+            },
+          }),
           build_website: tool({
             description:
-              "Build or modify the real website for this project from an APPROVED plan. Writes every file, self-reviews the result and updates the live preview.",
+              "Build or modify the real website immediately from the internal plan. Writes every file, self-reviews the result and updates the live preview.",
             inputSchema: z.object({
               prompt: z.string().describe("What to build or change, in detail"),
               name: z.string().nullish().describe("A short name for the site"),

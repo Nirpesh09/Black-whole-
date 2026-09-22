@@ -2,14 +2,16 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Bot, Search, Zap } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
-import { DashBackground } from "@/components/dashboard/dash-background";
-import { DashTopbar } from "@/components/dashboard/dash-topbar";
-import { RuixenMoonChat } from "@/components/dashboard/ruixen-moon-chat";
-import { ProjectGallery, type GalleryProject } from "@/components/dashboard/project-gallery";
-import { V } from "@/components/dashboard/v0-theme";
+import { WarpWordmark } from "@/components/WarpLogo";
+import { UserMenu } from "@/components/cosmic/user-menu";
+import { StudioPrompt } from "@/components/dashboard/StudioPrompt";
+import { RecentProjects, type RecentProject } from "@/components/dashboard/RecentProjects";
 import { InvitesPanel } from "@/components/dashboard/InvitesPanel";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -61,7 +63,7 @@ function Dashboard() {
   });
   const projects = projectsQuery.data ?? [];
 
-  const gallery: GalleryProject[] = useMemo(
+  const gallery: RecentProject[] = useMemo(
     () =>
       projects.map((p) => ({
         id: p.id,
@@ -93,40 +95,31 @@ function Dashboard() {
   }
 
   return (
-    <div
-      className="dash-root relative min-h-screen"
-      style={{ background: V.bg, color: V.text }}
-    >
-      <DashBackground />
-
-      <div className="relative min-h-screen">
-        <main className="min-w-0">
-          <DashTopbar
-            balance={me?.credits?.balance ?? 0}
-            search={search}
-            onSearch={setSearch}
-          />
-
-          <div className="mx-auto max-w-6xl px-4 pb-16 pt-24 sm:px-8 sm:pt-32">
-            <RuixenMoonChat
-              creating={creating}
-              onSubmit={startProject}
-            />
-            <div className="mt-10">
-              <InvitesPanel />
-            </div>
-            <div className="mt-20 border-t border-[var(--d-border)] pt-9 sm:mt-28 sm:pt-11">
-              <ProjectGallery
-                projects={gallery}
-                loading={projectsQuery.isLoading}
-                onCreate={() => startProject()}
-                creating={creating}
-                query={search}
-              />
-            </div>
+    <div className="workspace-root min-h-screen bg-workspace-canvas text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border bg-card/95">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-8">
+          <Link to="/" aria-label="Warp home"><WarpWordmark /></Link>
+          <span className="hidden h-5 w-px bg-border sm:block" />
+          <span className="hidden text-sm font-medium text-muted-foreground sm:block">Studio</span>
+          <div className="relative ml-auto hidden w-full max-w-xs sm:block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           </div>
-        </main>
-      </div>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/agent"><Bot className="h-4 w-4" /><span className="hidden sm:inline">Superagent</span></Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/usage"><Zap className="h-4 w-4 text-warning" />{me?.credits?.balance ?? 0}</Link>
+          </Button>
+          <UserMenu showCredits={false} />
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-8">
+        <StudioPrompt creating={creating} onSubmit={startProject} />
+        <div className="mt-10"><InvitesPanel /></div>
+        <RecentProjects projects={gallery} loading={projectsQuery.isLoading} onCreate={() => startProject()} creating={creating} query={search} />
+      </main>
     </div>
   );
 }

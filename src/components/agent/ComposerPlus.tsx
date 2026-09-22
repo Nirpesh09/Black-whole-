@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import {
   Plus,
@@ -103,16 +104,30 @@ const OWNER: Action[] = [
 export function ComposerPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ left: 8, bottom: 56 });
   const { data: me } = useMe();
   const isOwner = !!me?.isOwner;
 
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !ref.current) return;
+    const place = () => {
+      const rect = ref.current?.getBoundingClientRect();
+      if (!rect) return;
+      setPosition({ left: Math.min(rect.left, window.innerWidth - 272), bottom: window.innerHeight - rect.top + 8 });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
   }, [open]);
 
   const Section = ({ title, items }: { title: string; items: Action[] }) => (
@@ -169,10 +184,11 @@ export function ComposerPlusMenu({ onPrompt }: { onPrompt: (text: string) => voi
         <Plus className={`h-4 w-4 transition-transform ${open ? "rotate-45" : ""}`} />
       </button>
 
-      {open && (
+      {open && typeof document !== "undefined" && createPortal(
         <div
-          className="absolute bottom-11 left-0 z-30 w-64 overflow-hidden rounded-xl border shadow-lg"
-          style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}
+          ref={menuRef}
+          className="fixed z-[120] w-64 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-elevated"
+          style={{ left: Math.max(8, position.left), bottom: position.bottom }}
         >
           <Section title="Agent actions" items={CORE} />
           <div style={{ borderTop: "1px solid #EFEFEC" }} />
@@ -183,7 +199,8 @@ export function ComposerPlusMenu({ onPrompt }: { onPrompt: (text: string) => voi
               <Section title="Owner" items={OWNER} />
             </>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
