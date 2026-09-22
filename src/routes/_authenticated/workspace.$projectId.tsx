@@ -148,6 +148,7 @@ function Workspace() {
               Low usage — {balance} credits left
             </Link>
           )}
+          <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />
           <button
             onClick={() => setGithubOpen(true)}
             className="flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-secondary"
