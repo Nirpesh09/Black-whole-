@@ -407,53 +407,49 @@ function InviteTab() {
 }
 
 
-function KeysTab() {
-  const [key, setKey] = useState("");
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    const stored = localStorage.getItem("cosmic_user_ai_key");
-    if (stored) setKey(stored);
-  }, []);
-
-  function save() {
-    if (key.trim()) {
-      localStorage.setItem("cosmic_user_ai_key", key.trim());
-    } else {
-      localStorage.removeItem("cosmic_user_ai_key");
-    }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
-    toast.success("API key saved");
-  }
-
+function ProvidersTab() {
+  const [open, setOpen] = useState(false);
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="font-display text-lg font-semibold">API Keys</h2>
+        <h2 className="font-display text-lg font-semibold">AI Providers</h2>
         <p className="text-sm text-muted-foreground">
-          Warp uses its own built-in AI by default. Optionally add your own key for higher limits.
+          Connect and verify your own provider. Keys are encrypted before storage and never returned to your browser.
         </p>
       </div>
-      <div className="max-w-md space-y-2">
-        <label className="text-sm font-medium">Your AI provider key</label>
-        <Input
-          type="password"
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-          placeholder="sk-..."
-        />
-        <p className="text-xs text-muted-foreground">Stored locally in your browser.</p>
-      </div>
-      <button
-        onClick={save}
-        className="flex items-center gap-2 rounded-lg bg-gradient-cosmic px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-      >
-        {saved ? <Check className="h-4 w-4" /> : <KeyRound className="h-4 w-4" />}
-        {saved ? "Saved" : "Save key"}
-      </button>
+      <Button onClick={() => setOpen(true)}><KeyRound /> Manage provider connections</Button>
+      <ProviderModal open={open} onClose={() => setOpen(false)} />
     </div>
   );
+}
+
+function BuildDefaultsTab() {
+  const { mode, setMode, reasoning, setReasoning } = useBuildPreferences();
+  return (
+    <div className="space-y-6">
+      <div><h2 className="font-display text-lg font-semibold">Build defaults</h2><p className="text-sm text-muted-foreground">Used by the dashboard and every project workspace.</p></div>
+      <div className="max-w-sm space-y-2"><label className="text-sm font-medium">Workflow</label><Select value={mode} onValueChange={(value) => setMode(value as typeof mode)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="build">Build immediately</SelectItem><SelectItem value="plan">Plan before building</SelectItem></SelectContent></Select></div>
+      <div className="max-w-sm space-y-2"><label className="text-sm font-medium">Reasoning depth</label><Select value={reasoning} onValueChange={(value) => setReasoning(value as typeof reasoning)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="standard">Standard</SelectItem><SelectItem value="deep">Deep</SelectItem><SelectItem value="expert">Expert</SelectItem></SelectContent></Select><p className="text-xs text-muted-foreground">Deeper reasoning can take longer and use more model capacity.</p></div>
+    </div>
+  );
+}
+
+function SourceControlTab() {
+  const [open, setOpen] = useState(false);
+  const status = useGithubStatus(true);
+  return <div className="space-y-5"><div><h2 className="font-display text-lg font-semibold">GitHub</h2><p className="text-sm text-muted-foreground">Import repositories and synchronize real project files.</p></div><div className="rounded-lg border border-border p-4 text-sm">{status.isLoading ? "Checking connection…" : status.data?.connected ? `Connected as ${status.data.username}` : "Not connected"}</div><Button onClick={() => setOpen(true)}><Github /> {status.data?.connected ? "Manage GitHub" : "Connect GitHub"}</Button><GithubDialog open={open} onOpenChange={setOpen} /></div>;
+}
+
+function PublishingTab() {
+  return <div className="space-y-5"><div><h2 className="font-display text-lg font-semibold">Publishing</h2><p className="text-sm text-muted-foreground">Warp publishing and Vercel deployment live inside each project, where deployment status can be verified.</p></div><Button asChild><Link to="/dashboard"><Rocket /> Open a project</Link></Button></div>;
+}
+
+function NotificationsTab() {
+  return <div className="space-y-5"><div><h2 className="font-display text-lg font-semibold">Notifications</h2><p className="text-sm text-muted-foreground">Build and publish emails will become available after the app’s sender domain is connected.</p></div><div className="rounded-lg border border-border p-4 text-sm text-muted-foreground">Email delivery is not configured yet. No non-working notification switches are shown.</div></div>;
+}
+
+function DataPrivacyTab() {
+  return <div className="space-y-5"><div><h2 className="font-display text-lg font-semibold">Data & privacy</h2><p className="text-sm text-muted-foreground">Review how project content, analytics, and account data are handled.</p></div><Button asChild variant="outline"><Link to="/privacy">Privacy policy</Link></Button><p className="text-xs text-muted-foreground">Account export and deletion controls will appear after a verified export workflow is available.</p></div>;
 }
 
 function AppearanceTab() {
@@ -461,15 +457,15 @@ function AppearanceTab() {
     <div className="space-y-5">
       <div>
         <h2 className="font-display text-lg font-semibold">Appearance</h2>
-        <p className="text-sm text-muted-foreground">Warp is designed for a premium dark experience.</p>
+        <p className="text-sm text-muted-foreground">Warp uses a high-contrast black workspace designed for long coding sessions.</p>
       </div>
       <div className="flex items-center gap-4 rounded-xl border border-primary/40 bg-card/40 p-4">
-        <div className="h-16 w-24 rounded-lg bg-gradient-cosmic" />
+        <div className="h-16 w-24 rounded-md border border-border bg-black" />
         <div>
           <div className="flex items-center gap-2 font-medium">
-            Warp Dark <Check className="h-4 w-4 text-accent" />
+            Warp Black <Check className="h-4 w-4 text-accent" />
           </div>
-          <p className="text-sm text-muted-foreground">Deep black with cosmic violet & cyan accents.</p>
+          <p className="text-sm text-muted-foreground">Graphite surfaces with color reserved for live activity.</p>
         </div>
       </div>
     </div>
