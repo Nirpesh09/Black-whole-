@@ -386,7 +386,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
           `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
           `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
-          `- web_search: live web research with sources.`,
+          `- web_search: live Perplexity research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
           `- list_files / read_file: inspect the project's current code before changing it.`,
@@ -515,11 +515,22 @@ export const Route = createFileRoute("/api/build-chat")({
             }),
           }),
           web_search: tool({
-            description: "Search the live web for current information. Returns real sources.",
+            description:
+              "Research the live web with Perplexity. Use this whenever the user asks you to research, look up, compare, or verify anything current. Returns real sources with URLs.",
             inputSchema: z.object({ query: z.string() }),
             execute: async ({ query }) => {
-              const { answer, results } = await tavilySearch(query);
-              return { query, answer, results, summary: `Found ${results.length} web results.` };
+              const { researchWeb } = await import("@/lib/research.server");
+              const research = await researchWeb(query, 6);
+              if (research.error) {
+                return { query, error: research.error, results: [], summary: research.error };
+              }
+              return {
+                query,
+                provider: research.provider,
+                answer: research.answer,
+                results: research.results,
+                summary: `Researched "${query}" — ${research.results.length} sources via ${research.provider}.`,
+              };
             },
           }),
           check_site_online: tool({
