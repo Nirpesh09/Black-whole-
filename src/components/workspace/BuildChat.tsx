@@ -384,23 +384,59 @@ export function BuildChat({
     setInput("");
   }, [input, busy, modelId, sendMessage]);
 
-  // The plan produced in Plan mode never fills the chat: it lives in a compact
-  // bar above the composer, and its full text opens in the preview pane.
+  // The plan produced in Plan mode never fills the chat: it floats above the
+  // composer as an inspectable task list, and opens full size in the pane.
   const pendingPlan = useMemo(() => latestPendingPlan(messages as { parts?: AnyPart[] }[]), [
     messages,
   ]);
 
-  const approvePlan = useCallback(() => {
-    if (!pendingPlan || busy) return;
-    setBuildMode("build");
-    onPlan?.(null);
-    sendMessage({ text: approvalMessage(pendingPlan) });
-  }, [pendingPlan, busy, sendMessage, onPlan]);
+  /** The plan the user approved — kept so its tasks can track real progress. */
+  const [approvedPlan, setApprovedPlan] = useState<AgentPlan | null>(null);
+  const [planDismissed, setPlanDismissed] = useState(false);
 
   useEffect(() => {
-    onPlan?.(pendingPlan, { approve: approvePlan });
+    if (pendingPlan) {
+      setApprovedPlan(null);
+      setPlanDismissed(false);
+    }
+  }, [pendingPlan]);
+
+  /** Real streamed steps of the newest run, used for live task progress. */
+  const liveSteps = useMemo(() => {
+    const last = messages[messages.length - 1];
+    if (!last) return [];
+    return collectActivity((last.parts ?? []) as AnyPart[], busy).steps;
+  }, [messages, busy]);
+
+  const approvePlan = useCallback(
+    (plan?: AgentPlan) => {
+      const target = plan ?? pendingPlan;
+      if (!target || busy) return;
+      setApprovedPlan(target);
+      setBuildMode("build");
+      onPlan?.(null);
+      sendMessage({ text: approvalMessage(target) });
+    },
+    [pendingPlan, busy, sendMessage, onPlan, setBuildMode],
+  );
+
+  const requestPlanChanges = useCallback(
+    (plan: AgentPlan, change: string) => {
+      if (busy) return;
+      onPlan?.(null);
+      sendMessage({ text: editMessage(plan, change) });
+    },
+    [busy, sendMessage, onPlan],
+  );
+
+  useEffect(() => {
+    onPlan?.(pendingPlan, { approve: () => approvePlan() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPlan]);
+
+  const floatingPlan = approvedPlan ?? (buildMode === "plan" ? pendingPlan : null);
+
+
 
 
 
