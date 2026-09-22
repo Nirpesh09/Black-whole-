@@ -2,6 +2,7 @@
 
 ## In progress
 - Vercel OAuth + one-click publish (callback route live, needs client_id/secret from user)
+- Dashboard refresh: smokey background, centered prompt bar, profile features menu, free-model default, Chat/Preview and Reset controls
 
 ## Done
 - Removed the selected animated logo image from the public homepage
