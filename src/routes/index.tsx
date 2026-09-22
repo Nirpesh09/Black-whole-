@@ -34,6 +34,7 @@ import { AdBanner } from "@/components/ads/AdUnit";
 import { WARP_MODELS, DEFAULT_MODEL_ID, canUseModel } from "@/lib/ai-models";
 import { MODEL_STORAGE_KEY } from "@/components/agent/ModelPicker";
 import { ProviderModal } from "@/components/agent/ProviderModal";
+import { WarpLogo } from "@/components/WarpLogo";
 
 
 export type AIModel = string;
@@ -42,7 +43,17 @@ type ClarifyState = { intro: string; questions: ClarifyQuestion[]; answers: (str
 
 export const Route = createFileRoute("/")({
   ssr: false,
-  head: () => ({ links: [{ rel: "canonical", href: "https://warpai.lovable.app/" }] }),
+  head: () => ({
+    meta: [
+      { title: "Warp — AI Website Builder" },
+      { name: "description", content: "Turn an idea into a polished, production-ready website with Warp." },
+      { property: "og:title", content: "Warp — AI Website Builder" },
+      { property: "og:description", content: "Turn an idea into a polished, production-ready website with Warp." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: "https://warpai.lovable.app/" }],
+  }),
   component: HomePage,
 });
 
@@ -308,13 +319,33 @@ function GoogleIcon() {
 function WarpNavLogo() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-      <div style={{ width: 28, height: 28, borderRadius: 7, background: C.orange, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <path d="M4 5L6 11L8 7.5L10 11L12 5" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </div>
+      <WarpLogo size={30} animated={false} />
       <span style={{ fontSize: 17, fontWeight: 800, color: C.text, letterSpacing: "-0.3px" }}>Warp</span>
     </div>
+  );
+}
+
+function AnimatedHeroLogo() {
+  return (
+    <motion.div
+      className="warp-logo-stage"
+      initial={{ opacity: 0, scale: 0.74, rotateX: 22 }}
+      animate={{ opacity: 1, scale: 1, rotateX: 0 }}
+      transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+      aria-label="Warp"
+    >
+      <div className="warp-logo-aura" />
+      <div className="warp-logo-orbit warp-logo-orbit-outer"><i /><i /></div>
+      <div className="warp-logo-orbit warp-logo-orbit-inner"><i /></div>
+      <motion.div
+        className="warp-logo-glass"
+        animate={{ y: [0, -7, 0], rotateY: [-2, 2, -2] }}
+        transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
+      >
+        <WarpLogo size={118} animated />
+        <span className="warp-logo-glint" />
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -599,6 +630,8 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <section style={{ position: "relative", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "96px 24px 72px", textAlign: "center", overflow: "hidden" }}>
         {/* Prisma video background */}
         <HeroBackground />
+
+        <AnimatedHeroLogo />
 
         <div style={{ position: "relative", zIndex: 1, width: "100%", minHeight: "clamp(5.4rem, 13vw, 7rem)", display: "grid", placeItems: "center", marginBottom: 14 }}>
           <RotatingHeroHeadline />
