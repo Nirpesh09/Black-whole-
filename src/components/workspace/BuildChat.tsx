@@ -59,8 +59,16 @@ function withoutDanglingToolCalls(messages: UIMessage[]): UIMessage[] {
       return state === "output-available" || state === "output-error";
       }),
     }))
-    // An assistant turn stripped down to nothing is rejected by the model.
-    .filter((message) => (message.parts ?? []).length > 0);
+    // A turn with no text or tool result (activity events only) is rejected.
+    .filter((message) =>
+      (message.parts ?? []).some(
+        (part) =>
+          (part.type === "text" && part.text.trim().length > 0) ||
+          part.type === "reasoning" ||
+          part.type === "file" ||
+          part.type.startsWith("tool-"),
+      ),
+    );
 }
 
 function toUIMessages(rows: HistoryRow[]): UIMessage[] {
