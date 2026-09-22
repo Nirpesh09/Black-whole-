@@ -200,13 +200,23 @@ function Dashboard() {
                 creating={creating}
                 query={search}
               />
-              <InsightRail
-                balance={balance}
-                used={monthlySpend}
-                total={balance + monthlySpend}
-                activity={activity}
-                onTemplate={(label) => startProject(`Build a ${label}`)}
-              />
+              <div className="space-y-6">
+                <ProfileCard
+                  profile={profile}
+                  onSignOut={() => void cleanSignOut(queryClient, (opts) => navigate(opts as never))}
+                />
+                <InsightRail
+                  balance={balance}
+                  used={monthlySpend}
+                  total={balance + monthlySpend}
+                  activity={activity}
+                  onTemplate={(label) => startProject(`Build a ${label}`)}
+                />
+              </div>
+            </div>
+
+            <div className="mt-8">
+              <ProjectsTable projects={tableRows} loading={projectsQuery.isLoading} />
             </div>
 
             <div className="mt-10">
