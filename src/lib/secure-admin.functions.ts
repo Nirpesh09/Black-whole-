@@ -30,12 +30,16 @@ export type AdminEntryState = {
 };
 
 /** What the admin entry screen should show for this visitor. */
-export const getAdminEntryState = createServerFn({ method: "GET" })
+export const getAdminEntryState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<AdminEntryState> => {
+  .inputValidator((d: unknown) => z.object({ fp: z.string().max(400).nullish() }).parse(d ?? {}))
+  .handler(async ({ data, context }): Promise<AdminEntryState> => {
     const admin = await import("./admin-session.server");
+    const device = await import("./admin-device.server");
     const request = getRequest();
     const ip = admin.clientIpOf(request.headers);
+    const fingerprint = device.fingerprintOf(request.headers, data.fp ?? null);
+
 
     const { data: isAdminRow } = await context.supabase.rpc("has_role", {
       _user_id: context.userId,
