@@ -119,7 +119,6 @@ export function PromptComposer({
             onBlur={() => setFocused(false)}
             rows={3}
             placeholder="A modern SaaS landing page with a hero, feature grid, pricing tiers, and a waitlist form…"
-            className="w-full resize-none bg-transparent px-3.5 py-3 text-[15px] leading-6 outline-none"
             className="w-full resize-none bg-transparent px-3.5 py-3 text-[15px] leading-6 text-white outline-none placeholder:text-white/35"
           />
 
