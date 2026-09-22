@@ -10,3 +10,6 @@
 ## Existing blockers
 - [ ] User emails: blocked until a sender domain is connected
 - [ ] Vercel OAuth publish: blocked pending OAuth client ID and secret
+
+- [x] Inspectable floating plan (plan mode) with editable tasks, approval, live progress
+- [x] Collaboration: email invites, roles, accept/decline, shared projects (in-app invites; no outbound email yet)
