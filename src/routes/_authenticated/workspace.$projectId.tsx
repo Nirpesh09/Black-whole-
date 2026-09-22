@@ -456,6 +456,14 @@ function Workspace() {
         }}
       />
 
+      <ShareDialog
+        projectId={projectId}
+        projectName={projectQ.data?.name ?? "this project"}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+      />
+
+
       <GithubDialog
         open={githubOpen}
         onOpenChange={setGithubOpen}
