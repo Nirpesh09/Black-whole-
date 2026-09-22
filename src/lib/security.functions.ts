@@ -39,7 +39,16 @@ export const signUpSecure = createServerFn({ method: "POST" })
     const policyError = validatePasswordPolicy(data.password);
     if (policyError) return { ok: false, error: policyError };
 
-    const { createPublicAuthClient } = await import("./auth-guard.server");
+    const { createPublicAuthClient, ipRateLimited, recordLoginAttempt, clientIp } = await import(
+      "./auth-guard.server"
+    );
+
+    // Sign-up is rate limited per network so one machine cannot mint accounts
+    // in bulk. The threshold is deliberately tighter than the sign-in one.
+    const ip = clientIp(getRequest().headers);
+    if (await ipRateLimited(ip, 10, 60)) return { ok: false, error: TOO_MANY };
+    await recordLoginAttempt(data.email, ip, false);
+
     const supabase = createPublicAuthClient();
     const { data: result, error } = await supabase.auth.signUp({
       email: data.email,
