@@ -439,73 +439,11 @@ a[aria-label*="Lovable"] {
 .animate-shake         { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
 .animate-fade-slide-up { animation: fade-slide-up 0.6s ease-out both; }
 
-/* Homepage logo: sculptural glass with restrained orbital motion. */
-.warp-logo-stage {
-  position: relative;
-  z-index: 1;
-  width: 190px;
-  height: 190px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 12px;
-  perspective: 800px;
-}
-.warp-logo-aura {
-  position: absolute;
-  inset: 17%;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--primary) 45%, transparent);
-  filter: blur(34px);
-  animation: warp-logo-breathe 3.8s ease-in-out infinite;
-}
-.warp-logo-glass {
-  position: relative;
-  z-index: 2;
-  padding: 8px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--primary-foreground) 40%, transparent);
-  background: color-mix(in oklab, var(--background) 20%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--primary-foreground) 55%, transparent), 0 24px 55px color-mix(in oklab, var(--foreground) 48%, transparent);
-  backdrop-filter: blur(18px) saturate(150%);
-  overflow: hidden;
-}
-.warp-logo-glint {
-  position: absolute;
-  inset: -40%;
-  background: linear-gradient(115deg, transparent 40%, color-mix(in oklab, var(--primary-foreground) 55%, transparent) 49%, transparent 57%);
-  animation: warp-logo-glint 4.8s ease-in-out infinite;
-  pointer-events: none;
-}
-.warp-logo-orbit {
-  position: absolute;
-  border: 1px solid color-mix(in oklab, var(--primary-foreground) 24%, transparent);
-  border-radius: 999px;
-  transform: rotateX(66deg) rotateZ(10deg);
-}
-.warp-logo-orbit-outer { inset: 6px; animation: warp-orbit 12s linear infinite; }
-.warp-logo-orbit-inner { inset: 26px; animation: warp-orbit-reverse 8s linear infinite; }
-.warp-logo-orbit i {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--primary);
-  box-shadow: 0 0 14px var(--primary);
-}
-.warp-logo-orbit i:first-child { top: -3px; left: 50%; }
-.warp-logo-orbit i:nth-child(2) { bottom: -3px; left: 22%; }
-@keyframes warp-logo-breathe { 0%, 100% { opacity: .48; transform: scale(.88); } 50% { opacity: .92; transform: scale(1.15); } }
-@keyframes warp-logo-glint { 0%, 28% { transform: translateX(-70%); opacity: 0; } 42% { opacity: 1; } 58%, 100% { transform: translateX(70%); opacity: 0; } }
-@keyframes warp-orbit { to { transform: rotateX(66deg) rotateZ(370deg); } }
-@keyframes warp-orbit-reverse { to { transform: rotateX(66deg) rotateZ(-350deg); } }
 @media (prefers-reduced-motion: reduce) {
   .animate-float-up,
   .animate-pulse-ring,
   .animate-shake,
-  .animate-fade-slide-up,
-  .warp-logo-aura,
-  .warp-logo-glint,
-  .warp-logo-orbit { animation: none !important; }
+  .animate-fade-slide-up { animation: none !important; }
 }
 
 @keyframes warp-shimmer {

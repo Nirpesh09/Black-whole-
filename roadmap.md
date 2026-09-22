@@ -4,6 +4,7 @@
 - Vercel OAuth + one-click publish (callback route live, needs client_id/secret from user)
 
 ## Done
+- Removed the selected animated logo image from the public homepage
 - Provider key modal + BYOK model picker
 - Contact + FAQ pages, shared public header/footer
 - Docs/FAQ/Contact linked in homepage nav and footer
