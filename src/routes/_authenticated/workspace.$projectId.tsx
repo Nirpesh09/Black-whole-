@@ -335,7 +335,10 @@ function Workspace() {
               <iframe
                 title="Live preview"
                 srcDoc={html}
-                sandbox="allow-scripts allow-same-origin"
+                // No `allow-same-origin` and no `allow-top-navigation`: links and
+                // buttons inside a generated page stay inside the preview frame
+                // and can never navigate the workspace itself.
+                sandbox="allow-scripts allow-forms allow-modals"
                 className="h-full w-full border-0 bg-white"
               />
             )}
