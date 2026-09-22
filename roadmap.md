@@ -22,4 +22,5 @@
 - [ ] Part B dashboard design-system pass (spacing scale, icon set, scroll reveal)
 - [ ] Part E AdSense content/link/mobile audit
 - [ ] No real terminal: Cloudflare Workers edge runtime has no OS/child_process
-- [ ] Real per-project sandbox terminal (streamed stdout/stderr, resource limits, egress logging, deny-list) — BLOCKED: needs an external sandbox provider (E2B / Daytona / Fly machines) + API key; edge runtime cannot execute commands
+- [x] Sandbox terminal — CLOSED by user choice ("keep honest in-app checks"). Implemented instead: src/lib/project-checks.server.ts (real @babel/parser script checks, real HTML nesting + inline-script checks, real JSON validation, deny-list screening) exposed as the `run_checks` agent tool. No shell exists on the edge runtime; commands are never faked.
+- [x] Checkpoint history panel UI (src/components/workspace/HistoryPanel.tsx, real restore)
