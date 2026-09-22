@@ -150,7 +150,11 @@ function Dashboard() {
   }
 
   return (
-    <div className="relative min-h-screen" style={{ background: V.bg, color: V.text }}>
+    <div
+      className="dash-root relative min-h-screen"
+      data-theme={theme}
+      style={{ background: V.bg, color: V.text }}
+    >
       <DashBackground />
 
       <div className="relative flex min-h-screen">
