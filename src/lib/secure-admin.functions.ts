@@ -87,7 +87,9 @@ export const getAdminEntryState = createServerFn({ method: "POST" })
  */
 export const unlockAdminConsole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ code: z.string().min(6).max(20) }).parse(data))
+  .inputValidator((data: unknown) =>
+    z.object({ code: z.string().min(6).max(20), fp: z.string().max(400).nullish() }).parse(data),
+  )
   .handler(async ({ data, context }) => {
     const admin = await import("./admin-session.server");
     const request = getRequest();
