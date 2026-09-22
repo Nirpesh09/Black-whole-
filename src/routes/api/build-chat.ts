@@ -171,7 +171,7 @@ function mergeSameRole<T extends { role: string; content: unknown }>(messages: T
 }
 
 function dbgDump<T>(m: T): T {
-  console.log("[dbg] full", JSON.stringify(m).slice(0, 4000));
+  console.log("[dbg] tail", JSON.stringify((m as unknown[]).slice(-4)).slice(0, 3000));
   return m;
 }
 
