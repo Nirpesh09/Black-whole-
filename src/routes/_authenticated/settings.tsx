@@ -22,14 +22,23 @@ import {
   Copy,
   Share2,
   ShieldCheck,
+  Bot,
+  Github,
+  Rocket,
+  Bell,
+  Database,
 } from "lucide-react";
-import { CosmicBackground } from "@/components/cosmic/cosmic-background";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
 import { updateProfile, setPlan, getLedger, getReferralInfo } from "@/lib/user.functions";
 import { SecurityTab } from "@/components/settings/SecurityTab";
 import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { ProviderModal } from "@/components/agent/ProviderModal";
+import { GithubDialog, useGithubStatus } from "@/components/github/GithubDialog";
+import { useBuildPreferences } from "@/hooks/use-build-preferences";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — Warp" }] }),
@@ -40,9 +49,14 @@ const TABS = [
   { id: "account", label: "Account", icon: User },
   { id: "security", label: "Security", icon: ShieldCheck },
   { id: "billing", label: "Billing", icon: CreditCard },
-  { id: "invite", label: "Invite & Earn", icon: Gift },
-  { id: "keys", label: "API Keys", icon: KeyRound },
+  { id: "providers", label: "AI Providers", icon: KeyRound },
+  { id: "build", label: "Build defaults", icon: Bot },
+  { id: "source", label: "GitHub", icon: Github },
+  { id: "publishing", label: "Publishing", icon: Rocket },
+  { id: "notifications", label: "Notifications", icon: Bell },
   { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "data", label: "Data & privacy", icon: Database },
+  { id: "invite", label: "Invite & Earn", icon: Gift },
 ] as const;
 
 
@@ -55,13 +69,13 @@ function SettingsPage() {
 
   return (
     <div className="relative min-h-screen">
-      <CosmicBackground />
+      <div className="fixed inset-0 bg-background" aria-hidden="true" />
       <header className="flex items-center justify-between px-6 py-5">
-        <Link to="/">
+        <Link to="/dashboard">
           <CosmicWordmark />
         </Link>
         <Link
-          to="/"
+          to="/dashboard"
           className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" /> Back
@@ -101,8 +115,13 @@ function SettingsPage() {
             {tab === "security" && <SecurityTab />}
             {tab === "billing" && <BillingTab plan={me?.profile?.plan ?? "free"} balance={me?.credits?.balance ?? 0} />}
             {tab === "invite" && <InviteTab />}
-            {tab === "keys" && <KeysTab />}
+            {tab === "providers" && <ProvidersTab />}
+            {tab === "build" && <BuildDefaultsTab />}
+            {tab === "source" && <SourceControlTab />}
+            {tab === "publishing" && <PublishingTab />}
+            {tab === "notifications" && <NotificationsTab />}
             {tab === "appearance" && <AppearanceTab />}
+            {tab === "data" && <DataPrivacyTab />}
 
           </motion.div>
         </div>
