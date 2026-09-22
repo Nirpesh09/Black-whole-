@@ -55,14 +55,29 @@ export const getAdminEntryState = createServerFn({ method: "POST" })
     const { listCredentials } = await import("./webauthn.server");
     const hasBiometric = (await listCredentials(context.userId)).length > 0;
 
+    const { data: ownerRow } = await context.supabase.rpc("is_owner", {
+      _user_id: context.userId,
+    });
+    const knownDevice = isAdmin ? await device.isKnownDevice(context.userId, fingerprint) : true;
+    const intel = isAdmin ? await device.ipIntel(ip) : null;
+    const ipFlagged = !!intel && (intel.vpn || intel.proxy || intel.tor);
+
     return {
       isAdmin,
+      isOwner: !!ownerRow,
       hasMfa,
       hasBiometric,
       hasGrant: await admin.hasValidGrant(context.userId),
       blocked: block > 0,
       blockedMinutes: block,
       attemptsLeft: Math.max(0, ADMIN_RATE_LIMIT - attempts),
+      knownDevice,
+      ipFlagged,
+      ipReason: ipFlagged
+        ? [intel?.vpn && "VPN", intel?.proxy && "proxy", intel?.tor && "Tor"]
+            .filter(Boolean)
+            .join(" / ")
+        : null,
     };
   });
 
