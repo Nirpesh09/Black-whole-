@@ -1,4 +1,6 @@
 import {
+  BrainCircuit,
+  ChevronDown,
   CircleUserRound,
   Code2,
   FileUp,
@@ -9,8 +11,18 @@ import {
   Paperclip,
   Rocket,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
+import { useBuildPreferences } from "@/hooks/use-build-preferences";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   PromptInput,
   PromptInputFooter,
@@ -40,6 +52,13 @@ const QUICK_ACTIONS: QuickAction[] = [
   { icon: <ImageIcon />, label: "Image Assets", prompt: "Build a visual page around the images I attach, with a polished responsive layout." },
 ];
 
+const PROMPT_REEL = [
+  "Design a spatial finance dashboard with live market intelligence",
+  "Build a cinematic portfolio for an award-winning architecture studio",
+  "Create a collaborative product roadmap with realtime presence",
+  "Launch a refined commerce experience for an independent design label",
+];
+
 export function RuixenMoonChat({
   creating,
   onSubmit,
@@ -58,18 +77,35 @@ function MoonChatContent({ creating, onSubmit }: { creating: boolean; onSubmit: 
   const controller = usePromptInputController();
   const attachments = usePromptInputAttachments();
   const message = controller.textInput.value;
+  const { modelId, choose } = useModelChoice();
+  const { mode, setMode, reasoning, setReasoning } = useBuildPreferences();
+  const [promptIndex, setPromptIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setPromptIndex((current) => (current + 1) % PROMPT_REEL.length), 3600);
+    return () => window.clearInterval(timer);
+  }, []);
 
   return (
     <section className="relative mx-auto flex w-full max-w-5xl flex-col items-center text-center">
-      <div className="moon-mark" aria-hidden="true">
-        <span />
-      </div>
-      <h1 className="mt-7 font-sans text-4xl font-semibold not-italic text-[var(--d-text)] sm:text-5xl">
-        Warp AI
+      <div className="command-kicker">WARP / CREATE</div>
+      <h1 className="mt-6 max-w-3xl font-sans text-4xl font-semibold not-italic text-[var(--d-text)] sm:text-6xl">
+        Construct what comes next.
       </h1>
-      <p className="mt-3 text-sm text-[var(--d-muted)] sm:text-base">
-        Build something remarkable. Start with a request below.
-      </p>
+      <div className="mt-5 h-7 max-w-3xl overflow-hidden px-4 text-sm sm:text-base">
+        <AnimatePresence mode="wait">
+          <motion.p
+            key={promptIndex}
+            initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -14, filter: "blur(6px)" }}
+            transition={{ duration: 0.45 }}
+            className="command-prompt-reel"
+          >
+            {PROMPT_REEL[promptIndex]}
+          </motion.p>
+        </AnimatePresence>
+      </div>
 
       <PromptInput
         accept="image/*,.pdf,.txt,.md,.json,.csv"
@@ -81,7 +117,7 @@ function MoonChatContent({ creating, onSubmit }: { creating: boolean; onSubmit: 
           if (!prompt || creating) return;
           await onSubmit(prompt);
         }}
-        className="moon-composer mt-9 max-w-3xl text-left"
+        className="command-composer mt-9 max-w-3xl text-left"
       >
         <PromptInputTextarea
           aria-label="Describe what you want to build"
@@ -89,7 +125,7 @@ function MoonChatContent({ creating, onSubmit }: { creating: boolean; onSubmit: 
           disabled={creating}
           className="max-h-[150px] min-h-24 px-4 py-4 text-[15px] leading-6 text-[var(--d-text)] placeholder:text-[var(--d-faint)] sm:min-h-28"
         />
-        <PromptInputFooter className="border-t border-[var(--d-border)] px-3 py-3">
+        <PromptInputFooter className="flex-wrap border-t border-[var(--d-border)] px-3 py-3">
           <PromptInputTools>
             <PromptInputButton
               type="button"
@@ -104,6 +140,34 @@ function MoonChatContent({ creating, onSubmit }: { creating: boolean; onSubmit: 
                 {attachments.files.length === 1 ? attachments.files[0]?.filename : `${attachments.files.length} files attached`}
               </span>
             )}
+            <div className="flex h-8 items-center rounded-md border border-[var(--d-border)] bg-[var(--d-panel)] p-0.5">
+              {(["build", "plan"] as const).map((item) => (
+                <Button
+                  key={item}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setMode(item)}
+                  aria-pressed={mode === item}
+                  className={`h-7 px-2.5 capitalize ${mode === item ? "bg-[var(--d-panel-strong)] text-[var(--d-text)]" : "text-[var(--d-faint)]"}`}
+                >
+                  {item}
+                </Button>
+              ))}
+            </div>
+            <ModelPicker value={modelId} onChange={choose} />
+            <Select value={reasoning} onValueChange={(value) => setReasoning(value as typeof reasoning)}>
+              <SelectTrigger className="h-8 w-[116px] border-[var(--d-border)] bg-[var(--d-panel)] text-xs text-[var(--d-muted)]">
+                <BrainCircuit className="h-3.5 w-3.5" />
+                <SelectValue />
+                <ChevronDown className="hidden" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="standard">Standard</SelectItem>
+                <SelectItem value="deep">Deep</SelectItem>
+                <SelectItem value="expert">Expert</SelectItem>
+              </SelectContent>
+            </Select>
           </PromptInputTools>
           <PromptInputSubmit
             status={creating ? "submitted" : "ready"}
@@ -113,14 +177,14 @@ function MoonChatContent({ creating, onSubmit }: { creating: boolean; onSubmit: 
         </PromptInputFooter>
       </PromptInput>
 
-      <div className="mt-6 flex max-w-4xl flex-wrap items-center justify-center gap-2.5">
+      <div className="mt-6 flex max-w-4xl flex-wrap items-center justify-center gap-2">
         {QUICK_ACTIONS.map((action) => (
           <Button
             key={action.label}
             type="button"
             variant="outline"
             onClick={() => controller.textInput.setInput(action.prompt)}
-            className="h-9 rounded-full border-[var(--d-border)] bg-[var(--d-panel)] px-3 text-xs text-[var(--d-muted)] shadow-none hover:border-[var(--d-border-strong)] hover:bg-[var(--d-panel-hover)] hover:text-[var(--d-text)]"
+            className="h-8 rounded-md border-[var(--d-border)] bg-[var(--d-panel)] px-3 text-[11px] text-[var(--d-muted)] shadow-none hover:border-[var(--d-border-strong)] hover:bg-[var(--d-panel-hover)] hover:text-[var(--d-text)]"
           >
             {action.icon}
             {action.label}

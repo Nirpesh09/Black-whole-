@@ -65,11 +65,7 @@ export const updateAgentConfig = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// ---- Agent secrets (stored obfuscated; values never returned to the client) ----
-
-function encode(value: string) {
-  return Buffer.from(value, "utf8").toString("base64");
-}
+// ---- Agent secrets (encrypted server-side; values never returned to the client) ----
 
 export const listAgentSecrets = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -104,6 +100,8 @@ export const upsertAgentSecret = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { encryptSecret } = await import("@/lib/provider-crypto.server");
+    const encryptedValue = encryptSecret(data.value);
     const { data: existing } = await supabase
       .from("agent_secrets")
       .select("id")
@@ -115,7 +113,7 @@ export const upsertAgentSecret = createServerFn({ method: "POST" })
     if (existing) {
       const { error } = await supabase
         .from("agent_secrets")
-        .update({ secret_value_encrypted: encode(data.value) })
+        .update({ secret_value_encrypted: encryptedValue })
         .eq("id", existing.id)
         .eq("user_id", userId);
       if (error) throw new Error(error.message);
@@ -126,7 +124,7 @@ export const upsertAgentSecret = createServerFn({ method: "POST" })
       agent_id: data.agentId,
       user_id: userId,
       secret_name: data.name,
-      secret_value_encrypted: encode(data.value),
+      secret_value_encrypted: encryptedValue,
     });
     if (error) throw new Error(error.message);
     return { ok: true, updated: false };

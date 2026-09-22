@@ -1043,7 +1043,7 @@ function AuthenticatedHome() {
   const touch = useServerFn(touchActivity);
   const { connected, toggle, connectedList } = useConnectedPlugins();
   const credits      = me?.credits?.balance ?? null;
-  const modelUnlocked = (me?.profile?.plan ?? "free") !== "free";
+  const modelUnlocked = (me?.profile?.plan ?? "free") !== "free" || !!me?.isOwner;
   const currentModel = MODEL_OPTIONS.find((m) => m.id === selectedModel) ?? MODEL_OPTIONS[0];
   const busy         = submitting || analyzing;
   const displayName  = me?.profile?.display_name ?? "you";
@@ -1078,7 +1078,7 @@ function AuthenticatedHome() {
   }, [prompt]);
 
   function selectModel(id: AIModel) {
-    if (!canUseModel(id, { isPro: modelUnlocked, email: user?.email })) { toast.error("Max mode is available on Pro."); return; }
+    if (!canUseModel(id, { isPro: modelUnlocked, isOwner: !!me?.isOwner })) { toast.error("Max mode is available on Pro."); return; }
     setSelectedModel(id); localStorage.setItem(MODEL_STORAGE_KEY, id); setModelOpen(false);
   }
 

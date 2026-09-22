@@ -6,8 +6,6 @@
 // Free accounts build by connecting their own provider API key (BYOK), which
 // bypasses these modes entirely.
 
-export const OWNER_EMAIL = "parulnirpesh@gmail.com";
-
 export type WarpModel = {
   /** Mode id persisted in localStorage and sent to the build API. */
   id: "power" | "max";
@@ -57,15 +55,11 @@ export function gatewayModelFor(id?: string | null): string {
   return WARP_MODELS[0]!.gateway;
 }
 
-export function isOwnerEmail(email?: string | null): boolean {
-  return (email ?? "").toLowerCase() === OWNER_EMAIL;
-}
-
 /** Warp-hosted modes are Pro/owner only. Free users connect their own key. */
-export function canUseModel(id: string, opts: { isPro: boolean; email?: string | null }): boolean {
+export function canUseModel(id: string, opts: { isPro: boolean; isOwner?: boolean }): boolean {
   const model = WARP_MODELS.find((m) => m.id === id);
   if (!model) return false;
-  return !model.locked || opts.isPro || isOwnerEmail(opts.email);
+  return !model.locked || opts.isPro || !!opts.isOwner;
 }
 
 /** Resolves a requested mode to one the user is actually allowed to run. */
@@ -76,7 +70,7 @@ export function isOwnKeyModel(id?: string | null): boolean {
 
 export function resolveAllowedModel(
   id: string | undefined | null,
-  opts: { isPro: boolean; email?: string | null },
+  opts: { isPro: boolean; isOwner?: boolean },
 ): string {
   const wanted = findModel(id);
   return canUseModel(wanted.id, opts) ? wanted.id : DEFAULT_MODEL_ID;

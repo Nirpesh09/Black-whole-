@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CONNECT_OWN_MODEL_ID, ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import type { Activity } from "@/components/agent/activity";
+import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import {
   PlanCard,
   plansFromParts,
@@ -204,7 +205,7 @@ export function BuildChat({
   powerRef.current = modelId === "max";
 
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
-  const [buildMode, setBuildMode] = useState<"build" | "plan">("build");
+  const { mode: buildMode, setMode: setBuildMode, reasoning } = useBuildPreferences();
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
   const lastSiteRef = useRef<string>("");
@@ -224,10 +225,11 @@ export function BuildChat({
             model: modelRef.current,
             powerMode: powerRef.current,
             mode: modeRef.current,
+            reasoning,
           },
         }),
       }),
-    [projectId],
+    [projectId, reasoning],
   );
 
 

@@ -35,7 +35,7 @@ export function ProjectGallery({
     <section>
       <div className="mb-4 flex items-center justify-between">
         <div>
-          <h2 className="text-[22px] font-semibold" style={{ color: V.text }}>
+          <h2 className="font-sans text-lg font-medium not-italic" style={{ color: V.text }}>
             Recent projects
           </h2>
           <p className="text-[12.5px]" style={{ color: V.faint }}>
@@ -49,7 +49,7 @@ export function ProjectGallery({
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="h-52 animate-pulse rounded-2xl"
+              className="h-52 animate-pulse rounded-md"
               style={{ background: V.panel, border: `1px solid ${V.border}` }}
             />
           ))}
@@ -81,7 +81,7 @@ function ProjectCard({ project, index }: { project: GalleryProject; index: numbe
       <Link
         to="/workspace/$projectId"
         params={{ projectId: project.id }}
-      className="group relative block w-full min-w-0 overflow-hidden rounded-xl bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+      className="group relative block w-full min-w-0 overflow-hidden rounded-md bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
         style={{ background: V.panel, border: `1px solid ${V.border}` }}
       >
         <div className="relative aspect-[16/10] overflow-hidden border-b bg-muted" style={{ borderColor: V.border }}>
@@ -127,7 +127,7 @@ function ProjectCard({ project, index }: { project: GalleryProject; index: numbe
 function EmptyState({ onCreate, creating, hasQuery }: { onCreate: () => void; creating: boolean; hasQuery: boolean }) {
   return (
     <div
-      className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-16 text-center"
+      className="flex flex-col items-center justify-center rounded-md bg-card px-6 py-16 text-center"
       style={{ background: V.panel, border: `1px dashed ${V.borderStrong}` }}
     >
       <span className="grid h-14 w-14 place-items-center rounded-2xl" style={{ background: V.panelStrong, color: V.cyan }}>

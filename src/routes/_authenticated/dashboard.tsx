@@ -111,12 +111,12 @@ function Dashboard() {
             onToggleTheme={toggle}
           />
 
-          <div className="mx-auto max-w-6xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
+          <div className="mx-auto max-w-6xl px-4 pb-16 pt-24 sm:px-8 sm:pt-32">
             <RuixenMoonChat
               creating={creating}
               onSubmit={startProject}
             />
-            <div className="mt-16 border-t border-[var(--d-border)] pt-10 sm:mt-20 sm:pt-12">
+            <div className="mt-20 border-t border-[var(--d-border)] pt-9 sm:mt-28 sm:pt-11">
               <ProjectGallery
                 projects={gallery}
                 loading={projectsQuery.isLoading}

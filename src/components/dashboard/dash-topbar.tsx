@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Moon, Search, Sun, Zap } from "lucide-react";
+import { ChevronRight, Search, Zap } from "lucide-react";
 import { WarpLogo } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,6 @@ export function DashTopbar({
   balance,
   search,
   onSearch,
-  theme,
-  onToggleTheme,
 }: {
   balance: number;
   search: string;
@@ -61,19 +59,6 @@ export function DashTopbar({
         <span style={{ color: V.text }}>{balance}</span>
         <span className="hidden sm:inline">credits</span>
       </Link>
-
-      <Button
-        type="button"
-        onClick={onToggleTheme}
-        variant="ghost"
-        size="icon"
-        className="grid h-9 w-9 place-items-center rounded-xl transition hover:-translate-y-0.5"
-        style={{ background: V.panel, border: `1px solid ${V.border}`, color: V.muted }}
-        aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-        title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-      >
-        {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-      </Button>
 
       <UserMenu showCredits={false} />
     </header>

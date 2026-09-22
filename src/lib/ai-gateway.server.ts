@@ -133,14 +133,17 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
 }
 
 /** Request options required by stateless OpenAI Responses models. */
-export function getModelProviderOptions(model?: AIModel | null) {
+export function getModelProviderOptions(
+  model?: AIModel | null,
+  reasoning: "standard" | "deep" | "expert" = "standard",
+) {
   if (isByok(model)) return undefined;
   const modelId = resolveGatewayModelId(model);
   if (!getGatewayKey() || !modelId.startsWith("openai/")) return undefined;
   return {
     openai: {
       forceReasoning: true,
-      reasoningEffort: "medium",
+      reasoningEffort: reasoning === "expert" ? "high" : reasoning === "deep" ? "medium" : "low",
       reasoningSummary: "auto",
       store: false,
       include: ["reasoning.encrypted_content"],
