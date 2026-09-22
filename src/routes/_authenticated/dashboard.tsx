@@ -113,6 +113,30 @@ function Dashboard() {
   const buildCount = usage?.recentActivity?.filter((entry) => entry.delta < 0).length ?? 0;
   const displayName = me?.profile?.display_name?.split(" ")[0] || "Builder";
   const plan = me?.profile?.plan ?? "free";
+  const ledger = (usage?.recentActivity ?? []) as LedgerEntry[];
+
+  const tableRows: TableProject[] = useMemo(
+    () =>
+      projects.map((p) => ({
+        id: p.id,
+        title: projectTitle(p),
+        status: p.status,
+        published: p.published,
+        updated_at: p.updated_at,
+      })),
+    [projects],
+  );
+
+  const profile = {
+    displayName: me?.profile?.display_name || "Builder",
+    username: (me?.profile as { username?: string | null } | undefined)?.username ?? null,
+    email: (me?.profile as { email?: string | null } | undefined)?.email ?? null,
+    avatarUrl: (me?.profile as { avatar_url?: string | null } | undefined)?.avatar_url ?? null,
+    plan,
+    joined: (me?.profile as { created_at?: string | null } | undefined)?.created_at ?? null,
+    projects: projects.length,
+    published: publishedCount,
+  };
 
   async function startProject(prompt = "New project") {
     if (creating) return;
