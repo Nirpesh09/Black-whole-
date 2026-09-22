@@ -396,6 +396,8 @@ export const Route = createFileRoute("/api/build-chat")({
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
           `- list_files / read_file: inspect the project's current code before changing it.`,
+          `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
+          `- run_checks: run real parser-based checks over the project's files after a build, and screen any shell command the user asks for. There is NO shell in this environment; never claim a command ran or invent terminal output.`,
           `- build_website: create or modify the real multi-file site. Writes every file to durable storage and self-reviews the result before returning.`,
           ``,
           planMode
