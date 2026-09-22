@@ -131,7 +131,17 @@ function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
         return state === "output-available" || state === "output-error";
       }),
     }))
-    .filter((message) => (message.parts ?? []).length > 0);
+    // Progress-only turns (activity events, no text or tool result) carry no
+    // content for the model and make the whole request invalid.
+    .filter((message) =>
+      (message.parts ?? []).some(
+        (part) =>
+          (part.type === "text" && part.text.trim().length > 0) ||
+          part.type === "reasoning" ||
+          part.type === "file" ||
+          part.type.startsWith("tool-"),
+      ),
+    );
 }
 
 export const Route = createFileRoute("/api/build-chat")({
