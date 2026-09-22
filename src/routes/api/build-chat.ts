@@ -197,10 +197,6 @@ function mergeSameRole<T extends { role: string; content: unknown }>(messages: T
   return out;
 }
 
-function dbgDump<T>(m: T): T {
-  console.log("[dbg] tail", JSON.stringify((m as unknown[]).slice(-4)).slice(0, 3000));
-  return m;
-}
 
 /** A turn that converts to no content at all makes the whole request invalid. */
 function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
