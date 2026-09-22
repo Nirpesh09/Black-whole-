@@ -138,7 +138,7 @@ function shrink(value: unknown, depth = 0): unknown {
   return value;
 }
 
-function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
+function sanitizeHistory(messages: UIMessage[], keepToolParts = true): UIMessage[] {
   const lastIndex = messages.length - 1;
   return messages
     .map((message, index) => ({
@@ -885,7 +885,9 @@ export const Route = createFileRoute("/api/build-chat")({
               system,
               messages: mergeSameRole(
                 withoutEmptyTurns(
-                  await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
+                  await convertToModelMessages(
+                    sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
+                  ),
                 ),
               ),
               tools,

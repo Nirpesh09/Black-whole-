@@ -38,15 +38,6 @@ function lovableGateway() {
       "Lovable-API-Key": key,
       "X-Lovable-AIG-SDK": "vercel-ai-sdk",
     },
-    fetch: async (input, init) => {
-      const res = await fetch(input as RequestInfo, init);
-      if (!res.ok) {
-        const clone = res.clone();
-        await (await import("node:fs/promises")).writeFile("/tmp/badreq.json", String(init?.body ?? ""));
-        console.log("[dbg] res", res.status, (await clone.text()).slice(0, 500));
-      }
-      return res;
-    },
   });
 }
 
