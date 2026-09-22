@@ -19,6 +19,9 @@ import {
   MessageSquare,
   RotateCcw,
   Terminal,
+  ListChecks,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
@@ -46,6 +49,7 @@ import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
 import { ProjectTerminal } from "@/components/workspace/ProjectTerminal";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (s: Record<string, unknown>): { fresh?: boolean } => ({
@@ -131,85 +135,84 @@ function Workspace() {
   const showUsageWarning = balance !== null && balance > 0 && balance <= 3;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-workspace-canvas">
       <LiveClock />
       {/* Top bar */}
-      <header className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2.5">
+      <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Link to="/" className="shrink-0">
             <CosmicWordmark size={28} />
           </Link>
-          <span className="text-muted-foreground">/</span>
+          <span className="hidden text-muted-foreground sm:inline">/</span>
           <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
         </div>
-        <div className="flex items-center gap-2">
-          <div className="hidden items-center rounded-lg border border-border/60 bg-card/60 p-0.5 sm:flex">
-            <button
-              type="button"
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="hidden items-center rounded-md border border-border bg-secondary p-0.5 lg:flex">
+            <Button
+              type="button" variant="ghost" size="sm"
               onClick={() => { setFocusMode("chat"); setMobilePane("chat"); setPreviewFull(false); }}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium ${focusMode === "chat" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+              className={focusMode === "chat" ? "bg-card shadow-sm" : "text-muted-foreground"}
             >
               <MessageSquare className="h-3.5 w-3.5" /> Chat
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              type="button" variant="ghost" size="sm"
               onClick={() => { setFocusMode("preview"); setMobilePane("preview"); setPreviewFull(false); setView("preview"); }}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium ${focusMode === "preview" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+              className={focusMode === "preview" ? "bg-card shadow-sm" : "text-muted-foreground"}
             >
               <Eye className="h-3.5 w-3.5" /> Preview
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              type="button" variant="ghost" size="icon-sm"
               onClick={() => { setFocusMode("split"); setMobilePane("chat"); setPreviewFull(false); setView("preview"); }}
-              className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
               aria-label="Reset workspace layout"
               title="Reset workspace layout"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
           {showUsageWarning && (
             <Link
               to="/usage"
-              className="hidden items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 border border-amber-200 hover:bg-amber-100 sm:flex"
+              className="hidden items-center gap-1.5 rounded-md border border-warning/20 bg-warning/10 px-2.5 py-1.5 text-xs font-medium text-warning xl:flex"
             >
               <AlertTriangle className="h-3 w-3" />
               Low usage — {balance} credits left
             </Link>
           )}
           <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />
-          <button
+          <Button
+            type="button" variant="outline" size="sm"
             onClick={() => setGithubOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-secondary"
             title="GitHub"
           >
             <Github className="h-4 w-4" />
             <span className="hidden sm:inline">
               {projectQ.data?.github_repo ? "Synced" : "GitHub"}
             </span>
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button" size="sm"
             onClick={() => setPublishOpen(true)}
             disabled={!html}
-            className="flex items-center gap-1.5 rounded-lg bg-gradient-cosmic px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
           >
-            <Rocket className="h-4 w-4" /> Publish
-          </button>
+            <Rocket className="h-4 w-4" /> <span className="hidden sm:inline">Publish</span>
+          </Button>
           <UserMenu />
         </div>
       </header>
 
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Chat stays full-screen while the agent is working; it splits into
             two panels only once a real build has finished. */}
 
 
         {/* Chat panel */}
         <section
-          className={`w-full min-w-0 flex-col border-r border-white/10 bg-black transition-[width] duration-700 ease-in-out ${
+          className={`w-full min-w-0 flex-col border-r border-border bg-workspace-rail transition-[width] duration-200 ease-out ${
             focusMode === "preview" ? "hidden" : "md:flex"
-          } ${focusMode === "chat" ? "md:w-full" : split ? "md:w-[36%] lg:w-[32%]" : "md:w-full"
+          } ${focusMode === "chat" ? "md:w-full" : split ? "md:w-[380px] md:shrink-0" : "md:w-full"
           } ${mobilePane === "chat" ? "flex" : "hidden"}`}
         >
           <BuildChat
@@ -238,54 +241,46 @@ function Workspace() {
 
         {/* Preview / Code panel */}
         <section
-          className={`min-w-0 flex-col bg-[oklch(0.1_0.006_286)] ${
+          className={`min-w-0 flex-col bg-workspace-canvas ${
             previewFull
-              ? "fixed inset-0 z-[60] flex w-full"
-              : `relative w-full transition-[width] duration-700 ease-in-out ${
-                  focusMode === "chat" ? "md:hidden md:w-0" : focusMode === "preview" ? "md:flex md:w-full" : split ? "md:flex md:w-[64%] lg:w-[68%]" : "md:hidden md:w-0"
+              ? "fixed inset-0 z-[75] flex w-full"
+              : `relative w-full transition-[width] duration-200 ease-out ${
+                   focusMode === "chat" ? "md:hidden md:w-0" : focusMode === "preview" ? "md:flex md:w-full" : split ? "md:flex md:flex-1" : "md:hidden md:w-0"
                 } ${mobilePane === "preview" ? "flex" : "hidden"}`
           }`}
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">
-            <div className="flex items-center gap-1 rounded-lg bg-card/60 p-0.5">
-              <button
+          <div className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-5">
+            <div className="flex h-full min-w-0 items-center gap-4 overflow-x-auto sm:gap-6">
+              <button aria-selected={view === "preview"}
                 onClick={() => setView("preview")}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
-                  view === "preview" ? "bg-secondary text-foreground" : "text-muted-foreground"
-                }`}
+                className="workspace-tab flex h-full shrink-0 items-center gap-1.5 px-0"
               >
                 <Eye className="h-3.5 w-3.5" /> Preview
               </button>
-              <button
+              <button aria-selected={view === "code"}
                 onClick={() => setView("code")}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
-                  view === "code" ? "bg-secondary text-foreground" : "text-muted-foreground"
-                }`}
+                className="workspace-tab flex h-full shrink-0 items-center gap-1.5 px-0"
               >
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
-              <button
+              <button aria-selected={view === "terminal"}
                 onClick={() => setView("terminal")}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${view === "terminal" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+                className="workspace-tab flex h-full shrink-0 items-center gap-1.5 px-0"
               >
                 <Terminal className="h-3.5 w-3.5" /> Terminal
               </button>
               {agentPlan && (
-                <button
+                 <button aria-selected={view === "plan"}
                   onClick={() => setView("plan")}
-                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    view === "plan" ? "bg-secondary text-foreground" : "text-muted-foreground"
-                  }`}
+                   className="workspace-tab flex h-full shrink-0 items-center px-0"
                 >
                   Plan
                 </button>
               )}
               {activity && (
-                <button
+                 <button aria-selected={view === "activity"}
                   onClick={() => setView("activity")}
-                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    view === "activity" ? "bg-secondary text-foreground" : "text-muted-foreground"
-                  }`}
+                   className="workspace-tab flex h-full shrink-0 items-center px-0"
                 >
                   Activity
                 </button>
@@ -302,9 +297,8 @@ function Workspace() {
                   {projectQ.data.slug}.cosmic.host <ExternalLink className="h-3 w-3" />
                 </a>
               )}
-              <button
+               <Button type="button" variant="outline" size="icon-sm"
                 onClick={() => setPreviewFull((f) => !f)}
-                className="grid h-8 w-8 place-items-center rounded-lg border border-border/60 bg-card/60 text-muted-foreground transition-colors hover:text-foreground"
                 aria-label={previewFull ? "Exit full screen" : "Open full screen"}
                 title={previewFull ? "Exit full screen" : "Full screen preview"}
               >
@@ -313,7 +307,7 @@ function Workspace() {
                 ) : (
                   <Maximize2 className="h-4 w-4" />
                 )}
-              </button>
+               </Button>
             </div>
           </div>
 
@@ -360,7 +354,7 @@ function Workspace() {
             )}
             {html && view === "code" && (
               <div className="flex h-full min-h-0">
-                <div className="w-48 shrink-0 overflow-y-auto border-r border-border/60 bg-card/40 p-2 cosmic-scroll">
+                <div className="w-48 shrink-0 overflow-y-auto border-r border-border bg-card p-2 workspace-scroll">
                   <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                     Files
                   </p>
@@ -381,8 +375,8 @@ function Workspace() {
                     ),
                   )}
                 </div>
-                <pre className="h-full flex-1 overflow-auto p-4 text-xs leading-relaxed cosmic-scroll">
-                  <code className="font-mono text-muted-foreground">
+                <pre className="workspace-scroll h-full flex-1 overflow-auto bg-workspace-code p-4 text-xs leading-relaxed">
+                  <code className="font-mono text-workspace-code-foreground">
                     {(codeFiles.length ? codeFiles : [{ path: "index.html", content: html }])[
                       Math.min(activeCode, (codeFiles.length || 1) - 1)
                     ]?.content ?? html}
@@ -400,23 +394,22 @@ function Workspace() {
         </section>
 
         {/* Mobile pane switch */}
-        <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border/60 bg-card/90 p-1 shadow-elevated backdrop-blur md:hidden">
-          <button
-            onClick={() => setMobilePane("chat")}
-            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-              mobilePane === "chat" ? "bg-gradient-cosmic text-white" : "text-muted-foreground"
-            }`}
-          >
-            Chat
-          </button>
-          <button
-            onClick={() => setMobilePane("preview")}
-            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-              mobilePane === "preview" ? "bg-gradient-cosmic text-white" : "text-muted-foreground"
-            }`}
-          >
-            Preview
-          </button>
+        <div className="fixed inset-x-0 bottom-0 z-[60] grid h-14 grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+          {([
+            { label: "Chat", icon: MessageSquare, pane: "chat" as const, target: "preview" as const },
+            { label: "Preview", icon: Eye, pane: "preview" as const, target: "preview" as const },
+            { label: "Code", icon: Code2, pane: "preview" as const, target: "code" as const },
+            { label: "Activity", icon: ListChecks, pane: "preview" as const, target: "activity" as const },
+            { label: "Terminal", icon: Terminal, pane: "preview" as const, target: "terminal" as const },
+          ]).map((item) => {
+            const active = item.pane === "chat" ? mobilePane === "chat" : mobilePane === "preview" && view === item.target;
+            const Icon = item.icon;
+            return (
+              <button key={item.label} type="button" onClick={() => { setMobilePane(item.pane); if (item.pane === "preview") setView(item.target); }} className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active ? "text-primary" : "text-muted-foreground"}`}>
+                <Icon className="h-4 w-4" />{item.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
