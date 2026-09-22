@@ -14,7 +14,9 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdsensePolicyRouteImport } from './routes/adsense-policy'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DocsRouteImport } from './routes/docs'
+import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PeopleRouteImport } from './routes/people'
@@ -83,9 +85,19 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsRoute = DocsRouteImport.update({
   id: '/docs',
   path: '/docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -317,7 +329,9 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
   '/docs': typeof DocsRouteWithChildren
+  '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
@@ -367,6 +381,8 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
+  '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
@@ -417,7 +433,9 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
   '/docs': typeof DocsRouteWithChildren
+  '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
@@ -469,7 +487,9 @@ export interface FileRouteTypes {
     | '/about'
     | '/adsense-policy'
     | '/auth'
+    | '/contact'
     | '/docs'
+    | '/faq'
     | '/forgot-password'
     | '/mcp'
     | '/people'
@@ -519,6 +539,8 @@ export interface FileRouteTypes {
     | '/about'
     | '/adsense-policy'
     | '/auth'
+    | '/contact'
+    | '/faq'
     | '/forgot-password'
     | '/mcp'
     | '/people'
@@ -568,7 +590,9 @@ export interface FileRouteTypes {
     | '/about'
     | '/adsense-policy'
     | '/auth'
+    | '/contact'
     | '/docs'
+    | '/faq'
     | '/forgot-password'
     | '/mcp'
     | '/people'
@@ -620,7 +644,9 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdsensePolicyRoute: typeof AdsensePolicyRoute
   AuthRoute: typeof AuthRoute
+  ContactRoute: typeof ContactRoute
   DocsRoute: typeof DocsRouteWithChildren
+  FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   McpRoute: typeof McpRoute
   PeopleRoute: typeof PeopleRoute
@@ -678,11 +704,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs': {
       id: '/docs'
       path: '/docs'
       fullPath: '/docs'
       preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -1071,7 +1111,9 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdsensePolicyRoute: AdsensePolicyRoute,
   AuthRoute: AuthRoute,
+  ContactRoute: ContactRoute,
   DocsRoute: DocsRouteWithChildren,
+  FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   McpRoute: McpRoute,
   PeopleRoute: PeopleRoute,

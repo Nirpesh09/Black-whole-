@@ -9,8 +9,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
+import { cleanSignOut } from "@/lib/sign-out";
 
 export function UserMenu() {
   const navigate = useNavigate();
@@ -22,11 +22,8 @@ export function UserMenu() {
   const balance = me?.credits?.balance ?? 0;
   const plan = me?.profile?.plan ?? "free";
 
-  async function signOut() {
-    await qc.cancelQueries();
-    qc.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/", replace: true });
+  function signOut() {
+    void cleanSignOut(qc, (opts) => navigate(opts as never));
   }
 
   return (
