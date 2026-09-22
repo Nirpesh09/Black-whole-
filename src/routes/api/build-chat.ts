@@ -144,6 +144,32 @@ function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
     );
 }
 
+/**
+ * Some models reject two turns in a row from the same speaker, which happens
+ * whenever an earlier reply failed. Fold them into one turn.
+ */
+function mergeSameRole<T extends { role: string; content: unknown }>(messages: T[]): T[] {
+  const out: T[] = [];
+  for (const message of messages) {
+    const previous = out[out.length - 1];
+    const mergeable =
+      previous &&
+      previous.role === message.role &&
+      (message.role === "user" || message.role === "assistant") &&
+      Array.isArray(previous.content) &&
+      Array.isArray(message.content);
+    if (mergeable) {
+      out[out.length - 1] = {
+        ...previous,
+        content: [...(previous.content as unknown[]), ...(message.content as unknown[])],
+      } as T;
+      continue;
+    }
+    out.push(message);
+  }
+  return out;
+}
+
 /** A turn that converts to no content at all makes the whole request invalid. */
 function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
   return messages.filter((message) =>
@@ -828,8 +854,10 @@ export const Route = createFileRoute("/api/build-chat")({
             const result = streamText({
               model: getModelProvider(modelId),
               system,
-              messages: withoutEmptyTurns(
-                await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
+              messages: mergeSameRole(
+                withoutEmptyTurns(
+                  await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
+                ),
               ),
               tools,
               stopWhen: stepCountIs(50),
