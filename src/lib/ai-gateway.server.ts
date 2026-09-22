@@ -11,7 +11,7 @@ const LEGACY_ALIASES: Record<string, string> = {
 };
 
 // Google AI direct model IDs (OpenAI-compatible endpoint), used only as a fallback.
-const GOOGLE_FALLBACK_MODEL = "gemini-2.0-flash";
+const GOOGLE_FALLBACK_MODEL = "gemini-3.6-flash";
 
 function getGatewayKey(): string | null {
   return process.env.LOVABLE_API_KEY ?? null;
@@ -117,19 +117,83 @@ export function resolveGatewayModelId(model?: AIModel | null): string {
   return gatewayModelFor(aliased);
 }
 
+/** Google model used for a given Warp mode when running on the own key. */
+function googleModelFor(gatewayModelId: string): string {
+  // "max" maps to the frontier gateway model; give it the deeper Google model.
+  if (gatewayModelId.startsWith("openai/")) return "gemini-3.1-pro-preview";
+  return GOOGLE_FALLBACK_MODEL;
+}
+
 /**
- * Returns an AI SDK model provider. Prefers the Lovable gateway (if key is
- * set), otherwise falls back to Google AI directly.
+ * Own key first, Lovable Cloud second.
+ *
+ * Every request goes to the project's own Google AI key. If that key is out of
+ * quota, unauthorised, rate limited or the model is unavailable, the very same
+ * request is replayed against the Lovable AI Gateway automatically, so work
+ * never stops when the personal key runs out.
+ */
+function ownKeyFetchWithGatewayFallback(gatewayModelId: string): typeof fetch {
+  return async (input, init) => {
+    const res = await fetch(input as RequestInfo, init as RequestInit);
+    const gatewayKey = getGatewayKey();
+    if (res.ok || !gatewayKey) return res;
+    if (![401, 402, 403, 404, 429, 500, 502, 503].includes(res.status)) return res;
+
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+    } catch {
+      body = null;
+    }
+    if (!body) return res;
+
+    console.warn(
+      `[ai] own Google key returned ${res.status} — replaying on the Lovable gateway (${gatewayModelId})`,
+    );
+    body.model = gatewayModelId;
+    return fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Lovable-API-Key": gatewayKey,
+        "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+      },
+      body: JSON.stringify(body),
+      signal: (init as RequestInit | undefined)?.signal ?? null,
+    });
+  };
+}
+
+function googleFirstProvider(gatewayModelId: string) {
+  const key = getGoogleKey()!;
+  return createOpenAICompatible({
+    name: "google-own-key",
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: ownKeyFetchWithGatewayFallback(gatewayModelId),
+  })(googleModelFor(gatewayModelId));
+}
+
+/**
+ * Returns an AI SDK model provider. Uses the project's own provider key first
+ * and falls back to the Lovable gateway automatically when it is exhausted.
  */
 export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
+  if (getGoogleKey()) return googleFirstProvider(modelId);
   if (getGatewayKey()) {
     return modelId.startsWith("openai/")
       ? lovableResponses().responses(modelId)
       : lovableGateway()(modelId);
   }
   return googleDirectProvider()(GOOGLE_FALLBACK_MODEL);
+}
+
+/** True when calls currently run on the project's own provider key. */
+export function usingOwnProviderKey(): boolean {
+  return !!getGoogleKey();
 }
 
 /** Request options required by stateless OpenAI Responses models. */
@@ -139,6 +203,8 @@ export function getModelProviderOptions(
 ) {
   if (isByok(model)) return undefined;
   const modelId = resolveGatewayModelId(model);
+  // Own-key runs go to Google, which takes none of these Responses options.
+  if (getGoogleKey()) return undefined;
   if (!getGatewayKey() || !modelId.startsWith("openai/")) return undefined;
   return {
     openai: {
@@ -171,7 +237,7 @@ export async function callGeminiDirect(opts: {
       const { GoogleGenAI } = await import("@google/genai");
       const genai = new GoogleGenAI({ apiKey });
       const response = await genai.models.generateContent({
-        model: "gemini-2.0-flash",
+        model: "gemini-3.6-flash",
         contents: opts.prompt,
         config: opts.jsonMode ? { responseMimeType: "application/json" } : undefined,
       });

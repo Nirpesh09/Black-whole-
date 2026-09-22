@@ -16,11 +16,14 @@ type ProviderConfig =
   | { kind: "google"; key: string };
 
 function resolveProvider(): ProviderConfig {
+  // The project's own Google key comes first so routine agent work (intent
+  // classification, reports) never spends Lovable Cloud credits. The Lovable
+  // gateway is the automatic fallback when no own key is configured.
+  const google = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  if (google) return { kind: "google", key: google };
   const lovable = process.env.LOVABLE_API_KEY;
   if (lovable) return { kind: "lovable", key: lovable };
-  const google = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  if (google) return { kind: "google", key: google };
-  throw new Error("No AI key found. Set LOVABLE_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY.");
+  throw new Error("No AI key found. Set GEMINI_API_KEY or LOVABLE_API_KEY.");
 }
 
 export function geminiProvider() {
@@ -50,7 +53,7 @@ function resolveModelId(kind: "flash" | "pro"): string {
     return kind === "pro" ? GEMINI_PRO : GEMINI_FLASH;
   }
   // Google's OpenAI-compat endpoint uses its own model names
-  return kind === "pro" ? "gemini-2.5-pro" : "gemini-2.0-flash";
+  return kind === "pro" ? "gemini-3.1-pro-preview" : "gemini-3.6-flash";
 }
 
 // model="flash" for chat/classify, "pro" for code generation / complex reasoning.

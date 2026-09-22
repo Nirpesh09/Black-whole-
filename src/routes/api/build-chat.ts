@@ -386,7 +386,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
           `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
           `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
-          `- web_search: live Perplexity research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
+          `- web_search: live Google Search research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
           `- list_files / read_file: inspect the project's current code before changing it.`,

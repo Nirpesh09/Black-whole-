@@ -483,3 +483,43 @@ async function sendModerationEmail(to: string, subject: string, text: string) {
     }),
   });
 }
+
+/** Move a user between the Free and Pro plans, refreshing their allowance. */
+export const setUserPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string; plan: "free" | "pro" }) =>
+    z.object({ userId: z.string().uuid(), plan: z.enum(["free", "pro"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ plan: data.plan })
+      .eq("id", data.userId);
+    if (error) throw new Error(error.message);
+
+    // Pro accounts get their monthly allowance immediately so the change is
+    // visible right away rather than at the next month rollover.
+    if (data.plan === "pro") {
+      const { data: row } = await supabaseAdmin
+        .from("credits")
+        .select("balance")
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      const balance = Math.max(row?.balance ?? 0, 2000);
+      if (balance !== (row?.balance ?? 0)) {
+        await supabaseAdmin
+          .from("credits")
+          .upsert({ user_id: data.userId, balance }, { onConflict: "user_id" });
+        await supabaseAdmin.from("credit_ledger").insert({
+          user_id: data.userId,
+          delta: balance - (row?.balance ?? 0),
+          reason: "[admin] Pro plan allowance",
+        });
+      }
+    }
+
+    await writeAudit(context.userId, "set_plan", data.userId, { plan: data.plan });
+    return { ok: true, plan: data.plan };
+  });

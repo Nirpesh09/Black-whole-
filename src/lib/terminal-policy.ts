@@ -15,12 +15,40 @@ const DENIED = [
   /\b(chmod\s+[0-7]*7[0-7]*|chown)\b/i,
 ];
 
-export function isCommandAllowed(command: string) {
-  return !DENIED.some((pattern) => pattern.test(command));
+/**
+ * Superagent runs with wider powers than the project agent: it may fetch over
+ * the network and install packages inside its disposable sandbox. Host-level
+ * and privilege-escalation commands stay refused for both.
+ */
+const SUPERAGENT_DENIED = [
+  /(^|\s)(sudo|su|mount|umount|iptables|nft|systemctl|service|reboot|shutdown)\b/i,
+  /(^|\s)(docker|podman|kubectl)\b/i,
+  /\/proc\/|\/sys\/|\/dev\//i,
+  /(^|\s)(ssh|scp)\b/i,
+  /\brm\s+-rf\s+\/(\s|$)/i,
+];
+
+export const SUPERAGENT_COMMAND_TIMEOUT_MS = 120_000;
+export const SUPERAGENT_SANDBOX_TIMEOUT_MS = 180_000;
+export const SUPERAGENT_ALLOWED_HOSTS = [
+  ...TERMINAL_ALLOWED_HOSTS,
+  "pypi.org",
+  "files.pythonhosted.org",
+  "registry.yarnpkg.com",
+  "deb.debian.org",
+  "api.github.com",
+  "raw.githubusercontent.com",
+];
+
+export type CommandLevel = "project" | "superagent";
+
+export function isCommandAllowed(command: string, level: CommandLevel = "project") {
+  const rules = level === "superagent" ? SUPERAGENT_DENIED : DENIED;
+  return !rules.some((pattern) => pattern.test(command));
 }
 
-export function assertCommandAllowed(command: string) {
-  if (!isCommandAllowed(command)) {
+export function assertCommandAllowed(command: string, level: CommandLevel = "project") {
+  if (!isCommandAllowed(command, level)) {
     throw new Error("Command rejected by the sandbox safety policy.");
   }
 }

@@ -12,6 +12,7 @@ import {
   setUserStatus,
   resetUserPassword,
   adjustCredits,
+  setUserPlan,
   listActivity,
   listAudit,
   listFraudFlags,
@@ -203,6 +204,15 @@ function UsersTab() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  const planFn = useServerFn(setUserPlan);
+  const changePlan = useMutation({
+    mutationFn: (v: { userId: string; plan: "free" | "pro" }) => planFn({ data: v }),
+    onSuccess: (r) => {
+      toast.success(`Plan set to ${r.plan}`);
+      refresh();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const reset = useMutation({
     mutationFn: (id: string) => resetFn({ data: { userId: id } }),
     onSuccess: () => toast.success("Password reset link generated"),
@@ -251,6 +261,19 @@ function UsersTab() {
                   <div className="flex flex-wrap gap-1">
                     <Button size="sm" variant="outline" onClick={() => { setTarget(u); setMode("credits"); }}>
                       Credits
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={changePlan.isPending}
+                      onClick={() =>
+                        changePlan.mutate({
+                          userId: u.id,
+                          plan: (u.plan ?? "free") === "pro" ? "free" : "pro",
+                        })
+                      }
+                    >
+                      {(u.plan ?? "free") === "pro" ? "Downgrade" : "Make Pro"}
                     </Button>
                     {u.status === "active" ? (
                       <Button size="sm" variant="outline" onClick={() => { setTarget(u); setMode("suspend"); }}>

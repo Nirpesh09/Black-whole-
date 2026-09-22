@@ -54,6 +54,7 @@ import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
+import { Route as AuthenticatedAgentCommandsRouteImport } from './routes/_authenticated/agent.commands'
 import { Route as AuthenticatedAgentConnectorsRouteImport } from './routes/_authenticated/agent.connectors'
 import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authenticated/agent.files'
 import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenticated/agent.memory'
@@ -290,6 +291,12 @@ const AuthenticatedAgentIndexRoute = AuthenticatedAgentIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAgentRoute,
 } as any)
+const AuthenticatedAgentCommandsRoute =
+  AuthenticatedAgentCommandsRouteImport.update({
+    id: '/commands',
+    path: '/commands',
+    getParentRoute: () => AuthenticatedAgentRoute,
+  } as any)
 const AuthenticatedAgentConnectorsRoute =
   AuthenticatedAgentConnectorsRouteImport.update({
     id: '/connectors',
@@ -375,6 +382,7 @@ export interface FileRoutesByFullPath {
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
@@ -426,6 +434,7 @@ export interface FileRoutesByTo {
   '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
@@ -481,6 +490,7 @@ export interface FileRoutesById {
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/_authenticated/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/_authenticated/agent/files': typeof AuthenticatedAgentFilesRoute
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
@@ -536,6 +546,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/agent/commands'
     | '/agent/connectors'
     | '/agent/files'
     | '/agent/memory'
@@ -587,6 +598,7 @@ export interface FileRouteTypes {
     | '/docs'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/agent/commands'
     | '/agent/connectors'
     | '/agent/files'
     | '/agent/memory'
@@ -641,6 +653,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/_authenticated/agent/commands'
     | '/_authenticated/agent/connectors'
     | '/_authenticated/agent/files'
     | '/_authenticated/agent/memory'
@@ -997,6 +1010,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentIndexRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
     }
+    '/_authenticated/agent/commands': {
+      id: '/_authenticated/agent/commands'
+      path: '/commands'
+      fullPath: '/agent/commands'
+      preLoaderRoute: typeof AuthenticatedAgentCommandsRouteImport
+      parentRoute: typeof AuthenticatedAgentRoute
+    }
     '/_authenticated/agent/connectors': {
       id: '/_authenticated/agent/connectors'
       path: '/connectors'
@@ -1050,6 +1070,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAgentRouteChildren {
+  AuthenticatedAgentCommandsRoute: typeof AuthenticatedAgentCommandsRoute
   AuthenticatedAgentConnectorsRoute: typeof AuthenticatedAgentConnectorsRoute
   AuthenticatedAgentFilesRoute: typeof AuthenticatedAgentFilesRoute
   AuthenticatedAgentMemoryRoute: typeof AuthenticatedAgentMemoryRoute
@@ -1059,6 +1080,7 @@ interface AuthenticatedAgentRouteChildren {
 }
 
 const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
+  AuthenticatedAgentCommandsRoute: AuthenticatedAgentCommandsRoute,
   AuthenticatedAgentConnectorsRoute: AuthenticatedAgentConnectorsRoute,
   AuthenticatedAgentFilesRoute: AuthenticatedAgentFilesRoute,
   AuthenticatedAgentMemoryRoute: AuthenticatedAgentMemoryRoute,

@@ -1,26 +1,68 @@
 // Server-only live web research.
 //
-// Perplexity is the primary source (connected through the Lovable connector
-// gateway, Search API). Tavily stays as a fallback so research keeps working
-// if the Perplexity connection is ever unavailable. Results are always real —
-// nothing here fabricates sources.
+// Default source is Google Search (through Gemini grounding on the project's
+// own Google API key) so research never spends Lovable workspace credits.
+// Tavily is the fallback. Perplexity is available only when a surface asks
+// for it explicitly, because it bills through the connector gateway.
 import { tavilySearch, type WebResult } from "./agent-ai.server";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/perplexity";
 
+export type ResearchSource = "google" | "perplexity";
+
 export type ResearchResult = {
-  provider: "perplexity" | "tavily" | "none";
+  provider: "google" | "perplexity" | "tavily" | "none";
   answer: string | null;
   results: WebResult[];
   error?: string;
 };
 
-type PerplexityHit = {
-  title?: string;
-  url?: string;
-  snippet?: string;
-  date?: string;
-};
+function googleKey(): string | null {
+  return process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? null;
+}
+
+/** Real Google Search results via Gemini grounding on the user's own key. */
+async function googleSearch(query: string, maxResults: number): Promise<ResearchResult | null> {
+  const apiKey = googleKey();
+  if (!apiKey) return null;
+  try {
+    const { GoogleGenAI } = await import("@google/genai");
+    const genai = new GoogleGenAI({ apiKey });
+    const response = await genai.models.generateContent({
+      model: "gemini-3.6-flash",
+      contents: `Research this and answer with current, sourced facts: ${query}`,
+      config: { tools: [{ googleSearch: {} }] },
+    });
+
+    const answer = (response.text ?? "").trim() || null;
+    const meta = response.candidates?.[0]?.groundingMetadata;
+    const chunks = (meta?.groundingChunks ?? []) as {
+      web?: { uri?: string; title?: string };
+    }[];
+
+    const seen = new Set<string>();
+    const results: WebResult[] = [];
+    for (const chunk of chunks) {
+      const url = chunk.web?.uri;
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      results.push({
+        title: chunk.web?.title ?? url,
+        url,
+        snippet: "",
+      });
+      if (results.length >= maxResults) break;
+    }
+
+    if (!answer && results.length === 0) return null;
+    return { provider: "google", answer, results };
+  } catch (e) {
+    console.error("[research] Google grounded search failed:", e);
+    return null;
+  }
+}
+
+type PerplexityHit = { title?: string; url?: string; snippet?: string };
 
 async function perplexitySearch(
   query: string,
@@ -43,15 +85,7 @@ async function perplexitySearch(
   if (!res.ok) {
     const body = await res.text();
     console.error(`[research] Perplexity search failed [${res.status}]: ${body}`);
-    if (res.status === 402) {
-      return {
-        provider: "none",
-        answer: null,
-        results: [],
-        error: "Research is paused: the workspace is out of credits for live search.",
-      };
-    }
-    return null; // fall through to Tavily
+    return null;
   }
 
   const data = (await res.json()) as { results?: PerplexityHit[] };
@@ -60,22 +94,28 @@ async function perplexitySearch(
     url: r.url ?? "",
     snippet: (r.snippet ?? "").slice(0, 600),
   }));
+  if (results.length === 0) return null;
   return { provider: "perplexity", answer: null, results };
 }
 
 /**
- * Real research entry point used by the builder agent and the Superagent
- * research surface. Perplexity first, Tavily second, honest empty result last.
+ * Real research. Google first (own key, no workspace credits), Tavily second,
+ * and Perplexity only when a caller explicitly asks for it.
  */
-export async function researchWeb(query: string, maxResults = 6): Promise<ResearchResult> {
+export async function researchWeb(
+  query: string,
+  maxResults = 6,
+  source: ResearchSource = "google",
+): Promise<ResearchResult> {
   const trimmed = query.trim();
   if (!trimmed) return { provider: "none", answer: null, results: [], error: "Empty query." };
 
-  try {
-    const pplx = await perplexitySearch(trimmed, maxResults);
-    if (pplx && (pplx.results.length > 0 || pplx.error)) return pplx;
-  } catch (e) {
-    console.error("[research] Perplexity request threw:", e);
+  if (source === "perplexity") {
+    const pplx = await perplexitySearch(trimmed, maxResults).catch(() => null);
+    if (pplx) return pplx;
+  } else {
+    const google = await googleSearch(trimmed, maxResults);
+    if (google) return google;
   }
 
   const { answer, results } = await tavilySearch(trimmed);

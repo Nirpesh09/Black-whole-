@@ -7,6 +7,16 @@ const STARTUP_CREDITS = 500;  // ~100 builds worth; resets monthly
 const MONTHLY_TOPUP = 500;    // monthly allowance (no daily drip)
 export const REFERRAL_BONUS = 50;
 
+/** Monthly allowance per plan. Paid plans get the credits their plan includes. */
+export const PLAN_ALLOWANCE: Record<string, number> = {
+  free: 500,
+  pro: 2000,
+};
+
+export function allowanceForPlan(plan?: string | null): number {
+  return PLAN_ALLOWANCE[plan ?? "free"] ?? MONTHLY_TOPUP;
+}
+
 function thisMonth() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -26,9 +36,13 @@ function genReferralCode() {
  * balance a user sees is always the true, up-to-date balance instead of a
  * stale number left over from the month they signed up.
  */
-async function reconcileCredits(userId: string): Promise<{ balance: number; period: string }> {
+async function reconcileCredits(
+  userId: string,
+  plan?: string | null,
+): Promise<{ balance: number; period: string; allowance: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const period = thisMonth();
+  const allowance = allowanceForPlan(plan);
 
   const { data: row } = await supabaseAdmin
     .from("credits")
@@ -45,17 +59,17 @@ async function reconcileCredits(userId: string): Promise<{ balance: number; peri
       delta: STARTUP_CREDITS,
       reason: `Welcome allowance (${STARTUP_CREDITS} credits)`,
     });
-    return { balance: STARTUP_CREDITS, period };
+    return { balance: STARTUP_CREDITS, period, allowance };
   }
 
   if ((row.last_daily_claim ?? "").slice(0, 7) === period) {
-    return { balance: row.balance ?? 0, period };
+    return { balance: row.balance ?? 0, period, allowance };
   }
 
-  // New month: the allowance refreshes to at least MONTHLY_TOPUP so unused
-  // credits never inflate the balance indefinitely, and an empty account is
+  // New month: the allowance refreshes to at least the plan's allowance so
+  // unused credits never inflate the balance indefinitely, and an account is
   // never left stranded at zero.
-  const next = Math.max(row.balance ?? 0, MONTHLY_TOPUP);
+  const next = Math.max(row.balance ?? 0, allowance);
   const delta = next - (row.balance ?? 0);
   await supabaseAdmin
     .from("credits")
@@ -68,7 +82,7 @@ async function reconcileCredits(userId: string): Promise<{ balance: number; peri
       reason: `Monthly allowance — ${period}`,
     });
   }
-  return { balance: next, period };
+  return { balance: next, period, allowance };
 }
 
 // Ensures profile + credits exist, grants welcome bonus, tops up monthly allowance.
@@ -120,14 +134,25 @@ export const getMe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
+    const { data: planRow } = await supabase
+      .from("profiles")
+      .select("plan")
+      .eq("id", userId)
+      .maybeSingle();
     // Reconcile first so the balance returned here is the real, current one.
-    await reconcileCredits(userId);
+    await reconcileCredits(userId, planRow?.plan);
     const [{ data: profile }, { data: credits }, { data: isAdmin }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
       supabase.from("credits").select("*").eq("user_id", userId).maybeSingle(),
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     ]);
-    return { profile, credits, userId, isOwner: !!isAdmin, monthlyAllowance: MONTHLY_TOPUP };
+    return {
+      profile,
+      credits,
+      userId,
+      isOwner: !!isAdmin,
+      monthlyAllowance: allowanceForPlan(planRow?.plan),
+    };
   });
 
 export const updateProfile = createServerFn({ method: "POST" })
