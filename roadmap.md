@@ -2,6 +2,7 @@
 
 ## In progress
 - Vercel OAuth + one-click publish (callback route live, needs client_id/secret from user)
+- Remove the selected animated logo image from the public homepage
 
 ## Done
 - Provider key modal + BYOK model picker
