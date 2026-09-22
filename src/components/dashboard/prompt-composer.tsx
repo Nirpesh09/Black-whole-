@@ -9,6 +9,10 @@ import {
   Wand2,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getSuggestions } from "@/lib/suggestions.functions";
+import { trackBehavior } from "@/lib/checkpoints.functions";
 import { V } from "./v0-theme";
 
 const FRAMEWORKS = ["Next.js", "React", "Landing page", "Dashboard", "Mobile app"] as const;
