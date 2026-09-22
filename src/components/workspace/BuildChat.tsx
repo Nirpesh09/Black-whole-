@@ -20,7 +20,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { CONNECT_OWN_MODEL_ID, ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
-import type { Activity } from "@/components/agent/activity";
+import { collectActivity, type Activity } from "@/components/agent/activity";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import type { AgentPlan } from "@/components/agent/PlanCard";
 
