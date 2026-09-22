@@ -62,6 +62,9 @@ export const signUpSecure = createServerFn({ method: "POST" })
     });
 
     if (error) return { ok: false, error: error.message };
+    // Clears the failure marker written above so a successful sign-up never
+    // counts towards the new account's lockout window.
+    await recordLoginAttempt(data.email, ip, true);
     if (!result.session) return { ok: true, needsEmailConfirm: true };
     return {
       ok: true,
