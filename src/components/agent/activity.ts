@@ -55,6 +55,8 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
       return { label: "Opening in browser", detail: input?.url };
     case "check_site_online":
       return { label: "Checking site status", detail: input?.url };
+    case "fetch_url":
+      return { label: "Fetching", detail: input?.url };
     case "list_files":
       return { label: "Listing project files" };
     case "read_file":
