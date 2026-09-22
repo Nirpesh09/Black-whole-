@@ -8,7 +8,7 @@ import {
   Brain,
   Settings as SettingsIcon,
   Search,
-  Telescope,
+  MessageSquare,
   TerminalSquare,
   ChevronDown,
 } from "lucide-react";
