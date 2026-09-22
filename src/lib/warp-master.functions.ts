@@ -2,12 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-const OWNER_EMAIL = "parulnirpesh@gmail.com";
-
-function assertOwner(claims: Record<string, unknown> | undefined) {
-  const email = (claims?.email as string | undefined)?.toLowerCase();
-  if (email !== OWNER_EMAIL) throw new Error("FORBIDDEN: Warp Master is owner-only.");
-  return email;
+async function assertOwner(supabase: { rpc: (fn: "is_owner", args: { _user_id: string }) => Promise<{ data: boolean | null }> }, userId: string) {
+  const { data } = await supabase.rpc("is_owner", { _user_id: userId });
+  if (!data) throw new Error("FORBIDDEN: Warp Master is owner-only.");
 }
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
@@ -196,7 +193,7 @@ export const warpMasterConversation = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }): Promise<{ reply: string; isCommand: boolean }> => {
-    assertOwner(context.claims as Record<string, unknown> | undefined);
+    await assertOwner(context.supabase, context.userId);
 
     const { callGeminiDirect } = await import("./ai-gateway.server");
 
@@ -319,7 +316,7 @@ export const planWarpMasterCommand = createServerFn({ method: "POST" })
     z.object({ command: z.string().min(1).max(4000) }).parse(d),
   )
   .handler(async ({ data, context }): Promise<WarpMasterProposal> => {
-    assertOwner(context.claims as Record<string, unknown> | undefined);
+    await assertOwner(context.supabase, context.userId);
 
     const plan = await parseCommandToPlan(data.command);
     const { preview, risk } = describePlan(plan);
@@ -371,7 +368,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<WarpMasterResult> => {
-    assertOwner(context.claims as Record<string, unknown> | undefined);
+    await assertOwner(context.supabase, context.userId);
     checkProtectedBoundary(data.plan);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -840,7 +837,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
 export const listWarpMasterLog = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    assertOwner(context.claims as Record<string, unknown> | undefined);
+    await assertOwner(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
       .from("warp_master_log")

@@ -32,8 +32,8 @@ export const amIAdmin = createServerFn({ method: "GET" })
 export const amIOwner = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const email = (context.claims?.email as string | undefined)?.toLowerCase();
-    return { isOwner: email === "parulnirpesh@gmail.com", email: email ?? null };
+    const { data } = await context.supabase.rpc("is_owner", { _user_id: context.userId });
+    return { isOwner: !!data, email: (context.claims?.email as string | undefined) ?? null };
   });
 
 export const listUsers = createServerFn({ method: "GET" })

@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -15,17 +15,8 @@ import {
 } from "@/lib/warp-master.functions";
 import { useAuth } from "@/hooks/use-auth";
 
-const OWNER_EMAIL = "parulnirpesh@gmail.com";
-
 export const Route = createFileRoute("/_authenticated/warp-master")({
   head: () => ({ meta: [{ title: "Warp Master" }] }),
-  beforeLoad: ({ context }) => {
-    // Server-side owner gate — non-owners are hard-blocked before the component mounts.
-    const email = (context as { user?: { email?: string } })?.user?.email;
-    if (!email || email.toLowerCase() !== OWNER_EMAIL) {
-      throw redirect({ to: "/", statusCode: 403 });
-    }
-  },
   component: WarpMasterPage,
 });
 

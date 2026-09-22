@@ -10,9 +10,7 @@ import {
   Terminal,
   BarChart3,
 } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
-
-const OWNER_EMAIL = "parulnirpesh@gmail.com";
+import { useMe } from "@/hooks/use-me";
 
 /** Matches bare and full URLs typed into the composer. */
 export const URL_RE =
@@ -105,8 +103,8 @@ const OWNER: Action[] = [
 export function ComposerPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { user } = useAuth();
-  const isOwner = user?.email?.toLowerCase() === OWNER_EMAIL;
+  const { data: me } = useMe();
+  const isOwner = !!me?.isOwner;
 
   useEffect(() => {
     if (!open) return;

@@ -31,7 +31,7 @@ import {
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
-import { updateProfile, setPlan, getLedger, getReferralInfo } from "@/lib/user.functions";
+import { updateProfile, getLedger, getReferralInfo } from "@/lib/user.functions";
 import { SecurityTab } from "@/components/settings/SecurityTab";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -176,15 +176,7 @@ function AccountTab() {
 }
 
 function BillingTab({ plan, balance }: { plan: string; balance: number }) {
-  const qc = useQueryClient();
-  const setPlanFn = useServerFn(setPlan);
   const ledgerQ = useQuery({ queryKey: ["ledger"], queryFn: () => getLedger() });
-
-  async function changePlan(p: "free" | "pro") {
-    await setPlanFn({ data: { plan: p } });
-    qc.invalidateQueries({ queryKey: ["me"] });
-    toast.success(p === "pro" ? "Welcome to Pro! 🚀" : "Switched to Free plan");
-  }
 
   const ledger = ledgerQ.data ?? [];
   const earned = ledger.filter((l) => l.delta > 0).reduce((s, l) => s + l.delta, 0);
@@ -252,8 +244,7 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
           <div className="font-display text-lg font-semibold">Free</div>
           <p className="mt-1 text-sm text-muted-foreground">5 daily credits · Warp badge on sites</p>
           <button
-            disabled={plan === "free"}
-            onClick={() => changePlan("free")}
+            disabled
             className="mt-4 w-full rounded-lg border border-border bg-card py-2 text-sm font-medium disabled:opacity-50"
           >
             {plan === "free" ? "Current plan" : "Switch to Free"}
@@ -266,7 +257,7 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
           <p className="mt-1 text-sm text-muted-foreground">More credits · Remove Warp badge · Priority builds</p>
           <button
             disabled={plan === "pro"}
-            onClick={() => changePlan("pro")}
+            onClick={() => { window.location.href = "/pricing"; }}
             className="mt-4 w-full rounded-lg bg-gradient-cosmic py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
             {plan === "pro" ? "Current plan" : "Upgrade to Pro"}

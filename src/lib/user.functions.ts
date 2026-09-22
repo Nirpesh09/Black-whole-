@@ -126,23 +126,6 @@ export const updateProfile = createServerFn({ method: "POST" })
     return profile;
   });
 
-export const setPlan = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { plan: "free" | "pro" }) =>
-    z.object({ plan: z.enum(["free", "pro"]) }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: profile, error } = await supabase
-      .from("profiles")
-      .update({ plan: data.plan })
-      .eq("id", userId)
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-    return profile;
-  });
-
 export const getLedger = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
