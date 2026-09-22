@@ -121,15 +121,39 @@ function textOf(m: UIMessage): string {
  * the whole conversation when it sees them. Drop them, plus any turn that is
  * left empty, so later messages keep working.
  */
+/**
+ * Past tool results carry whole generated sites. Replayed on every follow-up
+ * they blow past the model's request limit, which the gateway rejects with a
+ * bare 400. Keep the shape, shrink the payload.
+ */
+function shrink(value: unknown, depth = 0): unknown {
+  if (typeof value === "string") return value.length > 400 ? `${value.slice(0, 400)}… [truncated]` : value;
+  if (depth > 4) return undefined;
+  if (Array.isArray(value)) return value.slice(0, 20).map((item) => shrink(item, depth + 1));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, shrink(item, depth + 1)]),
+    );
+  }
+  return value;
+}
+
 function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
+  const lastIndex = messages.length - 1;
   return messages
-    .map((message) => ({
+    .map((message, index) => ({
       ...message,
-      parts: (message.parts ?? []).filter((part) => {
+      parts: (message.parts ?? [])
+        .map((part) =>
+          part.type?.startsWith("tool-") && index < lastIndex
+            ? { ...part, input: shrink((part as { input?: unknown }).input), output: shrink((part as { output?: unknown }).output) }
+            : part,
+        )
+        .filter((part) => {
         if (!part.type?.startsWith("tool-")) return true;
         const state = (part as { state?: string }).state;
-        return state === "output-available" || state === "output-error";
-      }),
+          return state === "output-available" || state === "output-error";
+        }),
     }))
     // Progress-only turns (activity events, no text or tool result) carry no
     // content for the model and make the whole request invalid.
@@ -859,11 +883,11 @@ export const Route = createFileRoute("/api/build-chat")({
             const result = streamText({
               model: getModelProvider(modelId),
               system,
-              messages: dbgDump(mergeSameRole(
+              messages: mergeSameRole(
                 withoutEmptyTurns(
                   await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
                 ),
-              )),
+              ),
               tools,
               stopWhen: stepCountIs(50),
               providerOptions: getModelProviderOptions(modelId),
