@@ -144,6 +144,15 @@ function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
     );
 }
 
+/** A turn that converts to no content at all makes the whole request invalid. */
+function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
+  return messages.filter((message) =>
+    typeof message.content === "string"
+      ? message.content.trim().length > 0
+      : Array.isArray(message.content) && message.content.length > 0,
+  );
+}
+
 export const Route = createFileRoute("/api/build-chat")({
   server: {
     handlers: {
@@ -819,11 +828,9 @@ export const Route = createFileRoute("/api/build-chat")({
             const result = streamText({
               model: getModelProvider(modelId),
               system,
-              messages: await (async () => {
-                const mm = await convertToModelMessages(sanitizeHistory(messages).slice(-30));
-                console.log("[dbg] mm", JSON.stringify(mm.map((m) => ({ role: m.role, c: typeof m.content === "string" ? m.content.slice(0, 30) : (m.content as { type: string }[]).map((x) => x.type) }))));
-                return mm;
-              })(),
+              messages: withoutEmptyTurns(
+                await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
+              ),
               tools,
               stopWhen: stepCountIs(50),
               providerOptions: getModelProviderOptions(modelId),
