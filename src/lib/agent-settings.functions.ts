@@ -74,8 +74,6 @@ export const listAgentSecrets = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { encryptSecret } = await import("@/lib/provider-crypto.server");
-    const encryptedValue = encryptSecret(data.value);
     const { data: rows } = await supabase
       .from("agent_secrets")
       .select("id, secret_name, created_at")
@@ -102,6 +100,8 @@ export const upsertAgentSecret = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { encryptSecret } = await import("@/lib/provider-crypto.server");
+    const encryptedValue = encryptSecret(data.value);
     const { data: existing } = await supabase
       .from("agent_secrets")
       .select("id")
