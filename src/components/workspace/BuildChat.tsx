@@ -168,6 +168,7 @@ export function BuildChat({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const seededRef = useRef(false);
+  const resumedRef = useRef(false);
   const { modelId, choose } = useModelChoice();
   const modelRef = useRef(modelId);
   modelRef.current = modelId;
@@ -204,7 +205,7 @@ export function BuildChat({
 
 
 
-  const { messages, sendMessage, status, setMessages, stop, error } = useChat({
+  const { messages, sendMessage, regenerate, status, setMessages, stop, error } = useChat({
     id: projectId,
     transport,
     onError: (e) => console.error("[build-chat] stream failed", e),
