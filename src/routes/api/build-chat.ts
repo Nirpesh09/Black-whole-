@@ -666,8 +666,8 @@ export const Route = createFileRoute("/api/build-chat")({
                 const result = await sandbox.commands.run(command, {
                   cwd: "/home/user/project",
                   timeoutMs: TERMINAL_COMMAND_TIMEOUT_MS,
-                  onStdout: (chunk) => { stdout = appendLimited(stdout, chunk.line); },
-                  onStderr: (chunk) => { stderr = appendLimited(stderr, chunk.line); },
+                  onStdout: (chunk) => { stdout = appendLimited(stdout, chunk); },
+                  onStderr: (chunk) => { stderr = appendLimited(stderr, chunk); },
                 });
                 return { command, stdout, stderr, exitCode: result.exitCode, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
               } finally {
