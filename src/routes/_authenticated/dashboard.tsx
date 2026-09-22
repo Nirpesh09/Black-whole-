@@ -161,7 +161,13 @@ function Dashboard() {
         <DashSidebar onCreate={() => startProject()} creating={creating} recent={recent} plan={plan} />
 
         <main className="min-w-0 flex-1">
-          <DashTopbar balance={balance} search={search} onSearch={setSearch} />
+          <DashTopbar
+            balance={balance}
+            search={search}
+            onSearch={setSearch}
+            theme={theme}
+            onToggleTheme={toggle}
+          />
 
           <div className="mx-auto max-w-[1400px] px-5 py-9 sm:px-8 lg:px-10">
             <PromptComposer
