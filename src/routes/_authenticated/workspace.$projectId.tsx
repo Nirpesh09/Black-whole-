@@ -387,7 +387,6 @@ function Workspace() {
             { label: "Preview", icon: Eye, pane: "preview" as const, target: "preview" as const },
             { label: "Code", icon: Code2, pane: "preview" as const, target: "code" as const },
             { label: "Activity", icon: ListChecks, pane: "preview" as const, target: "activity" as const },
-            { label: "Projects", icon: Rocket, pane: "preview" as const, target: "preview" as const },
           ]).map((item) => {
             const active = item.pane === "chat" ? mobilePane === "chat" : mobilePane === "preview" && view === item.target;
             const Icon = item.icon;

@@ -22,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { CONNECT_OWN_MODEL_ID, ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
-import type { AgentPlan } from "@/components/agent/PlanCard";
 
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -158,8 +157,6 @@ export function BuildChat({
   onOpenActivity,
   activityOpen,
   onBusyChange,
-  onPlan,
-  planOpen,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
@@ -169,9 +166,6 @@ export function BuildChat({
   onOpenActivity?: (activity: Activity) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
-  /** Pending plan changes — the preview pane shows the full plan. */
-  onPlan?: (plan: AgentPlan | null, opts?: { open?: boolean; approve?: () => void }) => void;
-  planOpen?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
