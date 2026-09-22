@@ -16,6 +16,7 @@
     "@ai-sdk/openai-compatible": "^2.0.51",
     "@ai-sdk/react": "^4.0.5",
     "@babel/parser": "^7.29.9",
+    "@e2b/code-interpreter": "^2.8.0",
     "@fontsource/inter": "^5.2.8",
     "@fontsource/outfit": "^5.2.8",
     "@google/genai": "^2.10.0",
