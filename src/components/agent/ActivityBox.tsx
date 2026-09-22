@@ -3,15 +3,25 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronRight, AlertTriangle, GitCommitHorizontal } from "lucide-react";
 import { collectActivity, summaryLine, type Activity, type AnyPart } from "./activity";
 
-/** Warm neutral amber/gold — the Phase 1 thinking tone. */
-const GLOW = "#F0A63A";
+/** RGB cycle: violet -> blue -> cyan -> emerald -> amber -> violet. */
+const HUES = ["#8B5CF6", "#3B82F6", "#22D3EE", "#10B981", "#F0A63A", "#8B5CF6"];
+const HUE_SECONDS = 3.5 * (HUES.length - 1);
 
 /**
  * PHASE 1 — a pure, soft, diffuse breathing glow. No box, no text, no spinner.
- * 25% -> 60% -> 25% opacity, 1.2s per breath, 32-40px blur, warm amber.
- * Shown from the moment a message is sent until the first REAL event arrives.
+ * 25% -> 60% -> 25% opacity, 1.2s per breath, 32-40px blur.
+ * Colour cycles smoothly through the RGB sequence (~3.5s per transition);
+ * breathing timing is unchanged, and visibility stays tied to real backend activity.
  */
 export function BreathingGlow({ size = 34 }: { size?: number }) {
+  const hueCycle = {
+    background: HUES,
+    transition: { duration: HUE_SECONDS, repeat: Infinity, ease: "linear" as const },
+  };
+  const breathe = {
+    opacity: [0.25, 0.6, 0.25],
+    transition: { duration: 1.2, repeat: Infinity, ease: "easeInOut" as const },
+  };
   return (
     <motion.div
       className="relative"
@@ -24,15 +34,15 @@ export function BreathingGlow({ size = 34 }: { size?: number }) {
     >
       <motion.span
         className="absolute inset-0 rounded-full"
-        style={{ background: GLOW, filter: "blur(36px)" }}
-        animate={{ opacity: [0.25, 0.6, 0.25] }}
-        transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+        style={{ filter: "blur(36px)" }}
+        animate={{ ...breathe.opacity ? {} : {}, opacity: breathe.opacity, background: hueCycle.background }}
+        transition={{ opacity: breathe.transition, background: hueCycle.transition }}
       />
       <motion.span
         className="absolute inset-[22%] rounded-full"
-        style={{ background: GLOW, filter: "blur(8px)" }}
-        animate={{ opacity: [0.25, 0.6, 0.25] }}
-        transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+        style={{ filter: "blur(8px)" }}
+        animate={{ opacity: breathe.opacity, background: hueCycle.background }}
+        transition={{ opacity: breathe.transition, background: hueCycle.transition }}
       />
     </motion.div>
   );
