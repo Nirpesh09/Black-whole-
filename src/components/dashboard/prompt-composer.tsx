@@ -177,6 +177,13 @@ export function PromptComposer({
         </div>
       </motion.div>
 
+      <PersonalSuggestions
+        onPick={(text) => {
+          setValue(text);
+          ref.current?.focus();
+        }}
+      />
+
       {/* suggestion cards */}
       <div className="mx-auto mt-6 grid max-w-2xl gap-2.5 sm:grid-cols-2">
         {SUGGESTIONS.map((s, i) => {
