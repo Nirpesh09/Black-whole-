@@ -5,10 +5,21 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { validatePasswordPolicy } from "./password-policy";
 
 const credentials = z.object({
-  email: z.string().email().max(255),
+  // Normalised server-side so "  Me@Example.COM " and "me@example.com" are the
+  // same account for lockout counting as well as for the provider.
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(5)
+    .max(255)
+    .email("Enter a valid email address."),
   password: z.string().min(1).max(200),
-  displayName: z.string().max(80).optional(),
+  displayName: z.string().trim().min(2).max(80).optional(),
 });
+
+const TOO_MANY =
+  "Too many attempts from this network. Wait a few minutes and try again.";
 
 /** The single, unlisted entry point administrators must use. */
 export const ADMIN_SIGN_IN_PATH = "/auth?admin=1";
