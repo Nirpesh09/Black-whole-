@@ -240,25 +240,34 @@ export function BuildChat({
     };
   }, [projectId, setMessages]);
 
-  // Survives StrictMode double-mounts, which otherwise post the brief twice.
-  // (module-level: one entry per project, for the life of the tab)
+  // A brand-new project runs its brief automatically. This has to be
+  // self-healing: a discarded first mount can leave the brief posted but never
+  // actually sent, which looked like "the agent ignored my first prompt".
   useEffect(() => {
-    if (!historyLoaded || seededRef.current) return;
-    const hasAssistantReply = messages.some((message) => message.role === "assistant");
-    // The brief may already be in the history; never post it a second time.
-    const alreadyAsked = messages.some(
-      (message) =>
-        message.role === "user" &&
-        (message.parts ?? []).some(
-          (part) => part.type === "text" && part.text.trim() === (initialPrompt ?? "").trim(),
-        ),
-    );
-    if (initialPrompt && !hasAssistantReply && !alreadyAsked && messages.length === 0) {
+    if (!historyLoaded || !initialPrompt || busy) return;
+    if (messages.some((message) => message.role === "assistant")) return;
+
+    const last = messages[messages.length - 1];
+    const brief = initialPrompt.trim();
+
+    if (messages.length === 0 && !seededRef.current) {
       seededRef.current = true;
-      sendMessage({ text: initialPrompt });
+      setRunStart(Date.now());
+      void sendMessage({ text: initialPrompt });
+      return;
+    }
+
+    // The brief is sitting there unanswered — run it instead of posting it again.
+    const stalled =
+      last?.role === "user" &&
+      (last.parts ?? []).some((part) => part.type === "text" && part.text.trim() === brief);
+    if (stalled && !resumedRef.current) {
+      resumedRef.current = true;
+      setRunStart(Date.now());
+      void regenerate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyLoaded, initialPrompt]);
+  }, [historyLoaded, initialPrompt, busy, messages.length]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
