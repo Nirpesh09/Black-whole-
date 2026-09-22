@@ -39,7 +39,6 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
-import { Route as ApiTerminalStreamRouteImport } from './routes/api/terminal-stream'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
 import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
@@ -214,11 +213,6 @@ const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
   path: '/api/build-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTerminalStreamRoute = ApiTerminalStreamRouteImport.update({
-  id: '/api/terminal-stream',
-  path: '/api/terminal-stream',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -360,7 +354,6 @@ export interface FileRoutesByFullPath {
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
-  '/api/terminal-stream': typeof ApiTerminalStreamRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -411,7 +404,6 @@ export interface FileRoutesByTo {
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
-  '/api/terminal-stream': typeof ApiTerminalStreamRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -466,7 +458,6 @@ export interface FileRoutesById {
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
-  '/api/terminal-stream': typeof ApiTerminalStreamRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -521,7 +512,6 @@ export interface FileRouteTypes {
     | '/usage'
     | '/warp-master'
     | '/api/build-chat'
-    | '/api/terminal-stream'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -572,7 +562,6 @@ export interface FileRouteTypes {
     | '/usage'
     | '/warp-master'
     | '/api/build-chat'
-    | '/api/terminal-stream'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -626,7 +615,6 @@ export interface FileRouteTypes {
     | '/_authenticated/usage'
     | '/_authenticated/warp-master'
     | '/api/build-chat'
-    | '/api/terminal-stream'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -672,7 +660,6 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
-  ApiTerminalStreamRoute: typeof ApiTerminalStreamRoute
   PSlugRoute: typeof PSlugRoute
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -890,13 +877,6 @@ declare module '@tanstack/react-router' {
       path: '/api/build-chat'
       fullPath: '/api/build-chat'
       preLoaderRoute: typeof ApiBuildChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/terminal-stream': {
-      id: '/api/terminal-stream'
-      path: '/api/terminal-stream'
-      fullPath: '/api/terminal-stream'
-      preLoaderRoute: typeof ApiTerminalStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/': {
@@ -1148,7 +1128,6 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
-  ApiTerminalStreamRoute: ApiTerminalStreamRoute,
   PSlugRoute: PSlugRoute,
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
