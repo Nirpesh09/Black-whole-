@@ -65,6 +65,30 @@ export async function lockoutMinutesRemaining(email: string): Promise<number> {
   return Math.max(0, Math.ceil((unlockAt - Date.now()) / 60_000));
 }
 
+export const IP_MAX_ATTEMPTS = 25;
+export const IP_WINDOW_MIN = 15;
+
+/**
+ * Network-level rate limit. The per-account lockout above stops one account
+ * being brute forced; this stops one machine spraying many accounts, and it
+ * also throttles sign-up floods from a single source.
+ */
+export async function ipRateLimited(
+  ip: string | null,
+  max = IP_MAX_ATTEMPTS,
+  windowMin = IP_WINDOW_MIN,
+): Promise<boolean> {
+  if (!ip) return false;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - windowMin * 60_000).toISOString();
+  const { count } = await supabaseAdmin
+    .from("login_attempts")
+    .select("id", { count: "exact", head: true })
+    .eq("ip_address", ip)
+    .gte("created_at", since);
+  return (count ?? 0) >= max;
+}
+
 export async function recordLoginAttempt(email: string, ip: string | null, successful: boolean) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   await supabaseAdmin.from("login_attempts").insert({
