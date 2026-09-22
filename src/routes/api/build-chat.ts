@@ -146,7 +146,7 @@ function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
       parts: (message.parts ?? [])
         .map((part) =>
           part.type?.startsWith("tool-") && index < lastIndex
-            ? { ...part, input: shrink((part as { input?: unknown }).input), output: shrink((part as { output?: unknown }).output) }
+            ? ({ ...part, input: shrink((part as { input?: unknown }).input), output: shrink((part as { output?: unknown }).output) } as typeof part)
             : part,
         )
         .filter((part) => {
