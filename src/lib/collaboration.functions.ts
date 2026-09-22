@@ -16,7 +16,7 @@ export type Collaborator = {
 };
 
 /** Everyone invited to a project, newest first. Visible to the owner and to accepted collaborators. */
-export const listCollaborators = createServerFn({ method: "GET" })
+export const listCollaborators = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ projectId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
