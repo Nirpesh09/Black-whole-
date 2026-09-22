@@ -59,6 +59,8 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
       return { label: "Fetching", detail: input?.url };
     case "run_checks":
       return { label: "Checking the code" };
+    case "run_command":
+      return { label: "Running command", detail: input?.command };
     case "list_files":
       return { label: "Listing project files" };
     case "read_file":
