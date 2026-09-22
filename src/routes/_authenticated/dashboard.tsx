@@ -1,10 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { getUsageStats } from "@/lib/user.functions";
 import { createProject, listProjects } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
+import { cleanSignOut } from "@/lib/sign-out";
 import { DashBackground } from "@/components/dashboard/dash-background";
 import { DashSidebar } from "@/components/dashboard/dash-sidebar";
 import { DashTopbar } from "@/components/dashboard/dash-topbar";
@@ -13,6 +14,10 @@ import { MetricRow } from "@/components/dashboard/metric-row";
 import { ProjectGallery, type GalleryProject } from "@/components/dashboard/project-gallery";
 import { InsightRail, type ActivityItem } from "@/components/dashboard/insight-rail";
 import { CommunityStrip } from "@/components/dashboard/community-strip";
+import { ActivityChart, type LedgerEntry } from "@/components/dashboard/activity-chart";
+import { ProjectsTable, type TableProject } from "@/components/dashboard/projects-table";
+import { ProfileCard } from "@/components/dashboard/profile-card";
+import { useDashTheme } from "@/components/dashboard/use-dash-theme";
 import { V, greeting } from "@/components/dashboard/v0-theme";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
