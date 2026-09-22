@@ -1,35 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
-const COMMAND_TIMEOUT_MS = 45_000;
-const SANDBOX_TIMEOUT_MS = 60_000;
-const MAX_OUTPUT_BYTES = 200_000;
-const DENIED = [
-  /(^|\s)(sudo|su|mount|umount|iptables|nft|systemctl|service|reboot|shutdown)\b/i,
-  /(^|\s)(docker|podman|kubectl)\b/i,
-  /\/proc\/|\/sys\/|\/dev\//i,
-  /(^|\s)(curl|wget|nc|ncat|socat|ssh|scp)\b/i,
-  /\b(chmod\s+[0-7]*7[0-7]*|chown)\b/i,
-];
-
-function assertAllowed(command: string) {
-  if (DENIED.some((pattern) => pattern.test(command))) {
-    throw new Error("Command rejected by the sandbox safety policy.");
-  }
-}
-
-function appendLimited(current: string, chunk: string) {
-  if (current.length >= MAX_OUTPUT_BYTES) return current;
-  return (current + chunk).slice(0, MAX_OUTPUT_BYTES);
-}
+import {
+  TERMINAL_ALLOWED_HOSTS,
+  TERMINAL_COMMAND_TIMEOUT_MS,
+  TERMINAL_SANDBOX_TIMEOUT_MS,
+  appendLimited,
+  assertCommandAllowed,
+} from "@/lib/terminal-policy";
 
 export const getProjectTerminalStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => ({
     configured: Boolean(process.env['E2B_API_KEY']),
     isolation: "E2B microVM",
-    commandTimeoutMs: COMMAND_TIMEOUT_MS,
+    commandTimeoutMs: TERMINAL_COMMAND_TIMEOUT_MS,
     networkPolicy: "Package registries and GitHub only",
   }));
 
@@ -42,7 +27,7 @@ export const runProjectTerminalCommand = createServerFn({ method: "POST" })
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
-    assertAllowed(data.command);
+    assertCommandAllowed(data.command);
     const apiKey = process.env['E2B_API_KEY'];
     if (!apiKey) {
       return {
@@ -67,10 +52,10 @@ export const runProjectTerminalCommand = createServerFn({ method: "POST" })
     const { Sandbox } = await import("@e2b/code-interpreter");
     const sandbox = await Sandbox.create({
       apiKey,
-      timeoutMs: SANDBOX_TIMEOUT_MS,
+      timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
       metadata: { projectId: data.projectId, userId: context.userId },
       network: {
-        allowOut: ["registry.npmjs.org", "github.com", "objects.githubusercontent.com"],
+        allowOut: TERMINAL_ALLOWED_HOSTS,
         denyOut: ({ allTraffic }) => [allTraffic],
         allowPublicTraffic: false,
       },
@@ -83,9 +68,9 @@ export const runProjectTerminalCommand = createServerFn({ method: "POST" })
       await sandbox.files.write("/home/user/project/index.html", project.preview_html ?? "<!doctype html><title>Warp project</title>");
       const result = await sandbox.commands.run(data.command, {
         cwd: "/home/user/project",
-        timeoutMs: COMMAND_TIMEOUT_MS,
-        onStdout: (chunk) => { stdout = appendLimited(stdout, chunk); },
-        onStderr: (chunk) => { stderr = appendLimited(stderr, chunk); },
+        timeoutMs: TERMINAL_COMMAND_TIMEOUT_MS,
+        onStdout: (chunk: string) => { stdout = appendLimited(stdout, chunk); },
+        onStderr: (chunk: string) => { stderr = appendLimited(stderr, chunk); },
       });
       return {
         ok: result.exitCode === 0,
@@ -93,7 +78,7 @@ export const runProjectTerminalCommand = createServerFn({ method: "POST" })
         stdout,
         stderr,
         exitCode: result.exitCode,
-        network: ["registry.npmjs.org", "github.com", "objects.githubusercontent.com"],
+        network: TERMINAL_ALLOWED_HOSTS,
       };
     } finally {
       await sandbox.kill().catch(() => false);

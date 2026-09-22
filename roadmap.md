@@ -4,7 +4,7 @@
 - [x] Complete vibe-coding settings audit and additions
 - [x] Remove confirmed unused legacy dashboard files
 - [x] Speed up Google auth redirect and strengthen authentication security
-- [ ] Connect E2B_API_KEY to activate the isolated project terminal
+- [x] Connect E2B_API_KEY to activate the isolated project terminal (verified live; streamed output per workspace)
 
 ## Existing blockers
 - [ ] User emails: blocked until a sender domain is connected
