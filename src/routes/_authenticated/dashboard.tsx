@@ -52,6 +52,8 @@ function projectTitle(project: Project) {
 
 function Dashboard() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { theme, toggle } = useDashTheme();
   const { data: me } = useMe();
   const fetchProjects = useServerFn(listProjects);
   const fetchUsage = useServerFn(getUsageStats);
