@@ -341,6 +341,7 @@ export const Route = createFileRoute("/api/build-chat")({
           planMode
             ? `- Plan mode may call ask_clarification once when a missing fact makes a safe plan impossible.`
             : `- Build mode must not call ask_clarification unless the brief names no product at all. Otherwise choose strong defaults and build immediately.`,
+          `- Opening line: before your FIRST tool call, write one short sentence naming what you will start with (e.g. "I'll start by surveying the current state of the code."). Never more than one sentence, never a list.`,
           `- Final reply: English only, at most 2 short sentences and 35 words. Do not narrate the plan, repeat tool details, list every file, or include code.`,
         ].join("\n");
 

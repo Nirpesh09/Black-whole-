@@ -103,6 +103,23 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
   const renderKey = useRef(0);
 
 
+  // Password managers and fast typers fill the fields before React hydrates.
+  // Without this the inputs LOOK filled but the component state is still empty,
+  // so submitting shows "Enter a valid email address" — the single most common
+  // "login does nothing" report. Adopt whatever the browser already put there.
+  useEffect(() => {
+    const adopt = () => {
+      const read = (id: string) =>
+        (document.getElementById(id) as HTMLInputElement | null)?.value ?? "";
+      setEmail((v) => v || read("email"));
+      setPassword((v) => v || read("password"));
+      setFullName((v) => v || read("fullName"));
+    };
+    adopt();
+    const t = setTimeout(adopt, 400);
+    return () => clearTimeout(t);
+  }, [mode]);
+
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -120,6 +137,15 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    // Always trust the live DOM values: they are what the user can see.
+    const form = e.currentTarget as HTMLFormElement;
+    const field = (id: string) =>
+      (form.querySelector(`#${id}`) as HTMLInputElement | null)?.value ?? "";
+    const email = (field("email") || emailState).trim();
+    const password = field("password") || passwordState;
+    const fullName = field("fullName") || fullNameState;
+    if (email !== emailState) setEmail(email);
+    if (password !== passwordState) setPassword(password);
     const emailErr = validateEmail(email);
     const passwordErr =
       mode === "signup" ? validatePasswordPolicy(password) : password ? null : "Enter your password.";
