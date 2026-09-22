@@ -105,38 +105,7 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
     }
 
     // Credits (writes go through service role)
-    const { supabaseAdmin: creditAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: existingCredits } = await supabase
-      .from("credits")
-      .select("*")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (!existingCredits) {
-      // New user: grant welcome allowance
-      await creditAdmin.from("credits").insert({
-        user_id: userId,
-        balance: STARTUP_CREDITS,
-        last_daily_claim: thisMonth(), // repurposing field for monthly tracking
-      });
-      await creditAdmin.from("credit_ledger").insert({
-        user_id: userId,
-        delta: STARTUP_CREDITS,
-        reason: "Welcome allowance (500 credits ≈ 100 builds)",
-      });
-    } else if ((existingCredits.last_daily_claim ?? "").slice(0, 7) !== thisMonth()) {
-      // New month: top up allowance
-      const newBalance = existingCredits.balance + MONTHLY_TOPUP;
-      await creditAdmin
-        .from("credits")
-        .update({ balance: newBalance, last_daily_claim: thisMonth() })
-        .eq("user_id", userId);
-      await creditAdmin.from("credit_ledger").insert({
-        user_id: userId,
-        delta: MONTHLY_TOPUP,
-        reason: `Monthly allowance — ${thisMonth()}`,
-      });
-    }
+    await reconcileCredits(userId);
 
     const [{ data: profile }, { data: credits }, { data: isAdmin }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).single(),
