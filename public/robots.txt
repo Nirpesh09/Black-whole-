@@ -3,6 +3,9 @@ Allow: /
 Allow: /pricing
 Allow: /about
 Allow: /docs
+Allow: /faq
+Allow: /contact
+Allow: /adsense-policy
 Allow: /privacy
 Allow: /terms
 Allow: /p/

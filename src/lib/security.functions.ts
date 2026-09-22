@@ -5,10 +5,21 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { validatePasswordPolicy } from "./password-policy";
 
 const credentials = z.object({
-  email: z.string().email().max(255),
+  // Normalised server-side so "  Me@Example.COM " and "me@example.com" are the
+  // same account for lockout counting as well as for the provider.
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(5)
+    .max(255)
+    .email("Enter a valid email address."),
   password: z.string().min(1).max(200),
-  displayName: z.string().max(80).optional(),
+  displayName: z.string().trim().min(2).max(80).optional(),
 });
+
+const TOO_MANY =
+  "Too many attempts from this network. Wait a few minutes and try again.";
 
 /** The single, unlisted entry point administrators must use. */
 export const ADMIN_SIGN_IN_PATH = "/auth?admin=1";
@@ -28,7 +39,16 @@ export const signUpSecure = createServerFn({ method: "POST" })
     const policyError = validatePasswordPolicy(data.password);
     if (policyError) return { ok: false, error: policyError };
 
-    const { createPublicAuthClient } = await import("./auth-guard.server");
+    const { createPublicAuthClient, ipRateLimited, recordLoginAttempt, clientIp } = await import(
+      "./auth-guard.server"
+    );
+
+    // Sign-up is rate limited per network so one machine cannot mint accounts
+    // in bulk. The threshold is deliberately tighter than the sign-in one.
+    const ip = clientIp(getRequest().headers);
+    if (await ipRateLimited(ip, 10, 60)) return { ok: false, error: TOO_MANY };
+    await recordLoginAttempt(data.email, ip, false);
+
     const supabase = createPublicAuthClient();
     const { data: result, error } = await supabase.auth.signUp({
       email: data.email,
@@ -42,6 +62,9 @@ export const signUpSecure = createServerFn({ method: "POST" })
     });
 
     if (error) return { ok: false, error: error.message };
+    // Clears the failure marker written above so a successful sign-up never
+    // counts towards the new account's lockout window.
+    await recordLoginAttempt(data.email, ip, true);
     if (!result.session) return { ok: true, needsEmailConfirm: true };
     return {
       ok: true,
@@ -67,9 +90,11 @@ export const signInSecure = createServerFn({ method: "POST" })
       lockoutMinutesRemaining,
       recordLoginAttempt,
       clientIp,
+      ipRateLimited,
     } = await import("./auth-guard.server");
 
     const ip = clientIp(getRequest().headers);
+    if (await ipRateLimited(ip)) return { ok: false, error: TOO_MANY };
     const locked = await lockoutMinutesRemaining(data.email);
     if (locked > 0) {
       return {

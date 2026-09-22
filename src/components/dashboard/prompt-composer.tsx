@@ -109,7 +109,7 @@ export function PromptComposer({
         )}
         <div
           className="relative rounded-[24px] p-2.5"
-          style={{ background: "rgba(16,16,22,0.92)", border: `1px solid ${focused ? V.borderStrong : V.border}` }}
+          style={{ background: V.surface, border: `1px solid ${focused ? V.borderStrong : V.border}` }}
         >
           <textarea
             ref={ref}
@@ -120,7 +120,7 @@ export function PromptComposer({
             onBlur={() => setFocused(false)}
             rows={3}
             placeholder="A modern SaaS landing page with a hero, feature grid, pricing tiers, and a waitlist form…"
-            className="w-full resize-none bg-transparent px-3.5 py-3 text-[15px] leading-6 outline-none placeholder:text-white/30"
+            className="w-full resize-none bg-transparent px-3.5 py-3 text-[15px] leading-6 outline-none"
             style={{ color: V.text }}
           />
 
@@ -145,7 +145,7 @@ export function PromptComposer({
                 onClick={submit}
                 disabled={!value.trim() || creating}
                 className="grid h-10 w-10 place-items-center rounded-xl text-black transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{ background: "linear-gradient(180deg,#fff,#d7d7df)", boxShadow: "0 8px 24px -10px rgba(99,102,241,0.6)" }}
+                style={{ background: "linear-gradient(140deg,#6366f1,#22d3ee)", color: "#07070a", boxShadow: "0 8px 24px -10px rgba(99,102,241,0.6)" }}
                 aria-label="Build project"
               >
                 {creating ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}

@@ -9,10 +9,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
+import { cleanSignOut } from "@/lib/sign-out";
 
-export function UserMenu() {
+/** `showCredits` is off where the surrounding chrome already shows a balance
+ *  (the dashboard topbar), so the number never appears twice in one bar. */
+export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -22,20 +24,19 @@ export function UserMenu() {
   const balance = me?.credits?.balance ?? 0;
   const plan = me?.profile?.plan ?? "free";
 
-  async function signOut() {
-    await qc.cancelQueries();
-    qc.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/", replace: true });
+  function signOut() {
+    void cleanSignOut(qc, (opts) => navigate(opts as never));
   }
 
   return (
     <div className="flex items-center gap-3">
-      <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm backdrop-blur sm:flex">
-        <Zap className="h-3.5 w-3.5 text-accent" />
-        <span className="font-medium">{balance}</span>
-        <span className="text-muted-foreground">credits</span>
-      </div>
+      {showCredits && (
+        <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm backdrop-blur sm:flex">
+          <Zap className="h-3.5 w-3.5 text-accent" />
+          <span className="font-medium">{balance}</span>
+          <span className="text-muted-foreground">credits</span>
+        </div>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button

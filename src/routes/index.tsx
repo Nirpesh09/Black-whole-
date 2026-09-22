@@ -546,7 +546,9 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
               { href: "#how-it-works", label: "How it works" },
               { href: "#features",     label: "Features"     },
               { href: "#pricing",      label: "Pricing"      },
-              { href: "/showcase",     label: "Showcase"     },
+              { href: "/docs",         label: "Docs"         },
+              { href: "/faq",          label: "FAQ"          },
+              { href: "/contact",      label: "Contact"      },
             ].map((item) => (
               <a key={item.label} href={item.href} style={navLink}
                 onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
@@ -988,8 +990,8 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         <div style={{ maxWidth: 1160, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
           <WarpNavLogo />
           <p style={{ fontSize: 13, color: C.muted }}>© {new Date().getFullYear()} Warp · AI website builder</p>
-          <div style={{ display: "flex", gap: 20, fontSize: 13 }}>
-            {[["Pricing", "#pricing"], ["FAQ", "#faq"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([label, href]) => (
+          <div style={{ display: "flex", flexWrap: "wrap", columnGap: 18, rowGap: 8, fontSize: 13 }}>
+            {[["Pricing", "/pricing"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["Getting started", "/docs/getting-started"], ["FAQ", "/faq"], ["Contact", "/contact"], ["Showcase", "/showcase"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Advertising", "/adsense-policy"]].map(([label, href]) => (
               <a key={label} href={href} style={{ color: C.muted, textDecoration: "none", transition: "color 120ms" }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
                 onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>{label}</a>

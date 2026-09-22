@@ -449,3 +449,47 @@ a[aria-label*="Lovable"] {
   0% { background-position: 120% 0; }
   100% { background-position: -120% 0; }
 }
+
+/* ── Dashboard theme tokens ───────────────────────────────────────────────
+   The dashboard renders its own surface independently of the marketing site
+   so it can offer a dark/light switch. Components read these variables
+   through the V token object, which keeps the toggle reactive with no React
+   context plumbing. */
+.dash-root {
+  --d-bg: #08080b;
+  --d-bg-soft: #0c0c11;
+  --d-surface: rgba(10, 10, 14, 0.62);
+  --d-panel: rgba(255, 255, 255, 0.035);
+  --d-panel-hover: rgba(255, 255, 255, 0.06);
+  --d-panel-strong: rgba(255, 255, 255, 0.08);
+  --d-border: rgba(255, 255, 255, 0.09);
+  --d-border-strong: rgba(255, 255, 255, 0.16);
+  --d-text: #f7f7f8;
+  --d-muted: rgba(255, 255, 255, 0.56);
+  --d-faint: rgba(255, 255, 255, 0.34);
+  --d-glass: rgba(255, 255, 255, 0.04);
+  color-scheme: dark;
+}
+.dash-root[data-theme="light"] {
+  --d-bg: #f4f5f8;
+  --d-bg-soft: #eceef3;
+  --d-surface: rgba(255, 255, 255, 0.78);
+  --d-panel: rgba(255, 255, 255, 0.72);
+  --d-panel-hover: rgba(255, 255, 255, 0.92);
+  --d-panel-strong: rgba(15, 18, 34, 0.06);
+  --d-border: rgba(15, 18, 34, 0.10);
+  --d-border-strong: rgba(15, 18, 34, 0.20);
+  --d-text: #0f1222;
+  --d-muted: rgba(15, 18, 34, 0.64);
+  --d-faint: rgba(15, 18, 34, 0.42);
+  --d-glass: rgba(255, 255, 255, 0.62);
+  color-scheme: light;
+}
+.dash-root input::placeholder,
+.dash-root textarea::placeholder { color: var(--d-faint); }
+.dash-glass {
+  background: var(--d-glass);
+  border: 1px solid var(--d-border);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}

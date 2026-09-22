@@ -1,22 +1,27 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Search, Zap } from "lucide-react";
+import { ChevronRight, Moon, Search, Sun, Zap } from "lucide-react";
 import { WarpLogo } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { V } from "./v0-theme";
+import type { DashTheme } from "./use-dash-theme";
 
 export function DashTopbar({
   balance,
   search,
   onSearch,
+  theme,
+  onToggleTheme,
 }: {
   balance: number;
   search: string;
   onSearch: (value: string) => void;
+  theme: DashTheme;
+  onToggleTheme: () => void;
 }) {
   return (
     <header
       className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b px-5 sm:px-8"
-      style={{ borderColor: V.border, background: "rgba(8,8,11,0.72)", backdropFilter: "blur(20px)" }}
+      style={{ borderColor: V.border, background: V.surface, backdropFilter: "blur(20px)" }}
     >
       <div className="flex items-center gap-2.5 lg:hidden">
         <Link to="/">
@@ -41,7 +46,7 @@ export function DashTopbar({
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="Search projects…"
-          className="h-9 w-full rounded-xl pl-9 pr-3 text-[13px] outline-none transition placeholder:text-white/35 focus:ring-2"
+          className="h-9 w-full rounded-xl pl-9 pr-3 text-[13px] outline-none transition focus:ring-2"
           style={{ background: V.panel, border: `1px solid ${V.border}`, color: V.text }}
         />
       </div>
@@ -56,7 +61,18 @@ export function DashTopbar({
         <span className="hidden sm:inline">credits</span>
       </Link>
 
-      <UserMenu />
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        className="grid h-9 w-9 place-items-center rounded-xl transition hover:-translate-y-0.5"
+        style={{ background: V.panel, border: `1px solid ${V.border}`, color: V.muted }}
+        aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      >
+        {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+      </button>
+
+      <UserMenu showCredits={false} />
     </header>
   );
 }
