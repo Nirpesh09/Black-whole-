@@ -17,8 +17,12 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { title: "Dashboard — Warp AI" },
       {
         name: "description",
-        content: "See your Warp projects, usage, and publishing activity in one place.",
+        content: "Start a Warp build and continue your most recent AI-generated projects.",
       },
+      { property: "og:title", content: "Dashboard — Warp AI" },
+      { property: "og:description", content: "Start a Warp build and continue your most recent AI-generated projects." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
