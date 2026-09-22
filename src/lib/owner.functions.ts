@@ -1,0 +1,132 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+/**
+ * Owner-only controls (G4). "Owner" is a real row in public.platform_owners,
+ * seeded once in the database — never inferred from a hardcoded frontend
+ * value. Every owner action is written to admin_audit_log.
+ */
+async function assertOwner(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<void> {
+  const { data } = await supabase.rpc("is_owner", { _user_id: userId });
+  if (!data) throw new Error("FORBIDDEN");
+  const { requireAdminGrant } = await import("./admin-session.server");
+  await requireAdminGrant(supabase, userId);
+}
+
+async function audit(adminId: string, action: string, target: string | null, details: object) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await supabaseAdmin.from("admin_audit_log").insert({
+    admin_id: adminId,
+    action,
+    target_user_id: target,
+    details: details as never,
+  });
+}
+
+export const amIOwner = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase.rpc("is_owner", { _user_id: context.userId });
+    return {
+      isOwner: !!data,
+      email: (context.claims?.email as string | undefined) ?? null,
+      userId: context.userId,
+    };
+  });
+
+export type AdminRow = {
+  user_id: string;
+  email: string;
+  created_at: string | null;
+  isOwner: boolean;
+  lastLogin: string | null;
+};
+
+export const listAdmins = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdminRow[]> => {
+    await assertOwner(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: roles }, { data: owners }, { data: users }] = await Promise.all([
+      supabaseAdmin.from("user_roles").select("user_id, created_at").eq("role", "admin"),
+      supabaseAdmin.from("platform_owners").select("user_id"),
+      supabaseAdmin.auth.admin.listUsers({ perPage: 1000 }),
+    ]);
+    const ownerSet = new Set((owners ?? []).map((o) => o.user_id));
+    const userMap = new Map((users?.users ?? []).map((u) => [u.id, u]));
+    return (roles ?? []).map((r) => ({
+      user_id: r.user_id,
+      email: userMap.get(r.user_id)?.email ?? "(unknown)",
+      created_at: r.created_at,
+      isOwner: ownerSet.has(r.user_id),
+      lastLogin: userMap.get(r.user_id)?.last_sign_in_at ?? null,
+    }));
+  });
+
+export const grantAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ email: z.string().email() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertOwner(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: users } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+    const target = (users?.users ?? []).find(
+      (u) => u.email?.toLowerCase() === data.email.toLowerCase(),
+    );
+    if (!target) return { ok: false as const, error: "No account with that email address." };
+    const { error } = await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: target.id, role: "admin" }, { onConflict: "user_id,role" });
+    if (error) return { ok: false as const, error: error.message };
+    await audit(context.userId, "grant_admin", target.id, { email: data.email });
+    return { ok: true as const };
+  });
+
+export const revokeAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertOwner(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: isTargetOwner } = await supabaseAdmin
+      .from("platform_owners")
+      .select("user_id")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (isTargetOwner) return { ok: false as const, error: "The owner account cannot be revoked." };
+    const { error } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", data.userId)
+      .eq("role", "admin");
+    if (error) return { ok: false as const, error: error.message };
+    await audit(context.userId, "revoke_admin", data.userId, {});
+    return { ok: true as const };
+  });
+
+/** Full login/anomaly log — owner only, deliberately wider than the admin view. */
+export const listAnomalies = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertOwner(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: logins }, { data: devices }] = await Promise.all([
+      supabaseAdmin
+        .from("admin_login_log")
+        .select("id, email, ip_address, user_agent, outcome, detail, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
+      supabaseAdmin
+        .from("admin_known_devices")
+        .select("id, user_id, label, ip, country, first_seen, last_seen")
+        .order("last_seen", { ascending: false })
+        .limit(100),
+    ]);
+    return { logins: logins ?? [], devices: devices ?? [] };
+  });

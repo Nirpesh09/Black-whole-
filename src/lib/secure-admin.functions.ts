@@ -17,21 +17,29 @@ export const ADMIN_BLOCK_MINUTES = 60;
 
 export type AdminEntryState = {
   isAdmin: boolean;
+  isOwner: boolean;
   hasMfa: boolean;
   hasBiometric: boolean;
   hasGrant: boolean;
   blocked: boolean;
   blockedMinutes: number;
   attemptsLeft: number;
+  knownDevice: boolean;
+  ipFlagged: boolean;
+  ipReason: string | null;
 };
 
 /** What the admin entry screen should show for this visitor. */
-export const getAdminEntryState = createServerFn({ method: "GET" })
+export const getAdminEntryState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<AdminEntryState> => {
+  .inputValidator((d: unknown) => z.object({ fp: z.string().max(400).nullish() }).parse(d ?? {}))
+  .handler(async ({ data, context }): Promise<AdminEntryState> => {
     const admin = await import("./admin-session.server");
+    const device = await import("./admin-device.server");
     const request = getRequest();
     const ip = admin.clientIpOf(request.headers);
+    const fingerprint = device.fingerprintOf(request.headers, data.fp ?? null);
+
 
     const { data: isAdminRow } = await context.supabase.rpc("has_role", {
       _user_id: context.userId,
@@ -47,14 +55,29 @@ export const getAdminEntryState = createServerFn({ method: "GET" })
     const { listCredentials } = await import("./webauthn.server");
     const hasBiometric = (await listCredentials(context.userId)).length > 0;
 
+    const { data: ownerRow } = await context.supabase.rpc("is_owner", {
+      _user_id: context.userId,
+    });
+    const knownDevice = isAdmin ? await device.isKnownDevice(context.userId, fingerprint) : true;
+    const intel = isAdmin ? await device.ipIntel(ip) : null;
+    const ipFlagged = !!intel && (intel.vpn || intel.proxy || intel.tor);
+
     return {
       isAdmin,
+      isOwner: !!ownerRow,
       hasMfa,
       hasBiometric,
       hasGrant: await admin.hasValidGrant(context.userId),
       blocked: block > 0,
       blockedMinutes: block,
       attemptsLeft: Math.max(0, ADMIN_RATE_LIMIT - attempts),
+      knownDevice,
+      ipFlagged,
+      ipReason: ipFlagged
+        ? [intel?.vpn && "VPN", intel?.proxy && "proxy", intel?.tor && "Tor"]
+            .filter(Boolean)
+            .join(" / ")
+        : null,
     };
   });
 
@@ -64,7 +87,9 @@ export const getAdminEntryState = createServerFn({ method: "GET" })
  */
 export const unlockAdminConsole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ code: z.string().min(6).max(20) }).parse(data))
+  .inputValidator((data: unknown) =>
+    z.object({ code: z.string().min(6).max(20), fp: z.string().max(400).nullish() }).parse(data),
+  )
   .handler(async ({ data, context }) => {
     const admin = await import("./admin-session.server");
     const request = getRequest();
@@ -125,8 +150,120 @@ export const unlockAdminConsole = createServerFn({ method: "POST" })
       };
     }
 
+    // G2/G3: correct password + correct 2FA is still not enough from an
+    // unrecognised device or a VPN/proxy/Tor exit. Both require a real emailed
+    // step-up code before any grant is minted. VPN is flagged, never blocked.
+    const device = await import("./admin-device.server");
+    const fingerprint = device.fingerprintOf(request.headers, data.fp ?? null);
+    const known = await device.isKnownDevice(context.userId, fingerprint);
+    const intel = await device.ipIntel(ip);
+    const flagged = intel.vpn || intel.proxy || intel.tor;
+
+    if (!known || flagged) {
+      const reason = !known
+        ? "unrecognised device"
+        : `network flagged (${[intel.vpn && "VPN", intel.proxy && "proxy", intel.tor && "Tor"]
+            .filter(Boolean)
+            .join("/")})`;
+      await admin.logAttempt({
+        userId: context.userId,
+        email,
+        ip,
+        ua,
+        outcome: "denied",
+        detail: `step-up required: ${reason}${intel.country ? ` from ${intel.country}` : ""}`,
+      });
+      if (!email) {
+        return { ok: false as const, error: "No email on this account for step-up verification." };
+      }
+      const sent = await device.startStepUp({
+        userId: context.userId,
+        email,
+        fingerprint,
+        reason,
+        ip,
+      });
+      return {
+        ok: false as const,
+        stepUp: true as const,
+        reason,
+        location: intel.country,
+        error: sent.sent
+          ? `Extra check required (${reason}). We emailed a one-time code to ${email}.`
+          : `Extra check required (${reason}), but the code could not be sent: ${sent.error}`,
+      };
+    }
+
+    await device.rememberDevice(context.userId, fingerprint, ua, ip, intel.country);
     await admin.mintGrant(context.userId);
-    await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "success", detail: null });
+    await admin.logAttempt({
+      userId: context.userId,
+      email,
+      ip,
+      ua,
+      outcome: "success",
+      detail: intel.country ? `known device · ${intel.country}` : "known device",
+    });
+    return { ok: true as const };
+  });
+
+/**
+ * Completes a step-up: verifies the real emailed one-time code, trusts this
+ * device and mints the admin grant.
+ */
+export const verifyAdminStepUp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ code: z.string().min(4).max(12), fp: z.string().max(400).nullish() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const admin = await import("./admin-session.server");
+    const device = await import("./admin-device.server");
+    const request = getRequest();
+    const ip = admin.clientIpOf(request.headers);
+    const ua = request.headers.get("user-agent");
+    const email = (context.claims?.email as string | undefined) ?? null;
+    if (!email) return { ok: false as const, error: "No email on this account." };
+
+    const { data: isAdminRow } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdminRow) return { ok: false as const, error: "Access denied." };
+
+    const fingerprint = device.fingerprintOf(request.headers, data.fp ?? null);
+    const intel = await device.ipIntel(ip);
+    const result = await device.verifyStepUp({
+      userId: context.userId,
+      email,
+      code: data.code,
+      fingerprint,
+      ip,
+      country: intel.country,
+      label: ua,
+    });
+    if (!result.ok) {
+      await admin.logAttempt({
+        userId: context.userId,
+        email,
+        ip,
+        ua,
+        outcome: "failed",
+        detail: `step-up failed: ${result.error}`,
+      });
+      await admin.escalate(ip);
+      return { ok: false as const, error: result.error ?? "Verification failed." };
+    }
+
+    await admin.mintGrant(context.userId);
+    await admin.logAttempt({
+      userId: context.userId,
+      email,
+      ip,
+      ua,
+      outcome: "success",
+      detail: "step-up verified · new device trusted",
+    });
     return { ok: true as const };
   });
 

@@ -55,6 +55,8 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
       return { label: "Opening in browser", detail: input?.url };
     case "check_site_online":
       return { label: "Checking site status", detail: input?.url };
+    case "fetch_url":
+      return { label: "Fetching", detail: input?.url };
     case "list_files":
       return { label: "Listing project files" };
     case "read_file":
@@ -75,6 +77,8 @@ function outputDetail(part: AnyPart): string | undefined {
   if (!out) return undefined;
   if (name === "web_search" && Array.isArray(out.results)) return `${out.results.length} sources`;
   if (name === "read_file" && out.bytes) return `${(out.bytes / 1024).toFixed(1)} KB read`;
+  if (name === "fetch_url")
+    return out.error ? `failed: ${String(out.error).slice(0, 60)}` : `HTTP ${out.status} · ${(Number(out.bytes ?? 0) / 1024).toFixed(1)} KB`;
   if (name === "check_site_online")
     return out.online ? `online (HTTP ${out.status})` : "not reachable";
   if (name === "browse_website" && out.title) return String(out.title).slice(0, 80);

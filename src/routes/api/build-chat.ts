@@ -547,6 +547,38 @@ export const Route = createFileRoute("/api/build-chat")({
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }) => browsePage(url),
           }),
+          fetch_url: tool({
+            description:
+              "Fetch the raw content of a URL (HTML, JSON, text) when the task genuinely needs external data. Real HTTP request, 8s timeout, 200 KB limit.",
+            inputSchema: z.object({ url: z.string() }),
+            execute: async ({ url }) => {
+              const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 8000);
+              try {
+                const res = await fetch(target, {
+                  signal: controller.signal,
+                  headers: { "user-agent": "WarpAI-Agent/1.0" },
+                });
+                const raw = await res.text();
+                const body = raw.slice(0, 200_000);
+                return {
+                  url: target,
+                  status: res.status,
+                  contentType: res.headers.get("content-type"),
+                  bytes: raw.length,
+                  truncated: raw.length > body.length,
+                  content: body,
+                  summary: `Fetched ${target} — HTTP ${res.status}, ${(raw.length / 1024).toFixed(1)} KB.`,
+                };
+              } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                return { url: target, error: message, summary: `Could not fetch ${target}: ${message}` };
+              } finally {
+                clearTimeout(timer);
+              }
+            },
+          }),
           list_files: tool({
             description: "List the files that currently exist in this project.",
             inputSchema: z.object({}),
@@ -816,12 +848,32 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: "done",
               });
 
+              // A12: a real, restorable checkpoint row — the preview HTML and the
+              // real file list written in this step.
+              const { data: checkpointRow } = await supabase
+                .from("project_checkpoints")
+                .insert({
+                  project_id: projectId,
+                  user_id: userId,
+                  summary:
+                    built.issues.length > 0
+                      ? `${normalisedFiles.length} file(s) written · self-review fixed ${built.issues.length} issue(s)`
+                      : `${normalisedFiles.length} file(s) written · self-review passed`,
+                  files_changed: normalisedFiles.map((f) => ({
+                    path: f.path,
+                    bytes: f.content.length,
+                  })) as never,
+                  html_snapshot: built.html,
+                })
+                .select("id")
+                .maybeSingle();
+
               emitStep({
                 id: `${runId}-checkpoint`,
                 label: "Saved checkpoint",
                 detail: `${normalisedFiles.length} file(s) · ${Math.round(
                   (Date.now() - startedAt) / 1000,
-                )}s`,
+                )}s${checkpointRow?.id ? " · restorable" : ""}`,
                 status: "done",
               });
 

@@ -9,6 +9,10 @@ import {
   Wand2,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getSuggestions } from "@/lib/suggestions.functions";
+import { trackBehavior } from "@/lib/checkpoints.functions";
 import { V } from "./v0-theme";
 
 const FRAMEWORKS = ["Next.js", "React", "Landing page", "Dashboard", "Mobile app"] as const;
@@ -177,6 +181,13 @@ export function PromptComposer({
         </div>
       </motion.div>
 
+      <PersonalSuggestions
+        onPick={(text) => {
+          setValue(text);
+          ref.current?.focus();
+        }}
+      />
+
       {/* suggestion cards */}
       <div className="mx-auto mt-6 grid max-w-2xl gap-2.5 sm:grid-cols-2">
         {SUGGESTIONS.map((s, i) => {
@@ -209,6 +220,46 @@ export function PromptComposer({
         })}
       </div>
     </section>
+  );
+}
+
+/**
+ * D2 — chips built only from this user's real recorded behaviour. When the
+ * server finds no real signal, nothing renders.
+ */
+function PersonalSuggestions({ onPick }: { onPick: (text: string) => void }) {
+  const fn = useServerFn(getSuggestions);
+  const track = useServerFn(trackBehavior);
+  const { data } = useQuery({ queryKey: ["promptSuggestions"], queryFn: () => fn() });
+  if (!data || data.length === 0) return null;
+
+  return (
+    <div className="mx-auto mt-6 max-w-2xl">
+      <p className="mb-2 text-[11px] font-medium" style={{ color: V.faint }}>
+        Based on what you've been building
+      </p>
+      <div className="flex flex-col gap-2">
+        {data.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => {
+              onPick(s.text);
+              void track({ data: { eventType: "suggestion_click", eventTarget: s.id } });
+            }}
+            className="rounded-2xl px-4 py-3 text-left transition hover:-translate-y-0.5"
+            style={{ background: V.panel, border: `1px solid ${V.border}` }}
+          >
+            <span className="block text-[13px] leading-5" style={{ color: V.text }}>
+              {s.text}
+            </span>
+            <span className="mt-1 block text-[11px]" style={{ color: V.faint }}>
+              Because {s.because}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

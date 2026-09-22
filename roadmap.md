@@ -14,3 +14,11 @@
 
 ## Blocked
 - Vercel publish needs Vercel OAuth client ID and secret
+
+## Master prompt follow-up (open)
+- [ ] A6 click-to-edit visual editing (select element in preview -> write back to source)
+- [ ] A9 on-demand screenshot tool + full-size modal in the checklist
+- [ ] History panel UI for checkpoints (rows + rollback already exist server-side)
+- [ ] Part B dashboard design-system pass (spacing scale, icon set, scroll reveal)
+- [ ] Part E AdSense content/link/mobile audit
+- [ ] No real terminal: Cloudflare Workers edge runtime has no OS/child_process

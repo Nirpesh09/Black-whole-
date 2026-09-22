@@ -32,11 +32,23 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { HealthTab, UserDetailTab } from "./AdminHealth";
+import { OwnerTab } from "./AdminOwner";
 
 // Rendered only behind the isolated admin gate at /secure-admin-access.
 
 
-const TABS = ["Overview", "Users", "AI Detection", "Activity", "Audit", "Broadcast"] as const;
+const TABS = [
+  "Overview",
+  "Health",
+  "Users",
+  "User detail",
+  "AI Detection",
+  "Activity",
+  "Audit",
+  "Broadcast",
+  "Owner",
+] as const;
 type Tab = (typeof TABS)[number];
 
 
@@ -100,6 +112,9 @@ export function AdminPage() {
         </div>
 
         {tab === "Overview" && <OverviewTab />}
+        {tab === "Health" && <HealthTab />}
+        {tab === "User detail" && <UserDetailTab />}
+        {tab === "Owner" && <OwnerTab />}
         {tab === "Users" && <UsersTab />}
         {tab === "AI Detection" && <FraudTab />}
         {tab === "Activity" && <ActivityTab />}

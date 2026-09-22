@@ -137,6 +137,39 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_known_devices: {
+        Row: {
+          country: string | null
+          fingerprint_hash: string
+          first_seen: string
+          id: string
+          ip: string | null
+          label: string | null
+          last_seen: string
+          user_id: string
+        }
+        Insert: {
+          country?: string | null
+          fingerprint_hash: string
+          first_seen?: string
+          id?: string
+          ip?: string | null
+          label?: string | null
+          last_seen?: string
+          user_id: string
+        }
+        Update: {
+          country?: string | null
+          fingerprint_hash?: string
+          first_seen?: string
+          id?: string
+          ip?: string | null
+          label?: string | null
+          last_seen?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       admin_login_log: {
         Row: {
           created_at: string
@@ -167,6 +200,39 @@ export type Database = {
           outcome?: string
           user_agent?: string | null
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      admin_step_up: {
+        Row: {
+          created_at: string
+          expires_at: string
+          fingerprint_hash: string
+          id: string
+          ip: string | null
+          reason: string
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          fingerprint_hash: string
+          id?: string
+          ip?: string | null
+          reason: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          fingerprint_hash?: string
+          id?: string
+          ip?: string | null
+          reason?: string
+          user_id?: string
+          verified_at?: string | null
         }
         Relationships: []
       }
@@ -1052,6 +1118,21 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_owners: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           activity_streak: number
@@ -1123,6 +1204,50 @@ export type Database = {
           website_url?: string | null
         }
         Relationships: []
+      }
+      project_checkpoints: {
+        Row: {
+          created_at: string
+          files_changed: Json
+          html_snapshot: string | null
+          id: string
+          message_id: string | null
+          project_id: string
+          screenshot_url: string | null
+          summary: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          files_changed?: Json
+          html_snapshot?: string | null
+          id?: string
+          message_id?: string | null
+          project_id: string
+          screenshot_url?: string | null
+          summary: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          files_changed?: Json
+          html_snapshot?: string | null
+          id?: string
+          message_id?: string | null
+          project_id?: string
+          screenshot_url?: string | null
+          summary?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_checkpoints_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       projects: {
         Row: {
@@ -1272,6 +1397,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_behavior_events: {
+        Row: {
+          created_at: string
+          event_target: string | null
+          event_type: string
+          id: string
+          metadata: Json
+          project_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_target?: string | null
+          event_type: string
+          id?: string
+          metadata?: Json
+          project_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_target?: string | null
+          event_type?: string
+          id?: string
+          metadata?: Json
+          project_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       user_provider_connections: {
         Row: {
@@ -1533,6 +1688,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_owner: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
       account_status: "active" | "suspended" | "banned"
