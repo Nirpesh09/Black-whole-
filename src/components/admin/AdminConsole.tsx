@@ -110,6 +110,9 @@ export function AdminPage() {
         </div>
 
         {tab === "Overview" && <OverviewTab />}
+        {tab === "Health" && <HealthTab />}
+        {tab === "User detail" && <UserDetailTab />}
+        {tab === "Owner" && <OwnerTab />}
         {tab === "Users" && <UsersTab />}
         {tab === "AI Detection" && <FraudTab />}
         {tab === "Activity" && <ActivityTab />}
