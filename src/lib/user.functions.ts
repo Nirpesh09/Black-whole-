@@ -59,17 +59,17 @@ async function reconcileCredits(
       delta: STARTUP_CREDITS,
       reason: `Welcome allowance (${STARTUP_CREDITS} credits)`,
     });
-    return { balance: STARTUP_CREDITS, period };
+    return { balance: STARTUP_CREDITS, period, allowance };
   }
 
   if ((row.last_daily_claim ?? "").slice(0, 7) === period) {
-    return { balance: row.balance ?? 0, period };
+    return { balance: row.balance ?? 0, period, allowance };
   }
 
-  // New month: the allowance refreshes to at least MONTHLY_TOPUP so unused
-  // credits never inflate the balance indefinitely, and an empty account is
+  // New month: the allowance refreshes to at least the plan's allowance so
+  // unused credits never inflate the balance indefinitely, and an account is
   // never left stranded at zero.
-  const next = Math.max(row.balance ?? 0, MONTHLY_TOPUP);
+  const next = Math.max(row.balance ?? 0, allowance);
   const delta = next - (row.balance ?? 0);
   await supabaseAdmin
     .from("credits")
@@ -82,7 +82,7 @@ async function reconcileCredits(
       reason: `Monthly allowance — ${period}`,
     });
   }
-  return { balance: next, period };
+  return { balance: next, period, allowance };
 }
 
 // Ensures profile + credits exist, grants welcome bonus, tops up monthly allowance.
