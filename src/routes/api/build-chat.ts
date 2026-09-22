@@ -791,7 +791,7 @@ export const Route = createFileRoute("/api/build-chat")({
             const result = streamText({
               model: getModelProvider(modelId),
               system,
-              messages: await convertToModelMessages(messages.slice(-30)),
+              messages: await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
               tools,
               stopWhen: stepCountIs(50),
               providerOptions: getModelProviderOptions(modelId),
