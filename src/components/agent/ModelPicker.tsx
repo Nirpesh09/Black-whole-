@@ -11,6 +11,7 @@ import { ProviderModal } from "./ProviderModal";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export const MODEL_STORAGE_KEY = "warp:model";
+export const CONNECT_OWN_MODEL_ID = "connect-own";
 
 /** Remembers the chosen build mode between sessions. */
 export function useModelChoice() {
@@ -65,9 +66,17 @@ export function ModelPicker({
     staleTime: 60_000,
   });
 
+  useEffect(() => {
+    if (!user || isPro || user.email?.toLowerCase() === "parulnirpesh@gmail.com") return;
+    if (value.startsWith("connection:")) return;
+    const firstConnection = connections.find((connection) => ((connection.available_models as string[] | null) ?? []).length > 0);
+    const firstModel = (firstConnection?.available_models as string[] | null)?.[0];
+    onChange(firstConnection && firstModel ? `connection:${firstConnection.id}:${firstModel}` : CONNECT_OWN_MODEL_ID);
+  }, [connections, isPro, onChange, user, value]);
+
   const byok = value.startsWith("connection:");
   const byokModel = byok ? value.split(":").slice(2).join(":") : null;
-  const activeLabel = byok ? byokModel : findModel(value).label;
+  const activeLabel = value === CONNECT_OWN_MODEL_ID ? "Connect your own" : byok ? byokModel : findModel(value).label;
 
   return (
     <>
@@ -77,7 +86,7 @@ export function ModelPicker({
             type="button"
             className="flex h-9 max-w-[220px] shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/50 px-3 text-xs font-semibold text-foreground"
           >
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            {value === CONNECT_OWN_MODEL_ID ? <Plug className="h-3.5 w-3.5 text-primary" /> : <Sparkles className="h-3.5 w-3.5 text-primary" />}
             <span className="truncate">{activeLabel}</span>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </button>

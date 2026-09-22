@@ -8,7 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard } from "lucide-react";
+import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard, BadgeCheck, BarChart3, CreditCard } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 import { cleanSignOut } from "@/lib/sign-out";
 
@@ -85,10 +85,27 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
+            <Link to="/usage" className="cursor-pointer">
+              <BarChart3 className="mr-2 h-4 w-4" /> Usage &amp; credits
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/badges" className="cursor-pointer">
+              <BadgeCheck className="mr-2 h-4 w-4" /> Badges
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
             <Link to="/settings" className="cursor-pointer">
               <Settings className="mr-2 h-4 w-4" /> Settings
             </Link>
           </DropdownMenuItem>
+          {plan !== "pro" && (
+            <DropdownMenuItem asChild>
+              <Link to="/pricing" className="cursor-pointer">
+                <CreditCard className="mr-2 h-4 w-4" /> Upgrade plan
+              </Link>
+            </DropdownMenuItem>
+          )}
 
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={signOut} className="cursor-pointer text-destructive focus:text-destructive">

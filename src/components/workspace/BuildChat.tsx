@@ -20,7 +20,7 @@ import {
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
+import { CONNECT_OWN_MODEL_ID, ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import type { Activity } from "@/components/agent/activity";
 import {
   PlanCard,
@@ -370,10 +370,14 @@ export function BuildChat({
   const submit = useCallback(() => {
     const text = input.trim();
     if (!text || busy) return;
+    if (modelId === CONNECT_OWN_MODEL_ID) {
+      toast.error("Connect your own AI provider before building on the free plan.");
+      return;
+    }
     setRunStart(Date.now());
     sendMessage({ text });
     setInput("");
-  }, [input, busy, sendMessage]);
+  }, [input, busy, modelId, sendMessage]);
 
   // The plan produced in Plan mode never fills the chat: it lives in a compact
   // bar above the composer, and its full text opens in the preview pane.
@@ -397,7 +401,7 @@ export function BuildChat({
 
   return (
     <>
-      <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-4 cosmic-scroll">
+      <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto bg-black p-4 text-white cosmic-scroll">
         {historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
             <CosmicLogo size={56} />
@@ -438,7 +442,7 @@ export function BuildChat({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border/60 p-3">
+      <div className="shrink-0 border-t border-white/10 bg-black p-3 text-white">
         {/* Pending plan — compact, above the composer, never inside the chat. */}
         {pendingPlan && (
           <div className="mb-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
@@ -496,8 +500,8 @@ export function BuildChat({
         )}
         <PromptInput
           onSubmit={() => submit()}
-          className={`rounded-xl border bg-background/75 shadow-xl backdrop-blur-xl backdrop-saturate-150 transition-colors ${
-            detectedUrls.length > 0 ? "border-emerald-500" : "border-border/70"
+          className={`rounded-xl border bg-black shadow-xl transition-colors ${
+            detectedUrls.length > 0 ? "border-emerald-500" : "border-white/15"
           }`}
         >
           <div className="relative">
