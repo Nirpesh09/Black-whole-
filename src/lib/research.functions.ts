@@ -20,9 +20,21 @@ export const runResearch = createServerFn({ method: "POST" })
   .inputValidator((d: { query: string; deep?: boolean }) =>
     z.object({ query: z.string().min(2).max(500), deep: z.boolean().optional() }).parse(d),
   )
-  .handler(async ({ data }): Promise<ResearchPayload> => {
+  .handler(async ({ data, context }): Promise<ResearchPayload> => {
     const { researchWeb } = await import("./research.server");
-    const res = await researchWeb(data.query, 8, data.deep ? "perplexity" : "google");
+
+    // Deep mode is billed, so it stays behind Pro; everyone else researches on
+    // Google Search, which runs on the workspace's own key.
+    let deep = false;
+    if (data.deep) {
+      const [{ data: profile }, { data: isAdmin }] = await Promise.all([
+        context.supabase.from("profiles").select("plan").eq("id", context.userId).maybeSingle(),
+        context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      ]);
+      deep = profile?.plan === "pro" || !!isAdmin;
+    }
+
+    const res = await researchWeb(data.query, 8, deep ? "perplexity" : "google");
     return {
       provider: res.provider,
       query: data.query,
