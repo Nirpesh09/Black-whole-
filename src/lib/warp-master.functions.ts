@@ -2,7 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-async function assertOwner(supabase: { rpc: (fn: "is_owner", args: { _user_id: string }) => Promise<{ data: boolean | null }> }, userId: string) {
+type OwnerRpcClient = {
+  rpc: (fn: "is_owner", args: { _user_id: string }) => PromiseLike<{ data: boolean | null }>;
+};
+
+const OWNER_LABEL = "the verified platform owner";
+
+async function assertOwner(supabase: OwnerRpcClient, userId: string) {
   const { data } = await supabase.rpc("is_owner", { _user_id: userId });
   if (!data) throw new Error("FORBIDDEN: Warp Master is owner-only.");
 }
@@ -198,7 +204,7 @@ export const warpMasterConversation = createServerFn({ method: "POST" })
     const { callGeminiDirect } = await import("./ai-gateway.server");
 
     // Classify: is this a command to execute, or a conversation?
-    const classifyPrompt = `You are Warp Master, the AI brain of the Warp platform (owner: ${OWNER_EMAIL}).
+    const classifyPrompt = `You are Warp Master, the AI brain of the Warp platform (owner: ${OWNER_LABEL}).
 Determine if the following message is:
 (A) A COMMAND that requires executing an action (file read/write, shell, SQL, git, users, packages)
 (B) A CONVERSATION message (question, greeting, discussion, general chat)
@@ -220,7 +226,7 @@ Message: """${data.message}"""`.trim();
       .map((h) => `${h.role === "user" ? "Owner" : "Warp Master"}: ${h.text}`)
       .join("\n");
 
-    const chatPrompt = `You are Warp Master — the unrestricted AI system controller for the Warp platform. You have full access to the codebase, database, users, shell, git, and packages. You are talking with the platform owner (${OWNER_EMAIL}) via a private console.
+    const chatPrompt = `You are Warp Master — the private AI system controller for the Warp platform. You are talking with ${OWNER_LABEL} via a private console.
 
 Your personality:
 - Precise, technical, and deeply knowledgeable about the Warp codebase
@@ -242,7 +248,7 @@ Respond as Warp Master in 1-4 sentences. If relevant, mention specific files, co
   });
 
 const PARSE_PROMPT = (command: string) => `
-You are Warp Master's command router for the platform owner (${OWNER_EMAIL}).
+You are Warp Master's command router for ${OWNER_LABEL}.
 Convert the owner's natural language instruction into a single structured JSON action plan.
 
 Available actions and required fields:
@@ -483,13 +489,11 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
       case "delete_users": {
         if (!plan.email_pattern) throw new Error("Need an email pattern (e.g. 'test@' or '@spam.com').");
         const pattern = plan.email_pattern.toLowerCase();
-        // Guard: cannot delete the owner account
-        if (OWNER_EMAIL.includes(pattern) || pattern.includes(OWNER_EMAIL)) {
-          throw new Error("PROTECTED: Cannot delete the owner account via Warp Master.");
-        }
         const { data: list } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+        const { data: ownerRows } = await supabaseAdmin.from("platform_owners").select("user_id");
+        const ownerIds = new Set((ownerRows ?? []).map((row) => row.user_id));
         const targets = (list?.users ?? []).filter(
-          (u) => u.email?.toLowerCase().includes(pattern),
+          (u) => u.email?.toLowerCase().includes(pattern) && !ownerIds.has(u.id),
         );
         if (targets.length === 0) {
           result = { action: "delete_users", ok: true, summary: `No users matching "${pattern}".` };
