@@ -101,8 +101,7 @@ function AgentShell() {
     return (
       <main
         id="main-content"
-        className="min-h-screen px-4 py-6 md:px-6 md:py-8"
-        className="bg-background text-foreground"
+        className="min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
       >
         <div className="flex justify-center py-24">
           <AgentOrb size={56} state="thinking" />
@@ -115,8 +114,7 @@ function AgentShell() {
     <AgentProvider agentId={agentId}>
       <main
         id="main-content"
-        className="min-h-screen px-4 py-6 md:px-6 md:py-8"
-        className="bg-background text-foreground"
+        className="min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
       >
         <header className="mx-auto mb-6 flex max-w-7xl items-center justify-between">
           <Link to="/">
@@ -127,8 +125,7 @@ function AgentShell() {
             <AdminLinks />
             <Link
               to="/"
-              className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors duration-200 hover:bg-[#F3F3F1]"
-              style={{ color: "#6B6B6B" }}
+              className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary"
             >
               <ArrowLeft className="h-4 w-4" /> Home
             </Link>
@@ -142,7 +139,7 @@ function AgentShell() {
           <div className="min-w-0 flex-1">
             <div className="mb-4 flex items-center gap-3 md:hidden">
               <AgentOrb size={32} state="idle" />
-              <h1 className="text-lg font-bold" style={{ color: "#1A1A1A" }}>
+              <h1 className="font-display text-lg font-bold text-foreground">
                 Superagent
               </h1>
             </div>
