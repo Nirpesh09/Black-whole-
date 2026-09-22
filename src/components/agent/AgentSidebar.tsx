@@ -8,6 +8,7 @@ import {
   Brain,
   Settings as SettingsIcon,
   Search,
+  Telescope,
   ChevronDown,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -64,22 +65,29 @@ export function AgentSidebar() {
   const newBuild = () => navigate({ to: "/" });
 
   const navItem = (active: boolean) =>
-    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200 ${
-      active ? "bg-[rgba(99,102,241,0.12)] text-[#6366F1]" : "text-[#6B6B6B] hover:bg-[#F3F3F1]"
+    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+      active
+        ? "bg-primary/10 text-primary"
+        : "text-muted-foreground hover:bg-secondary hover:text-foreground"
     }`;
 
+  const NAV = [
+    { to: "/agent/research" as const, icon: Telescope, label: "Research" },
+    { to: "/agent/connectors" as const, icon: Plug, label: "Plugins" },
+    { to: "/agent/files" as const, icon: Folder, label: "Files" },
+    { to: "/agent/memory" as const, icon: Brain, label: "Memory" },
+    { to: "/agent/settings" as const, icon: SettingsIcon, label: "Settings" },
+  ];
+
   return (
-    <aside
-      className="flex w-64 shrink-0 flex-col rounded-2xl border"
-      style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}
-    >
-      <div className="flex items-center gap-2.5 border-b p-3" style={{ borderColor: "#E5E5E0" }}>
+    <aside className="flex w-64 shrink-0 flex-col rounded-2xl border border-border bg-card">
+      <div className="flex items-center gap-2.5 border-b border-border p-3">
         <AgentOrb size={34} state={orbState} activeSteps={activeSteps} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+          <div className="truncate font-display text-sm font-semibold text-foreground">
             Superagent
           </div>
-          <div className="text-[11px] capitalize" style={{ color: "#9A9A94" }}>
+          <div className="text-[11px] capitalize text-muted-foreground">
             {orbState === "idle" ? "Ready" : orbState}
           </div>
         </div>
@@ -88,41 +96,31 @@ export function AgentSidebar() {
       <div className="space-y-2 p-3 pb-2">
         <button
           onClick={newBuild}
-          className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:opacity-90"
-          style={{ background: "#6366F1" }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
         >
           <Plus className="h-4 w-4" /> New build
         </button>
 
         <button
           onClick={() => setPaletteOpen(true)}
-          className="flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors duration-200 hover:bg-[#F3F3F1]"
-          style={{ borderColor: "#E5E5E0", color: "#9A9A94" }}
+          className="flex w-full items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary"
         >
           <Search className="h-3.5 w-3.5" />
           <span className="flex-1 text-left">Search…</span>
-          <kbd
-            className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
-            style={{ background: "#F3F3F1", color: "#6B6B6B" }}
-          >
+          <kbd className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
             ⌘K
           </kbd>
         </button>
 
-        <div
-          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs"
-          style={{ background: "#FAFAF8", color: "#6B6B6B" }}
-        >
+        <div className="flex items-center gap-2 rounded-lg bg-secondary/60 px-3 py-1.5 text-xs text-muted-foreground">
           <span className="relative flex h-2 w-2">
             {activeAutomations > 0 && (
-              <span
-                className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
-                style={{ background: "#16A34A" }}
-              />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
             )}
             <span
-              className="relative inline-flex h-2 w-2 rounded-full"
-              style={{ background: activeAutomations > 0 ? "#16A34A" : "#C9C9C2" }}
+              className={`relative inline-flex h-2 w-2 rounded-full ${
+                activeAutomations > 0 ? "bg-success" : "bg-muted-foreground/40"
+              }`}
             />
           </span>
           Active now: {activeAutomations} automation{activeAutomations === 1 ? "" : "s"}
@@ -131,11 +129,10 @@ export function AgentSidebar() {
 
       <div className="flex-1" />
 
-      <div className="border-t p-2" style={{ borderColor: "#E5E5E0" }}>
+      <div className="border-t border-border p-2">
         <button
           onClick={() => setOpenWorkspace((v) => !v)}
-          className="flex w-full items-center gap-1.5 px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide transition-colors hover:text-[#6366F1]"
-          style={{ color: "#9A9A94" }}
+          className="flex w-full items-center gap-1.5 px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-primary"
         >
           <ChevronDown
             className={`h-3 w-3 transition-transform duration-200 ${openWorkspace ? "" : "-rotate-90"}`}
@@ -152,18 +149,11 @@ export function AgentSidebar() {
               style={{ overflow: "hidden" }}
             >
               <div className="space-y-0.5">
-                <Link to="/agent/connectors" className={navItem(pathname === "/agent/connectors")}>
-                  <Plug className="h-4 w-4" /> Plugins
-                </Link>
-                <Link to="/agent/files" className={navItem(pathname === "/agent/files")}>
-                  <Folder className="h-4 w-4" /> Files
-                </Link>
-                <Link to="/agent/memory" className={navItem(pathname === "/agent/memory")}>
-                  <Brain className="h-4 w-4" /> Memory
-                </Link>
-                <Link to="/agent/settings" className={navItem(pathname === "/agent/settings")}>
-                  <SettingsIcon className="h-4 w-4" /> Settings
-                </Link>
+                {NAV.map(({ to, icon: Icon, label }) => (
+                  <Link key={to} to={to} className={navItem(pathname === to)}>
+                    <Icon className="h-4 w-4" /> {label}
+                  </Link>
+                ))}
               </div>
             </motion.div>
           )}
