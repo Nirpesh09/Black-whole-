@@ -17,12 +17,16 @@ export const ADMIN_BLOCK_MINUTES = 60;
 
 export type AdminEntryState = {
   isAdmin: boolean;
+  isOwner: boolean;
   hasMfa: boolean;
   hasBiometric: boolean;
   hasGrant: boolean;
   blocked: boolean;
   blockedMinutes: number;
   attemptsLeft: number;
+  knownDevice: boolean;
+  ipFlagged: boolean;
+  ipReason: string | null;
 };
 
 /** What the admin entry screen should show for this visitor. */
