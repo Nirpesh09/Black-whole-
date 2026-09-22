@@ -72,7 +72,6 @@ export function ThinkingLine({
       ) : (
         <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
           <motion.span
-            className="absolute inset-[-5px] rounded-full"
             className="absolute inset-[-3px] rounded-full bg-primary/15"
             animate={{ opacity: [0.2, 0.6, 0.2], scale: [0.8, 1.1, 0.8] }}
             transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
@@ -164,7 +163,6 @@ export function KeepChattingBanner() {
     >
       <span className="relative inline-flex h-2 w-2 shrink-0">
         <motion.span
-          className="absolute inset-0 rounded-full"
           className="absolute inset-0 rounded-full bg-primary"
           animate={{ opacity: [0.35, 1, 0.35], scale: [0.8, 1.3, 0.8] }}
           transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
