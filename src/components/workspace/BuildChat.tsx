@@ -484,42 +484,18 @@ export function BuildChat({
       </div>
 
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
-        {/* Pending plan — compact, above the composer, never inside the chat. */}
-        {pendingPlan && (
-          <div className="mb-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
-              Plan ready — approve to build
-            </p>
-            <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
-              {pendingPlan.title || "Proposed build"}
-            </p>
-            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-              {[
-                pendingPlan.pages?.length ? `${pendingPlan.pages.length} pages` : null,
-                pendingPlan.files?.length ? `${pendingPlan.files.length} files` : null,
-                pendingPlan.steps?.length ? `${pendingPlan.steps.length} steps` : null,
-                pendingPlan.design_direction,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <div className="mt-2.5 flex gap-2">
-              <Button
-                onClick={approvePlan}
-                disabled={busy}
-                size="sm"
-              >
-                Approve &amp; build
-              </Button>
-              <Button
-                onClick={() => onPlan?.(pendingPlan, { open: true, approve: approvePlan })}
-                variant="outline"
-                size="sm"
-              >
-                See full plan
-              </Button>
-            </div>
-          </div>
+        {/* Inspectable plan — floats above the composer in Plan mode only. */}
+        {floatingPlan && !planDismissed && (
+          <FloatingPlan
+            plan={floatingPlan}
+            approved={!!approvedPlan}
+            busy={busy}
+            steps={liveSteps}
+            onApprove={(p) => approvePlan(p)}
+            onRequestChanges={requestPlanChanges}
+            onOpenFull={(p) => onPlan?.(p, { open: true, approve: () => approvePlan(p) })}
+            onDismiss={() => setPlanDismissed(true)}
+          />
         )}
         {detectedUrls.length > 0 && (
 
