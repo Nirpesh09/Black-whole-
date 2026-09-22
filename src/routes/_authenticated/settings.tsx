@@ -202,47 +202,45 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-lg font-semibold">Billing & Credits</h2>
+        <h2 className="font-display text-lg font-semibold">Plan & billing</h2>
         <p className="text-sm text-muted-foreground">
-          Builds spend credits. You start with <span className="font-medium text-foreground">10 credits</span> and get{" "}
-          <span className="font-medium text-foreground">5 free</span> every day.
+          {plan === "pro"
+            ? "Your Pro plan includes a monthly credit allowance for builds."
+            : "The Free plan builds with the workspace’s own AI keys — no credit meter to watch."}
         </p>
       </div>
 
-      {/* Credit breakdown */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-primary/40 bg-gradient-to-br from-primary/10 to-transparent p-4">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Coins className="h-3.5 w-3.5 text-primary" /> Balance
+      {plan === "pro" && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-primary/40 bg-gradient-to-br from-primary/10 to-transparent p-4">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Coins className="h-3.5 w-3.5 text-primary" /> Balance
+            </div>
+            <div className="mt-1 font-display text-2xl font-semibold">{balance}</div>
           </div>
-          <div className="mt-1 font-display text-2xl font-semibold">{balance}</div>
-        </div>
-        <div className="rounded-xl border border-border/60 bg-card/40 p-4">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Gift className="h-3.5 w-3.5 text-accent" /> Starting
+          <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <CalendarDays className="h-3.5 w-3.5 text-primary" /> Monthly allowance
+            </div>
+            <div className="mt-1 font-display text-2xl font-semibold">2000</div>
+            <div className="text-[11px] text-muted-foreground">refreshes each month</div>
           </div>
-          <div className="mt-1 font-display text-2xl font-semibold">10</div>
-        </div>
-        <div className="rounded-xl border border-border/60 bg-card/40 p-4">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <CalendarDays className="h-3.5 w-3.5 text-primary" /> Daily
+          <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Hammer className="h-3.5 w-3.5 text-destructive" /> Builds
+            </div>
+            <div className="mt-1 font-display text-2xl font-semibold">{builds}</div>
+            <div className="text-[11px] text-muted-foreground">{spent} credits spent</div>
           </div>
-          <div className="mt-1 font-display text-2xl font-semibold">+5</div>
-          <div className="text-[11px] text-muted-foreground">per day</div>
         </div>
-        <div className="rounded-xl border border-border/60 bg-card/40 p-4">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Hammer className="h-3.5 w-3.5 text-destructive" /> Builds
-          </div>
-          <div className="mt-1 font-display text-2xl font-semibold">{builds}</div>
-          <div className="text-[11px] text-muted-foreground">{spent} credits spent</div>
-        </div>
-      </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={`rounded-xl border p-5 ${plan === "free" ? "border-primary/50" : "border-border/60"}`}>
           <div className="font-display text-lg font-semibold">Free</div>
-          <p className="mt-1 text-sm text-muted-foreground">5 daily credits · Warp badge on sites</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Unlimited standard builds on the workspace keys · Warp badge on sites
+          </p>
           <button
             disabled
             className="mt-4 w-full rounded-lg border border-border bg-card py-2 text-sm font-medium disabled:opacity-50"
