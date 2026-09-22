@@ -141,14 +141,18 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
     const form = e.currentTarget as HTMLFormElement;
     const field = (id: string) =>
       (form.querySelector(`#${id}`) as HTMLInputElement | null)?.value ?? "";
-    const email = (field("email") || emailState).trim();
-    const password = field("password") || passwordState;
-    const fullName = field("fullName") || fullNameState;
-    if (email !== emailState) setEmail(email);
-    if (password !== passwordState) setPassword(password);
-    const emailErr = validateEmail(email);
+    const liveEmail = (field("email") || email).trim();
+    const livePassword = field("password") || password;
+    const liveName = field("fullName") || fullName;
+    if (liveEmail !== email) setEmail(liveEmail);
+    if (livePassword !== password) setPassword(livePassword);
+    const emailErr = validateEmail(liveEmail);
     const passwordErr =
-      mode === "signup" ? validatePasswordPolicy(password) : password ? null : "Enter your password.";
+      mode === "signup"
+        ? validatePasswordPolicy(livePassword)
+        : livePassword
+          ? null
+          : "Enter your password.";
     if (emailErr || passwordErr) {
       setErrors({ email: emailErr, password: passwordErr });
       return;
@@ -160,8 +164,10 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
       // lockout are enforced there, not in the browser.
       const result =
         mode === "signup"
-          ? await runSignUp({ data: { email, password, displayName: fullName.trim() || undefined } })
-          : await runSignIn({ data: { email, password, adminPortal } });
+          ? await runSignUp({
+              data: { email: liveEmail, password: livePassword, displayName: liveName.trim() || undefined },
+            })
+          : await runSignIn({ data: { email: liveEmail, password: livePassword, adminPortal } });
 
       if (!result.ok) {
         setLoading(false);
