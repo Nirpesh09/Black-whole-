@@ -53,6 +53,16 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (s: Record<string, unknown>): { fresh?: boolean } => ({
     fresh: s.fresh === true || s.fresh === "true",
   }),
+  head: () => ({
+    meta: [
+      { title: "Workspace — Warp" },
+      { name: "description", content: "Build, inspect, test, and publish your Warp project." },
+      { property: "og:title", content: "Workspace — Warp" },
+      { property: "og:description", content: "Build, inspect, test, and publish your Warp project." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Workspace,
 });
 
@@ -522,7 +532,7 @@ function PublishDialog({
             <button
               onClick={publish}
               disabled={loading || !name.trim()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-cosmic py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -561,7 +571,7 @@ function PublishDialog({
                 href={liveUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-cosmic py-2.5 text-sm font-semibold text-white hover:opacity-90"
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
               >
                 <ExternalLink className="h-4 w-4" /> Visit site
               </a>
