@@ -244,10 +244,7 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
   async function finishSuccess() {
     setLoading(false);
     setSuccess(true);
-    setTimeout(
-      () => navigate({ to: adminPortal ? "/secure-admin-access" : redirectTo }),
-      650,
-    );
+    navigate({ to: adminPortal ? "/secure-admin-access" : redirectTo, replace: true });
   }
 
   async function handleGoogle() {
@@ -266,10 +263,15 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
         return;
       }
       if (result.redirected) return;
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) throw new Error("Google sign-in did not create a session.");
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const factor = (factors?.totp ?? []).find((item) => item.status === "verified");
+      if (factor) {
+        setMfaFactorId(factor.id);
+        setGoogleLoading(false);
+        return;
+      }
       sessionStorage.removeItem("warp_auth_redirect");
-      navigate({ to: redirectTo });
+      navigate({ to: redirectTo, replace: true });
     } catch {
       toast.error("Google sign-in failed.");
       setGoogleLoading(false);

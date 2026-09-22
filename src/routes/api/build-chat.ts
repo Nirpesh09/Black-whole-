@@ -33,6 +33,7 @@ type ChatBody = {
   powerMode?: boolean;
   /** "plan" produces an approvable plan only; "build" writes real code. */
   mode?: "build" | "plan";
+  reasoning?: "standard" | "deep" | "expert";
 };
 
 
@@ -987,7 +988,7 @@ export const Route = createFileRoute("/api/build-chat")({
               ),
               tools,
               stopWhen: stepCountIs(50),
-              providerOptions: getModelProviderOptions(modelId),
+              providerOptions: getModelProviderOptions(modelId, body.reasoning),
             });
             writer.merge(result.toUIMessageStream());
           },
