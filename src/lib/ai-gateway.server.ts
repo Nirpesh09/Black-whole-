@@ -42,7 +42,7 @@ function lovableGateway() {
       const res = await fetch(input as RequestInfo, init);
       if (!res.ok) {
         const clone = res.clone();
-        console.log("[dbg] req", String(init?.body ?? "").length, String(init?.body ?? "").slice(0, 1500));
+        await (await import("node:fs/promises")).writeFile("/tmp/badreq.json", String(init?.body ?? ""));
         console.log("[dbg] res", res.status, (await clone.text()).slice(0, 500));
       }
       return res;
