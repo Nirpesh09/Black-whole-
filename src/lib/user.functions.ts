@@ -134,14 +134,25 @@ export const getMe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
+    const { data: planRow } = await supabase
+      .from("profiles")
+      .select("plan")
+      .eq("id", userId)
+      .maybeSingle();
     // Reconcile first so the balance returned here is the real, current one.
-    await reconcileCredits(userId);
+    await reconcileCredits(userId, planRow?.plan);
     const [{ data: profile }, { data: credits }, { data: isAdmin }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
       supabase.from("credits").select("*").eq("user_id", userId).maybeSingle(),
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     ]);
-    return { profile, credits, userId, isOwner: !!isAdmin, monthlyAllowance: MONTHLY_TOPUP };
+    return {
+      profile,
+      credits,
+      userId,
+      isOwner: !!isAdmin,
+      monthlyAllowance: allowanceForPlan(planRow?.plan),
+    };
   });
 
 export const updateProfile = createServerFn({ method: "POST" })
