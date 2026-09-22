@@ -816,12 +816,32 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: "done",
               });
 
+              // A12: a real, restorable checkpoint row — the preview HTML and the
+              // real file list written in this step.
+              const { data: checkpointRow } = await supabase
+                .from("project_checkpoints")
+                .insert({
+                  project_id: projectId,
+                  user_id: userId,
+                  summary:
+                    built.issues.length > 0
+                      ? `${normalisedFiles.length} file(s) written · self-review fixed ${built.issues.length} issue(s)`
+                      : `${normalisedFiles.length} file(s) written · self-review passed`,
+                  files_changed: normalisedFiles.map((f) => ({
+                    path: f.path,
+                    bytes: f.content.length,
+                  })) as never,
+                  html_snapshot: built.html,
+                })
+                .select("id")
+                .maybeSingle();
+
               emitStep({
                 id: `${runId}-checkpoint`,
                 label: "Saved checkpoint",
                 detail: `${normalisedFiles.length} file(s) · ${Math.round(
                   (Date.now() - startedAt) / 1000,
-                )}s`,
+                )}s${checkpointRow?.id ? " · restorable" : ""}`,
                 status: "done",
               });
 
