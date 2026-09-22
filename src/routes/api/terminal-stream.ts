@@ -39,10 +39,8 @@ export const Route = createFileRoute("/api/terminal-stream")({
           global: {
             fetch: (input, init) => {
               const headers = new Headers(init?.headers);
-              if (supabaseKey.startsWith("sb_")) headers.delete("Authorization");
-              else headers.set("Authorization", `Bearer ${token}`);
               headers.set("apikey", supabaseKey);
-              if (supabaseKey.startsWith("sb_")) headers.set("Authorization", `Bearer ${token}`);
+              headers.set("Authorization", `Bearer ${token}`);
               return fetch(input, { ...init, headers });
             },
           },
