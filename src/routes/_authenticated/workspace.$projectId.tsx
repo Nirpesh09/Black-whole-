@@ -18,6 +18,7 @@ import {
   Minimize2,
   MessageSquare,
   RotateCcw,
+  Terminal,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
@@ -43,8 +44,8 @@ import { Input } from "@/components/ui/input";
 import { getProject } from "@/lib/projects.functions";
 import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
-import { setPlan } from "@/lib/user.functions";
 import { useMe } from "@/hooks/use-me";
+import { ProjectTerminal } from "@/components/workspace/ProjectTerminal";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (s: Record<string, unknown>): { fresh?: boolean } => ({
@@ -61,12 +62,11 @@ function Workspace() {
   const { data: me } = useMe();
 
   const publishFn = useServerFn(publishProject);
-  const setPlanFn = useServerFn(setPlan);
 
   const [html, setHtml] = useState<string>("");
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
   const [activeCode, setActiveCode] = useState(0);
-  const [view, setView] = useState<"preview" | "code" | "activity" | "plan">("preview");
+  const [view, setView] = useState<"preview" | "code" | "activity" | "plan" | "terminal">("preview");
   const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
   const approvePlanRef = useRef<(() => void) | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
@@ -264,6 +264,12 @@ function Workspace() {
               >
                 <Code2 className="h-3.5 w-3.5" /> Code
               </button>
+              <button
+                onClick={() => setView("terminal")}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${view === "terminal" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+              >
+                <Terminal className="h-3.5 w-3.5" /> Terminal
+              </button>
               {agentPlan && (
                 <button
                   onClick={() => setView("plan")}
@@ -326,13 +332,14 @@ function Workspace() {
             {view === "activity" && activity && (
               <ActivityPanel activity={activity} onClose={() => setView("preview")} />
             )}
-            {view !== "activity" && view !== "plan" && !html && !busy && (
+            {view === "terminal" && <ProjectTerminal projectId={projectId} />}
+            {view !== "activity" && view !== "plan" && view !== "terminal" && !html && !busy && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
                 <CosmicLogo size={48} />
                 <p className="text-sm">Your live preview will appear here.</p>
               </div>
             )}
-            {view !== "activity" && view !== "plan" && busy && !html && (
+            {view !== "activity" && view !== "plan" && view !== "terminal" && busy && !html && (
               <div className="flex h-full flex-col items-center justify-center gap-4">
                 <motion.div
                   animate={{ rotate: 360 }}
@@ -387,11 +394,6 @@ function Workspace() {
               <MadeWithCosmic
                 isOwner
                 plan={plan}
-                onUpgrade={async () => {
-                  await setPlanFn({ data: { plan: "pro" } });
-                  qc.invalidateQueries({ queryKey: ["me"] });
-                  toast.success("Upgraded to Pro — badge removed!");
-                }}
               />
             )}
           </div>

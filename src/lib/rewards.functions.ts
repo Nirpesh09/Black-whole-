@@ -5,7 +5,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { assertAdmin } from "./admin.server";
-import { OWNER_EMAIL } from "./user.functions";
 
 export type BadgeRow = {
   id: string;
@@ -28,7 +27,7 @@ export type BadgeState = {
 
 /** Real counters derived from the user's own rows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function loadStats(supabase: any, userId: string, email?: string | null) {
+async function loadStats(supabase: any, userId: string) {
 
   const [{ count: sites }, { count: publishes }, { data: profile }] = await Promise.all([
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", userId),
@@ -54,7 +53,7 @@ async function loadStats(supabase: any, userId: string, email?: string | null) {
     founderRank = (count ?? 0) + 1;
   }
 
-  const isOwner = !!email && email.toLowerCase() === OWNER_EMAIL;
+  const { data: isOwner } = await supabase.rpc("is_owner", { _user_id: userId });
   const profileComplete =
     !!profile?.username && !!profile?.bio && !!profile?.avatar_url && profile?.is_public === true;
 
@@ -63,7 +62,7 @@ async function loadStats(supabase: any, userId: string, email?: string | null) {
     publishes: publishes ?? 0,
     streak: profile?.activity_streak ?? 0,
     founderRank,
-    isOwner,
+    isOwner: !!isOwner,
     verified: profileComplete && (publishes ?? 0) > 0,
     changelogSeenAt: (profile?.changelog_seen_at as string | null) ?? null,
   };
