@@ -40,7 +40,7 @@ export function PromptComposer({
         {!reduce && focused && (
           <motion.div
             aria-hidden="true"
-            className="absolute -inset-px rounded-2xl bg-primary/50 opacity-70 blur-md"
+            className="absolute -inset-px rounded-2xl bg-dash-blue/50 opacity-70 blur-md"
             animate={{ opacity: 0.8 }}
             transition={{ duration: 0.4 }}
           />
@@ -87,7 +87,7 @@ export function PromptComposer({
                 onClick={submit}
                 disabled={!value.trim() || creating}
                 size="icon"
-                className="grid h-10 w-10 place-items-center rounded-xl text-black transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+                className="grid h-10 w-10 place-items-center rounded-xl bg-dash-blue text-primary-foreground transition hover:-translate-y-0.5 hover:bg-dash-blue/90 disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Build project"
               >
                 {creating ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}

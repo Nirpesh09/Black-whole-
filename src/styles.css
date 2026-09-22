@@ -67,6 +67,7 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-dash-blue: var(--dash-blue);
 }
 
 :root {
@@ -118,6 +119,7 @@
   --sidebar-accent-foreground: oklch(0.25 0.01 280);
   --sidebar-border: oklch(0 0 0 / 8%);
   --sidebar-ring: oklch(0.52 0.22 295);
+  --dash-blue: oklch(0.61 0.2 252);
 
   --gradient-cosmic: linear-gradient(135deg, oklch(0.52 0.22 295), oklch(0.58 0.18 250) 45%, oklch(0.60 0.17 200));
   --glow-cosmic: 0 0 0 1px oklch(0.52 0.22 295 / 30%), 0 0 28px -4px oklch(0.52 0.22 295 / 45%);
@@ -176,14 +178,14 @@
 
 .dash-blue-background {
   background:
-    radial-gradient(circle at 50% 8%, color-mix(in oklch, var(--color-primary) 18%, transparent) 0, transparent 42%),
-    linear-gradient(180deg, color-mix(in oklch, var(--color-primary) 7%, var(--color-background)) 0%, var(--color-background) 58%);
+    radial-gradient(circle at 50% 8%, color-mix(in oklch, var(--dash-blue) 18%, transparent) 0, transparent 42%),
+    linear-gradient(180deg, color-mix(in oklch, var(--dash-blue) 7%, var(--color-background)) 0%, var(--color-background) 58%);
 }
 
 .dash-blue-grid {
   background-image:
-    linear-gradient(color-mix(in oklch, var(--color-primary) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in oklch, var(--color-primary) 7%, transparent) 1px, transparent 1px);
+    linear-gradient(color-mix(in oklch, var(--dash-blue) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--dash-blue) 7%, transparent) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: linear-gradient(to bottom, black, transparent 62%);
 }

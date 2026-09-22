@@ -57,7 +57,7 @@ export function ProjectGallery({
       ) : filtered.length === 0 ? (
         <EmptyState onCreate={onCreate} creating={creating} hasQuery={!!query.trim()} />
       ) : (
-        <motion.div initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <motion.div initial="hidden" animate="show" className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence mode="popLayout">
             {filtered.map((p, i) => (
               <ProjectCard key={p.id} project={p} index={i} />
@@ -81,7 +81,7 @@ function ProjectCard({ project, index }: { project: GalleryProject; index: numbe
       <Link
         to="/workspace/$projectId"
         params={{ projectId: project.id }}
-        className="group relative block overflow-hidden rounded-xl bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+      className="group relative block w-full min-w-0 overflow-hidden rounded-xl bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
         style={{ background: V.panel, border: `1px solid ${V.border}` }}
       >
         <div className="relative aspect-[16/10] overflow-hidden border-b bg-muted" style={{ borderColor: V.border }}>
@@ -91,7 +91,7 @@ function ProjectCard({ project, index }: { project: GalleryProject; index: numbe
               srcDoc={project.previewHtml}
               sandbox=""
               tabIndex={-1}
-              className="pointer-events-none h-[800px] w-[1280px] origin-top-left scale-[0.245] border-0 sm:scale-[0.27]"
+              className="pointer-events-none absolute left-0 top-0 h-[800px] w-[1280px] origin-top-left scale-[0.27] border-0"
             />
           ) : (
             <div className="grid h-full place-items-center bg-primary/5 text-primary">
