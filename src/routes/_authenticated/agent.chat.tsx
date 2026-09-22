@@ -252,10 +252,7 @@ function SuperagentChat() {
 
         <div className="border-t border-border p-3">
           <PromptInput
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit(input);
-            }}
+            onSubmit={() => submit(input)}
           >
             <PromptInputTextarea
               value={input}
