@@ -170,6 +170,11 @@ function mergeSameRole<T extends { role: string; content: unknown }>(messages: T
   return out;
 }
 
+function dbgDump<T>(m: T): T {
+  console.log("[dbg] full", JSON.stringify(m).slice(0, 4000));
+  return m;
+}
+
 /** A turn that converts to no content at all makes the whole request invalid. */
 function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
   return messages.filter((message) =>
@@ -854,11 +859,11 @@ export const Route = createFileRoute("/api/build-chat")({
             const result = streamText({
               model: getModelProvider(modelId),
               system,
-              messages: mergeSameRole(
+              messages: dbgDump(mergeSameRole(
                 withoutEmptyTurns(
                   await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
                 ),
-              ),
+              )),
               tools,
               stopWhen: stepCountIs(50),
               providerOptions: getModelProviderOptions(modelId),
