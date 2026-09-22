@@ -116,6 +116,24 @@ function textOf(m: UIMessage): string {
     .trim();
 }
 
+/**
+ * An interrupted run leaves tool calls with no result, and the model rejects
+ * the whole conversation when it sees them. Drop them, plus any turn that is
+ * left empty, so later messages keep working.
+ */
+function sanitizeHistory(messages: UIMessage[]): UIMessage[] {
+  return messages
+    .map((message) => ({
+      ...message,
+      parts: (message.parts ?? []).filter((part) => {
+        if (!part.type?.startsWith("tool-")) return true;
+        const state = (part as { state?: string }).state;
+        return state === "output-available" || state === "output-error";
+      }),
+    }))
+    .filter((message) => (message.parts ?? []).length > 0);
+}
+
 export const Route = createFileRoute("/api/build-chat")({
   server: {
     handlers: {
@@ -341,6 +359,7 @@ export const Route = createFileRoute("/api/build-chat")({
           planMode
             ? `- Plan mode may call ask_clarification once when a missing fact makes a safe plan impossible.`
             : `- Build mode must not call ask_clarification unless the brief names no product at all. Otherwise choose strong defaults and build immediately.`,
+          `- Opening line: before your FIRST tool call, write one short sentence naming what you will start with (e.g. "I'll start by surveying the current state of the code."). Never more than one sentence, never a list.`,
           `- Final reply: English only, at most 2 short sentences and 35 words. Do not narrate the plan, repeat tool details, list every file, or include code.`,
         ].join("\n");
 
@@ -790,7 +809,7 @@ export const Route = createFileRoute("/api/build-chat")({
             const result = streamText({
               model: getModelProvider(modelId),
               system,
-              messages: await convertToModelMessages(messages.slice(-30)),
+              messages: await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
               tools,
               stopWhen: stepCountIs(50),
               providerOptions: getModelProviderOptions(modelId),

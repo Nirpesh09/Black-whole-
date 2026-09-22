@@ -5,11 +5,13 @@ import { Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
-import { BreathingGlow } from "@/components/agent/ActivityBox";
-import { ExecutionChecklist } from "@/components/agent/ExecutionChecklist";
+import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { AgentRun, ThinkingLine } from "@/components/agent/RunTimeline";
+import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import { collectActivity } from "@/components/agent/activity";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputFooter,
@@ -17,7 +19,6 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import type { Activity } from "@/components/agent/activity";
@@ -43,6 +44,25 @@ type HistoryRow = {
   parts: unknown;
 };
 
+/**
+ * A run that was interrupted leaves a tool call with no result behind. Sending
+ * that back to the model fails every later message with "An error occurred",
+ * so unfinished tool calls are dropped before the conversation is reused.
+ */
+function withoutDanglingToolCalls(messages: UIMessage[]): UIMessage[] {
+  return messages
+    .map((message) => ({
+    ...message,
+    parts: (message.parts ?? []).filter((part) => {
+      if (!part.type?.startsWith("tool-")) return true;
+      const state = (part as { state?: string }).state;
+      return state === "output-available" || state === "output-error";
+      }),
+    }))
+    // An assistant turn stripped down to nothing is rejected by the model.
+    .filter((message) => (message.parts ?? []).length > 0);
+}
+
 function toUIMessages(rows: HistoryRow[]): UIMessage[] {
   return rows.map((r) => {
     const p = (r.parts ?? {}) as { ui?: AnyPart[] };
@@ -58,23 +78,24 @@ function Bubble({
   onSend,
   onOpenActivity,
   activityOpen,
+  projectId,
+  onUndo,
+  startedAt,
 }: {
   message: UIMessage;
   streaming: boolean;
   onSend: (text: string) => void;
   onOpenActivity: (activity: Activity) => void;
   activityOpen: boolean;
+  projectId: string;
+  onUndo?: () => void;
+  startedAt?: number;
 }) {
   const parts = (message.parts ?? []) as AnyPart[];
   const text = parts
     .filter((p) => p.type === "text")
     .map((p) => p.text)
     .join("");
-  const visibleText = text
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/[^\x09\x0A\x0D\x20-\x7E]/g, "")
-    .trim()
-    .slice(0, 420);
 
   if (message.role === "user") {
     return (
@@ -93,13 +114,15 @@ function Bubble({
   return (
     <div className="flex gap-3">
       <div className="min-w-0 flex-1 space-y-3">
-        {streaming && !text && !hasActivity && (
-          <div className="flex items-center gap-2.5">
-            <BreathingGlow size={20} />
-            <Shimmer className="text-sm font-medium">Thinking</Shimmer>
-          </div>
-        )}
-        <ExecutionChecklist parts={parts} streaming={streaming} />
+        <AgentRun
+          parts={parts}
+          streaming={streaming}
+          projectId={projectId}
+          messageId={message.id}
+          onSend={onSend}
+          onUndo={onUndo}
+          startedAt={startedAt}
+        />
         {hasActivity && !streaming && (
           <button
             type="button"
@@ -131,14 +154,6 @@ function Bubble({
             />
           ))}
 
-
-        {visibleText && (
-          <Message from="assistant">
-            <MessageContent>
-              <MessageResponse className="text-sm leading-6">{visibleText}</MessageResponse>
-            </MessageContent>
-          </Message>
-        )}
       </div>
     </div>
   );
@@ -172,6 +187,7 @@ export function BuildChat({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const seededRef = useRef(false);
+  const resumedRef = useRef(false);
   const { modelId, choose } = useModelChoice();
   const modelRef = useRef(modelId);
   modelRef.current = modelId;
@@ -179,6 +195,7 @@ export function BuildChat({
   const powerRef = useRef(modelId === "max");
   powerRef.current = modelId === "max";
 
+  const [runStart, setRunStart] = useState<number | undefined>(undefined);
   const [buildMode, setBuildMode] = useState<"build" | "plan">("build");
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
@@ -194,7 +211,7 @@ export function BuildChat({
             Authorization: `Bearer ${tokenRef.current}`,
           },
           body: {
-            messages,
+            messages: withoutDanglingToolCalls(messages as UIMessage[]),
             projectId,
             model: modelRef.current,
             powerMode: powerRef.current,
@@ -207,9 +224,10 @@ export function BuildChat({
 
 
 
-  const { messages, sendMessage, status, setMessages, stop, error } = useChat({
+  const { messages, sendMessage, regenerate, status, setMessages, stop, error } = useChat({
     id: projectId,
     transport,
+    onError: (e) => console.error("[build-chat] stream failed", e),
   });
 
   const busy = status === "submitted" || status === "streaming";
@@ -242,16 +260,34 @@ export function BuildChat({
     };
   }, [projectId, setMessages]);
 
-  // Kick off the very first build automatically from the project brief.
+  // A brand-new project runs its brief automatically. This has to be
+  // self-healing: a discarded first mount can leave the brief posted but never
+  // actually sent, which looked like "the agent ignored my first prompt".
   useEffect(() => {
-    if (!historyLoaded || seededRef.current) return;
-    const hasAssistantReply = messages.some((message) => message.role === "assistant");
-    if (initialPrompt && !hasAssistantReply) {
+    if (!historyLoaded || !initialPrompt || busy) return;
+    if (messages.some((message) => message.role === "assistant")) return;
+
+    const last = messages[messages.length - 1];
+    const brief = initialPrompt.trim();
+
+    if (messages.length === 0 && !seededRef.current) {
       seededRef.current = true;
-      sendMessage({ text: initialPrompt });
+      setRunStart(Date.now());
+      void sendMessage({ text: initialPrompt });
+      return;
+    }
+
+    // The brief is sitting there unanswered — run it instead of posting it again.
+    const stalled =
+      last?.role === "user" &&
+      (last.parts ?? []).some((part) => part.type === "text" && part.text.trim() === brief);
+    if (stalled && !resumedRef.current) {
+      resumedRef.current = true;
+      setRunStart(Date.now());
+      void regenerate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyLoaded, initialPrompt]);
+  }, [historyLoaded, initialPrompt, busy, messages.length]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -281,11 +317,52 @@ export function BuildChat({
     }
   }, [messages, onSite]);
 
+  const restore = useServerFn(restorePreviewHtml);
+
+  /** Every real build this conversation produced, oldest first. */
+  const builds = useMemo(() => {
+    const out: { id: string; html: string; files: { path: string; content: string }[] }[] = [];
+    for (const m of messages) {
+      const built = [...((m.parts ?? []) as AnyPart[])]
+        .reverse()
+        .find((p) => p.type === "tool-build_website" && p.output?.code);
+      if (built) {
+        out.push({
+          id: m.id,
+          html: built.output.code as string,
+          files: (built.output.allFiles ?? []) as { path: string; content: string }[],
+        });
+      }
+    }
+    return out;
+  }, [messages]);
+
+  /** Undo is offered only when an earlier real build exists to go back to. */
+  const undoFor = useCallback(
+    (messageId: string) => {
+      const index = builds.findIndex((b) => b.id === messageId);
+      if (index <= 0) return undefined;
+      const previous = builds[index - 1];
+      return async () => {
+        const result = await restore({ data: { projectId, html: previous.html } });
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        lastSiteRef.current = `undo:${previous.id}`;
+        onSite({ html: previous.html, files: previous.files });
+        toast.success("Reverted to the previous version");
+      };
+    },
+    [builds, projectId, restore, onSite],
+  );
+
   const detectedUrls = useMemo(() => detectUrls(input), [input]);
 
   const submit = useCallback(() => {
     const text = input.trim();
     if (!text || busy) return;
+    setRunStart(Date.now());
     sendMessage({ text });
     setInput("");
   }, [input, busy, sendMessage]);
@@ -329,19 +406,20 @@ export function BuildChat({
             key={m.id}
             message={m}
             streaming={busy && m.id === messages[messages.length - 1]?.id}
-            onSend={(text) => sendMessage({ text })}
+            onSend={(text) => {
+              setRunStart(Date.now());
+              void sendMessage({ text });
+            }}
             onOpenActivity={(a) => onOpenActivity?.(a)}
             activityOpen={!!activityOpen}
+            projectId={projectId}
+            onUndo={undoFor(m.id)}
+            startedAt={runStart}
           />
         ))}
 
         {status === "submitted" && (
-          <div className="flex items-center gap-3 py-1">
-            <BreathingGlow size={22} />
-            <Shimmer className="text-sm font-medium">
-              {buildMode === "plan" ? "Planning" : "Thinking"}
-            </Shimmer>
-          </div>
+          <ThinkingLine hasFirstEvent={false} streaming startedAt={runStart} />
         )}
 
 

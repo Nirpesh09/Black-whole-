@@ -103,6 +103,23 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
   const renderKey = useRef(0);
 
 
+  // Password managers and fast typers fill the fields before React hydrates.
+  // Without this the inputs LOOK filled but the component state is still empty,
+  // so submitting shows "Enter a valid email address" — the single most common
+  // "login does nothing" report. Adopt whatever the browser already put there.
+  useEffect(() => {
+    const adopt = () => {
+      const read = (id: string) =>
+        (document.getElementById(id) as HTMLInputElement | null)?.value ?? "";
+      setEmail((v) => v || read("email"));
+      setPassword((v) => v || read("password"));
+      setFullName((v) => v || read("fullName"));
+    };
+    adopt();
+    const t = setTimeout(adopt, 400);
+    return () => clearTimeout(t);
+  }, [mode]);
+
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -120,9 +137,22 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const emailErr = validateEmail(email);
+    // Always trust the live DOM values: they are what the user can see.
+    const form = e.currentTarget as HTMLFormElement;
+    const field = (id: string) =>
+      (form.querySelector(`#${id}`) as HTMLInputElement | null)?.value ?? "";
+    const liveEmail = (field("email") || email).trim();
+    const livePassword = field("password") || password;
+    const liveName = field("fullName") || fullName;
+    if (liveEmail !== email) setEmail(liveEmail);
+    if (livePassword !== password) setPassword(livePassword);
+    const emailErr = validateEmail(liveEmail);
     const passwordErr =
-      mode === "signup" ? validatePasswordPolicy(password) : password ? null : "Enter your password.";
+      mode === "signup"
+        ? validatePasswordPolicy(livePassword)
+        : livePassword
+          ? null
+          : "Enter your password.";
     if (emailErr || passwordErr) {
       setErrors({ email: emailErr, password: passwordErr });
       return;
@@ -134,8 +164,10 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
       // lockout are enforced there, not in the browser.
       const result =
         mode === "signup"
-          ? await runSignUp({ data: { email, password, displayName: fullName.trim() || undefined } })
-          : await runSignIn({ data: { email, password, adminPortal } });
+          ? await runSignUp({
+              data: { email: liveEmail, password: livePassword, displayName: liveName.trim() || undefined },
+            })
+          : await runSignIn({ data: { email: liveEmail, password: livePassword, adminPortal } });
 
       if (!result.ok) {
         setLoading(false);

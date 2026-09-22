@@ -143,7 +143,13 @@ function Dashboard() {
     setCreating(true);
     try {
       const project = (await makeProject({ data: { prompt } })) as { id: string };
-      navigate({ to: "/workspace/$projectId", params: { projectId: project.id } });
+      // `fresh` tells the workspace this prompt has not been run yet, so the
+      // agent starts on it immediately instead of showing a silent bubble.
+      navigate({
+        to: "/workspace/$projectId",
+        params: { projectId: project.id },
+        search: { fresh: prompt !== "New project" },
+      });
     } finally {
       setCreating(false);
     }

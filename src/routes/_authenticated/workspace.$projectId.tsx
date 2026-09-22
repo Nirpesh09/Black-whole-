@@ -71,7 +71,6 @@ function Workspace() {
   const [githubOpen, setGithubOpen] = useState(false);
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [seedPrompt, setSeedPrompt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Full-screen chat while the agent is working; split view only after a real build.
   const split = !!html && !busy;
@@ -89,21 +88,13 @@ function Workspace() {
     if (projectQ.data?.preview_html) setHtml(projectQ.data.preview_html);
   }, [projectQ.data?.preview_html]);
 
-  // A brand-new project auto-starts from its brief exactly once.
-  useEffect(() => {
-    if (!projectQ.data || seededRef.current) return;
-    seededRef.current = true;
-    if (fresh && projectQ.data.prompt && !projectQ.data.preview_html) {
-      setSeedPrompt(projectQ.data.prompt);
-      navigate({
-        to: "/workspace/$projectId",
-        params: { projectId },
-        search: {},
-        replace: true,
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectQ.data]);
+  // A brand-new project auto-starts from its brief. Derived, not stored in an
+  // effect: a discarded first mount used to swallow the brief and leave the
+  // agent silent on the very first prompt.
+  const seedPrompt =
+    fresh && projectQ.data?.prompt && !projectQ.data?.preview_html
+      ? projectQ.data.prompt
+      : null;
 
   const autoSync = !!projectQ.data?.github_sync && !!projectQ.data?.github_repo;
 
