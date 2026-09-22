@@ -60,7 +60,7 @@ export const listProjects = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { data } = await supabase
       .from("projects")
-      .select("id, name, slug, status, published, updated_at, prompt")
+      .select("id, name, slug, status, published, updated_at, prompt, preview_html")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false });
     return data ?? [];

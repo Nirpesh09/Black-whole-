@@ -1,9 +1,11 @@
 # Task roadmap
 
 ## In progress
+- User emails: blocked until a sender domain is connected
 - Vercel OAuth + one-click publish (callback route live, needs client_id/secret from user)
 
 ## Done
+- Bright focused dashboard: blue-only ambient background, central prompt, and real recent-project previews
 - Dashboard refresh: smokey background, centered black prompt bar, expanded profile menu, free-provider default, black chat, and Chat/Preview/Reset controls
 - Removed the selected animated logo image from the public homepage
 - Provider key modal + BYOK model picker
