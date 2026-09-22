@@ -2,9 +2,9 @@
 
 ## In progress
 - Vercel OAuth + one-click publish (callback route live, needs client_id/secret from user)
-- Dashboard refresh: smokey background, centered prompt bar, profile features menu, free-model default, Chat/Preview and Reset controls
 
 ## Done
+- Dashboard refresh: smokey background, centered black prompt bar, expanded profile menu, free-provider default, black chat, and Chat/Preview/Reset controls
 - Removed the selected animated logo image from the public homepage
 - Provider key modal + BYOK model picker
 - Contact + FAQ pages, shared public header/footer

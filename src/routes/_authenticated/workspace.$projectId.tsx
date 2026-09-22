@@ -16,6 +16,8 @@ import {
   AlertTriangle,
   Maximize2,
   Minimize2,
+  MessageSquare,
+  RotateCcw,
 } from "lucide-react";
 import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
@@ -69,6 +71,7 @@ function Workspace() {
   const approvePlanRef = useRef<(() => void) | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
+  const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">("split");
   const [githubOpen, setGithubOpen] = useState(false);
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
@@ -140,6 +143,31 @@ function Workspace() {
           <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
         </div>
         <div className="flex items-center gap-2">
+          <div className="hidden items-center rounded-lg border border-border/60 bg-card/60 p-0.5 sm:flex">
+            <button
+              type="button"
+              onClick={() => { setFocusMode("chat"); setMobilePane("chat"); setPreviewFull(false); }}
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium ${focusMode === "chat" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" /> Chat
+            </button>
+            <button
+              type="button"
+              onClick={() => { setFocusMode("preview"); setMobilePane("preview"); setPreviewFull(false); setView("preview"); }}
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium ${focusMode === "preview" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+            >
+              <Eye className="h-3.5 w-3.5" /> Preview
+            </button>
+            <button
+              type="button"
+              onClick={() => { setFocusMode("split"); setMobilePane("chat"); setPreviewFull(false); setView("preview"); }}
+              className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+              aria-label="Reset workspace layout"
+              title="Reset workspace layout"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
           {showUsageWarning && (
             <Link
               to="/usage"
@@ -179,8 +207,9 @@ function Workspace() {
 
         {/* Chat panel */}
         <section
-          className={`w-full min-w-0 flex-col border-r border-border/60 transition-[width] duration-700 ease-in-out md:flex ${
-            split ? "md:w-[36%] lg:w-[32%]" : "md:w-full"
+          className={`w-full min-w-0 flex-col border-r border-white/10 bg-black transition-[width] duration-700 ease-in-out ${
+            focusMode === "preview" ? "hidden" : "md:flex"
+          } ${focusMode === "chat" ? "md:w-full" : split ? "md:w-[36%] lg:w-[32%]" : "md:w-full"
           } ${mobilePane === "chat" ? "flex" : "hidden"}`}
         >
           <BuildChat
@@ -213,7 +242,7 @@ function Workspace() {
             previewFull
               ? "fixed inset-0 z-[60] flex w-full"
               : `relative w-full transition-[width] duration-700 ease-in-out ${
-                  split ? "md:flex md:w-[64%] lg:w-[68%]" : "md:hidden md:w-0"
+                  focusMode === "chat" ? "md:hidden md:w-0" : focusMode === "preview" ? "md:flex md:w-full" : split ? "md:flex md:w-[64%] lg:w-[68%]" : "md:hidden md:w-0"
                 } ${mobilePane === "preview" ? "flex" : "hidden"}`
           }`}
         >

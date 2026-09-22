@@ -4,6 +4,7 @@ import {
   Gauge,
   Loader2,
   Paperclip,
+  Plug,
   Rocket,
   Sparkles,
   Wand2,
@@ -24,8 +25,6 @@ const SUGGESTIONS = [
   { label: "Portfolio with 3D hero", icon: Wand2 },
 ] as const;
 
-type Mode = "power" | "max";
-
 export function PromptComposer({
   displayName,
   greeting,
@@ -40,7 +39,6 @@ export function PromptComposer({
   const reduce = useReducedMotion();
   const [value, setValue] = useState("");
   const [framework, setFramework] = useState<string>("Next.js");
-  const [mode, setMode] = useState<Mode>("power");
   const [focused, setFocused] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -101,19 +99,16 @@ export function PromptComposer({
         transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
         className="relative mx-auto mt-8 max-w-2xl"
       >
-        {/* animated glow border */}
-        {!reduce && (
+        {!reduce && focused && (
           <motion.div
             aria-hidden="true"
-            className="absolute -inset-px rounded-[26px] opacity-70 blur-md"
-            style={{ background: "linear-gradient(120deg, rgba(99,102,241,0.5), rgba(34,211,238,0.35), rgba(139,92,246,0.5))" }}
-            animate={{ opacity: focused ? 0.9 : 0.4 }}
+            className="absolute -inset-px rounded-2xl bg-primary/60 opacity-70 blur-md"
+            animate={{ opacity: 0.8 }}
             transition={{ duration: 0.4 }}
           />
         )}
         <div
-          className="relative rounded-[24px] p-2.5"
-          style={{ background: V.surface, border: `1px solid ${focused ? V.borderStrong : V.border}` }}
+          className="relative rounded-2xl border border-foreground/15 bg-black p-2.5 shadow-2xl"
         >
           <textarea
             ref={ref}
@@ -124,8 +119,7 @@ export function PromptComposer({
             onBlur={() => setFocused(false)}
             rows={3}
             placeholder="A modern SaaS landing page with a hero, feature grid, pricing tiers, and a waitlist form…"
-            className="w-full resize-none bg-transparent px-3.5 py-3 text-[15px] leading-6 outline-none"
-            style={{ color: V.text }}
+            className="w-full resize-none bg-transparent px-3.5 py-3 text-[15px] leading-6 text-white outline-none placeholder:text-white/35"
           />
 
           <div className="flex flex-wrap items-center gap-2 px-2 pb-1 pt-1">
@@ -138,7 +132,12 @@ export function PromptComposer({
               <Paperclip className="h-4 w-4" />
             </button>
 
-            <ModeToggle mode={mode} setMode={setMode} />
+            <a
+              href="/settings"
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-[12px] font-semibold text-white/70 transition hover:bg-white/[0.06] hover:text-white"
+            >
+              <Plug className="h-3.5 w-3.5" /> Connect your own
+            </a>
 
             <div className="ml-auto flex items-center gap-2">
               <span className="hidden text-[11px] sm:inline" style={{ color: V.faint }}>
@@ -259,28 +258,6 @@ function PersonalSuggestions({ onPick }: { onPick: (text: string) => void }) {
           </button>
         ))}
       </div>
-    </div>
-  );
-}
-
-function ModeToggle({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) {
-  return (
-    <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: V.panel, border: `1px solid ${V.border}` }}>
-      {(["power", "max"] as const).map((m) => {
-        const active = mode === m;
-        return (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold capitalize transition"
-            style={active ? { background: V.panelStrong, color: V.text } : { color: V.faint }}
-          >
-            {m === "power" ? <Gauge className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-            {m}
-          </button>
-        );
-      })}
     </div>
   );
 }
