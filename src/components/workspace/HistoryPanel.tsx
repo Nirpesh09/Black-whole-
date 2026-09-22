@@ -91,7 +91,7 @@ export function HistoryPanel({
                     <Button
                       type="button"
                       variant="outline"
-                      size="xs"
+                      size="sm"
                       onClick={() => restore.mutate(cp.id)}
                       disabled={restore.isPending}
                     >
@@ -101,7 +101,7 @@ export function HistoryPanel({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="xs"
+                        size="sm"
                         onClick={() => setExpanded(expanded === cp.id ? null : cp.id)}
                         className="text-muted-foreground"
                       >
