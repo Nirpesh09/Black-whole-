@@ -29,7 +29,7 @@ async function googleSearch(query: string, maxResults: number): Promise<Research
     const { GoogleGenAI } = await import("@google/genai");
     const genai = new GoogleGenAI({ apiKey });
     const response = await genai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-3.6-flash",
       contents: `Research this and answer with current, sourced facts: ${query}`,
       config: { tools: [{ googleSearch: {} }] },
     });

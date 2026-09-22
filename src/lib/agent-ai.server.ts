@@ -50,7 +50,7 @@ function resolveModelId(kind: "flash" | "pro"): string {
     return kind === "pro" ? GEMINI_PRO : GEMINI_FLASH;
   }
   // Google's OpenAI-compat endpoint uses its own model names
-  return kind === "pro" ? "gemini-2.5-pro" : "gemini-2.0-flash";
+  return kind === "pro" ? "gemini-3.1-pro-preview" : "gemini-3.6-flash";
 }
 
 // model="flash" for chat/classify, "pro" for code generation / complex reasoning.

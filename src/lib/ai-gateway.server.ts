@@ -11,7 +11,7 @@ const LEGACY_ALIASES: Record<string, string> = {
 };
 
 // Google AI direct model IDs (OpenAI-compatible endpoint), used only as a fallback.
-const GOOGLE_FALLBACK_MODEL = "gemini-2.0-flash";
+const GOOGLE_FALLBACK_MODEL = "gemini-3.6-flash";
 
 function getGatewayKey(): string | null {
   return process.env.LOVABLE_API_KEY ?? null;
@@ -120,7 +120,7 @@ export function resolveGatewayModelId(model?: AIModel | null): string {
 /** Google model used for a given Warp mode when running on the own key. */
 function googleModelFor(gatewayModelId: string): string {
   // "max" maps to the frontier gateway model; give it the deeper Google model.
-  if (gatewayModelId.startsWith("openai/")) return "gemini-2.5-pro";
+  if (gatewayModelId.startsWith("openai/")) return "gemini-3.1-pro-preview";
   return GOOGLE_FALLBACK_MODEL;
 }
 
@@ -237,7 +237,7 @@ export async function callGeminiDirect(opts: {
       const { GoogleGenAI } = await import("@google/genai");
       const genai = new GoogleGenAI({ apiKey });
       const response = await genai.models.generateContent({
-        model: "gemini-2.0-flash",
+        model: "gemini-3.6-flash",
         contents: opts.prompt,
         config: opts.jsonMode ? { responseMimeType: "application/json" } : undefined,
       });
