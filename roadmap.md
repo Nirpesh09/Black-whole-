@@ -22,3 +22,4 @@
 - [ ] Part B dashboard design-system pass (spacing scale, icon set, scroll reveal)
 - [ ] Part E AdSense content/link/mobile audit
 - [ ] No real terminal: Cloudflare Workers edge runtime has no OS/child_process
+- [ ] Real per-project sandbox terminal (streamed stdout/stderr, resource limits, egress logging, deny-list) — BLOCKED: needs an external sandbox provider (E2B / Daytona / Fly machines) + API key; edge runtime cannot execute commands
