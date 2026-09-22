@@ -102,7 +102,7 @@ function AgentShell() {
       <main
         id="main-content"
         className="min-h-screen px-4 py-6 md:px-6 md:py-8"
-        style={{ background: "#FAFAF8", color: "#1A1A1A" }}
+        className="bg-background text-foreground"
       >
         <div className="flex justify-center py-24">
           <AgentOrb size={56} state="thinking" />
@@ -116,7 +116,7 @@ function AgentShell() {
       <main
         id="main-content"
         className="min-h-screen px-4 py-6 md:px-6 md:py-8"
-        style={{ background: "#FAFAF8", color: "#1A1A1A" }}
+        className="bg-background text-foreground"
       >
         <header className="mx-auto mb-6 flex max-w-7xl items-center justify-between">
           <Link to="/">
