@@ -192,6 +192,14 @@ function Workspace() {
           <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />
           <Button
             type="button" variant="outline" size="sm"
+            onClick={() => setShareOpen(true)}
+            title="Share this project with your team"
+          >
+            <Users className="h-4 w-4" />
+            <span className="hidden sm:inline">Share</span>
+          </Button>
+          <Button
+            type="button" variant="outline" size="sm"
             onClick={() => setGithubOpen(true)}
             title="GitHub"
           >
