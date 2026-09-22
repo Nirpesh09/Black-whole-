@@ -83,8 +83,7 @@ export function ShareDialog({
             <Users className="h-4 w-4" /> Share “{projectName}”
           </DialogTitle>
           <DialogDescription>
-            Invite people by email. They get access as soon as they sign in with the same address
-            and accept the invite on their dashboard.
+            Add a teammate by their account email. The invitation appears inside Warp when they sign in.
           </DialogDescription>
         </DialogHeader>
 
