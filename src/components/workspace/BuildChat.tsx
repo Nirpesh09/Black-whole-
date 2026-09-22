@@ -140,8 +140,6 @@ function Bubble({
   );
 }
 
-const seededProjects = new Set<string>();
-
 export function BuildChat({
   projectId,
   initialPrompt,
@@ -254,9 +252,8 @@ export function BuildChat({
           (part) => part.type === "text" && part.text.trim() === (initialPrompt ?? "").trim(),
         ),
     );
-    if (initialPrompt && !hasAssistantReply && !alreadyAsked && !seededProjects.has(projectId)) {
+    if (initialPrompt && !hasAssistantReply && !alreadyAsked && messages.length === 0) {
       seededRef.current = true;
-      seededProjects.add(projectId);
       sendMessage({ text: initialPrompt });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
