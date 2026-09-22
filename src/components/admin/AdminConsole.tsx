@@ -32,6 +32,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { HealthTab, UserDetailTab } from "./AdminHealth";
+import { OwnerTab } from "./AdminOwner";
 
 // Rendered only behind the isolated admin gate at /secure-admin-access.
 
