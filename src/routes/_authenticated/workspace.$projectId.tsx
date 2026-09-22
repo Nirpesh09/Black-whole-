@@ -24,6 +24,7 @@ import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { VercelPublish } from "@/components/workspace/VercelPublish";
+import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ActivityPanel } from "@/components/agent/ActivityPanel";
 import { PlanPanel } from "@/components/agent/PlanPanel";
@@ -148,6 +149,7 @@ function Workspace() {
               Low usage — {balance} credits left
             </Link>
           )}
+          <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />
           <button
             onClick={() => setGithubOpen(true)}
             className="flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-secondary"
