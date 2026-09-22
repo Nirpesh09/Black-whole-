@@ -8,6 +8,13 @@
       "when": 1790041142438,
       "tag": "0000_create_agent_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790059756015,
+      "tag": "0001_checkpoints_behavior_admin_devices_owners",
+      "breakpoints": true
     }
   ]
 }
