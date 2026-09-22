@@ -31,6 +31,7 @@ import {
   editMessage,
   type AgentPlan,
 } from "@/components/agent/PlanCard";
+import { FloatingPlan } from "@/components/agent/FloatingPlan";
 
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
