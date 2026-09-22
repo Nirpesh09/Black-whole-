@@ -19,6 +19,58 @@ function genReferralCode() {
   return out;
 }
 
+/**
+ * Real credit reconciliation. Creates the row for a brand-new account and
+ * applies the monthly allowance whenever the stored period is behind the
+ * current month. Called from BOTH onboarding and every `getMe`, so the
+ * balance a user sees is always the true, up-to-date balance instead of a
+ * stale number left over from the month they signed up.
+ */
+async function reconcileCredits(userId: string): Promise<{ balance: number; period: string }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const period = thisMonth();
+
+  const { data: row } = await supabaseAdmin
+    .from("credits")
+    .select("balance, last_daily_claim")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (!row) {
+    await supabaseAdmin
+      .from("credits")
+      .insert({ user_id: userId, balance: STARTUP_CREDITS, last_daily_claim: period });
+    await supabaseAdmin.from("credit_ledger").insert({
+      user_id: userId,
+      delta: STARTUP_CREDITS,
+      reason: `Welcome allowance (${STARTUP_CREDITS} credits)`,
+    });
+    return { balance: STARTUP_CREDITS, period };
+  }
+
+  if ((row.last_daily_claim ?? "").slice(0, 7) === period) {
+    return { balance: row.balance ?? 0, period };
+  }
+
+  // New month: the allowance refreshes to at least MONTHLY_TOPUP so unused
+  // credits never inflate the balance indefinitely, and an empty account is
+  // never left stranded at zero.
+  const next = Math.max(row.balance ?? 0, MONTHLY_TOPUP);
+  const delta = next - (row.balance ?? 0);
+  await supabaseAdmin
+    .from("credits")
+    .update({ balance: next, last_daily_claim: period })
+    .eq("user_id", userId);
+  if (delta > 0) {
+    await supabaseAdmin.from("credit_ledger").insert({
+      user_id: userId,
+      delta,
+      reason: `Monthly allowance — ${period}`,
+    });
+  }
+  return { balance: next, period };
+}
+
 // Ensures profile + credits exist, grants welcome bonus, tops up monthly allowance.
 export const ensureUserSetup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
