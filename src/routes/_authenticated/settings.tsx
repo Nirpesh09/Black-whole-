@@ -446,15 +446,15 @@ function AppearanceTab() {
     <div className="space-y-5">
       <div>
         <h2 className="font-display text-lg font-semibold">Appearance</h2>
-        <p className="text-sm text-muted-foreground">Warp uses a high-contrast black workspace designed for long coding sessions.</p>
+        <p className="text-sm text-muted-foreground">Warp uses a bright, opaque engineering studio designed for long sessions.</p>
       </div>
       <div className="flex items-center gap-4 rounded-xl border border-primary/40 bg-card/40 p-4">
-        <div className="h-16 w-24 rounded-md border border-border bg-black" />
+        <div className="h-16 w-24 rounded-md border border-border bg-background" />
         <div>
           <div className="flex items-center gap-2 font-medium">
-            Warp Black <Check className="h-4 w-4 text-accent" />
+            Studio Light <Check className="h-4 w-4 text-accent" />
           </div>
-          <p className="text-sm text-muted-foreground">Graphite surfaces with color reserved for live activity.</p>
+          <p className="text-sm text-muted-foreground">White surfaces with colour reserved for live activity and code.</p>
         </div>
       </div>
     </div>
