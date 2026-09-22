@@ -45,7 +45,7 @@ export function RecentProjects({ projects, loading, creating, query, onCreate }:
           {shown.map((project) => (
             <Link key={project.id} to="/workspace/$projectId" params={{ projectId: project.id }} className="group overflow-hidden rounded-lg border border-border bg-card transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
               <div className="relative aspect-[16/10] overflow-hidden border-b border-border bg-muted">
-                {project.previewHtml ? <iframe title={`${project.title} preview`} srcDoc={project.previewHtml} sandbox="" tabIndex={-1} className="pointer-events-none absolute left-0 top-0 h-[800px] w-[1280px] origin-top-left scale-[0.255] border-0 bg-background" /> : <div className="grid h-full place-items-center text-sm text-muted-foreground">Ready to build</div>}
+                {project.previewHtml ? <iframe title={`${project.title} preview`} srcDoc={project.previewHtml} sandbox="allow-scripts" tabIndex={-1} className="pointer-events-none absolute left-0 top-0 h-[800px] w-[1280px] origin-top-left scale-[0.255] border-0 bg-background" /> : <div className="grid h-full place-items-center text-sm text-muted-foreground">Ready to build</div>}
               </div>
               <div className="p-4">
                 <div className="flex items-start gap-3"><h3 className="min-w-0 flex-1 truncate font-semibold text-foreground">{project.title}</h3><ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:text-primary" /></div>
