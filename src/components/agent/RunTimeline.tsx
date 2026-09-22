@@ -32,8 +32,8 @@ const ACCENT = "#3B82F6";
  * is already in flight) and stops the moment the first real streamed event
  * arrives — a text token or a backend step. Nothing is estimated.
  */
-function useThinkingClock(hasFirstEvent: boolean, streaming: boolean) {
-  const startRef = useRef(Date.now());
+function useThinkingClock(hasFirstEvent: boolean, streaming: boolean, startedAt?: number) {
+  const startRef = useRef(startedAt ?? Date.now());
   const [now, setNow] = useState(Date.now());
   const [settledMs, setSettledMs] = useState<number | null>(null);
 
@@ -54,11 +54,14 @@ function useThinkingClock(hasFirstEvent: boolean, streaming: boolean) {
 export function ThinkingLine({
   hasFirstEvent,
   streaming,
+  startedAt,
 }: {
   hasFirstEvent: boolean;
   streaming: boolean;
+  /** Real moment the message was sent, so the timer covers the whole wait. */
+  startedAt?: number;
 }) {
-  const { settled, seconds } = useThinkingClock(hasFirstEvent, streaming);
+  const { settled, seconds } = useThinkingClock(hasFirstEvent, streaming, startedAt);
 
   return (
     <motion.div
@@ -225,6 +228,7 @@ export function RunSummary({
   onUndo,
   onSuggestion,
   plan,
+  compact,
 }: {
   activity: Activity;
   text: string;
@@ -233,6 +237,8 @@ export function RunSummary({
   onUndo?: () => void;
   onSuggestion: (text: string) => void;
   plan?: { pages?: string[]; steps?: string[] };
+  /** Plain conversational answer: no "Done" header, just the controls. */
+  compact?: boolean;
 }) {
   const rate = useServerFn(rateAgentMessage);
   const [rating, setRating] = useState<1 | -1 | null>(null);
@@ -266,6 +272,7 @@ export function RunSummary({
       transition={{ duration: 0.22 }}
       className="rounded-xl border border-border/70 bg-card/60 p-3 backdrop-blur"
     >
+      {!compact && (
       <div className="flex items-center gap-2">
         <motion.span
           initial={{ scale: 0.5, opacity: 0 }}
@@ -282,6 +289,7 @@ export function RunSummary({
           </span>
         )}
       </div>
+      )}
 
       {text && <ShowMoreText text={text} className="mt-2" />}
 
@@ -415,6 +423,7 @@ export function AgentRun({
   messageId,
   onSend,
   onUndo,
+  startedAt,
 }: {
   parts: AnyPart[];
   streaming: boolean;
@@ -422,16 +431,19 @@ export function AgentRun({
   messageId: string;
   onSend: (text: string) => void;
   onUndo?: () => void;
+  startedAt?: number;
 }) {
   const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
   const { intro, outro, hasWork } = useMemo(() => splitParts(parts), [parts]);
   const plan = useMemo(() => planFromParts(parts), [parts]);
   const hasFirstEvent = hasWork || intro.length > 0 || outro.length > 0;
-  const smoothIntro = useSmoothText(intro, streaming);
+  // With no tool work this is an ordinary answer: stream the text itself.
+  const leadText = hasWork ? intro : outro;
+  const smoothIntro = useSmoothText(leadText, streaming);
 
   return (
     <div className="space-y-2.5">
-      <ThinkingLine hasFirstEvent={hasFirstEvent} streaming={streaming} />
+      <ThinkingLine hasFirstEvent={hasFirstEvent} streaming={streaming} startedAt={startedAt} />
 
       {smoothIntro && (
         <motion.p
@@ -452,7 +464,8 @@ export function AgentRun({
       {!streaming && (hasWork || outro) && (
         <RunSummary
           activity={activity}
-          text={outro}
+          text={hasWork ? outro : ""}
+          compact={!hasWork}
           projectId={projectId}
           messageId={messageId}
           onUndo={onUndo}
