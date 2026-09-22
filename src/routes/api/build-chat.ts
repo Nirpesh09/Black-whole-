@@ -809,7 +809,11 @@ export const Route = createFileRoute("/api/build-chat")({
             const result = streamText({
               model: getModelProvider(modelId),
               system,
-              messages: await convertToModelMessages(sanitizeHistory(messages).slice(-30)),
+              messages: await (async () => {
+                const mm = await convertToModelMessages(sanitizeHistory(messages).slice(-30));
+                console.log("[dbg] mm", JSON.stringify(mm.map((m) => ({ role: m.role, c: typeof m.content === "string" ? m.content.slice(0, 30) : (m.content as { type: string }[]).map((x) => x.type) }))));
+                return mm;
+              })(),
               tools,
               stopWhen: stepCountIs(50),
               providerOptions: getModelProviderOptions(modelId),
