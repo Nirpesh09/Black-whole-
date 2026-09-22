@@ -8,7 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * value. Every owner action is written to admin_audit_log.
  */
 async function assertOwner(
-  supabase: Parameters<typeof requireSupabaseAuth>[0] extends never ? never : any,
+  supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<void> {
   const { data } = await supabase.rpc("is_owner", { _user_id: userId });
