@@ -31,7 +31,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
 
   return (
     <div className="flex items-center gap-3">
-      {showCredits && (
+      {showCredits && plan === "pro" && (
         <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm backdrop-blur sm:flex">
           <Zap className="h-3.5 w-3.5 text-accent" />
           <span className="font-medium">{balance}</span>
@@ -86,11 +86,13 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
               <LayoutGrid className="mr-2 h-4 w-4" /> Showcase
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/usage" className="cursor-pointer">
-              <BarChart3 className="mr-2 h-4 w-4" /> Usage &amp; credits
-            </Link>
-          </DropdownMenuItem>
+          {plan === "pro" && (
+            <DropdownMenuItem asChild>
+              <Link to="/usage" className="cursor-pointer">
+                <BarChart3 className="mr-2 h-4 w-4" /> Usage &amp; credits
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild>
             <Link to="/badges" className="cursor-pointer">
               <BadgeCheck className="mr-2 h-4 w-4" /> Badges

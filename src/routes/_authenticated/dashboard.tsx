@@ -108,9 +108,11 @@ function Dashboard() {
           <Button asChild variant="outline" size="sm">
             <Link to="/agent"><Bot className="h-4 w-4" /><span className="hidden sm:inline">Superagent</span></Link>
           </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/usage"><Zap className="h-4 w-4 text-warning" />{me?.credits?.balance ?? 0}</Link>
-          </Button>
+          {me?.profile?.plan === "pro" && (
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/usage"><Zap className="h-4 w-4 text-warning" />{me?.credits?.balance ?? 0}</Link>
+            </Button>
+          )}
           <UserMenu showCredits={false} />
         </div>
       </header>
