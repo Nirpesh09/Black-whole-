@@ -90,9 +90,11 @@ export const signInSecure = createServerFn({ method: "POST" })
       lockoutMinutesRemaining,
       recordLoginAttempt,
       clientIp,
+      ipRateLimited,
     } = await import("./auth-guard.server");
 
     const ip = clientIp(getRequest().headers);
+    if (await ipRateLimited(ip)) return { ok: false, error: TOO_MANY };
     const locked = await lockoutMinutesRemaining(data.email);
     if (locked > 0) {
       return {
