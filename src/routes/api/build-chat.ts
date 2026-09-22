@@ -232,15 +232,14 @@ export const Route = createFileRoute("/api/build-chat")({
         if (!project) return new Response("Project not found", { status: 404 });
 
         // Top models are Pro-only; the owner always has full access.
-        const { data: sub } = await supabase
-          .from("subscriptions")
-          .select("status")
-          .eq("user_id", userId)
-          .maybeSingle();
+        const [{ data: sub }, { data: isOwner }] = await Promise.all([
+          supabase.from("subscriptions").select("status").eq("user_id", userId).maybeSingle(),
+          supabase.rpc("is_owner", { _user_id: userId }),
+        ]);
         const isPro = (sub as { status?: string } | null)?.status === "pro";
 
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
-        let modelId = resolveAllowedModel(body.model, { isPro, email: user.email });
+        let modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner });
         let byokRelease: (() => void) | null = null;
         if (body.model?.startsWith("connection:")) {
           const [, connectionId, ...modelParts] = body.model.split(":");
@@ -276,7 +275,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
         // Warp-hosted Power/Max run on Warp's inference budget: Pro and owner
         // only. Everyone else builds with their own connected provider key.
-        if (!isOwnKeyModel(body.model) && !canUseModel(modelId, { isPro, email: user.email })) {
+        if (!isOwnKeyModel(body.model) && !canUseModel(modelId, { isPro, isOwner: !!isOwner })) {
           return new Response(
             "Power and Max run on Warp's own models and need a Pro plan. Connect your own provider API key to keep building for free.",
             { status: 402 },
