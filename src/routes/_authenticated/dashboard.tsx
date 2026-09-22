@@ -8,7 +8,6 @@ import { DashBackground } from "@/components/dashboard/dash-background";
 import { DashTopbar } from "@/components/dashboard/dash-topbar";
 import { RuixenMoonChat } from "@/components/dashboard/ruixen-moon-chat";
 import { ProjectGallery, type GalleryProject } from "@/components/dashboard/project-gallery";
-import { useDashTheme } from "@/components/dashboard/use-dash-theme";
 import { V } from "@/components/dashboard/v0-theme";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -48,7 +47,6 @@ function projectTitle(project: Project) {
 
 function Dashboard() {
   const navigate = useNavigate();
-  const { theme, toggle } = useDashTheme();
   const { data: me } = useMe();
   const fetchProjects = useServerFn(listProjects);
   const makeProject = useServerFn(createProject);
@@ -96,7 +94,6 @@ function Dashboard() {
   return (
     <div
       className="dash-root relative min-h-screen"
-      data-theme={theme}
       style={{ background: V.bg, color: V.text }}
     >
       <DashBackground />
@@ -107,8 +104,6 @@ function Dashboard() {
             balance={me?.credits?.balance ?? 0}
             search={search}
             onSearch={setSearch}
-            theme={theme}
-            onToggleTheme={toggle}
           />
 
           <div className="mx-auto max-w-6xl px-4 pb-16 pt-24 sm:px-8 sm:pt-32">

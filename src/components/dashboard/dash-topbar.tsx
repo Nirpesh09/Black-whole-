@@ -2,9 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Search, Zap } from "lucide-react";
 import { WarpLogo } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
-import { Button } from "@/components/ui/button";
 import { V } from "./v0-theme";
-import type { DashTheme } from "./use-dash-theme";
 
 export function DashTopbar({
   balance,
@@ -14,8 +12,6 @@ export function DashTopbar({
   balance: number;
   search: string;
   onSearch: (value: string) => void;
-  theme: DashTheme;
-  onToggleTheme: () => void;
 }) {
   return (
     <header

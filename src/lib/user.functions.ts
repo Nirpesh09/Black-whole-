@@ -6,7 +6,6 @@ import { z } from "zod";
 const STARTUP_CREDITS = 500;  // ~100 builds worth; resets monthly
 const MONTHLY_TOPUP = 500;    // monthly allowance (no daily drip)
 export const REFERRAL_BONUS = 50;
-export const OWNER_EMAIL = "parulnirpesh@gmail.com";
 
 function thisMonth() {
   const d = new Date();
@@ -51,14 +50,6 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
         .from("profiles")
         .update({ referral_code: genReferralCode() })
         .eq("id", userId);
-    }
-
-    // Owner/admin role seeding
-    if (email && email.toLowerCase() === OWNER_EMAIL) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin
-        .from("user_roles")
-        .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
     }
 
     // Credits (writes go through service role)
@@ -128,23 +119,6 @@ export const updateProfile = createServerFn({ method: "POST" })
     const { data: profile, error } = await supabase
       .from("profiles")
       .update(data)
-      .eq("id", userId)
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-    return profile;
-  });
-
-export const setPlan = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { plan: "free" | "pro" }) =>
-    z.object({ plan: z.enum(["free", "pro"]) }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: profile, error } = await supabase
-      .from("profiles")
-      .update({ plan: data.plan })
       .eq("id", userId)
       .select()
       .single();
@@ -279,14 +253,13 @@ export const redeemReferral = createServerFn({ method: "POST" })
 // ===================== OWNER / ADMIN PANEL =====================
 
 type AuthedCtx = {
-  supabase: { rpc: (fn: "has_role", args: { _user_id: string; _role: "admin" }) => Promise<{ data: boolean | null }> };
+  supabase: { rpc: (fn: "is_owner", args: { _user_id: string }) => Promise<{ data: boolean | null }> };
   userId: string;
 };
 
 async function assertOwner(context: AuthedCtx) {
-  const { data: isAdmin } = await context.supabase.rpc("has_role", {
+  const { data: isAdmin } = await context.supabase.rpc("is_owner", {
     _user_id: context.userId,
-    _role: "admin",
   });
   if (!isAdmin) throw new Error("Forbidden: owner access only");
 }

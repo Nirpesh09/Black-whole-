@@ -5,7 +5,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { assertAdmin } from "./admin.server";
-import { OWNER_EMAIL } from "./user.functions";
 
 export type BadgeRow = {
   id: string;
@@ -28,7 +27,7 @@ export type BadgeState = {
 
 /** Real counters derived from the user's own rows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function loadStats(supabase: any, userId: string, email?: string | null) {
+async function loadStats(supabase: any, userId: string) {
 
   const [{ count: sites }, { count: publishes }, { data: profile }] = await Promise.all([
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", userId),
@@ -54,7 +53,7 @@ async function loadStats(supabase: any, userId: string, email?: string | null) {
     founderRank = (count ?? 0) + 1;
   }
 
-  const isOwner = !!email && email.toLowerCase() === OWNER_EMAIL;
+  const { data: isOwner } = await supabase.rpc("is_owner", { _user_id: userId });
   const profileComplete =
     !!profile?.username && !!profile?.bio && !!profile?.avatar_url && profile?.is_public === true;
 
@@ -63,7 +62,7 @@ async function loadStats(supabase: any, userId: string, email?: string | null) {
     publishes: publishes ?? 0,
     streak: profile?.activity_streak ?? 0,
     founderRank,
-    isOwner,
+    isOwner: !!isOwner,
     verified: profileComplete && (publishes ?? 0) > 0,
     changelogSeenAt: (profile?.changelog_seen_at as string | null) ?? null,
   };
@@ -100,7 +99,7 @@ export const getBadgeState = createServerFn({ method: "GET" })
     const [{ data: badges }, { data: earned }, stats] = await Promise.all([
       supabase.from("badges").select("*").order("sort_order"),
       supabase.from("user_badges").select("badge_id, earned_at").eq("user_id", userId),
-      loadStats(supabase, userId, (context.claims as { email?: string } | undefined)?.email ?? null),
+      loadStats(supabase, userId),
     ]);
     const earnedMap = new Map((earned ?? []).map((e: any) => [e.badge_id, e.earned_at]));
     const list: BadgeState[] = ((badges ?? []) as BadgeRow[]).map((b) => {
@@ -128,7 +127,7 @@ export const syncBadges = createServerFn({ method: "POST" })
     const [{ data: badges }, { data: earned }, stats] = await Promise.all([
       supabase.from("badges").select("*").order("sort_order"),
       supabase.from("user_badges").select("badge_id").eq("user_id", userId),
-      loadStats(supabase, userId, (context.claims as { email?: string } | undefined)?.email ?? null),
+      loadStats(supabase, userId),
     ]);
     const has = new Set((earned ?? []).map((e: any) => e.badge_id));
     const toAward = ((badges ?? []) as BadgeRow[]).filter((b) => {

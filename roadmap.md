@@ -1,10 +1,10 @@
 ## In progress
-- [ ] Futuristic dashboard rebuild with animated prompt examples and glass composer
-- [ ] Paid Max/Power controls; free Connect-your-own provider flow; reasoning and Build/Plan controls
-- [ ] Complete vibe-coding settings audit and additions
-- [ ] Remove confirmed unused legacy dashboard files
-- [ ] Speed up Google auth redirect and strengthen authentication security
-- [ ] Determine honest command execution path using available Lovable Cloud capabilities
+- [x] Futuristic dashboard rebuild with animated prompt examples and glass composer
+- [x] Paid Max/Power controls; free Connect-your-own provider flow; reasoning and Build/Plan controls
+- [x] Complete vibe-coding settings audit and additions
+- [x] Remove confirmed unused legacy dashboard files
+- [x] Speed up Google auth redirect and strengthen authentication security
+- [ ] Connect E2B_API_KEY to activate the isolated project terminal
 
 ## Existing blockers
 - [ ] User emails: blocked until a sender domain is connected
