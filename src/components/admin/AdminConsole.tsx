@@ -36,7 +36,17 @@ import { Label } from "@/components/ui/label";
 // Rendered only behind the isolated admin gate at /secure-admin-access.
 
 
-const TABS = ["Overview", "Users", "AI Detection", "Activity", "Audit", "Broadcast"] as const;
+const TABS = [
+  "Overview",
+  "Health",
+  "Users",
+  "User detail",
+  "AI Detection",
+  "Activity",
+  "Audit",
+  "Broadcast",
+  "Owner",
+] as const;
 type Tab = (typeof TABS)[number];
 
 
