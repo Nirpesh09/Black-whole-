@@ -88,8 +88,9 @@ function Workspace() {
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  // Full-screen chat while the agent is working; split view only after a real build.
-  const split = !!html && !busy;
+  // The selected studio layout keeps the conversation rail and work canvas
+  // stable from the first prompt, including before a preview exists.
+  const split = true;
   const seededRef = useRef(false);
   const pushFn = useServerFn(pushProjectToGithub);
 
@@ -333,6 +334,15 @@ function Workspace() {
             )}
             {view === "activity" && activity && (
               <ActivityPanel activity={activity} onClose={() => setView("preview")} />
+            )}
+            {view === "activity" && !activity && (
+              <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+                <ListChecks className="h-8 w-8 text-muted-foreground/60" />
+                <p className="font-display text-sm font-semibold text-foreground">No activity yet</p>
+                <p className="max-w-xs text-xs leading-5 text-muted-foreground">
+                  Real file reads, edits, checks, and command results will appear here after the agent starts working.
+                </p>
+              </div>
             )}
             {view === "terminal" && <ProjectTerminal projectId={projectId} />}
             {view !== "activity" && view !== "plan" && view !== "terminal" && !html && !busy && (
