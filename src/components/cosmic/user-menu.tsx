@@ -11,6 +11,7 @@ import {
 import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard, BadgeCheck, BarChart3, CreditCard } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 import { cleanSignOut } from "@/lib/sign-out";
+import { Button } from "@/components/ui/button";
 
 /** `showCredits` is off where the surrounding chrome already shows a balance
  *  (the dashboard topbar), so the number never appears twice in one bar. */
@@ -39,8 +40,10 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button
-            className="group relative grid h-10 w-10 place-items-center rounded-full bg-gradient-cosmic font-display text-sm font-semibold text-white outline-none ring-offset-background transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring"
+          <Button
+            type="button"
+            size="icon"
+            className="relative h-9 w-9 rounded-full font-display text-sm font-semibold"
             aria-label="Open profile menu"
           >
             {me?.profile?.avatar_url ? (
@@ -52,10 +55,9 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
             ) : (
               initial
             )}
-            <span className="absolute -inset-0.5 -z-10 rounded-full bg-gradient-cosmic opacity-0 blur transition-opacity group-hover:opacity-70" />
-          </button>
+          </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60 glass border-border/60">
+        <DropdownMenuContent align="end" className="z-[90] w-60 border-border bg-popover">
           <DropdownMenuLabel className="flex flex-col gap-0.5">
             <span className="font-medium">{name}</span>
             <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">

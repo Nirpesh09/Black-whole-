@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Globe } from "lucide-react";
+import { Bot, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
@@ -121,7 +121,10 @@ function Bubble({
   );
 
   return (
-    <div className="flex gap-3">
+    <div className="flex gap-2.5">
+      <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-card text-primary">
+        <Bot className="h-3.5 w-3.5" />
+      </div>
       <div className="min-w-0 flex-1 space-y-3">
         <AgentRun
           parts={parts}
@@ -403,11 +406,11 @@ export function BuildChat({
 
   return (
     <>
-      <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto bg-black p-4 text-white cosmic-scroll">
+      <div ref={scrollRef} className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground">
         {historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
             <CosmicLogo size={56} />
-            <h3 className="mt-4 text-base font-semibold">Your agent is ready</h3>
+            <h3 className="mt-4 font-display text-base font-semibold">Your workspace is ready</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Ask it to build or change your site, research something live, or paste a website URL —
               it will open the page, screenshot it, read your files and write real code.
@@ -444,7 +447,7 @@ export function BuildChat({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-white/10 bg-black p-3 text-white">
+      <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
         {/* Pending plan — compact, above the composer, never inside the chat. */}
         {pendingPlan && (
           <div className="mb-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
@@ -488,8 +491,7 @@ export function BuildChat({
             {detectedUrls.map((u) => (
               <span
                 key={u}
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
-                style={{ background: "rgba(22,163,74,0.14)", color: "#15803D" }}
+                className="inline-flex items-center gap-1 rounded-md border border-success/20 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success"
               >
                 <Globe className="h-3 w-3" />
                 {u}
@@ -502,8 +504,8 @@ export function BuildChat({
         )}
         <PromptInput
           onSubmit={() => submit()}
-          className={`rounded-xl border bg-black shadow-xl transition-colors ${
-            detectedUrls.length > 0 ? "border-emerald-500" : "border-white/15"
+          className={`rounded-lg border bg-background shadow-sm transition-colors ${
+            detectedUrls.length > 0 ? "border-success" : "border-input"
           }`}
         >
           <div className="relative">

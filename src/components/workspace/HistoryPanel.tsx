@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, RotateCcw, FileText, X } from "lucide-react";
 import { toast } from "sonner";
 import { listCheckpoints, rollbackToCheckpoint } from "@/lib/checkpoints.functions";
+import { Button } from "@/components/ui/button";
 
 /**
  * A12 — real checkpoint history. Each row is a real saved snapshot of the site;
@@ -21,6 +22,15 @@ export function HistoryPanel({
   const listFn = useServerFn(listCheckpoints);
   const rollbackFn = useServerFn(rollbackToCheckpoint);
   const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
 
   const { data: rows } = useQuery({
     queryKey: ["checkpoints", projectId],
@@ -41,26 +51,28 @@ export function HistoryPanel({
 
   return (
     <>
-      <button
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-secondary"
         title="Version history"
       >
         <History className="h-4 w-4" />
         <span className="hidden sm:inline">History</span>
-      </button>
+      </Button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-[80] flex justify-end bg-foreground/20" onClick={() => setOpen(false)}>
           <aside
             className="flex h-full w-full max-w-md flex-col border-l border-border/60 bg-background"
             onClick={(e) => e.stopPropagation()}
           >
             <header className="flex items-center justify-between border-b border-border/60 px-4 py-3">
               <p className="text-sm font-semibold">Version history</p>
-              <button onClick={() => setOpen(false)} aria-label="Close">
+               <Button type="button" variant="ghost" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close">
                 <X className="h-4 w-4 text-muted-foreground" />
-              </button>
+               </Button>
             </header>
 
             <div className="min-h-0 flex-1 overflow-auto p-3">
@@ -76,21 +88,26 @@ export function HistoryPanel({
                   </p>
                   <p className="mt-0.5 text-sm">{cp.summary}</p>
                   <div className="mt-2 flex items-center gap-2">
-                    <button
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => restore.mutate(cp.id)}
                       disabled={restore.isPending}
-                      className="flex items-center gap-1 rounded-lg border border-border/60 px-2 py-1 text-xs font-medium hover:bg-secondary disabled:opacity-50"
                     >
                       <RotateCcw className="h-3 w-3" /> Restore
-                    </button>
+                    </Button>
                     {cp.files_changed.length > 0 && (
-                      <button
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setExpanded(expanded === cp.id ? null : cp.id)}
-                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-secondary"
+                        className="text-muted-foreground"
                       >
                         <FileText className="h-3 w-3" />
                         {cp.files_changed.length} file{cp.files_changed.length === 1 ? "" : "s"}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {expanded === cp.id && (

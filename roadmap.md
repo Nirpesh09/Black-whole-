@@ -1,4 +1,5 @@
 ## In progress
+- [x] Rebuild the workspace as the selected light studio interface with readable activity and single-surface mobile navigation
 - [x] Futuristic dashboard rebuild with animated prompt examples and glass composer
 - [x] Paid Max/Power controls; free Connect-your-own provider flow; reasoning and Build/Plan controls
 - [x] Complete vibe-coding settings audit and additions

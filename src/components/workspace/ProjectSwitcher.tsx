@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, MessageSquarePlus, Zap, Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { listProjects } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
 
@@ -32,15 +33,17 @@ export function ProjectSwitcher({
 
   return (
     <div ref={ref} className="relative min-w-0">
-      <button
+      <Button
+        type="button"
+        variant="ghost"
         onClick={() => setOpen((o) => !o)}
-        className="flex min-w-0 max-w-[46vw] items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors hover:bg-secondary sm:max-w-xs"
+        className="h-8 min-w-0 max-w-[48vw] justify-start px-2 text-sm sm:max-w-xs"
       >
         <span className="truncate">{projectName}</span>
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
         />
-      </button>
+      </Button>
 
       <AnimatePresence>
         {open && (
@@ -49,7 +52,7 @@ export function ProjectSwitcher({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
             transition={{ duration: 0.16 }}
-            className="glass absolute left-0 top-full z-50 mt-2 w-[19rem] overflow-hidden rounded-xl border border-border/60 shadow-elevated"
+            className="absolute left-0 top-full z-[80] mt-2 w-[min(19rem,calc(100vw-1rem))] overflow-hidden rounded-lg border border-border bg-popover shadow-elevated"
           >
             <div className="flex items-center justify-between border-b border-border/60 px-3 py-2.5">
               <span className="flex items-center gap-1.5 text-sm">

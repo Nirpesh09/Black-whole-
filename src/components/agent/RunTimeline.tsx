@@ -20,9 +20,6 @@ import { collectActivity, type Activity, type AnyPart } from "./activity";
 import { ExecutionChecklist } from "./ExecutionChecklist";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 
-/** Accent used for every live/working state in the run. */
-const ACCENT = "#3B82F6";
-
 /* ------------------------------------------------------------------ */
 /* 1. Thinking → Thought for Xs                                        */
 /* ------------------------------------------------------------------ */
@@ -75,12 +72,11 @@ export function ThinkingLine({
       ) : (
         <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
           <motion.span
-            className="absolute inset-[-5px] rounded-full"
-            style={{ background: ACCENT, filter: "blur(6px)" }}
+            className="absolute inset-[-3px] rounded-full bg-primary/15"
             animate={{ opacity: [0.2, 0.6, 0.2], scale: [0.8, 1.1, 0.8] }}
             transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
           />
-          <Loader2 className="relative h-3.5 w-3.5 animate-spin" style={{ color: ACCENT }} />
+          <Loader2 className="relative h-3.5 w-3.5 animate-spin text-primary" />
         </span>
       )}
       <span
@@ -142,8 +138,7 @@ export function ShowMoreText({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium hover:underline"
-          style={{ color: ACCENT }}
+          className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
         >
           {open ? "Show less" : "Show more"}
           <ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} />
@@ -164,18 +159,16 @@ export function KeepChattingBanner() {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 6 }}
       transition={{ duration: 0.2 }}
-      className="flex items-center gap-2 rounded-xl border px-3 py-2 backdrop-blur"
-      style={{ borderColor: `${ACCENT}44`, background: `${ACCENT}14` }}
+      className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2"
     >
       <span className="relative inline-flex h-2 w-2 shrink-0">
         <motion.span
-          className="absolute inset-0 rounded-full"
-          style={{ background: ACCENT }}
+          className="absolute inset-0 rounded-full bg-primary"
           animate={{ opacity: [0.35, 1, 0.35], scale: [0.8, 1.3, 0.8] }}
           transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
         />
       </span>
-      <span className="text-[12px] font-medium" style={{ color: ACCENT }}>
+      <span className="text-[12px] font-medium text-primary">
         Working — you can keep chatting while the agent works
       </span>
     </motion.div>
@@ -270,7 +263,7 @@ export function RunSummary({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22 }}
-      className="rounded-xl border border-border/70 bg-card/60 p-3 backdrop-blur"
+      className="rounded-lg border border-border bg-card p-3 shadow-sm"
     >
       {!compact && (
       <div className="flex items-center gap-2">
@@ -306,7 +299,7 @@ export function RunSummary({
 
       {activity.files.length > 0 && (
         <details className="mt-2 group">
-          <summary className="cursor-pointer list-none text-[11px] font-medium" style={{ color: ACCENT }}>
+          <summary className="cursor-pointer list-none text-[11px] font-medium text-primary">
             Files touched
           </summary>
           <ul className="mt-1 space-y-0.5">
@@ -367,8 +360,7 @@ export function RunSummary({
             key={chip}
             type="button"
             onClick={() => onSuggestion(chip)}
-            className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
-            style={{ borderColor: `${ACCENT}40`, color: ACCENT }}
+            className="inline-flex items-center gap-1 rounded-md border border-primary/20 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/5"
           >
             <MessageSquarePlus className="h-3 w-3" />
             {chip}

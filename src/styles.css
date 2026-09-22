@@ -13,6 +13,13 @@
 @import "@fontsource/outfit/700.css";
 @import "@fontsource/outfit/800.css";
 
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/dm-sans/400.css";
+@import "@fontsource/dm-sans/500.css";
+@import "@fontsource/dm-sans/600.css";
+
 @import "tailwindcss" source(none);
 
 @source "../src";
@@ -68,6 +75,12 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-dash-blue: var(--dash-blue);
+  --color-workspace-canvas: var(--workspace-canvas);
+  --color-workspace-rail: var(--workspace-rail);
+  --color-workspace-code: var(--workspace-code);
+  --color-workspace-code-foreground: var(--workspace-code-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
 }
 
 :root {
@@ -120,10 +133,51 @@
   --sidebar-border: oklch(0 0 0 / 8%);
   --sidebar-ring: oklch(0.52 0.22 295);
   --dash-blue: oklch(0.61 0.2 252);
+  --workspace-canvas: oklch(0.975 0.004 255);
+  --workspace-rail: oklch(0.987 0.003 255);
+  --workspace-code: oklch(0.205 0.014 260);
+  --workspace-code-foreground: oklch(0.97 0.004 255);
+  --success: oklch(0.54 0.145 158);
+  --warning: oklch(0.58 0.135 69);
 
   --gradient-cosmic: linear-gradient(135deg, oklch(0.52 0.22 295), oklch(0.58 0.18 250) 45%, oklch(0.60 0.17 200));
   --glow-cosmic: 0 0 0 1px oklch(0.52 0.22 295 / 30%), 0 0 28px -4px oklch(0.52 0.22 295 / 45%);
   --shadow-elevated: 0 8px 40px -8px oklch(0 0 0 / 18%), 0 2px 12px -2px oklch(0 0 0 / 10%);
+}
+
+.workspace-root {
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --background: oklch(0.975 0.004 255);
+  --foreground: oklch(0.215 0.014 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.215 0.014 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.215 0.014 260);
+  --primary: oklch(0.56 0.21 258);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.948 0.012 255);
+  --secondary-foreground: oklch(0.28 0.02 255);
+  --muted: oklch(0.955 0.008 255);
+  --muted-foreground: oklch(0.48 0.025 255);
+  --accent: oklch(0.56 0.21 258);
+  --accent-foreground: oklch(0.99 0 0);
+  --border: oklch(0.89 0.014 255);
+  --input: oklch(0.89 0.014 255);
+  --ring: oklch(0.56 0.21 258);
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  color-scheme: light;
+}
+
+.workspace-root h1,
+.workspace-root h2,
+.workspace-root h3,
+.workspace-root h4,
+.workspace-root h5 {
+  font-family: var(--font-display);
+  font-style: normal;
+  letter-spacing: 0;
 }
 
 @layer base {
@@ -136,16 +190,35 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     font-weight: 400;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4, h5 {
     font-family: var(--font-display);
-    letter-spacing: -0.04em;
+    letter-spacing: 0;
     font-weight: 600;
-    font-style: italic;
+    font-style: normal;
   }
+}
+
+@utility workspace-tab {
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: color 160ms ease, border-color 160ms ease;
+  &:hover { color: var(--color-foreground); }
+  &[aria-selected="true"] {
+    border-color: var(--color-primary);
+    color: var(--color-foreground);
+    font-weight: 600;
+  }
+}
+
+@utility workspace-scroll {
+  scrollbar-color: color-mix(in oklab, var(--color-foreground) 16%, transparent) transparent;
+  scrollbar-width: thin;
 }
 
 @layer utilities {
