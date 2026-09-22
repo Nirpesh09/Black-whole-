@@ -7,6 +7,16 @@ const STARTUP_CREDITS = 500;  // ~100 builds worth; resets monthly
 const MONTHLY_TOPUP = 500;    // monthly allowance (no daily drip)
 export const REFERRAL_BONUS = 50;
 
+/** Monthly allowance per plan. Paid plans get the credits their plan includes. */
+export const PLAN_ALLOWANCE: Record<string, number> = {
+  free: 500,
+  pro: 2000,
+};
+
+export function allowanceForPlan(plan?: string | null): number {
+  return PLAN_ALLOWANCE[plan ?? "free"] ?? MONTHLY_TOPUP;
+}
+
 function thisMonth() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -26,9 +36,13 @@ function genReferralCode() {
  * balance a user sees is always the true, up-to-date balance instead of a
  * stale number left over from the month they signed up.
  */
-async function reconcileCredits(userId: string): Promise<{ balance: number; period: string }> {
+async function reconcileCredits(
+  userId: string,
+  plan?: string | null,
+): Promise<{ balance: number; period: string; allowance: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const period = thisMonth();
+  const allowance = allowanceForPlan(plan);
 
   const { data: row } = await supabaseAdmin
     .from("credits")
