@@ -4,6 +4,7 @@ import { Check, ChevronRight, AlertTriangle, GitCommitHorizontal } from "lucide-
 import { collectActivity, summaryLine, type Activity, type AnyPart } from "./activity";
 
 /** RGB cycle: violet -> blue -> cyan -> emerald -> amber -> violet. */
+const GLOW = "#8B5CF6";
 const HUES = ["#8B5CF6", "#3B82F6", "#22D3EE", "#10B981", "#F0A63A", "#8B5CF6"];
 const HUE_SECONDS = 3.5 * (HUES.length - 1);
 
@@ -35,7 +36,7 @@ export function BreathingGlow({ size = 34 }: { size?: number }) {
       <motion.span
         className="absolute inset-0 rounded-full"
         style={{ filter: "blur(36px)" }}
-        animate={{ ...breathe.opacity ? {} : {}, opacity: breathe.opacity, background: hueCycle.background }}
+        animate={{ opacity: breathe.opacity, background: hueCycle.background }}
         transition={{ opacity: breathe.transition, background: hueCycle.transition }}
       />
       <motion.span
