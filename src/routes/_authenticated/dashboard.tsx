@@ -9,6 +9,7 @@ import { useMe } from "@/hooks/use-me";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { InvitesPanel } from "@/components/dashboard/InvitesPanel";
+import { StudioOnboarding } from "@/components/dashboard/StudioOnboarding";
 import { Button } from "@/components/ui/button";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { BlackHole } from "@/components/ui/black-hole";
