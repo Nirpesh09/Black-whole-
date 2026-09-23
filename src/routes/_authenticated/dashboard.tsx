@@ -50,6 +50,12 @@ function projectTitle(project: Project) {
     : project.prompt?.split(/\s+/).slice(0, 5).join(" ") || "Untitled project";
 }
 
+function safePreview(html?: string | null) {
+  return (html ?? "<style>body{background:#0b1013}</style>")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/\son\w+\s*=\s*(["'])[^"']*\1/gi, "");
+}
+
 function Dashboard() {
   const navigate = useNavigate();
   const { data: me } = useMe();
@@ -151,7 +157,7 @@ function Dashboard() {
         <InvitesPanel />
         <div className="mb-6 mt-10 flex items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.18em] text-primary">Your work</p><h2 className="mt-2 font-display text-2xl font-bold">Recent projects</h2></div><Button onClick={() => void startProject()} disabled={creating} variant="outline"><Plus className="h-4 w-4" /> New project</Button></div>
         {projectsQuery.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0,1,2].map((n) => <div key={n} className="h-64 animate-pulse rounded-2xl bg-card" />)}</div> : visibleProjects.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleProjects.map((project) => <Link key={project.id} to="/workspace/$projectId" params={{ projectId: project.id }} className="studio-panel group overflow-hidden rounded-2xl text-left transition hover:-translate-y-1 hover:border-primary/40"><div className="h-40 overflow-hidden border-b border-border bg-black"><iframe title={`${projectTitle(project)} preview`} srcDoc={project.preview_html ?? "<style>body{background:#0b1013}</style>"} sandbox="" className="pointer-events-none h-[320px] w-[200%] origin-top-left scale-50 bg-white" /></div><div className="p-4"><div className="flex items-center justify-between gap-3"><h3 className="truncate font-display font-semibold">{projectTitle(project)}</h3>{project.published && <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-bold uppercase text-primary">Live</span>}</div><p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{project.prompt || "Start building this project"}</p><p className="mt-4 text-[10px] uppercase tracking-wider text-slate-600">{project.updated_at ? new Date(project.updated_at).toLocaleDateString() : "Draft"}</p></div></Link>)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleProjects.map((project) => <Link key={project.id} to="/workspace/$projectId" params={{ projectId: project.id }} className="studio-panel group overflow-hidden rounded-2xl text-left transition hover:-translate-y-1 hover:border-primary/40"><div className="h-40 overflow-hidden border-b border-border bg-black"><iframe title={`${projectTitle(project)} preview`} srcDoc={safePreview(project.preview_html)} sandbox="" className="pointer-events-none h-[320px] w-[200%] origin-top-left scale-50 bg-white" /></div><div className="p-4"><div className="flex items-center justify-between gap-3"><h3 className="truncate font-display font-semibold">{projectTitle(project)}</h3>{project.published && <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-bold uppercase text-primary">Live</span>}</div><p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{project.prompt || "Start building this project"}</p><p className="mt-4 text-[10px] uppercase tracking-wider text-slate-600">{project.updated_at ? new Date(project.updated_at).toLocaleDateString() : "Draft"}</p></div></Link>)}</div>
         ) : <div className="studio-panel rounded-2xl py-16 text-center"><p className="font-display text-lg font-semibold">No matching projects</p><p className="mt-2 text-sm text-muted-foreground">Start with the prompt above or clear your search.</p></div>}
         <AdStrip slot="4419920733" placement="inline" className="mt-10 rounded-xl border border-border" />
       </section>
