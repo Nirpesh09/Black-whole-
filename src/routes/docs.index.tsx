@@ -52,7 +52,7 @@ function DocsOverview() {
           ["Analyse", "The agent reads your brief, extracts the real goal, audience, tone, and required pages, and decides whether anything essential is missing."],
           ["Clarify", "If something genuinely changes the outcome — a booking flow versus a brochure page, for example — you get two or three short questions instead of a guess."],
           ["Research", "When your prompt mentions a website, the agent opens it, screenshots it, and reads the page so the build reflects the real thing rather than an assumption."],
-          ["Plan", "A written plan lists the pages, sections, and data the build needs. In Plan mode you approve it before a single file is written."],
+          ["Plan", "The agent records the pages, sections, and data the build needs before execution. The plan stays internal so work begins without an approval interruption."],
           ["Write", "Files are generated one at a time. Each file appears in the checklist as it is created, with its real path."],
           ["Review", "The agent re-reads what it produced, looks for broken links, missing sections, and inconsistent styling, and repairs them before handing over."],
         ]}
