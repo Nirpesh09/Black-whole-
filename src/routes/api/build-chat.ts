@@ -462,12 +462,9 @@ export const Route = createFileRoute("/api/build-chat")({
             : intent === "real_action"
               ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
               : "",
-          `- ask_clarification is the ONLY way to ask a question. Never ask in plain prose. Use it at most once per run, only when the brief is so vague that any build would be a guess (e.g. "make me a website"), and always give 2-3 concrete options. After calling it, stop and write nothing else.`,
-          planMode
-            ? `- Plan mode may call ask_clarification once when a missing fact makes a safe plan impossible.`
-            : `- Build mode must not call ask_clarification unless the brief names no product at all. Otherwise choose strong defaults and build immediately.`,
+          `- score_prompt is how you ask questions now. Never ask in plain prose, and never use ask_clarification when score_prompt is available.`,
           `- Opening line: before your FIRST tool call, write one short sentence naming what you will start with (e.g. "I'll start by surveying the current state of the code."). Never more than one sentence, never a list.`,
-          `- Final reply: English only, at most 2 short sentences and 35 words. Do not narrate the plan, repeat tool details, list every file, or include code.`,
+          `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
