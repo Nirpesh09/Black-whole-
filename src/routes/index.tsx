@@ -19,9 +19,10 @@ import { HeroBackground } from "@/components/ui/prisma-hero";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { AdBanner } from "@/components/ads/AdUnit";
+import { WARP_MODELS } from "@/lib/ai-models";
 import { WarpLogo } from "@/components/WarpLogo";
 
-
+type AIModel = string;
 export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
