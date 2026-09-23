@@ -10,6 +10,7 @@ export interface WarpSubscription {
 
 export function useSubscription() {
   const [isPro, setIsPro] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
   const [loading, setLoading] = useState(true);
   const [subscription, setSubscription] = useState<WarpSubscription | null>(null);
 
@@ -20,6 +21,7 @@ export function useSubscription() {
     } = await supabase.auth.getUser();
     if (!user) {
       setIsPro(false);
+      setIsPremium(false);
       setSubscription(null);
       setLoading(false);
       return;
@@ -31,6 +33,7 @@ export function useSubscription() {
       .maybeSingle();
     setSubscription(data ?? null);
     setIsPro(data?.status === "pro");
+    setIsPremium(data?.status === "pro" && data?.plan === "premium");
     setLoading(false);
   }, []);
 
@@ -38,5 +41,5 @@ export function useSubscription() {
     refresh();
   }, [refresh]);
 
-  return { isPro, loading, subscription, refresh };
+  return { isPro, isPremium, loading, subscription, refresh };
 }

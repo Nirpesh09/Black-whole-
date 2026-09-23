@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Lock, Plug, Sparkles } from "lucide-react";
+import { ChevronDown, Crown, Lock, Plug, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
@@ -7,8 +7,10 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useMe } from "@/hooks/use-me";
 import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel } from "@/lib/ai-models";
 import { listProviderConnections } from "@/lib/provider-connections.functions";
+import { getPremiumStatus } from "@/lib/premium.functions";
 import { providerDef } from "@/lib/providers.catalog";
 import { ProviderModal } from "./ProviderModal";
+import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export const MODEL_STORAGE_KEY = "warp:model";
@@ -36,16 +38,22 @@ export function useModelChoice() {
   return { modelId, choose };
 }
 
+/** Live Ultra allowance for the signed-in user. */
+export function usePremiumStatus(enabled = true) {
+  const status = useServerFn(getPremiumStatus);
+  return useQuery({
+    queryKey: ["premium-status"],
+    queryFn: () => status(),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
 /**
- * Power / Max switch plus the user's own connected provider models.
- * Max is Pro-only; BYOK models are always allowed because the user pays the
+ * Power / Max / Ultra switch plus the user's own connected provider models.
+ * Power and Max are Pro-only, Ultra is Premium-only and spends one Ultra run
+ * per build; BYOK models are always allowed because the user pays the
  * provider directly.
- *
- * Rendered through a Radix Popover (portal + built-in collision detection)
- * instead of a manually absolute-positioned div — the composer wraps its
- * children in an `overflow-hidden` group, which used to clip this dropdown
- * on small/mobile screens. The portal escapes that clipping and Radix keeps
- * the panel fully on-screen no matter where the trigger sits.
  */
 export function ModelPicker({
   value,
@@ -55,11 +63,17 @@ export function ModelPicker({
   onChange: (id: string) => void;
 }) {
   const { user } = useAuth();
-  const { isPro } = useSubscription();
+  const { isPro, isPremium } = useSubscription();
   const { data: me } = useMe(!!user);
   const [open, setOpen] = useState(false);
   const [providersOpen, setProvidersOpen] = useState(false);
+  const [premiumReason, setPremiumReason] = useState<PremiumReason | null>(null);
   const list = useServerFn(listProviderConnections);
+  const { data: premium } = usePremiumStatus(!!user);
+
+  const owner = !!me?.isOwner;
+  const premiumAccess = isPremium || !!premium?.isPremium || owner;
+  const ultraLeft = premium?.ultraBalance ?? 0;
 
   const { data: connections = [] } = useQuery({
     queryKey: ["provider-connections"],
@@ -69,12 +83,12 @@ export function ModelPicker({
   });
 
   useEffect(() => {
-    if (!user || isPro || me?.isOwner) return;
+    if (!user || isPro || owner) return;
     if (value.startsWith("connection:")) return;
     const firstConnection = connections.find((connection) => ((connection.available_models as string[] | null) ?? []).length > 0);
     const firstModel = (firstConnection?.available_models as string[] | null)?.[0];
     onChange(firstConnection && firstModel ? `connection:${firstConnection.id}:${firstModel}` : CONNECT_OWN_MODEL_ID);
-  }, [connections, isPro, me?.isOwner, onChange, user, value]);
+  }, [connections, isPro, owner, onChange, user, value]);
 
   const byok = value.startsWith("connection:");
   const byokModel = byok ? value.split(":").slice(2).join(":") : null;
@@ -88,7 +102,13 @@ export function ModelPicker({
             type="button"
             className="flex h-9 max-w-[220px] shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/50 px-3 text-xs font-semibold text-foreground"
           >
-            {value === CONNECT_OWN_MODEL_ID ? <Plug className="h-3.5 w-3.5 text-primary" /> : <Sparkles className="h-3.5 w-3.5 text-primary" />}
+            {value === CONNECT_OWN_MODEL_ID ? (
+              <Plug className="h-3.5 w-3.5 text-primary" />
+            ) : value === "ultra" ? (
+              <Crown className="h-3.5 w-3.5 text-primary" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+            )}
             <span className="truncate">{activeLabel}</span>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
@@ -105,33 +125,63 @@ export function ModelPicker({
           <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Warp modes
           </p>
-          {(isPro || me?.isOwner) && WARP_MODELS.map((m) => {
-            const allowed = canUseModel(m.id, { isPro: isPro || !!me?.isOwner });
-            return (
-              <button
-                key={m.id}
-                type="button"
-                disabled={!allowed}
-                onClick={() => {
-                  if (!allowed) return;
-                  onChange(m.id);
-                  setOpen(false);
-                }}
-                aria-disabled={!allowed}
-                className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${
-                  value === m.id ? "bg-primary/10" : "hover:bg-muted"
-                } ${allowed ? "" : "cursor-not-allowed opacity-60"}`}
-              >
-                {!allowed && <Lock className="mt-0.5 h-3 w-3" />}
-                <span className="min-w-0">
-                  <span className="block font-semibold">{m.label}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {m.hint}
+          {(isPro || owner) &&
+            WARP_MODELS.map((m) => {
+              const allowed = canUseModel(m.id, { isPro: isPro || owner, isOwner: owner, isPremium: premiumAccess });
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    if (!allowed) {
+                      setPremiumReason("plan");
+                      setOpen(false);
+                      return;
+                    }
+                    if (m.premium && !owner && ultraLeft <= 0) {
+                      setPremiumReason("credits");
+                      setOpen(false);
+                      return;
+                    }
+                    onChange(m.id);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${
+                    value === m.id ? "bg-primary/10" : "hover:bg-muted"
+                  }`}
+                >
+                  {m.premium ? (
+                    <Crown className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
+                  ) : !allowed ? (
+                    <Lock className="mt-0.5 h-3 w-3 shrink-0" />
+                  ) : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      {m.label}
+                      {m.premium && (
+                        <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-primary">
+                          Premium
+                        </span>
+                      )}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{m.hint}</span>
+                    {m.premium && (
+                      <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                        {allowed
+                          ? `${ultraLeft} Ultra run${ultraLeft === 1 ? "" : "s"} left this month`
+                          : "Included with Premium — $14/mo"}
+                      </span>
+                    )}
                   </span>
-                </span>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+
+          {value === "ultra" && (
+            <p className="mx-1 mt-1 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
+              Heads up: Ultra consumes noticeably more credits per build than Power or Max.
+            </p>
+          )}
 
           {connections.map((c) => {
             const models = ((c.available_models as string[] | null) ?? []).slice(0, 40);
@@ -163,6 +213,19 @@ export function ModelPicker({
             );
           })}
 
+          {!premiumAccess && (
+            <button
+              type="button"
+              onClick={() => {
+                setPremiumReason("plan");
+                setOpen(false);
+              }}
+              className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-border/60 px-2 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+            >
+              <Crown className="h-3.5 w-3.5" /> Unlock Ultra — $14/mo
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -177,6 +240,11 @@ export function ModelPicker({
       </Popover>
 
       <ProviderModal open={providersOpen} onClose={() => setProvidersOpen(false)} />
+      <PremiumModal
+        open={premiumReason !== null}
+        reason={premiumReason ?? "plan"}
+        onClose={() => setPremiumReason(null)}
+      />
     </>
   );
 }

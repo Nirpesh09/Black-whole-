@@ -1,21 +1,26 @@
-// Warp build modes. The old raw model catalogue is gone — users now pick
-// between two curated modes, each backed by a real gateway model.
-//   Power — fast, single-pass build.
-//   Max   — frontier model plus a refinement pass.
-// Both run on Warp's own inference budget, so both are Pro / owner only.
+// Warp build modes. Users pick a curated mode, each backed by a real gateway
+// model.
+//   Power — fast, single-pass build.            (Pro)
+//   Max   — frontier model plus a refinement pass. (Pro)
+//   Ultra — the most capable reasoning model Warp can run. (Premium, metered)
+// Power and Max run on Warp's own inference budget, so both are Pro / owner
+// only. Ultra is Premium-only and spends a separate small monthly allowance
+// because each run costs far more.
 // Free accounts build by connecting their own provider API key (BYOK), which
 // bypasses these modes entirely.
 
 export type WarpModel = {
   /** Mode id persisted in localStorage and sent to the build API. */
-  id: "power" | "max";
+  id: "power" | "max" | "ultra";
   label: string;
   hint: string;
   /** Pro-only when true (owner bypasses). */
   locked: boolean;
+  /** Requires the Premium plan and spends an Ultra credit per run. */
+  premium?: boolean;
   /** Real Lovable AI Gateway model behind this mode. */
   gateway: string;
-  /** Second-pass refinement (Max only). */
+  /** Second-pass refinement (Max / Ultra). */
   refine: boolean;
   vendor: "Warp";
 };
@@ -39,6 +44,16 @@ export const WARP_MODELS: WarpModel[] = [
     refine: true,
     vendor: "Warp",
   },
+  {
+    id: "ultra",
+    label: "Ultra",
+    hint: "Most capable reasoning model — uses 1 Ultra run",
+    locked: true,
+    premium: true,
+    gateway: "openai/gpt-6-astra",
+    refine: true,
+    vendor: "Warp",
+  },
 ];
 
 export const DEFAULT_MODEL_ID = WARP_MODELS[0]!.id;
@@ -55,23 +70,29 @@ export function gatewayModelFor(id?: string | null): string {
   return WARP_MODELS[0]!.gateway;
 }
 
-/** Warp-hosted modes are Pro/owner only. Free users connect their own key. */
-export function canUseModel(id: string, opts: { isPro: boolean; isOwner?: boolean }): boolean {
+export type ModelAccess = { isPro: boolean; isOwner?: boolean; isPremium?: boolean };
+
+/** Warp-hosted modes are Pro/owner only; Ultra additionally needs Premium. */
+export function canUseModel(id: string, opts: ModelAccess): boolean {
   const model = WARP_MODELS.find((m) => m.id === id);
   if (!model) return false;
-  return !model.locked || opts.isPro || !!opts.isOwner;
+  if (opts.isOwner) return true;
+  if (model.premium) return !!opts.isPremium;
+  return !model.locked || opts.isPro;
 }
 
-/** Resolves a requested mode to one the user is actually allowed to run. */
 /** True when this id runs on a user-supplied provider key. */
 export function isOwnKeyModel(id?: string | null): boolean {
   return !!id && id.startsWith("connection:");
 }
 
-export function resolveAllowedModel(
-  id: string | undefined | null,
-  opts: { isPro: boolean; isOwner?: boolean },
-): string {
+/** True when running this mode spends an Ultra credit. */
+export function isUltraModel(id?: string | null): boolean {
+  return findModel(id).premium === true && id === "ultra";
+}
+
+/** Resolves a requested mode to one the user is actually allowed to run. */
+export function resolveAllowedModel(id: string | undefined | null, opts: ModelAccess): string {
   const wanted = findModel(id);
   return canUseModel(wanted.id, opts) ? wanted.id : DEFAULT_MODEL_ID;
 }

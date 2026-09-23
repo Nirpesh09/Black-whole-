@@ -2,11 +2,15 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+export type CheckoutTarget = "pro" | "premium" | "ultra_pack";
+
 export function useCheckout() {
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<CheckoutTarget | null>(null);
 
-  async function startCheckout() {
+  async function startCheckout(plan: CheckoutTarget = "pro") {
     setLoading(true);
+    setPending(plan);
     try {
       const {
         data: { session },
@@ -16,10 +20,13 @@ export function useCheckout() {
         return;
       }
       const priceId =
-        (import.meta.env.VITE_STRIPE_PRICE_ID as string | undefined) ?? undefined;
+        plan === "pro"
+          ? ((import.meta.env.VITE_STRIPE_PRICE_ID as string | undefined) ?? undefined)
+          : undefined;
 
       const { data, error } = await supabase.functions.invoke("create-checkout", {
         body: {
+          plan,
           priceId,
           successUrl: `${window.location.origin}/success`,
           cancelUrl: `${window.location.origin}/pricing`,
@@ -36,8 +43,9 @@ export function useCheckout() {
       toast.error("Payment failed to start. Please try again.");
     } finally {
       setLoading(false);
+      setPending(null);
     }
   }
 
-  return { startCheckout, loading };
+  return { startCheckout, loading, pending };
 }

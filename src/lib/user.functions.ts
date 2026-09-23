@@ -11,6 +11,7 @@ export const REFERRAL_BONUS = 50;
 export const PLAN_ALLOWANCE: Record<string, number> = {
   free: 500,
   pro: 2000,
+  premium: 3500,
 };
 
 export function allowanceForPlan(plan?: string | null): number {

@@ -232,15 +232,18 @@ export const Route = createFileRoute("/api/build-chat")({
           .maybeSingle();
         if (!project) return new Response("Project not found", { status: 404 });
 
-        // Top models are Pro-only; the owner always has full access.
+        // Top models are Pro-only; Ultra additionally needs Premium. The owner
+        // always has full access.
         const [{ data: sub }, { data: isOwner }] = await Promise.all([
-          supabase.from("subscriptions").select("status").eq("user_id", userId).maybeSingle(),
+          supabase.from("subscriptions").select("status, plan").eq("user_id", userId).maybeSingle(),
           supabase.rpc("is_owner", { _user_id: userId }),
         ]);
         const isPro = (sub as { status?: string } | null)?.status === "pro";
+        const isPremium =
+          isPro && (sub as { plan?: string } | null)?.plan === "premium";
 
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
-        let modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner });
+        let modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner, isPremium });
         let byokRelease: (() => void) | null = null;
         if (body.model?.startsWith("connection:")) {
           const [, connectionId, ...modelParts] = body.model.split(":");
@@ -276,11 +279,42 @@ export const Route = createFileRoute("/api/build-chat")({
 
         // Warp-hosted Power/Max run on Warp's inference budget: Pro and owner
         // only. Everyone else builds with their own connected provider key.
-        if (!isOwnKeyModel(body.model) && !canUseModel(modelId, { isPro, isOwner: !!isOwner })) {
+        if (
+          !isOwnKeyModel(body.model) &&
+          !canUseModel(modelId, { isPro, isOwner: !!isOwner, isPremium })
+        ) {
           return new Response(
-            "Power and Max run on Warp's own models and need a Pro plan. Connect your own provider API key to keep building for free.",
+            "Power and Max run on Warp's own models and need a Pro plan. Ultra needs Premium. Connect your own provider API key to keep building for free.",
             { status: 402 },
           );
+        }
+
+        // Ultra spends one metered run per build. Charged here, server-side,
+        // so the balance can never be bypassed from the browser.
+        if (modelId === "ultra" && !isOwner) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: ultraRow } = await supabaseAdmin
+            .from("credits")
+            .select("ultra_balance")
+            .eq("user_id", userId)
+            .maybeSingle();
+          const ultraBalance =
+            (ultraRow as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
+          if (ultraBalance <= 0) {
+            return new Response(
+              "You've used your Ultra runs for this month. Buy more Ultra runs, or switch to Power or Max.",
+              { status: 402 },
+            );
+          }
+          await supabaseAdmin
+            .from("credits")
+            .update({ ultra_balance: ultraBalance - 1 } as never)
+            .eq("user_id", userId);
+          await supabaseAdmin.from("credit_ledger").insert({
+            user_id: userId,
+            delta: 0,
+            reason: "Ultra build (1 Ultra run)",
+          });
         }
 
 

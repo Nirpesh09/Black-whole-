@@ -950,6 +950,8 @@ export type Database = {
           balance: number
           created_at: string
           last_daily_claim: string | null
+          ultra_balance: number
+          ultra_period: string | null
           updated_at: string
           user_id: string
         }
@@ -957,6 +959,8 @@ export type Database = {
           balance?: number
           created_at?: string
           last_daily_claim?: string | null
+          ultra_balance?: number
+          ultra_period?: string | null
           updated_at?: string
           user_id: string
         }
@@ -964,6 +968,8 @@ export type Database = {
           balance?: number
           created_at?: string
           last_daily_claim?: string | null
+          ultra_balance?: number
+          ultra_period?: string | null
           updated_at?: string
           user_id?: string
         }

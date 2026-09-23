@@ -19,7 +19,13 @@ import {
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { CONNECT_OWN_MODEL_ID, ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
+import {
+  CONNECT_OWN_MODEL_ID,
+  ModelPicker,
+  useModelChoice,
+  usePremiumStatus,
+} from "@/components/agent/ModelPicker";
+import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 
@@ -177,9 +183,11 @@ export function BuildChat({
   const { modelId, choose } = useModelChoice();
   const modelRef = useRef(modelId);
   modelRef.current = modelId;
-  // Max mode also runs the second refinement pass.
-  const powerRef = useRef(modelId === "max");
-  powerRef.current = modelId === "max";
+  // Max and Ultra also run the second refinement pass.
+  const powerRef = useRef(modelId === "max" || modelId === "ultra");
+  powerRef.current = modelId === "max" || modelId === "ultra";
+  const { data: premiumStatus, refetch: refetchPremium } = usePremiumStatus();
+  const [premiumReason, setPremiumReason] = useState<PremiumReason | null>(null);
 
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
   const { mode: buildMode, setMode: setBuildMode, reasoning } = useBuildPreferences();
@@ -353,10 +361,21 @@ export function BuildChat({
       toast.error("Connect your own AI provider before building on the free plan.");
       return;
     }
+    if (modelId === "ultra" && !premiumStatus?.isOwner) {
+      if (!premiumStatus?.isPremium) {
+        setPremiumReason("plan");
+        return;
+      }
+      if ((premiumStatus?.ultraBalance ?? 0) <= 0) {
+        setPremiumReason("credits");
+        return;
+      }
+    }
     setRunStart(Date.now());
     sendMessage({ text });
     setInput("");
-  }, [input, busy, modelId, sendMessage]);
+    if (modelId === "ultra") void refetchPremium();
+  }, [input, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
 
   return (
     <>
@@ -474,7 +493,20 @@ export function BuildChat({
           </PromptInputFooter>
         </PromptInput>
 
+        {modelId === "ultra" && (
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            Ultra uses noticeably more credits per build ·{" "}
+            {premiumStatus?.ultraBalance ?? 0} Ultra run
+            {(premiumStatus?.ultraBalance ?? 0) === 1 ? "" : "s"} left
+          </p>
+        )}
       </div>
+
+      <PremiumModal
+        open={premiumReason !== null}
+        reason={premiumReason ?? "plan"}
+        onClose={() => setPremiumReason(null)}
+      />
     </>
   );
 }
