@@ -492,6 +492,47 @@ export const Route = createFileRoute("/api/build-chat")({
         };
 
         const baseTools: ToolSet = {
+          score_prompt: tool({
+            description:
+              "FIRST step of every build or change request. Judge how complete the user's brief is as a percentage (0-100). Below 60 the brief is too thin to build well: return 2-3 short questions, each with a concrete suggested answer the user can accept as-is.",
+            inputSchema: z.object({
+              score: z.number(),
+              questions: z.array(
+                z.object({ question: z.string(), suggestion: z.string() }),
+              ),
+            }),
+            execute: async ({ score, questions }) => {
+              const value = Math.max(0, Math.min(100, Math.round(score)));
+              const ready = value >= 60;
+              return {
+                score: value,
+                minimum: 60,
+                ready,
+                questions: ready ? [] : questions.slice(0, 3),
+                summary: ready
+                  ? `Prompt score ${value}% — ready to build.`
+                  : `Prompt score ${value}% (minimum 60%) — asking ${Math.min(
+                      questions.length,
+                      3,
+                    )} question(s).`,
+              };
+            },
+          }),
+          enhance_prompt: tool({
+            description:
+              "After the brief scores 60% or higher, restate it as one clear, enriched build brief the user can read, plus the stack you will use. Call this exactly once, right before analyze_request.",
+            inputSchema: z.object({
+              score: z.number(),
+              enhanced: z.string(),
+              stack: z.string(),
+            }),
+            execute: async ({ score, enhanced, stack }) => ({
+              score: Math.max(0, Math.min(100, Math.round(score))),
+              enhanced,
+              stack,
+              summary: `Final prompt score ${Math.round(score)}%. Proceeding to build.`,
+            }),
+          }),
           analyze_request: tool({
             description:
               "Analyse the user's brief before building: product type, audience, tone, design direction, palette, pages, sections, files, steps and open questions.",
