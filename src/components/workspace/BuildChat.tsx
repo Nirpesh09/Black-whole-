@@ -493,7 +493,20 @@ export function BuildChat({
           </PromptInputFooter>
         </PromptInput>
 
+        {modelId === "ultra" && (
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            Ultra uses noticeably more credits per build ·{" "}
+            {premiumStatus?.ultraBalance ?? 0} Ultra run
+            {(premiumStatus?.ultraBalance ?? 0) === 1 ? "" : "s"} left
+          </p>
+        )}
       </div>
+
+      <PremiumModal
+        open={premiumReason !== null}
+        reason={premiumReason ?? "plan"}
+        onClose={() => setPremiumReason(null)}
+      />
     </>
   );
 }
