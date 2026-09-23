@@ -10,6 +10,7 @@ export const Route = createFileRoute("/docs")({
 const NAV: { to: string; label: string; blurb: string }[] = [
   { to: "/docs", label: "Overview", blurb: "What Warp is and how it works" },
   { to: "/docs/getting-started", label: "Getting started", blurb: "Your first build, step by step" },
+  { to: "/guides/how-to-build-a-website-with-ai", label: "AI website guide", blurb: "From prompt to published site" },
   { to: "/docs/prompting", label: "Writing good prompts", blurb: "Get the site you actually pictured" },
   { to: "/docs/api-keys", label: "Connecting your API key", blurb: "Build for free with your own provider" },
   { to: "/docs/editing", label: "Editing and iterating", blurb: "Refining a build after the first pass" },

@@ -33,6 +33,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/docs/security", changefreq: "monthly", priority: "0.6" },
           { path: "/docs/faq", changefreq: "monthly", priority: "0.7" },
           { path: "/docs/troubleshooting", changefreq: "monthly", priority: "0.6" },
+          { path: "/guides/how-to-build-a-website-with-ai", lastmod: "2026-09-23", changefreq: "monthly", priority: "0.9" },
           { path: "/faq", changefreq: "monthly", priority: "0.8" },
           { path: "/contact", changefreq: "monthly", priority: "0.7" },
           { path: "/adsense-policy", changefreq: "yearly", priority: "0.4" },
