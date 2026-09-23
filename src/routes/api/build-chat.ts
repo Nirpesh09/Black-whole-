@@ -232,15 +232,18 @@ export const Route = createFileRoute("/api/build-chat")({
           .maybeSingle();
         if (!project) return new Response("Project not found", { status: 404 });
 
-        // Top models are Pro-only; the owner always has full access.
+        // Top models are Pro-only; Ultra additionally needs Premium. The owner
+        // always has full access.
         const [{ data: sub }, { data: isOwner }] = await Promise.all([
-          supabase.from("subscriptions").select("status").eq("user_id", userId).maybeSingle(),
+          supabase.from("subscriptions").select("status, plan").eq("user_id", userId).maybeSingle(),
           supabase.rpc("is_owner", { _user_id: userId }),
         ]);
         const isPro = (sub as { status?: string } | null)?.status === "pro";
+        const isPremium =
+          isPro && (sub as { plan?: string } | null)?.plan === "premium";
 
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
-        let modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner });
+        let modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner, isPremium });
         let byokRelease: (() => void) | null = null;
         if (body.model?.startsWith("connection:")) {
           const [, connectionId, ...modelParts] = body.model.split(":");
