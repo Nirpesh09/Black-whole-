@@ -17,18 +17,22 @@ export function AdStrip({
   placement?: "inline" | "panel" | "bar";
   className?: string;
 }) {
-  const height = placement === "panel" ? 60 : placement === "bar" ? 56 : 90;
+  // App ads are deliberately locked to a short horizontal strip. AdSense may
+  // inject an iframe with a much taller inline height, so every wrapper needs
+  // an explicit height and clipping rather than only a max-height.
+  const height = placement === "panel" ? 48 : placement === "bar" ? 48 : 56;
   return (
     <div
       className={`w-full shrink-0 overflow-hidden border-t border-border/70 bg-secondary/30 ${className}`}
+      style={{ height, maxHeight: height }}
       aria-label="Advertisement"
     >
-      <div className="mx-auto flex max-w-5xl items-center justify-center px-3 py-1.5">
+      <div className="mx-auto flex h-full max-w-5xl items-center justify-center overflow-hidden px-3 py-1">
         <AdUnit
           slot={slot}
           format="auto"
-          style={{ maxHeight: height, width: "100%" }}
-          className="w-full"
+          style={{ height: "100%", maxHeight: height, overflow: "hidden", width: "100%" }}
+          className="h-full w-full overflow-hidden [&_.adsbygoogle]:!h-full [&_.adsbygoogle]:!max-h-full [&_.adsbygoogle]:!min-h-0"
         />
       </div>
     </div>
