@@ -17,8 +17,10 @@ import { StepReasoning } from "./StepReasoning";
  */
 
 const PAST: Record<string, string> = {
+  "Scoring the brief": "Brief scored",
+  "Enhancing the brief": "Brief enhanced",
   "Analysing the brief": "Brief analysed",
-  "Writing the build plan": "Build plan written",
+  "Writing the build plan": "Task planned",
   "Searching the web": "Web searched",
   "Searching": "Search completed",
   "Opening in browser": "Page opened",

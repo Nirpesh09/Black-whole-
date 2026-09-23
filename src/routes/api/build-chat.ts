@@ -417,6 +417,8 @@ export const Route = createFileRoute("/api/build-chat")({
           }.`,
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
+          `- score_prompt: grade how complete the brief is (0-100) and, under 60, return 2-3 questions each with a concrete suggested answer.`,
+          `- enhance_prompt: restate the brief as one enriched paragraph plus the stack, once the score reaches 60 or more.`,
           `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
           `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
           `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
@@ -432,17 +434,21 @@ export const Route = createFileRoute("/api/build-chat")({
           planMode
             ? [
                 `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
-                `1. Call analyze_request on the user's brief.`,
-                `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
-                `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
-                `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
+                `1. Call score_prompt on the user's brief. If it is not ready, stop immediately and write nothing.`,
+                `2. Call enhance_prompt, then analyze_request on the user's brief.`,
+                `3. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
+                `4. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
+                `5. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
               ].join("\n")
             : [
                 `BUILD WORKFLOW (never skip a step):`,
-                `1. Call analyze_request first for anything that involves building or changing the site.`,
-                `2. Make sensible product and design assumptions yourself. NEVER ask a clarifying question in Build mode.`,
-                `3. Call propose_plan internally, then MUST call build_website in the same run. Never ask for approval.`,
-                `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
+                `1. Call score_prompt FIRST on any request to build or change the site. Judge the brief honestly: a one-liner like "Makena 3D landing page" scores low (30-45%); a brief naming the product, audience, sections and goal scores high.`,
+                `   - If the result says ready:false, STOP the run right there. Write no text, call no other tool. The user answers the questions and the next message continues the run.`,
+                `   - If the user's latest message answers earlier questions, call score_prompt again — it must now score 60 or more — and continue.`,
+                `2. Call enhance_prompt once with the final score, an enriched 2-3 sentence brief written in your own words, and the stack line.`,
+                `3. Call analyze_request. Make sensible product and design assumptions yourself.`,
+                `4. Call propose_plan internally, then MUST call build_website in the same run. Never ask for approval.`,
+                `5. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
 
           ``,
@@ -456,12 +462,9 @@ export const Route = createFileRoute("/api/build-chat")({
             : intent === "real_action"
               ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
               : "",
-          `- ask_clarification is the ONLY way to ask a question. Never ask in plain prose. Use it at most once per run, only when the brief is so vague that any build would be a guess (e.g. "make me a website"), and always give 2-3 concrete options. After calling it, stop and write nothing else.`,
-          planMode
-            ? `- Plan mode may call ask_clarification once when a missing fact makes a safe plan impossible.`
-            : `- Build mode must not call ask_clarification unless the brief names no product at all. Otherwise choose strong defaults and build immediately.`,
+          `- score_prompt is how you ask questions now. Never ask in plain prose, and never use ask_clarification when score_prompt is available.`,
           `- Opening line: before your FIRST tool call, write one short sentence naming what you will start with (e.g. "I'll start by surveying the current state of the code."). Never more than one sentence, never a list.`,
-          `- Final reply: English only, at most 2 short sentences and 35 words. Do not narrate the plan, repeat tool details, list every file, or include code.`,
+          `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
@@ -492,6 +495,47 @@ export const Route = createFileRoute("/api/build-chat")({
         };
 
         const baseTools: ToolSet = {
+          score_prompt: tool({
+            description:
+              "FIRST step of every build or change request. Judge how complete the user's brief is as a percentage (0-100). Below 60 the brief is too thin to build well: return 2-3 short questions, each with a concrete suggested answer the user can accept as-is.",
+            inputSchema: z.object({
+              score: z.number(),
+              questions: z.array(
+                z.object({ question: z.string(), suggestion: z.string() }),
+              ),
+            }),
+            execute: async ({ score, questions }) => {
+              const value = Math.max(0, Math.min(100, Math.round(score)));
+              const ready = value >= 60;
+              return {
+                score: value,
+                minimum: 60,
+                ready,
+                questions: ready ? [] : questions.slice(0, 3),
+                summary: ready
+                  ? `Prompt score ${value}% — ready to build.`
+                  : `Prompt score ${value}% (minimum 60%) — asking ${Math.min(
+                      questions.length,
+                      3,
+                    )} question(s).`,
+              };
+            },
+          }),
+          enhance_prompt: tool({
+            description:
+              "After the brief scores 60% or higher, restate it as one clear, enriched build brief the user can read, plus the stack you will use. Call this exactly once, right before analyze_request.",
+            inputSchema: z.object({
+              score: z.number(),
+              enhanced: z.string(),
+              stack: z.string(),
+            }),
+            execute: async ({ score, enhanced, stack }) => ({
+              score: Math.max(0, Math.min(100, Math.round(score))),
+              enhanced,
+              stack,
+              summary: `Final prompt score ${Math.round(score)}%. Proceeding to build.`,
+            }),
+          }),
           analyze_request: tool({
             description:
               "Analyse the user's brief before building: product type, audience, tone, design direction, palette, pages, sections, files, steps and open questions.",
@@ -1041,6 +1085,8 @@ export const Route = createFileRoute("/api/build-chat")({
                       ([name]) =>
                         name !== "build_website" &&
                         name !== "propose_plan" &&
+                        name !== "score_prompt" &&
+                        name !== "enhance_prompt" &&
                         name !== "analyze_request",
                     ),
                   );

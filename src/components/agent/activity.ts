@@ -45,6 +45,10 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
   const name = String(part?.type ?? "").replace(/^tool-/, "");
   const input = part?.input ?? part?.args ?? {};
   switch (name) {
+    case "score_prompt":
+      return { label: "Scoring the brief" };
+    case "enhance_prompt":
+      return { label: "Enhancing the brief" };
     case "analyze_request":
       return { label: "Analysing the brief" };
     case "propose_plan":
