@@ -46,8 +46,7 @@ function AdminLinks() {
       {owner?.isOwner && (
         <Link
           to="/warp-master"
-          className="rounded-full px-3 py-2 text-sm font-medium transition-colors duration-200 hover:bg-[#EEF2FF]"
-          style={{ color: "#6366F1" }}
+          className="rounded-full px-3 py-2 text-sm font-medium text-primary transition-colors duration-200 hover:bg-primary/10"
         >
           Warp Master
         </Link>
@@ -67,10 +66,7 @@ function HeaderPresence() {
         style={{
           fontSize: 20,
           letterSpacing: "0",
-          backgroundImage: "linear-gradient(90deg, #818cf8, #7c3aed)",
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
+          color: "#38d9f5",
         }}
       >
         Superagent
@@ -101,7 +97,7 @@ function AgentShell() {
     return (
       <main
         id="main-content"
-        className="min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
+        className="workspace-root min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
       >
         <div className="flex justify-center py-24">
           <AgentOrb size={56} state="thinking" />
@@ -114,9 +110,9 @@ function AgentShell() {
     <AgentProvider agentId={agentId}>
       <main
         id="main-content"
-        className="min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
+        className="workspace-root studio-grid min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
       >
-        <header className="mx-auto mb-6 flex max-w-7xl items-center justify-between">
+         <header className="studio-panel mx-auto mb-5 flex max-w-7xl items-center justify-between rounded-2xl px-4 py-3">
           <Link to="/">
             <WarpWordmark />
           </Link>
@@ -132,7 +128,7 @@ function AgentShell() {
           </div>
         </header>
 
-        <div className="mx-auto flex max-w-7xl gap-5">
+         <div className="mx-auto flex max-w-7xl gap-4">
           <div className="hidden md:block">
             <AgentSidebar />
           </div>

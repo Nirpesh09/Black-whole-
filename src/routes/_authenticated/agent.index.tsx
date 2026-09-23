@@ -67,13 +67,13 @@ const CARDS = [
 
 function AgentIndex() {
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+    <div className="studio-panel overflow-hidden rounded-3xl">
       <div className="border-b border-border px-6 py-8 sm:px-10 sm:py-12">
         <SuperagentLogo size={64} />
         <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Independent agent workspace
         </p>
-        <h1 className="mt-2 max-w-2xl font-display text-3xl font-semibold text-foreground sm:text-5xl">
+         <h1 className="mt-2 max-w-2xl font-display text-3xl font-bold tracking-[-.04em] text-foreground sm:text-5xl">
           Superagent
         </h1>
         <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
@@ -93,7 +93,7 @@ function AgentIndex() {
       </div>
       <div className="grid gap-px bg-border sm:grid-cols-2">
         {CARDS.map(({ to, icon: Icon, title, text }) => (
-          <Link key={to} to={to} className="group bg-card p-6 transition hover:bg-secondary/60 sm:p-8">
+          <Link key={to} to={to} className="group bg-card p-6 transition hover:bg-primary/5 sm:p-8">
             <Icon className="h-5 w-5 text-primary" />
             <h2 className="mt-4 text-base font-semibold text-foreground">{title}</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p>

@@ -80,7 +80,7 @@ function browsedPages(messages: UIMessage[]): BrowsedPage[] {
 }
 
 function toolLabel(type: string) {
-  if (type === "tool-web_search") return { icon: Search, label: "Searching the web with Perplexity" };
+  if (type === "tool-web_search") return { icon: Search, label: "Researching the live web" };
   if (type === "tool-browse_website") return { icon: Globe, label: "Opening the page in a real browser" };
   if (type === "tool-run_command") return { icon: TerminalSquare, label: "Running a command in the sandbox" };
   if (type === "tool-fetch_url") return { icon: Globe, label: "Fetching a URL" };
@@ -153,7 +153,7 @@ function SuperagentChat() {
   );
 
   return (
-    <div className="flex h-[calc(100vh-11rem)] min-h-[32rem] flex-col gap-3 lg:flex-row">
+    <div className="flex h-[calc(100vh-9.5rem)] min-h-[32rem] flex-col gap-3 lg:flex-row">
       {/* Mobile switch keeps one surface visible at a time. */}
       <div className="flex gap-1 rounded-lg border border-border bg-card p-1 lg:hidden">
         <Button
@@ -175,11 +175,11 @@ function SuperagentChat() {
       </div>
 
       <section
-        className={`min-h-0 flex-1 flex-col rounded-xl border border-border bg-card ${
+         className={`studio-panel min-h-0 flex-1 flex-col overflow-hidden rounded-3xl ${
           mobileView === "chat" ? "flex" : "hidden"
         } lg:flex`}
       >
-        <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+         <div className="relative flex items-center gap-3 border-b border-border px-4 py-3 before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-primary/30 before:shadow-[0_0_18px_#38d9f5]">
           <AgentFace state={faceState} size={56} />
           <div className="min-w-0">
             <h1 className="font-display text-base font-semibold text-foreground">Superagent</h1>
@@ -250,9 +250,10 @@ function SuperagentChat() {
           })}
         </div>
 
-        <div className="border-t border-border p-3">
+         <div className="border-t border-border p-3">
           <PromptInput
             onSubmit={() => submit(input)}
+             className={busy ? "border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.14)]" : "border-border bg-black/30"}
           >
             <PromptInputTextarea
               value={input}
