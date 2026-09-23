@@ -118,6 +118,8 @@ function Bubble({
   }
 
   const clarify = clarificationFromParts(parts);
+  const promptScore = promptScoreFromParts(parts);
+  const enhanced = enhancedBriefFromParts(parts);
   const hasActivity = parts.some(
     (p: AnyPart) =>
       p?.type === "data-step" || (typeof p?.type === "string" && p.type.startsWith("tool-")),
@@ -129,6 +131,15 @@ function Bubble({
         <Bot className="h-3.5 w-3.5" />
       </div>
       <div className="min-w-0 flex-1 space-y-3">
+        {promptScore && !promptScore.score.ready && (
+          <PromptScoreCard
+            key={promptScore.key}
+            score={promptScore.score}
+            disabled={streaming}
+            onSubmit={(answer) => onSend(answer)}
+          />
+        )}
+        {enhanced && <EnhancedBriefCard brief={enhanced} />}
         <AgentRun
           parts={parts}
           streaming={streaming}
@@ -138,6 +149,7 @@ function Bubble({
           onUndo={onUndo}
           startedAt={startedAt}
         />
+
         {hasActivity && !streaming && (
           <button
             type="button"
