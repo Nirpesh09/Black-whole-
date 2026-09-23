@@ -19,9 +19,14 @@ const cors = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-// Resolve a usable price ID: explicit price, configured price, or the default
-// price of the configured product.
-async function resolvePriceId(bodyPriceId?: string): Promise<string> {
+// Prices are defined here so the three tiers stay in sync with the app.
+const PREMIUM_AMOUNT = 1400; // $14 / month
+const ULTRA_PACK_AMOUNT = 500; // $5 one-time
+const ULTRA_PACK_CREDITS = 3;
+
+// Resolve a usable price ID for the Pro plan: explicit price, configured
+// price, or the default price of the configured product.
+async function resolveProPriceId(bodyPriceId?: string): Promise<string> {
   if (bodyPriceId) return bodyPriceId;
 
   const envPrice = Deno.env.get("STRIPE_PRICE_ID");
@@ -35,7 +40,6 @@ async function resolvePriceId(bodyPriceId?: string): Promise<string> {
     if (defaultPrice && typeof defaultPrice === "object" && defaultPrice.id) {
       return defaultPrice.id;
     }
-    // Fall back to the product's first active price.
     const prices = await stripe.prices.list({
       product: productId,
       active: true,
@@ -65,7 +69,7 @@ Deno.serve(async (req) => {
     if (!user) throw new Error("Not authenticated");
 
     const body = await req.json().catch(() => ({}));
-    const priceId = await resolvePriceId(body.priceId);
+    const plan: string = body.plan ?? "pro";
     const successUrl = body.successUrl;
     const cancelUrl = body.cancelUrl;
 
@@ -90,15 +94,83 @@ Deno.serve(async (req) => {
       );
     }
 
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      payment_method_types: ["card"],
-      line_items: [{ price: priceId, quantity: 1 }],
-      mode: "subscription",
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-      subscription_data: { metadata: { supabase_user_id: user.id } },
-    });
+    let session;
+
+    if (plan === "ultra_pack") {
+      // One-time top-up: extra Ultra runs, fulfilled by the webhook.
+      session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        mode: "payment",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: ULTRA_PACK_AMOUNT,
+              product_data: {
+                name: `${ULTRA_PACK_CREDITS} Warp Ultra runs`,
+                description:
+                  "Extra runs of Warp's most capable reasoning model.",
+              },
+            },
+          },
+        ],
+        metadata: {
+          supabase_user_id: user.id,
+          pack: "ultra",
+          credits: String(ULTRA_PACK_CREDITS),
+        },
+        payment_intent_data: {
+          metadata: {
+            supabase_user_id: user.id,
+            pack: "ultra",
+            credits: String(ULTRA_PACK_CREDITS),
+          },
+        },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+    } else if (plan === "premium") {
+      session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        mode: "subscription",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: PREMIUM_AMOUNT,
+              recurring: { interval: "month" },
+              product_data: {
+                name: "Warp Premium",
+                description:
+                  "Everything in Pro plus Ultra — the most capable reasoning model on Warp.",
+              },
+            },
+          },
+        ],
+        metadata: { supabase_user_id: user.id, plan: "premium" },
+        subscription_data: {
+          metadata: { supabase_user_id: user.id, plan: "premium" },
+        },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+    } else {
+      const priceId = await resolveProPriceId(body.priceId);
+      session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        payment_method_types: ["card"],
+        line_items: [{ price: priceId, quantity: 1 }],
+        mode: "subscription",
+        metadata: { supabase_user_id: user.id, plan: "pro" },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+        subscription_data: {
+          metadata: { supabase_user_id: user.id, plan: "pro" },
+        },
+      });
+    }
 
     return new Response(JSON.stringify({ url: session.url }), {
       headers: { ...cors, "Content-Type": "application/json" },

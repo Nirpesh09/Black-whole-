@@ -11,6 +11,35 @@ const stripe = new Stripe(STRIPE_SECRET, {
   apiVersion: "2024-04-10",
 });
 
+const ULTRA_MONTHLY_CREDITS = 2;
+
+function thisMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Adds Ultra runs to a user's balance (used for both Premium and top-ups). */
+async function addUltraCredits(
+  sb: ReturnType<typeof createClient>,
+  userId: string,
+  amount: number,
+  atLeast = false,
+) {
+  const { data } = await sb
+    .from("credits")
+    .select("ultra_balance")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const current = (data as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
+  const next = atLeast ? Math.max(current, amount) : current + amount;
+  await sb
+    .from("credits")
+    .upsert(
+      { user_id: userId, ultra_balance: next, ultra_period: thisMonth() },
+      { onConflict: "user_id" },
+    );
+}
+
 Deno.serve(async (req) => {
   const sig = req.headers.get("stripe-signature")!;
   const body = await req.text();
@@ -36,22 +65,51 @@ Deno.serve(async (req) => {
 
   if (event.type === "checkout.session.completed") {
     const s = event.data.object as Stripe.Checkout.Session;
-    const sub = await stripe.subscriptions.retrieve(s.subscription as string);
-    const uid =
-      sub.metadata?.supabase_user_id ??
-      (s.subscription_data as any)?.metadata?.supabase_user_id;
-    await sb.from("subscriptions").upsert(
-      {
-        user_id: uid,
-        stripe_customer_id: s.customer,
-        stripe_subscription_id: s.subscription,
-        status: "pro",
-        plan: "pro",
-        current_period_end: new Date(sub.current_period_end * 1000).toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id" },
-    );
+
+    // One-time Ultra top-up.
+    if (s.mode === "payment" && s.metadata?.pack === "ultra") {
+      const uid = s.metadata?.supabase_user_id;
+      const credits = Number(s.metadata?.credits ?? 0);
+      if (uid && credits > 0) await addUltraCredits(sb, uid, credits);
+    } else if (s.subscription) {
+      const sub = await stripe.subscriptions.retrieve(s.subscription as string);
+      const uid =
+        sub.metadata?.supabase_user_id ?? s.metadata?.supabase_user_id;
+      const plan = sub.metadata?.plan ?? s.metadata?.plan ?? "pro";
+
+      await sb.from("subscriptions").upsert(
+        {
+          user_id: uid,
+          stripe_customer_id: s.customer,
+          stripe_subscription_id: s.subscription,
+          // Pro-level access is what every paid plan unlocks; `plan` records
+          // the tier so Premium-only features (Ultra) can check it.
+          status: "pro",
+          plan,
+          current_period_end: new Date(sub.current_period_end * 1000).toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
+      if (uid) {
+        await sb.from("profiles").update({ plan }).eq("id", uid);
+        if (plan === "premium") {
+          await addUltraCredits(sb, uid, ULTRA_MONTHLY_CREDITS, true);
+        }
+      }
+    }
+  }
+
+  // Monthly renewal of a Premium subscription refreshes the Ultra allowance.
+  if (event.type === "invoice.payment_succeeded") {
+    const inv = event.data.object as Stripe.Invoice;
+    if (inv.subscription) {
+      const sub = await stripe.subscriptions.retrieve(inv.subscription as string);
+      const uid = sub.metadata?.supabase_user_id;
+      if (uid && sub.metadata?.plan === "premium") {
+        await addUltraCredits(sb, uid, ULTRA_MONTHLY_CREDITS, true);
+      }
+    }
   }
 
   if (event.type === "customer.subscription.deleted") {
@@ -64,6 +122,8 @@ Deno.serve(async (req) => {
         updated_at: new Date().toISOString(),
       })
       .eq("stripe_subscription_id", s.id);
+    const uid = s.metadata?.supabase_user_id;
+    if (uid) await sb.from("profiles").update({ plan: "free" }).eq("id", uid);
   }
 
   if (event.type === "invoice.payment_failed") {
