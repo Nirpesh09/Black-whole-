@@ -9,7 +9,9 @@ import {
   RefreshCw, Github, Plug,
 } from "lucide-react";
 import { CountUp } from "@/components/dashboard/count-up";
+import { GithubDialog } from "@/components/github/GithubDialog";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
+import { UserMenu } from "@/components/cosmic/user-menu";
 import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
 import { AtMentionTextarea } from "@/components/cosmic/at-mention";
 import { detectUrls } from "@/components/agent/ComposerPlus";
