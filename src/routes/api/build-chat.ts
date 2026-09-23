@@ -1085,6 +1085,8 @@ export const Route = createFileRoute("/api/build-chat")({
                       ([name]) =>
                         name !== "build_website" &&
                         name !== "propose_plan" &&
+                        name !== "score_prompt" &&
+                        name !== "enhance_prompt" &&
                         name !== "analyze_request",
                     ),
                   );
