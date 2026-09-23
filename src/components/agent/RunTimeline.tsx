@@ -273,7 +273,30 @@ export function RunSummary({
       </div>
       )}
 
-      {text && <ShowMoreText text={text} className="mt-2" />}
+      {text &&
+        (() => {
+          const bullets = text
+            .split("\n")
+            .map((l) => l.trim())
+            .filter((l) => /^[-•*]\s+/.test(l))
+            .map((l) => l.replace(/^[-•*]\s+/, ""));
+          if (bullets.length < 2) return <ShowMoreText text={text} className="mt-2" />;
+          return (
+            <div className="mt-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                What I did
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {bullets.map((b) => (
+                  <li key={b} className="flex gap-2 text-[13px] leading-6 text-foreground/90">
+                    <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-primary" />
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
 
       {facts.length > 0 && (
         <ul className="mt-2.5 space-y-1">
