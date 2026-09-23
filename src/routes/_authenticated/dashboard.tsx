@@ -99,7 +99,7 @@ function Dashboard() {
 
   return (
     <div className="workspace-root min-h-screen overflow-hidden bg-background text-foreground">
-      <StudioOnboarding userId={me?.profile?.id ?? me?.user?.id ?? null} />
+      <StudioOnboarding userId={me?.userId ?? null} />
       <section className="relative min-h-[720px] border-b border-border">
         <BlackHole />
         <div className="studio-grid pointer-events-none absolute inset-0 opacity-50" />
