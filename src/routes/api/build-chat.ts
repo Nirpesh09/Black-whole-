@@ -417,6 +417,8 @@ export const Route = createFileRoute("/api/build-chat")({
           }.`,
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
+          `- score_prompt: grade how complete the brief is (0-100) and, under 60, return 2-3 questions each with a concrete suggested answer.`,
+          `- enhance_prompt: restate the brief as one enriched paragraph plus the stack, once the score reaches 60 or more.`,
           `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
           `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
           `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
