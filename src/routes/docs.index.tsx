@@ -76,25 +76,25 @@ function DocsOverview() {
       <H2 id="start-here">Start here</H2>
       <UL>
         <li>
-          <Link to="/docs/getting-started" className="font-medium text-[#B23A18] underline">
+          <Link to="/docs/getting-started" className="font-medium text-primary underline">
             Getting started
           </Link>{" "}
           — create an account and finish your first build.
         </li>
         <li>
-          <Link to="/docs/prompting" className="font-medium text-[#B23A18] underline">
+          <Link to="/docs/prompting" className="font-medium text-primary underline">
             Writing good prompts
           </Link>{" "}
           — the single biggest factor in the quality of a build.
         </li>
         <li>
-          <Link to="/docs/api-keys" className="font-medium text-[#B23A18] underline">
+          <Link to="/docs/api-keys" className="font-medium text-primary underline">
             Connecting your API key
           </Link>{" "}
           — how free accounts build using their own provider account.
         </li>
         <li>
-          <Link to="/docs/publishing" className="font-medium text-[#B23A18] underline">
+          <Link to="/docs/publishing" className="font-medium text-primary underline">
             Publishing and GitHub
           </Link>{" "}
           — put the finished site online and keep the code in sync.

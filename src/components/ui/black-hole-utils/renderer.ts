@@ -96,7 +96,7 @@ export class BlackHoleRenderer {
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
-    canvas.addEventListener("pointermove", this.onPointerMove, { passive: true });
+    window.addEventListener("pointermove", this.onPointerMove, { passive: true });
     this.resize();
     this.render(0);
   }
@@ -123,7 +123,7 @@ export class BlackHoleRenderer {
   dispose() {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
-    this.canvas.removeEventListener("pointermove", this.onPointerMove);
+    window.removeEventListener("pointermove", this.onPointerMove);
     this.scene.traverse((object) => {
       if (object instanceof THREE.Mesh) object.geometry.dispose();
     });
