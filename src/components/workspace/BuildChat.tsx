@@ -10,6 +10,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { AgentRun, ThinkingLine } from "@/components/agent/RunTimeline";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
+import {
+  EnhancedBriefCard,
+  PromptScoreCard,
+  enhancedBriefFromParts,
+  promptScoreFromParts,
+} from "@/components/agent/PromptScoreCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
