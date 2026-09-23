@@ -11,7 +11,7 @@
 
 export type WarpModel = {
   /** Mode id persisted in localStorage and sent to the build API. */
-  id: "power" | "max" | "ultra";
+  id: "power" | "max" | "ultra" | "ultra-astra";
   label: string;
   hint: string;
   /** Pro-only when true (owner bypasses). */
@@ -46,8 +46,18 @@ export const WARP_MODELS: WarpModel[] = [
   },
   {
     id: "ultra",
-    label: "Ultra",
-    hint: "Most capable reasoning model — uses 1 Ultra run",
+    label: "Ultra · Auto",
+    hint: "Warp chooses the best verified reasoning model for this task",
+    locked: true,
+    premium: true,
+    gateway: "openai/gpt-6-astra",
+    refine: true,
+    vendor: "Warp",
+  },
+  {
+    id: "ultra-astra",
+    label: "Ultra · GPT-6 Astra",
+    hint: "Select Lovable AI's strongest zero-retention reasoning model",
     locked: true,
     premium: true,
     gateway: "openai/gpt-6-astra",
@@ -88,7 +98,7 @@ export function isOwnKeyModel(id?: string | null): boolean {
 
 /** True when running this mode spends an Ultra credit. */
 export function isUltraModel(id?: string | null): boolean {
-  return findModel(id).premium === true && id === "ultra";
+  return !!id && findModel(id).premium === true && id.startsWith("ultra");
 }
 
 /** Resolves a requested mode to one the user is actually allowed to run. */

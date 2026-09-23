@@ -1,5 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DocTitle, Lead, H2, P, UL, Table, Note } from "@/components/docs/doc-ui";
+import pipelineImage from "@/assets/docs-prompt-pipeline.jpg";
+import workflowImage from "@/assets/docs-live-workflow.jpg";
+import publishImage from "@/assets/docs-publish-flow.jpg";
+import securityImage from "@/assets/docs-security-vault.jpg";
 
 export const Route = createFileRoute("/docs/")({
   head: () => ({
@@ -33,6 +37,7 @@ function DocsOverview() {
         preview you can keep editing. This documentation explains every part of that loop, from
         your first prompt to a published site on your own domain.
       </Lead>
+      <figure className="my-8 overflow-hidden rounded-2xl border border-border bg-card"><img src={pipelineImage} alt="Prompt moving through planning, code generation, validation, and live preview" width={1600} height={900} className="w-full" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">One request, an inspectable sequence: understand, plan, build, verify, preview.</figcaption></figure>
 
       <H2 id="pipeline">The build pipeline</H2>
       <P>
@@ -47,11 +52,12 @@ function DocsOverview() {
           ["Analyse", "The agent reads your brief, extracts the real goal, audience, tone, and required pages, and decides whether anything essential is missing."],
           ["Clarify", "If something genuinely changes the outcome — a booking flow versus a brochure page, for example — you get two or three short questions instead of a guess."],
           ["Research", "When your prompt mentions a website, the agent opens it, screenshots it, and reads the page so the build reflects the real thing rather than an assumption."],
-          ["Plan", "A written plan lists the pages, sections, and data the build needs. In Plan mode you approve it before a single file is written."],
+          ["Plan", "The agent records the pages, sections, and data the build needs before execution. The plan stays internal so work begins without an approval interruption."],
           ["Write", "Files are generated one at a time. Each file appears in the checklist as it is created, with its real path."],
           ["Review", "The agent re-reads what it produced, looks for broken links, missing sections, and inconsistent styling, and repairs them before handing over."],
         ]}
       />
+      <figure className="my-8 overflow-hidden rounded-2xl border border-border bg-card"><img src={workflowImage} alt="Warp workspace with conversation, files, live preview, and agent activity" loading="lazy" width={1600} height={900} className="w-full" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Conversation, code, preview, and real activity stay connected in one workspace.</figcaption></figure>
 
       <H2 id="who">Who Warp is for</H2>
       <P>
@@ -61,6 +67,7 @@ function DocsOverview() {
         concept in front of someone within an hour. Developers use it as a first draft they then
         take into their own editor through GitHub.
       </P>
+      <div className="my-8 grid gap-4 sm:grid-cols-2"><figure className="overflow-hidden rounded-2xl border border-border bg-card"><img src={publishImage} alt="Code project syncing to GitHub and publishing to the web" loading="lazy" width={1600} height={900} className="aspect-video w-full object-cover" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Sync code and publish when the result is ready.</figcaption></figure><figure className="overflow-hidden rounded-2xl border border-border bg-card"><img src={securityImage} alt="Encrypted provider keys protected by account security" loading="lazy" width={1600} height={900} className="aspect-video w-full object-cover" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Provider keys remain encrypted and access-controlled.</figcaption></figure></div>
       <P>
         You do not need to know HTML or CSS to get a finished result. If you do know them, nothing
         is hidden from you: every file the agent writes is yours, readable, and exportable.
@@ -69,25 +76,25 @@ function DocsOverview() {
       <H2 id="start-here">Start here</H2>
       <UL>
         <li>
-          <Link to="/docs/getting-started" className="font-medium text-[#B23A18] underline">
+          <Link to="/docs/getting-started" className="font-medium text-primary underline">
             Getting started
           </Link>{" "}
           — create an account and finish your first build.
         </li>
         <li>
-          <Link to="/docs/prompting" className="font-medium text-[#B23A18] underline">
+          <Link to="/docs/prompting" className="font-medium text-primary underline">
             Writing good prompts
           </Link>{" "}
           — the single biggest factor in the quality of a build.
         </li>
         <li>
-          <Link to="/docs/api-keys" className="font-medium text-[#B23A18] underline">
+          <Link to="/docs/api-keys" className="font-medium text-primary underline">
             Connecting your API key
           </Link>{" "}
           — how free accounts build using their own provider account.
         </li>
         <li>
-          <Link to="/docs/publishing" className="font-medium text-[#B23A18] underline">
+          <Link to="/docs/publishing" className="font-medium text-primary underline">
             Publishing and GitHub
           </Link>{" "}
           — put the finished site online and keep the code in sync.

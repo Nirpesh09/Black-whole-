@@ -24,6 +24,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
   const initial = name.charAt(0).toUpperCase();
   const balance = me?.credits?.balance ?? 0;
   const plan = me?.profile?.plan ?? "free";
+  const paid = plan === "pro" || plan === "premium";
 
   function signOut() {
     void cleanSignOut(qc, (opts) => navigate(opts as never));
@@ -31,7 +32,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
 
   return (
     <div className="flex items-center gap-3">
-      {showCredits && plan === "pro" && (
+      {showCredits && paid && (
         <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm backdrop-blur sm:flex">
           <Zap className="h-3.5 w-3.5 text-accent" />
           <span className="font-medium">{balance}</span>
@@ -61,9 +62,9 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
           <DropdownMenuLabel className="flex flex-col gap-0.5">
             <span className="font-medium">{name}</span>
             <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
-              {plan === "pro" ? (
+              {paid ? (
                 <>
-                  <Sparkles className="h-3 w-3 text-accent" /> Pro plan
+                   <Sparkles className="h-3 w-3 text-accent" /> {plan === "premium" ? "Premium plan" : "Pro plan"}
                 </>
               ) : (
                 "Free plan"
@@ -86,7 +87,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
               <LayoutGrid className="mr-2 h-4 w-4" /> Showcase
             </Link>
           </DropdownMenuItem>
-          {plan === "pro" && (
+           {paid && (
             <DropdownMenuItem asChild>
               <Link to="/usage" className="cursor-pointer">
                 <BarChart3 className="mr-2 h-4 w-4" /> Usage &amp; credits
@@ -103,7 +104,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
               <Settings className="mr-2 h-4 w-4" /> Settings
             </Link>
           </DropdownMenuItem>
-          {plan !== "pro" && (
+           {!paid && (
             <DropdownMenuItem asChild>
               <Link to="/pricing" className="cursor-pointer">
                 <CreditCard className="mr-2 h-4 w-4" /> Upgrade plan

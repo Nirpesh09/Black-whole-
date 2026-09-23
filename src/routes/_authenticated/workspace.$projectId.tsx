@@ -23,7 +23,8 @@ import {
 } from "lucide-react";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
-import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
+import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
+import { WarpWordmark } from "@/components/WarpLogo";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
@@ -142,13 +143,13 @@ function Workspace() {
   const showUsageWarning = balance !== null && balance > 0 && balance <= 3;
 
   return (
-    <div className="workspace-root flex h-[100dvh] flex-col overflow-hidden bg-workspace-canvas">
+    <div className="workspace-root flex h-[100dvh] flex-col overflow-hidden bg-background">
       <LiveClock />
       {/* Top bar */}
       <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Link to="/" className="shrink-0">
-            <CosmicWordmark size={28} />
+             <WarpWordmark size={28} />
           </Link>
           <span className="hidden text-muted-foreground sm:inline">/</span>
           <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
@@ -225,7 +226,7 @@ function Workspace() {
 
         {/* Chat panel */}
         <section
-          className={`w-full min-w-0 flex-col border-r border-border bg-workspace-rail pb-14 transition-[width] duration-200 ease-out md:pb-0 ${
+          className={`w-full min-w-0 flex-col border-r border-border bg-[#0b0e10] pb-14 transition-[width] duration-200 ease-out md:pb-0 ${
             focusMode === "preview" ? "hidden" : "md:flex"
           } ${focusMode === "chat" ? "md:w-full" : split ? "md:w-[380px] md:shrink-0" : "md:w-full"
           } ${mobilePane === "chat" ? "flex" : "hidden"}`}
@@ -246,7 +247,7 @@ function Workspace() {
 
         {/* Preview / Code panel */}
         <section
-          className={`min-w-0 flex-col bg-workspace-canvas pb-14 md:pb-0 ${
+          className={`min-w-0 flex-col bg-background pb-14 md:pb-0 ${
             previewFull
               ? "fixed inset-0 z-[75] flex w-full"
               : `relative w-full transition-[width] duration-200 ease-out ${

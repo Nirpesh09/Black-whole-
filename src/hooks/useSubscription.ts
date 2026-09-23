@@ -32,8 +32,8 @@ export function useSubscription() {
       .eq("user_id", user.id)
       .maybeSingle();
     setSubscription(data ?? null);
-    setIsPro(data?.status === "pro");
-    setIsPremium(data?.status === "pro" && data?.plan === "premium");
+    setIsPremium(data?.plan === "premium");
+    setIsPro(data?.status === "pro" || data?.plan === "pro" || data?.plan === "premium");
     setLoading(false);
   }, []);
 

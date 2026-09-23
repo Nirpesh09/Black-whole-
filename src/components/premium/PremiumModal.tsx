@@ -1,5 +1,5 @@
 import { Check, Loader2, Sparkles, Zap, Crown } from "lucide-react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
 import { WARP_PLANS, ULTRA_PACK, ULTRA_MONTHLY_CREDITS } from "@/lib/plans";
@@ -42,13 +42,13 @@ export function PremiumModal({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto border-border bg-card p-0 sm:w-full">
-        <div className="relative overflow-hidden rounded-t-lg border-b border-border bg-gradient-to-br from-primary/15 via-card to-card px-6 py-7">
+      <DialogContent className="workspace-root max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto border-primary/25 bg-[#0b0e10] p-0 text-foreground shadow-[0_30px_120px_rgba(0,0,0,.8),0_0_60px_rgba(56,217,245,.1)] sm:w-full">
+        <div className="relative overflow-hidden rounded-t-lg border-b border-border bg-primary/5 px-6 py-7">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary">
             <Sparkles className="h-3 w-3" /> Warp Premium
           </span>
-          <h2 className="mt-3 font-display text-2xl font-bold text-foreground">{copy.title}</h2>
-          <p className="mt-1.5 max-w-lg text-sm text-muted-foreground">{copy.body}</p>
+          <DialogTitle className="mt-3 font-display text-2xl font-bold text-foreground">{copy.title}</DialogTitle>
+          <DialogDescription className="mt-1.5 max-w-lg text-sm text-muted-foreground">{copy.body}</DialogDescription>
         </div>
 
         <div className="grid gap-4 px-6 py-6 sm:grid-cols-2">
@@ -59,7 +59,7 @@ export function PremiumModal({
               <div
                 key={plan.id}
                 className={`flex flex-col rounded-2xl border p-5 ${
-                  premium ? "border-primary bg-primary/5 shadow-lg shadow-primary/10" : "border-border bg-background"
+                  premium ? "border-primary bg-primary/5 shadow-lg shadow-primary/10" : "border-border bg-card"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -95,7 +95,7 @@ export function PremiumModal({
                   className={`mt-5 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-60 ${
                     premium
                       ? "bg-primary text-primary-foreground hover:opacity-90"
-                      : "border border-border bg-card text-foreground hover:bg-muted"
+                       : "border border-border bg-card text-foreground hover:border-primary/35 hover:bg-muted"
                   }`}
                 >
                   {active ? (

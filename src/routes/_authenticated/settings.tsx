@@ -28,7 +28,7 @@ import {
   Bell,
   Database,
 } from "lucide-react";
-import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
+import { WarpWordmark } from "@/components/WarpLogo";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
 import { updateProfile, getLedger, getReferralInfo } from "@/lib/user.functions";
@@ -68,11 +68,11 @@ function SettingsPage() {
   const { data: me } = useMe();
 
   return (
-    <div className="relative min-h-screen">
+    <div className="workspace-root relative min-h-screen bg-background text-foreground">
       <div className="fixed inset-0 bg-background" aria-hidden="true" />
       <header className="flex items-center justify-between px-6 py-5">
         <Link to="/dashboard">
-          <CosmicWordmark />
+          <WarpWordmark />
         </Link>
         <Link
           to="/dashboard"
@@ -109,7 +109,7 @@ function SettingsPage() {
             key={tab}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl border border-border/60 bg-card/50 p-6 backdrop-blur"
+            className="studio-panel rounded-2xl p-6"
           >
             {tab === "account" && <AccountTab />}
             {tab === "security" && <SecurityTab />}

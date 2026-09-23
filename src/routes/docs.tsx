@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 
 export const Route = createFileRoute("/docs")({
+  head: () => ({ meta: [{ title: "Warp Documentation" }, { name: "description", content: "Product guides for building, reviewing, securing, and publishing with Warp." }] }),
   component: DocsLayout,
 });
 
@@ -21,15 +22,15 @@ const NAV: { to: string; label: string; blurb: string }[] = [
 
 function DocsLayout() {
   return (
-    <div className="min-h-screen bg-white">
-      <header className="sticky top-0 z-40 border-b border-[#E5E3DE] bg-white/90 backdrop-blur">
+    <div className="workspace-root min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
-          <Link to="/" className="flex items-center gap-2 text-[#1A1A1A]">
+          <Link to="/" className="flex items-center gap-2 text-foreground">
             <WarpWordmark />
           </Link>
           <Link
             to="/"
-            className="flex items-center gap-1.5 text-sm font-medium text-[#6B6B6B] transition-colors hover:text-[#1A1A1A]"
+            className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Warp
           </Link>
@@ -50,11 +51,11 @@ function DocsLayout() {
                     activeOptions={{ exact: item.to === "/docs" }}
                     activeProps={{
                       className:
-                        "block rounded-lg bg-[#FFF1EB] px-3 py-2 text-[13.5px] font-semibold text-[#B23A18]",
+                        "block rounded-lg bg-primary/10 px-3 py-2 text-[13.5px] font-semibold text-primary",
                     }}
                     inactiveProps={{
                       className:
-                        "block rounded-lg px-3 py-2 text-[13.5px] text-[#5A5A5A] transition-colors hover:bg-[#F7F7F5] hover:text-[#1A1A1A]",
+                        "block rounded-lg px-3 py-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                     }}
                   >
                     {item.label}
@@ -77,10 +78,10 @@ function DocsLayout() {
                 <li key={item.to}>
                   <Link
                     to={item.to}
-                    className="block rounded-xl border border-[#E5E3DE] p-3 transition-colors hover:border-[#F2532A]/40"
+                     className="block rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/40"
                   >
-                    <span className="block text-sm font-semibold text-[#1A1A1A]">{item.label}</span>
-                    <span className="block text-xs text-[#6B6B6B]">{item.blurb}</span>
+                     <span className="block text-sm font-semibold text-foreground">{item.label}</span>
+                     <span className="block text-xs text-muted-foreground">{item.blurb}</span>
                   </Link>
                 </li>
               ))}

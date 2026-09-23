@@ -202,8 +202,8 @@ export function BuildChat({
   const modelRef = useRef(modelId);
   modelRef.current = modelId;
   // Max and Ultra also run the second refinement pass.
-  const powerRef = useRef(modelId === "max" || modelId === "ultra");
-  powerRef.current = modelId === "max" || modelId === "ultra";
+  const powerRef = useRef(modelId === "max" || modelId.startsWith("ultra"));
+  powerRef.current = modelId === "max" || modelId.startsWith("ultra");
   const { data: premiumStatus, refetch: refetchPremium } = usePremiumStatus();
   const [premiumReason, setPremiumReason] = useState<PremiumReason | null>(null);
 
@@ -379,7 +379,7 @@ export function BuildChat({
       toast.error("Connect your own AI provider before building on the free plan.");
       return;
     }
-    if (modelId === "ultra" && !premiumStatus?.isOwner) {
+    if (modelId.startsWith("ultra") && !premiumStatus?.isOwner) {
       if (!premiumStatus?.isPremium) {
         setPremiumReason("plan");
         return;
@@ -392,7 +392,7 @@ export function BuildChat({
     setRunStart(Date.now());
     sendMessage({ text });
     setInput("");
-    if (modelId === "ultra") void refetchPremium();
+    if (modelId.startsWith("ultra")) void refetchPremium();
   }, [input, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
 
   return (
@@ -511,7 +511,7 @@ export function BuildChat({
           </PromptInputFooter>
         </PromptInput>
 
-        {modelId === "ultra" && (
+        {modelId.startsWith("ultra") && (
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
             Ultra uses noticeably more credits per build ·{" "}
             {premiumStatus?.ultraBalance ?? 0} Ultra run
