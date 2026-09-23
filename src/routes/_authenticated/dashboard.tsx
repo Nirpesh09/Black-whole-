@@ -9,6 +9,7 @@ import { useMe } from "@/hooks/use-me";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { InvitesPanel } from "@/components/dashboard/InvitesPanel";
+import { StudioOnboarding } from "@/components/dashboard/StudioOnboarding";
 import { Button } from "@/components/ui/button";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { BlackHole } from "@/components/ui/black-hole";
@@ -98,6 +99,7 @@ function Dashboard() {
 
   return (
     <div className="workspace-root min-h-screen overflow-hidden bg-background text-foreground">
+      <StudioOnboarding userId={me?.userId ?? null} />
       <section className="relative min-h-[720px] border-b border-border">
         <BlackHole />
         <div className="studio-grid pointer-events-none absolute inset-0 opacity-50" />
