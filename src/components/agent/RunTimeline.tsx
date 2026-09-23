@@ -312,7 +312,7 @@ export function RunSummary({
       {activity.files.length > 0 && (
         <details className="mt-2 group">
           <summary className="cursor-pointer list-none text-[11px] font-medium text-primary">
-            Files touched
+            Files · {activity.files.length} item{activity.files.length === 1 ? "" : "s"}
           </summary>
           <ul className="mt-1 space-y-0.5">
             {activity.files.map((f) => (
