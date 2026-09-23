@@ -998,7 +998,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           <WarpNavLogo />
           <p style={{ fontSize: 13, color: C.muted }}>© {new Date().getFullYear()} Warp · AI website builder</p>
           <div style={{ display: "flex", flexWrap: "wrap", columnGap: 18, rowGap: 8, fontSize: 13 }}>
-            {[["Pricing", "/pricing"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["Getting started", "/docs/getting-started"], ["FAQ", "/faq"], ["Contact", "/contact"], ["Showcase", "/showcase"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Advertising", "/adsense-policy"]].map(([label, href]) => (
+            {[["Pricing", "/pricing"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["AI website guide", "/guides/how-to-build-a-website-with-ai"], ["Getting started", "/docs/getting-started"], ["FAQ", "/faq"], ["Contact", "/contact"], ["Showcase", "/showcase"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Advertising", "/adsense-policy"]].map(([label, href]) => (
               <a key={label} href={href} style={{ color: C.muted, textDecoration: "none", transition: "color 120ms" }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
                 onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>{label}</a>

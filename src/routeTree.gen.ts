@@ -50,6 +50,7 @@ import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
 import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
 import { Route as DocsSecurityRouteImport } from './routes/docs.security'
 import { Route as DocsTroubleshootingRouteImport } from './routes/docs.troubleshooting'
+import { Route as GuidesHowToBuildAWebsiteWithAiRouteImport } from './routes/guides.how-to-build-a-website-with-ai'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -271,6 +272,12 @@ const DocsTroubleshootingRoute = DocsTroubleshootingRouteImport.update({
   path: '/troubleshooting',
   getParentRoute: () => DocsRoute,
 } as any)
+const GuidesHowToBuildAWebsiteWithAiRoute =
+  GuidesHowToBuildAWebsiteWithAiRouteImport.update({
+    id: '/guides/how-to-build-a-website-with-ai',
+    path: '/guides/how-to-build-a-website-with-ai',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const PSlugRoute = PSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -383,6 +390,7 @@ export interface FileRoutesByFullPath {
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
@@ -436,6 +444,7 @@ export interface FileRoutesByTo {
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs': typeof DocsIndexRoute
@@ -493,6 +502,7 @@ export interface FileRoutesById {
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
@@ -550,6 +560,7 @@ export interface FileRouteTypes {
     | '/docs/publishing'
     | '/docs/security'
     | '/docs/troubleshooting'
+    | '/guides/how-to-build-a-website-with-ai'
     | '/p/$slug'
     | '/u/$username'
     | '/docs/'
@@ -603,6 +614,7 @@ export interface FileRouteTypes {
     | '/docs/publishing'
     | '/docs/security'
     | '/docs/troubleshooting'
+    | '/guides/how-to-build-a-website-with-ai'
     | '/p/$slug'
     | '/u/$username'
     | '/docs'
@@ -659,6 +671,7 @@ export interface FileRouteTypes {
     | '/docs/publishing'
     | '/docs/security'
     | '/docs/troubleshooting'
+    | '/guides/how-to-build-a-website-with-ai'
     | '/p/$slug'
     | '/u/$username'
     | '/docs/'
@@ -698,6 +711,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
+  GuidesHowToBuildAWebsiteWithAiRoute: typeof GuidesHowToBuildAWebsiteWithAiRoute
   PSlugRoute: typeof PSlugRoute
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -994,6 +1008,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsTroubleshootingRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/guides/how-to-build-a-website-with-ai': {
+      id: '/guides/how-to-build-a-website-with-ai'
+      path: '/guides/how-to-build-a-website-with-ai'
+      fullPath: '/guides/how-to-build-a-website-with-ai'
+      preLoaderRoute: typeof GuidesHowToBuildAWebsiteWithAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/p/$slug': {
       id: '/p/$slug'
       path: '/p/$slug'
@@ -1192,6 +1213,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
+  GuidesHowToBuildAWebsiteWithAiRoute: GuidesHowToBuildAWebsiteWithAiRoute,
   PSlugRoute: PSlugRoute,
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
