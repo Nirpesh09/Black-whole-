@@ -239,8 +239,7 @@ export const Route = createFileRoute("/api/build-chat")({
           supabase.rpc("is_owner", { _user_id: userId }),
         ]);
         const isPro = (sub as { status?: string } | null)?.status === "pro";
-        const isPremium =
-          isPro && (sub as { plan?: string } | null)?.plan === "premium";
+        const isPremium = (sub as { plan?: string } | null)?.plan === "premium";
 
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
         let modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner, isPremium });
@@ -291,7 +290,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
         // Ultra spends one metered run per build. Charged here, server-side,
         // so the balance can never be bypassed from the browser.
-        if (modelId === "ultra" && !isOwner) {
+        if (isUltraModel(modelId) && !isOwner) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: ultraRow } = await supabaseAdmin
             .from("credits")

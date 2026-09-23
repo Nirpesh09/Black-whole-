@@ -1,5 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DocTitle, Lead, H2, P, UL, Table, Note } from "@/components/docs/doc-ui";
+import pipelineImage from "@/assets/docs-prompt-pipeline.jpg";
+import workflowImage from "@/assets/docs-live-workflow.jpg";
+import publishImage from "@/assets/docs-publish-flow.jpg";
+import securityImage from "@/assets/docs-security-vault.jpg";
 
 export const Route = createFileRoute("/docs/")({
   head: () => ({
@@ -33,6 +37,7 @@ function DocsOverview() {
         preview you can keep editing. This documentation explains every part of that loop, from
         your first prompt to a published site on your own domain.
       </Lead>
+      <figure className="my-8 overflow-hidden rounded-2xl border border-border bg-card"><img src={pipelineImage} alt="Prompt moving through planning, code generation, validation, and live preview" width={1600} height={900} className="w-full" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">One request, an inspectable sequence: understand, plan, build, verify, preview.</figcaption></figure>
 
       <H2 id="pipeline">The build pipeline</H2>
       <P>
@@ -52,6 +57,7 @@ function DocsOverview() {
           ["Review", "The agent re-reads what it produced, looks for broken links, missing sections, and inconsistent styling, and repairs them before handing over."],
         ]}
       />
+      <figure className="my-8 overflow-hidden rounded-2xl border border-border bg-card"><img src={workflowImage} alt="Warp workspace with conversation, files, live preview, and agent activity" loading="lazy" width={1600} height={900} className="w-full" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Conversation, code, preview, and real activity stay connected in one workspace.</figcaption></figure>
 
       <H2 id="who">Who Warp is for</H2>
       <P>
@@ -61,6 +67,7 @@ function DocsOverview() {
         concept in front of someone within an hour. Developers use it as a first draft they then
         take into their own editor through GitHub.
       </P>
+      <div className="my-8 grid gap-4 sm:grid-cols-2"><figure className="overflow-hidden rounded-2xl border border-border bg-card"><img src={publishImage} alt="Code project syncing to GitHub and publishing to the web" loading="lazy" width={1600} height={900} className="aspect-video w-full object-cover" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Sync code and publish when the result is ready.</figcaption></figure><figure className="overflow-hidden rounded-2xl border border-border bg-card"><img src={securityImage} alt="Encrypted provider keys protected by account security" loading="lazy" width={1600} height={900} className="aspect-video w-full object-cover" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Provider keys remain encrypted and access-controlled.</figcaption></figure></div>
       <P>
         You do not need to know HTML or CSS to get a finished result. If you do know them, nothing
         is hidden from you: every file the agent writes is yours, readable, and exportable.

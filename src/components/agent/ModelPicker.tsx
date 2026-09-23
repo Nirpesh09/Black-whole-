@@ -104,7 +104,7 @@ export function ModelPicker({
           >
             {value === CONNECT_OWN_MODEL_ID ? (
               <Plug className="h-3.5 w-3.5 text-primary" />
-            ) : value === "ultra" ? (
+            ) : value.startsWith("ultra") ? (
               <Crown className="h-3.5 w-3.5 text-primary" />
             ) : (
               <Sparkles className="h-3.5 w-3.5 text-primary" />
@@ -126,11 +126,11 @@ export function ModelPicker({
             Warp modes
           </p>
           {(isPro || owner) &&
-            WARP_MODELS.map((m) => {
+            WARP_MODELS.map((m, index) => {
               const allowed = canUseModel(m.id, { isPro: isPro || owner, isOwner: owner, isPremium: premiumAccess });
               return (
+                <div key={m.id} className={m.premium && index === 2 ? "mt-1 border-t border-border/60 pt-1" : ""}>
                 <button
-                  key={m.id}
                   type="button"
                   onClick={() => {
                     if (!allowed) {
@@ -159,8 +159,8 @@ export function ModelPicker({
                     <span className="flex items-center gap-1.5 font-semibold">
                       {m.label}
                       {m.premium && (
-                        <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-primary">
-                          Premium
+                         <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-primary">
+                           {m.id === "ultra" ? "Auto" : "Astra"}
                         </span>
                       )}
                     </span>
@@ -174,10 +174,11 @@ export function ModelPicker({
                     )}
                   </span>
                 </button>
+                </div>
               );
             })}
 
-          {value === "ultra" && (
+          {value.startsWith("ultra") && (
             <p className="mx-1 mt-1 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[10px] leading-snug text-amber-600 dark:text-amber-400">
               Heads up: Ultra consumes noticeably more credits per build than Power or Max.
             </p>

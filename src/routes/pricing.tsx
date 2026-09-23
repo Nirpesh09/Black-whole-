@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { motion } from "framer-motion";
-import { ArrowLeft, Check, Sparkles, Loader2, Crown } from "lucide-react";
+import { ArrowLeft, Check, Sparkles, Loader2, Crown, ShieldCheck, Zap } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -35,11 +34,9 @@ function PricingPage() {
   const { isPro, isPremium, loading: subLoading } = useSubscription();
 
   return (
-    <main
-      id="main-content"
-      className="min-h-screen px-6 py-10"
-      style={{ background: "#0f0f1a", color: "#e2e8f0" }}
-    >
+    <main id="main-content" className="workspace-root min-h-screen overflow-hidden bg-background px-4 py-6 text-foreground sm:px-6 sm:py-10">
+      <div className="pointer-events-none fixed inset-0 studio-grid opacity-60" />
+      <div className="pointer-events-none fixed left-1/2 top-0 h-[520px] w-[800px] -translate-x-1/2 rounded-full bg-primary/10 blur-[150px]" />
       <header className="mx-auto mb-12 flex max-w-5xl items-center justify-between">
         <Link to="/">
           <WarpWordmark />
@@ -52,11 +49,10 @@ function PricingPage() {
         </Link>
       </header>
 
-      <div className="mx-auto max-w-2xl text-center">
-        <h1 className="text-4xl font-bold tracking-tight">Simple, honest pricing</h1>
-        <p className="mt-3 text-lg opacity-70">
-          Warp your idea into a website — in seconds. Start free, upgrade when you're ready.
-        </p>
+       <div className="relative mx-auto max-w-3xl text-center">
+         <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-primary"><Sparkles className="h-3.5 w-3.5" /> Plans that scale with your build</span>
+         <h1 className="mt-6 font-display text-4xl font-bold tracking-[-.04em] sm:text-6xl">Build free. Upgrade for <span className="text-primary">more power.</span></h1>
+         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">No fake balances and no hidden model claims. Free uses your provider key; paid plans unlock Warp-hosted models.</p>
       </div>
 
       <div className="mx-auto mt-12 grid max-w-6xl gap-6 md:grid-cols-3">
@@ -64,34 +60,17 @@ function PricingPage() {
           const premium = plan.id === "premium";
           const active = premium ? isPremium : plan.id === "pro" ? isPro && !isPremium : false;
           return (
-            <motion.div
+            <div
               key={plan.id}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.06 }}
-              className="relative overflow-hidden rounded-2xl border p-8"
-              style={
-                premium
-                  ? {
-                      background: "linear-gradient(160deg, #241f45, #15152b)",
-                      borderColor: "#818cf8",
-                      boxShadow: "0 0 50px rgba(129,140,248,0.3)",
-                    }
-                  : plan.id === "pro"
-                    ? {
-                        background: "linear-gradient(160deg, #1e1e3a, #15152b)",
-                        borderColor: "#6366f1",
-                      }
-                    : { background: "#1e1e3a", borderColor: "rgba(129,140,248,0.18)" }
-              }
+              className={`studio-panel relative flex min-h-[520px] flex-col overflow-hidden rounded-3xl p-7 ${premium ? "border-primary/60 shadow-[0_0_70px_rgba(56,217,245,.12)]" : ""}`}
             >
               {plan.highlight && (
-                <span className="absolute right-6 top-6 rounded-full bg-[#6366f1] px-3 py-1 text-xs font-semibold text-white">
+                 <span className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
                   {plan.highlight}
                 </span>
               )}
-              <h2 className="flex items-center gap-2 text-xl font-semibold">
-                {premium && <Crown className="h-4 w-4 text-[#818cf8]" />}
+               <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+                 {premium ? <Crown className="h-4 w-4 text-primary" /> : plan.id === "pro" ? <Zap className="h-4 w-4 text-primary" /> : <ShieldCheck className="h-4 w-4 text-primary" />}
                 {plan.name}
               </h2>
               <p className="mt-2 text-4xl font-bold">
@@ -102,7 +81,7 @@ function PricingPage() {
               <ul className="mt-6 space-y-3">
                 {plan.features.map((f) => (
                   <li key={f} className="flex items-start gap-2.5 text-sm">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#818cf8]" />
+                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     {f}
                   </li>
                 ))}
@@ -111,15 +90,14 @@ function PricingPage() {
               {plan.id === "free" ? (
                 <Link
                   to="/"
-                  className="mt-8 block rounded-xl border py-3 text-center font-semibold transition hover:bg-white/5"
-                  style={{ borderColor: "rgba(129,140,248,0.3)" }}
+                   className="mt-auto block rounded-xl border border-border py-3 text-center font-semibold transition hover:border-primary/40 hover:bg-primary/5"
                 >
                   Get started free
                 </Link>
               ) : active ? (
                 <button
                   disabled
-                  className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 font-semibold text-white"
+                   className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 font-semibold text-white"
                 >
                   <Check className="h-4 w-4" /> Active plan
                 </button>
@@ -127,7 +105,7 @@ function PricingPage() {
                 <button
                   onClick={() => startCheckout(premium ? "premium" : "pro")}
                   disabled={loading || subLoading}
-                  className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-[#6366f1] py-3 font-semibold text-white transition hover:bg-[#5457e5] disabled:opacity-70"
+                   className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-70"
                 >
                   {loading && pending === plan.id ? (
                     <>
@@ -140,15 +118,12 @@ function PricingPage() {
                   )}
                 </button>
               )}
-            </motion.div>
+            </div>
           );
         })}
       </div>
 
-      <div
-        className="mx-auto mt-8 flex max-w-6xl flex-col gap-4 rounded-2xl border p-6 sm:flex-row sm:items-center sm:justify-between"
-        style={{ background: "#1a1a30", borderColor: "rgba(129,140,248,0.22)" }}
-      >
+       <div className="studio-panel relative mx-auto mt-8 flex max-w-6xl flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-semibold">
             Extra Ultra runs — {ULTRA_PACK.credits} for ${ULTRA_PACK.price}
@@ -161,8 +136,7 @@ function PricingPage() {
         <button
           onClick={() => startCheckout("ultra_pack")}
           disabled={loading}
-          className="flex shrink-0 items-center justify-center gap-2 rounded-xl border px-5 py-3 font-semibold transition hover:bg-white/5 disabled:opacity-70"
-          style={{ borderColor: "#818cf8", color: "#c7d2fe" }}
+           className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/40 px-5 py-3 font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-70"
         >
           {loading && pending === "ultra_pack" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
