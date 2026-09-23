@@ -361,10 +361,21 @@ export function BuildChat({
       toast.error("Connect your own AI provider before building on the free plan.");
       return;
     }
+    if (modelId === "ultra" && !premiumStatus?.isOwner) {
+      if (!premiumStatus?.isPremium) {
+        setPremiumReason("plan");
+        return;
+      }
+      if ((premiumStatus?.ultraBalance ?? 0) <= 0) {
+        setPremiumReason("credits");
+        return;
+      }
+    }
     setRunStart(Date.now());
     sendMessage({ text });
     setInput("");
-  }, [input, busy, modelId, sendMessage]);
+    if (modelId === "ultra") void refetchPremium();
+  }, [input, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
 
   return (
     <>
