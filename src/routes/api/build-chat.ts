@@ -22,7 +22,7 @@ import {
 } from "@/lib/agent-ai.server";
 import { browsePage } from "@/lib/web-browse.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
-import { resolveAllowedModel, canUseModel, isOwnKeyModel } from "@/lib/ai-models";
+import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 
 type ChatBody = {
