@@ -434,17 +434,21 @@ export const Route = createFileRoute("/api/build-chat")({
           planMode
             ? [
                 `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
-                `1. Call analyze_request on the user's brief.`,
-                `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
-                `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
-                `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
+                `1. Call score_prompt on the user's brief. If it is not ready, stop immediately and write nothing.`,
+                `2. Call enhance_prompt, then analyze_request on the user's brief.`,
+                `3. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
+                `4. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
+                `5. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
               ].join("\n")
             : [
                 `BUILD WORKFLOW (never skip a step):`,
-                `1. Call analyze_request first for anything that involves building or changing the site.`,
-                `2. Make sensible product and design assumptions yourself. NEVER ask a clarifying question in Build mode.`,
-                `3. Call propose_plan internally, then MUST call build_website in the same run. Never ask for approval.`,
-                `4. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
+                `1. Call score_prompt FIRST on any request to build or change the site. Judge the brief honestly: a one-liner like "Makena 3D landing page" scores low (30-45%); a brief naming the product, audience, sections and goal scores high.`,
+                `   - If the result says ready:false, STOP the run right there. Write no text, call no other tool. The user answers the questions and the next message continues the run.`,
+                `   - If the user's latest message answers earlier questions, call score_prompt again — it must now score 60 or more — and continue.`,
+                `2. Call enhance_prompt once with the final score, an enriched 2-3 sentence brief written in your own words, and the stack line.`,
+                `3. Call analyze_request. Make sensible product and design assumptions yourself.`,
+                `4. Call propose_plan internally, then MUST call build_website in the same run. Never ask for approval.`,
+                `5. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
 
           ``,
