@@ -30,7 +30,7 @@ export function AdStrip({
       <div className="mx-auto flex h-full max-w-5xl items-center justify-center overflow-hidden px-3 py-1">
         <AdUnit
           slot={slot}
-          format="auto"
+          format="horizontal"
           style={{ height: "100%", maxHeight: height, overflow: "hidden", width: "100%" }}
           className="h-full w-full overflow-hidden [&_.adsbygoogle]:!h-full [&_.adsbygoogle]:!max-h-full [&_.adsbygoogle]:!min-h-0"
         />

@@ -11,6 +11,7 @@
  * Ad formats:
  *   "auto"        — responsive (recommended for most placements)
  *   "rectangle"   — 300×250 medium rectangle
+ *   "horizontal"  — short responsive banner
  *   "leaderboard" — 728×90 horizontal banner
  *   "in-article"  — native in-feed / in-article
  *   "fluid"       — fluid width (for sidebar / mixed content)
@@ -21,7 +22,7 @@ import { hasAdConsent, getConsentLevel } from "@/components/ads/CookieBanner";
 
 const PUBLISHER_ID = "ca-pub-3649936420461243";
 
-type AdFormat = "auto" | "rectangle" | "leaderboard" | "in-article" | "fluid";
+type AdFormat = "auto" | "rectangle" | "horizontal" | "leaderboard" | "in-article" | "fluid";
 
 interface AdUnitProps {
   /** AdSense ad-slot ID (numeric string from your AdSense account). */
@@ -36,6 +37,7 @@ interface AdUnitProps {
 const FORMAT_STYLES: Record<AdFormat, React.CSSProperties> = {
   auto: { display: "block" },
   rectangle: { display: "inline-block", width: 300, height: 250 },
+  horizontal: { display: "block", width: "100%", height: "100%" },
   leaderboard: { display: "inline-block", width: 728, height: 90 },
   "in-article": { display: "block", textAlign: "center" },
   fluid: { display: "block" },
@@ -44,6 +46,7 @@ const FORMAT_STYLES: Record<AdFormat, React.CSSProperties> = {
 const FORMAT_ATTRS: Record<AdFormat, Record<string, string>> = {
   auto: { "data-ad-format": "auto", "data-full-width-responsive": "true" },
   rectangle: {},
+  horizontal: { "data-ad-format": "horizontal", "data-full-width-responsive": "true" },
   leaderboard: {},
   "in-article": { "data-ad-format": "fluid", "data-ad-layout": "in-article" },
   fluid: { "data-ad-format": "fluid" },
