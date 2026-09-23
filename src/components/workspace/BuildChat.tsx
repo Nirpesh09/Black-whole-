@@ -19,7 +19,13 @@ import {
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { CONNECT_OWN_MODEL_ID, ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
+import {
+  CONNECT_OWN_MODEL_ID,
+  ModelPicker,
+  useModelChoice,
+  usePremiumStatus,
+} from "@/components/agent/ModelPicker";
+import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 
@@ -177,9 +183,11 @@ export function BuildChat({
   const { modelId, choose } = useModelChoice();
   const modelRef = useRef(modelId);
   modelRef.current = modelId;
-  // Max mode also runs the second refinement pass.
-  const powerRef = useRef(modelId === "max");
-  powerRef.current = modelId === "max";
+  // Max and Ultra also run the second refinement pass.
+  const powerRef = useRef(modelId === "max" || modelId === "ultra");
+  powerRef.current = modelId === "max" || modelId === "ultra";
+  const { data: premiumStatus, refetch: refetchPremium } = usePremiumStatus();
+  const [premiumReason, setPremiumReason] = useState<PremiumReason | null>(null);
 
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
   const { mode: buildMode, setMode: setBuildMode, reasoning } = useBuildPreferences();
