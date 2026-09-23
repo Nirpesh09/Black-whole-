@@ -19,6 +19,11 @@
 @import "@fontsource/dm-sans/400.css";
 @import "@fontsource/dm-sans/500.css";
 @import "@fontsource/dm-sans/600.css";
+@import "@fontsource/syne/600.css";
+@import "@fontsource/syne/700.css";
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
 
 @import "tailwindcss" source(none);
 
@@ -146,28 +151,46 @@
 }
 
 .workspace-root {
-  --font-sans: "DM Sans", system-ui, sans-serif;
-  --font-display: "Space Grotesk", system-ui, sans-serif;
-  --background: oklch(0.975 0.004 255);
-  --foreground: oklch(0.215 0.014 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.215 0.014 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.215 0.014 260);
-  --primary: oklch(0.56 0.21 258);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.948 0.012 255);
-  --secondary-foreground: oklch(0.28 0.02 255);
-  --muted: oklch(0.955 0.008 255);
-  --muted-foreground: oklch(0.48 0.025 255);
-  --accent: oklch(0.56 0.21 258);
-  --accent-foreground: oklch(0.99 0 0);
-  --border: oklch(0.89 0.014 255);
-  --input: oklch(0.89 0.014 255);
-  --ring: oklch(0.56 0.21 258);
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Syne", system-ui, sans-serif;
+  --background: #050607;
+  --foreground: #f5f7fa;
+  --card: #111518;
+  --card-foreground: #f5f7fa;
+  --popover: #15191d;
+  --popover-foreground: #f5f7fa;
+  --primary: #38d9f5;
+  --primary-foreground: #031014;
+  --secondary: #1b2227;
+  --secondary-foreground: #edf8fa;
+  --muted: #171c20;
+  --muted-foreground: #91a0a8;
+  --accent: #38d9f5;
+  --accent-foreground: #031014;
+  --border: rgba(145, 213, 225, .16);
+  --input: rgba(145, 213, 225, .2);
+  --ring: #38d9f5;
   font-family: var(--font-sans);
   letter-spacing: 0;
-  color-scheme: light;
+  color-scheme: dark;
+}
+
+.studio-panel {
+  border: 1px solid rgba(143, 224, 239, .16);
+  background: rgba(14, 18, 21, .92);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+
+.studio-glass {
+  border: 1px solid rgba(128, 224, 241, .24);
+  background: rgba(10, 14, 17, .72);
+  box-shadow: 0 30px 100px rgba(0, 0, 0, .55), 0 0 40px rgba(56, 217, 245, .06), inset 0 1px 0 rgba(255, 255, 255, .07);
+  backdrop-filter: blur(24px) saturate(125%);
+}
+
+.studio-grid {
+  background-image: linear-gradient(rgba(56,217,245,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(56,217,245,.035) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
 .workspace-root h1,
