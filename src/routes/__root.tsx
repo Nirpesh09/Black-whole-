@@ -100,17 +100,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "google-site-verification", content: "QG0D2nUGsyCd2sf_k95eOf2J65y2kWsAaqhRLREYUYg" },
       // Open Graph
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://warpai.lovable.app/" },
       { property: "og:title", content: "Warp — Build Websites with AI" },
       {
         property: "og:description",
         content:
           "Describe your idea. Warp builds and publishes a real website in seconds. No code needed.",
       },
-      { property: "og:image", content: "https://warpai.lovable.app/og-image.png" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "Warp AI Website Builder — Build in seconds" },
       { property: "og:site_name", content: "Warp" },
       { property: "og:locale", content: "en_US" },
       // Twitter / X
@@ -118,7 +113,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@warpai" },
       { name: "twitter:title", content: "Warp — Build with AI" },
       { name: "twitter:description", content: "Warp your idea into a website in seconds." },
-      { name: "twitter:image", content: "https://warpai.lovable.app/og-image.png" },
       // Mobile / PWA
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -131,7 +125,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "canonical", href: "https://warpai.lovable.app/" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.json" },
