@@ -19,6 +19,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { hasAdConsent, getConsentLevel } from "@/components/ads/CookieBanner";
+import { useAdVisibility } from "@/hooks/use-ad-visibility";
 
 const PUBLISHER_ID = "ca-pub-3649936420461243";
 
@@ -63,6 +64,7 @@ export function AdUnit({
   const [consent, setConsent] = useState<boolean>(hasAdConsent());
   const pushedRef = useRef(false);
   const isDev = import.meta.env.DEV;
+  const { showAds } = useAdVisibility();
 
   // React to live consent changes (user clicking Accept in the banner)
   useEffect(() => {
@@ -73,7 +75,7 @@ export function AdUnit({
 
   // Push ad once consent is granted and the AdSense script is loaded
   useEffect(() => {
-    if (!consent || pushedRef.current) return;
+    if (!showAds || !consent || pushedRef.current) return;
 
     const push = () => {
       if (!ref.current) return;
@@ -97,7 +99,9 @@ export function AdUnit({
       }, 400);
       return () => clearInterval(t);
     }
-  }, [consent]);
+  }, [consent, showAds]);
+
+  if (!showAds) return null;
 
   // Dev placeholder (AdSense never loads in dev/localhost)
   if (isDev && showDevPlaceholder) {

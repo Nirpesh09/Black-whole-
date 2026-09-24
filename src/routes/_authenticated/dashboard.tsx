@@ -10,6 +10,7 @@ import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { InvitesPanel } from "@/components/dashboard/InvitesPanel";
 import { StudioOnboarding } from "@/components/dashboard/StudioOnboarding";
+import { WarpStudioExpansion } from "@/components/dashboard/WarpStudioExpansion";
 import { Button } from "@/components/ui/button";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { BlackHole } from "@/components/ui/black-hole";
@@ -161,6 +162,7 @@ function Dashboard() {
         {projectsQuery.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0,1,2].map((n) => <div key={n} className="h-64 animate-pulse rounded-2xl bg-card" />)}</div> : visibleProjects.length ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleProjects.map((project) => <Link key={project.id} to="/workspace/$projectId" params={{ projectId: project.id }} className="studio-panel group overflow-hidden rounded-2xl text-left transition hover:-translate-y-1 hover:border-primary/40"><div className="h-40 overflow-hidden border-b border-border bg-black"><iframe title={`${projectTitle(project)} preview`} srcDoc={safePreview(project.preview_html)} sandbox="" className="pointer-events-none h-[320px] w-[200%] origin-top-left scale-50 bg-white" /></div><div className="p-4"><div className="flex items-center justify-between gap-3"><h3 className="truncate font-display font-semibold">{projectTitle(project)}</h3>{project.published && <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-bold uppercase text-primary">Live</span>}</div><p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{project.prompt || "Start building this project"}</p><p className="mt-4 text-[10px] uppercase tracking-wider text-slate-600">{project.updated_at ? new Date(project.updated_at).toLocaleDateString() : "Draft"}</p></div></Link>)}</div>
         ) : <div className="studio-panel rounded-2xl py-16 text-center"><p className="font-display text-lg font-semibold">No matching projects</p><p className="mt-2 text-sm text-muted-foreground">Start with the prompt above or clear your search.</p></div>}
+        <WarpStudioExpansion />
         <AdStrip slot="4419920733" placement="inline" className="mt-10 rounded-xl border border-border" />
       </section>
     </div>

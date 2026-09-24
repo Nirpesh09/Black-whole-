@@ -14,6 +14,8 @@ const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform vec2 uResolution;
   uniform vec2 uPointer;
+  uniform float uProgress;
+  uniform float uFinale;
 
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -32,10 +34,17 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec2 uv = vUv - .5;
     uv.x *= uResolution.x / max(uResolution.y, 1.0);
-    vec2 drift = (uPointer - .5) * vec2(.10, .07);
-    vec2 p = uv - vec2(.14, -.015) - drift;
+    vec2 drift = (uPointer - .5) * vec2(.10, .07) * (1.0 - uProgress * .65);
+    vec2 ambientCenter = vec2(.14, -.015);
+    vec2 finaleCenter = vec2(0.0, mix(.24, 0.0, smoothstep(.0, .75, uProgress)));
+    vec2 center = mix(ambientCenter, finaleCenter, uFinale);
+    vec2 p = uv - center - drift;
     float r = length(p);
     float a = atan(p.y, p.x);
+    float expansion = mix(1.0, mix(.62, 1.6, smoothstep(.05, .92, uProgress)), uFinale);
+    p /= expansion;
+    r = length(p);
+    a = atan(p.y, p.x);
 
     float lens = .028 / max(r, .035);
     vec2 warped = uv + normalize(p + .0001) * lens;
@@ -45,7 +54,8 @@ const fragmentShader = /* glsl */ `
     float diskRadius = length(vec2(p.x, tilt * 4.6));
     float disk = exp(-abs(diskRadius - .23) * 37.0) * smoothstep(.48, .10, r);
     float innerDisk = exp(-abs(diskRadius - .145) * 48.0) * .65;
-    float streaks = .58 + .42 * sin(a * 20.0 - uTime * 1.05 + r * 76.0);
+    float filaments = sin(a * 31.0 + r * 128.0 - uTime * 1.8) * .5 + .5;
+    float streaks = .5 + .32 * sin(a * 20.0 - uTime * 1.05 + r * 76.0) + filaments * .18 * uFinale;
     disk *= streaks;
 
     float horizon = smoothstep(.13, .115, r);
@@ -56,8 +66,9 @@ const fragmentShader = /* glsl */ `
     vec3 cyan = vec3(.12, .82, 1.0);
     vec3 ice = vec3(.78, .96, 1.0);
     vec3 color = bg + starField * vec3(.45, .72, .82);
-    color += disk * mix(cyan, ice, smoothstep(.08, .28, r)) * 1.55;
+    color += disk * mix(cyan, ice, smoothstep(.08, .28, r)) * (1.55 + uProgress * uFinale * .5);
     color += innerDisk * cyan * .75 + photon * ice * 1.35 + jet * cyan;
+    color += filaments * cyan * exp(-abs(diskRadius - .29) * 26.0) * .18 * uFinale;
     color *= 1.0 - horizon * .94;
     color += cyan * exp(-r * 8.0) * .045;
 
@@ -78,7 +89,7 @@ export class BlackHoleRenderer {
   private targetPointer = new THREE.Vector2(0.5, 0.5);
   private reducedMotion: boolean;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, options: { finale?: boolean } = {}) {
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -91,6 +102,8 @@ export class BlackHoleRenderer {
         uTime: { value: 0 },
         uResolution: { value: new THREE.Vector2(1, 1) },
         uPointer: { value: this.pointer },
+        uProgress: { value: options.finale ? 0 : 0.35 },
+        uFinale: { value: options.finale ? 1 : 0 },
       },
     });
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
@@ -99,6 +112,11 @@ export class BlackHoleRenderer {
     window.addEventListener("pointermove", this.onPointerMove, { passive: true });
     this.resize();
     this.render(0);
+  }
+
+  setProgress(value: number) {
+    this.material.uniforms.uProgress.value = THREE.MathUtils.clamp(value, 0, 1);
+    if (this.reducedMotion) this.render(0);
   }
 
   private onPointerMove = (event: PointerEvent) => {
