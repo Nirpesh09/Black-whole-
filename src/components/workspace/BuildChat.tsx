@@ -468,7 +468,7 @@ export function BuildChat({
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Warp to build or change anything…"
+              placeholder="Ask Black Hole to build or change anything…"
               className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
             />
           </div>

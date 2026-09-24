@@ -11,11 +11,11 @@ export const Route = createFileRoute("/u/$username")({
   },
   head: ({ loaderData }) => {
     const name = loaderData?.profile.display_name || loaderData?.profile.username || "Creator";
-    const title = `${name} — Warp creator profile`;
+    const title = `${name} — Black Hole creator profile`;
     const description =
       loaderData?.profile.tagline ||
       loaderData?.profile.bio?.slice(0, 150) ||
-      `${name} builds websites with Warp AI. See their badges and published sites.`;
+      `${name} builds websites with Black Hole. See their badges and published sites.`;
     return {
       meta: [
         { title },

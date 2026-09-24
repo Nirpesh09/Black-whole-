@@ -341,7 +341,7 @@ function PluginConfigForm({
     all[plugin.id] = values;
     saveAllConfig(all);
     toast.success(`${plugin.name} settings saved`, {
-      description: "Warp will wire these credentials into your next build.",
+      description: "Black Hole will wire these credentials into your next build.",
     });
     onSaved();
   }
@@ -462,7 +462,7 @@ export function PluginsDialog({
     onToggle(p.id);
     if (isNowOn) {
       toast.success(`${p.name} connected`, {
-        description: "Warp will use it in your next build.",
+        description: "Black Hole will use it in your next build.",
       });
     } else {
       toast(`${p.name} disconnected`);

@@ -4,13 +4,13 @@ import { DocTitle, Lead, H2, P } from "@/components/docs/doc-ui";
 export const Route = createFileRoute("/docs/faq")({
   head: () => ({
     meta: [
-      { title: "Warp FAQ — Frequently asked questions" },
+      { title: "Black Hole FAQ — Frequently asked questions" },
       {
         name: "description",
         content:
-          "Short answers about Warp: who owns the code, whether coding knowledge is needed, costs, custom domains, exporting, editing published sites, and account deletion.",
+          "Short answers about Black Hole: who owns the code, whether coding knowledge is needed, costs, custom domains, exporting, editing published sites, and account deletion.",
       },
-      { property: "og:title", content: "Warp FAQ — Frequently asked questions" },
+      { property: "og:title", content: "Black Hole FAQ — Frequently asked questions" },
       {
         property: "og:description",
         content: "Ownership, costs, exporting, domains, and account questions answered briefly.",
@@ -28,12 +28,12 @@ const QA: { q: string; a: string }[] = [
     a: "No. You describe the site in ordinary sentences and read the result. Everything the agent writes is real code, but you never have to open it. If you do know how to code, you can take the whole project into GitHub and edit it yourself.",
   },
   {
-    q: "Who owns what Warp builds?",
-    a: "You do. The prompts you write and the files the agent produces are yours to use commercially, modify, host anywhere, and take with you if you stop using Warp.",
+    q: "Who owns what Black Hole builds?",
+    a: "You do. The prompts you write and the files the agent produces are yours to use commercially, modify, host anywhere, and take with you if you stop using Black Hole.",
   },
   {
-    q: "Can I really use Warp for free?",
-    a: "Yes. Connect your own AI provider key and the builder is free — you pay your provider directly for the model calls. Free accounts also get a daily credit allowance for Warp's hosted models.",
+    q: "Can I really use Black Hole for free?",
+    a: "Yes. Connect your own AI provider key and the builder is free — you pay your provider directly for the model calls. Free accounts also get a daily credit allowance for Black Hole's hosted models.",
   },
   {
     q: "How much does a build cost on my own key?",
@@ -64,7 +64,7 @@ const QA: { q: string; a: string }[] = [
     a: "Only when the answer genuinely changes the outcome. A booking flow and a brochure page are different sites; guessing wrong wastes far more of your time than one question does.",
   },
   {
-    q: "Does Warp copy other people's websites?",
+    q: "Does Black Hole copy other people's websites?",
     a: "No. When you link a reference, the agent reads it for structure, tone, and facts, then writes original content and styling.",
   },
   {

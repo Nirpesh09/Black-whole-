@@ -8,10 +8,10 @@ import { WarpLogo } from "@/components/WarpLogo";
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({
     meta: [
-      { title: "Reset password — Warp" },
-      { name: "description", content: "Reset your Warp account password." },
+      { title: "Reset password — Black Hole" },
+      { name: "description", content: "Reset your Black Hole account password." },
     ],
-    links: [{ rel: "canonical", href: "https://warpai.lovable.app/forgot-password" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/forgot-password" }],
   }),
   component: ForgotPasswordPage,
 });

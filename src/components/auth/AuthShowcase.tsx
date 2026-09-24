@@ -9,7 +9,7 @@ import { WarpWordmark } from "@/components/WarpLogo";
 const TESTIMONIALS = [
   { quote: "Built my agency site in 40 seconds.", author: "Sarah K." },
   { quote: "Finally an AI builder that doesn't break.", author: "Mike T." },
-  { quote: "Warp Agent saved me 10 hours a week.", author: "Priya R." },
+  { quote: "Black Hole Agent saved me 10 hours a week.", author: "Priya R." },
 ];
 
 const WEBSITES_BUILT = 12847;

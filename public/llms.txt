@@ -1,6 +1,6 @@
-# Warp AI
+# Black Hole
 
-> Warp AI is an AI website builder. Describe an idea in plain language and the agent plans it, builds it live, and publishes a real, shareable website for you in minutes.
+> Black Hole is an AI website builder. Describe an idea in plain language and the agent plans it, builds it live, and publishes a real, shareable website for you in minutes.
 
 ## What Cosmic AI does
 - Turns a text prompt into a complete, multi-file website (HTML, CSS, JS).

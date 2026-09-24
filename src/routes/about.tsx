@@ -5,17 +5,17 @@ import { WarpWordmark } from "@/components/WarpLogo";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "About Warp — The AI website builder" },
+      { title: "About Black Hole — The AI website builder" },
       {
         name: "description",
         content:
-          "Warp is an AI builder that turns a plain-language prompt into a real, publishable website. Learn who we are, how the product works, and how to reach us.",
+          "Black Hole is an AI builder that turns a plain-language prompt into a real, publishable website. Learn who we are, how the product works, and how to reach us.",
       },
-      { property: "og:title", content: "About Warp — The AI website builder" },
+      { property: "og:title", content: "About Black Hole — The AI website builder" },
       {
         property: "og:description",
         content:
-          "Who we are, how Warp turns prompts into real websites, and how to contact the team.",
+          "Who we are, how Black Hole turns prompts into real websites, and how to contact the team.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -76,10 +76,10 @@ function AboutPage() {
             <Sparkles className="h-7 w-7" style={{ color: "#F2532A" }} />
           </div>
           <h1 className="text-3xl font-bold text-[#1C1917]" style={{ letterSpacing: "-0.03em" }}>
-            About Warp
+            About Black Hole
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#44403C]">
-            Warp is an AI website builder. You describe what you want in plain language, and Warp's
+            Black Hole is an AI website builder. You describe what you want in plain language, and Black Hole's
             agent plans the page, writes the real code, shows it building live, and publishes it on a
             shareable URL — no coding required.
           </p>
@@ -88,12 +88,12 @@ function AboutPage() {
         <Section icon={Target} title="What we're building">
           <p>
             Most people who need a website don't need a design tool — they need the finished site.
-            Warp collapses that gap: one prompt in, a working site out. Behind the chat is a real
+            Black Hole collapses that gap: one prompt in, a working site out. Behind the chat is a real
             agent that researches, reasons through the request, generates the source, and renders it
             in a live preview you can iterate on by simply asking for changes.
           </p>
           <p>
-            Everything Warp produces is real output you can inspect, publish, and keep. There are no
+            Everything Black Hole produces is real output you can inspect, publish, and keep. There are no
             mock screens or stock templates pretending to be your site.
           </p>
         </Section>

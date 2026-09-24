@@ -13,10 +13,10 @@ export const Route = createFileRoute("/p/$slug")({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: loaderData?.name ? `${loaderData.name} — Warp` : "Warp Site" },
-      { name: "description", content: `${loaderData?.name ?? "A site"} built and published with Warp.` },
-      { property: "og:title", content: loaderData?.name ?? "Warp Site" },
-      { property: "og:description", content: "Built and published with Warp." },
+      { title: loaderData?.name ? `${loaderData.name} — Black Hole` : "Black Hole Site" },
+      { name: "description", content: `${loaderData?.name ?? "A site"} built and published with Black Hole.` },
+      { property: "og:title", content: loaderData?.name ?? "Black Hole Site" },
+      { property: "og:description", content: "Built and published with Black Hole." },
       { property: "og:type", content: "website" },
     ],
   }),
@@ -42,7 +42,7 @@ function PublishedSite() {
         sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
         className="h-screen w-full border-0"
       />
-      {/* For owners the badge explains the trust mark; for visitors it links to Warp */}
+      {/* For owners the badge explains the trust mark; for visitors it links to Black Hole */}
       <MadeWithCosmic isOwner={isOwner} plan="free" />
     </div>
   );
@@ -54,13 +54,13 @@ function SiteNotFound() {
       <CosmicLogo size={56} />
       <h1 className="mt-6 font-display text-2xl font-semibold">Site not found</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        This Warp site doesn’t exist or hasn’t been published.
+        This Black Hole site doesn’t exist or hasn’t been published.
       </p>
       <Link
         to="/"
         className="mt-6 rounded-xl bg-gradient-cosmic px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
       >
-        Go to Warp
+        Go to Black Hole
       </Link>
     </div>
   );

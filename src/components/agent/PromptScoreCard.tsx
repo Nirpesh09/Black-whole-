@@ -152,7 +152,7 @@ export function EnhancedBriefCard({ brief }: { brief: EnhancedBrief }) {
         <span className="font-semibold text-foreground">{brief.score}%</span>. I&apos;ve redrafted
         it as below and will build on that.
       </p>
-      <p className="text-[13px] font-semibold text-foreground">Warp Enhanced</p>
+      <p className="text-[13px] font-semibold text-foreground">Black Hole Enhanced</p>
       <p className="whitespace-pre-wrap text-[13px] leading-6 text-foreground/90">
         {brief.enhanced}
       </p>

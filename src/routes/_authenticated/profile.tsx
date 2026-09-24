@@ -10,16 +10,16 @@ import { getMyPublicProfile, updateMyPublicProfile } from "@/lib/profiles.functi
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
     meta: [
-      { title: "Your public profile — Warp" },
+      { title: "Your public profile — Black Hole" },
       {
         name: "description",
         content:
-          "Set your Warp username, banner, bio and links so other creators can find you and see your badges.",
+          "Set your Black Hole username, banner, bio and links so other creators can find you and see your badges.",
       },
-      { property: "og:title", content: "Your public profile — Warp" },
+      { property: "og:title", content: "Your public profile — Black Hole" },
       {
         property: "og:description",
-        content: "Customise the public creator profile people see on Warp.",
+        content: "Customise the public creator profile people see on Black Hole.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -112,7 +112,7 @@ function ProfileEditor() {
           )}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          This is what other creators see at warpai.lovable.app/u/your-username.
+          This is what other creators see at blackwhole.online/u/your-username.
         </p>
 
         <div className="mt-8 space-y-5">

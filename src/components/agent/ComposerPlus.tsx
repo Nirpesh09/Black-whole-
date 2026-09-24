@@ -98,7 +98,7 @@ const INTEGRATIONS: Action[] = [
 ];
 
 const OWNER: Action[] = [
-  { icon: Terminal, label: "Warp Master", hint: "Owner control console", to: "/warp-master" },
+  { icon: Terminal, label: "Black Hole Master", hint: "Owner control console", to: "/warp-master" },
 ];
 
 export function ComposerPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {

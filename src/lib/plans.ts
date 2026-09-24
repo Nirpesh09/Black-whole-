@@ -1,9 +1,9 @@
 /**
- * Warp subscription catalogue.
+ * Black Hole subscription catalogue.
  *
  * Three tiers now exist:
  *   free    — build with your own connected provider key.
- *   pro     — $9/mo, Warp-hosted Power + Max modes.
+ *   pro     — $9/mo, Black Hole-hosted Power + Max modes.
  *   premium — $14/mo, everything in Pro plus Ultra (the most capable
  *             frontier reasoning model available through Lovable AI).
  *
@@ -48,7 +48,7 @@ export const WARP_PLANS: WarpPlan[] = [
       "3 websites",
       "Connect your own provider key",
       "AI plan & build",
-      "Publish to a Warp subdomain",
+      "Publish to a Black Hole subdomain",
     ],
   },
   {
@@ -61,7 +61,7 @@ export const WARP_PLANS: WarpPlan[] = [
     features: [
       "Unlimited websites",
       "Power & Max build modes",
-      "Warp Agent + Superagent",
+      "Black Hole Agent + Superagent",
       "Custom domain",
       "Analytics dashboard",
       "Priority support",
@@ -72,14 +72,14 @@ export const WARP_PLANS: WarpPlan[] = [
     name: "Premium",
     price: 14,
     amount: 1400,
-    tagline: "The most powerful reasoning model Warp can run.",
+    tagline: "The most powerful reasoning model Black Hole can run.",
     highlight: "Most powerful",
     features: [
       "Everything in Pro",
       `Ultra mode — ${ULTRA_MONTHLY_CREDITS} runs every month`,
       "Frontier reasoning (GPT-6 Astra class)",
       "Buy extra Ultra runs any time",
-      "Highest build quality on Warp",
+      "Highest build quality on Black Hole",
       "Priority support",
     ],
   },

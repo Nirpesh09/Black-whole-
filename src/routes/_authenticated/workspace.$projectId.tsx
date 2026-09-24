@@ -55,10 +55,10 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   }),
   head: () => ({
     meta: [
-      { title: "Workspace — Warp" },
-      { name: "description", content: "Build, inspect, test, and publish your Warp project." },
-      { property: "og:title", content: "Workspace — Warp" },
-      { property: "og:description", content: "Build, inspect, test, and publish your Warp project." },
+      { title: "Workspace — Black Hole" },
+      { name: "description", content: "Build, inspect, test, and publish your Black Hole project." },
+      { property: "og:title", content: "Workspace — Black Hole" },
+      { property: "og:description", content: "Build, inspect, test, and publish your Black Hole project." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -330,7 +330,7 @@ function Workspace() {
                 >
                   <CosmicLogo size={56} animated={false} />
                 </motion.div>
-                <p className="text-sm text-muted-foreground">Warp is building your site…</p>
+                <p className="text-sm text-muted-foreground">Black Hole is building your site…</p>
               </div>
             )}
             {html && view === "preview" && (
@@ -532,7 +532,7 @@ function PublishDialog({
               ) : (
                 <Rocket className="h-4 w-4" />
               )}
-              Publish to Warp
+              Publish to Black Hole
             </button>
           </div>
         ) : (

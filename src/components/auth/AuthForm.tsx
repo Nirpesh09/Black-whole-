@@ -331,7 +331,7 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
           {adminPortal ? "Admin sign-in" : mode === "signin" ? "Welcome back" : "Create your account"}
         </h1>
         <p className="mt-1.5 text-center text-sm text-[#78716C]">
-          Warp your idea into a website — in seconds.
+          Black Hole your idea into a website — in seconds.
         </p>
 
         {/* Tab switcher */}

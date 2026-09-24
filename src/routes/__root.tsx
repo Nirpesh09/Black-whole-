@@ -81,18 +81,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Warp — AI Website Builder | Build & Publish in Seconds" },
+      { title: "Black Hole — AI Website Builder | Build & Publish in Seconds" },
       {
         name: "description",
         content:
-          "Warp is the fastest AI website builder. Describe your idea and Warp plans, designs, codes, and publishes a production-ready website instantly — no coding needed.",
+          "Black Hole is the fastest AI website builder. Describe your idea and Black Hole plans, designs, codes, and publishes a production-ready website instantly — no coding needed.",
       },
       {
         name: "keywords",
         content:
           "AI website builder, build website with AI, no-code website builder, warp AI, publish website AI",
       },
-      { name: "author", content: "Warp" },
+      { name: "author", content: "Black Hole" },
       { name: "robots", content: "index, follow" },
       { name: "theme-color", content: "#F2532A" },
       { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
@@ -101,25 +101,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "google-site-verification", content: "H28q8Ovk6T--KLR6bMNZGvmFiCcfzo6559X_UmJTcN8" },
       // Open Graph
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "Warp — Build Websites with AI" },
+      { property: "og:title", content: "Black Hole — Build Websites with AI" },
       {
         property: "og:description",
         content:
-          "Describe your idea. Warp builds and publishes a real website in seconds. No code needed.",
+          "Describe your idea. Black Hole builds and publishes a real website in seconds. No code needed.",
       },
-      { property: "og:site_name", content: "Warp" },
+      { property: "og:site_name", content: "Black Hole" },
       { property: "og:locale", content: "en_US" },
       // Twitter / X
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@warpai" },
-      { name: "twitter:title", content: "Warp — Build with AI" },
-      { name: "twitter:description", content: "Warp your idea into a website in seconds." },
+      { name: "twitter:title", content: "Black Hole — Build with AI" },
+      { name: "twitter:description", content: "Black Hole your idea into a website in seconds." },
       // Mobile / PWA
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "Warp" },
-      { name: "application-name", content: "Warp" },
+      { name: "apple-mobile-web-app-title", content: "Black Hole" },
+      { name: "application-name", content: "Black Hole" },
       { name: "msapplication-TileColor", content: "#F2532A" },
     ],
     links: [
@@ -138,21 +138,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "@graph": [
             {
               "@type": "WebSite",
-              url: "https://warpai.lovable.app/",
-              name: "Warp",
+              url: "https://blackwhole.online/",
+              name: "Black Hole",
               description: "AI website builder",
               potentialAction: {
                 "@type": "SearchAction",
-                target: "https://warpai.lovable.app/showcase?q={search_term_string}",
+                target: "https://blackwhole.online/showcase?q={search_term_string}",
                 "query-input": "required name=search_term_string",
               },
             },
             {
               "@type": "SoftwareApplication",
-              name: "Warp",
+              name: "Black Hole",
               applicationCategory: "WebApplication",
               operatingSystem: "Web Browser",
-              url: "https://warpai.lovable.app/",
+              url: "https://blackwhole.online/",
               offers: [
                 { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
                 { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
@@ -165,14 +165,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             },
             {
               "@type": "Organization",
-              name: "Warp AI",
-              url: "https://warpai.lovable.app/",
-              logo: "https://warpai.lovable.app/favicon.svg",
+              name: "Black Hole",
+              url: "https://blackwhole.online/",
+              logo: "https://blackwhole.online/favicon.svg",
               sameAs: [],
               contactPoint: {
                 "@type": "ContactPoint",
                 contactType: "customer support",
-                email: "support@warpai.app",
+                email: "support@blackwhole.online",
               },
             },
           ],

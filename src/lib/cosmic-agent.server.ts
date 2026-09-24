@@ -1,4 +1,4 @@
-// Server-only AI logic for the Warp agent.
+// Server-only AI logic for the Black Hole agent.
 // Uses generateObject (not generateText + Output.object) for reliable structured output
 // across all providers including Google's OpenAI-compatible Gemini endpoint.
 import { generateObject, generateText } from "ai";
@@ -74,7 +74,7 @@ Extracted page content:
 """${ref.text}"""`;
 }
 
-const PERSONA = `You are Warp, a friendly, highly competent senior product engineer who builds beautiful, modern websites. You are warm, concise, and confident — like a great pair-programmer. You build production-quality, visually striking single-page websites.`;
+const PERSONA = `You are Black Hole, a friendly, highly competent senior product engineer who builds beautiful, modern websites. You are warm, concise, and confident — like a great pair-programmer. You build production-quality, visually striking single-page websites.`;
 
 export type ClarifyQuestion = {
   question: string;

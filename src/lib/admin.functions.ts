@@ -28,7 +28,7 @@ export const amIAdmin = createServerFn({ method: "GET" })
     return { isAdmin: !!data, userId: context.userId };
   });
 
-/** Am I the Warp Master owner? (owner-only super tool) */
+/** Am I the Black Hole Master owner? (owner-only super tool) */
 export const amIOwner = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -476,7 +476,7 @@ async function sendModerationEmail(to: string, subject: string, text: string) {
       "X-Connection-Api-Key": RESEND_API_KEY,
     },
     body: JSON.stringify({
-      from: "Warp <onboarding@resend.dev>",
+      from: "Black Hole <onboarding@resend.dev>",
       to: [to],
       subject,
       text,

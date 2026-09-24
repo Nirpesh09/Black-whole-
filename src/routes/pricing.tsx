@@ -8,13 +8,13 @@ import { WARP_PLANS, ULTRA_PACK, ULTRA_MONTHLY_CREDITS } from "@/lib/plans";
 export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
-      { title: "Pricing — Warp" },
+      { title: "Pricing — Black Hole" },
       {
         name: "description",
         content:
-          "Warp pricing: start free with your own API key, go Pro for Warp's build models, or Premium for Ultra — the most capable reasoning model on Warp.",
+          "Black Hole pricing: start free with your own API key, go Pro for Black Hole's build models, or Premium for Ultra — the most capable reasoning model on Black Hole.",
       },
-      { property: "og:title", content: "Pricing — Warp" },
+      { property: "og:title", content: "Pricing — Black Hole" },
       {
         property: "og:description",
         content:
@@ -22,9 +22,9 @@ export const Route = createFileRoute("/pricing")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:url", content: "https://warpai.lovable.app/pricing" },
+      { property: "og:url", content: "https://blackwhole.online/pricing" },
     ],
-    links: [{ rel: "canonical", href: "https://warpai.lovable.app/pricing" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/pricing" }],
   }),
   component: PricingPage,
 });
@@ -52,7 +52,7 @@ function PricingPage() {
        <div className="relative mx-auto max-w-3xl text-center">
          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-primary"><Sparkles className="h-3.5 w-3.5" /> Plans that scale with your build</span>
          <h1 className="mt-6 font-display text-4xl font-bold tracking-[-.04em] sm:text-6xl">Build free. Upgrade for <span className="text-primary">more power.</span></h1>
-         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">No fake balances and no hidden model claims. Free uses your provider key; paid plans unlock Warp-hosted models.</p>
+         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">No fake balances and no hidden model claims. Free uses your provider key; paid plans unlock Black Hole-hosted models.</p>
       </div>
 
       <div className="mx-auto mt-12 grid max-w-6xl gap-6 md:grid-cols-3">

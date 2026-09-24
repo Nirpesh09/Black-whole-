@@ -6,17 +6,17 @@ import { SuperagentLogo } from "@/components/agent/SuperagentLogo";
 export const Route = createFileRoute("/_authenticated/agent/")({
   head: () => ({
     meta: [
-      { title: "Superagent — Warp AI" },
+      { title: "Superagent — Black Hole" },
       {
         name: "description",
         content:
-          "Chat with Warp Superagent while she searches the live web, opens real pages in a browser beside you, and runs real commands.",
+          "Chat with Black Hole Superagent while she searches the live web, opens real pages in a browser beside you, and runs real commands.",
       },
-      { property: "og:title", content: "Superagent — Warp AI" },
+      { property: "og:title", content: "Superagent — Black Hole" },
       {
         property: "og:description",
         content:
-          "Chat with Warp Superagent while she searches the live web, opens real pages in a browser beside you, and runs real commands.",
+          "Chat with Black Hole Superagent while she searches the live web, opens real pages in a browser beside you, and runs real commands.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

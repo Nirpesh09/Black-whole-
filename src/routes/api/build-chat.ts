@@ -276,14 +276,14 @@ export const Route = createFileRoute("/api/build-chat")({
           byokRelease = () => releaseByokKey(token);
         }
 
-        // Warp-hosted Power/Max run on Warp's inference budget: Pro and owner
+        // Black Hole-hosted Power/Max run on Black Hole's inference budget: Pro and owner
         // only. Everyone else builds with their own connected provider key.
         if (
           !isOwnKeyModel(body.model) &&
           !canUseModel(modelId, { isPro, isOwner: !!isOwner, isPremium })
         ) {
           return new Response(
-            "Power and Max run on Warp's own models and need a Pro plan. Ultra needs Premium. Connect your own provider API key to keep building for free.",
+            "Power and Max run on Black Hole's own models and need a Pro plan. Ultra needs Premium. Connect your own provider API key to keep building for free.",
             { status: 402 },
           );
         }
@@ -409,7 +409,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
 
         const system = [
-          `You are Warp Agent — the concise builder inside Warp. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+          `You are Black Hole Agent — the concise builder inside Black Hole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
           `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
           `Current files in this project: ${
             existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
@@ -640,7 +640,7 @@ export const Route = createFileRoute("/api/build-chat")({
               try {
                 const res = await fetch(target, {
                   signal: controller.signal,
-                  headers: { "user-agent": "WarpAI-Agent/1.0" },
+                  headers: { "user-agent": "Black Hole-Agent/1.0" },
                 });
                 const raw = await res.text();
                 const body = raw.slice(0, 200_000);

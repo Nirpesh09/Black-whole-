@@ -31,5 +31,5 @@ Disallow: /reset-password
 # Crawl-delay hint for polite bots
 Crawl-delay: 2
 
-Sitemap: https://warpai.lovable.app/sitemap.xml
+Sitemap: https://blackwhole.online/sitemap.xml
 

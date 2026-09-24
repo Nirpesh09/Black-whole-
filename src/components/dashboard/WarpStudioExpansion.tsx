@@ -39,7 +39,7 @@ export function WarpStudioExpansion() {
         >
           <p className="text-xs font-semibold uppercase text-primary">From thought to shipped</p>
           <h2 id="warp-studio-finale" className="mt-3 font-display text-4xl font-bold sm:text-6xl lg:text-7xl">
-            Warp Studio
+            Black Hole Studio
           </h2>
           <p className="mt-4 max-w-xl text-sm leading-7 text-muted-foreground sm:text-base">
             One continuous space to reason, build, inspect, and publish.

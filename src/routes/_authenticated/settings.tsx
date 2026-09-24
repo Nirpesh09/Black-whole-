@@ -41,7 +41,7 @@ import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/settings")({
-  head: () => ({ meta: [{ title: "Settings — Warp" }] }),
+  head: () => ({ meta: [{ title: "Settings — Black Hole" }] }),
   component: SettingsPage,
 });
 
@@ -158,7 +158,7 @@ function AccountTab() {
     <div className="space-y-5">
       <div>
         <h2 className="font-display text-lg font-semibold">Account</h2>
-        <p className="text-sm text-muted-foreground">Manage your Warp profile.</p>
+        <p className="text-sm text-muted-foreground">Manage your Black Hole profile.</p>
       </div>
       <div className="max-w-sm space-y-2">
         <label className="text-sm font-medium">Display name</label>
@@ -239,7 +239,7 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
         <div className={`rounded-xl border p-5 ${plan === "free" ? "border-primary/50" : "border-border/60"}`}>
           <div className="font-display text-lg font-semibold">Free</div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Unlimited standard builds on the workspace keys · Warp badge on sites
+            Unlimited standard builds on the workspace keys · Black Hole badge on sites
           </p>
           <button
             disabled
@@ -252,7 +252,7 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
           <div className="flex items-center gap-2 font-display text-lg font-semibold">
             Pro <Sparkles className="h-4 w-4 text-accent" />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">More credits · Remove Warp badge · Priority builds</p>
+          <p className="mt-1 text-sm text-muted-foreground">More credits · Remove Black Hole badge · Priority builds</p>
           <button
             disabled={plan === "pro"}
             onClick={() => { window.location.href = "/pricing"; }}
@@ -329,8 +329,8 @@ function InviteTab() {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "Build websites with Warp",
-          text: `Join me on Warp and we both get ${info?.bonus ?? 10} free credits!`,
+          title: "Build websites with Black Hole",
+          text: `Join me on Black Hole and we both get ${info?.bonus ?? 10} free credits!`,
           url: link,
         });
       } catch {
@@ -430,7 +430,7 @@ function SourceControlTab() {
 }
 
 function PublishingTab() {
-  return <div className="space-y-5"><div><h2 className="font-display text-lg font-semibold">Publishing</h2><p className="text-sm text-muted-foreground">Warp publishing and Vercel deployment live inside each project, where deployment status can be verified.</p></div><Button asChild><Link to="/dashboard"><Rocket /> Open a project</Link></Button></div>;
+  return <div className="space-y-5"><div><h2 className="font-display text-lg font-semibold">Publishing</h2><p className="text-sm text-muted-foreground">Black Hole publishing and Vercel deployment live inside each project, where deployment status can be verified.</p></div><Button asChild><Link to="/dashboard"><Rocket /> Open a project</Link></Button></div>;
 }
 
 function NotificationsTab() {
@@ -446,7 +446,7 @@ function AppearanceTab() {
     <div className="space-y-5">
       <div>
         <h2 className="font-display text-lg font-semibold">Appearance</h2>
-        <p className="text-sm text-muted-foreground">Warp uses a bright, opaque engineering studio designed for long sessions.</p>
+        <p className="text-sm text-muted-foreground">Black Hole uses a bright, opaque engineering studio designed for long sessions.</p>
       </div>
       <div className="flex items-center gap-4 rounded-xl border border-primary/40 bg-card/40 p-4">
         <div className="h-16 w-24 rounded-md border border-border bg-background" />

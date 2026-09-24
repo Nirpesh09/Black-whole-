@@ -38,7 +38,7 @@ export function listRepos(token: string) {
 export function createRepo(token: string, name: string, isPrivate: boolean) {
   return gh<{ full_name: string; html_url: string; default_branch: string }>(token, "/user/repos", {
     method: "POST",
-    body: { name, private: isPrivate, auto_init: true, description: "Built with Warp AI" },
+    body: { name, private: isPrivate, auto_init: true, description: "Built with Black Hole" },
   });
 }
 

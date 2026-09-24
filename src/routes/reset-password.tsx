@@ -8,10 +8,10 @@ import { WarpLogo } from "@/components/WarpLogo";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Choose a new password — Warp" },
-      { name: "description", content: "Securely choose a new password for your Warp account." },
-      { property: "og:title", content: "Choose a new password — Warp" },
-      { property: "og:description", content: "Securely reset your Warp account password." },
+      { title: "Choose a new password — Black Hole" },
+      { name: "description", content: "Securely choose a new password for your Black Hole account." },
+      { property: "og:title", content: "Choose a new password — Black Hole" },
+      { property: "og:description", content: "Securely reset your Black Hole account password." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

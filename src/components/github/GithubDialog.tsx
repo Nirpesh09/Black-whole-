@@ -25,7 +25,7 @@ import {
 } from "@/lib/github.functions";
 
 const TOKEN_URL =
-  "https://github.com/settings/tokens/new?scopes=repo&description=Warp%20AI%20one-click%20sync";
+  "https://github.com/settings/tokens/new?scopes=repo&description=Black Hole%20AI%20one-click%20sync";
 
 export function useGithubStatus(enabled = true) {
   const fn = useServerFn(githubStatus);

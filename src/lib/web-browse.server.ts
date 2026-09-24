@@ -61,7 +61,7 @@ export async function browsePage(url: string) {
     target = safeWebsiteUrl(url).toString();
     const res = await fetch(target, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0; +https://warpai.lovable.app)",
+        "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0; +https://blackwhole.online)",
         Accept: "text/html,application/xhtml+xml",
         "Accept-Language": "en-US,en;q=0.9",
         DNT: "1",

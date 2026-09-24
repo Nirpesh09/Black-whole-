@@ -16,7 +16,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/warp-master")({
-  head: () => ({ meta: [{ title: "Warp Master" }] }),
+  head: () => ({ meta: [{ title: "Black Hole Master" }] }),
   component: WarpMasterPage,
 });
 
@@ -371,7 +371,7 @@ function ChatInput({
   onChange,
   onSubmit,
   busy,
-  placeholder = "What would you like Warp Master to do?",
+  placeholder = "What would you like Black Hole Master to do?",
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -595,7 +595,7 @@ function WarpMasterPage() {
             <Zap className="h-5 w-5 text-white" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-white leading-tight">Warp Master</h1>
+            <h1 className="text-base font-bold text-white leading-tight">Black Hole Master</h1>
             <p className="text-[11px] text-white/40">Unrestricted platform control</p>
           </div>
         </div>
@@ -631,7 +631,7 @@ function WarpMasterPage() {
               <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl" style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)", boxShadow: "0 0 60px rgba(99,102,241,0.35)" }}>
                 <Zap className="h-8 w-8 text-white" />
               </div>
-              <h2 className="mb-2 text-2xl font-bold text-white">Warp Master</h2>
+              <h2 className="mb-2 text-2xl font-bold text-white">Black Hole Master</h2>
               <p className="mb-8 max-w-md text-sm leading-relaxed text-white/45">
                 I have full access to your platform — files, shell, database, git, users, and packages.
                 Describe what you need and I'll get it done.
@@ -680,7 +680,7 @@ function WarpMasterPage() {
             busy={busy}
           />
           <p className="mt-2 text-center text-[11px] text-white/25">
-            Warp Master has unrestricted platform access · owner-only · changes are irreversible
+            Black Hole Master has unrestricted platform access · owner-only · changes are irreversible
           </p>
         </div>
       </div>

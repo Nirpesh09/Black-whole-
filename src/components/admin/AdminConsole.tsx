@@ -70,7 +70,7 @@ export function AdminPage() {
             You don't have access to the admin panel.
           </p>
           <Link to="/agent" className="mt-4 inline-block text-sm font-medium text-[#6366F1] underline">
-            Back to Warp
+            Back to Black Hole
           </Link>
         </div>
       </Centered>
@@ -89,7 +89,7 @@ export function AdminPage() {
             </p>
           </div>
           <Link to="/agent" className="text-sm font-medium text-[#6366F1]">
-            ← Warp
+            ← Black Hole
           </Link>
         </div>
       </header>

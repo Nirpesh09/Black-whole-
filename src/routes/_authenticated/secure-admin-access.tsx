@@ -167,7 +167,7 @@ function SecureAdminAccess() {
         <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Restricted</h1>
         <p className="mt-1 text-sm text-[#6B6B6B]">This area is not available for your account.</p>
         <Link to="/agent" className="mt-4 inline-block text-sm font-medium text-[#6366F1] underline">
-          Back to Warp
+          Back to Black Hole
         </Link>
       </Shell>
     );
