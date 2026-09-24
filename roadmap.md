@@ -3,8 +3,8 @@
 
 - [x] Replace homepage opening with the interactive Singularity Horizon hero
 
-- [ ] Rebuild dashboard as a single-composer singularity studio
-- [ ] Move recent projects to a profile-accessible Projects page
-- [ ] Apply the supplied Black Hole logo across shared brand surfaces
-- [ ] Convert homepage to black, add model-cost comparison, remove homepage pricing
-- [ ] Verify desktop and mobile flows
+- [x] Rebuild dashboard as a single-composer singularity studio
+- [x] Move recent projects to a profile-accessible Projects page
+- [x] Apply the supplied Black Hole logo across shared brand surfaces
+- [x] Convert homepage to black, add model-cost comparison, remove homepage pricing
+- [x] Verify desktop and mobile flows
