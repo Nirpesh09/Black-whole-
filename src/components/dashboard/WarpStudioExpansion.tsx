@@ -24,7 +24,7 @@ export function WarpStudioExpansion() {
   const detailsOpacity = useTransform(scrollYProgress, [0.7, 0.91], [0, 1]);
 
   return (
-    <section ref={stageRef} className="relative -mx-4 mt-16 h-[220vh] sm:-mx-8" aria-labelledby="warp-studio-finale">
+    <section ref={stageRef} className="relative left-1/2 mt-16 h-[220vh] w-screen -translate-x-1/2" aria-labelledby="warp-studio-finale">
       <div className="sticky top-0 h-[100dvh] min-h-[640px] overflow-hidden border-y border-border bg-background">
         <motion.div
           className="absolute inset-0 overflow-hidden"
