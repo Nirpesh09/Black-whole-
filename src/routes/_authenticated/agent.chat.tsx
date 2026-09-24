@@ -5,6 +5,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgentContext } from "@/components/agent/agent-context";
 import { AgentFace, type FaceState } from "@/components/agent/AgentFace";
+import { AgentActivityCard } from "@/components/agent/AgentActivityCard";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -218,25 +219,11 @@ function SuperagentChat() {
             return (
               <div key={message.id} className="space-y-1.5">
                 {message.role === "assistant" && tools.length > 0 && (
-                  <ul className="space-y-1">
-                    {tools.map((part, index) => {
-                      const meta = toolLabel(part.type);
-                      if (!meta) return null;
-                      const Icon = meta.icon;
-                      const done = part.state === "output-available";
-                      return (
-                        <li
-                          key={`${part.type}-${index}`}
-                          className="flex items-center gap-2 rounded-lg border border-border bg-secondary/40 px-2.5 py-1.5 text-xs text-muted-foreground"
-                        >
-                          <Icon className={`h-3.5 w-3.5 ${done ? "text-success" : "animate-pulse text-primary"}`} />
-                          <span className="truncate">
-                            {done ? (part.output?.summary ?? meta.label) : meta.label}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <AgentActivityCard
+                    parts={parts}
+                    streaming={busy && message.id === messages[messages.length - 1]?.id}
+                    title={busy && message.id === messages[messages.length - 1]?.id ? "Superagent is working" : undefined}
+                  />
                 )}
                 {text && (
                   <Message from={message.role === "user" ? "user" : "assistant"}>

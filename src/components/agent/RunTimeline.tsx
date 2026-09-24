@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { collectActivity, type Activity, type AnyPart } from "./activity";
-import { ExecutionChecklist } from "./ExecutionChecklist";
+import { AgentActivityCard } from "./AgentActivityCard";
 import { BreathingGlow } from "./ActivityBox";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 
@@ -459,7 +459,7 @@ export function AgentRun({
         </motion.p>
       )}
 
-      {hasWork && <ExecutionChecklist parts={parts} streaming={streaming} />}
+      {hasWork && <AgentActivityCard parts={parts} streaming={streaming} />}
 
       <AnimatePresence initial={false}>
         {streaming && hasWork && <KeepChattingBanner key="banner" />}
