@@ -23,15 +23,15 @@ export function AdStrip({
   const height = placement === "panel" ? 48 : placement === "bar" ? 48 : 56;
   return (
     <div
-      className={`w-full shrink-0 overflow-hidden border-t border-border/70 bg-secondary/30 ${className}`}
-      style={{ height, maxHeight: height }}
+      className={`relative w-full shrink-0 overflow-hidden border-t border-border/70 bg-secondary/30 [contain:strict] [&_iframe]:!h-full [&_iframe]:!max-h-full [&_iframe]:!min-h-0 [&_iframe]:!w-full [&_ins]:!h-full [&_ins]:!max-h-full [&_ins]:!min-h-0 ${className}`}
+      style={{ height, minHeight: height, maxHeight: height, flexBasis: height }}
       aria-label="Advertisement"
     >
-      <div className="mx-auto flex h-full max-w-5xl items-center justify-center overflow-hidden px-3 py-1">
+      <div className="absolute inset-0 mx-auto flex max-w-5xl items-center justify-center overflow-hidden px-3 py-1">
         <AdUnit
           slot={slot}
           format="horizontal"
-          style={{ height: "100%", maxHeight: height, overflow: "hidden", width: "100%" }}
+          style={{ height: "100%", minHeight: 0, maxHeight: height, overflow: "hidden", width: "100%" }}
           className="h-full w-full overflow-hidden [&_.adsbygoogle]:!h-full [&_.adsbygoogle]:!max-h-full [&_.adsbygoogle]:!min-h-0"
         />
       </div>

@@ -1,4 +1,5 @@
 ## In progress
+- [x] Lock all signed-in ads to slim strips and persist first-time studio onboarding
 - [x] Publish an example-led guide for building a website with AI and add it to search discovery paths
 - [x] Rebuild the workspace as the selected light studio interface with readable activity and single-surface mobile navigation
 - [x] Bright engineering-studio dashboard with animated prompt examples, real previews, and Superagent access

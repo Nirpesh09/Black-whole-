@@ -30,8 +30,10 @@ const STEPS = [
   },
 ] as const;
 
-function storageKey(userId?: string | null) {
-  return `warp.studio.tour.${userId ?? "anon"}`;
+const GLOBAL_STORAGE_KEY = "warp.studio.tour.completed";
+
+function storageKey(userId: string) {
+  return `warp.studio.tour.${userId}`;
 }
 
 export function StudioOnboarding({ userId }: { userId?: string | null }) {
@@ -39,16 +41,24 @@ export function StudioOnboarding({ userId }: { userId?: string | null }) {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
+    // Wait for the signed-in account to resolve. Opening under an anonymous key
+    // first caused the tour to mount again when the session refreshed.
+    if (!userId) return;
     try {
-      if (!localStorage.getItem(storageKey(userId))) setOpen(true);
+      const completed =
+        localStorage.getItem(GLOBAL_STORAGE_KEY) || localStorage.getItem(storageKey(userId));
+      setOpen(!completed);
     } catch {
       /* storage blocked — skip the tour rather than break the studio */
+      setOpen(false);
     }
   }, [userId]);
 
   function dismiss() {
     try {
-      localStorage.setItem(storageKey(userId), new Date().toISOString());
+      const completedAt = new Date().toISOString();
+      localStorage.setItem(GLOBAL_STORAGE_KEY, completedAt);
+      if (userId) localStorage.setItem(storageKey(userId), completedAt);
     } catch {
       /* ignore */
     }
