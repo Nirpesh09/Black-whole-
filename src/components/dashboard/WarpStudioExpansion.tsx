@@ -19,12 +19,10 @@ export function WarpStudioExpansion() {
   });
   const sceneScale = useTransform(scrollYProgress, [0, 0.42, 1], reducedMotion ? [1, 1, 1] : [0.72, 0.9, 1]);
   const sceneRadius = useTransform(scrollYProgress, [0, 0.32, 0.78], ["18%", "58%", "100%"]);
-  const titleOpacity = useTransform(scrollYProgress, [0.48, 0.72], [0, 1]);
-  const titleY = useTransform(scrollYProgress, [0.48, 0.78], reducedMotion ? [0, 0] : [40, 0]);
-  const detailsOpacity = useTransform(scrollYProgress, [0.7, 0.91], [0, 1]);
+  const titleY = useTransform(scrollYProgress, [0, 0.58], reducedMotion ? [0, 0] : [32, 0]);
 
   return (
-    <section ref={stageRef} className="relative left-1/2 mt-16 h-[220vh] w-screen -translate-x-1/2" aria-labelledby="warp-studio-finale">
+    <section ref={stageRef} className="relative mt-16 ml-[calc(50%-50vw)] h-[220vh] w-screen" aria-labelledby="warp-studio-finale">
       <div className="sticky top-0 h-[100dvh] min-h-[640px] overflow-hidden border-y border-border bg-background">
         <motion.div
           className="absolute inset-0 overflow-hidden"
@@ -37,7 +35,7 @@ export function WarpStudioExpansion() {
 
         <motion.div
           className="relative z-10 mx-auto flex h-full max-w-6xl flex-col items-center justify-end px-5 pb-16 text-center sm:px-8 sm:pb-20"
-          style={{ opacity: titleOpacity, y: titleY }}
+          style={{ y: titleY }}
         >
           <p className="text-xs font-semibold uppercase text-primary">From thought to shipped</p>
           <h2 id="warp-studio-finale" className="mt-3 font-display text-4xl font-bold sm:text-6xl lg:text-7xl">
@@ -48,7 +46,6 @@ export function WarpStudioExpansion() {
           </p>
           <motion.ul
             className="mt-8 grid w-full max-w-4xl grid-cols-2 gap-x-5 gap-y-5 border-y border-border bg-background/75 px-4 py-5 text-left backdrop-blur-xl lg:grid-cols-4"
-            style={{ opacity: detailsOpacity }}
           >
             {STUDIO_DETAILS.map(({ icon: Icon, label, detail }) => (
               <li key={label} className="min-w-0">
