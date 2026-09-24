@@ -15,7 +15,21 @@ import {
   getAdminEntryState,
   lockAdminConsole,
   unlockAdminConsole,
+  verifyAdminStepUp,
 } from "@/lib/secure-admin.functions";
+import { AdminDevicesPanel } from "@/components/admin/AdminDevicesPanel";
+
+/** Stable, non-identifying browser signal mixed into the server fingerprint. */
+function browserSignal(): string {
+  if (typeof window === "undefined") return "";
+  const n = window.navigator;
+  return [
+    `${window.screen.width}x${window.screen.height}x${window.screen.colorDepth}`,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    n.hardwareConcurrency ?? "",
+    n.platform ?? "",
+  ].join("|");
+}
 import { AdminPage } from "@/components/admin/AdminConsole";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,6 +76,9 @@ function SecureAdminAccess() {
   const completeRegister = useServerFn(finishBiometricRegistration);
   const beginVerify = useServerFn(startBiometricVerification);
   const completeVerify = useServerFn(finishBiometricVerification);
+  const confirmStepUp = useServerFn(verifyAdminStepUp);
+  const [stepUp, setStepUp] = useState(false);
+  const [emailCode, setEmailCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
   const [useCode, setUseCode] = useState(false);
@@ -117,7 +134,7 @@ function SecureAdminAccess() {
         return;
       }
       const assertion = await startAuthentication({ optionsJSON: start.options as never });
-      const res = await completeVerify({ data: { response: assertion, grantAdmin: true } });
+      const res = await completeVerify({ data: { response: assertion, grantAdmin: true, fp: browserSignal() } });
       if (!res.ok) toast.error(res.error);
       else toast.success("Verified.");
       void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
@@ -131,9 +148,12 @@ function SecureAdminAccess() {
   async function submitCode() {
     setBusy(true);
     try {
-      const res = await unlockWithCode({ data: { code } });
-      if (!res.ok) toast.error(res.error);
-      else {
+      const res = await unlockWithCode({ data: { code, fp: browserSignal() } });
+      if (!res.ok) {
+        toast.error(res.error);
+        if ("stepUp" in res && res.stepUp) setStepUp(true);
+        void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+      } else {
         setCode("");
         void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
       }
@@ -143,9 +163,25 @@ function SecureAdminAccess() {
   }
 
 
+  async function submitEmailCode() {
+    setBusy(true);
+    try {
+      const res = await confirmStepUp({ data: { code: emailCode, fp: browserSignal() } });
+      if (!res.ok) toast.error(res.error);
+      else {
+        setStepUp(false);
+        setEmailCode("");
+        toast.success("Browser trusted.");
+      }
+      void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const { data: state, isLoading } = useQuery({
     queryKey: ["adminEntryState"],
-    queryFn: () => fetchState(),
+    queryFn: () => fetchState({ data: { fp: browserSignal() } }),
     refetchInterval: 60_000,
   });
 
@@ -185,6 +221,46 @@ function SecureAdminAccess() {
     );
   }
 
+  if (state.gate !== "ok") {
+    const title =
+      state.gate === "vpn" ? "VPN detected" : state.gate === "host" ? "Wrong address" : "Browser not approved";
+    return (
+      <Shell>
+        <ShieldAlert className="h-6 w-6 text-[#ef4444]" />
+        <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">{title}</h1>
+        <p className="mt-1 text-sm text-[#6B6B6B]">{state.gateMessage}</p>
+        {state.gate === "pending" && (
+          <p className="mt-2 text-xs text-[#6B6B6B]">
+            The owner can approve it from a trusted browser in Admin → Trusted browsers. This page checks again every minute.
+          </p>
+        )}
+        {state.gate === "vpn" && (
+          <p className="mt-2 text-xs text-[#6B6B6B]">This attempt was recorded in the security log.</p>
+        )}
+      </Shell>
+    );
+  }
+
+  if (stepUp) {
+    return (
+      <Shell>
+        <ShieldCheck className="h-6 w-6 text-[#F2532A]" />
+        <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Check your email</h1>
+        <p className="mt-1 text-sm text-[#6B6B6B]">Enter the one-time code we emailed you to trust this browser.</p>
+        <Input
+          className="mt-4"
+          value={emailCode}
+          onChange={(e) => setEmailCode(e.target.value)}
+          placeholder="Email code"
+          autoComplete="one-time-code"
+        />
+        <Button className="mt-3 w-full" onClick={submitEmailCode} disabled={busy || emailCode.length < 4}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify"}
+        </Button>
+      </Shell>
+    );
+  }
+
   if (state.hasGrant) {
     return (
       <div>
@@ -203,6 +279,7 @@ function SecureAdminAccess() {
             Lock console
           </Button>
         </div>
+        {state.isOwner && <AdminDevicesPanel />}
         <AdminPage />
       </div>
     );
