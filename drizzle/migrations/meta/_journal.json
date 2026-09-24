@@ -36,6 +36,13 @@
       "when": 1790250253614,
       "tag": "0004_admin_device_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790250816253,
+      "tag": "0005_reset_admin_devices_new_fingerprint",
+      "breakpoints": true
     }
   ]
 }
