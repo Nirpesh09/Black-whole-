@@ -25,11 +25,6 @@ const PANEL = 0.28;
 
 type Tab = "timeline" | "files" | "commands" | "research" | "errors";
 
-function toolName(s: ActivityStep) {
-  return s.key.startsWith("tool:") ? "" : "";
-}
-void toolName;
-
 function isCommand(s: ActivityStep) {
   return s.kind === "tool" && /command/i.test(s.label);
 }
@@ -310,7 +305,7 @@ function StepList({ steps, withOutput }: { steps: ActivityStep[]; withOutput?: b
     <ol className="relative space-y-2 border-l border-border pl-4">
       {steps.map((s) => {
         const expandable = s.input !== undefined || s.output !== undefined || !!s.error;
-        const isOpen = openKey === s.key || (withOutput && openKey === null && false);
+        const isOpen = openKey === s.key;
         return (
           <li key={s.key} className="relative">
             <span className="absolute -left-[21px] top-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-card">
