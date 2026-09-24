@@ -31,8 +31,8 @@ export function WarpWordmark({ size = 36 }: { size?: number }) {
   return (
     <div className="flex items-center gap-2.5">
       <WarpLogo size={size} animated={false} />
-      <span className="font-display text-[28px] font-extrabold text-foreground">
-        WARP
+      <span className="font-display text-[22px] font-extrabold tracking-tight whitespace-nowrap text-foreground">
+        BLACK HOLE
       </span>
     </div>
   );
