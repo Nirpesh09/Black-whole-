@@ -167,7 +167,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               "@type": "Organization",
               name: "Black Hole",
               url: "https://blackwhole.online/",
-              logo: "https://blackwhole.online/favicon.svg",
+              logo: "https://blackwhole.online/favicon.png",
               sameAs: [],
               contactPoint: {
                 "@type": "ContactPoint",

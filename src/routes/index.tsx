@@ -33,6 +33,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Turn an idea into a polished, production-ready website with Black Hole." },
       { property: "og:title", content: "Black Hole — AI Website Builder" },
       { property: "og:description", content: "Turn an idea into a polished, production-ready website with Black Hole." },
+      { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
+      { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
