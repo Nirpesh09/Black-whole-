@@ -8,7 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard, BadgeCheck, BarChart3, CreditCard } from "lucide-react";
+import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard, BadgeCheck, BarChart3, CreditCard, FolderOpen } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 import { cleanSignOut } from "@/lib/sign-out";
 import { Button } from "@/components/ui/button";
@@ -74,12 +74,12 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link to="/dashboard" className="cursor-pointer">
-              <LayoutDashboard className="mr-2 h-4 w-4" /> Dashboard
+              <LayoutDashboard className="mr-2 h-4 w-4" /> New project
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to="/" className="cursor-pointer">
-              <Sparkles className="mr-2 h-4 w-4" /> New project
+            <Link to="/projects" className="cursor-pointer">
+              <FolderOpen className="mr-2 h-4 w-4" /> Projects
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>

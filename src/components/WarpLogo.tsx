@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import logoAsset from "@/assets/warp-logo.jpeg.asset.json";
+import logoAsset from "@/assets/black-hole-logo.png.asset.json";
 
 export function WarpLogo({
   size = 40,
@@ -13,15 +13,15 @@ export function WarpLogo({
 }) {
   return (
     <div
-      className={cn("relative shrink-0 overflow-hidden rounded-full", className)}
+      className={cn("relative shrink-0 overflow-hidden rounded-full bg-background shadow-[0_0_28px_color-mix(in_oklab,var(--primary)_24%,transparent)]", className)}
       style={{ width: size, height: size }}
     >
       <motion.img
         src={logoAsset.url}
         alt="Black Hole"
         className="h-full w-full object-cover"
-        animate={animated ? { scale: [1, 1.035, 1] } : undefined}
-        transition={animated ? { duration: 4.8, repeat: Infinity, ease: "easeInOut" } : undefined}
+        animate={animated ? { scale: [1, 1.045, 1], rotate: [0, 0.6, 0] } : undefined}
+        transition={animated ? { duration: 7.2, repeat: Infinity, ease: "easeInOut" } : undefined}
       />
     </div>
   );

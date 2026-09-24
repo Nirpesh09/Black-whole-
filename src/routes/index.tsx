@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useInView } from "framer-motion";
 import { toast } from "sonner";
 import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
-  Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
+  Wand2, Zap, ChevronDown, ExternalLink, Bot,
   Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
   RefreshCw, Github, Plug,
 } from "lucide-react";
@@ -41,18 +41,18 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-// ─── Design tokens (Replit-style warm palette) ────────────────────────────────
+// ─── Black Hole homepage tokens ───────────────────────────────────────────────
 
 const C = {
-  bg:        "#F2EDE7",
-  bgAlt:     "#EAE4DD",
-  white:     "#FFFFFF",
-  text:      "#1C1917",
-  muted:     "#6B6560",
-  border:    "#DDD7D0",
-  orange:    "#F25B2A",
-  orangeHov: "#D94E22",
-  dark:      "#1C1917",
+  bg:        "#050505",
+  bgAlt:     "#0B0B0B",
+  white:     "#101010",
+  text:      "#F7F7F5",
+  muted:     "#9B9B96",
+  border:    "rgba(255,255,255,0.12)",
+  orange:    "#FF6A00",
+  orangeHov: "#E85F00",
+  dark:      "#050505",
 } as const;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -95,12 +95,6 @@ const CATEGORY_CHIPS = [
   { label: "E-commerce", icon: Sparkles },
 ];
 
-const PRICING_TIERS = [
-  { name: "Starter", price: "$0",  period: "forever",  desc: "Perfect for trying things out",     features: ["5 free builds", "Basic templates", "Community support", "Black Hole subdomain"],                          cta: "Start free",  highlight: false },
-  { name: "Pro",     price: "$19", period: "/month",   desc: "For makers who ship regularly",      features: ["Unlimited builds", "Custom domains", "Remove Black Hole branding", "Priority support", "AI design system"], cta: "Go Pro",      highlight: true  },
-  { name: "Team",    price: "$49", period: "/month",   desc: "For teams building together",        features: ["Everything in Pro", "Team workspace", "Shared projects", "Role-based access", "Audit logs"],          cta: "Start Team",  highlight: false },
-];
-
 const FAQ_ITEMS = [
   { q: "Do I need to know how to code?",       a: "Not at all. Black Hole generates complete, production-ready websites from plain English descriptions. You describe what you want, and Black Hole builds it — every page, component, and style." },
   { q: "How fast can I get a website live?",   a: "Most builds are generated in under 30 seconds. Once you're happy with the result, one click publishes your site to a custom URL instantly." },
@@ -139,6 +133,15 @@ const SHOWCASE_STATS: { value: number; suffix: string; label: string; tint: stri
 
 const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Spotify", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Airbnb"];
 const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
+
+const MODEL_COSTS = [
+  { name: "Black Hole", cost: 0, price: "$0 / yr", brand: true },
+  { name: "OpenCode", cost: 120, price: "$120 / yr", brand: false },
+  { name: "Codex", cost: 240, price: "$240 / yr", brand: false },
+  { name: "Cursor", cost: 720, price: "$720 / yr", brand: false },
+  { name: "Claude Code", cost: 1200, price: "$1,200 / yr", brand: false },
+  { name: "Devin", cost: 2400, price: "$2,400 / yr", brand: false },
+] as const;
 
 // Real brand logos (official monochrome SVGs from the Simple Icons CDN).
 // If a logo image fails to load, the name falls back to styled text so the
@@ -522,7 +525,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       {/* ══ NAV ═══════════════════════════════════════════════════════════════════ */}
       <header style={{
         position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
-        background: scrolled ? "rgba(242,237,231,0.72)" : "transparent",
+        background: scrolled ? "rgba(5,5,5,0.82)" : "transparent",
         borderBottom: scrolled ? `1px solid ${C.border}` : "none",
         backdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
         WebkitBackdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
@@ -536,7 +539,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
             {[
               { href: "#how-it-works", label: "How it works" },
               { href: "#features",     label: "Features"     },
-              { href: "#pricing",      label: "Pricing"      },
+              { href: "/pricing",      label: "Pricing"      },
               { href: "/docs",         label: "Docs"         },
               { href: "/faq",          label: "FAQ"          },
               { href: "/contact",      label: "Contact"      },
@@ -728,9 +731,38 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </div>
       </section>
 
+      {/* ══ MODEL COST COMPARISON ═══════════════════════════════════════════════ */}
+      <section aria-labelledby="model-cost-heading" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
+        <div style={{ maxWidth: 980, margin: "0 auto" }}>
+          <Reveal>
+            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.orange, marginBottom: 12 }}>Annual model access</p>
+            <h2 id="model-cost-heading" style={{ textAlign: "center", fontSize: "clamp(2rem,5vw,3.5rem)", fontWeight: 800, color: C.text, marginBottom: 12 }}>
+              Build more. Pay <span style={{ color: C.orange }}>less.</span>
+            </h2>
+            <p style={{ textAlign: "center", color: C.muted, marginBottom: 48 }}>A clear annual cost comparison across leading AI coding tools.</p>
+          </Reveal>
+          <div style={{ display: "grid", gap: 18 }}>
+            {MODEL_COSTS.map((model, index) => (
+              <Reveal key={model.name} delay={index * 0.05}>
+                <div className="model-cost-row">
+                  <div className="model-cost-name">
+                    {model.brand ? <span className="model-cost-b" aria-hidden="true">B</span> : <span className="model-cost-dot" aria-hidden="true" />}
+                    <strong>{model.name}</strong>
+                  </div>
+                  <div className="model-cost-track" aria-label={`${model.name}: ${model.price}`}>
+                    <motion.div className={model.brand ? "model-cost-bar model-cost-bar--brand" : "model-cost-bar"} initial={{ width: 0 }} whileInView={{ width: model.cost === 0 ? 3 : `${Math.max(16, (model.cost / 2400) * 100)}%` }} viewport={{ once: true }} transition={{ duration: 0.8, delay: index * 0.06 }} />
+                    <span>{model.price}</span>
+                  </div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ══ COMPANY LOGOS — professional wordmark wall ═════════════════════════ */}
       <section style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "34px 0 38px" }}>
-        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(28,25,23,0.40)", marginBottom: 22 }}>
+        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 22 }}>
           Trusted by builders at
         </p>
         <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)" }}>
@@ -743,16 +775,16 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
                   style={{
                     display: "flex", alignItems: "center", gap: 10,
                     padding: "0 44px", whiteSpace: "nowrap",
-                    color: "rgba(28,25,23,0.45)",
+                    color: C.muted,
                     transition: "color 160ms, opacity 160ms",
                     cursor: "default",
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.9)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.45)")}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}
                 >
                   {mark && (
                     <img
-                      src={`https://cdn.simpleicons.org/${mark.slug}/28251d`}
+                      src={`https://cdn.simpleicons.org/${mark.slug}/f7f7f5`}
                       alt=""
                       loading="lazy"
                       width={20}
@@ -782,7 +814,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <section id="how-it-works" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 1160, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>How it works</p>
+            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>How it works</p>
             <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
               Idea to <span className="text-gradient-brand">live site.</span> Three steps.
             </h2>
@@ -793,8 +825,8 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
                 <div className="group"
                   style={{ position: "relative", background: C.white, border: `1px solid ${C.border}`, borderRadius: 18, overflow: "hidden", height: "100%", transition: "transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease" }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.boxShadow = "0 24px 52px -20px rgba(28,25,23,0.42), 0 4px 14px -6px rgba(28,25,23,0.14)";
-                    e.currentTarget.style.borderColor = "rgba(28,25,23,0.16)";
+                    e.currentTarget.style.boxShadow = "0 24px 52px -20px rgba(0,0,0,0.72), 0 4px 14px -6px rgba(255,106,0,0.18)";
+                    e.currentTarget.style.borderColor = "rgba(255,106,0,0.42)";
                     e.currentTarget.style.transform = "translateY(-6px)";
                   }}
                   onMouseLeave={(e) => {
@@ -834,7 +866,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <section id="features" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 1160, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>Features</p>
+            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>Features</p>
             <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
               Everything to ship. Nothing to learn.
             </h2>
@@ -866,7 +898,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <section style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 720, margin: "0 auto", textAlign: "center" }}>
           <Reveal>
-            <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 44 }}>What builders say</p>
+            <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 44 }}>What builders say</p>
           </Reveal>
           <AnimatePresence mode="wait">
             <motion.div key={tIdx} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.32 }}>
@@ -894,56 +926,11 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </div>
       </section>
 
-      {/* ══ PRICING ═══════════════════════════════════════════════════════════════ */}
-      <section id="pricing" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1060, margin: "0 auto" }}>
-          <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>Pricing</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 10 }}>Simple, honest pricing</h2>
-            <p style={{ textAlign: "center", fontSize: 16, color: C.muted, marginBottom: 52 }}>Start free. Upgrade when you need more. Cancel anytime.</p>
-          </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", gap: 18, maxWidth: 880, margin: "0 auto" }}>
-            {PRICING_TIERS.map((tier, i) => (
-              <Reveal key={tier.name} delay={i * 0.08}>
-                <div style={{ background: tier.highlight ? C.dark : C.white, borderRadius: 16, padding: "30px 26px", border: `1.5px solid ${tier.highlight ? C.dark : C.border}`, position: "relative", height: "100%", display: "flex", flexDirection: "column", transition: "box-shadow 140ms" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.boxShadow = "0 8px 28px rgba(0,0,0,0.10)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "none")}>
-                  {tier.highlight && (
-                    <div style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: C.orange, color: "#fff", fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 14px", borderRadius: 999, whiteSpace: "nowrap" }}>
-                      Most popular
-                    </div>
-                  )}
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: tier.highlight ? "#fff" : C.text, marginBottom: 4 }}>{tier.name}</h3>
-                  <p style={{ fontSize: 13, color: tier.highlight ? "rgba(255,255,255,0.50)" : C.muted, marginBottom: 18 }}>{tier.desc}</p>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 22 }}>
-                    <span style={{ fontSize: "2.2rem", fontWeight: 800, color: tier.highlight ? "#fff" : C.text, letterSpacing: "-0.04em" }}>{tier.price}</span>
-                    <span style={{ fontSize: 13, color: tier.highlight ? "rgba(255,255,255,0.42)" : C.muted }}>{tier.period}</span>
-                  </div>
-                  <ul style={{ listStyle: "none", padding: 0, margin: "0 0 24px", flex: 1, display: "flex", flexDirection: "column", gap: 9 }}>
-                    {tier.features.map((f) => (
-                      <li key={f} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 13.5, color: tier.highlight ? "rgba(255,255,255,0.72)" : C.muted }}>
-                        <Check style={{ width: 14, height: 14, flexShrink: 0, color: C.orange }} />{f}
-                      </li>
-                    ))}
-                  </ul>
-                  <button onClick={() => setAuthOpen(true)}
-                    style={{ display: "block", width: "100%", textAlign: "center", padding: "11px", borderRadius: 9, fontSize: 14, fontWeight: 700, background: tier.highlight ? C.orange : "transparent", color: tier.highlight ? "#fff" : C.text, border: `1.5px solid ${tier.highlight ? C.orange : C.border}`, cursor: "pointer", transition: "all 140ms" }}
-                    onMouseEnter={(e) => { if (!tier.highlight) { e.currentTarget.style.borderColor = C.orange; e.currentTarget.style.color = C.orange; } else { e.currentTarget.style.background = C.orangeHov; } }}
-                    onMouseLeave={(e) => { if (!tier.highlight) { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.text; } else { e.currentTarget.style.background = C.orange; } }}>
-                    {tier.cta}
-                  </button>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ══ FAQ ════════════════════════════════════════════════════════════════════ */}
       <section id="faq" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 660, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>FAQ</p>
+            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>FAQ</p>
             <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 44 }}>Questions, answered</h2>
           </Reveal>
           <Reveal delay={0.1}>
