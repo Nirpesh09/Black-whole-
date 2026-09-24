@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useAdVisibility } from "@/hooks/use-ad-visibility";
 
 interface AdSenseBannerProps {
   adSlot: string;
@@ -21,16 +22,19 @@ export function AdSenseBanner({
 }: AdSenseBannerProps) {
   const ref = useRef<HTMLModElement>(null);
   const pushed = useRef(false);
+  const { showAds } = useAdVisibility();
 
   useEffect(() => {
-    if (pushed.current) return;
+    if (!showAds || pushed.current) return;
     try {
       pushed.current = true;
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [showAds]);
+
+  if (!showAds) return null;
 
   return (
     <div className={`overflow-hidden ${className}`} style={style}>
