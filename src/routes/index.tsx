@@ -136,11 +136,11 @@ const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
 
 const MODEL_COSTS = [
   { name: "Black Hole", cost: 0, price: "$0 / yr", brand: true },
-  { name: "OpenCode", cost: 120, price: "$120 / yr" },
-  { name: "Codex", cost: 240, price: "$240 / yr" },
-  { name: "Cursor", cost: 720, price: "$720 / yr" },
-  { name: "Claude Code", cost: 1200, price: "$1,200 / yr" },
-  { name: "Devin", cost: 2400, price: "$2,400 / yr" },
+  { name: "OpenCode", cost: 120, price: "$120 / yr", brand: false },
+  { name: "Codex", cost: 240, price: "$240 / yr", brand: false },
+  { name: "Cursor", cost: 720, price: "$720 / yr", brand: false },
+  { name: "Claude Code", cost: 1200, price: "$1,200 / yr", brand: false },
+  { name: "Devin", cost: 2400, price: "$2,400 / yr", brand: false },
 ] as const;
 
 // Real brand logos (official monochrome SVGs from the Simple Icons CDN).
@@ -814,7 +814,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <section id="how-it-works" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 1160, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>How it works</p>
+            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>How it works</p>
             <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
               Idea to <span className="text-gradient-brand">live site.</span> Three steps.
             </h2>
@@ -825,8 +825,8 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
                 <div className="group"
                   style={{ position: "relative", background: C.white, border: `1px solid ${C.border}`, borderRadius: 18, overflow: "hidden", height: "100%", transition: "transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease" }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.boxShadow = "0 24px 52px -20px rgba(28,25,23,0.42), 0 4px 14px -6px rgba(28,25,23,0.14)";
-                    e.currentTarget.style.borderColor = "rgba(28,25,23,0.16)";
+                    e.currentTarget.style.boxShadow = "0 24px 52px -20px rgba(0,0,0,0.72), 0 4px 14px -6px rgba(255,106,0,0.18)";
+                    e.currentTarget.style.borderColor = "rgba(255,106,0,0.42)";
                     e.currentTarget.style.transform = "translateY(-6px)";
                   }}
                   onMouseLeave={(e) => {
@@ -866,7 +866,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <section id="features" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 1160, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>Features</p>
+            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>Features</p>
             <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
               Everything to ship. Nothing to learn.
             </h2>
@@ -898,7 +898,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <section style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 720, margin: "0 auto", textAlign: "center" }}>
           <Reveal>
-            <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 44 }}>What builders say</p>
+            <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 44 }}>What builders say</p>
           </Reveal>
           <AnimatePresence mode="wait">
             <motion.div key={tIdx} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.32 }}>
@@ -930,7 +930,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <section id="faq" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 660, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>FAQ</p>
+            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>FAQ</p>
             <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 44 }}>Questions, answered</h2>
           </Reveal>
           <Reveal delay={0.1}>
