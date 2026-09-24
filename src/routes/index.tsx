@@ -525,7 +525,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       {/* ══ NAV ═══════════════════════════════════════════════════════════════════ */}
       <header style={{
         position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
-        background: scrolled ? "rgba(242,237,231,0.72)" : "transparent",
+        background: scrolled ? "rgba(5,5,5,0.82)" : "transparent",
         borderBottom: scrolled ? `1px solid ${C.border}` : "none",
         backdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
         WebkitBackdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
@@ -539,7 +539,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
             {[
               { href: "#how-it-works", label: "How it works" },
               { href: "#features",     label: "Features"     },
-              { href: "#pricing",      label: "Pricing"      },
+              { href: "/pricing",      label: "Pricing"      },
               { href: "/docs",         label: "Docs"         },
               { href: "/faq",          label: "FAQ"          },
               { href: "/contact",      label: "Contact"      },
@@ -731,9 +731,38 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </div>
       </section>
 
+      {/* ══ MODEL COST COMPARISON ═══════════════════════════════════════════════ */}
+      <section aria-labelledby="model-cost-heading" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
+        <div style={{ maxWidth: 980, margin: "0 auto" }}>
+          <Reveal>
+            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.orange, marginBottom: 12 }}>Annual model access</p>
+            <h2 id="model-cost-heading" style={{ textAlign: "center", fontSize: "clamp(2rem,5vw,3.5rem)", fontWeight: 800, color: C.text, marginBottom: 12 }}>
+              Build more. Pay <span style={{ color: C.orange }}>less.</span>
+            </h2>
+            <p style={{ textAlign: "center", color: C.muted, marginBottom: 48 }}>A clear annual cost comparison across leading AI coding tools.</p>
+          </Reveal>
+          <div style={{ display: "grid", gap: 18 }}>
+            {MODEL_COSTS.map((model, index) => (
+              <Reveal key={model.name} delay={index * 0.05}>
+                <div className="model-cost-row">
+                  <div className="model-cost-name">
+                    {model.brand ? <span className="model-cost-b" aria-hidden="true">B</span> : <span className="model-cost-dot" aria-hidden="true" />}
+                    <strong>{model.name}</strong>
+                  </div>
+                  <div className="model-cost-track" aria-label={`${model.name}: ${model.price}`}>
+                    <motion.div className={model.brand ? "model-cost-bar model-cost-bar--brand" : "model-cost-bar"} initial={{ width: 0 }} whileInView={{ width: model.cost === 0 ? 3 : `${Math.max(16, (model.cost / 2400) * 100)}%` }} viewport={{ once: true }} transition={{ duration: 0.8, delay: index * 0.06 }} />
+                    <span>{model.price}</span>
+                  </div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ══ COMPANY LOGOS — professional wordmark wall ═════════════════════════ */}
       <section style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "34px 0 38px" }}>
-        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(28,25,23,0.40)", marginBottom: 22 }}>
+        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 22 }}>
           Trusted by builders at
         </p>
         <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)" }}>
@@ -746,16 +775,16 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
                   style={{
                     display: "flex", alignItems: "center", gap: 10,
                     padding: "0 44px", whiteSpace: "nowrap",
-                    color: "rgba(28,25,23,0.45)",
+                    color: C.muted,
                     transition: "color 160ms, opacity 160ms",
                     cursor: "default",
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.9)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(28,25,23,0.45)")}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}
                 >
                   {mark && (
                     <img
-                      src={`https://cdn.simpleicons.org/${mark.slug}/28251d`}
+                      src={`https://cdn.simpleicons.org/${mark.slug}/f7f7f5`}
                       alt=""
                       loading="lazy"
                       width={20}
@@ -892,51 +921,6 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
             {TESTIMONIALS.map((_, j) => (
               <button key={j} onClick={() => setTIdx(j)}
                 style={{ width: j === tIdx ? 22 : 6, height: 6, borderRadius: 999, background: j === tIdx ? C.orange : C.border, border: "none", cursor: "pointer", transition: "all 260ms" }} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ PRICING ═══════════════════════════════════════════════════════════════ */}
-      <section id="pricing" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1060, margin: "0 auto" }}>
-          <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(28,25,23,0.32)", marginBottom: 10 }}>Pricing</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 10 }}>Simple, honest pricing</h2>
-            <p style={{ textAlign: "center", fontSize: 16, color: C.muted, marginBottom: 52 }}>Start free. Upgrade when you need more. Cancel anytime.</p>
-          </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", gap: 18, maxWidth: 880, margin: "0 auto" }}>
-            {PRICING_TIERS.map((tier, i) => (
-              <Reveal key={tier.name} delay={i * 0.08}>
-                <div style={{ background: tier.highlight ? C.dark : C.white, borderRadius: 16, padding: "30px 26px", border: `1.5px solid ${tier.highlight ? C.dark : C.border}`, position: "relative", height: "100%", display: "flex", flexDirection: "column", transition: "box-shadow 140ms" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.boxShadow = "0 8px 28px rgba(0,0,0,0.10)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "none")}>
-                  {tier.highlight && (
-                    <div style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: C.orange, color: "#fff", fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", padding: "4px 14px", borderRadius: 999, whiteSpace: "nowrap" }}>
-                      Most popular
-                    </div>
-                  )}
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: tier.highlight ? "#fff" : C.text, marginBottom: 4 }}>{tier.name}</h3>
-                  <p style={{ fontSize: 13, color: tier.highlight ? "rgba(255,255,255,0.50)" : C.muted, marginBottom: 18 }}>{tier.desc}</p>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 22 }}>
-                    <span style={{ fontSize: "2.2rem", fontWeight: 800, color: tier.highlight ? "#fff" : C.text, letterSpacing: "-0.04em" }}>{tier.price}</span>
-                    <span style={{ fontSize: 13, color: tier.highlight ? "rgba(255,255,255,0.42)" : C.muted }}>{tier.period}</span>
-                  </div>
-                  <ul style={{ listStyle: "none", padding: 0, margin: "0 0 24px", flex: 1, display: "flex", flexDirection: "column", gap: 9 }}>
-                    {tier.features.map((f) => (
-                      <li key={f} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 13.5, color: tier.highlight ? "rgba(255,255,255,0.72)" : C.muted }}>
-                        <Check style={{ width: 14, height: 14, flexShrink: 0, color: C.orange }} />{f}
-                      </li>
-                    ))}
-                  </ul>
-                  <button onClick={() => setAuthOpen(true)}
-                    style={{ display: "block", width: "100%", textAlign: "center", padding: "11px", borderRadius: 9, fontSize: 14, fontWeight: 700, background: tier.highlight ? C.orange : "transparent", color: tier.highlight ? "#fff" : C.text, border: `1.5px solid ${tier.highlight ? C.orange : C.border}`, cursor: "pointer", transition: "all 140ms" }}
-                    onMouseEnter={(e) => { if (!tier.highlight) { e.currentTarget.style.borderColor = C.orange; e.currentTarget.style.color = C.orange; } else { e.currentTarget.style.background = C.orangeHov; } }}
-                    onMouseLeave={(e) => { if (!tier.highlight) { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.text; } else { e.currentTarget.style.background = C.orange; } }}>
-                    {tier.cta}
-                  </button>
-                </div>
-              </Reveal>
             ))}
           </div>
         </div>
