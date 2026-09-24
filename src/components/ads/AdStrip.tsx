@@ -1,4 +1,5 @@
 import { AdUnit } from "@/components/ads/AdUnit";
+import { useAdVisibility } from "@/hooks/use-ad-visibility";
 
 /**
  * AdStrip — the quiet, always-present ad slot.
@@ -17,6 +18,9 @@ export function AdStrip({
   placement?: "inline" | "panel" | "bar";
   className?: string;
 }) {
+  const { showAds } = useAdVisibility();
+  if (!showAds) return null;
+
   // App ads are deliberately locked to a short horizontal strip. AdSense may
   // inject an iframe with a much taller inline height, so every wrapper needs
   // an explicit height and clipping rather than only a max-height.
