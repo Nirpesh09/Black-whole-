@@ -139,6 +139,9 @@ export type Database = {
       }
       admin_known_devices: {
         Row: {
+          approved: boolean
+          approved_at: string | null
+          approved_by: string | null
           country: string | null
           fingerprint_hash: string
           first_seen: string
@@ -149,6 +152,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          approved?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
           country?: string | null
           fingerprint_hash: string
           first_seen?: string
@@ -159,6 +165,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          approved?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
           country?: string | null
           fingerprint_hash?: string
           first_seen?: string
