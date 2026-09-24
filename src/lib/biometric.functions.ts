@@ -131,7 +131,7 @@ export const startBiometricVerification = createServerFn({ method: "POST" })
 export const finishBiometricVerification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ response: z.any(), grantAdmin: z.boolean().optional() }).parse(data),
+    z.object({ response: z.any(), grantAdmin: z.boolean().optional(), fp: z.string().max(400).nullish() }).parse(data),
   )
   .handler(async ({ data, context }) => {
     const { verifyAuthenticationResponse } = await import("@simplewebauthn/server");
@@ -199,6 +199,15 @@ export const finishBiometricVerification = createServerFn({ method: "POST" })
         await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "denied", detail: "not an admin" });
         await admin.escalate(ip);
         return { ok: false as const, error: "Access denied." };
+      }
+      const { data: ownerRow } = await context.supabase.rpc("is_owner", { _user_id: context.userId });
+      const device = await import("./admin-device.server");
+      const gate = await device.enforceAdminGate({
+        headers: getRequest().headers, userId: context.userId, email, isOwner: !!ownerRow, clientSignal: data.fp ?? null,
+      });
+      if (!gate.ok) return { ok: false as const, error: gate.error };
+      if (gate.bootstrap) {
+        return { ok: false as const, error: "First trust this browser with your two-factor code and the emailed check." };
       }
       await admin.mintGrant(context.userId);
       await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "success", detail: "biometric" });

@@ -27,6 +27,8 @@ export type AdminEntryState = {
   knownDevice: boolean;
   ipFlagged: boolean;
   ipReason: string | null;
+  gate: "ok" | "host" | "vpn" | "pending";
+  gateMessage: string | null;
 };
 
 /** What the admin entry screen should show for this visitor. */
@@ -58,8 +60,17 @@ export const getAdminEntryState = createServerFn({ method: "POST" })
     const { data: ownerRow } = await context.supabase.rpc("is_owner", {
       _user_id: context.userId,
     });
+    const gate = isAdmin
+      ? await device.enforceAdminGate({
+          headers: request.headers,
+          userId: context.userId,
+          email: (context.claims?.email as string | undefined) ?? null,
+          isOwner: !!ownerRow,
+          clientSignal: data.fp ?? null,
+        })
+      : null;
     const knownDevice = isAdmin ? await device.isKnownDevice(context.userId, fingerprint) : true;
-    const intel = isAdmin ? await device.ipIntel(ip) : null;
+    const intel = gate?.intel ?? null;
     const ipFlagged = !!intel && (intel.vpn || intel.proxy || intel.tor);
 
     return {
@@ -67,7 +78,9 @@ export const getAdminEntryState = createServerFn({ method: "POST" })
       isOwner: !!ownerRow,
       hasMfa,
       hasBiometric,
-      hasGrant: await admin.hasValidGrant(context.userId),
+      hasGrant: gate?.ok ? await admin.hasValidGrant(context.userId) : false,
+      gate: !gate || gate.ok ? "ok" : gate.reason,
+      gateMessage: gate && !gate.ok ? gate.error : null,
       blocked: block > 0,
       blockedMinutes: block,
       attemptsLeft: Math.max(0, ADMIN_RATE_LIMIT - attempts),
@@ -112,6 +125,13 @@ export const unlockAdminConsole = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Access denied." };
     }
 
+    const { data: ownerRow } = await context.supabase.rpc("is_owner", { _user_id: context.userId });
+    const device = await import("./admin-device.server");
+    const gate = await device.enforceAdminGate({
+      headers: request.headers, userId: context.userId, email, isOwner: !!ownerRow, clientSignal: data.fp ?? null,
+    });
+    if (!gate.ok) return { ok: false as const, error: gate.error };
+
     const { data: factors } = await context.supabase.auth.mfa.listFactors();
     const factor = (factors?.totp ?? []).find((f) => f.status === "verified");
     if (!factor) {
@@ -153,18 +173,11 @@ export const unlockAdminConsole = createServerFn({ method: "POST" })
     // G2/G3: correct password + correct 2FA is still not enough from an
     // unrecognised device or a VPN/proxy/Tor exit. Both require a real emailed
     // step-up code before any grant is minted. VPN is flagged, never blocked.
-    const device = await import("./admin-device.server");
-    const fingerprint = device.fingerprintOf(request.headers, data.fp ?? null);
-    const known = await device.isKnownDevice(context.userId, fingerprint);
-    const intel = await device.ipIntel(ip);
-    const flagged = intel.vpn || intel.proxy || intel.tor;
+    const fingerprint = gate.fingerprint;
+    const intel = gate.intel;
 
-    if (!known || flagged) {
-      const reason = !known
-        ? "unrecognised device"
-        : `network flagged (${[intel.vpn && "VPN", intel.proxy && "proxy", intel.tor && "Tor"]
-            .filter(Boolean)
-            .join("/")})`;
+    if (gate.bootstrap) {
+      const reason = "owner's first trusted browser";
       await admin.logAttempt({
         userId: context.userId,
         email,
@@ -231,8 +244,13 @@ export const verifyAdminStepUp = createServerFn({ method: "POST" })
     });
     if (!isAdminRow) return { ok: false as const, error: "Access denied." };
 
-    const fingerprint = device.fingerprintOf(request.headers, data.fp ?? null);
-    const intel = await device.ipIntel(ip);
+    const { data: ownerRow } = await context.supabase.rpc("is_owner", { _user_id: context.userId });
+    const gate = await device.enforceAdminGate({
+      headers: request.headers, userId: context.userId, email, isOwner: !!ownerRow, clientSignal: data.fp ?? null,
+    });
+    if (!gate.ok) return { ok: false as const, error: gate.error };
+    const fingerprint = gate.fingerprint;
+    const intel = gate.intel;
     const result = await device.verifyStepUp({
       userId: context.userId,
       email,
@@ -285,4 +303,52 @@ export const listAdminLoginLog = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(100);
     return { rows: data ?? [] };
+  });
+
+async function requireOwnerGrant(supabase: Parameters<typeof import("./admin-session.server").requireAdminGrant>[0], userId: string) {
+  const admin = await import("./admin-session.server");
+  await admin.requireAdminGrant(supabase, userId);
+  const { data } = await supabase.rpc("is_owner", { _user_id: userId });
+  if (!data) throw new Error("FORBIDDEN");
+}
+
+/** Owner-only: every admin browser, approved or waiting. */
+export const listAdminDevices = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireOwnerGrant(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("admin_known_devices")
+      .select("id, user_id, label, ip, country, approved, first_seen, last_seen")
+      .order("approved", { ascending: true })
+      .order("last_seen", { ascending: false })
+      .limit(100);
+    const ids = [...new Set((data ?? []).map((d) => d.user_id))];
+    const emails: Record<string, string> = {};
+    for (const id of ids) {
+      const { data: u } = await supabaseAdmin.auth.admin.getUserById(id);
+      if (u?.user?.email) emails[id] = u.user.email;
+    }
+    return { rows: (data ?? []).map((d) => ({ ...d, email: emails[d.user_id] ?? null })) };
+  });
+
+/** Owner-only: approve or remove an admin browser. */
+export const setAdminDevice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().uuid(), action: z.enum(["approve", "remove"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await requireOwnerGrant(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.action === "approve") {
+      await supabaseAdmin
+        .from("admin_known_devices")
+        .update({ approved: true, approved_by: context.userId, approved_at: new Date().toISOString() })
+        .eq("id", data.id);
+    } else {
+      await supabaseAdmin.from("admin_known_devices").delete().eq("id", data.id);
+    }
+    return { ok: true as const };
   });
