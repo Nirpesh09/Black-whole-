@@ -84,6 +84,7 @@ export async function isKnownDevice(userId: string, fingerprint: string): Promis
     .select("id")
     .eq("user_id", userId)
     .eq("fingerprint_hash", fingerprint)
+    .eq("approved", true)
     .maybeSingle();
   return !!data;
 }
@@ -104,6 +105,9 @@ export async function rememberDevice(
       ip,
       country,
       last_seen: new Date().toISOString(),
+      approved: true,
+      approved_by: userId,
+      approved_at: new Date().toISOString(),
     },
     { onConflict: "user_id,fingerprint_hash" },
   );
@@ -189,4 +193,95 @@ export async function verifyStepUp(args: {
     .eq("id", pending.id);
   await rememberDevice(args.userId, args.fingerprint, args.label, args.ip, args.country);
   return { ok: true };
+}
+
+/** Admin access is only served on the real custom domain (plus local dev). */
+const ADMIN_HOSTS = ["blackwhole.online", "www.blackwhole.online"];
+export function isAllowedAdminHost(headers: Headers): boolean {
+  const raw = (headers.get("x-forwarded-host") ?? headers.get("host") ?? "").toLowerCase();
+  const host = raw.split(",")[0]!.trim().split(":")[0]!;
+  if (ADMIN_HOSTS.includes(host)) return true;
+  return process.env["NODE_ENV"] !== "production" && (host === "localhost" || host === "127.0.0.1");
+}
+
+async function ownerHasApprovedDevice(userId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { count } = await supabaseAdmin
+    .from("admin_known_devices")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("approved", true);
+  return (count ?? 0) > 0;
+}
+
+/** Records a browser as waiting for owner approval (never downgrades an approved one). */
+async function requestApproval(userId: string, fingerprint: string, label: string | null, ip: string, country: string | null) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: existing } = await supabaseAdmin
+    .from("admin_known_devices")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("fingerprint_hash", fingerprint)
+    .maybeSingle();
+  if (existing) {
+    await supabaseAdmin
+      .from("admin_known_devices")
+      .update({ last_seen: new Date().toISOString(), ip, country, label })
+      .eq("id", existing.id);
+  } else {
+    await supabaseAdmin
+      .from("admin_known_devices")
+      .insert({ user_id: userId, fingerprint_hash: fingerprint, label, ip, country, approved: false });
+  }
+}
+
+export type GateResult =
+  | { ok: true; bootstrap: boolean; intel: IpIntel; fingerprint: string }
+  | { ok: false; reason: "host" | "vpn" | "pending"; error: string; intel: IpIntel | null };
+
+/**
+ * Hard gate run before any admin unlock: correct domain, no VPN/proxy/Tor,
+ * and an owner-approved browser. The owner's very first browser is allowed to
+ * bootstrap through the emailed step-up code.
+ */
+export async function enforceAdminGate(args: {
+  headers: Headers;
+  userId: string;
+  email: string | null;
+  isOwner: boolean;
+  clientSignal: string | null;
+  log?: boolean;
+}): Promise<GateResult> {
+  const admin = await import("./admin-session.server");
+  const ip = admin.clientIpOf(args.headers);
+  const ua = args.headers.get("user-agent");
+  const log = args.log !== false;
+
+  if (!isAllowedAdminHost(args.headers)) {
+    if (log) await admin.logAttempt({ userId: args.userId, email: args.email, ip, ua, outcome: "blocked", detail: "wrong domain" });
+    return { ok: false, reason: "host", error: "Admin access is only available on blackwhole.online.", intel: null };
+  }
+
+  const intel = await ipIntel(ip);
+  if (intel.vpn || intel.proxy || intel.tor) {
+    const kind = [intel.vpn && "VPN", intel.proxy && "proxy", intel.tor && "Tor"].filter(Boolean).join("/");
+    if (log) {
+      await admin.logAttempt({
+        userId: args.userId, email: args.email, ip, ua, outcome: "blocked",
+        detail: `ALERT: ${kind} blocked${intel.country ? ` · ${intel.country}` : ""}${intel.city ? `, ${intel.city}` : ""}`,
+      });
+    }
+    return { ok: false, reason: "vpn", error: `${kind} detected. Turn it off to access the admin console.`, intel };
+  }
+
+  const fingerprint = fingerprintOf(args.headers, args.clientSignal);
+  if (await isKnownDevice(args.userId, fingerprint)) return { ok: true, bootstrap: false, intel, fingerprint };
+
+  if (args.isOwner && !(await ownerHasApprovedDevice(args.userId))) {
+    return { ok: true, bootstrap: true, intel, fingerprint };
+  }
+
+  await requestApproval(args.userId, fingerprint, ua, ip, intel.country);
+  if (log) await admin.logAttempt({ userId: args.userId, email: args.email, ip, ua, outcome: "denied", detail: "browser awaiting owner approval" });
+  return { ok: false, reason: "pending", error: "This browser is waiting for the owner's approval.", intel };
 }
