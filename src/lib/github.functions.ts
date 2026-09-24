@@ -174,14 +174,14 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     const stamp = new Date().toISOString();
     for (const f of files) {
       const path = f.path.replace(/^\/+/, "");
-      await putFile(row.access_token, full, path, f.content, `Warp AI sync ${stamp}`);
+      await putFile(row.access_token, full, path, f.content, `Black Hole sync ${stamp}`);
     }
     await putFile(
       row.access_token,
       full,
       "README.md",
-      `# ${project.name}\n\nBuilt with [Warp AI](https://warpai.lovable.app). Last sync: ${stamp}\n`,
-      `Warp AI sync ${stamp}`,
+      `# ${project.name}\n\nBuilt with [Black Hole](https://blackwhole.online). Last sync: ${stamp}\n`,
+      `Black Hole sync ${stamp}`,
     );
 
     await context.supabase
@@ -215,7 +215,7 @@ export const pullProjectFromGithub = createServerFn({ method: "POST" })
   });
 
 /**
- * One-click import: pull a whole repository into a brand-new Warp project.
+ * One-click import: pull a whole repository into a brand-new Black Hole project.
  * No questions asked — the repo is downloaded, stored as project files and linked.
  */
 export const importGithubRepo = createServerFn({ method: "POST" })

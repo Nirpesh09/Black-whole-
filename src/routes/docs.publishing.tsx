@@ -4,13 +4,13 @@ import { DocTitle, Lead, H2, H3, P, OL, UL, Table, Note } from "@/components/doc
 export const Route = createFileRoute("/docs/publishing")({
   head: () => ({
     meta: [
-      { title: "Publishing your Warp site and syncing with GitHub" },
+      { title: "Publishing your Black Hole site and syncing with GitHub" },
       {
         name: "description",
         content:
-          "Publish a Warp build to a live address, connect a GitHub repository, push and pull changes, enable auto-sync, and deploy to your own hosting.",
+          "Publish a Black Hole build to a live address, connect a GitHub repository, push and pull changes, enable auto-sync, and deploy to your own hosting.",
       },
-      { property: "og:title", content: "Publishing your Warp site and syncing with GitHub" },
+      { property: "og:title", content: "Publishing your Black Hole site and syncing with GitHub" },
       {
         property: "og:description",
         content: "Going live, GitHub sync, auto-sync, custom domains, and pre-launch checks.",
@@ -60,7 +60,7 @@ function Publishing() {
 
       <H2 id="github">Connecting GitHub</H2>
       <P>
-        Connecting GitHub takes one click and an authorisation on GitHub's own screen. Warp never
+        Connecting GitHub takes one click and an authorisation on GitHub's own screen. Black Hole never
         sees your GitHub password; it receives a token you can revoke at any time from your GitHub
         settings. Once connected, four actions are available in the workspace:
       </P>
@@ -69,7 +69,7 @@ function Publishing() {
         rows={[
           ["Connect", "Links a repository to this project, creating a new one if you prefer."],
           ["Push", "Sends the current build to the repository as a commit."],
-          ["Pull", "Brings changes made outside Warp back into the project."],
+          ["Pull", "Brings changes made outside Black Hole back into the project."],
           ["Auto-sync", "Pushes automatically after every successful build."],
         ]}
       />
@@ -77,9 +77,9 @@ function Publishing() {
       <H3>Why bother with GitHub</H3>
       <UL>
         <li>Full version history, so any change can be inspected or reverted.</li>
-        <li>Edit in your own editor and pull the result back into Warp.</li>
+        <li>Edit in your own editor and pull the result back into Black Hole.</li>
         <li>Deploy through any host that reads a Git repository.</li>
-        <li>A guarantee that the code is yours and portable, whatever happens to your Warp account.</li>
+        <li>A guarantee that the code is yours and portable, whatever happens to your Black Hole account.</li>
       </UL>
 
       <H2 id="own-hosting">Deploying to your own hosting</H2>
@@ -87,7 +87,7 @@ function Publishing() {
         With the repository connected, point your hosting provider at it and let their build run.
         Most modern hosts detect the project type automatically. Set the same environment variables
         your build expects, and configure your custom domain in that host's dashboard — DNS for a
-        domain you own is managed at your registrar, not inside Warp.
+        domain you own is managed at your registrar, not inside Black Hole.
       </P>
 
       <H2 id="after">After launch</H2>

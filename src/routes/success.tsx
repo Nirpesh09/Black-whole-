@@ -7,7 +7,7 @@ import { WarpLogo } from "@/components/WarpLogo";
 export const Route = createFileRoute("/success")({
   head: () => ({
     meta: [
-      { title: "Welcome to Warp Pro 🎉" },
+      { title: "Welcome to Black Hole Pro 🎉" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -53,7 +53,7 @@ function Confetti() {
 
 function SuccessPage() {
   useEffect(() => {
-    document.title = "Welcome to Warp Pro 🎉";
+    document.title = "Welcome to Black Hole Pro 🎉";
   }, []);
 
   return (
@@ -76,7 +76,7 @@ function SuccessPage() {
         transition={{ delay: 0.2 }}
         className="mt-6 text-3xl font-bold"
       >
-        Welcome to Warp Pro!
+        Welcome to Black Hole Pro!
       </motion.h1>
       <motion.p
         initial={{ opacity: 0, y: 12 }}
@@ -85,7 +85,7 @@ function SuccessPage() {
         className="mt-3 max-w-md opacity-70"
       >
         Your subscription is active. You now have unlimited builds, custom domains, and
-        the full Warp Agent. Let's build something incredible.
+        the full Black Hole Agent. Let's build something incredible.
       </motion.p>
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -104,7 +104,7 @@ function SuccessPage() {
           className="inline-flex items-center gap-2 rounded-xl border px-6 py-3 font-semibold transition hover:bg-white/5"
           style={{ borderColor: "rgba(129,140,248,0.3)" }}
         >
-          Open Warp Agent
+          Open Black Hole Agent
         </Link>
       </motion.div>
     </main>

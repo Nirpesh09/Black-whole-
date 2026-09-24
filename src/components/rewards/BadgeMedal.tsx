@@ -1,7 +1,7 @@
 /**
  * Premium animated badge artwork — pure SVG + CSS so it stays crisp at 4K.
  * Every tier has its own metal, ring engraving and light sweep. The `owner`
- * tier is the one-of-a-kind Warp badge shown before the owner's name.
+ * tier is the one-of-a-kind Black Hole badge shown before the owner's name.
  */
 const TIERS: Record<
   string,
@@ -94,7 +94,7 @@ export function BadgeMedal({
         <circle cx="50" cy="50" r="33" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1.5" />
 
         {tier === "owner" ? (
-          /* Warp mark — a folded W in light */
+          /* Black Hole mark — a folded W in light */
           <path
             d="M28 38l9 26 8-18 8 18 9-26"
             fill="none"
@@ -135,8 +135,8 @@ export function BadgeMedal({
   );
 }
 
-/** Compact animated Warp crest rendered before the owner's display name. */
-export function OwnerCrest({ size = 22, title = "Warp Owner" }: { size?: number; title?: string }) {
+/** Compact animated Black Hole crest rendered before the owner's display name. */
+export function OwnerCrest({ size = 22, title = "Black Hole Owner" }: { size?: number; title?: string }) {
   return (
     <span
       title={title}

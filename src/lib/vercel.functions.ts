@@ -5,7 +5,7 @@ import { z } from "zod";
 /**
  * One-click publish to Vercel.
  *
- * OAuth integration flow: the user installs the Warp Vercel integration, we
+ * OAuth integration flow: the user installs the Black Hole Vercel integration, we
  * exchange the code for a real access token, then deploy the project's real
  * files with the Vercel Deployments API and poll the REAL deployment state.
  */

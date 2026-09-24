@@ -13,7 +13,7 @@ function supabaseForUser(ctx: ToolContext) {
 export default defineTool({
   name: "list_projects",
   title: "List projects",
-  description: "List the signed-in user's Warp projects, most recently updated first.",
+  description: "List the signed-in user's Black Hole projects, most recently updated first.",
   inputSchema: {
     limit: z
       .number()

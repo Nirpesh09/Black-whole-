@@ -14,10 +14,10 @@ const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unse
 
 export default defineMcp({
   name: "warp-mcp",
-  title: "Warp Superagent MCP",
+  title: "Black Hole Superagent MCP",
   version: "0.1.0",
   instructions:
-    "Tools for Warp. Manage the signed-in user's projects (list, read, create, update) and list their Superagent chat threads. All actions run as the authenticated user under row-level security.",
+    "Tools for Black Hole. Manage the signed-in user's projects (list, read, create, update) and list their Superagent chat threads. All actions run as the authenticated user under row-level security.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",

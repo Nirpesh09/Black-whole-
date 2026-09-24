@@ -111,10 +111,10 @@ function Consent() {
   return (
     <ConsentShell>
       <h1 className="text-center text-xl font-bold text-[#e2e8f0]">
-        Connect {clientName} to Warp
+        Connect {clientName} to Black Hole
       </h1>
       <p className="mt-2 text-center text-sm text-[#94a3b8]">
-        This lets <span className="font-medium text-[#e2e8f0]">{clientName}</span> use Warp as you —
+        This lets <span className="font-medium text-[#e2e8f0]">{clientName}</span> use Black Hole as you —
         managing your projects and reading your Superagent threads.
       </p>
 
@@ -127,7 +127,7 @@ function Consent() {
       )}
 
       <p className="mt-4 text-center text-xs text-[#64748b]">
-        This does not bypass Warp's permissions — access stays limited to your own data.
+        This does not bypass Black Hole's permissions — access stays limited to your own data.
       </p>
 
       {error && (

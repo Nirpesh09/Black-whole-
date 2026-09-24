@@ -20,7 +20,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
 
-  const name = me?.profile?.display_name ?? "Warp Builder";
+  const name = me?.profile?.display_name ?? "Black Hole Builder";
   const initial = name.charAt(0).toUpperCase();
   const balance = me?.credits?.balance ?? 0;
   const plan = me?.profile?.plan ?? "free";

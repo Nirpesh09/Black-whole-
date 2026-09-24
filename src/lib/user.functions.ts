@@ -102,7 +102,7 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
 
     if (!existingProfile) {
       const meta = (claims as { user_metadata?: Record<string, string> }).user_metadata ?? {};
-      const displayName = meta.display_name || meta.username || (email ? email.split("@")[0] : "Warp Builder");
+      const displayName = meta.display_name || meta.username || (email ? email.split("@")[0] : "Black Hole Builder");
       const insertData: Record<string, unknown> = {
         id: userId,
         display_name: displayName,
@@ -413,7 +413,7 @@ export const ownerGrantCredits = createServerFn({ method: "POST" })
     await supabaseAdmin.from("credit_ledger").insert({
       user_id: data.targetUserId,
       delta: data.amount,
-      reason: "Adjustment by Warp owner",
+      reason: "Adjustment by Black Hole owner",
     });
     return { ok: true, balance: next };
   });

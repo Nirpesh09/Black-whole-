@@ -14,7 +14,7 @@ export default defineTool({
   name: "update_project",
   title: "Update project",
   description:
-    "Update fields on a Warp project owned by the signed-in user (name, prompt, status, or published flag).",
+    "Update fields on a Black Hole project owned by the signed-in user (name, prompt, status, or published flag).",
   inputSchema: {
     id: z.string().describe("The project id (UUID) to update."),
     name: z.string().trim().optional().describe("New project name."),

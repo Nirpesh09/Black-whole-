@@ -8,13 +8,13 @@ import { WARP_PLANS, ULTRA_PACK, ULTRA_MONTHLY_CREDITS } from "@/lib/plans";
 export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
-      { title: "Pricing — Warp" },
+      { title: "Pricing — Black Hole" },
       {
         name: "description",
         content:
-          "Warp pricing: start free with your own API key, go Pro for Warp's build models, or Premium for Ultra — the most capable reasoning model on Warp.",
+          "Black Hole pricing: start free with your own API key, go Pro for Black Hole's build models, or Premium for Ultra — the most capable reasoning model on Black Hole.",
       },
-      { property: "og:title", content: "Pricing — Warp" },
+      { property: "og:title", content: "Pricing — Black Hole" },
       {
         property: "og:description",
         content:
@@ -22,9 +22,9 @@ export const Route = createFileRoute("/pricing")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:url", content: "https://warpai.lovable.app/pricing" },
+      { property: "og:url", content: "https://blackwhole.online/pricing" },
     ],
-    links: [{ rel: "canonical", href: "https://warpai.lovable.app/pricing" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/pricing" }],
   }),
   component: PricingPage,
 });

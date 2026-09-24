@@ -7,22 +7,22 @@ import { PageShell, Section, P } from "@/components/site/PageShell";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact Warp — support, billing, press and privacy requests" },
+      { title: "Contact Black Hole — support, billing, press and privacy requests" },
       {
         name: "description",
         content:
-          "Reach the Warp team. Support response times, billing and refund contacts, privacy and data-deletion requests, press enquiries, and our postal address.",
+          "Reach the Black Hole team. Support response times, billing and refund contacts, privacy and data-deletion requests, press enquiries, and our postal address.",
       },
-      { property: "og:title", content: "Contact Warp" },
+      { property: "og:title", content: "Contact Black Hole" },
       {
         property: "og:description",
         content:
-          "Support, billing, privacy and press contacts for Warp, with expected response times for each channel.",
+          "Support, billing, privacy and press contacts for Black Hole, with expected response times for each channel.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "canonical", href: "https://warpai.lovable.app/contact" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/contact" }],
   }),
   component: ContactPage,
 });
@@ -30,31 +30,31 @@ export const Route = createFileRoute("/contact")({
 const CHANNELS = [
   {
     name: "Product support",
-    email: "support@warpai.app",
+    email: "support@blackwhole.online",
     time: "Within 1 business day",
     body: "Builds that fail, publishing problems, credits that did not apply, or anything that behaves differently from what the documentation describes. Include your account email and, where possible, the project name and roughly when the problem happened — that is usually enough for us to find the build log without asking you for anything else.",
   },
   {
     name: "Billing and refunds",
-    email: "billing@warpai.app",
+    email: "billing@blackwhole.online",
     time: "Within 2 business days",
     body: "Upgrades, downgrades, invoices, VAT details, duplicate charges and refund requests. Payments are processed by Stripe, so we can see the invoice reference but never your full card number. Quote the invoice ID from your receipt email to get the fastest answer.",
   },
   {
     name: "Privacy and data requests",
-    email: "privacy@warpai.app",
+    email: "privacy@blackwhole.online",
     time: "Within 30 days, usually far sooner",
     body: "Access, correction, export, restriction and deletion requests under GDPR, the UK GDPR and the CCPA. We verify that the request comes from the account holder before acting on it, which normally means replying from the address the account is registered to.",
   },
   {
     name: "Press and partnerships",
-    email: "hello@warpai.app",
+    email: "hello@blackwhole.online",
     time: "Within 5 business days",
-    body: "Interviews, review units, integration proposals and anything involving the Warp name or logo. Tell us the publication or company and your deadline in the first message so we can prioritise correctly.",
+    body: "Interviews, review units, integration proposals and anything involving the Black Hole name or logo. Tell us the publication or company and your deadline in the first message so we can prioritise correctly.",
   },
   {
     name: "Security disclosure",
-    email: "security@warpai.app",
+    email: "security@blackwhole.online",
     time: "Acknowledged within 72 hours",
     body: "Report a suspected vulnerability here rather than on social media. We do not pursue legal action against researchers who act in good faith, avoid accessing other people's data and give us a reasonable window to ship a fix before publishing.",
   },
@@ -114,8 +114,8 @@ function ContactPage() {
   return (
     <PageShell
       eyebrow="Contact"
-      title="Talk to the people who build Warp"
-      intro="Warp is run by a small team, and the same people who write the code answer the email. There is no ticket maze and no outsourced first line. Pick the channel that matches your question below — routing it correctly is the single biggest thing you can do to get a fast, useful answer."
+      title="Talk to the people who build Black Hole"
+      intro="Black Hole is run by a small team, and the same people who write the code answer the email. There is no ticket maze and no outsourced first line. Pick the channel that matches your question below — routing it correctly is the single biggest thing you can do to get a fast, useful answer."
       updated="21 September 2026"
     >
       <Section title="Where to write, and what to expect">
@@ -206,7 +206,7 @@ function ContactPage() {
         <p>
           A large share of the email we receive is already covered in writing, and reading the relevant page
           is usually faster than waiting for a reply. If your build produced something you did not expect,
-          the prompting guide explains how Warp interprets a brief and which details change the output most.
+          the prompting guide explains how Black Hole interprets a brief and which details change the output most.
           If a publish failed, the publishing guide lists the four reasons that account for almost every
           failure. If your credit balance moved in a way you did not anticipate, the credits page breaks down
           exactly what each kind of action costs and why a plan step costs more than a conversational reply.
@@ -220,9 +220,9 @@ function ContactPage() {
 
       <Section title="Company details">
         <p>
-          Warp is operated as an independent software product. Correspondence that must be sent on paper —
+          Black Hole is operated as an independent software product. Correspondence that must be sent on paper —
           formal legal notices, for example — should be addressed to the operator of the service and emailed
-          in parallel to <a href="mailto:hello@warpai.app" style={{ color: P.orange }}>hello@warpai.app</a> so
+          in parallel to <a href="mailto:hello@blackwhole.online" style={{ color: P.orange }}>hello@blackwhole.online</a> so
           that we can acknowledge receipt promptly. For anything routine, email is not just acceptable, it is
           strongly preferred and very much faster.
         </p>

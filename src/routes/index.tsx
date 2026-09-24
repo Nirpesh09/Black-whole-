@@ -29,14 +29,14 @@ export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Warp — AI Website Builder" },
-      { name: "description", content: "Turn an idea into a polished, production-ready website with Warp." },
-      { property: "og:title", content: "Warp — AI Website Builder" },
-      { property: "og:description", content: "Turn an idea into a polished, production-ready website with Warp." },
+      { title: "Black Hole — AI Website Builder" },
+      { name: "description", content: "Turn an idea into a polished, production-ready website with Black Hole." },
+      { property: "og:title", content: "Black Hole — AI Website Builder" },
+      { property: "og:description", content: "Turn an idea into a polished, production-ready website with Black Hole." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "canonical", href: "https://warpai.lovable.app/" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/" }],
   }),
   component: HomePage,
 });
@@ -96,29 +96,29 @@ const CATEGORY_CHIPS = [
 ];
 
 const PRICING_TIERS = [
-  { name: "Starter", price: "$0",  period: "forever",  desc: "Perfect for trying things out",     features: ["5 free builds", "Basic templates", "Community support", "Warp subdomain"],                          cta: "Start free",  highlight: false },
-  { name: "Pro",     price: "$19", period: "/month",   desc: "For makers who ship regularly",      features: ["Unlimited builds", "Custom domains", "Remove Warp branding", "Priority support", "AI design system"], cta: "Go Pro",      highlight: true  },
+  { name: "Starter", price: "$0",  period: "forever",  desc: "Perfect for trying things out",     features: ["5 free builds", "Basic templates", "Community support", "Black Hole subdomain"],                          cta: "Start free",  highlight: false },
+  { name: "Pro",     price: "$19", period: "/month",   desc: "For makers who ship regularly",      features: ["Unlimited builds", "Custom domains", "Remove Black Hole branding", "Priority support", "AI design system"], cta: "Go Pro",      highlight: true  },
   { name: "Team",    price: "$49", period: "/month",   desc: "For teams building together",        features: ["Everything in Pro", "Team workspace", "Shared projects", "Role-based access", "Audit logs"],          cta: "Start Team",  highlight: false },
 ];
 
 const FAQ_ITEMS = [
-  { q: "Do I need to know how to code?",       a: "Not at all. Warp generates complete, production-ready websites from plain English descriptions. You describe what you want, and Warp builds it — every page, component, and style." },
+  { q: "Do I need to know how to code?",       a: "Not at all. Black Hole generates complete, production-ready websites from plain English descriptions. You describe what you want, and Black Hole builds it — every page, component, and style." },
   { q: "How fast can I get a website live?",   a: "Most builds are generated in under 30 seconds. Once you're happy with the result, one click publishes your site to a custom URL instantly." },
   { q: "Can I edit the generated code?",       a: "Absolutely. Every page, component, and style is fully editable. There are no locked templates or vendor lock-in. You own everything you build." },
-  { q: "What about custom domains?",           a: "Pro and Team plans support custom domains. You can connect your own domain and Warp handles the SSL and deployment automatically." },
+  { q: "What about custom domains?",           a: "Pro and Team plans support custom domains. You can connect your own domain and Black Hole handles the SSL and deployment automatically." },
   { q: "Is there a free plan?",                a: "Yes! The Starter plan gives you 5 free builds with no credit card required. You can upgrade to Pro or Team anytime." },
 ];
 
 const TESTIMONIALS = [
   { name: "Sarah K.",  role: "Freelance Designer",  quote: "Built my entire agency portfolio in under 3 minutes. Clients can't believe how fast I deliver now." },
-  { name: "Marcus T.", role: "SaaS Founder",         quote: "Warp replaced a $5k/month dev retainer for our marketing site. Every iteration ships in seconds." },
+  { name: "Marcus T.", role: "SaaS Founder",         quote: "Black Hole replaced a $5k/month dev retainer for our marketing site. Every iteration ships in seconds." },
   { name: "Priya M.",  role: "Content Creator",      quote: "Zero coding experience. Now I have a beautiful blog I actually own and can update anytime." },
   { name: "James O.",  role: "Product Manager",      quote: "What used to take a sprint now takes an afternoon. Rapid prototype validation is game-changing." },
 ];
 
 const HOW_IT_WORKS = [
-  { step: "01", title: "Describe it",    tag: "Plain English in",     desc: "Tell Warp what you want in plain English. One sentence or a full brief, it handles both.",                                                 photo: "https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
-  { step: "02", title: "Warp builds it", tag: "Full site in 30s",     desc: "In under 30 seconds, a fully working website is generated — every page, styled and ready to preview live.",                              photo: "https://images.unsplash.com/photo-1555099962-4199c345e5dd?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
+  { step: "01", title: "Describe it",    tag: "Plain English in",     desc: "Tell Black Hole what you want in plain English. One sentence or a full brief, it handles both.",                                                 photo: "https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
+  { step: "02", title: "Black Hole builds it", tag: "Full site in 30s",     desc: "In under 30 seconds, a fully working website is generated — every page, styled and ready to preview live.",                              photo: "https://images.unsplash.com/photo-1555099962-4199c345e5dd?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
   { step: "03", title: "Launch it",      tag: "Live on your domain", desc: "One click deploys to a custom URL. Share it, sell it, or keep tweaking — it's forever yours.",                                           photo: "https://images.unsplash.com/photo-1432888498266-38ffec3eaf0a?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
 ];
 
@@ -231,7 +231,7 @@ const HERO_MESSAGES = [
     exit: { opacity: 0, scale: 1.12, filter: "blur(6px)" },
   },
   {
-    text: "Creativity runs on Warp",
+    text: "Creativity runs on Black Hole",
     className: "hero-message hero-message--warp",
     initial: { opacity: 0, y: 30, skewY: 3, filter: "blur(10px)" },
     animate: { opacity: 1, y: 0, skewY: 0, filter: "blur(0px)" },
@@ -298,13 +298,13 @@ function GoogleIcon() {
   );
 }
 
-// ─── Warp nav logomark (light bg) ─────────────────────────────────────────────
+// ─── Black Hole nav logomark (light bg) ─────────────────────────────────────────────
 
 function WarpNavLogo() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
       <WarpLogo size={30} animated={false} />
-      <span style={{ fontSize: 17, fontWeight: 800, color: C.text, letterSpacing: "-0.3px" }}>Warp</span>
+      <span style={{ fontSize: 17, fontWeight: 800, color: C.text, letterSpacing: "-0.3px" }}>Black Hole</span>
     </div>
   );
 }
@@ -391,7 +391,7 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
               {mode === "signin" ? "Log in to your account" : "Create your account"}
             </h2>
             <p style={{ fontSize: 13, color: C.muted, marginBottom: 22 }}>
-              {mode === "signin" ? "Welcome back to Warp." : "First 5 builds are free — no credit card needed."}
+              {mode === "signin" ? "Welcome back to Black Hole." : "First 5 builds are free — no credit card needed."}
             </p>
 
             {/* Google */}
@@ -437,7 +437,7 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
             </form>
 
             <p style={{ marginTop: 20, fontSize: 13, color: C.muted, textAlign: "center" }}>
-              {mode === "signin" ? "New to Warp? " : "Already have an account? "}
+              {mode === "signin" ? "New to Black Hole? " : "Already have an account? "}
               <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
                 style={{ color: C.orange, fontWeight: 600, background: "none", border: "none", cursor: "pointer", fontSize: 13 }}>
                 {mode === "signin" ? "Sign up" : "Log in"}
@@ -459,7 +459,7 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
                 <div style={{ width: 34, height: 34, borderRadius: 9, background: C.orange, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M4 5L6 11L8 7.5L10 11L12 5" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg>
                 </div>
-                <span style={{ fontSize: 22, fontWeight: 800, color: "#fff", letterSpacing: "-0.4px" }}>Warp</span>
+                <span style={{ fontSize: 22, fontWeight: 800, color: "#fff", letterSpacing: "-0.4px" }}>Black Hole</span>
               </div>
             </div>
           </div>
@@ -839,10 +839,10 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           </Reveal>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16 }}>
             {[
-              { icon: "⚡", title: "Build in 30 seconds",   desc: "Describe any website in plain English. Warp generates every page, component, and style automatically." },
+              { icon: "⚡", title: "Build in 30 seconds",   desc: "Describe any website in plain English. Black Hole generates every page, component, and style automatically." },
               { icon: "✦",  title: "Fully editable",        desc: "Every part of your site is yours to tweak. No locked templates or vendor lock-in." },
               { icon: "🌐", title: "Instant publishing",    desc: "One click puts your site live on a custom URL — shareable, SEO-ready, and fast." },
-              { icon: "🎨", title: "AI design system",      desc: "Warp picks fonts, palettes, and layouts that match your brand — then lets you override everything." },
+              { icon: "🎨", title: "AI design system",      desc: "Black Hole picks fonts, palettes, and layouts that match your brand — then lets you override everything." },
               { icon: "📱", title: "Mobile-first always",   desc: "Every site is responsive by default. Looks great on any screen without extra work." },
               { icon: "🔌", title: "Plugin ecosystem",      desc: "Connect analytics, forms, payments, and more with built-in plugins." },
             ].map((f, i) => (
@@ -980,7 +980,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       <footer style={{ background: C.bg, borderTop: `1px solid ${C.border}`, padding: "28px 24px" }}>
         <div style={{ maxWidth: 1160, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
           <WarpNavLogo />
-          <p style={{ fontSize: 13, color: C.muted }}>© {new Date().getFullYear()} Warp · AI website builder</p>
+          <p style={{ fontSize: 13, color: C.muted }}>© {new Date().getFullYear()} Black Hole · AI website builder</p>
           <div style={{ display: "flex", flexWrap: "wrap", columnGap: 18, rowGap: 8, fontSize: 13 }}>
             {[["Pricing", "/pricing"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["AI website guide", "/guides/how-to-build-a-website-with-ai"], ["Getting started", "/docs/getting-started"], ["FAQ", "/faq"], ["Contact", "/contact"], ["Showcase", "/showcase"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Advertising", "/adsense-policy"]].map(([label, href]) => (
               <a key={label} href={href} style={{ color: C.muted, textDecoration: "none", transition: "color 120ms" }}

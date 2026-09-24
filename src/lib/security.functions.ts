@@ -208,7 +208,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (data.referralSource === "Other" && !data.referralSourceOther) {
-      return { ok: false as const, error: "Tell us where you heard about Warp." };
+      return { ok: false as const, error: "Tell us where you heard about Black Hole." };
     }
     const { error } = await context.supabase
       .from("profiles")

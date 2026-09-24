@@ -4,13 +4,13 @@ import { DocTitle, Lead, H2, H3, P, OL, UL, Table, Note } from "@/components/doc
 export const Route = createFileRoute("/docs/api-keys")({
   head: () => ({
     meta: [
-      { title: "Connecting your own AI provider key to Warp" },
+      { title: "Connecting your own AI provider key to Black Hole" },
       {
         name: "description",
         content:
-          "Use Warp for free with your own OpenAI, Anthropic, Google, Mistral or OpenRouter key. How keys are stored, verified, encrypted, and revoked.",
+          "Use Black Hole for free with your own OpenAI, Anthropic, Google, Mistral or OpenRouter key. How keys are stored, verified, encrypted, and revoked.",
       },
-      { property: "og:title", content: "Connecting your own AI provider key to Warp" },
+      { property: "og:title", content: "Connecting your own AI provider key to Black Hole" },
       {
         property: "og:description",
         content:
@@ -28,15 +28,15 @@ function ApiKeys() {
     <article>
       <DocTitle kicker="Guide">Connecting your API key</DocTitle>
       <Lead>
-        Warp's builder is free to use with your own AI provider account. You connect a key once,
+        Black Hole's builder is free to use with your own AI provider account. You connect a key once,
         pick a model from that provider, and every build runs on your account at your provider's
-        rates. Warp adds no markup to those calls and takes no credits for them.
+        rates. Black Hole adds no markup to those calls and takes no credits for them.
       </Lead>
 
       <H2 id="why">Why bring your own key</H2>
       <P>
         Running a strong model is the expensive part of an AI builder. Rather than hide that behind
-        a subscription everyone has to pay, Warp lets you choose: either subscribe to Pro and use
+        a subscription everyone has to pay, Black Hole lets you choose: either subscribe to Pro and use
         the hosted Power and Max modes, or connect a key and pay your provider directly. Heavy users
         with an existing provider account almost always pay less with their own key. People who do
         not want another account to manage prefer Pro.
@@ -63,7 +63,7 @@ function ApiKeys() {
         <li>Pick the provider. For a custom endpoint, enter its base URL and pick the API format it speaks.</li>
         <li>Paste the key and give the connection a label — useful when you keep separate work and personal keys.</li>
         <li>
-          Save. Warp immediately makes a real call to the provider to verify the key and to fetch the
+          Save. Black Hole immediately makes a real call to the provider to verify the key and to fetch the
           list of models your account can actually use. If the key is wrong, expired, or has no
           billing attached, you see the provider's own error message straight away.
         </li>
@@ -71,7 +71,7 @@ function ApiKeys() {
       </OL>
 
       <Note title="Verification is a real call">
-        Warp does not just check that a key looks well-formed. It contacts the provider. A key that
+        Black Hole does not just check that a key looks well-formed. It contacts the provider. A key that
         saves successfully is a key that works, and the model list you see is the list your account
         is entitled to — not a hard-coded catalogue.
       </Note>
@@ -80,7 +80,7 @@ function ApiKeys() {
       <P>
         Keys are encrypted with AES-256-GCM before they touch the database. The encryption key lives
         only in the server environment and is never present in the browser, in the page source, or
-        in any response Warp sends you. What is stored is opaque ciphertext with an authentication
+        in any response Black Hole sends you. What is stored is opaque ciphertext with an authentication
         tag, so a modified record fails to decrypt rather than decrypting to something else.
       </P>
       <UL>
@@ -94,7 +94,7 @@ function ApiKeys() {
       <P>
         You are billed by your provider for the tokens each build consumes, exactly as if you had
         called their API yourself. A typical single-page build is a few cents on a mid-tier model and
-        more on a frontier model. Warp shows the usage it recorded for each connection so you can
+        more on a frontier model. Black Hole shows the usage it recorded for each connection so you can
         compare it against your provider's dashboard.
       </P>
 
@@ -102,19 +102,19 @@ function ApiKeys() {
       <UL>
         <li>Use a mid-tier model for drafts and switch to a frontier model for the final pass.</li>
         <li>Correct specific sections rather than asking for full rebuilds.</li>
-        <li>Set a spending limit in your provider's dashboard — Warp cannot exceed a limit set there.</li>
+        <li>Set a spending limit in your provider's dashboard — Black Hole cannot exceed a limit set there.</li>
       </UL>
 
       <H2 id="revoke">Removing a key</H2>
       <P>
         Delete the connection in the model picker and the encrypted record is removed. If you
         suspect a key has been exposed anywhere, revoke it in your provider's dashboard as well —
-        that is the only action that invalidates a key everywhere, including copies outside Warp.
+        that is the only action that invalidates a key everywhere, including copies outside Black Hole.
       </P>
 
       <H2 id="pro">Prefer not to manage a key?</H2>
       <P>
-        Pro includes Warp's hosted Power and Max modes with no provider account required. Details on
+        Pro includes Black Hole's hosted Power and Max modes with no provider account required. Details on
         the{" "}
         <Link to="/pricing" className="font-medium text-[#B23A18] underline">
           pricing page

@@ -3,12 +3,12 @@ import { ArrowLeft } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 
 export const Route = createFileRoute("/docs")({
-  head: () => ({ meta: [{ title: "Warp Documentation" }, { name: "description", content: "Product guides for building, reviewing, securing, and publishing with Warp." }] }),
+  head: () => ({ meta: [{ title: "Black Hole Documentation" }, { name: "description", content: "Product guides for building, reviewing, securing, and publishing with Black Hole." }] }),
   component: DocsLayout,
 });
 
 const NAV: { to: string; label: string; blurb: string }[] = [
-  { to: "/docs", label: "Overview", blurb: "What Warp is and how it works" },
+  { to: "/docs", label: "Overview", blurb: "What Black Hole is and how it works" },
   { to: "/docs/getting-started", label: "Getting started", blurb: "Your first build, step by step" },
   { to: "/guides/how-to-build-a-website-with-ai", label: "AI website guide", blurb: "From prompt to published site" },
   { to: "/docs/prompting", label: "Writing good prompts", blurb: "Get the site you actually pictured" },
@@ -33,7 +33,7 @@ function DocsLayout() {
             to="/"
             className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Warp
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Black Hole
           </Link>
         </div>
       </header>

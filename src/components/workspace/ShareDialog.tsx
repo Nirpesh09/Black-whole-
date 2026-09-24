@@ -33,7 +33,7 @@ const ROLES = [
 
 /**
  * Real collaboration: the owner invites people by their email address (Gmail
- * or any other). The invited person signs in to Warp with that same address,
+ * or any other). The invited person signs in to Black Hole with that same address,
  * accepts the invite on their dashboard, and then shares the project, its
  * chat history and its checkpoints — enforced in the database, not the UI.
  */
@@ -83,7 +83,7 @@ export function ShareDialog({
             <Users className="h-4 w-4" /> Share “{projectName}”
           </DialogTitle>
           <DialogDescription>
-            Add a teammate by their account email. The invitation appears inside Warp when they sign in.
+            Add a teammate by their account email. The invitation appears inside Black Hole when they sign in.
           </DialogDescription>
         </DialogHeader>
 

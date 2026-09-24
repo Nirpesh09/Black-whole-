@@ -4,22 +4,22 @@ import { PageShell, Section, P } from "@/components/site/PageShell";
 export const Route = createFileRoute("/faq")({
   head: () => ({
     meta: [
-      { title: "Warp FAQ — how the AI website builder actually works" },
+      { title: "Black Hole FAQ — how the AI website builder actually works" },
       {
         name: "description",
         content:
-          "Detailed answers about how Warp turns a written brief into a real website: what the AI can and cannot do, how credits are consumed, who owns the output, publishing, exporting code, privacy and account security.",
+          "Detailed answers about how Black Hole turns a written brief into a real website: what the AI can and cannot do, how credits are consumed, who owns the output, publishing, exporting code, privacy and account security.",
       },
-      { property: "og:title", content: "Warp FAQ" },
+      { property: "og:title", content: "Black Hole FAQ" },
       {
         property: "og:description",
         content:
-          "Honest, detailed answers about building, publishing, credits, ownership and privacy on Warp.",
+          "Honest, detailed answers about building, publishing, credits, ownership and privacy on Black Hole.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "canonical", href: "https://warpai.lovable.app/faq" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/faq" }],
   }),
   component: FaqPage,
 });
@@ -52,9 +52,9 @@ const GROUPS: { group: string; items: Item[] }[] = [
         ],
       },
       {
-        q: "What can Warp not do?",
+        q: "What can Black Hole not do?",
         a: [
-          "Warp builds front-end websites. It does not build native mobile apps, it does not set up payment processing or logins inside the sites it generates, and it will not invent business facts you did not give it. If you do not supply opening hours, a phone number or a price, the generated page will use placeholder text that you must replace before publishing — we deliberately make those placeholders obvious rather than inventing plausible-looking details.",
+          "Black Hole builds front-end websites. It does not build native mobile apps, it does not set up payment processing or logins inside the sites it generates, and it will not invent business facts you did not give it. If you do not supply opening hours, a phone number or a price, the generated page will use placeholder text that you must replace before publishing — we deliberately make those placeholders obvious rather than inventing plausible-looking details.",
           "It is also not a designer with taste you can outsource entirely. It produces a competent, modern, coherent site quickly. Turning competent into distinctive still takes a couple of rounds of you saying what you actually want.",
         ],
       },
@@ -74,7 +74,7 @@ const GROUPS: { group: string; items: Item[] }[] = [
         q: "What do I get on the free plan?",
         a: [
           "Enough to build and publish several real sites and decide whether the tool suits you, without a card. Free accounts use the standard model tier, which is capable and fast. The paid plan adds a larger monthly credit allowance, access to the frontier model tier for harder or more nuanced briefs, and higher priority when the build queue is busy.",
-          "Free accounts may also connect their own provider API keys and use those instead of our credits, in which case you pay your provider directly and Warp charges you nothing for the generation.",
+          "Free accounts may also connect their own provider API keys and use those instead of our credits, in which case you pay your provider directly and Black Hole charges you nothing for the generation.",
         ],
       },
       {
@@ -93,13 +93,13 @@ const GROUPS: { group: string; items: Item[] }[] = [
         q: "Who owns the site that gets generated?",
         a: [
           "You do. The output of a build is yours to use commercially, modify, host anywhere and sell to a client. We claim no licence over it beyond what we need to display it to you and, if you choose to publish it, to serve it.",
-          "The one thing you should check is third-party material. If you paste in a photograph, a logo or a block of copy, the rights position of that material is unchanged by passing it through Warp — you still need the right to use it.",
+          "The one thing you should check is third-party material. If you paste in a photograph, a logo or a block of copy, the rights position of that material is unchanged by passing it through Black Hole — you still need the right to use it.",
         ],
       },
       {
         q: "Can I export the code or use my own domain?",
         a: [
-          "Yes to both. Every project can be pushed to a GitHub repository you control, which gives you the complete source with no runtime dependency on Warp. Projects can also be deployed to your own hosting account, at which point the site is served from your infrastructure under your domain.",
+          "Yes to both. Every project can be pushed to a GitHub repository you control, which gives you the complete source with no runtime dependency on Black Hole. Projects can also be deployed to your own hosting account, at which point the site is served from your infrastructure under your domain.",
           "There is no lock-in mechanism and no obfuscated build output. What you see in the file list is what you get.",
         ],
       },
@@ -131,7 +131,7 @@ const GROUPS: { group: string; items: Item[] }[] = [
       {
         q: "Do you show adverts, and what does that mean for my data?",
         a: [
-          "Some pages of the Warp marketing site carry advertising. Adverts appear only on public, content pages; the builder, the dashboard and anything behind sign-in carry none. Advertising partners may set cookies subject to the consent choice you make in the banner, and our advertising policy page explains what those cookies do and how to change your mind later.",
+          "Some pages of the Black Hole marketing site carry advertising. Adverts appear only on public, content pages; the builder, the dashboard and anything behind sign-in carry none. Advertising partners may set cookies subject to the consent choice you make in the banner, and our advertising policy page explains what those cookies do and how to change your mind later.",
           "Your project content and prompts are never shared with advertising partners.",
         ],
       },

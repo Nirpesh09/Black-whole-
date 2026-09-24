@@ -9,13 +9,13 @@ import { getShowcase } from "@/lib/public.functions";
 export const Route = createFileRoute("/showcase")({
   head: () => ({
     meta: [
-      { title: "Showcase — Warp" },
-      { name: "description", content: "Explore real websites built and published with Warp." },
-      { property: "og:title", content: "Showcase — Warp" },
-      { property: "og:description", content: "Explore real websites built and published with Warp." },
-      { property: "og:url", content: "https://warpai.lovable.app/showcase" },
+      { title: "Showcase — Black Hole" },
+      { name: "description", content: "Explore real websites built and published with Black Hole." },
+      { property: "og:title", content: "Showcase — Black Hole" },
+      { property: "og:description", content: "Explore real websites built and published with Black Hole." },
+      { property: "og:url", content: "https://blackwhole.online/showcase" },
     ],
-    links: [{ rel: "canonical", href: "https://warpai.lovable.app/showcase" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/showcase" }],
   }),
   component: ShowcasePage,
 });
@@ -45,10 +45,10 @@ function ShowcasePage() {
             <LayoutGrid className="h-3 w-3 text-accent" /> Community Showcase
           </div>
           <h1 className="font-display text-4xl font-semibold tracking-tight">
-            Built with <span className="text-gradient-cosmic">Warp</span>
+            Built with <span className="text-gradient-cosmic">Black Hole</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-            Real websites people created and published with Warp. Yours could be next.
+            Real websites people created and published with Black Hole. Yours could be next.
           </p>
         </div>
 
@@ -61,7 +61,7 @@ function ShowcasePage() {
             <CosmicLogo size={48} className="mx-auto" />
             <h2 className="mt-4 font-display text-lg font-semibold">No published sites yet</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Be the first to build and publish a site with Warp.
+              Be the first to build and publish a site with Black Hole.
             </p>
             <Link
               to="/"

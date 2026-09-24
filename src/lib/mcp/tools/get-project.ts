@@ -13,7 +13,7 @@ function supabaseForUser(ctx: ToolContext) {
 export default defineTool({
   name: "get_project",
   title: "Get project",
-  description: "Fetch a single Warp project owned by the signed-in user, including its generated HTML.",
+  description: "Fetch a single Black Hole project owned by the signed-in user, including its generated HTML.",
   inputSchema: {
     id: z.string().describe("The project id (UUID)."),
   },

@@ -10,13 +10,13 @@ import { runSuperagentCommand, type CommandRun } from "@/lib/superagent-commands
 export const Route = createFileRoute("/_authenticated/agent/commands")({
   head: () => ({
     meta: [
-      { title: "Commands — Warp Superagent" },
+      { title: "Commands — Black Hole Superagent" },
       {
         name: "description",
         content:
           "Run real commands on a disposable Superagent machine with package installs and network access.",
       },
-      { property: "og:title", content: "Commands — Warp Superagent" },
+      { property: "og:title", content: "Commands — Black Hole Superagent" },
       {
         property: "og:description",
         content:

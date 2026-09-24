@@ -12,19 +12,19 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Sign in — Warp" },
+      { title: "Sign in — Black Hole" },
       {
         name: "description",
         content:
-          "Sign in or create a free Warp account to describe an idea and watch it become a real, published website in seconds.",
+          "Sign in or create a free Black Hole account to describe an idea and watch it become a real, published website in seconds.",
       },
-      { property: "og:title", content: "Sign in — Warp" },
+      { property: "og:title", content: "Sign in — Black Hole" },
       {
         property: "og:description",
         content: "Describe an idea. Watch it become a real, published website.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://warpai.lovable.app/auth" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/auth" }],
   }),
   component: AuthPage,
 });

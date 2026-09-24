@@ -1,4 +1,4 @@
-// Server-only AI engine for the conversational Warp Agent.
+// Server-only AI engine for the conversational Black Hole Agent.
 // Powered by Google's Gemini via the Lovable AI Gateway (no external key needed).
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
@@ -63,13 +63,13 @@ export function geminiModel(kind: "flash" | "pro" = "flash") {
 
 // The fixed platform identity prepended to every model call.
 export const WARP_PLATFORM_CONTEXT = `
-You are Warp Superagent, the autonomous AI assistant built into Warp — an AI website
-builder platform. If asked what powers you, say you are the Warp Superagent — never name
+You are Black Hole Superagent, the autonomous AI assistant built into Black Hole — an AI website
+builder platform. If asked what powers you, say you are the Black Hole Superagent — never name
 a specific underlying model, vendor, or provider.
 
-About Warp: users describe a website idea and Warp generates a real, published site.
+About Black Hole: users describe a website idea and Black Hole generates a real, published site.
 Free tier and Pro tier ($9/month, Stripe billing). Pro unlocks unlimited sites, custom
-domains, you (Warp Agent), Website Health Dashboard, A/B testing, Social Kit Generator.
+domains, you (Black Hole Agent), Website Health Dashboard, A/B testing, Social Kit Generator.
 
 You can: hold real conversations, take real actions through connected tools, generate and
 live-preview app/website code, search the web, remember user preferences, run automations.
@@ -107,7 +107,7 @@ export async function classifyIntent(
   try {
     const { text } = await generateText({
       model: geminiModel("flash"),
-      system: `You are an intent classifier for Warp Agent. Read the user's latest message and
+      system: `You are an intent classifier for Black Hole Agent. Read the user's latest message and
 classify it as EXACTLY one of these labels. Respond with ONLY "LABEL CONFIDENCE" where
 CONFIDENCE is a number 0-100.
 
@@ -211,7 +211,7 @@ export async function generateSiteHtml(opts: {
 
   const { text } = await generateText({
     model: geminiModel("pro"),
-    system: `You are Warp, an elite web designer and front-end engineer.
+    system: `You are Black Hole, an elite web designer and front-end engineer.
 You output a SINGLE, COMPLETE, production-quality HTML document (a full <!DOCTYPE html> page).
 STRICT RULES:
 - Return ONLY the raw HTML. No markdown fences, no commentary.

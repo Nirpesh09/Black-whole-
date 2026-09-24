@@ -18,7 +18,7 @@ export function WarpLogo({
     >
       <motion.img
         src={logoAsset.url}
-        alt="Warp"
+        alt="Black Hole"
         className="h-full w-full object-cover"
         animate={animated ? { scale: [1, 1.035, 1] } : undefined}
         transition={animated ? { duration: 4.8, repeat: Infinity, ease: "easeInOut" } : undefined}

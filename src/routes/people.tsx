@@ -9,16 +9,16 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/people")({
   head: () => ({
     meta: [
-      { title: "Creators on Warp — find builders and their badges" },
+      { title: "Creators on Black Hole — find builders and their badges" },
       {
         name: "description",
         content:
-          "Search Warp creators, see the badges they've earned from real activity and explore the sites they've published.",
+          "Search Black Hole creators, see the badges they've earned from real activity and explore the sites they've published.",
       },
-      { property: "og:title", content: "Creators on Warp" },
+      { property: "og:title", content: "Creators on Black Hole" },
       {
         property: "og:description",
-        content: "Search Warp creators, their badges and their published sites.",
+        content: "Search Black Hole creators, their badges and their published sites.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -50,7 +50,7 @@ function PeoplePage() {
 
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Creators</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Find people building on Warp — badges are earned from real activity.
+          Find people building on Black Hole — badges are earned from real activity.
         </p>
 
         <div className="relative mt-6">

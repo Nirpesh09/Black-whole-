@@ -16,11 +16,11 @@ import { useQuery } from "@tanstack/react-query";
 export const Route = createFileRoute("/_authenticated/agent")({
   head: () => ({
     meta: [
-      { title: "Warp Superagent — Chat-first AI that builds & researches" },
+      { title: "Black Hole Superagent — Chat-first AI that builds & researches" },
       {
         name: "description",
         content:
-          "Warp Superagent is a chat-first autonomous AI: project-aware via @mentions, web-search capable, and able to generate and preview a live website right inside the conversation.",
+          "Black Hole Superagent is a chat-first autonomous AI: project-aware via @mentions, web-search capable, and able to generate and preview a live website right inside the conversation.",
       },
     ],
   }),
@@ -48,7 +48,7 @@ function AdminLinks() {
           to="/warp-master"
           className="rounded-full px-3 py-2 text-sm font-medium text-primary transition-colors duration-200 hover:bg-primary/10"
         >
-          Warp Master
+          Black Hole Master
         </Link>
       )}
     </>

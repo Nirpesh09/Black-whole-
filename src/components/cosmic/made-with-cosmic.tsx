@@ -4,7 +4,7 @@ import { Sparkles, X } from "lucide-react";
 import { CosmicLogo } from "./cosmic-logo";
 
 /**
- * "Made with Warp" badge shown on generated/published sites.
+ * "Made with Black Hole" badge shown on generated/published sites.
  * - Pro plan: hidden entirely (removed).
  * - Owner on free plan: clicking explains it's a trust mark, removable on Pro.
  * - Visitors: clicking redirects to the Cosmic website.
@@ -52,7 +52,7 @@ export function MadeWithCosmic({
               <Sparkles className="h-4 w-4 text-accent" /> Trust badge
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              This badge shows your site was crafted with Warp — a trust signal for visitors.
+              This badge shows your site was crafted with Black Hole — a trust signal for visitors.
               Upgrade to Pro to remove it.
             </p>
             {onUpgrade && (
@@ -74,7 +74,7 @@ export function MadeWithCosmic({
         className="flex items-center gap-2 rounded-full border border-border/60 bg-card/80 px-3 py-1.5 text-xs font-medium shadow-lg backdrop-blur transition-transform hover:scale-105"
       >
         <CosmicLogo size={16} animated={false} />
-        Made with <span className="text-gradient-cosmic font-semibold">Warp</span>
+        Made with <span className="text-gradient-cosmic font-semibold">Black Hole</span>
       </button>
     </div>
   );

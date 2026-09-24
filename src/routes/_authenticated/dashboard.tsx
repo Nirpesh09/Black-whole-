@@ -20,13 +20,13 @@ import { useBuildPreferences } from "@/hooks/use-build-preferences";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "Dashboard — Warp AI" },
+      { title: "Dashboard — Black Hole" },
       {
         name: "description",
-        content: "Start a Warp build and continue your most recent AI-generated projects.",
+        content: "Start a Black Hole build and continue your most recent AI-generated projects.",
       },
-      { property: "og:title", content: "Dashboard — Warp AI" },
-      { property: "og:description", content: "Start a Warp build and continue your most recent AI-generated projects." },
+      { property: "og:title", content: "Dashboard — Black Hole" },
+      { property: "og:description", content: "Start a Black Hole build and continue your most recent AI-generated projects." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -106,7 +106,7 @@ function Dashboard() {
         <div className="studio-grid pointer-events-none absolute inset-0 opacity-50" />
       <header className="relative z-30 border-b border-white/10 bg-[#050607]/70 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-8">
-          <Link to="/" aria-label="Warp home"><WarpWordmark /></Link>
+          <Link to="/" aria-label="Black Hole home"><WarpWordmark /></Link>
           <span className="hidden h-5 w-px bg-white/15 sm:block" />
           <span className="hidden text-xs font-semibold uppercase tracking-[.18em] text-muted-foreground sm:block">Build studio</span>
           <div className="relative ml-auto hidden w-full max-w-xs sm:block">
@@ -130,7 +130,7 @@ function Dashboard() {
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary shadow-[0_0_14px_#38d9f5]" /> AI engineering workspace
         </div>
         <h1 className="max-w-4xl font-display text-4xl font-bold tracking-[-.045em] sm:text-6xl lg:text-7xl">
-          Describe it. <span className="text-primary">Warp builds it.</span>
+          Describe it. <span className="text-primary">Black Hole builds it.</span>
         </h1>
         <p className="mt-5 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">Turn a product idea into working code, live preview, checks, and a publishable site in one inspectable workspace.</p>
 

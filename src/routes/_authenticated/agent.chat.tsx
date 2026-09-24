@@ -20,17 +20,17 @@ import { Globe, MessageSquare, Search, TerminalSquare } from "lucide-react";
 export const Route = createFileRoute("/_authenticated/agent/chat")({
   head: () => ({
     meta: [
-      { title: "Chat with Superagent — Warp AI" },
+      { title: "Chat with Superagent — Black Hole" },
       {
         name: "description",
         content:
-          "Talk to Warp Superagent: she searches the live web, opens pages in a real browser beside the chat and runs real commands.",
+          "Talk to Black Hole Superagent: she searches the live web, opens pages in a real browser beside the chat and runs real commands.",
       },
-      { property: "og:title", content: "Chat with Superagent — Warp AI" },
+      { property: "og:title", content: "Chat with Superagent — Black Hole" },
       {
         property: "og:description",
         content:
-          "Talk to Warp Superagent: she searches the live web, opens real pages and runs real commands.",
+          "Talk to Black Hole Superagent: she searches the live web, opens real pages and runs real commands.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
