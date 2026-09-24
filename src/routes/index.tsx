@@ -17,7 +17,7 @@ import { AtMentionTextarea } from "@/components/cosmic/at-mention";
 import { detectUrls } from "@/components/agent/ComposerPlus";
 import { useAuth } from "@/hooks/use-auth";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { HeroBackground } from "@/components/ui/prisma-hero";
+import SingularityHorizon from "@/components/cosmic/SingularityHorizon";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { AdBanner } from "@/components/ads/AdUnit";
@@ -300,11 +300,11 @@ function GoogleIcon() {
 
 // ─── Black Hole nav logomark (light bg) ─────────────────────────────────────────────
 
-function WarpNavLogo() {
+function WarpNavLogo({ inverse = false }: { inverse?: boolean }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
       <WarpLogo size={30} animated={false} />
-      <span style={{ fontSize: 17, fontWeight: 800, color: C.text, letterSpacing: "-0.3px" }}>Black Hole</span>
+      <span style={{ fontSize: 17, fontWeight: 800, color: inverse ? "#F5F7FA" : C.text, letterSpacing: 0 }}>Black Hole</span>
     </div>
   );
 }
@@ -510,7 +510,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
   }
 
   const navLink: React.CSSProperties = {
-    padding: "6px 12px", borderRadius: 8, fontSize: 14, color: C.muted,
+    padding: "6px 12px", borderRadius: 8, fontSize: 14, color: scrolled ? C.muted : "rgba(255,255,255,0.7)",
     textDecoration: "none", transition: "color 120ms",
   };
 
@@ -530,7 +530,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         transition: "all 200ms ease",
       }}>
         <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 24px", height: 58, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-          <Link to="/" style={{ textDecoration: "none" }}><WarpNavLogo /></Link>
+          <Link to="/" style={{ textDecoration: "none" }}><WarpNavLogo inverse={!scrolled} /></Link>
 
           <nav className="hidden md:flex" style={{ alignItems: "center", gap: 2 }}>
             {[
@@ -543,13 +543,13 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
             ].map((item) => (
               <a key={item.label} href={item.href} style={navLink}
                 onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-                onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>
+                onMouseLeave={(e) => (e.currentTarget.style.color = scrolled ? C.muted : "rgba(255,255,255,0.7)")}>
                 {item.label}
               </a>
             ))}
             <a href="/agent" style={{ ...navLink, display: "flex", alignItems: "center", gap: 6 }}
               onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-              onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>
+              onMouseLeave={(e) => (e.currentTarget.style.color = scrolled ? C.muted : "rgba(255,255,255,0.7)")}>
               Agent
               <span style={{ background: C.orange, color: "#fff", fontSize: 10, fontWeight: 700, borderRadius: 999, padding: "2px 7px" }}>New</span>
             </a>
@@ -568,10 +568,10 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
             {authLoading ? null : user ? <UserMenu /> : (
               <>
                 <Link to="/auth" search={{ redirect: undefined }}
-                  style={{ padding: "7px 14px", borderRadius: 8, fontSize: 14, fontWeight: 500, color: C.muted, textDecoration: "none", transition: "color 120ms" }}
+                  style={{ padding: "7px 14px", borderRadius: 8, fontSize: 14, fontWeight: 500, color: scrolled ? C.muted : "rgba(255,255,255,0.72)", textDecoration: "none", transition: "color 120ms" }}
                   className="hidden sm:block"
                   onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>
+                  onMouseLeave={(e) => (e.currentTarget.style.color = scrolled ? C.muted : "rgba(255,255,255,0.72)")}>
                   Log in
                 </Link>
                 <button onClick={() => setAuthOpen(true)}
@@ -587,11 +587,13 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
       </header>
 
       {/* ══ HERO ══════════════════════════════════════════════════════════════════ */}
-      <section style={{ position: "relative", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "96px 24px 72px", textAlign: "center", overflow: "hidden" }}>
-        {/* Prisma video background */}
-        <HeroBackground />
+      <section className="workspace-root" style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "clamp(300px,48svh,470px) 24px 76px", textAlign: "center", overflow: "hidden", background: "var(--background)" }}>
+        <div className="absolute inset-0">
+          <SingularityHorizon height="100%" particles={5000} />
+        </div>
+        <div className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_50%_67%,var(--background)_0%,transparent_42%)] opacity-30" />
 
-        <div style={{ position: "relative", zIndex: 1, width: "100%", minHeight: "clamp(5.4rem, 13vw, 7rem)", display: "grid", placeItems: "center", marginBottom: 14 }}>
+        <div style={{ position: "relative", zIndex: 2, width: "100%", minHeight: "clamp(4.7rem, 11vw, 6rem)", display: "grid", placeItems: "center", marginBottom: 8 }}>
           <RotatingHeroHeadline />
         </div>
 
@@ -599,7 +601,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.48, delay: 0.12 }}
-          style={{ position: "relative", zIndex: 1, fontSize: 18, color: "rgba(255,255,255,0.72)", marginBottom: 36, maxWidth: 460, lineHeight: 1.6 }}
+          style={{ position: "relative", zIndex: 2, fontSize: 16, color: "rgba(255,255,255,0.72)", marginBottom: 22, maxWidth: 480, lineHeight: 1.6 }}
         >
           Turn ideas into websites in minutes — no coding needed
         </motion.p>
@@ -609,7 +611,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.48, delay: 0.2 }}
-          style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 660 }}
+          style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 680 }}
         >
           <div style={{
             // Frosted glass: translucent fill + heavy backdrop blur + light rim
