@@ -114,7 +114,14 @@ export function AdUnit({
           alignItems: "center",
           justifyContent: "center",
           gap: 4,
-          minHeight: format === "rectangle" ? 250 : format === "leaderboard" ? 90 : 120,
+          minHeight:
+            format === "rectangle"
+              ? 250
+              : format === "leaderboard"
+                ? 90
+                : format === "horizontal"
+                  ? 0
+                  : 120,
           minWidth: format === "leaderboard" ? 728 : undefined,
           color: "#A8A29E",
           fontSize: 11,
