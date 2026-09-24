@@ -82,7 +82,7 @@ export function gatewayModelFor(id?: string | null): string {
 
 export type ModelAccess = { isPro: boolean; isOwner?: boolean; isPremium?: boolean };
 
-/** Warp-hosted modes are Pro/owner only; Ultra additionally needs Premium. */
+/** Black Hole-hosted modes are Pro/owner only; Ultra additionally needs Premium. */
 export function canUseModel(id: string, opts: ModelAccess): boolean {
   const model = WARP_MODELS.find((m) => m.id === id);
   if (!model) return false;

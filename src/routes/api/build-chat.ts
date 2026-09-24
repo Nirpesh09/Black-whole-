@@ -276,7 +276,7 @@ export const Route = createFileRoute("/api/build-chat")({
           byokRelease = () => releaseByokKey(token);
         }
 
-        // Warp-hosted Power/Max run on Black Hole's inference budget: Pro and owner
+        // Black Hole-hosted Power/Max run on Black Hole's inference budget: Pro and owner
         // only. Everyone else builds with their own connected provider key.
         if (
           !isOwnKeyModel(body.model) &&

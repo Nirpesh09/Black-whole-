@@ -3,7 +3,7 @@
  *
  * Three tiers now exist:
  *   free    — build with your own connected provider key.
- *   pro     — $9/mo, Warp-hosted Power + Max modes.
+ *   pro     — $9/mo, Black Hole-hosted Power + Max modes.
  *   premium — $14/mo, everything in Pro plus Ultra (the most capable
  *             frontier reasoning model available through Lovable AI).
  *

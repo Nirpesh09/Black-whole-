@@ -125,7 +125,7 @@ function AdsensePolicy() {
         <Section title="6. Ad placement rules on generated sites">
           <p>
             Ad units are limited in number per page, never overlay content, never auto-refresh and
-            are always labelled. Sites you build with Black Hole carry no Warp-owned ad code — if you
+            are always labelled. Sites you build with Black Hole carry no Black Hole-owned ad code — if you
             add your own AdSense units to a published site, you are the publisher of record and are
             responsible for compliance with Google&apos;s policies.
           </p>

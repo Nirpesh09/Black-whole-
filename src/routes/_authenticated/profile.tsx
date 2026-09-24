@@ -112,7 +112,7 @@ function ProfileEditor() {
           )}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          This is what other creators see at warpai.lovable.app/u/your-username.
+          This is what other creators see at blackwhole.online/u/your-username.
         </p>
 
         <div className="mt-8 space-y-5">
