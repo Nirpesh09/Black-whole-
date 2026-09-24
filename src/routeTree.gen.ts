@@ -65,6 +65,7 @@ import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
+import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -355,6 +356,12 @@ const ApiPublicVercelCallbackRoute = ApiPublicVercelCallbackRouteImport.update({
   path: '/api/public/vercel/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LovableEmailTransactionalPreviewRoute =
+  LovableEmailTransactionalPreviewRouteImport.update({
+    id: '/lovable/email/transactional/preview',
+    path: '/lovable/email/transactional/preview',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -412,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -467,6 +475,7 @@ export interface FileRoutesByTo {
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -526,6 +535,7 @@ export interface FileRoutesById {
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -585,6 +595,7 @@ export interface FileRouteTypes {
     | '/workspace/$projectId'
     | '/agent/'
     | '/api/public/vercel/callback'
+    | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -640,6 +651,7 @@ export interface FileRouteTypes {
     | '/workspace/$projectId'
     | '/agent'
     | '/api/public/vercel/callback'
+    | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
@@ -698,6 +710,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workspace/$projectId'
     | '/_authenticated/agent/'
     | '/api/public/vercel/callback'
+    | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -729,6 +742,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicVercelCallbackRoute: typeof ApiPublicVercelCallbackRoute
+  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1125,6 +1139,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicVercelCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/transactional/preview': {
+      id: '/lovable/email/transactional/preview'
+      path: '/lovable/email/transactional/preview'
+      fullPath: '/lovable/email/transactional/preview'
+      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1240,6 +1261,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicVercelCallbackRoute: ApiPublicVercelCallbackRoute,
+  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
