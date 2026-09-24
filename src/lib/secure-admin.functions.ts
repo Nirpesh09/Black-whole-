@@ -172,7 +172,7 @@ export const unlockAdminConsole = createServerFn({ method: "POST" })
 
     // G2/G3: correct password + correct 2FA is still not enough from an
     // unrecognised device or a VPN/proxy/Tor exit. Both require a real emailed
-    // step-up code before any grant is minted. VPN is flagged, never blocked.
+    // step-up code before any grant is minted. VPN/proxy/Tor is blocked outright by the gate.
     const fingerprint = gate.fingerprint;
     const intel = gate.intel;
 
