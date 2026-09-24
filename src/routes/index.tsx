@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useInView } from "framer-motion";
 import { toast } from "sonner";
 import {
   ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
-  Wand2, Check, Zap, ChevronDown, ExternalLink, Bot,
+  Wand2, Zap, ChevronDown, ExternalLink, Bot,
   Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
   RefreshCw, Github, Plug,
 } from "lucide-react";
@@ -41,18 +41,18 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-// ─── Design tokens (Replit-style warm palette) ────────────────────────────────
+// ─── Black Hole homepage tokens ───────────────────────────────────────────────
 
 const C = {
-  bg:        "#F2EDE7",
-  bgAlt:     "#EAE4DD",
-  white:     "#FFFFFF",
-  text:      "#1C1917",
-  muted:     "#6B6560",
-  border:    "#DDD7D0",
-  orange:    "#F25B2A",
-  orangeHov: "#D94E22",
-  dark:      "#1C1917",
+  bg:        "#050505",
+  bgAlt:     "#0B0B0B",
+  white:     "#101010",
+  text:      "#F7F7F5",
+  muted:     "#9B9B96",
+  border:    "rgba(255,255,255,0.12)",
+  orange:    "#FF6A00",
+  orangeHov: "#E85F00",
+  dark:      "#050505",
 } as const;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -95,12 +95,6 @@ const CATEGORY_CHIPS = [
   { label: "E-commerce", icon: Sparkles },
 ];
 
-const PRICING_TIERS = [
-  { name: "Starter", price: "$0",  period: "forever",  desc: "Perfect for trying things out",     features: ["5 free builds", "Basic templates", "Community support", "Black Hole subdomain"],                          cta: "Start free",  highlight: false },
-  { name: "Pro",     price: "$19", period: "/month",   desc: "For makers who ship regularly",      features: ["Unlimited builds", "Custom domains", "Remove Black Hole branding", "Priority support", "AI design system"], cta: "Go Pro",      highlight: true  },
-  { name: "Team",    price: "$49", period: "/month",   desc: "For teams building together",        features: ["Everything in Pro", "Team workspace", "Shared projects", "Role-based access", "Audit logs"],          cta: "Start Team",  highlight: false },
-];
-
 const FAQ_ITEMS = [
   { q: "Do I need to know how to code?",       a: "Not at all. Black Hole generates complete, production-ready websites from plain English descriptions. You describe what you want, and Black Hole builds it — every page, component, and style." },
   { q: "How fast can I get a website live?",   a: "Most builds are generated in under 30 seconds. Once you're happy with the result, one click publishes your site to a custom URL instantly." },
@@ -139,6 +133,15 @@ const SHOWCASE_STATS: { value: number; suffix: string; label: string; tint: stri
 
 const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Spotify", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Airbnb"];
 const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
+
+const MODEL_COSTS = [
+  { name: "Black Hole", cost: 0, price: "$0 / yr", brand: true },
+  { name: "OpenCode", cost: 120, price: "$120 / yr" },
+  { name: "Codex", cost: 240, price: "$240 / yr" },
+  { name: "Cursor", cost: 720, price: "$720 / yr" },
+  { name: "Claude Code", cost: 1200, price: "$1,200 / yr" },
+  { name: "Devin", cost: 2400, price: "$2,400 / yr" },
+] as const;
 
 // Real brand logos (official monochrome SVGs from the Simple Icons CDN).
 // If a logo image fails to load, the name falls back to styled text so the
