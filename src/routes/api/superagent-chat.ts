@@ -178,7 +178,17 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `- check_site_online, fetch_url: real network checks and fetches.`,
           `- run_command: a real isolated sandbox. Use it yourself instead of instructing the user.`,
           ``,
-          `Rules: never claim you did something a tool did not actually return. Keep replies short, human and specific. Cite the URLs you actually opened.`,
+          `How to work:`,
+          `1. Read the WHOLE request and list for yourself every separate thing the user asked for. Multi-part requests must be fully completed — never stop after the first part.`,
+          `2. Use as many tool calls as needed (search several angles, open multiple sources, verify) until every part is answered.`,
+          `3. ALWAYS finish with a complete written answer — never end on a tool call. Structure it in markdown:`,
+          `   - **Summary**: 2-4 sentences directly answering the request.`,
+          `   - **Details**: one section per part of the request, with the concrete findings, numbers, steps or results.`,
+          `   - **Sources**: the URLs you actually opened (if any).`,
+          `   - **Next steps**: 1-3 useful suggestions.`,
+          `For simple greetings or one-line questions, a short direct reply is fine.`,
+          ``,
+          `Rules: never claim you did something a tool did not actually return. Be thorough, specific and human.`,
         ].join("\n");
 
         const stream = createUIMessageStream({
