@@ -8,6 +8,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { disableDevtoolsSourcePlugin } from "./.vite-plugins/disable-devtools-source.js";
 import { loadEnv } from "vite";
+import path from "node:path";
 
 // Hosting injects the backend credentials as real environment variables, but
 // local/preview builds only have them in .env — which Vite does NOT expose to
@@ -15,6 +16,8 @@ import { loadEnv } from "vite";
 // `define` values below never fall back to an empty key (the root cause of the
 // "Invalid API key" / "Missing environment variable(s)" errors at runtime).
 const fileEnv = loadEnv(process.env["NODE_ENV"] ?? "development", process.cwd(), "");
+// Server routes (email sending) need non-VITE vars on process.env; never put these in define.
+for (const [k, v] of Object.entries(fileEnv)) if (process.env[k] === undefined) process.env[k] = v;
 const pick = (...names: string[]) => {
   for (const name of names) {
     const value = process.env[name] ?? fileEnv[name];
@@ -45,6 +48,13 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    resolve: {
+      alias: {
+        "entities/lib/decode.js": path.resolve(process.cwd(), "node_modules/entities/lib/decode.js"),
+        "entities/lib/encode.js": path.resolve(process.cwd(), "node_modules/entities/lib/encode.js"),
+        "entities": path.resolve(process.cwd(), "node_modules/entities"),
+      },
+    },
     // Published builds occasionally miss the VITE_* injection, which crashed the
     // whole app with "Missing Supabase environment variable(s)" / "Invalid API
     // key". Bake the resolved values in so both naming schemes always work.

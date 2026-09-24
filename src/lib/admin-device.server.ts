@@ -215,7 +215,10 @@ async function ownerHasApprovedDevice(userId: string): Promise<boolean> {
 }
 
 /** Records a browser as waiting for owner approval (never downgrades an approved one). */
-async function requestApproval(userId: string, fingerprint: string, label: string | null, ip: string, country: string | null) {
+async function requestApproval(
+  userId: string, fingerprint: string, label: string | null, ip: string,
+  country: string | null, extra?: { email: string | null; city: string | null; vpn: boolean },
+) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: existing } = await supabaseAdmin
     .from("admin_known_devices")
@@ -228,10 +231,31 @@ async function requestApproval(userId: string, fingerprint: string, label: strin
       .from("admin_known_devices")
       .update({ last_seen: new Date().toISOString(), ip, country, label })
       .eq("id", existing.id);
-  } else {
-    await supabaseAdmin
-      .from("admin_known_devices")
-      .insert({ user_id: userId, fingerprint_hash: fingerprint, label, ip, country, approved: false });
+    return;
+  }
+  const { data: inserted } = await supabaseAdmin
+    .from("admin_known_devices")
+    .insert({ user_id: userId, fingerprint_hash: fingerprint, label, ip, country, approved: false })
+    .select("id")
+    .maybeSingle();
+  // Alert the owner by email about the brand-new browser (never blocks the gate).
+  try {
+    const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+    await sendTemplateEmail("admin-browser-alert", "parulnirpesh@gmail.com", {
+      templateData: {
+        email: extra?.email ?? undefined,
+        ip,
+        city: extra?.city ?? undefined,
+        country: country ?? undefined,
+        browser: label ?? undefined,
+        time: new Date().toISOString().replace("T", " ").slice(0, 16),
+        vpn: extra?.vpn ? "Detected" : "Not detected",
+        verifyUrl: "https://blackwhole.online/secure-admin-access",
+      },
+      idempotencyKey: `admin-browser-alert-${inserted?.id ?? `${userId}-${fingerprint}`}`,
+    });
+  } catch (e) {
+    console.error("admin browser alert email failed", e instanceof Error ? e.message : e);
   }
 }
 
@@ -281,7 +305,9 @@ export async function enforceAdminGate(args: {
     return { ok: true, bootstrap: true, intel, fingerprint };
   }
 
-  await requestApproval(args.userId, fingerprint, ua, ip, intel.country);
+  await requestApproval(args.userId, fingerprint, ua, ip, intel.country, {
+    email: args.email, city: intel.city, vpn: intel.vpn || intel.proxy || intel.tor,
+  });
   if (log) await admin.logAttempt({ userId: args.userId, email: args.email, ip, ua, outcome: "denied", detail: "browser awaiting owner approval" });
   return { ok: false, reason: "pending", error: "This browser is waiting for the owner's approval.", intel };
 }
