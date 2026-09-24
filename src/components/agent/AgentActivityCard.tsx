@@ -1,0 +1,348 @@
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  FileCode2,
+  GitCommitHorizontal,
+  Globe,
+  ListTree,
+  Search,
+  TerminalSquare,
+} from "lucide-react";
+import { collectActivity, summaryLine, type ActivityStep, type AnyPart } from "./activity";
+
+/**
+ * Shared live activity card for both agents (spec §21, §23, §25).
+ * Every row comes from a real streamed event — tool parts or data-step parts.
+ * Compact by default; details open progressively in tabs.
+ */
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+const FAST = 0.16;
+const PANEL = 0.28;
+
+type Tab = "timeline" | "files" | "commands" | "research" | "errors";
+
+function toolName(s: ActivityStep) {
+  return s.key.startsWith("tool:") ? "" : "";
+}
+void toolName;
+
+function isCommand(s: ActivityStep) {
+  return s.kind === "tool" && /command/i.test(s.label);
+}
+function isResearch(s: ActivityStep) {
+  return s.kind === "tool" && /(search|browser|fetch|site status)/i.test(s.label);
+}
+
+/** Agent core: segmented halo while running, calm check when done, still warning on error. */
+function CoreMark({ state }: { state: "running" | "done" | "error" }) {
+  const reduce = useReducedMotion();
+  if (state === "error")
+    return (
+      <span className="grid h-7 w-7 place-items-center rounded-full border border-destructive/40 bg-destructive/10">
+        <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
+      </span>
+    );
+  if (state === "done")
+    return (
+      <motion.span
+        initial={reduce ? false : { scale: 0.8, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.4, ease: EASE }}
+        className="grid h-7 w-7 place-items-center rounded-full border border-success/40 bg-success/10"
+      >
+        <Check className="h-3.5 w-3.5 text-success" />
+      </motion.span>
+    );
+  return (
+    <span className="relative grid h-7 w-7 place-items-center" aria-label="Working">
+      <motion.svg
+        viewBox="0 0 28 28"
+        className="absolute inset-0 text-primary"
+        animate={reduce ? undefined : { rotate: 360 }}
+        transition={{ duration: 2.4, repeat: Infinity, ease: "linear" }}
+      >
+        <circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" strokeOpacity=".18" strokeWidth="1.5" />
+        <circle
+          cx="14" cy="14" r="12" fill="none" stroke="currentColor" strokeWidth="1.5"
+          strokeDasharray="10 6 4 55" strokeLinecap="round"
+        />
+      </motion.svg>
+      <motion.span
+        className="h-2 w-2 rounded-full bg-primary"
+        animate={reduce ? undefined : { opacity: [0.5, 1, 0.5], scale: [0.9, 1.1, 0.9] }}
+        transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+      />
+    </span>
+  );
+}
+
+function StepIcon({ status }: { status: ActivityStep["status"] }) {
+  const reduce = useReducedMotion();
+  if (status === "done") return <Check className="h-3.5 w-3.5 text-success" />;
+  if (status === "error") return <AlertTriangle className="h-3.5 w-3.5 text-destructive" />;
+  return (
+    <motion.span
+      className="h-2 w-2 rounded-full bg-primary"
+      animate={reduce ? undefined : { opacity: [0.35, 1, 0.35] }}
+      transition={{ duration: 1.2, repeat: Infinity }}
+    />
+  );
+}
+
+function useElapsed(active: boolean) {
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [active]);
+  return Math.max(0, Math.round((now - start) / 1000));
+}
+
+function asText(v: unknown, max = 1600) {
+  if (v == null) return "";
+  const s = typeof v === "string" ? v : JSON.stringify(v, null, 2);
+  return s.length > max ? `${s.slice(0, max)}\n…` : s;
+}
+
+export function AgentActivityCard({
+  parts,
+  streaming,
+  title,
+}: {
+  parts: AnyPart[];
+  streaming: boolean;
+  title?: string;
+}) {
+  const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("timeline");
+  const live = streaming && activity.steps.some((s) => s.status === "running");
+  const elapsed = useElapsed(live);
+
+  const steps = activity.steps;
+  if (steps.length === 0) return null;
+
+  const errors = steps.filter((s) => s.status === "error");
+  const commands = steps.filter(isCommand);
+  const research = steps.filter(isResearch);
+  const state: "running" | "done" | "error" = live ? "running" : errors.length ? "error" : "done";
+  const doneCount = steps.filter((s) => s.status === "done").length;
+  const pct = Math.round((doneCount / steps.length) * 100);
+
+  // Compact view: last 6 real rows, running first-class.
+  const compact = steps.slice(-6);
+
+  const tabs: { id: Tab; label: string; icon: typeof ListTree; count: number }[] = [
+    { id: "timeline", label: "Timeline", icon: ListTree, count: steps.length },
+    { id: "files", label: "Files", icon: FileCode2, count: activity.files.length },
+    { id: "commands", label: "Commands", icon: TerminalSquare, count: commands.length },
+    { id: "research", label: "Research", icon: Search, count: research.length },
+    { id: "errors", label: "Errors", icon: AlertTriangle, count: errors.length },
+  ].filter((t) => t.id === "timeline" || t.count > 0) as never;
+
+  const heading =
+    title ??
+    (state === "running" ? "Working on it" : state === "error" ? "Finished with issues" : "Done");
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: PANEL, ease: EASE }}
+      className={`relative overflow-hidden rounded-2xl border bg-card/70 backdrop-blur transition-colors duration-200 ${
+        state === "running" ? "border-primary/40" : state === "error" ? "border-destructive/40" : "border-border"
+      }`}
+    >
+      {/* Real progress line: done steps / seen steps. */}
+      <div className="absolute inset-x-0 top-0 h-px bg-border">
+        <motion.div
+          className={state === "error" ? "h-full bg-destructive" : "h-full bg-primary"}
+          animate={{ width: `${state === "done" ? 100 : pct}%` }}
+          transition={{ duration: 0.4, ease: EASE }}
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 px-3.5 pt-3 pb-2 text-left"
+      >
+        <CoreMark state={state} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-sm font-semibold text-foreground">{heading}</p>
+          <p className="truncate text-[11px] tabular-nums text-muted-foreground">
+            {live ? `${doneCount}/${steps.length} steps · ${elapsed}s` : summaryLine(activity)}
+          </p>
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {!open && (
+        <ul className="space-y-1 px-3.5 pb-3">
+          <AnimatePresence initial={false}>
+            {compact.map((s) => (
+              <motion.li
+                key={s.key}
+                layout
+                initial={{ opacity: 0, x: -4 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: FAST, ease: EASE }}
+                className="flex items-center gap-2.5 text-xs"
+              >
+                <span className="grid h-4 w-4 shrink-0 place-items-center">
+                  <StepIcon status={s.status} />
+                </span>
+                <span className={`truncate ${s.status === "running" ? "text-foreground" : "text-muted-foreground"}`}>
+                  {s.label}
+                  {s.detail ? <span className="text-muted-foreground/70"> · {s.detail}</span> : null}
+                </span>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+      )}
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="details"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: PANEL, ease: EASE }}
+            className="overflow-hidden border-t border-border"
+          >
+            <div className="flex gap-1 overflow-x-auto px-2.5 pt-2" role="tablist">
+              {tabs.map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    role="tab"
+                    aria-selected={tab === t.id}
+                    onClick={() => setTab(t.id)}
+                    className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors duration-150 ${
+                      tab === t.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    <Icon className="h-3 w-3" />
+                    {t.label}
+                    <span className="tabular-nums opacity-70">{t.count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="max-h-80 overflow-y-auto px-3.5 py-3 text-xs">
+              {tab === "timeline" && <StepList steps={steps} />}
+              {tab === "errors" && <StepList steps={errors} />}
+              {tab === "research" && <StepList steps={research} withOutput />}
+              {tab === "commands" && (
+                <div className="space-y-2">
+                  {commands.map((c) => {
+                    const out = (c.output ?? {}) as { stdout?: string; stderr?: string; exitCode?: number };
+                    return (
+                      <div key={c.key} className="overflow-hidden rounded-lg border border-border bg-background/60">
+                        <div className="flex items-center gap-2 border-b border-border px-2.5 py-1.5 font-mono text-[11px]">
+                          <StepIcon status={c.status} />
+                          <span className="truncate text-foreground">$ {c.detail ?? (c.input as { command?: string })?.command}</span>
+                          {typeof out.exitCode === "number" && (
+                            <span className={`ml-auto ${out.exitCode === 0 ? "text-success" : "text-destructive"}`}>
+                              exit {out.exitCode}
+                            </span>
+                          )}
+                        </div>
+                        {(out.stdout || out.stderr || c.error) && (
+                          <pre className="max-h-40 overflow-auto whitespace-pre-wrap px-2.5 py-2 font-mono text-[11px] text-muted-foreground">
+                            {asText(out.stdout)}
+                            {out.stderr ? `\n${asText(out.stderr)}` : ""}
+                            {c.error ? `\n${c.error}` : ""}
+                          </pre>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {tab === "files" && (
+                <ul className="space-y-1">
+                  {activity.files.map((f) => (
+                    <li key={f.path} className="flex items-center gap-2 font-mono text-[11px]">
+                      <FileCode2 className="h-3.5 w-3.5 text-primary" />
+                      <span className="truncate text-foreground">{f.path}</span>
+                      <span className="ml-auto tabular-nums text-muted-foreground">
+                        {(f.bytes / 1024).toFixed(1)} KB
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {!live && activity.checkpoint && (
+        <div className="flex items-center gap-2 border-t border-border px-3.5 py-2 text-[11px] text-muted-foreground">
+          <GitCommitHorizontal className="h-3.5 w-3.5 text-primary" />
+          Checkpoint · {new Date(activity.checkpoint.at).toLocaleTimeString()} ·{" "}
+          {activity.checkpoint.files.length} file{activity.checkpoint.files.length === 1 ? "" : "s"}
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+function StepList({ steps, withOutput }: { steps: ActivityStep[]; withOutput?: boolean }) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  if (!steps.length) return <p className="text-muted-foreground">Nothing here yet.</p>;
+  return (
+    <ol className="relative space-y-2 border-l border-border pl-4">
+      {steps.map((s) => {
+        const expandable = s.input !== undefined || s.output !== undefined || !!s.error;
+        const isOpen = openKey === s.key || (withOutput && openKey === null && false);
+        return (
+          <li key={s.key} className="relative">
+            <span className="absolute -left-[21px] top-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-card">
+              <StepIcon status={s.status} />
+            </span>
+            <button
+              type="button"
+              disabled={!expandable}
+              onClick={() => setOpenKey(isOpen ? null : s.key)}
+              className="w-full text-left disabled:cursor-default"
+            >
+              <span className="flex items-center gap-1.5 text-foreground">
+                {/search|browser|fetch/i.test(s.label) && <Globe className="h-3 w-3 text-muted-foreground" />}
+                {s.label}
+                {s.ts ? (
+                  <span className="ml-auto tabular-nums text-muted-foreground/70">
+                    {new Date(s.ts).toLocaleTimeString()}
+                  </span>
+                ) : null}
+              </span>
+              {s.detail && <span className="block truncate text-muted-foreground">{s.detail}</span>}
+              {s.error && <span className="block text-destructive">{s.error}</span>}
+            </button>
+            {isOpen && expandable && (
+              <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background/60 p-2 font-mono text-[10.5px] text-muted-foreground">
+                {s.input !== undefined ? `input\n${asText(s.input, 800)}\n\n` : ""}
+                {s.output !== undefined ? `output\n${asText(s.output)}` : ""}
+              </pre>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
