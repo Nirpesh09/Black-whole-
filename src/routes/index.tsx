@@ -588,7 +588,9 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
 
       {/* ══ HERO ══════════════════════════════════════════════════════════════════ */}
       <section className="workspace-root" style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "clamp(300px,48svh,470px) 24px 76px", textAlign: "center", overflow: "hidden", background: "var(--background)" }}>
-        <SingularityHorizon height="100%" particles={5000} className="absolute inset-0" />
+        <div className="absolute inset-0">
+          <SingularityHorizon height="100%" particles={5000} />
+        </div>
         <div className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_50%_67%,var(--background)_0%,transparent_42%)] opacity-30" />
 
         <div style={{ position: "relative", zIndex: 2, width: "100%", minHeight: "clamp(4.7rem, 11vw, 6rem)", display: "grid", placeItems: "center", marginBottom: 8 }}>
