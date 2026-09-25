@@ -8,3 +8,12 @@
 - [x] Apply the supplied Black Hole logo across shared brand surfaces
 - [x] Convert homepage to black, add model-cost comparison, remove homepage pricing
 - [x] Verify desktop and mobile flows
+
+## Build agent reliability (2026-09-25)
+- [x] Project map, code search, find references
+- [x] Targeted patch edits + tracked task list
+- [x] Automatic check-and-repair loop (max 3 rounds)
+- [x] Per-file diffs in a Changes tab; Tasks tab
+- [x] Model "Bad Request" falls back to Lovable Cloud; restore via History
+- [ ] Resume an interrupted run from its last finished step
+- [ ] Live collaboration on runs + comments on files/changes
