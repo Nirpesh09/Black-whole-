@@ -191,10 +191,8 @@ export const finishBiometricVerification = createServerFn({ method: "POST" })
       .eq("id", stored.id);
 
     if (data.grantAdmin) {
-      const { data: isAdminRow } = await context.supabase.rpc("has_role", {
-        _user_id: context.userId,
-        _role: "admin",
-      });
+      const { getStaffRole } = await import("./staff.server");
+      const isAdminRow = !!(await getStaffRole(context.supabase, context.userId));
       if (!isAdminRow) {
         await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "denied", detail: "not an admin" });
         await admin.escalate(ip);

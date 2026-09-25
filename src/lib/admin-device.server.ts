@@ -79,13 +79,15 @@ export async function ipIntel(ip: string): Promise<IpIntel> {
 
 export async function isKnownDevice(userId: string, fingerprint: string): Promise<boolean> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("admin_known_devices")
     .select("id")
     .eq("user_id", userId)
     .eq("fingerprint_hash", fingerprint)
     .eq("approved", true)
     .maybeSingle();
+  // Fail closed: a lookup error must never be read as "trusted".
+  if (error) throw new Error("Device check unavailable");
   return !!data;
 }
 
@@ -206,12 +208,15 @@ export function isAllowedAdminHost(headers: Headers): boolean {
 
 async function ownerHasApprovedDevice(userId: string): Promise<boolean> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { count } = await supabaseAdmin
+  const { count, error } = await supabaseAdmin
     .from("admin_known_devices")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("approved", true);
-  return (count ?? 0) > 0;
+  // Fail closed: if we can't count, assume the owner already has a trusted
+  // browser, so no unknown browser can take the first-browser shortcut.
+  if (error || count === null) return true;
+  return count > 0;
 }
 
 /** Records a browser as waiting for owner approval (never downgrades an approved one). */
@@ -242,6 +247,7 @@ async function requestApproval(
   try {
     const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
     await sendTemplateEmail("admin-browser-alert", "parulnirpesh@gmail.com", {
+      replyTo: "support@blackwhole.online",
       templateData: {
         email: extra?.email ?? undefined,
         ip,
@@ -299,7 +305,13 @@ export async function enforceAdminGate(args: {
   }
 
   const fingerprint = fingerprintOf(args.headers, args.clientSignal);
-  if (await isKnownDevice(args.userId, fingerprint)) return { ok: true, bootstrap: false, intel, fingerprint };
+  let known = false;
+  try {
+    known = await isKnownDevice(args.userId, fingerprint);
+  } catch {
+    return { ok: false, reason: "pending", error: "Browser check is unavailable. Try again shortly.", intel };
+  }
+  if (known) return { ok: true, bootstrap: false, intel, fingerprint };
 
   if (args.isOwner && !(await ownerHasApprovedDevice(args.userId))) {
     return { ok: true, bootstrap: true, intel, fingerprint };

@@ -58,9 +58,8 @@ export async function requireAdminGrant(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<void> {
-  const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (!data) throw new Error("FORBIDDEN");
-  if (!(await hasValidGrant(userId))) throw new Error("ADMIN_GRANT_REQUIRED");
+  const { requireStaff } = await import("./staff.server");
+  await requireStaff(supabase, userId, "admin");
 }
 
 export async function logAttempt(entry: {
