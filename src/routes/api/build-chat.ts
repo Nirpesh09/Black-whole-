@@ -1238,7 +1238,13 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: "done",
               });
 
+              const { diffFileSets } = await import("@/lib/project-map.server");
+              const diffs = diffFileSets(filesBeforeBuild, normalisedFiles);
+              const checks = await autoCheck(normalisedFiles, runId);
+
               return {
+                diffs,
+                checks,
                 checkpoint: {
                   id: fileSetId,
                   at: new Date().toISOString(),
