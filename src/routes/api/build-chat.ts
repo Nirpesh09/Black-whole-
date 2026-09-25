@@ -428,7 +428,10 @@ export const Route = createFileRoute("/api/build-chat")({
           `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
           `- run_checks: run real parser-based checks over the project's files after a build.`,
           `- run_command: run an allowed command inside a private isolated project sandbox. Use it yourself when a command is genuinely needed; never ask the user to operate a terminal.`,
-          `- build_website: create or modify the real multi-file site. Writes every file to durable storage and self-reviews the result before returning.`,
+          `- build_website: create the real multi-file site or do a large redesign. Writes every file, then checks run automatically and a per-file diff is returned.`,
+          `- project_map / search_code / find_references: understand the existing project — structure, dependencies, and every place a symbol is used — before changing it.`,
+          `- apply_patch: targeted edits (exact find/replace) for changes to an existing project. Prefer this over build_website for edits so unrelated code is never lost. Checks run automatically after it.`,
+          `- update_tasks: the run's visible task list. Record every task and keep statuses current.`,
           ``,
           planMode
             ? [
@@ -446,10 +449,17 @@ export const Route = createFileRoute("/api/build-chat")({
                 `   - If the user's latest message answers earlier questions, call score_prompt again — it must now score 60 or more — and continue.`,
                 `2. Call enhance_prompt once with the final score, an enriched 2-3 sentence brief written in your own words, and the stack line.`,
                 `3. Call analyze_request. Make sensible product and design assumptions yourself.`,
-                `4. Call propose_plan internally, then MUST call build_website in the same run. Never ask for approval.`,
-                `5. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
+                `4. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
+                `5. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
 
+          ``,
+          `RELIABILITY LOOP (mandatory whenever you write code):`,
+          `A. Understand: on an existing project call project_map first, then search_code / find_references / read_file for everything the change touches.`,
+          `B. Track: call update_tasks with the ordered task list (all "pending"), then update statuses as you go. Never finish with a task still pending or running — mark it done, failed or skipped with a note.`,
+          `C. Change: small edits → apply_patch; new site or full redesign → build_website.`,
+          `D. Verify & repair: every write returns "checks". If checks.ok is false, read the exact errors and fix them with apply_patch, then look at the new checks. When checks.stop is true, stop repairing and say plainly what still fails.`,
+          `E. Report: final bullets name the files changed and what was verified. Never claim something works unless the latest checks passed.`,
           ``,
           `RULES:`,
           `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
@@ -492,6 +502,86 @@ export const Route = createFileRoute("/api/build-chat")({
             /* the stream may already be closed — never fail a real build over UI */
           }
         };
+
+        // Tracked task list for this run (update_tasks) and the enforced repair budget.
+        let runTasks: { title: string; status: string; note?: string | null }[] = [];
+        const MAX_REPAIR_ROUNDS = 3;
+        let failedCheckRounds = 0;
+
+        /** Writes a complete new file set, refreshes the preview and saves a restorable checkpoint. */
+        async function persistFileSet(files: CodeFile[], html: string, summary: string, runId: string) {
+          const fileSetId = crypto.randomUUID();
+          emitStep({ id: `${runId}-persist`, label: "Saving files", detail: `${files.length} file(s)`, status: "running", group: "write" });
+          const { error } = await supabase.from("messages").insert(
+            files.map((file) => ({
+              project_id: projectId!,
+              user_id: userId,
+              role: "file",
+              content: null,
+              parts: { project_file: { file_set_id: fileSetId, path: file.path, content: file.content } },
+            })),
+          );
+          if (error) {
+            emitStep({ id: `${runId}-persist`, label: "Saving files", status: "error", error: error.message, group: "write" });
+            throw new Error(`Writing project files failed: ${error.message}`);
+          }
+          const { error: upErr } = await supabase
+            .from("projects")
+            .update({ preview_html: html, status: "built" })
+            .eq("id", projectId!)
+            .eq("user_id", userId);
+          if (upErr) throw new Error(`Saving preview failed: ${upErr.message}`);
+          await supabase.from("project_checkpoints").insert({
+            project_id: projectId!,
+            user_id: userId,
+            summary: summary.slice(0, 300),
+            files_changed: files.map((f) => ({ path: f.path, bytes: f.content.length })) as never,
+            html_snapshot: html,
+          });
+          emitStep({ id: `${runId}-persist`, label: "Saved files and checkpoint", detail: `${files.length} file(s)`, status: "done", group: "write" });
+          return {
+            checkpoint: {
+              id: fileSetId,
+              at: new Date().toISOString(),
+              seconds: 0,
+              files: files.map((f) => ({ path: f.path, bytes: f.content.length })),
+            },
+          };
+        }
+
+        /** Real checks after every write; counts failing rounds against the repair budget. */
+        async function autoCheck(files: CodeFile[], runId: string) {
+          const { runProjectChecks } = await import("@/lib/project-checks.server");
+          const round = failedCheckRounds + 1;
+          const id = `${runId}-autocheck`;
+          emitStep({ id, label: round > 1 ? `Re-checking (repair round ${round - 1})` : "Checking the result", status: "running" });
+          const report = runProjectChecks(files, []);
+          const errors = report.issues.filter((i) => i.severity === "error");
+          if (errors.length) failedCheckRounds += 1;
+          const stop = errors.length > 0 && failedCheckRounds >= MAX_REPAIR_ROUNDS;
+          emitStep({
+            id,
+            label: errors.length ? `Checks found ${errors.length} error(s)` : "Checks passed",
+            detail: errors.length
+              ? errors.slice(0, 3).map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join(" · ")
+              : `${report.filesChecked} file(s) clean`,
+            status: errors.length ? "error" : "done",
+            error: errors.length ? errors.map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join("\n") : undefined,
+          });
+          return {
+            ok: errors.length === 0,
+            errors: errors.slice(0, 15),
+            warnings: report.issues.length - errors.length,
+            repairRoundsUsed: failedCheckRounds,
+            maxRepairRounds: MAX_REPAIR_ROUNDS,
+            stop,
+            summary: errors.length
+              ? stop
+                ? `Checks still fail after ${MAX_REPAIR_ROUNDS} repair rounds. STOP repairing and report exactly what still fails.`
+                : `Checks found ${errors.length} error(s). Fix them now with apply_patch (round ${failedCheckRounds} of ${MAX_REPAIR_ROUNDS}).`
+              : "Checks passed.",
+          };
+        }
 
         const baseTools: ToolSet = {
           score_prompt: tool({
@@ -771,6 +861,121 @@ export const Route = createFileRoute("/api/build-chat")({
               }
             },
           }),
+          project_map: tool({
+            description:
+              "Map the whole project before changing it: every file's purpose, size, imports, exports, which files use it, and the entry points. Call this first on any edit to an existing project.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const id = `map-${Date.now()}`;
+              emitStep({ id, label: "Mapping the project", status: "running" });
+              const { buildProjectMap } = await import("@/lib/project-map.server");
+              const map = buildProjectMap(await loadFiles());
+              emitStep({ id, label: "Mapped the project", detail: map.summary, status: "done" });
+              return map;
+            },
+          }),
+          search_code: tool({
+            description: "Search every project file for text (or a regex). Returns file, line number and the matching line.",
+            inputSchema: z.object({ query: z.string().min(1).max(200), regex: z.boolean().nullish() }),
+            execute: async ({ query, regex }) => {
+              const { searchCode } = await import("@/lib/project-map.server");
+              const r = searchCode(await loadFiles(), query, !!regex);
+              return { ...r, summary: `${r.matches.length} match(es) for "${query}"` };
+            },
+          }),
+          find_references: tool({
+            description: "Find every place a function, variable, CSS class or element id is defined and used, so a change never misses a caller.",
+            inputSchema: z.object({ symbol: z.string().min(1).max(120) }),
+            execute: async ({ symbol }) => {
+              const { findReferences } = await import("@/lib/project-map.server");
+              const r = findReferences(await loadFiles(), symbol);
+              return { ...r, summary: `${r.references.length} reference(s) in ${r.files.length} file(s)` };
+            },
+          }),
+          update_tasks: tool({
+            description:
+              "Record the run's task list and each task's status. Call once after planning with every task 'pending', then again whenever a task starts, finishes, fails or is skipped. Every task must be done, failed or skipped before your final reply.",
+            inputSchema: z.object({
+              tasks: z
+                .array(
+                  z.object({
+                    title: z.string().min(1).max(140),
+                    status: z.enum(["pending", "running", "done", "failed", "skipped"]),
+                    note: z.string().max(200).nullish(),
+                  }),
+                )
+                .min(1)
+                .max(20),
+            }),
+            execute: async ({ tasks }) => {
+              runTasks = tasks;
+              try {
+                streamWriter?.write({ type: "data-tasks", id: "tasks", data: { tasks } });
+              } catch {
+                /* stream closed */
+              }
+              const open = tasks.filter((t) => t.status === "pending" || t.status === "running");
+              return {
+                open: open.length,
+                summary: open.length
+                  ? `${open.length} task(s) still open: ${open.map((t) => t.title).join("; ")}`
+                  : "All tasks closed.",
+              };
+            },
+          }),
+          apply_patch: tool({
+            description:
+              "Make targeted edits to existing files without rewriting the whole site. Each edit replaces one exact `find` snippet (must match exactly once — copy it from read_file) with `replace`; or sets full `content` for a new file; or `delete: true`. After writing, checks run automatically and the result includes a per-file diff. If checks fail, fix the reported errors with another apply_patch.",
+            inputSchema: z.object({
+              reason: z.string().min(1).max(300).describe("What this change does and why"),
+              edits: z
+                .array(
+                  z.object({
+                    path: z.string().min(1),
+                    find: z.string().nullish(),
+                    replace: z.string().nullish(),
+                    content: z.string().nullish(),
+                    delete: z.boolean().nullish(),
+                  }),
+                )
+                .min(1)
+                .max(30),
+            }),
+            execute: async ({ reason, edits }) => {
+              const runId = crypto.randomUUID().slice(0, 8);
+              emitStep({ id: `${runId}-patch`, label: "Applying targeted edits", detail: reason, status: "running" });
+              const { applyEdits, diffFileSets } = await import("@/lib/project-map.server");
+              const before = await loadFiles();
+              const { files: after, errors } = applyEdits(before, edits);
+              if (errors.length) {
+                emitStep({ id: `${runId}-patch`, label: "Edits rejected", detail: errors[0], status: "error", error: errors.join("\n") });
+                return { applied: false, errors, summary: `No files changed. ${errors.join(" ")}` };
+              }
+              const diffs = diffFileSets(before, after);
+              if (!diffs.length) {
+                emitStep({ id: `${runId}-patch`, label: "No changes needed", status: "done" });
+                return { applied: false, diffs, summary: "The edits produced no change." };
+              }
+              const normalised = after.map((f) => ({ path: normaliseProjectPath(f.path), content: f.content }));
+              const { assembleHtml } = await import("@/lib/cosmic-agent.server");
+              const saved = await persistFileSet(normalised, assembleHtml(normalised as never), reason, runId);
+              emitStep({
+                id: `${runId}-patch`,
+                label: "Applied targeted edits",
+                detail: diffs.map((d) => `${d.path} +${d.added} −${d.removed}`).join(", "),
+                status: "done",
+              });
+              const checks = await autoCheck(normalised, runId);
+              return {
+                applied: true,
+                diffs,
+                checks,
+                checkpoint: saved.checkpoint,
+                files: diffs.filter((d) => d.status !== "removed").map((d) => ({ path: d.path, bytes: normalised.find((f) => f.path === d.path)?.content.length ?? 0 })),
+                summary: `Changed ${diffs.length} file(s). ${checks.summary}`,
+              };
+            },
+          }),
           build_website: tool({
             description:
               "Build or modify the real website immediately from the internal plan. Writes every file, self-reviews the result and updates the live preview.",
@@ -1043,7 +1248,13 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: "done",
               });
 
+              const { diffFileSets } = await import("@/lib/project-map.server");
+              const diffs = diffFileSets(filesBeforeBuild, normalisedFiles);
+              const checks = await autoCheck(normalisedFiles, runId);
+
               return {
+                diffs,
+                checks,
                 checkpoint: {
                   id: fileSetId,
                   at: new Date().toISOString(),
@@ -1075,7 +1286,9 @@ export const Route = createFileRoute("/api/build-chat")({
             ? {}
             : planMode
               ? Object.fromEntries(
-                  Object.entries(baseTools).filter(([name]) => name !== "build_website"),
+                  Object.entries(baseTools).filter(
+                    ([name]) => name !== "build_website" && name !== "apply_patch",
+                  ),
                 )
               : canBuild
                 ? baseTools
@@ -1083,6 +1296,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     Object.entries(baseTools).filter(
                       ([name]) =>
                         name !== "build_website" &&
+                        name !== "apply_patch" &&
                         name !== "propose_plan" &&
                         name !== "score_prompt" &&
                         name !== "enhance_prompt" &&
@@ -1110,7 +1324,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 ),
               ),
               tools,
-              stopWhen: stepCountIs(50),
+              stopWhen: stepCountIs(60),
               providerOptions: getModelProviderOptions(modelId, body.reasoning),
             });
             writer.merge(result.toUIMessageStream());
