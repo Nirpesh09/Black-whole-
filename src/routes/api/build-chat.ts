@@ -771,6 +771,121 @@ export const Route = createFileRoute("/api/build-chat")({
               }
             },
           }),
+          project_map: tool({
+            description:
+              "Map the whole project before changing it: every file's purpose, size, imports, exports, which files use it, and the entry points. Call this first on any edit to an existing project.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const id = `map-${Date.now()}`;
+              emitStep({ id, label: "Mapping the project", status: "running" });
+              const { buildProjectMap } = await import("@/lib/project-map.server");
+              const map = buildProjectMap(await loadFiles());
+              emitStep({ id, label: "Mapped the project", detail: map.summary, status: "done" });
+              return map;
+            },
+          }),
+          search_code: tool({
+            description: "Search every project file for text (or a regex). Returns file, line number and the matching line.",
+            inputSchema: z.object({ query: z.string().min(1).max(200), regex: z.boolean().nullish() }),
+            execute: async ({ query, regex }) => {
+              const { searchCode } = await import("@/lib/project-map.server");
+              const r = searchCode(await loadFiles(), query, !!regex);
+              return { ...r, summary: `${r.matches.length} match(es) for "${query}"` };
+            },
+          }),
+          find_references: tool({
+            description: "Find every place a function, variable, CSS class or element id is defined and used, so a change never misses a caller.",
+            inputSchema: z.object({ symbol: z.string().min(1).max(120) }),
+            execute: async ({ symbol }) => {
+              const { findReferences } = await import("@/lib/project-map.server");
+              const r = findReferences(await loadFiles(), symbol);
+              return { ...r, summary: `${r.references.length} reference(s) in ${r.files.length} file(s)` };
+            },
+          }),
+          update_tasks: tool({
+            description:
+              "Record the run's task list and each task's status. Call once after planning with every task 'pending', then again whenever a task starts, finishes, fails or is skipped. Every task must be done, failed or skipped before your final reply.",
+            inputSchema: z.object({
+              tasks: z
+                .array(
+                  z.object({
+                    title: z.string().min(1).max(140),
+                    status: z.enum(["pending", "running", "done", "failed", "skipped"]),
+                    note: z.string().max(200).nullish(),
+                  }),
+                )
+                .min(1)
+                .max(20),
+            }),
+            execute: async ({ tasks }) => {
+              runTasks = tasks;
+              try {
+                streamWriter?.write({ type: "data-tasks", id: "tasks", data: { tasks } });
+              } catch {
+                /* stream closed */
+              }
+              const open = tasks.filter((t) => t.status === "pending" || t.status === "running");
+              return {
+                open: open.length,
+                summary: open.length
+                  ? `${open.length} task(s) still open: ${open.map((t) => t.title).join("; ")}`
+                  : "All tasks closed.",
+              };
+            },
+          }),
+          apply_patch: tool({
+            description:
+              "Make targeted edits to existing files without rewriting the whole site. Each edit replaces one exact `find` snippet (must match exactly once — copy it from read_file) with `replace`; or sets full `content` for a new file; or `delete: true`. After writing, checks run automatically and the result includes a per-file diff. If checks fail, fix the reported errors with another apply_patch.",
+            inputSchema: z.object({
+              reason: z.string().min(1).max(300).describe("What this change does and why"),
+              edits: z
+                .array(
+                  z.object({
+                    path: z.string().min(1),
+                    find: z.string().nullish(),
+                    replace: z.string().nullish(),
+                    content: z.string().nullish(),
+                    delete: z.boolean().nullish(),
+                  }),
+                )
+                .min(1)
+                .max(30),
+            }),
+            execute: async ({ reason, edits }) => {
+              const runId = crypto.randomUUID().slice(0, 8);
+              emitStep({ id: `${runId}-patch`, label: "Applying targeted edits", detail: reason, status: "running" });
+              const { applyEdits, diffFileSets } = await import("@/lib/project-map.server");
+              const before = await loadFiles();
+              const { files: after, errors } = applyEdits(before, edits);
+              if (errors.length) {
+                emitStep({ id: `${runId}-patch`, label: "Edits rejected", detail: errors[0], status: "error", error: errors.join("\n") });
+                return { applied: false, errors, summary: `No files changed. ${errors.join(" ")}` };
+              }
+              const diffs = diffFileSets(before, after);
+              if (!diffs.length) {
+                emitStep({ id: `${runId}-patch`, label: "No changes needed", status: "done" });
+                return { applied: false, diffs, summary: "The edits produced no change." };
+              }
+              const normalised = after.map((f) => ({ path: normaliseProjectPath(f.path), content: f.content }));
+              const { assembleHtml } = await import("@/lib/cosmic-agent.server");
+              const saved = await persistFileSet(normalised, assembleHtml(normalised as never), reason, runId);
+              emitStep({
+                id: `${runId}-patch`,
+                label: "Applied targeted edits",
+                detail: diffs.map((d) => `${d.path} +${d.added} −${d.removed}`).join(", "),
+                status: "done",
+              });
+              const checks = await autoCheck(normalised, runId);
+              return {
+                applied: true,
+                diffs,
+                checks,
+                checkpoint: saved.checkpoint,
+                files: diffs.filter((d) => d.status !== "removed").map((d) => ({ path: d.path, bytes: normalised.find((f) => f.path === d.path)?.content.length ?? 0 })),
+                summary: `Changed ${diffs.length} file(s). ${checks.summary}`,
+              };
+            },
+          }),
           build_website: tool({
             description:
               "Build or modify the real website immediately from the internal plan. Writes every file, self-reviews the result and updates the live preview.",
