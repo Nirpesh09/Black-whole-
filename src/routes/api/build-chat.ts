@@ -428,7 +428,10 @@ export const Route = createFileRoute("/api/build-chat")({
           `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
           `- run_checks: run real parser-based checks over the project's files after a build.`,
           `- run_command: run an allowed command inside a private isolated project sandbox. Use it yourself when a command is genuinely needed; never ask the user to operate a terminal.`,
-          `- build_website: create or modify the real multi-file site. Writes every file to durable storage and self-reviews the result before returning.`,
+          `- build_website: create the real multi-file site or do a large redesign. Writes every file, then checks run automatically and a per-file diff is returned.`,
+          `- project_map / search_code / find_references: understand the existing project — structure, dependencies, and every place a symbol is used — before changing it.`,
+          `- apply_patch: targeted edits (exact find/replace) for changes to an existing project. Prefer this over build_website for edits so unrelated code is never lost. Checks run automatically after it.`,
+          `- update_tasks: the run's visible task list. Record every task and keep statuses current.`,
           ``,
           planMode
             ? [
@@ -446,10 +449,17 @@ export const Route = createFileRoute("/api/build-chat")({
                 `   - If the user's latest message answers earlier questions, call score_prompt again — it must now score 60 or more — and continue.`,
                 `2. Call enhance_prompt once with the final score, an enriched 2-3 sentence brief written in your own words, and the stack line.`,
                 `3. Call analyze_request. Make sensible product and design assumptions yourself.`,
-                `4. Call propose_plan internally, then MUST call build_website in the same run. Never ask for approval.`,
-                `5. For an edit, inspect relevant files and build immediately. Never leave the user with a plan but no website.`,
+                `4. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
+                `5. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
 
+          ``,
+          `RELIABILITY LOOP (mandatory whenever you write code):`,
+          `A. Understand: on an existing project call project_map first, then search_code / find_references / read_file for everything the change touches.`,
+          `B. Track: call update_tasks with the ordered task list (all "pending"), then update statuses as you go. Never finish with a task still pending or running — mark it done, failed or skipped with a note.`,
+          `C. Change: small edits → apply_patch; new site or full redesign → build_website.`,
+          `D. Verify & repair: every write returns "checks". If checks.ok is false, read the exact errors and fix them with apply_patch, then look at the new checks. When checks.stop is true, stop repairing and say plainly what still fails.`,
+          `E. Report: final bullets name the files changed and what was verified. Never claim something works unless the latest checks passed.`,
           ``,
           `RULES:`,
           `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
@@ -1276,7 +1286,9 @@ export const Route = createFileRoute("/api/build-chat")({
             ? {}
             : planMode
               ? Object.fromEntries(
-                  Object.entries(baseTools).filter(([name]) => name !== "build_website"),
+                  Object.entries(baseTools).filter(
+                    ([name]) => name !== "build_website" && name !== "apply_patch",
+                  ),
                 )
               : canBuild
                 ? baseTools
@@ -1284,6 +1296,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     Object.entries(baseTools).filter(
                       ([name]) =>
                         name !== "build_website" &&
+                        name !== "apply_patch" &&
                         name !== "propose_plan" &&
                         name !== "score_prompt" &&
                         name !== "enhance_prompt" &&
@@ -1311,7 +1324,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 ),
               ),
               tools,
-              stopWhen: stepCountIs(50),
+              stopWhen: stepCountIs(60),
               providerOptions: getModelProviderOptions(modelId, body.reasoning),
             });
             writer.merge(result.toUIMessageStream());
