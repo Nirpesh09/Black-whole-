@@ -1,20 +1,23 @@
 # Black Hole
 
-> Black Hole is an AI website builder. Describe an idea in plain language and the agent plans it, builds it live, and publishes a real, shareable website for you in minutes.
+> Black Hole (also known as BlackHole AI, at blackwhole.online) is an AI website builder. Describe an idea in plain English and the agent plans it, designs it, writes the code, and publishes a real, shareable website in seconds — no coding needed.
 
-## What Cosmic AI does
-- Turns a text prompt into a complete, multi-file website (HTML, CSS, JS).
-- Streams the agent's progress in real time: thinking, clarifying questions, action plan, and a live file tree.
-- Provides a 50/50 workspace with the agent log on the left and a live preview on the right.
-- Publishes sites to a shareable URL and adds a "Made with Cosmic" badge (removable on the Pro plan).
-- Can clone an existing site's layout from a URL.
-- Includes credits, an invite & earn referral system, and a billing ledger.
+## What Black Hole does
+- Turns a plain-English prompt into a complete, multi-page, production-ready website.
+- Offers Plan mode (the agent designs an inspectable plan first) and Build mode (it builds right away).
+- Streams the agent's work live: thinking, steps, files changed, and a live preview.
+- Publishes sites instantly to a shareable URL, with custom-domain support.
+- Includes an AI research agent with web search, a video/script agent, and an in-app assistant.
+- Plans: Free ($0), Pro ($9/month, ad-free), and Premium ($14/month with Ultra model runs).
+- Support: support@blackwhole.online
 
 ## Primary pages
-- Home (prompt bar, quick-start suggestions, recent projects): https://cosmicagent.lovable.app/
-- Sign in / Sign up: https://cosmicagent.lovable.app/auth
-- Showcase (published sites): https://cosmicagent.lovable.app/showcase
+- Home: https://blackwhole.online/
+- Pricing: https://blackwhole.online/pricing
+- Documentation: https://blackwhole.online/docs
+- Guide — How to build a website with AI: https://blackwhole.online/guides/how-to-build-a-website-with-ai
+- Sign in / Sign up: https://blackwhole.online/auth
 
 ## Notes
 - Built with TanStack Start + React + Tailwind CSS.
-- Workspace, settings, and owner pages require authentication.
+- Dashboard, workspace, settings, and admin pages require authentication and are not public content.

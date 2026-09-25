@@ -90,7 +90,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "keywords",
         content:
-          "AI website builder, build website with AI, no-code website builder, warp AI, publish website AI",
+          "blackwhole ai, BlackHole AI, Black Hole AI, AI website builder, build website with AI, no-code website builder, publish website AI",
       },
       { name: "author", content: "Black Hole" },
       { name: "robots", content: "index, follow" },
@@ -140,6 +140,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               "@type": "WebSite",
               url: "https://blackwhole.online/",
               name: "Black Hole",
+              alternateName: ["BlackHole AI", "Blackwhole AI", "Black Hole AI"],
               description: "AI website builder",
               potentialAction: {
                 "@type": "SearchAction",
