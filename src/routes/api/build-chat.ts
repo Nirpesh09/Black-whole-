@@ -493,6 +493,86 @@ export const Route = createFileRoute("/api/build-chat")({
           }
         };
 
+        // Tracked task list for this run (update_tasks) and the enforced repair budget.
+        let runTasks: { title: string; status: string; note?: string | null }[] = [];
+        const MAX_REPAIR_ROUNDS = 3;
+        let failedCheckRounds = 0;
+
+        /** Writes a complete new file set, refreshes the preview and saves a restorable checkpoint. */
+        async function persistFileSet(files: CodeFile[], html: string, summary: string, runId: string) {
+          const fileSetId = crypto.randomUUID();
+          emitStep({ id: `${runId}-persist`, label: "Saving files", detail: `${files.length} file(s)`, status: "running", group: "write" });
+          const { error } = await supabase.from("messages").insert(
+            files.map((file) => ({
+              project_id: projectId,
+              user_id: userId,
+              role: "file",
+              content: null,
+              parts: { project_file: { file_set_id: fileSetId, path: file.path, content: file.content } },
+            })),
+          );
+          if (error) {
+            emitStep({ id: `${runId}-persist`, label: "Saving files", status: "error", error: error.message, group: "write" });
+            throw new Error(`Writing project files failed: ${error.message}`);
+          }
+          const { error: upErr } = await supabase
+            .from("projects")
+            .update({ preview_html: html, status: "built" })
+            .eq("id", projectId!)
+            .eq("user_id", userId);
+          if (upErr) throw new Error(`Saving preview failed: ${upErr.message}`);
+          await supabase.from("project_checkpoints").insert({
+            project_id: projectId!,
+            user_id: userId,
+            summary: summary.slice(0, 300),
+            files_changed: files.map((f) => ({ path: f.path, bytes: f.content.length })) as never,
+            html_snapshot: html,
+          });
+          emitStep({ id: `${runId}-persist`, label: "Saved files and checkpoint", detail: `${files.length} file(s)`, status: "done", group: "write" });
+          return {
+            checkpoint: {
+              id: fileSetId,
+              at: new Date().toISOString(),
+              seconds: 0,
+              files: files.map((f) => ({ path: f.path, bytes: f.content.length })),
+            },
+          };
+        }
+
+        /** Real checks after every write; counts failing rounds against the repair budget. */
+        async function autoCheck(files: CodeFile[], runId: string) {
+          const { runProjectChecks } = await import("@/lib/project-checks.server");
+          const round = failedCheckRounds + 1;
+          const id = `${runId}-autocheck`;
+          emitStep({ id, label: round > 1 ? `Re-checking (repair round ${round - 1})` : "Checking the result", status: "running" });
+          const report = runProjectChecks(files, []);
+          const errors = report.issues.filter((i) => i.severity === "error");
+          if (errors.length) failedCheckRounds += 1;
+          const stop = errors.length > 0 && failedCheckRounds >= MAX_REPAIR_ROUNDS;
+          emitStep({
+            id,
+            label: errors.length ? `Checks found ${errors.length} error(s)` : "Checks passed",
+            detail: errors.length
+              ? errors.slice(0, 3).map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join(" · ")
+              : `${report.filesChecked} file(s) clean`,
+            status: errors.length ? "error" : "done",
+            error: errors.length ? errors.map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join("\n") : undefined,
+          });
+          return {
+            ok: errors.length === 0,
+            errors: errors.slice(0, 15),
+            warnings: report.issues.length - errors.length,
+            repairRoundsUsed: failedCheckRounds,
+            maxRepairRounds: MAX_REPAIR_ROUNDS,
+            stop,
+            summary: errors.length
+              ? stop
+                ? `Checks still fail after ${MAX_REPAIR_ROUNDS} repair rounds. STOP repairing and report exactly what still fails.`
+                : `Checks found ${errors.length} error(s). Fix them now with apply_patch (round ${failedCheckRounds} of ${MAX_REPAIR_ROUNDS}).`
+              : "Checks passed.",
+          };
+        }
+
         const baseTools: ToolSet = {
           score_prompt: tool({
             description:
