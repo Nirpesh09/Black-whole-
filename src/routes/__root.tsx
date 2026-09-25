@@ -90,7 +90,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "keywords",
         content:
-          "AI website builder, build website with AI, no-code website builder, warp AI, publish website AI",
+          "blackwhole ai, BlackHole AI, Black Hole AI, AI website builder, build website with AI, no-code website builder, publish website AI",
       },
       { name: "author", content: "Black Hole" },
       { name: "robots", content: "index, follow" },
@@ -140,6 +140,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               "@type": "WebSite",
               url: "https://blackwhole.online/",
               name: "Black Hole",
+              alternateName: ["BlackHole AI", "Blackwhole AI", "Black Hole AI"],
               description: "AI website builder",
               potentialAction: {
                 "@type": "SearchAction",
@@ -150,12 +151,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             {
               "@type": "SoftwareApplication",
               name: "Black Hole",
+              alternateName: ["BlackHole AI", "Blackwhole AI"],
               applicationCategory: "WebApplication",
               operatingSystem: "Web Browser",
               url: "https://blackwhole.online/",
               offers: [
                 { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
                 { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
+                { "@type": "Offer", name: "Premium", price: "14", priceCurrency: "USD" },
               ],
               aggregateRating: {
                 "@type": "AggregateRating",
@@ -166,6 +169,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             {
               "@type": "Organization",
               name: "Black Hole",
+              alternateName: ["BlackHole AI", "Blackwhole AI"],
               url: "https://blackwhole.online/",
               logo: "https://blackwhole.online/favicon.png",
               sameAs: [],

@@ -29,10 +29,10 @@ export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Black Hole — AI Website Builder" },
-      { name: "description", content: "Turn an idea into a polished, production-ready website with Black Hole." },
-      { property: "og:title", content: "Black Hole — AI Website Builder" },
-      { property: "og:description", content: "Turn an idea into a polished, production-ready website with Black Hole." },
+      { title: "BlackHole AI — AI Website Builder | blackwhole.online" },
+      { name: "description", content: "BlackHole AI (Black Hole) turns an idea into a polished, production-ready website in seconds. Describe it in plain English — the AI plans, designs, codes, and publishes it." },
+      { property: "og:title", content: "BlackHole AI — AI Website Builder" },
+      { property: "og:description", content: "BlackHole AI (Black Hole) turns an idea into a polished, production-ready website in seconds. Describe it in plain English — the AI plans, designs, codes, and publishes it." },
       { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
       { property: "og:type", content: "website" },
