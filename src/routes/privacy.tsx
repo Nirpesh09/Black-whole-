@@ -126,7 +126,7 @@ function PrivacyPage() {
 
         <Section icon={Shield} title="6. Security">
           <p>We implement industry-standard safeguards including TLS encryption in transit, AES-256 encryption at rest (Supabase), hashed password storage, and row-level security policies so users can only access their own data. We conduct periodic security reviews.</p>
-          <p>No method of transmission over the Internet is 100% secure. If you discover a security vulnerability please report it to <a href="mailto:security@blackwhole.online" className="text-[#F2532A] hover:underline">security@blackwhole.online</a>.</p>
+          <p>No method of transmission over the Internet is 100% secure. If you discover a security vulnerability please report it to <a href="mailto:support@blackwhole.online" className="text-[#F2532A] hover:underline">support@blackwhole.online</a>.</p>
         </Section>
 
         <Section icon={Eye} title="7. Your Rights">
@@ -138,14 +138,14 @@ function PrivacyPage() {
             <li><strong className="text-[#1C1917]">Portability</strong> — receive your data in a machine-readable format.</li>
             <li><strong className="text-[#1C1917]">Opt-out of advertising</strong> — withdraw ad consent via the cookie banner at any time.</li>
           </ul>
-          <p>To exercise any of these rights, email <a href="mailto:privacy@blackwhole.online" className="text-[#F2532A] hover:underline">privacy@blackwhole.online</a>. We will respond within 30 days.</p>
+          <p>To exercise any of these rights, email <a href="mailto:support@blackwhole.online" className="text-[#F2532A] hover:underline">support@blackwhole.online</a>. We will respond within 30 days.</p>
         </Section>
 
         <Section icon={Mail} title="8. Contact">
           <p>If you have questions about this policy, please contact us:</p>
           <div className="rounded-xl border border-[#F0EDE8] bg-[#FAFAF8] p-4 text-sm">
             <p><strong className="text-[#1C1917]">Black Hole</strong></p>
-            <p>Email: <a href="mailto:privacy@blackwhole.online" className="text-[#F2532A] hover:underline">privacy@blackwhole.online</a></p>
+            <p>Email: <a href="mailto:support@blackwhole.online" className="text-[#F2532A] hover:underline">support@blackwhole.online</a></p>
           </div>
         </Section>
 

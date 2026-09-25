@@ -36,25 +36,25 @@ const CHANNELS = [
   },
   {
     name: "Billing and refunds",
-    email: "billing@blackwhole.online",
+    email: "support@blackwhole.online",
     time: "Within 2 business days",
     body: "Upgrades, downgrades, invoices, VAT details, duplicate charges and refund requests. Payments are processed by Stripe, so we can see the invoice reference but never your full card number. Quote the invoice ID from your receipt email to get the fastest answer.",
   },
   {
     name: "Privacy and data requests",
-    email: "privacy@blackwhole.online",
+    email: "support@blackwhole.online",
     time: "Within 30 days, usually far sooner",
     body: "Access, correction, export, restriction and deletion requests under GDPR, the UK GDPR and the CCPA. We verify that the request comes from the account holder before acting on it, which normally means replying from the address the account is registered to.",
   },
   {
     name: "Press and partnerships",
-    email: "hello@blackwhole.online",
+    email: "support@blackwhole.online",
     time: "Within 5 business days",
     body: "Interviews, review units, integration proposals and anything involving the Black Hole name or logo. Tell us the publication or company and your deadline in the first message so we can prioritise correctly.",
   },
   {
     name: "Security disclosure",
-    email: "security@blackwhole.online",
+    email: "support@blackwhole.online",
     time: "Acknowledged within 72 hours",
     body: "Report a suspected vulnerability here rather than on social media. We do not pursue legal action against researchers who act in good faith, avoid accessing other people's data and give us a reasonable window to ship a fix before publishing.",
   },
@@ -222,7 +222,7 @@ function ContactPage() {
         <p>
           Black Hole is operated as an independent software product. Correspondence that must be sent on paper —
           formal legal notices, for example — should be addressed to the operator of the service and emailed
-          in parallel to <a href="mailto:hello@blackwhole.online" style={{ color: P.orange }}>hello@blackwhole.online</a> so
+          in parallel to <a href="mailto:support@blackwhole.online" style={{ color: P.orange }}>support@blackwhole.online</a> so
           that we can acknowledge receipt promptly. For anything routine, email is not just acceptable, it is
           strongly preferred and very much faster.
         </p>
