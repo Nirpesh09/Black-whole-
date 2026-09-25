@@ -18,6 +18,7 @@ export const ADMIN_BLOCK_MINUTES = 60;
 export type AdminEntryState = {
   isAdmin: boolean;
   isOwner: boolean;
+  staffRole: "owner" | "super_admin" | "admin" | "moderator" | null;
   hasMfa: boolean;
   hasBiometric: boolean;
   hasGrant: boolean;
@@ -43,10 +44,9 @@ export const getAdminEntryState = createServerFn({ method: "POST" })
     const fingerprint = device.fingerprintOf(request.headers, data.fp ?? null);
 
 
-    const { data: isAdminRow } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
+    const { getStaffRole } = await import("./staff.server");
+    const staffRole = await getStaffRole(context.supabase, context.userId);
+    const isAdminRow = !!staffRole;
     const isAdmin = !!isAdminRow;
 
     const block = await admin.getIpBlock(ip);
@@ -76,6 +76,7 @@ export const getAdminEntryState = createServerFn({ method: "POST" })
     return {
       isAdmin,
       isOwner: !!ownerRow,
+      staffRole,
       hasMfa,
       hasBiometric,
       hasGrant: gate?.ok ? await admin.hasValidGrant(context.userId) : false,
@@ -115,10 +116,9 @@ export const unlockAdminConsole = createServerFn({ method: "POST" })
       return { ok: false as const, error: `Blocked. Try again in ${blocked} minutes.` };
     }
 
-    const { data: isAdminRow } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
+    const { getStaffRole } = await import("./staff.server");
+    const staffRole = await getStaffRole(context.supabase, context.userId);
+    const isAdminRow = !!staffRole;
     if (!isAdminRow) {
       await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "denied", detail: "not an admin" });
       await admin.escalate(ip);
@@ -238,10 +238,9 @@ export const verifyAdminStepUp = createServerFn({ method: "POST" })
     const email = (context.claims?.email as string | undefined) ?? null;
     if (!email) return { ok: false as const, error: "No email on this account." };
 
-    const { data: isAdminRow } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
+    const { getStaffRole } = await import("./staff.server");
+    const staffRole = await getStaffRole(context.supabase, context.userId);
+    const isAdminRow = !!staffRole;
     if (!isAdminRow) return { ok: false as const, error: "Access denied." };
 
     const { data: ownerRow } = await context.supabase.rpc("is_owner", { _user_id: context.userId });

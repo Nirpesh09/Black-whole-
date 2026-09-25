@@ -9,8 +9,18 @@ type OwnerRpcClient = {
 const OWNER_LABEL = "the verified platform owner";
 
 async function assertOwner(supabase: OwnerRpcClient, userId: string) {
-  const { data } = await supabase.rpc("is_owner", { _user_id: userId });
-  if (!data) throw new Error("FORBIDDEN: Black Hole Master is owner-only.");
+  // Owner and super admins, and only with a live admin-portal grant.
+  const { requireStaff } = await import("./staff.server");
+  try {
+    await requireStaff(supabase as never, userId, "super_admin");
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    throw new Error(
+      msg.startsWith("ADMIN_GRANT_REQUIRED")
+        ? "Open Black Hole Master from the admin portal (blackwhole.online/secure-admin-access)."
+        : "FORBIDDEN: Black Hole Master is for the owner and super admins.",
+    );
+  }
 }
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };

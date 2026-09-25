@@ -67,6 +67,54 @@ function biometricMessage(err: unknown): string {
   return err instanceof Error ? err.message : "The scan did not complete.";
 }
 
+const POSITION_LABEL = {
+  owner: "Owner",
+  super_admin: "Super admin",
+  admin: "Admin",
+  moderator: "Moderator",
+} as const;
+
+const POSITION_POWERS: Record<string, string> = {
+  Owner: "Full control of Black Hole: staff, browsers, users, credits, Black Hole Master and every setting.",
+  "Super admin": "Users, credits, bans and Black Hole Master.",
+  Admin: "Users, credits, bans and moderation tools.",
+  Moderator: "Review users and activity. Changes need an admin.",
+};
+
+/** Shown once per unlocked admin session. */
+function WelcomeHub({ position }: { position: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try {
+      if (!sessionStorage.getItem("bh.hub.welcomed")) setOpen(true);
+    } catch {
+      setOpen(true);
+    }
+  }, []);
+  if (!open) return null;
+  const close = () => {
+    try {
+      sessionStorage.setItem("bh.hub.welcomed", "1");
+    } catch {
+      /* storage blocked */
+    }
+    setOpen(false);
+  };
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="hub-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-[#E5E3DE] bg-white p-7 text-center shadow-xl">
+        <ShieldCheck className="mx-auto h-8 w-8 text-[#16a34a]" />
+        <h2 id="hub-title" className="mt-3 text-xl font-semibold text-[#1A1A1A]">Welcome to the Work Central Hub</h2>
+        <p className="mt-3 inline-block rounded-full bg-[#F7F7F5] px-3 py-1 text-sm font-medium text-[#1A1A1A]">
+          Your position: {position}
+        </p>
+        <p className="mt-3 text-sm text-[#6B6B6B]">{POSITION_POWERS[position]}</p>
+        <Button className="mt-5 w-full" onClick={close}>Enter the hub</Button>
+      </div>
+    </div>
+  );
+}
+
 function SecureAdminAccess() {
   const qc = useQueryClient();
   const fetchState = useServerFn(getAdminEntryState);
@@ -262,12 +310,19 @@ function SecureAdminAccess() {
   }
 
   if (state.hasGrant) {
+    const position = POSITION_LABEL[state.staffRole ?? "moderator"];
     return (
       <div>
+        <WelcomeHub position={position} />
         <div className="flex items-center justify-between border-b border-[#E5E3DE] bg-white px-5 py-2.5">
           <span className="flex items-center gap-2 text-xs font-medium text-[#16a34a]">
-            <ShieldCheck className="h-3.5 w-3.5" /> Verified admin session · expires after 30 minutes idle
+            <ShieldCheck className="h-3.5 w-3.5" /> Work Central Hub · {position} · expires after 30 minutes idle
           </span>
+          {(state.staffRole === "owner" || state.staffRole === "super_admin") && (
+            <Link to="/warp-master" className="text-xs font-medium text-[#6366F1] underline">
+              Open Black Hole Master
+            </Link>
+          )}
           <Button
             size="sm"
             variant="outline"

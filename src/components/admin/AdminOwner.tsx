@@ -25,6 +25,7 @@ export function OwnerTab() {
   const anomaliesFn = useServerFn(listAnomalies);
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"moderator" | "admin" | "super_admin">("admin");
 
   const { data: owner, isLoading } = useQuery({ queryKey: ["amIOwner"], queryFn: () => ownerFn() });
   const isOwner = !!owner?.isOwner;
@@ -41,10 +42,10 @@ export function OwnerTab() {
   });
 
   const grant = useMutation({
-    mutationFn: (e: string) => grantFn({ data: { email: e } }),
+    mutationFn: (e: string) => grantFn({ data: { email: e, role } }),
     onSuccess: (r) => {
       if (r.ok) {
-        toast.success("Admin access granted.");
+        toast.success("Position saved.");
         setEmail("");
         qc.invalidateQueries({ queryKey: ["ownerAdmins"] });
       } else toast.error(r.error);
@@ -81,7 +82,7 @@ export function OwnerTab() {
     <div className="space-y-4">
       <Card>
         <p className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>
-          Grant admin access
+          Give a staff position
         </p>
         <div className="mt-2 flex gap-2">
           <Input
@@ -89,6 +90,16 @@ export function OwnerTab() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          <select
+            aria-label="Position"
+            className="rounded-md border px-2 text-sm"
+            value={role}
+            onChange={(e) => setRole(e.target.value as typeof role)}
+          >
+            <option value="moderator">Moderator</option>
+            <option value="admin">Admin</option>
+            <option value="super_admin">Super admin</option>
+          </select>
           <Button
             disabled={!email || grant.isPending}
             onClick={() => grant.mutate(email)}
@@ -101,14 +112,14 @@ export function OwnerTab() {
 
       <Card>
         <p className="mb-2 text-sm font-semibold" style={{ color: "#1A1A1A" }}>
-          Admins ({admins?.length ?? 0})
+          Staff ({admins?.length ?? 0})
         </p>
         <div className="space-y-1">
           {(admins ?? []).map((a) => (
             <div key={a.user_id} className="flex items-center justify-between text-sm">
               <div className="min-w-0">
                 <p className="truncate" style={{ color: "#1A1A1A" }}>
-                  {a.email} {a.isOwner && <span className="text-[#4338CA]">· owner</span>}
+                  {a.email} <span className="text-[#4338CA]">· {a.role.replace("_", " ")}</span>
                 </p>
                 <p className="text-[11px]" style={{ color: "#9A9A94" }}>
                   last sign-in {a.lastLogin ? new Date(a.lastLogin).toLocaleString() : "never"}

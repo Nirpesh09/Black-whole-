@@ -1756,10 +1756,11 @@ export type Database = {
         Args: { _project_id: string; _user_id: string }
         Returns: boolean
       }
+      staff_role: { Args: { _user_id: string }; Returns: string }
     }
     Enums: {
       account_status: "active" | "suspended" | "banned"
-      app_role: "admin" | "user"
+      app_role: "admin" | "user" | "moderator" | "super_admin"
       fraud_status: "pending" | "legitimate" | "banned"
     }
     CompositeTypes: {
@@ -1889,7 +1890,7 @@ export const Constants = {
   public: {
     Enums: {
       account_status: ["active", "suspended", "banned"],
-      app_role: ["admin", "user"],
+      app_role: ["admin", "user", "moderator", "super_admin"],
       fraud_status: ["pending", "legitimate", "banned"],
     },
   },

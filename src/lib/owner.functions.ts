@@ -13,10 +13,8 @@ async function assertOwner(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<void> {
-  const { data } = await supabase.rpc("is_owner", { _user_id: userId });
-  if (!data) throw new Error("FORBIDDEN");
-  const { requireAdminGrant } = await import("./admin-session.server");
-  await requireAdminGrant(supabase, userId);
+  const { requireStaff } = await import("./staff.server");
+  await requireStaff(supabase, userId, "owner");
 }
 
 async function audit(adminId: string, action: string, target: string | null, details: object) {
@@ -45,6 +43,7 @@ export type AdminRow = {
   email: string;
   created_at: string | null;
   isOwner: boolean;
+  role: string;
   lastLogin: string | null;
 };
 
@@ -54,13 +53,14 @@ export const listAdmins = createServerFn({ method: "GET" })
     await assertOwner(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: roles }, { data: owners }, { data: users }] = await Promise.all([
-      supabaseAdmin.from("user_roles").select("user_id, created_at").eq("role", "admin"),
+      supabaseAdmin.from("user_roles").select("user_id, role, created_at").in("role", ["admin", "super_admin", "moderator"]),
       supabaseAdmin.from("platform_owners").select("user_id"),
       supabaseAdmin.auth.admin.listUsers({ perPage: 1000 }),
     ]);
     const ownerSet = new Set((owners ?? []).map((o) => o.user_id));
     const userMap = new Map((users?.users ?? []).map((u) => [u.id, u]));
     return (roles ?? []).map((r) => ({
+      role: ownerSet.has(r.user_id) ? "owner" : r.role,
       user_id: r.user_id,
       email: userMap.get(r.user_id)?.email ?? "(unknown)",
       created_at: r.created_at,
@@ -71,7 +71,7 @@ export const listAdmins = createServerFn({ method: "GET" })
 
 export const grantAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ email: z.string().email() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ email: z.string().email(), role: z.enum(["moderator", "admin", "super_admin"]).default("admin") }).parse(d))
   .handler(async ({ data, context }) => {
     await assertOwner(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -80,11 +80,17 @@ export const grantAdmin = createServerFn({ method: "POST" })
       (u) => u.email?.toLowerCase() === data.email.toLowerCase(),
     );
     if (!target) return { ok: false as const, error: "No account with that email address." };
+    // One position per person: clear old staff positions, then set the new one.
+    await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", target.id)
+      .in("role", ["admin", "super_admin", "moderator"]);
     const { error } = await supabaseAdmin
       .from("user_roles")
-      .upsert({ user_id: target.id, role: "admin" }, { onConflict: "user_id,role" });
+      .insert({ user_id: target.id, role: data.role });
     if (error) return { ok: false as const, error: error.message };
-    await audit(context.userId, "grant_admin", target.id, { email: data.email });
+    await audit(context.userId, "grant_staff", target.id, { email: data.email, role: data.role });
     return { ok: true as const };
   });
 
@@ -104,7 +110,7 @@ export const revokeAdmin = createServerFn({ method: "POST" })
       .from("user_roles")
       .delete()
       .eq("user_id", data.userId)
-      .eq("role", "admin");
+      .in("role", ["admin", "super_admin", "moderator"]);
     if (error) return { ok: false as const, error: error.message };
     await audit(context.userId, "revoke_admin", data.userId, {});
     return { ok: true as const };

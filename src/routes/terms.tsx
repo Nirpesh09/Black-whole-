@@ -76,7 +76,7 @@ function TermsPage() {
 
         <Section icon={Shield} title="3. Accounts &amp; Eligibility">
           <p>You must be at least 13 years old (or the minimum age of digital consent in your country) to use Black Hole. Accounts are personal — you may not share, sell, or transfer your account.</p>
-          <p>You are responsible for maintaining the confidentiality of your login credentials and for all activity that occurs under your account. Notify us immediately at <a href="mailto:security@blackwhole.online" className="text-[#F2532A] hover:underline">security@blackwhole.online</a> if you suspect unauthorised access.</p>
+          <p>You are responsible for maintaining the confidentiality of your login credentials and for all activity that occurs under your account. Notify us immediately at <a href="mailto:support@blackwhole.online" className="text-[#F2532A] hover:underline">support@blackwhole.online</a> if you suspect unauthorised access.</p>
         </Section>
 
         <Section icon={CreditCard} title="4. Credits, Billing &amp; Refunds">
@@ -126,7 +126,7 @@ function TermsPage() {
           <p>Questions about these Terms?</p>
           <div className="rounded-xl border border-[#F0EDE8] bg-[#FAFAF8] p-4 text-sm">
             <p><strong className="text-[#1C1917]">Black Hole — Legal</strong></p>
-            <p>Email: <a href="mailto:legal@blackwhole.online" className="text-[#F2532A] hover:underline">legal@blackwhole.online</a></p>
+            <p>Email: <a href="mailto:support@blackwhole.online" className="text-[#F2532A] hover:underline">support@blackwhole.online</a></p>
           </div>
         </Section>
 

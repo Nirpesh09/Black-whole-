@@ -43,6 +43,13 @@
       "when": 1790250816253,
       "tag": "0005_reset_admin_devices_new_fingerprint",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790334324184,
+      "tag": "0006_staff_levels",
+      "breakpoints": true
     }
   ]
 }
