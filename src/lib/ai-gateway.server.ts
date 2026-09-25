@@ -137,7 +137,9 @@ function ownKeyFetchWithGatewayFallback(gatewayModelId: string): typeof fetch {
     const res = await fetch(input as RequestInfo, init as RequestInit);
     const gatewayKey = getGatewayKey();
     if (res.ok || !gatewayKey) return res;
-    if (![401, 402, 403, 404, 429, 500, 502, 503].includes(res.status)) return res;
+    // 400 included: Google's compatibility endpoint rejects some model ids and
+    // structured-output fields that the gateway accepts.
+    if (![400, 401, 402, 403, 404, 429, 500, 502, 503].includes(res.status)) return res;
 
     let body: Record<string, unknown> | null = null;
     try {
