@@ -127,10 +127,15 @@ export const signInSecure = createServerFn({ method: "POST" })
     // server-side against the real role table, after the password is verified,
     // so it never reveals which addresses are administrators.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
+    const { data: staffRole } = await supabaseAdmin.rpc("staff_role", {
       _user_id: result.user.id,
-      _role: "admin",
     });
+    const isAdmin = !!staffRole;
+    // The admin portal only signs in staff. Ordinary accounts get the same
+    // generic refusal, so the portal never confirms which accounts exist.
+    if (!isAdmin && data.adminPortal) {
+      return { ok: false, error: "This sign-in is for Black Hole staff only." };
+    }
     if (isAdmin && !data.adminPortal) {
       return {
         ok: false,
