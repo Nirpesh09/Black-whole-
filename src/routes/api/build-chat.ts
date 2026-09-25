@@ -514,7 +514,7 @@ export const Route = createFileRoute("/api/build-chat")({
           emitStep({ id: `${runId}-persist`, label: "Saving files", detail: `${files.length} file(s)`, status: "running", group: "write" });
           const { error } = await supabase.from("messages").insert(
             files.map((file) => ({
-              project_id: projectId,
+              project_id: projectId!,
               user_id: userId,
               role: "file",
               content: null,
