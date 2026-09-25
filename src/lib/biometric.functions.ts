@@ -205,10 +205,30 @@ export const finishBiometricVerification = createServerFn({ method: "POST" })
       });
       if (!gate.ok) return { ok: false as const, error: gate.error };
       if (gate.bootstrap) {
-        return { ok: false as const, error: "First trust this browser with your two-factor code and the emailed check." };
+        // Owner's first browser: a verified platform biometric (Face ID / fingerprint)
+        // on the correct domain, with no VPN, is strong enough to trust this browser.
+        await device.rememberDevice(context.userId, gate.fingerprint, ua, ip, gate.intel.country);
+        try {
+          const { sendTemplateEmail } = await import("./email-templates/send-email");
+          await sendTemplateEmail("admin-browser-alert", "parulnirpesh@gmail.com", {
+            replyTo: "support@blackwhole.online",
+            templateData: {
+              email: email ?? undefined, ip, city: gate.intel.city ?? undefined,
+              country: gate.intel.country ?? undefined, browser: ua ?? undefined,
+              time: new Date().toISOString().replace("T", " ").slice(0, 16),
+              vpn: "Not detected", verifyUrl: "https://blackwhole.online/secure-admin-access",
+            },
+            idempotencyKey: `admin-bootstrap-${context.userId}-${gate.fingerprint}`,
+          });
+        } catch (e) {
+          console.error("bootstrap alert email failed", e instanceof Error ? e.message : e);
+        }
       }
       await admin.mintGrant(context.userId);
-      await admin.logAttempt({ userId: context.userId, email, ip, ua, outcome: "success", detail: "biometric" });
+      await admin.logAttempt({
+        userId: context.userId, email, ip, ua, outcome: "success",
+        detail: gate.bootstrap ? "biometric · first browser trusted" : "biometric",
+      });
     }
 
     return { ok: true as const };
