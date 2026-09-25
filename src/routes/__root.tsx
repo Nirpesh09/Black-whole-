@@ -151,12 +151,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             {
               "@type": "SoftwareApplication",
               name: "Black Hole",
+              alternateName: ["BlackHole AI", "Blackwhole AI"],
               applicationCategory: "WebApplication",
               operatingSystem: "Web Browser",
               url: "https://blackwhole.online/",
               offers: [
                 { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
                 { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
+                { "@type": "Offer", name: "Premium", price: "14", priceCurrency: "USD" },
               ],
               aggregateRating: {
                 "@type": "AggregateRating",
@@ -167,6 +169,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             {
               "@type": "Organization",
               name: "Black Hole",
+              alternateName: ["BlackHole AI", "Blackwhole AI"],
               url: "https://blackwhole.online/",
               logo: "https://blackwhole.online/favicon.png",
               sameAs: [],
