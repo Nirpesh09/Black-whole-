@@ -9,6 +9,8 @@ import SingularityHorizon from "@/components/cosmic/SingularityHorizon";
 import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { Button } from "@/components/ui/button";
+import { StudioOnboarding } from "@/components/dashboard/StudioOnboarding";
+import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [
@@ -30,6 +32,7 @@ function Dashboard() {
   const [creating, setCreating] = useState(false);
   const { modelId, choose } = useModelChoice();
   const { mode, setMode, reasoning, setReasoning } = useBuildPreferences();
+  const { data: me } = useMe();
 
   async function startProject() {
     const text = prompt.trim();
@@ -72,6 +75,7 @@ function Dashboard() {
           </div>
         </form>
       </main>
+      <StudioOnboarding userId={me?.userId ?? null} />
     </div>
   );
 }
