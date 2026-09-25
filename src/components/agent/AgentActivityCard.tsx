@@ -6,12 +6,21 @@ import {
   ChevronDown,
   FileCode2,
   GitCommitHorizontal,
+  GitCompare,
+  ListChecks,
   Globe,
   ListTree,
   Search,
   TerminalSquare,
 } from "lucide-react";
-import { collectActivity, summaryLine, type ActivityStep, type AnyPart } from "./activity";
+import {
+  collectActivity,
+  summaryLine,
+  type ActivityDiff,
+  type ActivityStep,
+  type ActivityTask,
+  type AnyPart,
+} from "./activity";
 
 /**
  * Shared live activity card for both agents (spec §21, §23, §25).
@@ -23,7 +32,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 const FAST = 0.16;
 const PANEL = 0.28;
 
-type Tab = "timeline" | "files" | "commands" | "research" | "errors";
+type Tab = "timeline" | "tasks" | "changes" | "files" | "commands" | "research" | "errors";
 
 function isCommand(s: ActivityStep) {
   return s.kind === "tool" && /command/i.test(s.label);
@@ -135,6 +144,8 @@ export function AgentActivityCard({
 
   const tabs: { id: Tab; label: string; icon: typeof ListTree; count: number }[] = [
     { id: "timeline", label: "Timeline", icon: ListTree, count: steps.length },
+    { id: "tasks", label: "Tasks", icon: ListChecks, count: activity.tasks.length },
+    { id: "changes", label: "Changes", icon: GitCompare, count: activity.diffs.length },
     { id: "files", label: "Files", icon: FileCode2, count: activity.files.length },
     { id: "commands", label: "Commands", icon: TerminalSquare, count: commands.length },
     { id: "research", label: "Research", icon: Search, count: research.length },
@@ -241,6 +252,8 @@ export function AgentActivityCard({
             <div className="max-h-80 overflow-y-auto px-3.5 py-3 text-xs">
               {tab === "timeline" && <StepList steps={steps} />}
               {tab === "errors" && <StepList steps={errors} />}
+              {tab === "tasks" && <TaskList tasks={activity.tasks} />}
+              {tab === "changes" && <DiffList diffs={activity.diffs} />}
               {tab === "research" && <StepList steps={research} withOutput />}
               {tab === "commands" && (
                 <div className="space-y-2">
@@ -339,5 +352,75 @@ function StepList({ steps, withOutput }: { steps: ActivityStep[]; withOutput?: b
         );
       })}
     </ol>
+  );
+}
+
+function TaskList({ tasks }: { tasks: ActivityTask[] }) {
+  return (
+    <ol className="space-y-1.5">
+      {tasks.map((t, i) => (
+        <li key={`${t.title}-${i}`} className="flex items-start gap-2">
+          <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center">
+            <StepIcon
+              status={t.status === "done" || t.status === "skipped" ? "done" : t.status === "failed" ? "error" : "running"}
+            />
+          </span>
+          <span className={t.status === "skipped" ? "text-muted-foreground line-through" : "text-foreground"}>
+            {t.title}
+            {t.note ? <span className="block text-[11px] text-muted-foreground">{t.note}</span> : null}
+          </span>
+          <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">{t.status}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DiffList({ diffs }: { diffs: ActivityDiff[] }) {
+  const [openPath, setOpenPath] = useState<string | null>(diffs.length === 1 ? diffs[0]!.path : null);
+  return (
+    <div className="space-y-2">
+      {diffs.map((d) => {
+        const isOpen = openPath === d.path;
+        const lines = d.patch.split("\n").slice(4);
+        return (
+          <div key={d.path} className="overflow-hidden rounded-lg border border-border bg-background/60">
+            <button
+              type="button"
+              onClick={() => setOpenPath(isOpen ? null : d.path)}
+              aria-expanded={isOpen}
+              className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left font-mono text-[11px] hover:bg-secondary"
+            >
+              <FileCode2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="truncate text-foreground">{d.path}</span>
+              <span className="rounded bg-secondary px-1 text-[10px] uppercase text-muted-foreground">{d.status}</span>
+              <span className="ml-auto tabular-nums text-success">+{d.added}</span>
+              <span className="tabular-nums text-destructive">−{d.removed}</span>
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+            </button>
+            {isOpen && (
+              <pre className="max-h-72 overflow-auto border-t border-border py-1 font-mono text-[11px] leading-5">
+                {lines.map((line, i) => (
+                  <div
+                    key={i}
+                    className={`px-2.5 ${
+                      line.startsWith("+")
+                        ? "bg-success/10 text-success"
+                        : line.startsWith("-")
+                          ? "bg-destructive/10 text-destructive"
+                          : line.startsWith("@@")
+                            ? "text-primary"
+                            : "text-muted-foreground"
+                    }`}
+                  >
+                    {line || " "}
+                  </div>
+                ))}
+              </pre>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }

@@ -25,8 +25,22 @@ export type ActivityStep = {
   path?: string;
 };
 
+export type ActivityDiff = {
+  path: string;
+  status: "added" | "modified" | "removed";
+  added: number;
+  removed: number;
+  patch: string;
+};
+
+export type ActivityTask = { title: string; status: string; note?: string | null };
+
 export type Activity = {
   steps: ActivityStep[];
+  /** Real per-file diffs returned by build_website / apply_patch (latest wins per file). */
+  diffs: ActivityDiff[];
+  /** Latest tracked task list streamed by update_tasks. */
+  tasks: ActivityTask[];
   running: boolean;
   files: { path: string; bytes: number }[];
   searches: number;
@@ -69,6 +83,16 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
       return { label: "Listing project files" };
     case "read_file":
       return { label: "Reading file", detail: input?.path };
+    case "project_map":
+      return { label: "Mapping the project" };
+    case "search_code":
+      return { label: "Searching the code", detail: input?.query };
+    case "find_references":
+      return { label: "Finding references", detail: input?.symbol };
+    case "update_tasks":
+      return { label: "Updating the task list" };
+    case "apply_patch":
+      return { label: "Editing files", detail: input?.reason ? String(input.reason).slice(0, 90) : undefined };
     case "build_website":
       return {
         label: "Building the site",
@@ -103,12 +127,19 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
   const files: { path: string; bytes: number }[] = [];
   const screenshots: string[] = [];
   let searches = 0;
+  const diffMap = new Map<string, ActivityDiff>();
+  let tasks: ActivityTask[] = [];
   let checkpoint: Activity["checkpoint"] = null;
   let firstTs = 0;
   let lastTs = 0;
 
   for (const p of parts ?? []) {
     const type: string = p?.type ?? "";
+
+    if (type === "data-tasks" && Array.isArray(p.data?.tasks)) {
+      tasks = p.data.tasks;
+      continue;
+    }
 
     if (type === "data-step" && p.data) {
       const d = p.data as {
@@ -172,12 +203,16 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
       if (type === "tool-web_search") searches += 1;
       if (typeof out.screenshot === "string") screenshots.push(out.screenshot);
       if (out.checkpoint?.id) checkpoint = out.checkpoint;
+      if (Array.isArray(out.diffs)) for (const d of out.diffs) if (d?.path) diffMap.set(d.path, d);
+      if (type === "tool-update_tasks" && Array.isArray(p.input?.tasks) && !tasks.length) tasks = p.input.tasks;
     }
   }
 
   const running = streaming && steps.some((s) => s.status === "running");
   return {
     steps,
+    diffs: [...diffMap.values()],
+    tasks,
     running,
     files,
     searches,
