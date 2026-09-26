@@ -846,14 +846,35 @@ export const Route = createFileRoute("/api/build-chat")({
               if (!apiKey) throw new Error("The isolated command runner is not configured.");
               const files = await loadFiles();
               const { Sandbox } = await import("@e2b/code-interpreter");
-              const sandbox = await Sandbox.create({
-                apiKey,
-                timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
-                metadata: { projectId, userId },
-                network: { allowOut: TERMINAL_ALLOWED_HOSTS, denyOut: ({ allTraffic }) => [allTraffic], allowPublicTraffic: false },
-              });
+              // Reuse this project's warm machine when one is still alive, so
+              // installed packages and caches survive between commands.
+              let sandbox: InstanceType<typeof Sandbox> | null = null;
+              let reused = false;
+              try {
+                const running = await Sandbox.list({
+                  apiKey,
+                  query: { metadata: { projectId, userId }, state: ["running"] },
+                }).nextItems();
+                if (running[0]) {
+                  sandbox = await Sandbox.connect(running[0].sandboxId, { apiKey });
+                  reused = true;
+                }
+              } catch {
+                sandbox = null;
+              }
+              if (!sandbox) {
+                sandbox = await Sandbox.create({
+                  apiKey,
+                  timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
+                  metadata: { projectId, userId },
+                  network: { allowOut: TERMINAL_ALLOWED_HOSTS, denyOut: ({ allTraffic }) => [allTraffic], allowPublicTraffic: false },
+                });
+              }
+              await sandbox.setTimeout(TERMINAL_SANDBOX_TIMEOUT_MS).catch(() => undefined);
               let stdout = "";
               let stderr = "";
+              const scrub = (s: string) =>
+                s.replace(/(sk-|sb_secret_|ghp_|eyJ)[A-Za-z0-9._-]{12,}/g, "[redacted]");
               try {
                 await sandbox.files.makeDir("/home/user/project");
                 for (const file of files) await sandbox.files.write(`/home/user/project/${normaliseProjectPath(file.path)}`, file.content);
@@ -862,11 +883,17 @@ export const Route = createFileRoute("/api/build-chat")({
                   timeoutMs: TERMINAL_COMMAND_TIMEOUT_MS,
                   onStdout: (chunk) => { stdout = appendLimited(stdout, chunk); },
                   onStderr: (chunk) => { stderr = appendLimited(stderr, chunk); },
+                }).catch((e: unknown) => {
+                  const r = e as { exitCode?: number; stdout?: string; stderr?: string };
+                  if (typeof r?.exitCode === "number") return { exitCode: r.exitCode };
+                  throw e;
                 });
-                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}`, status: result.exitCode === 0 ? "done" : "error" });
-                return { command, stdout, stderr, exitCode: result.exitCode, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
-              } finally {
+                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}${reused ? " · warm machine" : ""}`, status: result.exitCode === 0 ? "done" : "error" });
+                return { command, stdout: scrub(stdout), stderr: scrub(stderr), exitCode: result.exitCode, reusedMachine: reused, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
+              } catch (error) {
+                emitStep({ id: stepId, label: "Command failed", detail: command, status: "error" });
                 await sandbox.kill().catch(() => false);
+                throw error;
               }
             },
           }),
