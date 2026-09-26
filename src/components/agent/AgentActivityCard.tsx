@@ -108,6 +108,20 @@ function useElapsed(active: boolean) {
   return Math.max(0, Math.round((now - start) / 1000));
 }
 
+/** Phase pill derived from the real step that is currently running. */
+function phaseOf(state: "running" | "done" | "error", label: string) {
+  const busy = "border-primary/40 bg-primary/10 text-primary";
+  if (state === "done") return { label: "Verified", cls: "border-success/40 bg-success/10 text-success" };
+  if (state === "error") return { label: "Needs attention", cls: "border-destructive/40 bg-destructive/10 text-destructive" };
+  const l = label.toLowerCase();
+  if (/(check|command|verify|test)/.test(l)) return { label: "Running checks", cls: busy };
+  if (/(patch|build|writ|edit|creat)/.test(l)) return { label: "Patching code", cls: busy };
+  if (/(web|browser|fetch|site|research)/.test(l)) return { label: "Researching", cls: busy };
+  if (/(plan|task|analy|score|enhanc|clarif)/.test(l)) return { label: "Planning", cls: busy };
+  if (/(map|search|read|referen|list|file)/.test(l)) return { label: "Exploring code", cls: busy };
+  return { label: "Thinking", cls: busy };
+}
+
 function asText(v: unknown, max = 1600) {
   if (v == null) return "";
   const s = typeof v === "string" ? v : JSON.stringify(v, null, 2);
@@ -156,6 +170,9 @@ export function AgentActivityCard({
     title ??
     (state === "running" ? "Working on it" : state === "error" ? "Finished with issues" : "Done");
 
+  const current = [...steps].reverse().find((s) => s.status === "running") ?? steps[steps.length - 1];
+  const phase = phaseOf(state, current?.label ?? "");
+
   return (
     <motion.div
       layout
@@ -163,9 +180,10 @@ export function AgentActivityCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: PANEL, ease: EASE }}
       className={`relative overflow-hidden rounded-2xl border bg-card/70 backdrop-blur transition-colors duration-200 ${
-        state === "running" ? "border-primary/40" : state === "error" ? "border-destructive/40" : "border-border"
+        state === "running" ? "agent-breathe border-primary/40" : state === "error" ? "border-destructive/40" : "border-border"
       }`}
     >
+      {state === "running" && <div aria-hidden className="agent-sheen pointer-events-none absolute inset-0" />}
       {/* Real progress line: done steps / seen steps. */}
       <div className="absolute inset-x-0 top-0 h-px bg-border">
         <motion.div
@@ -179,11 +197,25 @@ export function AgentActivityCard({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 px-3.5 pt-3 pb-2 text-left"
+        className="relative flex w-full items-center gap-3 px-3.5 pt-3 pb-2 text-left"
       >
         <CoreMark state={state} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-sm font-semibold text-foreground">{heading}</p>
+          <div className="flex items-center gap-2">
+            <p className="truncate font-display text-sm font-semibold text-foreground">{heading}</p>
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={phase.label}
+                initial={{ opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -3 }}
+                transition={{ duration: FAST, ease: EASE }}
+                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${phase.cls}`}
+              >
+                {phase.label}
+              </motion.span>
+            </AnimatePresence>
+          </div>
           <p className="truncate text-[11px] tabular-nums text-muted-foreground">
             {live ? `${doneCount}/${steps.length} steps · ${elapsed}s` : summaryLine(activity)}
           </p>
