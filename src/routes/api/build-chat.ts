@@ -469,6 +469,8 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Commands: non-interactive only; never destructive git (reset --hard, push --force), never print secrets or env values.`,
           `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
           `- Honesty: never describe work as done unless a tool result confirms it.`,
+          `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
+          `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
           ``,
           `RULES:`,
           `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
@@ -727,6 +729,29 @@ export const Route = createFileRoute("/api/build-chat")({
               "Open a website like a real browser: load the page, read its visible text and capture a live screenshot.",
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }) => browsePage(url),
+          }),
+          verify_preview: tool({
+            description:
+              "Open THIS project's live page after a change and confirm it really loads: HTTP status, title, visible text, screenshot. Only works once the project has been published; otherwise it says so honestly.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const id = `verify-${Date.now()}`;
+              emitStep({ id, label: "Checking the live page", status: "running" });
+              if (!project.published || !project.slug) {
+                emitStep({ id, label: "Live page not published yet", status: "done" });
+                return { verified: false, reason: "Project is not published, so there is no live page to open. Static checks are the verification for now." };
+              }
+              const page = await browsePage(`https://blackwhole.online/p/${project.slug}`);
+              const empty = !page.error && page.text.trim().length < 40;
+              const ok = !page.error && !empty;
+              emitStep({
+                id,
+                label: ok ? "Live page loads" : "Live page problem",
+                detail: page.error ?? (empty ? "Page rendered almost no visible text" : `HTTP ${page.status} · "${page.title}"`),
+                status: ok ? "done" : "error",
+              });
+              return { verified: ok, emptyPage: empty, ...page, text: page.text.slice(0, 3000) };
+            },
           }),
           fetch_url: tool({
             description:
