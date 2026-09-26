@@ -2,6 +2,8 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenAI } from "@ai-sdk/openai";
 import { DEFAULT_MODEL_ID, gatewayModelFor } from "./ai-models";
 
+declare const process: { env: Record<string, string | undefined> };
+
 /** Legacy aliases kept so existing call sites keep working. */
 export type AIModel = "gpt-4o-mini" | "gemini-flash" | (string & {});
 
@@ -67,14 +69,20 @@ function googleDirectProvider() {
 
 /**
  * BYOK support — a model id of the form
- *   byok|<format>|<baseUrl>|<modelId>
+ *   byok|<nonce>|<format>|<baseUrl>|<modelId>
  * is routed to the user's own provider using the key registered for this
  * request. Keys live only in memory for the duration of the run.
+ *
+ * The nonce makes every call's token unique, even when two runs use the same
+ * connection/model at once (two tabs, or the agent's own concurrent tool
+ * calls) — without it, both calls shared one map entry and whichever run
+ * finished first released the key out from under the other, failing it with
+ * "This provider connection is unavailable for this run."
  */
 const byokKeys = new Map<string, string>();
 
 export function byokToken(opts: { format: string; baseUrl: string; modelId: string }) {
-  return `byok|${opts.format}|${opts.baseUrl}|${opts.modelId}`;
+  return `byok|${crypto.randomUUID()}|${opts.format}|${opts.baseUrl}|${opts.modelId}`;
 }
 
 export function registerByokKey(token: string, apiKey: string) {
@@ -90,21 +98,37 @@ export function isByok(model?: string | null): boolean {
 }
 
 function byokProvider(token: string) {
-  const [, format, baseUrl, ...rest] = token.split("|");
+  const [, , format, baseUrl, ...rest] = token.split("|");
   const modelId = rest.join("|");
   const apiKey = byokKeys.get(token);
   if (!apiKey) throw new Error("This provider connection is unavailable for this run.");
+  const base = baseUrl.replace(/\/$/, "");
   if (format === "anthropic") {
+    // Anthropic's OpenAI-compatible endpoint (what /chat/completions on this
+    // base actually is) authenticates like every other OpenAI-compatible
+    // provider, with a Bearer token — not the native x-api-key header, which
+    // that endpoint rejects.
     return createOpenAICompatible({
       name: "byok-anthropic",
-      baseURL: `${baseUrl.replace(/\/$/, "")}`,
+      baseURL: base,
       supportsStructuredOutputs: false,
-      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      headers: { Authorization: `Bearer ${apiKey}` },
+    })(modelId);
+  }
+  if (format === "google") {
+    // Google's own base URL (used to verify the key against the native
+    // /models listing) has no OpenAI-compatible chat endpoint — that lives
+    // under /openai on the same host.
+    return createOpenAICompatible({
+      name: "byok-google",
+      baseURL: `${base.replace(/\/openai$/, "")}/openai`,
+      supportsStructuredOutputs: true,
+      headers: { Authorization: `Bearer ${apiKey}` },
     })(modelId);
   }
   return createOpenAICompatible({
     name: "byok",
-    baseURL: baseUrl.replace(/\/$/, ""),
+    baseURL: base,
     supportsStructuredOutputs: true,
     headers: { Authorization: `Bearer ${apiKey}` },
   })(modelId);

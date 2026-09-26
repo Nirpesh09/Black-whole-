@@ -143,9 +143,21 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   );
 }
 
+/** Distinguishes a real load failure from a genuinely empty result — an empty
+ *  state and a broken query looked identical before this, so a failed load
+ *  silently read as "no data at all". */
+function ErrorBanner({ error }: { error: unknown }) {
+  return (
+    <p className="rounded-lg p-3 text-sm" style={{ background: "#FEE2E2", color: "#991B1B" }}>
+      Couldn't load this: {error instanceof Error ? error.message : "unknown error"}
+    </p>
+  );
+}
+
 function OverviewTab() {
   const fn = useServerFn(listUsers);
-  const { data: users } = useQuery({ queryKey: ["adminUsers", ""], queryFn: () => fn({ data: {} }) });
+  const { data: users, isError, error } = useQuery({ queryKey: ["adminUsers", ""], queryFn: () => fn({ data: {} }) });
+  if (isError) return <ErrorBanner error={error} />;
   const rows = users ?? [];
   const stats = [
     { label: "Total users", value: rows.length },
@@ -175,7 +187,7 @@ function UsersTab() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const fn = useServerFn(listUsers);
-  const { data: users, isFetching } = useQuery({
+  const { data: users, isFetching, isError, error } = useQuery({
     queryKey: ["adminUsers", search],
     queryFn: () => fn({ data: { search: search || undefined } }),
   });
@@ -230,6 +242,7 @@ function UsersTab() {
         />
         {isFetching && <span className="text-xs" style={{ color: "#6B6B6B" }}>Loading…</span>}
       </div>
+      {isError && <div className="mb-3"><ErrorBanner error={error} /></div>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -511,10 +524,11 @@ function FraudTab() {
 
 function ActivityTab() {
   const fn = useServerFn(listActivity);
-  const { data } = useQuery({ queryKey: ["activityLog"], queryFn: () => fn({ data: {} }) });
+  const { data, isError, error } = useQuery({ queryKey: ["activityLog"], queryFn: () => fn({ data: {} }) });
   return (
     <Card>
       <h3 className="mb-3 font-semibold" style={{ color: "#1A1A1A" }}>Recent activity</h3>
+      {isError && <ErrorBanner error={error} />}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -552,10 +566,11 @@ function ActivityTab() {
 
 function AuditTab() {
   const fn = useServerFn(listAudit);
-  const { data } = useQuery({ queryKey: ["auditLog"], queryFn: () => fn() });
+  const { data, isError, error } = useQuery({ queryKey: ["auditLog"], queryFn: () => fn() });
   return (
     <Card>
       <h3 className="mb-3 font-semibold" style={{ color: "#1A1A1A" }}>Admin audit trail</h3>
+      {isError && <ErrorBanner error={error} />}
       <div className="space-y-2">
         {(data ?? []).map((r) => (
           <div key={r.id} className="rounded-lg border p-3 text-sm" style={{ borderColor: "#E5E5E0" }}>

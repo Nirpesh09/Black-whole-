@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { Check, ExternalLink, Gift, Loader2, Plus, Trash2, X } from "lucide-react";
 import openaiLogo from "@lobehub/icons-static-svg/icons/openai.svg";
 import anthropicLogo from "@lobehub/icons-static-svg/icons/anthropic.svg";
@@ -97,14 +98,20 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
           apiFormat: providerId === "custom" ? "custom" : undefined,
         },
       })) as { ok: boolean; error?: string; models?: number };
-      if (!res.ok) setError(res.error ?? "Verification failed");
-      else {
+      if (!res.ok) {
+        const message = res.error ?? "Verification failed";
+        setError(message);
+        toast.error(`Couldn't connect ${def?.name ?? providerId}: ${message}`);
+      } else {
         setOk(`Verified — ${res.models} models available`);
+        toast.success(`${def?.name ?? providerId} connected`);
         setApiKey("");
         qc.invalidateQueries({ queryKey: ["provider-connections"] });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      toast.error(`Couldn't connect ${def?.name ?? providerId}: ${message}`);
     } finally {
       setBusy(false);
     }
@@ -187,8 +194,12 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
                 <button
                   className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted"
                   onClick={async () => {
-                    await usage({ data: { id: c.id } });
-                    qc.invalidateQueries({ queryKey: ["provider-connections"] });
+                    try {
+                      await usage({ data: { id: c.id } });
+                      qc.invalidateQueries({ queryKey: ["provider-connections"] });
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Couldn't refresh usage");
+                    }
                   }}
                 >
                   Usage
@@ -197,8 +208,12 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
                   aria-label="Disconnect"
                   className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
                   onClick={async () => {
-                    await remove({ data: { id: c.id } });
-                    qc.invalidateQueries({ queryKey: ["provider-connections"] });
+                    try {
+                      await remove({ data: { id: c.id } });
+                      qc.invalidateQueries({ queryKey: ["provider-connections"] });
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Couldn't disconnect");
+                    }
                   }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
