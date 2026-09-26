@@ -469,6 +469,8 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Commands: non-interactive only; never destructive git (reset --hard, push --force), never print secrets or env values.`,
           `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
           `- Honesty: never describe work as done unless a tool result confirms it.`,
+          `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
+          `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
           ``,
           `RULES:`,
           `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
@@ -728,6 +730,29 @@ export const Route = createFileRoute("/api/build-chat")({
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }) => browsePage(url),
           }),
+          verify_preview: tool({
+            description:
+              "Open THIS project's live page after a change and confirm it really loads: HTTP status, title, visible text, screenshot. Only works once the project has been published; otherwise it says so honestly.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const id = `verify-${Date.now()}`;
+              emitStep({ id, label: "Checking the live page", status: "running" });
+              if (!project.published || !project.slug) {
+                emitStep({ id, label: "Live page not published yet", status: "done" });
+                return { verified: false, reason: "Project is not published, so there is no live page to open. Static checks are the verification for now." };
+              }
+              const page = await browsePage(`https://blackwhole.online/p/${project.slug}`);
+              const empty = !page.error && page.text.trim().length < 40;
+              const ok = !page.error && !empty;
+              emitStep({
+                id,
+                label: ok ? "Live page loads" : "Live page problem",
+                detail: page.error ?? (empty ? "Page rendered almost no visible text" : `HTTP ${page.status} · "${page.title}"`),
+                status: ok ? "done" : "error",
+              });
+              return { verified: ok, emptyPage: empty, ...page, text: page.text.slice(0, 3000) };
+            },
+          }),
           fetch_url: tool({
             description:
               "Fetch the raw content of a URL (HTML, JSON, text) when the task genuinely needs external data. Real HTTP request, 8s timeout, 200 KB limit.",
@@ -846,14 +871,35 @@ export const Route = createFileRoute("/api/build-chat")({
               if (!apiKey) throw new Error("The isolated command runner is not configured.");
               const files = await loadFiles();
               const { Sandbox } = await import("@e2b/code-interpreter");
-              const sandbox = await Sandbox.create({
-                apiKey,
-                timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
-                metadata: { projectId, userId },
-                network: { allowOut: TERMINAL_ALLOWED_HOSTS, denyOut: ({ allTraffic }) => [allTraffic], allowPublicTraffic: false },
-              });
+              // Reuse this project's warm machine when one is still alive, so
+              // installed packages and caches survive between commands.
+              let sandbox: InstanceType<typeof Sandbox> | null = null;
+              let reused = false;
+              try {
+                const running = await Sandbox.list({
+                  apiKey,
+                  query: { metadata: { projectId, userId }, state: ["running"] },
+                }).nextItems();
+                if (running[0]) {
+                  sandbox = await Sandbox.connect(running[0].sandboxId, { apiKey });
+                  reused = true;
+                }
+              } catch {
+                sandbox = null;
+              }
+              if (!sandbox) {
+                sandbox = await Sandbox.create({
+                  apiKey,
+                  timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
+                  metadata: { projectId, userId },
+                  network: { allowOut: TERMINAL_ALLOWED_HOSTS, denyOut: ({ allTraffic }) => [allTraffic], allowPublicTraffic: false },
+                });
+              }
+              await sandbox.setTimeout(TERMINAL_SANDBOX_TIMEOUT_MS).catch(() => undefined);
               let stdout = "";
               let stderr = "";
+              const scrub = (s: string) =>
+                s.replace(/(sk-|sb_secret_|ghp_|eyJ)[A-Za-z0-9._-]{12,}/g, "[redacted]");
               try {
                 await sandbox.files.makeDir("/home/user/project");
                 for (const file of files) await sandbox.files.write(`/home/user/project/${normaliseProjectPath(file.path)}`, file.content);
@@ -862,11 +908,17 @@ export const Route = createFileRoute("/api/build-chat")({
                   timeoutMs: TERMINAL_COMMAND_TIMEOUT_MS,
                   onStdout: (chunk) => { stdout = appendLimited(stdout, chunk); },
                   onStderr: (chunk) => { stderr = appendLimited(stderr, chunk); },
+                }).catch((e: unknown) => {
+                  const r = e as { exitCode?: number; stdout?: string; stderr?: string };
+                  if (typeof r?.exitCode === "number") return { exitCode: r.exitCode };
+                  throw e;
                 });
-                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}`, status: result.exitCode === 0 ? "done" : "error" });
-                return { command, stdout, stderr, exitCode: result.exitCode, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
-              } finally {
+                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}${reused ? " · warm machine" : ""}`, status: result.exitCode === 0 ? "done" : "error" });
+                return { command, stdout: scrub(stdout), stderr: scrub(stderr), exitCode: result.exitCode, reusedMachine: reused, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
+              } catch (error) {
+                emitStep({ id: stepId, label: "Command failed", detail: command, status: "error" });
                 await sandbox.kill().catch(() => false);
+                throw error;
               }
             },
           }),
