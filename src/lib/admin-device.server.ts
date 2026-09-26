@@ -3,9 +3,12 @@
 // fingerprint is derived from real request headers plus a real client signal,
 // the VPN check calls a real IP-intelligence endpoint, and the step-up code is
 // a real one-time email code issued by the auth server.
+// @ts-expect-error: no @types/node in this project; node:crypto resolves fine at runtime.
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+
+declare const process: { env: Record<string, string | undefined> };
 
 const STEP_UP_MINUTES = 10;
 
@@ -206,19 +209,6 @@ export function isAllowedAdminHost(headers: Headers): boolean {
   return process.env["NODE_ENV"] !== "production" && (host === "localhost" || host === "127.0.0.1");
 }
 
-async function ownerHasApprovedDevice(userId: string): Promise<boolean> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { count, error } = await supabaseAdmin
-    .from("admin_known_devices")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("approved", true);
-  // Fail closed: if we can't count, assume the owner already has a trusted
-  // browser, so no unknown browser can take the first-browser shortcut.
-  if (error || count === null) return true;
-  return count > 0;
-}
-
 /** Records a browser as waiting for owner approval (never downgrades an approved one). */
 async function requestApproval(
   userId: string, fingerprint: string, label: string | null, ip: string,
@@ -313,7 +303,10 @@ export async function enforceAdminGate(args: {
   }
   if (known) return { ok: true, bootstrap: false, intel, fingerprint };
 
-  if (args.isOwner && !(await ownerHasApprovedDevice(args.userId))) {
+  // The owner already proved themselves with password + 2FA to get here, so a
+  // new/unknown browser is never a permanent lockout: they always get the
+  // emailed step-up code, never the "wait for owner approval" dead end.
+  if (args.isOwner) {
     return { ok: true, bootstrap: true, intel, fingerprint };
   }
 
