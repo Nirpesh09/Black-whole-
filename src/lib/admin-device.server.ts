@@ -3,7 +3,6 @@
 // fingerprint is derived from real request headers plus a real client signal,
 // the VPN check calls a real IP-intelligence endpoint, and the step-up code is
 // a real one-time email code issued by the auth server.
-// @ts-expect-error: no @types/node in this project; node:crypto resolves fine at runtime.
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
