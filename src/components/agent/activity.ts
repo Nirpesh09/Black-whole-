@@ -5,6 +5,8 @@
 // part emitted immediately around a real operation. Nothing is simulated,
 // pre-scripted, or padded with fake delays.
 
+import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyPart = any;
 
@@ -23,6 +25,8 @@ export type ActivityStep = {
   group?: "read" | "write";
   /** Real file path when this row is a per-file sub-operation. */
   path?: string;
+  parent?: string;
+  phase?: AgentPhase;
 };
 
 export type ActivityDiff = {
@@ -53,6 +57,50 @@ export type Activity = {
   } | null;
   /** Real observed span between the first and last streamed step. */
   seconds: number;
+  phase: { phase: AgentPhase; note: string; ts: number } | null;
+  phases: { phase: AgentPhase; note: string; ts: number }[];
+};
+
+export type TreeNode = { step: ActivityStep; children: TreeNode[] };
+export type PhaseGroup = {
+  phase: AgentPhase | "other";
+  label: string;
+  nodes: TreeNode[];
+  status: "running" | "done" | "error";
+  count: number;
+};
+
+export function asText(v: unknown, max = 1600) {
+  if (v == null) return "";
+  const s = typeof v === "string" ? v : JSON.stringify(v, null, 2);
+  return s.length > max ? `${s.slice(0, max)}\n…` : s;
+}
+
+const TOOL_PHASE: Record<string, AgentPhase | undefined> = {
+  score_prompt: "plan",
+  enhance_prompt: "plan",
+  analyze_request: "plan",
+  propose_plan: "plan",
+  ask_clarification: "plan",
+  update_tasks: "plan",
+  web_search: "research",
+  browse_website: "research",
+  check_site_online: "research",
+  fetch_url: "research",
+  list_files: "understand",
+  read_file: "understand",
+  project_map: "understand",
+  search_code: "understand",
+  find_references: "understand",
+  run_checks: "verify",
+  verify_preview: "verify",
+  run_command: "command",
+  diagnose: "debug",
+  apply_patch: "build",
+  build_website: "build",
+  rename_file: "build",
+  restore_checkpoint: "build",
+  list_checkpoints: "understand",
 };
 
 function toolLabel(part: AnyPart): { label: string; detail?: string } {
@@ -91,6 +139,16 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
       return { label: "Finding references", detail: input?.symbol };
     case "update_tasks":
       return { label: "Updating the task list" };
+    case "set_phase":
+      return { label: "Changing phase", detail: input?.note };
+    case "diagnose":
+      return { label: "Diagnosing", detail: input?.focus ?? undefined };
+    case "rename_file":
+      return { label: "Renaming", detail: input?.from && input?.to ? `${input.from} → ${input.to}` : undefined };
+    case "list_checkpoints":
+      return { label: "Listing checkpoints" };
+    case "restore_checkpoint":
+      return { label: "Restoring checkpoint", detail: input?.reason };
     case "apply_patch":
       return { label: "Editing files", detail: input?.reason ? String(input.reason).slice(0, 90) : undefined };
     case "build_website":
@@ -130,6 +188,8 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
   const diffMap = new Map<string, ActivityDiff>();
   let tasks: ActivityTask[] = [];
   let checkpoint: Activity["checkpoint"] = null;
+  let currentPhase: Activity["phase"] = null;
+  const phases: Activity["phases"] = [];
   let firstTs = 0;
   let lastTs = 0;
 
@@ -138,6 +198,13 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
 
     if (type === "data-tasks" && Array.isArray(p.data?.tasks)) {
       tasks = p.data.tasks;
+      continue;
+    }
+
+    if (type === "data-phase" && p.data?.phase) {
+      const phase = p.data as { phase: AgentPhase; note: string; ts: number };
+      phases.push(phase);
+      currentPhase = phase;
       continue;
     }
 
@@ -151,6 +218,8 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
         ts?: number;
         group?: "read" | "write";
         path?: string;
+        parent?: string;
+        phase?: AgentPhase;
       };
       const step: ActivityStep = {
         key: `step:${d.id}`,
@@ -162,6 +231,8 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
         kind: "step",
         group: d.group,
         path: d.path,
+        parent: d.parent,
+        phase: d.phase,
       };
       if (d.ts) {
         firstTs = firstTs || d.ts;
@@ -179,6 +250,8 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
 
     if (!type.startsWith("tool-")) continue;
 
+    const toolName = type.replace(/^tool-/, "");
+    if (toolName === "set_phase") continue;
     const { label, detail } = toolLabel(p);
     const state: string = p.state ?? "";
     const status: ActivityStep["status"] =
@@ -193,6 +266,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
       input: p.input ?? p.args,
       output: p.output,
       kind: "tool",
+      phase: TOOL_PHASE[toolName],
     });
 
     const out = p.output;
@@ -219,7 +293,55 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
     screenshots,
     checkpoint,
     seconds: firstTs && lastTs > firstTs ? Math.round((lastTs - firstTs) / 1000) : 0,
+    phase: currentPhase,
+    phases,
   };
+}
+
+function nodeStatus(node: TreeNode): ActivityStep["status"] {
+  if (node.step.status === "running" || node.children.some((child) => nodeStatus(child) === "running")) return "running";
+  if (node.step.status === "error" || node.children.some((child) => nodeStatus(child) === "error")) return "error";
+  return "done";
+}
+
+function countNodes(node: TreeNode): number {
+  return 1 + node.children.reduce((sum, child) => sum + countNodes(child), 0);
+}
+
+export function buildTree(steps: ActivityStep[]): PhaseGroup[] {
+  const nodes = new Map<string, TreeNode>();
+  const roots: TreeNode[] = [];
+  for (const step of steps) {
+    const node = { step, children: [] };
+    nodes.set(step.key, node);
+    roots.push(node);
+  }
+  const topLevel: TreeNode[] = [];
+  for (const node of roots) {
+    const parent = node.step.parent ? nodes.get(`step:${node.step.parent}`) : undefined;
+    if (parent) parent.children.push(node);
+    else topLevel.push(node);
+  }
+  const groups = new Map<AgentPhase | "other", PhaseGroup>();
+  for (const node of topLevel) {
+    const phase = node.step.phase ?? "other";
+    const group = groups.get(phase) ?? {
+      phase,
+      label: phase === "other" ? "Other" : PHASE_LABEL[phase],
+      nodes: [],
+      status: "done",
+      count: 0,
+    };
+    group.nodes.push(node);
+    group.count += countNodes(node);
+    group.status = group.status === "running" || nodeStatus(node) === "running"
+      ? "running"
+      : group.status === "error" || nodeStatus(node) === "error"
+        ? "error"
+        : "done";
+    groups.set(phase, group);
+  }
+  return [...groups.values()];
 }
 
 export function summaryLine(a: Activity): string {

@@ -33,6 +33,8 @@ import {
 } from "@/components/agent/ModelPicker";
 import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { collectActivity, type Activity } from "@/components/agent/activity";
+import { BreathingGlow } from "@/components/agent/ActivityBox";
+import { PHASE_HUE } from "@/lib/agent-phase";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import {
   PlanCard,
@@ -112,6 +114,8 @@ function Bubble({
   startedAt?: number;
 }) {
   const parts = (message.parts ?? []) as AnyPart[];
+  const liveActivity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
+  const liveHue = liveActivity.phase ? PHASE_HUE[liveActivity.phase.phase] : undefined;
   const text = parts
     .filter((p) => p.type === "text")
     .map((p) => p.text)
@@ -136,7 +140,8 @@ function Bubble({
 
   return (
     <div className="flex gap-2.5">
-      <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-card text-primary">
+      <div className={`relative mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-card text-primary ${streaming ? "agent-breathe" : ""}`}>
+        {streaming && <span className="absolute inset-0 grid place-items-center"><BreathingGlow size={22} hue={liveHue} /></span>}
         <Bot className="h-3.5 w-3.5" />
       </div>
       <div className="min-w-0 flex-1 space-y-3">
@@ -423,9 +428,24 @@ export function BuildChat({
     if (modelId.startsWith("ultra")) void refetchPremium();
   }, [input, attachments, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
 
+  const glowStyle = useMemo(() => {
+    const last = messages[messages.length - 1];
+    const activity =
+      last?.role === "assistant"
+        ? collectActivity((last.parts ?? []) as AnyPart[], busy)
+        : null;
+    return {
+      "--agent-glow": activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined,
+    } as React.CSSProperties;
+  }, [messages, busy]);
+
   return (
     <>
-      <div ref={scrollRef} className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground">
+      <div
+        ref={scrollRef}
+        className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
+        style={glowStyle}
+      >
         {historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
             <CosmicLogo size={56} />
@@ -528,7 +548,7 @@ export function BuildChat({
         )}
         <PromptInput
           onSubmit={() => submit()}
-          className={`rounded-lg border bg-background shadow-sm transition-colors ${
+          className={`rounded-lg border bg-background shadow-sm transition-colors ${busy ? "agent-breathe" : ""} ${
             detectedUrls.length > 0 ? "border-success" : "border-input"
           }`}
         >

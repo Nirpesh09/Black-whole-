@@ -19,6 +19,7 @@ import { collectActivity, type Activity, type AnyPart } from "./activity";
 import { AgentActivityCard } from "./AgentActivityCard";
 import { BreathingGlow } from "./ActivityBox";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
+import { PHASE_HUE, type AgentPhase } from "@/lib/agent-phase";
 
 /* ------------------------------------------------------------------ */
 /* 1. Thinking → Thought for Xs                                        */
@@ -52,11 +53,13 @@ export function ThinkingLine({
   hasFirstEvent,
   streaming,
   startedAt,
+  phase,
 }: {
   hasFirstEvent: boolean;
   streaming: boolean;
   /** Real moment the message was sent, so the timer covers the whole wait. */
   startedAt?: number;
+  phase?: { phase: AgentPhase; note: string } | null;
 }) {
   const { settled, seconds } = useThinkingClock(hasFirstEvent, streaming, startedAt);
 
@@ -65,16 +68,35 @@ export function ThinkingLine({
       layout
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex items-center gap-2"
+      className="space-y-1"
     >
-      {settled ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <BreathingGlow size={18} />}
-      <span
-        className={`text-[12px] tabular-nums ${
-          settled ? "text-muted-foreground" : "font-medium text-foreground"
-        }`}
-      >
-        {settled ? `Thought for ${seconds.toFixed(1)}s` : `Thinking ${seconds.toFixed(1)}s`}
-      </span>
+      <div className="flex items-center gap-2">
+        {settled ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <BreathingGlow size={18} />}
+        <span
+          className={`text-[12px] tabular-nums ${
+            settled ? "text-muted-foreground" : "font-medium text-foreground"
+          }`}
+        >
+          {settled ? `Thought for ${seconds.toFixed(1)}s` : `Thinking ${seconds.toFixed(1)}s`}
+        </span>
+      </div>
+      <AnimatePresence initial={false}>
+        {settled && streaming && phase && (
+          <motion.div
+            key={phase.note}
+            initial={{ opacity: 0, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -3 }}
+            className="ml-5 flex items-center gap-2 text-[11px]"
+            style={{ "--agent-glow": PHASE_HUE[phase.phase] } as React.CSSProperties}
+          >
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: PHASE_HUE[phase.phase] }} />
+            <span className="agent-text-glow" style={{ color: PHASE_HUE[phase.phase] }}>
+              {phase.note}
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
@@ -157,7 +179,7 @@ export function KeepChattingBanner() {
           transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
         />
       </span>
-      <span className="text-[12px] font-medium text-primary">
+      <span className="agent-text-glow text-[12px] font-medium text-primary">
         Working — you can keep chatting while the agent works
       </span>
     </motion.div>
@@ -447,7 +469,12 @@ export function AgentRun({
 
   return (
     <div className="space-y-2.5">
-      <ThinkingLine hasFirstEvent={hasFirstEvent} streaming={streaming} startedAt={startedAt} />
+      <ThinkingLine
+        hasFirstEvent={hasFirstEvent}
+        streaming={streaming}
+        startedAt={startedAt}
+        phase={streaming ? activity.phase : null}
+      />
 
       {smoothIntro && (
         <motion.p
