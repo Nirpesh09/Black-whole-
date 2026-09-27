@@ -24,11 +24,14 @@ export function PlanCard({
   disabled,
   onApprove,
   onEdit,
+  interactive = plan.awaiting_approval === true,
 }: {
   plan: AgentPlan;
   disabled?: boolean;
   onApprove: (plan: AgentPlan) => void;
   onEdit: (plan: AgentPlan, change: string) => void;
+  /** Build mode shows the plan as evidence; plan mode keeps the controls. */
+  interactive?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [change, setChange] = useState("");
@@ -54,7 +57,7 @@ export function PlanCard({
     <div className="my-2 overflow-hidden rounded-xl border border-border/70 bg-card/70">
       <div className="border-b border-border/60 px-4 py-2.5">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Plan
+          {interactive ? "Action plan" : "Action plan · active"}
         </p>
         <p className="text-sm font-semibold text-foreground">{plan.title || "Proposed build"}</p>
       </div>
@@ -84,7 +87,7 @@ export function PlanCard({
         </ol>
       ) : null}
 
-      {editing ? (
+      {editing && interactive ? (
         <div className="border-t border-border/60 p-3">
           <textarea
             autoFocus
@@ -114,7 +117,7 @@ export function PlanCard({
             </button>
           </div>
         </div>
-      ) : (
+      ) : interactive ? (
         <div className="flex flex-wrap gap-2 border-t border-border/60 p-3">
           <button
             disabled={disabled}
@@ -132,6 +135,11 @@ export function PlanCard({
             <Pencil className="h-3.5 w-3.5" />
             Edit plan
           </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 border-t border-border/60 px-4 py-2.5 text-[11px] text-muted-foreground">
+          <Check className="h-3.5 w-3.5 text-emerald-500" />
+          Following this plan and reporting each verified step below.
         </div>
       )}
     </div>

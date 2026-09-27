@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Bot, Globe } from "lucide-react";
+import { Bot, Globe, Paperclip, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
@@ -34,6 +34,12 @@ import {
 import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
+import {
+  PlanCard,
+  plansFromParts,
+  approvalMessage,
+  editMessage,
+} from "@/components/agent/PlanCard";
 
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -88,6 +94,7 @@ function Bubble({
   message,
   streaming,
   onSend,
+  onApprovePlan,
   onOpenActivity,
   activityOpen,
   projectId,
@@ -97,6 +104,7 @@ function Bubble({
   message: UIMessage;
   streaming: boolean;
   onSend: (text: string) => void;
+  onApprovePlan: (plan: import("@/components/agent/PlanCard").AgentPlan) => void;
   onOpenActivity: (activity: Activity) => void;
   activityOpen: boolean;
   projectId: string;
@@ -120,6 +128,7 @@ function Bubble({
   const clarify = clarificationFromParts(parts);
   const promptScore = promptScoreFromParts(parts);
   const enhanced = enhancedBriefFromParts(parts);
+  const plans = plansFromParts(parts);
   const hasActivity = parts.some(
     (p: AnyPart) =>
       p?.type === "data-step" || (typeof p?.type === "string" && p.type.startsWith("tool-")),
@@ -140,6 +149,16 @@ function Bubble({
           />
         )}
         {enhanced && <EnhancedBriefCard brief={enhanced} />}
+        {plans.map(({ key, plan }) => (
+          <PlanCard
+            key={key}
+            plan={plan}
+            disabled={streaming}
+            interactive={plan.awaiting_approval === true}
+            onApprove={(approved) => onApprovePlan(approved)}
+            onEdit={(current, change) => onSend(editMessage(current, change))}
+          />
+        ))}
         <AgentRun
           parts={parts}
           streaming={streaming}
@@ -192,6 +211,7 @@ export function BuildChat({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const [input, setInput] = useState("");
+  const [attachments, setAttachments] = useState<File[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const tokenRef = useRef("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -390,10 +410,18 @@ export function BuildChat({
       }
     }
     setRunStart(Date.now());
-    sendMessage({ text });
+    const fileList = attachments.length
+      ? (() => {
+          const transfer = new DataTransfer();
+          for (const file of attachments) transfer.items.add(file);
+          return transfer.files;
+        })()
+      : undefined;
+    sendMessage({ text, files: fileList });
     setInput("");
+    setAttachments([]);
     if (modelId.startsWith("ultra")) void refetchPremium();
-  }, [input, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
+  }, [input, attachments, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
 
   return (
     <>
@@ -418,6 +446,15 @@ export function BuildChat({
               setRunStart(Date.now());
               void sendMessage({ text });
             }}
+            onApprovePlan={(plan) => {
+              // The approval action is the explicit boundary from read-only
+              // planning to a real build. Update the ref before sending so the
+              // same request is unambiguously treated as build mode.
+              modeRef.current = "build";
+              setBuildMode("build");
+              setRunStart(Date.now());
+              void sendMessage({ text: approvalMessage(plan) });
+            }}
             onOpenActivity={(a) => onOpenActivity?.(a)}
             activityOpen={!!activityOpen}
             projectId={projectId}
@@ -432,8 +469,18 @@ export function BuildChat({
 
 
         {error && (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error.message || "Something went wrong. Try again."}
+          <div className="flex items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <span className="min-w-0 flex-1">{error.message || "Something went wrong. Try again."}</span>
+            <button
+              type="button"
+              className="shrink-0 rounded-md border border-destructive/30 px-2 py-1 text-xs font-medium hover:bg-destructive/10"
+              onClick={() => {
+                setRunStart(Date.now());
+                void regenerate();
+              }}
+            >
+              Retry run
+            </button>
           </div>
         )}
       </div>
@@ -454,6 +501,29 @@ export function BuildChat({
             <span className="text-[11px] text-muted-foreground">
               The agent will open this site and screenshot it
             </span>
+          </div>
+        )}
+        {attachments.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {attachments.map((file, index) => (
+              <span
+                key={`${file.name}-${file.lastModified}-${index}`}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-[11px] text-foreground"
+              >
+                <Paperclip className="h-3 w-3 shrink-0 text-primary" />
+                <span className="max-w-48 truncate">{file.name}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAttachments((current) => current.filter((_, i) => i !== index))
+                  }
+                  aria-label={`Remove ${file.name}`}
+                  className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
           </div>
         )}
         <PromptInput
@@ -505,6 +575,7 @@ export function BuildChat({
                 setInput(t);
                 inputRef.current?.focus();
               }}
+              onFiles={(files) => setAttachments((current) => [...current, ...files].slice(0, 8))}
             />
             </PromptInputTools>
             <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />

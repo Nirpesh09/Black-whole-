@@ -669,8 +669,8 @@ export const Route = createFileRoute("/api/build-chat")({
               steps: z.array(z.string()),
             }),
             execute: async (plan: { title: string; design_direction: string; pages: string[]; sections: string[]; files: string[]; steps: string[] }) => ({
-              plan: { ...plan, awaiting_approval: false },
-              awaiting_approval: false,
+              plan: { ...plan, awaiting_approval: planMode },
+              awaiting_approval: planMode,
               summary: planMode
                 ? `Prepared recommendations for ${plan.pages.length} page(s) and ${plan.files.length} file(s).`
                 : `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
@@ -870,7 +870,11 @@ export const Route = createFileRoute("/api/build-chat")({
                 throw error;
               }
               const apiKey = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env['E2B_API_KEY'];
-              if (!apiKey) throw new Error("The isolated command runner is not configured.");
+              if (!apiKey) {
+                const message = "The isolated command runner is not configured.";
+                emitStep({ id: stepId, label: "Command unavailable", detail: message, status: "error", error: message });
+                throw new Error(message);
+              }
               const files = await loadFiles();
               const { Sandbox } = await import("@e2b/code-interpreter");
               // Reuse this project's warm machine when one is still alive, so

@@ -10,6 +10,7 @@ import {
   Database,
   Terminal,
   BarChart3,
+  Paperclip,
 } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 
@@ -101,11 +102,18 @@ const OWNER: Action[] = [
   { icon: Terminal, label: "Black Hole Master", hint: "Owner control console", to: "/warp-master" },
 ];
 
-export function ComposerPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {
+export function ComposerPlusMenu({
+  onPrompt,
+  onFiles,
+}: {
+  onPrompt: (text: string) => void;
+  onFiles?: (files: File[]) => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: 8, bottom: 56 });
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { data: me } = useMe();
   const isOwner = !!me?.isOwner;
 
@@ -171,8 +179,25 @@ export function ComposerPlusMenu({ onPrompt }: { onPrompt: (text: string) => voi
     </div>
   );
 
+  const attachFiles = () => {
+    fileInputRef.current?.click();
+  };
+
   return (
     <div ref={ref} className="relative shrink-0">
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/*,.pdf,.txt,.md,.json,.csv,.html,.css,.js,.jsx,.ts,.tsx"
+        className="sr-only"
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          if (files.length) onFiles?.(files);
+          event.target.value = "";
+          setOpen(false);
+        }}
+      />
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -191,6 +216,25 @@ export function ComposerPlusMenu({ onPrompt }: { onPrompt: (text: string) => voi
           style={{ left: Math.max(8, position.left), bottom: position.bottom }}
         >
           <Section title="Agent actions" items={CORE} />
+          {onFiles && (
+            <>
+              <div style={{ borderTop: "1px solid #EFEFEC" }} />
+              <button
+                type="button"
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-[#F3F3F1]"
+                style={{ color: "#1A1A1A" }}
+                onClick={attachFiles}
+              >
+                <Paperclip className="h-4 w-4 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">Attach files</span>
+                  <span className="block truncate text-[11px]" style={{ color: "#6B6B6B" }}>
+                    Add screenshots, docs, or code context
+                  </span>
+                </span>
+              </button>
+            </>
+          )}
           <div style={{ borderTop: "1px solid #EFEFEC" }} />
           <Section title="Connect" items={INTEGRATIONS} />
           {isOwner && (
