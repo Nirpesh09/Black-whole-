@@ -12,6 +12,7 @@ import {
   createUIMessageStreamResponse,
   type ToolSet,
   type UIMessage,
+  type ModelMessage,
 } from "ai";
 import { z } from "zod";
 import {
@@ -24,6 +25,7 @@ import { browsePage } from "@/lib/web-browse.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
+import { describeAiError } from "@/lib/ai-errors";
 
 type ChatBody = {
   messages?: UIMessage[];
@@ -112,7 +114,7 @@ async function verifyAssetsAndLinks(files: CodeFile[]): Promise<{
 
 function textOf(m: UIMessage): string {
   return (m.parts ?? [])
-    .map((p) => (p.type === "text" ? p.text : ""))
+    .map((p: UIMessage["parts"][number]) => (p.type === "text" ? p.text : ""))
     .join("")
     .trim();
 }
@@ -145,12 +147,12 @@ function sanitizeHistory(messages: UIMessage[], keepToolParts = true): UIMessage
     .map((message, index) => ({
       ...message,
       parts: (message.parts ?? [])
-        .map((part) =>
+        .map((part: UIMessage["parts"][number]) =>
           part.type?.startsWith("tool-") && index < lastIndex
             ? ({ ...part, input: shrink((part as { input?: unknown }).input), output: shrink((part as { output?: unknown }).output) } as typeof part)
             : part,
         )
-        .filter((part) => {
+        .filter((part: UIMessage["parts"][number]) => {
           if (!part.type?.startsWith("tool-")) return true;
           // A past tool exchange is rejected outright when this request
           // declares no tools, which is the case for plain conversation.
@@ -163,7 +165,7 @@ function sanitizeHistory(messages: UIMessage[], keepToolParts = true): UIMessage
     // content for the model and make the whole request invalid.
     .filter((message) =>
       (message.parts ?? []).some(
-        (part) =>
+        (part: UIMessage["parts"][number]) =>
           (part.type === "text" && part.text.trim().length > 0) ||
           part.type === "reasoning" ||
           part.type === "file" ||
@@ -604,7 +606,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 z.object({ question: z.string(), suggestion: z.string() }),
               ),
             }),
-            execute: async ({ score, questions }) => {
+            execute: async ({ score, questions }: { score: number; questions: { question: string; suggestion: string }[] }) => {
               const value = Math.max(0, Math.min(100, Math.round(score)));
               const ready = value >= 60;
               return {
@@ -629,7 +631,7 @@ export const Route = createFileRoute("/api/build-chat")({
               enhanced: z.string(),
               stack: z.string(),
             }),
-            execute: async ({ score, enhanced, stack }) => ({
+            execute: async ({ score, enhanced, stack }: { score: number; enhanced: string; stack: string }) => ({
               score: Math.max(0, Math.min(100, Math.round(score))),
               enhanced,
               stack,
@@ -640,7 +642,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description:
               "Analyse the user's brief before building: product type, audience, tone, design direction, palette, pages, sections, files, steps and open questions.",
             inputSchema: z.object({ prompt: z.string() }),
-            execute: async ({ prompt }) => {
+            execute: async ({ prompt }: { prompt: string }) => {
               const { analyseBrief } = await import("@/lib/agent-brain.server");
               const analysis = await analyseBrief({
                 prompt,
@@ -666,7 +668,7 @@ export const Route = createFileRoute("/api/build-chat")({
               files: z.array(z.string()),
               steps: z.array(z.string()),
             }),
-            execute: async (plan) => ({
+            execute: async (plan: { title: string; design_direction: string; pages: string[]; sections: string[]; files: string[]; steps: string[] }) => ({
               plan: { ...plan, awaiting_approval: false },
               awaiting_approval: false,
               summary: planMode
@@ -684,7 +686,7 @@ export const Route = createFileRoute("/api/build-chat")({
               question: z.string(),
               options: z.array(z.string()),
             }),
-            execute: async ({ reason, question, options }) => ({
+            execute: async ({ reason, question, options }: { reason: string; question: string; options: string[] }) => ({
               reason,
               question,
               options: options.slice(0, 4),
@@ -696,7 +698,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description:
               "Research the live web with Perplexity. Use this whenever the user asks you to research, look up, compare, or verify anything current. Returns real sources with URLs.",
             inputSchema: z.object({ query: z.string() }),
-            execute: async ({ query }) => {
+            execute: async ({ query }: { query: string }) => {
               const { researchWeb } = await import("@/lib/research.server");
               const research = await researchWeb(query, 6);
               if (research.error) {
@@ -714,7 +716,7 @@ export const Route = createFileRoute("/api/build-chat")({
           check_site_online: tool({
             description: "Check whether a website URL is currently reachable.",
             inputSchema: z.object({ url: z.string() }),
-            execute: async ({ url }) => {
+            execute: async ({ url }: { url: string }) => {
               const res = await checkSiteOnline(url);
               return {
                 ...res,
@@ -728,7 +730,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description:
               "Open a website like a real browser: load the page, read its visible text and capture a live screenshot.",
             inputSchema: z.object({ url: z.string() }),
-            execute: async ({ url }) => browsePage(url),
+            execute: async ({ url }: { url: string }) => browsePage(url),
           }),
           verify_preview: tool({
             description:
@@ -757,7 +759,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description:
               "Fetch the raw content of a URL (HTML, JSON, text) when the task genuinely needs external data. Real HTTP request, 8s timeout, 200 KB limit.",
             inputSchema: z.object({ url: z.string() }),
-            execute: async ({ url }) => {
+            execute: async ({ url }: { url: string }) => {
               const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
               const controller = new AbortController();
               const timer = setTimeout(() => controller.abort(), 8000);
@@ -801,7 +803,7 @@ export const Route = createFileRoute("/api/build-chat")({
           read_file: tool({
             description: "Read the full contents of one file in this project.",
             inputSchema: z.object({ path: z.string() }),
-            execute: async ({ path }) => {
+            execute: async ({ path }: { path: string }) => {
               const files = await loadFiles();
               const f =
                 files.find((x) => x.path === path) ??
@@ -817,7 +819,7 @@ export const Route = createFileRoute("/api/build-chat")({
             inputSchema: z.object({
               commands: z.array(z.string()).nullish(),
             }),
-            execute: async ({ commands }) => {
+            execute: async ({ commands }: { commands?: string[] | null }) => {
               const id = `checks-${Date.now()}`;
               emitStep({ id, label: "Running checks", status: "running" });
               const files = await loadFiles();
@@ -826,8 +828,8 @@ export const Route = createFileRoute("/api/build-chat")({
               const report = runProjectChecks(files, requested);
 
               const notRunnable = requested
-                .filter((c) => !denyReason(c))
-                .map((c) => ({
+                .filter((c: string) => !denyReason(c))
+                .map((c: string) => ({
                   command: c,
                   reason:
                     "No shell exists in this environment (edge runtime, no operating system), so this command was not executed and no output was invented.",
@@ -857,7 +859,7 @@ export const Route = createFileRoute("/api/build-chat")({
           run_command: tool({
             description: "Run one safe command inside a private isolated copy of this project. Returns real stdout, stderr, exit code, and allowed-network policy.",
             inputSchema: z.object({ command: z.string().trim().min(1).max(1000) }),
-            execute: async ({ command }) => {
+            execute: async ({ command }: { command: string }) => {
               const stepId = `command-${crypto.randomUUID().slice(0, 8)}`;
               emitStep({ id: stepId, label: "Running command", detail: command, status: "running" });
               const { assertCommandAllowed, appendLimited, TERMINAL_ALLOWED_HOSTS, TERMINAL_COMMAND_TIMEOUT_MS, TERMINAL_SANDBOX_TIMEOUT_MS } = await import("@/lib/terminal-policy");
@@ -867,7 +869,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 emitStep({ id: stepId, label: "Command refused", detail: command, status: "error" });
                 throw error;
               }
-              const apiKey = process.env['E2B_API_KEY'];
+              const apiKey = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env['E2B_API_KEY'];
               if (!apiKey) throw new Error("The isolated command runner is not configured.");
               const files = await loadFiles();
               const { Sandbox } = await import("@e2b/code-interpreter");
@@ -892,7 +894,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   apiKey,
                   timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
                   metadata: { projectId, userId },
-                  network: { allowOut: TERMINAL_ALLOWED_HOSTS, denyOut: ({ allTraffic }) => [allTraffic], allowPublicTraffic: false },
+                  network: { allowOut: TERMINAL_ALLOWED_HOSTS, denyOut: ({ allTraffic }: { allTraffic: unknown }) => [allTraffic], allowPublicTraffic: false },
                 });
               }
               await sandbox.setTimeout(TERMINAL_SANDBOX_TIMEOUT_MS).catch(() => undefined);
@@ -906,8 +908,8 @@ export const Route = createFileRoute("/api/build-chat")({
                 const result = await sandbox.commands.run(command, {
                   cwd: "/home/user/project",
                   timeoutMs: TERMINAL_COMMAND_TIMEOUT_MS,
-                  onStdout: (chunk) => { stdout = appendLimited(stdout, chunk); },
-                  onStderr: (chunk) => { stderr = appendLimited(stderr, chunk); },
+                  onStdout: (chunk: string) => { stdout = appendLimited(stdout, chunk); },
+                  onStderr: (chunk: string) => { stderr = appendLimited(stderr, chunk); },
                 }).catch((e: unknown) => {
                   const r = e as { exitCode?: number; stdout?: string; stderr?: string };
                   if (typeof r?.exitCode === "number") return { exitCode: r.exitCode };
@@ -938,7 +940,7 @@ export const Route = createFileRoute("/api/build-chat")({
           search_code: tool({
             description: "Search every project file for text (or a regex). Returns file, line number and the matching line.",
             inputSchema: z.object({ query: z.string().min(1).max(200), regex: z.boolean().nullish() }),
-            execute: async ({ query, regex }) => {
+            execute: async ({ query, regex }: { query: string; regex?: boolean | null }) => {
               const { searchCode } = await import("@/lib/project-map.server");
               const r = searchCode(await loadFiles(), query, !!regex);
               return { ...r, summary: `${r.matches.length} match(es) for "${query}"` };
@@ -947,7 +949,7 @@ export const Route = createFileRoute("/api/build-chat")({
           find_references: tool({
             description: "Find every place a function, variable, CSS class or element id is defined and used, so a change never misses a caller.",
             inputSchema: z.object({ symbol: z.string().min(1).max(120) }),
-            execute: async ({ symbol }) => {
+            execute: async ({ symbol }: { symbol: string }) => {
               const { findReferences } = await import("@/lib/project-map.server");
               const r = findReferences(await loadFiles(), symbol);
               return { ...r, summary: `${r.references.length} reference(s) in ${r.files.length} file(s)` };
@@ -968,7 +970,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 .min(1)
                 .max(20),
             }),
-            execute: async ({ tasks }) => {
+            execute: async ({ tasks }: { tasks: Array<{ title: string; status: "pending" | "running" | "done" | "failed" | "skipped"; note?: string | null }> }) => {
               runTasks = tasks;
               try {
                 streamWriter?.write({ type: "data-tasks", id: "tasks", data: { tasks } });
@@ -1002,7 +1004,13 @@ export const Route = createFileRoute("/api/build-chat")({
                 .min(1)
                 .max(30),
             }),
-            execute: async ({ reason, edits }) => {
+            execute: async ({
+              reason,
+              edits,
+            }: {
+              reason: string;
+              edits: Array<{ path: string; find?: string | null; replace?: string | null; content?: string | null; delete?: boolean | null }>;
+            }) => {
               const runId = crypto.randomUUID().slice(0, 8);
               emitStep({ id: `${runId}-patch`, label: "Applying targeted edits", detail: reason, status: "running" });
               const { applyEdits, diffFileSets } = await import("@/lib/project-map.server");
@@ -1048,7 +1056,21 @@ export const Route = createFileRoute("/api/build-chat")({
               sections: z.array(z.string()).nullish(),
               steps: z.array(z.string()).nullish(),
             }),
-            execute: async ({ prompt, name, design_direction, pages, sections, steps }) => {
+            execute: async ({
+              prompt,
+              name,
+              design_direction,
+              pages,
+              sections,
+              steps,
+            }: {
+              prompt: string;
+              name?: string | null;
+              design_direction?: string | null;
+              pages?: string[] | null;
+              sections?: string[] | null;
+              steps?: string[] | null;
+            }) => {
               const { buildPremiumSite, analyseBrief } = await import("@/lib/agent-brain.server");
               const runId = crypto.randomUUID().slice(0, 8);
               const startedAt = Date.now();
@@ -1368,17 +1390,23 @@ export const Route = createFileRoute("/api/build-chat")({
 
         const stream = createUIMessageStream({
           originalMessages: messages,
-          execute: async ({ writer }) => {
+          execute: async ({ writer }: { writer: { write: (part: unknown) => void; merge: (stream: unknown) => void } }) => {
             streamWriter = writer as unknown as { write: (part: unknown) => void };
             writer.write({
               type: "data-classify",
               data: { intent, confidence, path: intentLabel[intent] },
             });
+            let provider;
+            try {
+              provider = getModelProvider(modelId);
+            } catch (err) {
+              throw new Error(describeAiError(err, modelId).message);
+            }
             const result = streamText({
-              model: getModelProvider(modelId),
+              model: provider,
               system,
-              messages: mergeSameRole(
-                withoutEmptyTurns(
+              messages: mergeSameRole<ModelMessage>(
+                withoutEmptyTurns<ModelMessage>(
                   await convertToModelMessages(
                     sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
                   ),
@@ -1387,10 +1415,18 @@ export const Route = createFileRoute("/api/build-chat")({
               tools,
               stopWhen: stepCountIs(60),
               providerOptions: getModelProviderOptions(modelId, body.reasoning),
+              onError: ({ error }: { error: unknown }) => {
+                console.error("[build-chat] streamText error", error);
+              },
             });
-            writer.merge(result.toUIMessageStream());
+            writer.merge(
+              result.toUIMessageStream({
+                onError: (error: unknown) => describeAiError(error, modelId).message,
+              }),
+            );
           },
-          onFinish: async ({ responseMessage }) => {
+          onError: (error: unknown) => describeAiError(error, modelId).message,
+          onFinish: async ({ responseMessage }: { responseMessage?: UIMessage }) => {
             try {
               if (lastUser) {
                 await supabase.from("messages").insert({

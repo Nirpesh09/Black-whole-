@@ -749,3 +749,13 @@ a[aria-label*="Lovable"] {
 @media (prefers-reduced-motion: reduce) {
   .agent-breathe, .agent-sheen { animation: none; }
 }
+
+/* GoIDE: sin zoom en celular al escribir (v1) */
+@media (hover: none) and (pointer: coarse) {
+  input, select, textarea { font-size: max(16px, 1em) !important; }
+}
+/* /GoIDE zoom */
+
+/* GoIDE: oculta la insignia "Edit with Lovable" (v2) */
+#lovable-badge, [id^="lovable-badge"], [id*="lovable-badge"], [class*="lovable-badge"], aside[id*="lovable" i], a[href*="utm_source=lovable-badge"], a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] { display:none !important; visibility:hidden !important; opacity:0 !important; pointer-events:none !important }
+/* /GoIDE */
