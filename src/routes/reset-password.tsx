@@ -1,9 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Loader2, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { WarpLogo } from "@/components/WarpLogo";
+import { changePasswordSecure } from "@/lib/security.functions";
+import { validatePasswordPolicy } from "@/lib/password-policy";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -21,6 +24,7 @@ export const Route = createFileRoute("/reset-password")({
 
 function ResetPasswordPage() {
   const navigate = useNavigate();
+  const changePassword = useServerFn(changePasswordSecure);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [ready, setReady] = useState(false);
@@ -47,12 +51,18 @@ function ResetPasswordPage() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (password.length < 8) return toast.error("Use at least 8 characters.");
+    // Bug: this page previously checked only `length < 8` and called
+    // supabase.auth.updateUser directly, bypassing the app's real password
+    // policy (PASSWORD_MIN = 10 + complexity, enforced everywhere else via
+    // changePasswordSecure). That let a recovered account end up with a
+    // weaker password than sign-up or the settings page would ever allow.
+    const policyError = validatePasswordPolicy(password);
+    if (policyError) return toast.error(policyError);
     if (password !== confirm) return toast.error("Passwords do not match.");
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      const res = await changePassword({ data: { password } });
+      if (!res.ok) throw new Error(res.error);
       toast.success("Password updated successfully.");
       navigate({ to: "/agent", replace: true });
     } catch (error) {

@@ -1,9 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, ArrowLeft, MailCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { WarpLogo } from "@/components/WarpLogo";
+import { changePasswordSecure } from "@/lib/security.functions";
+import { validatePasswordPolicy } from "@/lib/password-policy";
 
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({
@@ -18,6 +21,7 @@ export const Route = createFileRoute("/forgot-password")({
 
 function ForgotPasswordPage() {
   const navigate = useNavigate();
+  const changePassword = useServerFn(changePasswordSecure);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -25,8 +29,15 @@ function ForgotPasswordPage() {
   const [newPassword, setNewPassword] = useState("");
 
   useEffect(() => {
-    // If arriving from a recovery email link, the hash contains type=recovery.
-    if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
+    // Bug: this only checked location.hash, but Supabase can deliver the
+    // recovery link with `type=recovery` in the query string instead of the
+    // hash (the reset-password page already checked both). Missing the query
+    // string form meant some recovery links landed users back on the "send
+    // reset email" screen instead of the "set new password" screen.
+    if (
+      typeof window !== "undefined" &&
+      (window.location.hash.includes("type=recovery") || window.location.search.includes("type=recovery"))
+    ) {
       setIsRecovery(true);
     }
   }, []);
@@ -49,14 +60,19 @@ function ForgotPasswordPage() {
 
   async function handleSetNewPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters.");
+    // Bug: this required only 6 characters and called supabase.auth.updateUser
+    // directly, bypassing the app's real password policy (PASSWORD_MIN = 10 +
+    // complexity, enforced everywhere else via changePasswordSecure). Fixed to
+    // use the same validation and server function as the settings page.
+    const policyError = validatePasswordPolicy(newPassword);
+    if (policyError) {
+      toast.error(policyError);
       return;
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) throw error;
+      const res = await changePassword({ data: { password: newPassword } });
+      if (!res.ok) throw new Error(res.error);
       toast.success("Password updated. You're signed in.");
       navigate({ to: "/" });
     } catch (err) {
