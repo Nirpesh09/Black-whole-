@@ -894,7 +894,6 @@ export const Route = createFileRoute("/api/build-chat")({
                   apiKey,
                   timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
                   metadata: { projectId, userId },
-                  network: { allowOut: TERMINAL_ALLOWED_HOSTS, denyOut: ({ allTraffic }: { allTraffic: unknown }) => [allTraffic], allowPublicTraffic: false },
                 });
               }
               await sandbox.setTimeout(TERMINAL_SANDBOX_TIMEOUT_MS).catch(() => undefined);
@@ -1390,7 +1389,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
         const stream = createUIMessageStream({
           originalMessages: messages,
-          execute: async ({ writer }: { writer: { write: (part: unknown) => void; merge: (stream: unknown) => void } }) => {
+          execute: async ({ writer }) => {
             streamWriter = writer as unknown as { write: (part: unknown) => void };
             writer.write({
               type: "data-classify",
