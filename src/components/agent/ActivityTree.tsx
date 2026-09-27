@@ -47,10 +47,7 @@ function PhaseRows({
   reduce: boolean;
 }) {
   const hue = group.phase === "other" ? "var(--primary)" : PHASE_HUE[group.phase];
-  let shown = 0;
   const renderNode = (node: TreeNode, depth: number): ReactNode => {
-    if (compact && shown >= 5) return null;
-    shown += 1;
     const expandable = node.children.length > 0 || node.step.input !== undefined || node.step.output !== undefined || !!node.step.error;
     const runningChild = node.children.some(hasRunning);
     const open = openNodes.has(node.step.key) || runningChild;
@@ -111,7 +108,8 @@ function PhaseRows({
       </motion.div>
     );
   };
-  return <div className="space-y-0.5">{group.nodes.map((node) => renderNode(node, 0))}</div>;
+  const nodes = compact ? group.nodes.slice(-5) : group.nodes;
+  return <div className="space-y-0.5">{nodes.map((node) => renderNode(node, 0))}</div>;
 }
 
 export function ActivityTree({ steps, live, compact = false }: { steps: ActivityStep[]; live: boolean; compact?: boolean }) {
@@ -129,11 +127,14 @@ export function ActivityTree({ steps, live, compact = false }: { steps: Activity
     if (running) setOpenPhases((current) => new Set(current).add(running.phase));
   }, [groups]);
 
+  const anyRunning = groups.some((group) => group.status === "running");
   return (
     <div className="space-y-2">
       {groups.map((group) => {
         const hue = group.phase === "other" ? "var(--primary)" : PHASE_HUE[group.phase];
-        const open = compact ? group.status === "running" : openPhases.has(group.phase);
+        const open = compact
+          ? group.status === "running" || (!anyRunning && group === groups[groups.length - 1])
+          : openPhases.has(group.phase);
         return (
           <div key={group.phase} className="rounded-lg border border-border/50 bg-background/20 px-2 py-1.5">
             <button

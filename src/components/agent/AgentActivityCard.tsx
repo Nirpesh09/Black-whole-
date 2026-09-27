@@ -184,9 +184,12 @@ export function AgentActivityCard({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: PANEL, ease: EASE }}
-      style={{ "--agent-glow": hue } as React.CSSProperties}
+      style={{
+        "--agent-glow": hue,
+        ...(state === "running" ? { borderColor: `${hue}66` } : {}),
+      } as React.CSSProperties}
       className={`relative overflow-hidden rounded-2xl border bg-card/70 backdrop-blur transition-colors duration-200 ${
-        state === "running" ? "agent-breathe border-primary/40" : state === "error" ? "border-destructive/40" : "border-border"
+        state === "running" ? "agent-breathe" : state === "error" ? "border-destructive/40" : "border-border"
       }`}
     >
       {state === "running" && (
@@ -246,9 +249,9 @@ export function AgentActivityCard({
       </button>
 
       {!open && (
-        <ul className="space-y-1 px-3.5 pb-3">
+        <div className="space-y-1 px-3.5 pb-3">
           <ActivityTree steps={steps} live={live} compact />
-        </ul>
+        </div>
       )}
 
       <AnimatePresence initial={false}>

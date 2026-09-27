@@ -545,6 +545,7 @@ export const Route = createFileRoute("/api/build-chat")({
         let runTasks: { title: string; status: string; note?: string | null }[] = [];
         const MAX_REPAIR_ROUNDS = 3;
         let failedCheckRounds = 0;
+        let lastFailingPaths = new Set<string>();
 
         /** Writes a complete new file set, refreshes the preview and saves a restorable checkpoint. */
         async function persistFileSet(files: CodeFile[], html: string, summary: string, runId: string) {
@@ -616,6 +617,20 @@ export const Route = createFileRoute("/api/build-chat")({
               phase: "verify",
             });
           }
+          const currentFailingPaths = new Set(byPath.keys());
+          for (const path of lastFailingPaths) {
+            if (currentFailingPaths.has(path)) continue;
+            emitStep({
+              id: `${id}-${path}`,
+              parent: id,
+              label: path,
+              detail: "fixed",
+              status: "done",
+              path,
+              phase: "verify",
+            });
+          }
+          lastFailingPaths = currentFailingPaths;
           emitStep({
             id,
             label: errors.length ? `Checks found ${errors.length} error(s)` : "Checks passed",
@@ -1450,7 +1465,7 @@ export const Route = createFileRoute("/api/build-chat")({
                         stage === "draft" ? "Drafting with the base model" : "Refining with Codestral",
                       detail,
                       status,
-                      phase: stage === "draft" || stage === "refine" ? "build" : "build",
+                      phase: "build",
                     });
                   },
                 });

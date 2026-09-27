@@ -428,16 +428,23 @@ export function BuildChat({
     if (modelId.startsWith("ultra")) void refetchPremium();
   }, [input, attachments, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
 
+  const glowStyle = useMemo(() => {
+    const last = messages[messages.length - 1];
+    const activity =
+      last?.role === "assistant"
+        ? collectActivity((last.parts ?? []) as AnyPart[], busy)
+        : null;
+    return {
+      "--agent-glow": activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined,
+    } as React.CSSProperties;
+  }, [messages, busy]);
+
   return (
     <>
       <div
         ref={scrollRef}
         className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
-        style={(() => {
-          const last = messages[messages.length - 1];
-          const activity = last?.role === "assistant" ? collectActivity((last.parts ?? []) as AnyPart[], busy) : null;
-          return { "--agent-glow": activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined } as React.CSSProperties;
-        })()}
+        style={glowStyle}
       >
         {historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
