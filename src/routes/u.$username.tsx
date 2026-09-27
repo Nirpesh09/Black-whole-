@@ -16,15 +16,21 @@ export const Route = createFileRoute("/u/$username")({
       loaderData?.profile.tagline ||
       loaderData?.profile.bio?.slice(0, 150) ||
       `${name} builds websites with Black Hole. See their badges and published sites.`;
+    const avatar = loaderData?.profile.avatar_url || "https://blackwhole.online/og-image.jpg";
+    const url = `https://blackwhole.online/u/${loaderData?.profile.username ?? ""}`;
     return {
       meta: [
         { title },
         { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
+        { property: "og:image", content: avatar },
+        { name: "twitter:image", content: avatar },
+        { property: "og:url", content: url },
         { property: "og:type", content: "profile" },
         { name: "twitter:card", content: "summary_large_image" },
       ],
+      links: [{ rel: "canonical", href: url }],
     };
   },
   errorComponent: () => <Fallback message="We couldn't load this profile." />,

@@ -16,10 +16,29 @@ export const Route = createFileRoute("/faq")({
         content:
           "Honest, detailed answers about building, publishing, credits, ownership and privacy on Black Hole.",
       },
+      { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
+      { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
+      { property: "og:url", content: "https://blackwhole.online/faq" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/faq" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: GROUPS.flatMap((g) =>
+            g.items.map((item) => ({
+              "@type": "Question",
+              name: item.q,
+              acceptedAnswer: { "@type": "Answer", text: item.a.join(" ") },
+            })),
+          ),
+        }),
+      },
+    ],
   }),
   component: FaqPage,
 });

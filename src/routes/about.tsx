@@ -17,11 +17,14 @@ export const Route = createFileRoute("/about")({
         content:
           "Who we are, how Black Hole turns prompts into real websites, and how to contact the team.",
       },
+      { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
+      { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
+      { property: "og:url", content: "https://blackwhole.online/about" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "index, follow" },
     ],
-    links: [{ rel: "canonical", href: "/about" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/about" }],
   }),
   component: AboutPage,
 });

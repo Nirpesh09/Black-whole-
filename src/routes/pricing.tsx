@@ -20,6 +20,8 @@ export const Route = createFileRoute("/pricing")({
         content:
           "Free, Pro at $9/mo and Premium at $14/mo with Ultra reasoning runs. Buy extra Ultra runs any time.",
       },
+      { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
+      { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:url", content: "https://blackwhole.online/pricing" },

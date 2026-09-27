@@ -20,9 +20,13 @@ export const Route = createFileRoute("/docs/")({
         content:
           "Guides for building, editing, and publishing websites with the Black Hole builder, plus credits, keys and security reference.",
       },
+      { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
+      { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
+      { property: "og:url", content: "https://blackwhole.online/docs" },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs" }],
   }),
   component: DocsOverview,
 });

@@ -20,9 +20,13 @@ export const Route = createFileRoute("/people")({
         property: "og:description",
         content: "Search Black Hole creators, their badges and their published sites.",
       },
+      { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
+      { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
+      { property: "og:url", content: "https://blackwhole.online/people" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/people" }],
   }),
   component: PeoplePage,
 });

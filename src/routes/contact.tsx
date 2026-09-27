@@ -19,6 +19,9 @@ export const Route = createFileRoute("/contact")({
         content:
           "Support, billing, privacy and press contacts for Black Hole, with expected response times for each channel.",
       },
+      { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
+      { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
+      { property: "og:url", content: "https://blackwhole.online/contact" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
