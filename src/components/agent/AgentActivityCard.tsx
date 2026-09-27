@@ -14,6 +14,7 @@ import {
   TerminalSquare,
 } from "lucide-react";
 import {
+  asText,
   collectActivity,
   summaryLine,
   type ActivityDiff,
@@ -21,6 +22,9 @@ import {
   type ActivityTask,
   type AnyPart,
 } from "./activity";
+import { ActivityTree } from "./ActivityTree";
+import { BreathingGlow } from "./ActivityBox";
+import { PHASE_HUE, PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
 /**
  * Shared live activity card for both agents (spec §21, §23, §25).
@@ -42,7 +46,7 @@ function isResearch(s: ActivityStep) {
 }
 
 /** Agent core: segmented halo while running, calm check when done, still warning on error. */
-function CoreMark({ state }: { state: "running" | "done" | "error" }) {
+function CoreMark({ state, hue }: { state: "running" | "done" | "error"; hue: string }) {
   const reduce = useReducedMotion();
   if (state === "error")
     return (
@@ -63,9 +67,13 @@ function CoreMark({ state }: { state: "running" | "done" | "error" }) {
     );
   return (
     <span className="relative grid h-7 w-7 place-items-center" aria-label="Working">
+      <span className="absolute inset-0">
+        <BreathingGlow size={28} hue={hue} />
+      </span>
       <motion.svg
         viewBox="0 0 28 28"
-        className="absolute inset-0 text-primary"
+        className="absolute inset-0"
+        style={{ color: hue }}
         animate={reduce ? undefined : { rotate: 360 }}
         transition={{ duration: 2.4, repeat: Infinity, ease: "linear" }}
       >
@@ -76,7 +84,8 @@ function CoreMark({ state }: { state: "running" | "done" | "error" }) {
         />
       </motion.svg>
       <motion.span
-        className="h-2 w-2 rounded-full bg-primary"
+        className="h-2 w-2 rounded-full"
+        style={{ backgroundColor: hue }}
         animate={reduce ? undefined : { opacity: [0.5, 1, 0.5], scale: [0.9, 1.1, 0.9] }}
         transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
       />
@@ -122,12 +131,6 @@ function phaseOf(state: "running" | "done" | "error", label: string) {
   return { label: "Thinking", cls: busy };
 }
 
-function asText(v: unknown, max = 1600) {
-  if (v == null) return "";
-  const s = typeof v === "string" ? v : JSON.stringify(v, null, 2);
-  return s.length > max ? `${s.slice(0, max)}\n…` : s;
-}
-
 export function AgentActivityCard({
   parts,
   streaming,
@@ -138,6 +141,7 @@ export function AgentActivityCard({
   title?: string;
 }) {
   const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
+  const reduce = useReducedMotion() ?? false;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("timeline");
   const live = streaming && activity.steps.some((s) => s.status === "running");
@@ -154,8 +158,6 @@ export function AgentActivityCard({
   const pct = Math.round((doneCount / steps.length) * 100);
 
   // Compact view: last 6 real rows, running first-class.
-  const compact = steps.slice(-6);
-
   const tabs: { id: Tab; label: string; icon: typeof ListTree; count: number }[] = [
     { id: "timeline", label: "Timeline", icon: ListTree, count: steps.length },
     { id: "tasks", label: "Tasks", icon: ListChecks, count: activity.tasks.length },
@@ -172,6 +174,9 @@ export function AgentActivityCard({
 
   const current = [...steps].reverse().find((s) => s.status === "running") ?? steps[steps.length - 1];
   const phase = phaseOf(state, current?.label ?? "");
+  const currentPhase: AgentPhase = activity.phase?.phase ?? current?.phase ?? "build";
+  const hue = PHASE_HUE[currentPhase];
+  const phaseNote = activity.phase?.note;
 
   return (
     <motion.div
@@ -179,11 +184,25 @@ export function AgentActivityCard({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: PANEL, ease: EASE }}
+      style={{ "--agent-glow": hue } as React.CSSProperties}
       className={`relative overflow-hidden rounded-2xl border bg-card/70 backdrop-blur transition-colors duration-200 ${
         state === "running" ? "agent-breathe border-primary/40" : state === "error" ? "border-destructive/40" : "border-border"
       }`}
     >
-      {state === "running" && <div aria-hidden className="agent-sheen pointer-events-none absolute inset-0" />}
+      {state === "running" && (
+        <>
+          <div aria-hidden className="agent-sheen pointer-events-none absolute inset-0" />
+          {!reduce && (
+            <motion.div
+              aria-hidden
+              className="pointer-events-none absolute -inset-px rounded-2xl"
+              style={{ background: `radial-gradient(60% 80% at 10% 0%, ${hue}33, transparent 70%)`, filter: "blur(18px)" }}
+              animate={{ opacity: [0.35, 0.8, 0.35] }}
+              transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+            />
+          )}
+        </>
+      )}
       {/* Real progress line: done steps / seen steps. */}
       <div className="absolute inset-x-0 top-0 h-px bg-border">
         <motion.div
@@ -199,7 +218,7 @@ export function AgentActivityCard({
         aria-expanded={open}
         className="relative flex w-full items-center gap-3 px-3.5 pt-3 pb-2 text-left"
       >
-        <CoreMark state={state} />
+        <CoreMark state={state} hue={hue} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate font-display text-sm font-semibold text-foreground">{heading}</p>
@@ -211,13 +230,14 @@ export function AgentActivityCard({
                 exit={{ opacity: 0, y: -3 }}
                 transition={{ duration: FAST, ease: EASE }}
                 className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${phase.cls}`}
+                style={activity.phase ? { borderColor: `${hue}66`, color: hue, backgroundColor: `${hue}18` } : undefined}
               >
-                {phase.label}
+                {activity.phase?.phase && live ? phaseNote || PHASE_LABEL[activity.phase.phase] : phase.label}
               </motion.span>
             </AnimatePresence>
           </div>
           <p className="truncate text-[11px] tabular-nums text-muted-foreground">
-            {live ? `${doneCount}/${steps.length} steps · ${elapsed}s` : summaryLine(activity)}
+            {live ? `${phaseNote ? `${phaseNote} · ` : ""}${doneCount}/${steps.length} steps · ${elapsed}s` : summaryLine(activity)}
           </p>
         </div>
         <ChevronDown
@@ -227,26 +247,7 @@ export function AgentActivityCard({
 
       {!open && (
         <ul className="space-y-1 px-3.5 pb-3">
-          <AnimatePresence initial={false}>
-            {compact.map((s) => (
-              <motion.li
-                key={s.key}
-                layout
-                initial={{ opacity: 0, x: -4 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: FAST, ease: EASE }}
-                className="flex items-center gap-2.5 text-xs"
-              >
-                <span className="grid h-4 w-4 shrink-0 place-items-center">
-                  <StepIcon status={s.status} />
-                </span>
-                <span className={`truncate ${s.status === "running" ? "text-foreground" : "text-muted-foreground"}`}>
-                  {s.label}
-                  {s.detail ? <span className="text-muted-foreground/70"> · {s.detail}</span> : null}
-                </span>
-              </motion.li>
-            ))}
-          </AnimatePresence>
+          <ActivityTree steps={steps} live={live} compact />
         </ul>
       )}
 
@@ -282,7 +283,7 @@ export function AgentActivityCard({
             </div>
 
             <div className="max-h-80 overflow-y-auto px-3.5 py-3 text-xs">
-              {tab === "timeline" && <StepList steps={steps} />}
+              {tab === "timeline" && <ActivityTree steps={steps} live={live} />}
               {tab === "errors" && <StepList steps={errors} />}
               {tab === "tasks" && <TaskList tasks={activity.tasks} />}
               {tab === "changes" && <DiffList diffs={activity.diffs} />}

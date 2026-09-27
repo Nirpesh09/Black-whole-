@@ -14,7 +14,7 @@ const HUE_SECONDS = 3.5 * (HUES.length - 1);
  * Colour cycles smoothly through the RGB sequence (~3.5s per transition);
  * breathing timing is unchanged, and visibility stays tied to real backend activity.
  */
-export function BreathingGlow({ size = 34 }: { size?: number }) {
+export function BreathingGlow({ size = 34, hue }: { size?: number; hue?: string }) {
   const hueCycle = {
     background: HUES,
     transition: { duration: HUE_SECONDS, repeat: Infinity, ease: "linear" as const },
@@ -36,14 +36,14 @@ export function BreathingGlow({ size = 34 }: { size?: number }) {
       <motion.span
         className="absolute inset-0 rounded-full"
         style={{ filter: "blur(36px)" }}
-        animate={{ opacity: breathe.opacity, background: hueCycle.background }}
-        transition={{ opacity: breathe.transition, background: hueCycle.transition }}
+        animate={{ opacity: breathe.opacity, background: hue ?? hueCycle.background }}
+        transition={{ opacity: breathe.transition, background: hue ? undefined : hueCycle.transition }}
       />
       <motion.span
         className="absolute inset-[22%] rounded-full"
         style={{ filter: "blur(8px)" }}
-        animate={{ opacity: breathe.opacity, background: hueCycle.background }}
-        transition={{ opacity: breathe.transition, background: hueCycle.transition }}
+        animate={{ opacity: breathe.opacity, background: hue ?? hueCycle.background }}
+        transition={{ opacity: breathe.transition, background: hue ? undefined : hueCycle.transition }}
       />
     </motion.div>
   );
@@ -71,11 +71,13 @@ export function ActivityBox({
   streaming,
   onOpen,
   expanded,
+  hue,
 }: {
   parts: AnyPart[];
   streaming: boolean;
   onOpen: (activity: Activity) => void;
   expanded?: boolean;
+  hue?: string;
 }) {
   const activity = collectActivity(parts, streaming);
   const live = streaming && activity.steps.length > 0;
@@ -93,11 +95,11 @@ export function ActivityBox({
       type="button"
       onClick={() => onOpen(activity)}
       className="group w-full rounded-2xl border border-border/60 bg-card/60 px-3.5 py-3 text-left backdrop-blur transition-all hover:border-primary/50 hover:bg-card"
-      style={expanded ? { borderColor: GLOW } : undefined}
+      style={expanded ? { borderColor: hue ?? GLOW } : undefined}
     >
       <div className="flex items-center gap-2.5">
         {live ? (
-          <span className="shrink-0"><BreathingGlow size={16} /></span>
+          <span className="shrink-0"><BreathingGlow size={16} hue={hue} /></span>
         ) : failed ? (
           <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
         ) : (
