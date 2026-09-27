@@ -26,6 +26,7 @@ import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import { describeAiError } from "@/lib/ai-errors";
+import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
 type ChatBody = {
   messages?: UIMessage[];
@@ -430,6 +431,10 @@ export const Route = createFileRoute("/api/build-chat")({
           `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
           `- run_checks: run real parser-based checks over the project's files after a build.`,
           `- run_command: run an allowed command inside a private isolated project sandbox. Use it yourself when a command is genuinely needed; never ask the user to operate a terminal.`,
+          `- set_phase: announce every phase change (understanding / planning / researching / writing code / verifying / debugging / running commands). Call it before each group of tool calls so the user sees the live tree of what you are doing.`,
+          `- diagnose: run all checks and get grouped errors with code context and references. Use it FIRST whenever anything is broken or a check fails.`,
+          `- rename_file: rename/move a file and update every reference.`,
+          `- list_checkpoints / restore_checkpoint: see and restore earlier site states when a change made things worse.`,
           `- build_website: create the real multi-file site or do a large redesign. Writes every file, then checks run automatically and a per-file diff is returned.`,
           `- project_map / search_code / find_references: understand the existing project — structure, dependencies, and every place a symbol is used — before changing it.`,
           `- apply_patch: targeted edits (exact find/replace) for changes to an existing project. Prefer this over build_website for edits so unrelated code is never lost. Checks run automatically after it.`,
@@ -463,6 +468,12 @@ export const Route = createFileRoute("/api/build-chat")({
           `D. Verify & repair: every write returns "checks". If checks.ok is false, read the exact errors and fix them with apply_patch, then look at the new checks. When checks.stop is true, stop repairing and say plainly what still fails.`,
           `E. Report: final bullets name the files changed and what was verified. Never claim something works unless the latest checks passed.`,
           ``,
+          `DEBUG WORKFLOW (whenever a check fails, a command exits non-zero, or the user reports a bug):`,
+          `1. set_phase("debug"), then diagnose (optionally with a focus) — never guess from memory.`,
+          `2. Locate the root cause with search_code / find_references / read_file on the exact files diagnose named.`,
+          `3. Explain the cause in ONE short sentence in chat, then fix it with apply_patch (fix the cause, not the symptom; fix every sibling with the same flaw).`,
+          `4. Re-run diagnose. Repeat at most 3 rounds; then say plainly what still fails and offer restore_checkpoint if the site regressed.`,
+          ``,
           `ULTRA OPERATING STANDARD:`,
           `- Explore before changing: never edit a file you have not read in this run.`,
           `- Surgical over sweeping: apply_patch with exact anchors; build_website only for a new site or a full redesign.`,
@@ -471,6 +482,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Commands: non-interactive only; never destructive git (reset --hard, push --force), never print secrets or env values.`,
           `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
           `- Honesty: never describe work as done unless a tool result confirms it.`,
+          `- Transparency: every phase switch goes through set_phase; the user follows your work as a live tree, so never narrate steps in prose — let the tools show them.`,
           `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
           `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
           ``,
@@ -502,6 +514,8 @@ export const Route = createFileRoute("/api/build-chat")({
           group?: "read" | "write";
           /** Real file path for a per-file sub-operation. */
           path?: string;
+          parent?: string;
+          phase?: AgentPhase;
         };
         let streamWriter: { write: (part: unknown) => void } | null = null;
         const emitStep = (step: Omit<StepData, "ts">) => {
@@ -515,6 +529,17 @@ export const Route = createFileRoute("/api/build-chat")({
             /* the stream may already be closed — never fail a real build over UI */
           }
         };
+        const setPhase = (phase: AgentPhase, note: string) => {
+          try {
+            streamWriter?.write({
+              type: "data-phase",
+              id: `phase-${Date.now()}`,
+              data: { phase, note, ts: Date.now() },
+            });
+          } catch {
+            /* stream closed */
+          }
+        };
 
         // Tracked task list for this run (update_tasks) and the enforced repair budget.
         let runTasks: { title: string; status: string; note?: string | null }[] = [];
@@ -524,7 +549,8 @@ export const Route = createFileRoute("/api/build-chat")({
         /** Writes a complete new file set, refreshes the preview and saves a restorable checkpoint. */
         async function persistFileSet(files: CodeFile[], html: string, summary: string, runId: string) {
           const fileSetId = crypto.randomUUID();
-          emitStep({ id: `${runId}-persist`, label: "Saving files", detail: `${files.length} file(s)`, status: "running", group: "write" });
+          setPhase("build", "Saving the updated files");
+          emitStep({ id: `${runId}-persist`, label: "Saving files", detail: `${files.length} file(s)`, status: "running", group: "write", phase: "build" });
           const { error } = await supabase.from("messages").insert(
             files.map((file) => ({
               project_id: projectId!,
@@ -535,7 +561,7 @@ export const Route = createFileRoute("/api/build-chat")({
             })),
           );
           if (error) {
-            emitStep({ id: `${runId}-persist`, label: "Saving files", status: "error", error: error.message, group: "write" });
+            emitStep({ id: `${runId}-persist`, label: "Saving files", status: "error", error: error.message, group: "write", phase: "build" });
             throw new Error(`Writing project files failed: ${error.message}`);
           }
           const { error: upErr } = await supabase
@@ -551,7 +577,7 @@ export const Route = createFileRoute("/api/build-chat")({
             files_changed: files.map((f) => ({ path: f.path, bytes: f.content.length })) as never,
             html_snapshot: html,
           });
-          emitStep({ id: `${runId}-persist`, label: "Saved files and checkpoint", detail: `${files.length} file(s)`, status: "done", group: "write" });
+          emitStep({ id: `${runId}-persist`, label: "Saved files and checkpoint", detail: `${files.length} file(s)`, status: "done", group: "write", phase: "build" });
           return {
             checkpoint: {
               id: fileSetId,
@@ -567,11 +593,29 @@ export const Route = createFileRoute("/api/build-chat")({
           const { runProjectChecks } = await import("@/lib/project-checks.server");
           const round = failedCheckRounds + 1;
           const id = `${runId}-autocheck`;
-          emitStep({ id, label: round > 1 ? `Re-checking (repair round ${round - 1})` : "Checking the result", status: "running" });
+          setPhase("verify", round > 1 ? `Re-checking after repair round ${round - 1}` : "Checking the result");
+          emitStep({ id, label: round > 1 ? `Re-checking (repair round ${round - 1})` : "Checking the result", status: "running", phase: "verify" });
           const report = runProjectChecks(files, []);
           const errors = report.issues.filter((i) => i.severity === "error");
           if (errors.length) failedCheckRounds += 1;
           const stop = errors.length > 0 && failedCheckRounds >= MAX_REPAIR_ROUNDS;
+          const byPath = new Map<string, typeof errors>();
+          for (const issue of errors) {
+            const current = byPath.get(issue.path) ?? [];
+            current.push(issue);
+            byPath.set(issue.path, current);
+          }
+          for (const [path, issues] of byPath) {
+            emitStep({
+              id: `${id}-${path}`,
+              parent: id,
+              label: path,
+              detail: issues[0]?.message,
+              status: "error",
+              path,
+              phase: "verify",
+            });
+          }
           emitStep({
             id,
             label: errors.length ? `Checks found ${errors.length} error(s)` : "Checks passed",
@@ -580,6 +624,7 @@ export const Route = createFileRoute("/api/build-chat")({
               : `${report.filesChecked} file(s) clean`,
             status: errors.length ? "error" : "done",
             error: errors.length ? errors.map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join("\n") : undefined,
+            phase: "verify",
           });
           return {
             ok: errors.length === 0,
@@ -597,6 +642,27 @@ export const Route = createFileRoute("/api/build-chat")({
         }
 
         const baseTools: ToolSet = {
+          set_phase: tool({
+            description:
+              "Announce the phase you are entering so the user sees what you are doing right now. Call it every time you switch between understanding, planning, researching, writing code, verifying, debugging, running commands or publishing. Cheap; call it freely.",
+            inputSchema: z.object({
+              phase: z.enum([
+                "understand",
+                "plan",
+                "research",
+                "build",
+                "verify",
+                "debug",
+                "command",
+                "deploy",
+              ]),
+              note: z.string().max(120),
+            }),
+            execute: async ({ phase, note }: { phase: AgentPhase; note: string }) => {
+              setPhase(phase, note);
+              return { ok: true, phase, summary: `Phase: ${PHASE_LABEL[phase]} — ${note}` };
+            },
+          }),
           score_prompt: tool({
             description:
               "FIRST step of every build or change request. Judge how complete the user's brief is as a percentage (0-100). Below 60 the brief is too thin to build well: return 2-3 short questions, each with a concrete suggested answer the user can accept as-is.",
@@ -607,6 +673,7 @@ export const Route = createFileRoute("/api/build-chat")({
               ),
             }),
             execute: async ({ score, questions }: { score: number; questions: { question: string; suggestion: string }[] }) => {
+              setPhase("plan", "Scoring the request");
               const value = Math.max(0, Math.min(100, Math.round(score)));
               const ready = value >= 60;
               return {
@@ -631,18 +698,22 @@ export const Route = createFileRoute("/api/build-chat")({
               enhanced: z.string(),
               stack: z.string(),
             }),
-            execute: async ({ score, enhanced, stack }: { score: number; enhanced: string; stack: string }) => ({
-              score: Math.max(0, Math.min(100, Math.round(score))),
-              enhanced,
-              stack,
-              summary: `Final prompt score ${Math.round(score)}%. Proceeding to build.`,
-            }),
+            execute: async ({ score, enhanced, stack }: { score: number; enhanced: string; stack: string }) => {
+              setPhase("plan", "Enhancing the request");
+              return {
+                score: Math.max(0, Math.min(100, Math.round(score))),
+                enhanced,
+                stack,
+                summary: `Final prompt score ${Math.round(score)}%. Proceeding to build.`,
+              };
+            },
           }),
           analyze_request: tool({
             description:
               "Analyse the user's brief before building: product type, audience, tone, design direction, palette, pages, sections, files, steps and open questions.",
             inputSchema: z.object({ prompt: z.string() }),
             execute: async ({ prompt }: { prompt: string }) => {
+              setPhase("understand", "Analysing the request");
               const { analyseBrief } = await import("@/lib/agent-brain.server");
               const analysis = await analyseBrief({
                 prompt,
@@ -668,13 +739,16 @@ export const Route = createFileRoute("/api/build-chat")({
               files: z.array(z.string()),
               steps: z.array(z.string()),
             }),
-            execute: async (plan: { title: string; design_direction: string; pages: string[]; sections: string[]; files: string[]; steps: string[] }) => ({
-              plan: { ...plan, awaiting_approval: planMode },
-              awaiting_approval: planMode,
-              summary: planMode
-                ? `Prepared recommendations for ${plan.pages.length} page(s) and ${plan.files.length} file(s).`
-                : `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
-            }),
+            execute: async (plan: { title: string; design_direction: string; pages: string[]; sections: string[]; files: string[]; steps: string[] }) => {
+              setPhase("plan", "Planning the build");
+              return {
+                plan: { ...plan, awaiting_approval: planMode },
+                awaiting_approval: planMode,
+                summary: planMode
+                  ? `Prepared recommendations for ${plan.pages.length} page(s) and ${plan.files.length} file(s).`
+                  : `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
+              };
+            },
           }),
 
 
@@ -686,19 +760,23 @@ export const Route = createFileRoute("/api/build-chat")({
               question: z.string(),
               options: z.array(z.string()),
             }),
-            execute: async ({ reason, question, options }: { reason: string; question: string; options: string[] }) => ({
-              reason,
-              question,
-              options: options.slice(0, 4),
-              awaiting_answer: true,
-              summary: "Waiting for your answer.",
-            }),
+            execute: async ({ reason, question, options }: { reason: string; question: string; options: string[] }) => {
+              setPhase("plan", "Clarifying the request");
+              return {
+                reason,
+                question,
+                options: options.slice(0, 4),
+                awaiting_answer: true,
+                summary: "Waiting for your answer.",
+              };
+            },
           }),
           web_search: tool({
             description:
               "Research the live web with Perplexity. Use this whenever the user asks you to research, look up, compare, or verify anything current. Returns real sources with URLs.",
             inputSchema: z.object({ query: z.string() }),
             execute: async ({ query }: { query: string }) => {
+              setPhase("research", `Researching ${query}`);
               const { researchWeb } = await import("@/lib/research.server");
               const research = await researchWeb(query, 6);
               if (research.error) {
@@ -717,6 +795,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description: "Check whether a website URL is currently reachable.",
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }: { url: string }) => {
+              setPhase("research", `Checking ${url}`);
               const res = await checkSiteOnline(url);
               return {
                 ...res,
@@ -730,13 +809,17 @@ export const Route = createFileRoute("/api/build-chat")({
             description:
               "Open a website like a real browser: load the page, read its visible text and capture a live screenshot.",
             inputSchema: z.object({ url: z.string() }),
-            execute: async ({ url }: { url: string }) => browsePage(url),
+            execute: async ({ url }: { url: string }) => {
+              setPhase("research", `Opening ${url}`);
+              return browsePage(url);
+            },
           }),
           verify_preview: tool({
             description:
               "Open THIS project's live page after a change and confirm it really loads: HTTP status, title, visible text, screenshot. Only works once the project has been published; otherwise it says so honestly.",
             inputSchema: z.object({}),
             execute: async () => {
+              setPhase("verify", "Verifying the live preview");
               const id = `verify-${Date.now()}`;
               emitStep({ id, label: "Checking the live page", status: "running" });
               if (!project.published || !project.slug) {
@@ -760,6 +843,7 @@ export const Route = createFileRoute("/api/build-chat")({
               "Fetch the raw content of a URL (HTML, JSON, text) when the task genuinely needs external data. Real HTTP request, 8s timeout, 200 KB limit.",
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }: { url: string }) => {
+              setPhase("research", `Fetching ${url}`);
               const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
               const controller = new AbortController();
               const timer = setTimeout(() => controller.abort(), 8000);
@@ -791,6 +875,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description: "List the files that currently exist in this project.",
             inputSchema: z.object({}),
             execute: async () => {
+              setPhase("understand", "Listing project files");
               const files = await loadFiles();
               return {
                 files: files.map((f) => ({ path: f.path, bytes: f.content.length })),
@@ -804,6 +889,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description: "Read the full contents of one file in this project.",
             inputSchema: z.object({ path: z.string() }),
             execute: async ({ path }: { path: string }) => {
+              setPhase("understand", `Reading ${path}`);
               const files = await loadFiles();
               const f =
                 files.find((x) => x.path === path) ??
@@ -820,8 +906,9 @@ export const Route = createFileRoute("/api/build-chat")({
               commands: z.array(z.string()).nullish(),
             }),
             execute: async ({ commands }: { commands?: string[] | null }) => {
+              setPhase("verify", "Running static checks");
               const id = `checks-${Date.now()}`;
-              emitStep({ id, label: "Running checks", status: "running" });
+              emitStep({ id, label: "Running checks", status: "running", phase: "verify" });
               const files = await loadFiles();
               const { runProjectChecks, denyReason } = await import("@/lib/project-checks.server");
               const requested = commands ?? [];
@@ -843,6 +930,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   report.issues.length - errors.length
                 } warning(s) · ${report.durationMs}ms`,
                 status: errors.length ? "error" : "done",
+                phase: "verify",
               });
 
               return {
@@ -860,19 +948,20 @@ export const Route = createFileRoute("/api/build-chat")({
             description: "Run one safe command inside a private isolated copy of this project. Returns real stdout, stderr, exit code, and allowed-network policy.",
             inputSchema: z.object({ command: z.string().trim().min(1).max(1000) }),
             execute: async ({ command }: { command: string }) => {
+              setPhase("command", `Running ${command}`);
               const stepId = `command-${crypto.randomUUID().slice(0, 8)}`;
-              emitStep({ id: stepId, label: "Running command", detail: command, status: "running" });
+              emitStep({ id: stepId, label: "Running command", detail: command, status: "running", phase: "command" });
               const { assertCommandAllowed, appendLimited, TERMINAL_ALLOWED_HOSTS, TERMINAL_COMMAND_TIMEOUT_MS, TERMINAL_SANDBOX_TIMEOUT_MS } = await import("@/lib/terminal-policy");
               try {
                 assertCommandAllowed(command);
               } catch (error) {
-                emitStep({ id: stepId, label: "Command refused", detail: command, status: "error" });
+                emitStep({ id: stepId, label: "Command refused", detail: command, status: "error", phase: "command" });
                 throw error;
               }
               const apiKey = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env['E2B_API_KEY'];
               if (!apiKey) {
                 const message = "The isolated command runner is not configured.";
-                emitStep({ id: stepId, label: "Command unavailable", detail: message, status: "error", error: message });
+                emitStep({ id: stepId, label: "Command unavailable", detail: message, status: "error", error: message, phase: "command" });
                 throw new Error(message);
               }
               const files = await loadFiles();
@@ -918,10 +1007,10 @@ export const Route = createFileRoute("/api/build-chat")({
                   if (typeof r?.exitCode === "number") return { exitCode: r.exitCode };
                   throw e;
                 });
-                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}${reused ? " · warm machine" : ""}`, status: result.exitCode === 0 ? "done" : "error" });
+                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}${reused ? " · warm machine" : ""}`, status: result.exitCode === 0 ? "done" : "error", phase: "command" });
                 return { command, stdout: scrub(stdout), stderr: scrub(stderr), exitCode: result.exitCode, reusedMachine: reused, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
               } catch (error) {
-                emitStep({ id: stepId, label: "Command failed", detail: command, status: "error" });
+                emitStep({ id: stepId, label: "Command failed", detail: command, status: "error", phase: "command" });
                 await sandbox.kill().catch(() => false);
                 throw error;
               }
@@ -932,11 +1021,12 @@ export const Route = createFileRoute("/api/build-chat")({
               "Map the whole project before changing it: every file's purpose, size, imports, exports, which files use it, and the entry points. Call this first on any edit to an existing project.",
             inputSchema: z.object({}),
             execute: async () => {
+              setPhase("understand", "Mapping the project");
               const id = `map-${Date.now()}`;
-              emitStep({ id, label: "Mapping the project", status: "running" });
+              emitStep({ id, label: "Mapping the project", status: "running", phase: "understand" });
               const { buildProjectMap } = await import("@/lib/project-map.server");
               const map = buildProjectMap(await loadFiles());
-              emitStep({ id, label: "Mapped the project", detail: map.summary, status: "done" });
+              emitStep({ id, label: "Mapped the project", detail: map.summary, status: "done", phase: "understand" });
               return map;
             },
           }),
@@ -944,6 +1034,7 @@ export const Route = createFileRoute("/api/build-chat")({
             description: "Search every project file for text (or a regex). Returns file, line number and the matching line.",
             inputSchema: z.object({ query: z.string().min(1).max(200), regex: z.boolean().nullish() }),
             execute: async ({ query, regex }: { query: string; regex?: boolean | null }) => {
+              setPhase("understand", `Searching for ${query}`);
               const { searchCode } = await import("@/lib/project-map.server");
               const r = searchCode(await loadFiles(), query, !!regex);
               return { ...r, summary: `${r.matches.length} match(es) for "${query}"` };
@@ -953,9 +1044,135 @@ export const Route = createFileRoute("/api/build-chat")({
             description: "Find every place a function, variable, CSS class or element id is defined and used, so a change never misses a caller.",
             inputSchema: z.object({ symbol: z.string().min(1).max(120) }),
             execute: async ({ symbol }: { symbol: string }) => {
+              setPhase("understand", `Finding references to ${symbol}`);
               const { findReferences } = await import("@/lib/project-map.server");
               const r = findReferences(await loadFiles(), symbol);
               return { ...r, summary: `${r.references.length} reference(s) in ${r.files.length} file(s)` };
+            },
+          }),
+          diagnose: tool({
+            description:
+              "Debug the project: run every static check, group the real errors and warnings by file, and for each error return surrounding code lines plus where the failing symbol is referenced. Call this whenever something is broken, a check fails, or the user reports a bug, BEFORE editing.",
+            inputSchema: z.object({
+              focus: z.string().max(200).nullish(),
+            }),
+            execute: async ({ focus }: { focus?: string | null }) => {
+              setPhase("debug", focus ? `Diagnosing ${focus}` : "Diagnosing the project");
+              const id = `diag-${crypto.randomUUID().slice(0, 8)}`;
+              emitStep({ id, label: "Diagnosing", detail: focus ?? undefined, status: "running", phase: "debug" });
+              const files = await loadFiles();
+              const { runProjectChecks } = await import("@/lib/project-checks.server");
+              const { findReferences } = await import("@/lib/project-map.server");
+              const report = runProjectChecks(files, []);
+              const grouped = new Map<string, { errors: typeof report.issues; warnings: typeof report.issues }>();
+              const fileMap = new Map(files.map((file) => [file.path, file.content]));
+              for (const issue of report.issues) {
+                if (focus && !issue.path.includes(focus) && !issue.message.includes(focus)) continue;
+                const group = grouped.get(issue.path) ?? { errors: [], warnings: [] };
+                (issue.severity === "error" ? group.errors : group.warnings).push(issue);
+                grouped.set(issue.path, group);
+              }
+              const filesReport = [...grouped].map(([path, group]) => {
+                const content = fileMap.get(path) ?? "";
+                const lines = content.split("\n");
+                const errors = group.errors.map((issue) => {
+                  const context =
+                    issue.line == null
+                      ? []
+                      : lines
+                          .slice(Math.max(0, issue.line - 4), Math.min(lines.length, issue.line + 3))
+                          .map((text, index) => ({ line: Math.max(1, issue.line! - 3) + index, text }));
+                  const identifier = issue.message.match(/['"`]([A-Za-z_$][\w$]*)['"`]/)?.[1];
+                  return {
+                    line: issue.line,
+                    message: issue.message,
+                    context,
+                    references: identifier ? findReferences(files, identifier).references.slice(0, 8) : [],
+                  };
+                });
+                emitStep({
+                  id: `${id}-${path}`,
+                  parent: id,
+                  label: path,
+                  detail: `${group.errors.length} error(s), ${group.warnings.length} warning(s)`,
+                  status: group.errors.length ? "error" : "done",
+                  path,
+                  phase: "debug",
+                });
+                return {
+                  path,
+                  errors,
+                  warnings: group.warnings.map((issue) => ({ line: issue.line, message: issue.message })),
+                };
+              });
+              const errors = filesReport.reduce((sum, file) => sum + file.errors.length, 0);
+              emitStep({
+                id,
+                label: errors ? `Found ${errors} error(s) in ${filesReport.length} file(s)` : "No errors found",
+                status: errors ? "error" : "done",
+                phase: "debug",
+              });
+              return {
+                ok: errors === 0,
+                files: filesReport,
+                focus: focus ?? null,
+                summary: errors ? `Found ${errors} error(s) in ${filesReport.length} file(s).` : "No errors found.",
+              };
+            },
+          }),
+          list_checkpoints: tool({
+            description: "List the latest restorable project checkpoints.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              setPhase("understand", "Listing saved checkpoints");
+              const { data: checkpoints, error } = await supabase
+                .from("project_checkpoints")
+                .select("id, created_at, summary, files_changed")
+                .eq("project_id", projectId!)
+                .eq("user_id", userId)
+                .order("created_at", { ascending: false })
+                .limit(20);
+              if (error) return { checkpoints: [], summary: error.message };
+              return {
+                checkpoints: checkpoints ?? [],
+                summary: `${checkpoints?.length ?? 0} checkpoint(s) available.`,
+              };
+            },
+          }),
+          restore_checkpoint: tool({
+            description: "Restore the preview HTML from an earlier checkpoint without changing project files.",
+            inputSchema: z.object({
+              checkpointId: z.string().uuid(),
+              reason: z.string().max(200),
+            }),
+            execute: async ({ checkpointId, reason }: { checkpointId: string; reason: string }) => {
+              setPhase("build", `Restoring checkpoint: ${reason}`);
+              const { data: checkpoint, error } = await supabase
+                .from("project_checkpoints")
+                .select("html_snapshot, summary")
+                .eq("id", checkpointId)
+                .eq("project_id", projectId!)
+                .eq("user_id", userId)
+                .maybeSingle();
+              if (error || !checkpoint?.html_snapshot) {
+                return { ok: false, error: error?.message ?? "Checkpoint not found or has no saved preview." };
+              }
+              const { error: updateError } = await supabase
+                .from("projects")
+                .update({ preview_html: checkpoint.html_snapshot })
+                .eq("id", projectId!)
+                .eq("user_id", userId);
+              const id = `restore-${crypto.randomUUID().slice(0, 8)}`;
+              if (updateError) {
+                emitStep({ id, label: "Checkpoint restore failed", detail: updateError.message, status: "error", phase: "build" });
+                return { ok: false, error: updateError.message };
+              }
+              emitStep({ id, label: `Restored checkpoint ${checkpoint.summary}`, status: "done", phase: "build" });
+              return {
+                ok: true,
+                summary: checkpoint.summary,
+                note: "Only the preview HTML is restored; project files are unchanged.",
+              };
             },
           }),
           update_tasks: tool({
@@ -974,6 +1191,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 .max(20),
             }),
             execute: async ({ tasks }: { tasks: Array<{ title: string; status: "pending" | "running" | "done" | "failed" | "skipped"; note?: string | null }> }) => {
+              setPhase("plan", "Updating the task list");
               runTasks = tasks;
               try {
                 streamWriter?.write({ type: "data-tasks", id: "tasks", data: { tasks } });
@@ -1014,18 +1232,19 @@ export const Route = createFileRoute("/api/build-chat")({
               reason: string;
               edits: Array<{ path: string; find?: string | null; replace?: string | null; content?: string | null; delete?: boolean | null }>;
             }) => {
+              setPhase("build", `Applying edits: ${reason}`);
               const runId = crypto.randomUUID().slice(0, 8);
-              emitStep({ id: `${runId}-patch`, label: "Applying targeted edits", detail: reason, status: "running" });
+              emitStep({ id: `${runId}-patch`, label: "Applying targeted edits", detail: reason, status: "running", phase: "build" });
               const { applyEdits, diffFileSets } = await import("@/lib/project-map.server");
               const before = await loadFiles();
               const { files: after, errors } = applyEdits(before, edits);
               if (errors.length) {
-                emitStep({ id: `${runId}-patch`, label: "Edits rejected", detail: errors[0], status: "error", error: errors.join("\n") });
+                emitStep({ id: `${runId}-patch`, label: "Edits rejected", detail: errors[0], status: "error", error: errors.join("\n"), phase: "build" });
                 return { applied: false, errors, summary: `No files changed. ${errors.join(" ")}` };
               }
               const diffs = diffFileSets(before, after);
               if (!diffs.length) {
-                emitStep({ id: `${runId}-patch`, label: "No changes needed", status: "done" });
+                emitStep({ id: `${runId}-patch`, label: "No changes needed", status: "done", phase: "build" });
                 return { applied: false, diffs, summary: "The edits produced no change." };
               }
               const normalised = after.map((f) => ({ path: normaliseProjectPath(f.path), content: f.content }));
@@ -1036,7 +1255,20 @@ export const Route = createFileRoute("/api/build-chat")({
                 label: "Applied targeted edits",
                 detail: diffs.map((d) => `${d.path} +${d.added} −${d.removed}`).join(", "),
                 status: "done",
+                phase: "build",
               });
+              for (const diff of diffs) {
+                emitStep({
+                  id: `${runId}-e-${diff.path}`,
+                  parent: `${runId}-patch`,
+                  label: `${diff.status === "added" ? "Created" : diff.status === "removed" ? "Deleted" : "Edited"} ${diff.path}`,
+                  detail: `+${diff.added} −${diff.removed}`,
+                  status: "done",
+                  group: "write",
+                  path: diff.path,
+                  phase: "build",
+                });
+              }
               const checks = await autoCheck(normalised, runId);
               return {
                 applied: true,
@@ -1045,6 +1277,63 @@ export const Route = createFileRoute("/api/build-chat")({
                 checkpoint: saved.checkpoint,
                 files: diffs.filter((d) => d.status !== "removed").map((d) => ({ path: d.path, bytes: normalised.find((f) => f.path === d.path)?.content.length ?? 0 })),
                 summary: `Changed ${diffs.length} file(s). ${checks.summary}`,
+              };
+            },
+          }),
+          rename_file: tool({
+            description:
+              "Rename or move one project file and rewrite every reference to the old path or unique basename. Checks run afterwards.",
+            inputSchema: z.object({
+              from: z.string().min(1),
+              to: z.string().min(1),
+              reason: z.string().max(200),
+            }),
+            execute: async ({ from, to, reason }: { from: string; to: string; reason: string }) => {
+              setPhase("build", `Renaming ${from} to ${to}`);
+              const runId = crypto.randomUUID().slice(0, 8);
+              const parent = `${runId}-rename`;
+              emitStep({ id: parent, label: `Renaming ${from} → ${to}`, detail: reason, status: "running", phase: "build", group: "write" });
+              const { diffFileSets } = await import("@/lib/project-map.server");
+              const { assembleHtml } = await import("@/lib/cosmic-agent.server");
+              const before = await loadFiles();
+              const source = before.find((file) => file.path === from);
+              if (!source) {
+                emitStep({ id: parent, label: "Rename failed", detail: `${from} was not found`, status: "error", phase: "build", group: "write" });
+                return { ok: false, error: "File not found", from, to };
+              }
+              const basename = from.split("/").pop() ?? from;
+              const basenameMatches = before.filter((file) => file.path.split("/").pop() === basename);
+              const after = before
+                .filter((file) => file.path !== from)
+                .map((file) => {
+                  let content = file.content.split(from).join(to);
+                  if (basenameMatches.length === 1) content = content.split(basename).join(to.split("/").pop() ?? to);
+                  return { path: file.path, content };
+                });
+              after.push({ path: to, content: source.content });
+              const normalised = after.map((file) => ({ path: normaliseProjectPath(file.path), content: file.content }));
+              const diffs = diffFileSets(before, normalised);
+              for (const diff of diffs) {
+                emitStep({
+                  id: `${runId}-e-${diff.path}`,
+                  parent,
+                  label: `${diff.status === "added" ? "Created" : diff.status === "removed" ? "Deleted" : "Edited"} ${diff.path}`,
+                  detail: `+${diff.added} −${diff.removed}`,
+                  status: "done",
+                  group: "write",
+                  path: diff.path,
+                  phase: "build",
+                });
+              }
+              await persistFileSet(normalised, assembleHtml(normalised as never), reason, runId);
+              const checks = await autoCheck(normalised, runId);
+              emitStep({ id: parent, label: `Renamed ${from} → ${to}`, detail: `${diffs.length} file(s) changed`, status: "done", phase: "build", group: "write" });
+              return {
+                ok: true,
+                diffs,
+                checks,
+                files: normalised.map((file) => ({ path: file.path, bytes: file.content.length })),
+                summary: `Renamed ${from} to ${to}. ${checks.summary}`,
               };
             },
           }),
@@ -1077,12 +1366,14 @@ export const Route = createFileRoute("/api/build-chat")({
               const { buildPremiumSite, analyseBrief } = await import("@/lib/agent-brain.server");
               const runId = crypto.randomUUID().slice(0, 8);
               const startedAt = Date.now();
+              setPhase("build", "Building the requested site");
 
               emitStep({
                 id: `${runId}-read`,
                 label: "Reading files",
                 status: "running",
                 group: "read",
+                phase: "understand",
               });
               const filesBeforeBuild = await loadFiles();
               if (filesBeforeBuild.length) {
@@ -1095,6 +1386,8 @@ export const Route = createFileRoute("/api/build-chat")({
                     status: "done",
                     group: "read",
                     path: file.path,
+                    parent: `${runId}-read`,
+                    phase: "understand",
                   });
                 }
               }
@@ -1106,6 +1399,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   : "no existing files",
                 status: "done",
                 group: "read",
+                phase: "understand",
               });
               const operations: FileOperation[] = filesBeforeBuild.map((file) => ({
                 type: "read",
@@ -1137,6 +1431,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   label: "Writing the site",
                   detail: `${analysis.pages.join(", ")} · ${analysis.files.join(", ")}`,
                   status: "running",
+                  phase: "build",
                 });
                 const powerMode = body.powerMode === true;
                 built = await buildPremiumSite({
@@ -1155,6 +1450,7 @@ export const Route = createFileRoute("/api/build-chat")({
                         stage === "draft" ? "Drafting with the base model" : "Refining with Codestral",
                       detail,
                       status,
+                      phase: stage === "draft" || stage === "refine" ? "build" : "build",
                     });
                   },
                 });
@@ -1165,6 +1461,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   label: "Writing the site",
                   status: "error",
                   error: message,
+                  phase: "build",
                 });
                 throw new Error(`Build failed — no files were written. ${message}`);
               }
@@ -1176,6 +1473,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 label: "Writing the site",
                 detail: `${built.files.length} file(s) generated`,
                 status: "done",
+                phase: "build",
               });
 
               const normalisedFiles = built.files.map((file) => ({
@@ -1209,6 +1507,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 detail: `${normalisedFiles.length} file(s)`,
                 status: "running",
                 group: "write",
+                phase: "build",
               });
               const { error: fileWriteError } = await supabase.from("messages").insert(fileRows);
               if (fileWriteError) {
@@ -1218,6 +1517,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   status: "error",
                   error: fileWriteError.message,
                   group: "write",
+                  phase: "build",
                 });
                 throw new Error(`Writing project files failed: ${fileWriteError.message}`);
               }
@@ -1229,6 +1529,8 @@ export const Route = createFileRoute("/api/build-chat")({
                   status: "done",
                   group: "write",
                   path: file.path,
+                  parent: `${runId}-write`,
+                  phase: "build",
                 });
                 operations.push({
                   type: "write",
@@ -1244,6 +1546,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 detail: `${normalisedFiles.length} file(s) written to project storage`,
                 status: "done",
                 group: "write",
+                phase: "build",
               });
 
               // Real asset + link verification against the files we just wrote.
@@ -1251,6 +1554,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 id: `${runId}-verify`,
                 label: "Verifying assets and links",
                 status: "running",
+                phase: "verify",
               });
               const verification = await verifyAssetsAndLinks(normalisedFiles);
               emitStep({
@@ -1263,6 +1567,7 @@ export const Route = createFileRoute("/api/build-chat")({
                       .join(", ")}`
                   : `${verification.checked} checked · all reachable`,
                 status: "done",
+                phase: "verify",
               });
 
               emitStep({
@@ -1272,6 +1577,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   ? `fixed: ${built.issues.slice(0, 3).join("; ")}`
                   : "self-review passed",
                 status: "done",
+                phase: "verify",
               });
 
               emitStep({
@@ -1279,6 +1585,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 label: "Modifying database",
                 detail: "projects.preview_html, projects.status",
                 status: "running",
+                phase: "build",
               });
               const { error: projectUpdateError } = await supabase
                 .from("projects")
@@ -1295,6 +1602,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   label: "Modifying database",
                   status: "error",
                   error: projectUpdateError.message,
+                  phase: "build",
                 });
                 throw new Error(`Saving preview failed: ${projectUpdateError.message}`);
               }
@@ -1303,6 +1611,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 label: "Modifying database",
                 detail: "projects.preview_html, projects.status",
                 status: "done",
+                phase: "build",
               });
 
               // A12: a real, restorable checkpoint row — the preview HTML and the
@@ -1332,6 +1641,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   (Date.now() - startedAt) / 1000,
                 )}s${checkpointRow?.id ? " · restorable" : ""}`,
                 status: "done",
+                phase: "build",
               });
 
               const { diffFileSets } = await import("@/lib/project-map.server");
@@ -1373,7 +1683,11 @@ export const Route = createFileRoute("/api/build-chat")({
             : planMode
               ? Object.fromEntries(
                   Object.entries(baseTools).filter(
-                    ([name]) => name !== "build_website" && name !== "apply_patch",
+                    ([name]) =>
+                      name !== "build_website" &&
+                      name !== "apply_patch" &&
+                      name !== "rename_file" &&
+                      name !== "restore_checkpoint",
                   ),
                 )
               : canBuild
@@ -1383,6 +1697,8 @@ export const Route = createFileRoute("/api/build-chat")({
                       ([name]) =>
                         name !== "build_website" &&
                         name !== "apply_patch" &&
+                        name !== "rename_file" &&
+                        name !== "restore_checkpoint" &&
                         name !== "propose_plan" &&
                         name !== "score_prompt" &&
                         name !== "enhance_prompt" &&
