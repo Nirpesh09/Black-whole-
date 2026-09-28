@@ -1,38 +1,35 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence, useInView } from "framer-motion";
+import {
+  motion, AnimatePresence, useInView, useScroll, useTransform,
+} from "framer-motion";
 import { toast } from "sonner";
 import {
-  ArrowUp, Plus, Loader2, X, Globe, ArrowRight,
-  Wand2, Zap, ChevronDown, ExternalLink, Bot,
-  Star, Monitor, Smartphone, Layout, LayoutGrid, Sparkles,
-  RefreshCw, Github, Plug,
+  ArrowRight, Loader2, Plus, Globe, RefreshCw, Github, Star,
+  Sparkles, Users, Zap, Layers, Share2, Shield, MousePointer2,
+  Palette, PenTool, ChevronDown,
 } from "lucide-react";
 import { CountUp } from "@/components/dashboard/count-up";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { UserMenu } from "@/components/cosmic/user-menu";
-import { PluginsDialog, useConnectedPlugins, getConnectedPromptContext, PLUGINS } from "@/components/cosmic/plugins-dialog";
-import { AtMentionTextarea } from "@/components/cosmic/at-mention";
 import { detectUrls } from "@/components/agent/ComposerPlus";
 import { useAuth } from "@/hooks/use-auth";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import SingularityHorizon from "@/components/cosmic/SingularityHorizon";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { AdBanner } from "@/components/ads/AdUnit";
-import { WARP_MODELS } from "@/lib/ai-models";
 import { WarpLogo } from "@/components/WarpLogo";
+import { FlowerField3D } from "@/components/cosmic/flower-field-3d";
+import { LiveWhiteboard } from "@/components/home/LiveWhiteboard";
 
-type AIModel = string;
 export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "BlackHole AI — AI Website Builder | blackwhole.online" },
-      { name: "description", content: "BlackHole AI (Black Hole) turns an idea into a polished, production-ready website in seconds. Describe it in plain English — the AI plans, designs, codes, and publishes it." },
-      { property: "og:title", content: "BlackHole AI — AI Website Builder" },
-      { property: "og:description", content: "BlackHole AI (Black Hole) turns an idea into a polished, production-ready website in seconds. Describe it in plain English — the AI plans, designs, codes, and publishes it." },
+      { title: "Black Hole — The Live Collaborative Whiteboard | blackwhole.online" },
+      { name: "description", content: "Black Hole is a real-time collaborative whiteboard. Brainstorm, diagram, and design together on an infinite canvas — describe an idea and watch it come to life with your whole team." },
+      { property: "og:title", content: "Black Hole — The Live Collaborative Whiteboard" },
+      { property: "og:description", content: "Brainstorm, diagram, and design together on an infinite canvas in real time." },
       { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
       { property: "og:type", content: "website" },
@@ -43,131 +40,106 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-// ─── Black Hole homepage tokens ───────────────────────────────────────────────
+// ─── Tokens ─────────────────────────────────────────────────────────────────
+// C = auth modal (kept). T = light professional page.
 
 const C = {
-  bg:        "#050505",
-  bgAlt:     "#0B0B0B",
-  white:     "#101010",
-  text:      "#F7F7F5",
-  muted:     "#9B9B96",
-  border:    "rgba(255,255,255,0.12)",
-  orange:    "#FF6A00",
-  orangeHov: "#E85F00",
-  dark:      "#050505",
+  text: "#101010", muted: "#6B7280", border: "rgba(15,23,42,0.10)",
+  white: "#FFFFFF", green: "#16A34A", greenHov: "#15803D",
 } as const;
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+const T = {
+  ink: "#0B1220", body: "#4B5563", faint: "#94A3B8",
+  line: "rgba(15,23,42,0.08)", paper: "#FFFFFF", soft: "#F5F8F6",
+  green: "#16A34A", greenDark: "#15803D", sky: "#0EA5E9",
+  violet: "#7C3AED", amber: "#F59E0B",
+} as const;
 
-const SUGGESTIONS = [
-  "A SaaS dashboard landing page",
-  "A sleek personal portfolio",
-  "A coffee shop website",
-  "A startup pricing page",
-];
-
-const MENTION_OPTIONS = PLUGINS.map((p) => ({ id: p.id, name: p.name, desc: p.desc, icon: p.icon, tint: p.tint }));
-
-const MODEL_OPTIONS: { id: AIModel; label: string; sub: string; locked: boolean }[] =
-  WARP_MODELS.map((model) => ({
-    id: model.id,
-    label: model.label,
-    sub: model.hint,
-    locked: model.locked,
-  }));
+// ─── Constants ─────────────────────────────────────────────────────────────
 
 const PLACEHOLDER_CYCLE = [
-  "A landing page for my coffee shop…",
-  "A SaaS dashboard with dark mode…",
-  "A personal portfolio to showcase my work…",
-  "A startup pricing page with three tiers…",
-  "An e-commerce store for handmade goods…",
-  "A restaurant menu with online ordering…",
-  "A booking system for my salon…",
-  "A travel blog with photo galleries…",
-  "A minimalist app landing page…",
-  "A fitness studio class schedule…",
+  "A product roadmap for Q3…",
+  "A user-journey flow for checkout…",
+  "A brainstorm board for our offsite…",
+  "A system architecture diagram…",
+  "A wireframe for the new dashboard…",
+  "A retro board for last sprint…",
+  "A mind map for my thesis…",
+  "A kanban board for the launch…",
 ];
 
 const CATEGORY_CHIPS = [
-  { label: "Website",    icon: Monitor },
-  { label: "Mobile",     icon: Smartphone },
-  { label: "Design",     icon: Layout },
-  { label: "Portfolio",  icon: LayoutGrid },
-  { label: "E-commerce", icon: Sparkles },
-];
-
-const FAQ_ITEMS = [
-  { q: "Do I need to know how to code?",       a: "Not at all. Black Hole generates complete, production-ready websites from plain English descriptions. You describe what you want, and Black Hole builds it — every page, component, and style." },
-  { q: "How fast can I get a website live?",   a: "Most builds are generated in under 30 seconds. Once you're happy with the result, one click publishes your site to a custom URL instantly." },
-  { q: "Can I edit the generated code?",       a: "Absolutely. Every page, component, and style is fully editable. There are no locked templates or vendor lock-in. You own everything you build." },
-  { q: "What about custom domains?",           a: "Pro and Team plans support custom domains. You can connect your own domain and Black Hole handles the SSL and deployment automatically." },
-  { q: "Is there a free plan?",                a: "Yes! The Starter plan gives you 5 free builds with no credit card required. You can upgrade to Pro or Team anytime." },
-];
-
-const TESTIMONIALS = [
-  { name: "Sarah K.",  role: "Freelance Designer",  quote: "Built my entire agency portfolio in under 3 minutes. Clients can't believe how fast I deliver now." },
-  { name: "Marcus T.", role: "SaaS Founder",         quote: "Black Hole replaced a $5k/month dev retainer for our marketing site. Every iteration ships in seconds." },
-  { name: "Priya M.",  role: "Content Creator",      quote: "Zero coding experience. Now I have a beautiful blog I actually own and can update anytime." },
-  { name: "James O.",  role: "Product Manager",      quote: "What used to take a sprint now takes an afternoon. Rapid prototype validation is game-changing." },
-];
-
-const HOW_IT_WORKS = [
-  { step: "01", title: "Describe it",    tag: "Plain English in",     desc: "Tell Black Hole what you want in plain English. One sentence or a full brief, it handles both.",                                                 photo: "https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
-  { step: "02", title: "Black Hole builds it", tag: "Full site in 30s",     desc: "In under 30 seconds, a fully working website is generated — every page, styled and ready to preview live.",                              photo: "https://images.unsplash.com/photo-1555099962-4199c345e5dd?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
-  { step: "03", title: "Launch it",      tag: "Live on your domain", desc: "One click deploys to a custom URL. Share it, sell it, or keep tweaking — it's forever yours.",                                           photo: "https://images.unsplash.com/photo-1432888498266-38ffec3eaf0a?auto=format&fit=crop&crop=entropy&w=1600&q=90" },
+  { label: "Brainstorm", icon: Sparkles },
+  { label: "Flowchart", icon: Share2 },
+  { label: "Wireframe", icon: PenTool },
+  { label: "Mind map", icon: Layers },
+  { label: "Kanban", icon: Palette },
 ];
 
 const EXAMPLE_PROMPTS = [
-  "A landing page for a coffee shop with online ordering",
-  "A SaaS dashboard with analytics and dark mode",
-  "A personal portfolio for a UX designer",
-  "A startup pricing page with three tiers",
-  "A restaurant website with photo gallery",
+  "A product roadmap board with three swimlanes",
+  "A user-journey flow for our onboarding",
+  "A brainstorm canvas for our team offsite",
+  "A system architecture diagram with services",
+  "A retro board: start, stop, continue",
 ];
 
-const SHOWCASE_STATS: { value: number; suffix: string; label: string; tint: string; decimals?: number }[] = [
-  { value: 128000, suffix: "+", label: "Sites shipped", tint: "#F25B2A" },
-  { value: 30, suffix: "s", label: "Avg. build time", tint: "#34D399" },
-  { value: 98, suffix: "%", label: "Builder satisfaction", tint: "#FBBF24" },
-  { value: 4.9, suffix: "/5", label: "Average rating", tint: "#A78BFA", decimals: 1 },
+const HERO_MESSAGES = [
+  "Think together, in real time.",
+  "Your team's infinite canvas.",
+  "From idea to diagram in seconds.",
+  "Where great ideas take shape.",
 ];
 
-const COMPANIES = ["Atlassian", "Boeing", "ClickUp", "Coinbase", "Duolingo", "Google", "Gusto", "Spotify", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub", "Airbnb"];
+const STATS: { value: number; suffix: string; label: string; tint: string; decimals?: number }[] = [
+  { value: 2400000, suffix: "+", label: "Boards created", tint: T.green },
+  { value: 190, suffix: "+", label: "Countries", tint: T.sky },
+  { value: 99.9, suffix: "%", label: "Uptime", tint: T.violet, decimals: 1 },
+  { value: 4.9, suffix: "/5", label: "Average rating", tint: T.amber, decimals: 1 },
+];
+
+const FEATURES = [
+  { icon: Users, title: "Real-time multiplayer", desc: "See every cursor, edit, and comment the instant it happens. Your whole team on one living canvas — no refreshes, no conflicts." },
+  { icon: Sparkles, title: "AI that draws for you", desc: "Describe a board in plain English and watch it assemble — sticky notes, flows, diagrams, and layouts generated in seconds." },
+  { icon: Layers, title: "Infinite canvas", desc: "Zoom from a single sticky note to an org-wide map. Frames, sections, and smart layers keep everything organized." },
+  { icon: Share2, title: "Share anything", desc: "One link shares a board, a frame, or a live presentation. Fine-grained permissions keep the right people in." },
+  { icon: Zap, title: "Lightning fast", desc: "Built on a realtime engine that stays buttery smooth with thousands of objects and dozens of collaborators." },
+  { icon: Shield, title: "Enterprise-ready", desc: "SSO, SCIM, audit logs, and SOC 2 compliance. Your ideas stay private, secure, and always yours." },
+];
+
+const HOW_IT_WORKS = [
+  { step: "01", title: "Describe or draw", desc: "Start with a prompt or a blank canvas. Sketch freely, drop sticky notes, or let AI scaffold the whole board." },
+  { step: "02", title: "Collaborate live", desc: "Invite your team with a link. Everyone edits together in real time — cursors, comments, and reactions included." },
+  { step: "03", title: "Ship the outcome", desc: "Turn the board into a flow, a doc, or a presentation. Export, embed, or present without leaving the canvas." },
+];
+
+const TESTIMONIALS = [
+  { name: "Sarah K.", role: "Design Lead, Northwind", quote: "Black Hole replaced three tools for us. Our whole team ideates on one canvas and the AI scaffolding saves hours every week." },
+  { name: "Marcus T.", role: "PM, Lattice", quote: "Remote workshops finally feel alive. Watching everyone's cursor move in real time completely changed how we run sessions." },
+  { name: "Priya M.", role: "Founder, Kiteworks", quote: "I described our roadmap in one sentence and had a beautiful board in seconds. It's genuinely magical." },
+  { name: "James O.", role: "Eng Manager, Vercel", quote: "Fast, smooth, and reliable even with fifty people on a board. It's the whiteboard we always wished we had." },
+];
+
+const FAQ_ITEMS = [
+  { q: "Is Black Hole really free to start?", a: "Yes. The Starter plan gives you unlimited personal boards and up to 3 collaborators with no credit card required. Upgrade anytime for larger teams and advanced features." },
+  { q: "How does real-time collaboration work?", a: "Every change syncs instantly across all participants through our realtime engine. You'll see live cursors, selections, comments, and edits with sub-100ms latency anywhere in the world." },
+  { q: "What can the AI actually build?", a: "Describe a board in plain English and the AI generates sticky notes, flowcharts, mind maps, wireframes, diagrams, and full layouts — all fully editable on the canvas." },
+  { q: "Can I use my own tools alongside it?", a: "Absolutely. Embed Figma, Loom, docs, and live websites directly on the canvas, and connect Slack, Jira, and more through integrations." },
+  { q: "Is my data secure?", a: "We're SOC 2 Type II compliant with SSO, SCIM, encryption in transit and at rest, and granular sharing controls. You own everything you create." },
+];
+
+const COMPANIES = ["Atlassian", "Coinbase", "Duolingo", "Google", "Spotify", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub"];
 const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
-
-const MODEL_COSTS = [
-  { name: "Black Hole", cost: 0, price: "$0 / yr", brand: true },
-  { name: "OpenCode", cost: 120, price: "$120 / yr", brand: false },
-  { name: "Codex", cost: 240, price: "$240 / yr", brand: false },
-  { name: "Cursor", cost: 720, price: "$720 / yr", brand: false },
-  { name: "Claude Code", cost: 1200, price: "$1,200 / yr", brand: false },
-  { name: "Devin", cost: 2400, price: "$2,400 / yr", brand: false },
-] as const;
-
-// Real brand logos (official monochrome SVGs from the Simple Icons CDN).
-// If a logo image fails to load, the name falls back to styled text so the
-// wall never shows a broken image.
 const LOGO_MARKS: Record<string, { slug: string; weight?: number; tracking?: string }> = {
-  "Atlassian": { slug: "atlassian", weight: 700, tracking: "-0.03em" },
-  "Boeing":    { slug: "boeing",    weight: 800, tracking: "0.02em" },
-  "ClickUp":   { slug: "clickup",   weight: 700, tracking: "-0.03em" },
-  "Coinbase":  { slug: "coinbase",  weight: 500, tracking: "0.00em" },
-  "Duolingo":  { slug: "duolingo",  weight: 800, tracking: "-0.02em" },
-  "Google":    { slug: "google",    weight: 500, tracking: "0.00em" },
-  "Gusto":    { slug: "gusto",     weight: 700, tracking: "-0.02em" },
-  "Spotify":   { slug: "spotify",   weight: 700, tracking: "-0.02em" },
-  "Shopify":   { slug: "shopify",   weight: 700, tracking: "-0.02em" },
-  "Stripe":    { slug: "stripe",    weight: 700, tracking: "-0.03em" },
-  "Vercel":    { slug: "vercel",    weight: 600, tracking: "-0.01em" },
-  "Linear":    { slug: "linear",     weight: 600, tracking: "-0.02em" },
-  "Figma":     { slug: "figma",     weight: 600, tracking: "-0.03em" },
-  "Notion":    { slug: "notion",    weight: 600, tracking: "0.01em" },
-  "GitHub":    { slug: "github",    weight: 600, tracking: "-0.02em" },
-  "Airbnb":    { slug: "airbnb",    weight: 700, tracking: "-0.02em" },
+  Atlassian: { slug: "atlassian", weight: 700 }, Coinbase: { slug: "coinbase", weight: 500 },
+  Duolingo: { slug: "duolingo", weight: 800 }, Google: { slug: "google", weight: 500 },
+  Spotify: { slug: "spotify", weight: 700 }, Shopify: { slug: "shopify", weight: 700 },
+  Stripe: { slug: "stripe", weight: 700 }, Vercel: { slug: "vercel", weight: 600 },
+  Linear: { slug: "linear", weight: 600 }, Figma: { slug: "figma", weight: 600 },
+  Notion: { slug: "notion", weight: 600 }, GitHub: { slug: "github", weight: 600 },
 };
 
-// ─── Utilities ────────────────────────────────────────────────────────────────
+// ─── Utilities ───────────────────────────────────────────────────────────────
 
 function useScrolledPast(px: number) {
   const [past, setPast] = useState(false);
@@ -180,9 +152,7 @@ function useScrolledPast(px: number) {
   return past;
 }
 
-// ─── Animated placeholder ─────────────────────────────────────────────────────
-
-function AnimatedPlaceholder({ visible, dark = false }: { visible: boolean; dark?: boolean }) {
+function AnimatedPlaceholder({ visible }: { visible: boolean }) {
   const [idx, setIdx] = useState(0);
   useEffect(() => {
     if (!visible) return;
@@ -194,15 +164,9 @@ function AnimatedPlaceholder({ visible, dark = false }: { visible: boolean; dark
       {visible && (
         <motion.span
           key={idx}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
+          initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.22 }}
-          style={{
-            pointerEvents: "none", position: "absolute", left: 0, top: 0,
-            fontSize: 15, lineHeight: 1.6, userSelect: "none",
-            color: dark ? "rgba(255,255,255,0.35)" : "#9CA3AF",
-          }}
+          style={{ pointerEvents: "none", position: "absolute", left: 0, top: 0, fontSize: 15, lineHeight: 1.6, userSelect: "none", color: "rgba(255,255,255,0.55)" }}
         >
           {PLACEHOLDER_CYCLE[idx]}
         </motion.span>
@@ -211,86 +175,48 @@ function AnimatedPlaceholder({ visible, dark = false }: { visible: boolean; dark
   );
 }
 
-// ─── Rotating hero headline ────────────────────────────────────────────────────
-
-const HERO_MESSAGES = [
-  {
-    text: "What will you build today?",
-    className: "hero-message hero-message--orbit",
-    initial: { opacity: 0, y: 26, scale: 0.96, filter: "blur(10px)" },
-    animate: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
-    exit: { opacity: 0, y: -20, scale: 1.02, filter: "blur(10px)" },
-  },
-  {
-    text: "Build it completely 100% free",
-    className: "hero-message hero-message--free",
-    initial: { opacity: 0, x: -34, rotate: -1.5, filter: "blur(8px)" },
-    animate: { opacity: 1, x: 0, rotate: 0, filter: "blur(0px)" },
-    exit: { opacity: 0, x: 34, rotate: 1.5, filter: "blur(8px)" },
-  },
-  {
-    text: "Change your life",
-    className: "hero-message hero-message--change",
-    initial: { opacity: 0, y: 0, scale: 0.82, filter: "blur(4px)" },
-    animate: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
-    exit: { opacity: 0, scale: 1.12, filter: "blur(6px)" },
-  },
-  {
-    text: "Creativity runs on Black Hole",
-    className: "hero-message hero-message--warp",
-    initial: { opacity: 0, y: 30, skewY: 3, filter: "blur(10px)" },
-    animate: { opacity: 1, y: 0, skewY: 0, filter: "blur(0px)" },
-    exit: { opacity: 0, y: -26, skewY: -3, filter: "blur(10px)" },
-  },
-] as const;
-
 function RotatingHeroHeadline() {
   const [index, setIndex] = useState(0);
-  const prefersReducedMotion = useRef(false);
-
   useEffect(() => {
-    prefersReducedMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion.current) return;
-    const timer = window.setInterval(() => setIndex((current) => (current + 1) % HERO_MESSAGES.length), 3400);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setIndex((c) => (c + 1) % HERO_MESSAGES.length), 3400);
     return () => window.clearInterval(timer);
   }, []);
-
-  const message = HERO_MESSAGES[index];
   return (
     <AnimatePresence mode="wait" initial={false}>
       <motion.h1
         key={index}
-        initial={message.initial}
-        animate={message.animate}
-        exit={message.exit}
+        initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
+        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        exit={{ opacity: 0, y: -20, filter: "blur(8px)" }}
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         aria-live="polite"
-        className={message.className}
+        style={{
+          margin: 0, fontSize: "clamp(2.4rem, 6vw, 4.6rem)", fontWeight: 800,
+          letterSpacing: "-0.03em", lineHeight: 1.05, color: "#fff",
+          textShadow: "0 2px 30px rgba(0,0,0,0.35), 0 1px 4px rgba(0,0,0,0.4)",
+        }}
       >
-        {message.text}
+        {HERO_MESSAGES[index]}
       </motion.h1>
     </AnimatePresence>
   );
 }
 
-// ─── Scroll-reveal ────────────────────────────────────────────────────────────
-
 function Reveal({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
   const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.08 });
+  const inView = useInView(ref, { once: true, amount: 0.12 });
   return (
     <motion.div
       ref={ref}
       initial={{ opacity: 0, y: 28 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
-      transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1], delay }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay }}
     >
       {children}
     </motion.div>
   );
 }
-
-// ─── Google icon ──────────────────────────────────────────────────────────────
 
 function GoogleIcon() {
   return (
@@ -303,18 +229,18 @@ function GoogleIcon() {
   );
 }
 
-// ─── Black Hole nav logomark (light bg) ─────────────────────────────────────────────
-
-function WarpNavLogo({ inverse = false }: { inverse?: boolean }) {
+function BrandLogo({ light = false }: { light?: boolean }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
       <WarpLogo size={30} animated={false} />
-      <span style={{ fontSize: 17, fontWeight: 800, color: inverse ? "#F5F7FA" : C.text, letterSpacing: 0 }}>Black Hole</span>
+      <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.02em", color: light ? "#fff" : T.ink, textShadow: light ? "0 1px 8px rgba(0,0,0,0.3)" : "none" }}>
+        Black Hole
+      </span>
     </div>
   );
 }
 
-// ─── Auth Modal — Replit-style split panel ─────��──────────────────────────────
+// ─── Auth Modal (functional logic preserved) ─────────────────────────────────
 
 function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; onClose: () => void }) {
   const [mode, setMode] = useState<"signin" | "signup">("signup");
@@ -381,91 +307,65 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        className="p-0 overflow-hidden gap-0"
-        style={{ maxWidth: 820, width: "95vw", borderRadius: 16, border: "none", boxShadow: "0 24px 80px rgba(0,0,0,0.18)" }}
-      >
+      <DialogContent className="p-0 overflow-hidden gap-0" style={{ maxWidth: 820, width: "95vw", borderRadius: 16, border: "none", boxShadow: "0 24px 80px rgba(0,0,0,0.18)" }}>
         <div style={{ display: "flex", minHeight: 500 }}>
-          {/* ── LEFT: Form ── */}
           <div style={{ flex: "0 0 360px", padding: "40px 36px", display: "flex", flexDirection: "column", background: C.white }}>
             <Link to="/" onClick={onClose} style={{ textDecoration: "none", marginBottom: 28, display: "inline-flex" }}>
-              <WarpNavLogo />
+              <BrandLogo />
             </Link>
-
             <h2 style={{ fontSize: 20, fontWeight: 700, color: C.text, marginBottom: 4 }}>
               {mode === "signin" ? "Log in to your account" : "Create your account"}
             </h2>
             <p style={{ fontSize: 13, color: C.muted, marginBottom: 22 }}>
-              {mode === "signin" ? "Welcome back to Black Hole." : "First 5 builds are free — no credit card needed."}
+              {mode === "signin" ? "Welcome back to Black Hole." : "Start with unlimited personal boards — no credit card."}
             </p>
-
-            {/* Google */}
-            <button
-              type="button" onClick={handleGoogle} disabled={googleLoading}
+            <button type="button" onClick={handleGoogle} disabled={googleLoading}
               style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", padding: "10px 16px", border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 14, fontWeight: 500, color: C.text, background: C.white, cursor: "pointer", marginBottom: 16, transition: "border-color 150ms, box-shadow 150ms" }}
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#999"; e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.07)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.boxShadow = "none"; }}
-            >
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.boxShadow = "none"; }}>
               {googleLoading ? <Loader2 style={{ width: 16, height: 16 }} className="animate-spin" /> : <GoogleIcon />}
               Continue with Google
             </button>
-
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
               <div style={{ flex: 1, height: 1, background: C.border }} />
               <span style={{ fontSize: 12, color: C.muted }}>or</span>
               <div style={{ flex: 1, height: 1, background: C.border }} />
             </div>
-
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {mode === "signup" && (
                 <input type="text" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} style={inp}
-                  onFocus={(e) => (e.currentTarget.style.borderColor = C.orange)}
-                  onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
+                  onFocus={(e) => (e.currentTarget.style.borderColor = C.green)} onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
               )}
               <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} style={inp}
-                onFocus={(e) => (e.currentTarget.style.borderColor = C.orange)}
-                onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
+                onFocus={(e) => (e.currentTarget.style.borderColor = C.green)} onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
               <input type="password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} style={inp}
-                onFocus={(e) => (e.currentTarget.style.borderColor = C.orange)}
-                onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
+                onFocus={(e) => (e.currentTarget.style.borderColor = C.green)} onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
               {mode === "signin" && (
                 <div style={{ textAlign: "right" }}>
-                  <a href="/auth" style={{ fontSize: 12, color: C.orange, textDecoration: "none" }}>Forgot password?</a>
+                  <a href="/auth" style={{ fontSize: 12, color: C.green, textDecoration: "none" }}>Forgot password?</a>
                 </div>
               )}
               <button type="submit" disabled={loading}
-                style={{ padding: "11px", borderRadius: 8, background: C.orange, color: "#fff", fontSize: 14, fontWeight: 600, border: "none", cursor: "pointer", opacity: loading ? 0.72 : 1, transition: "opacity 150ms, background 150ms" }}
-                onMouseEnter={(e) => !loading && (e.currentTarget.style.background = C.orangeHov)}
-                onMouseLeave={(e) => (e.currentTarget.style.background = C.orange)}>
+                style={{ padding: "11px", borderRadius: 8, background: C.green, color: "#fff", fontSize: 14, fontWeight: 600, border: "none", cursor: "pointer", opacity: loading ? 0.72 : 1, transition: "opacity 150ms, background 150ms" }}
+                onMouseEnter={(e) => !loading && (e.currentTarget.style.background = C.greenHov)}
+                onMouseLeave={(e) => (e.currentTarget.style.background = C.green)}>
                 {loading ? <Loader2 style={{ width: 14, height: 14, display: "inline", verticalAlign: "middle" }} className="animate-spin" /> : mode === "signin" ? "Log In" : "Create Account"}
               </button>
             </form>
-
             <p style={{ marginTop: 20, fontSize: 13, color: C.muted, textAlign: "center" }}>
               {mode === "signin" ? "New to Black Hole? " : "Already have an account? "}
               <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-                style={{ color: C.orange, fontWeight: 600, background: "none", border: "none", cursor: "pointer", fontSize: 13 }}>
+                style={{ color: C.green, fontWeight: 600, background: "none", border: "none", cursor: "pointer", fontSize: 13 }}>
                 {mode === "signin" ? "Sign up" : "Log in"}
               </button>
             </p>
           </div>
-
-          {/* ── RIGHT: Photo panel ── */}
           <div className="hidden sm:block" style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-            <img
-              src="https://images.unsplash.com/photo-1467232004584-a241de8bcf5d?auto=format&fit=crop&w=900&q=88"
-              alt=""
-              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-            />
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.60) 100%)" }} />
+            <img src="/images/hero-grassland.png" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.55) 100%)" }} />
             <div style={{ position: "absolute", bottom: 36, left: 32, right: 32 }}>
-              <p style={{ color: "rgba(255,255,255,0.65)", fontSize: 15, marginBottom: 10 }}>Creativity runs on</p>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ width: 34, height: 34, borderRadius: 9, background: C.orange, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M4 5L6 11L8 7.5L10 11L12 5" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </div>
-                <span style={{ fontSize: 22, fontWeight: 800, color: "#fff", letterSpacing: "-0.4px" }}>Black Hole</span>
-              </div>
+              <p style={{ color: "rgba(255,255,255,0.75)", fontSize: 15, marginBottom: 10 }}>Ideas take shape on</p>
+              <BrandLogo light />
             </div>
           </div>
         </div>
@@ -474,9 +374,9 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
   );
 }
 
-// ─── PUBLIC LANDING — Replit-style ───────────────────────────────────────────
+// ─── PUBLIC LANDING ───────────────────────────────────────────────────────────
 
-function PublicLanding({ user, loading: authLoading }: { user: object | null; loading: boolean }) {
+function PublicLanding() {
   const [prompt, setPrompt] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
   const [githubOpen, setGithubOpen] = useState(false);
@@ -485,17 +385,22 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
   const [tIdx, setTIdx] = useState(0);
   const scrolled = useScrolledPast(60);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const { user, loading: authLoading } = useAuth();
+
+  const heroRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
+  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "22%"]);
+  const contentY = useTransform(scrollYProgress, [0, 1], ["0%", "-14%"]);
+  const heroFade = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
 
   useEffect(() => {
     const saved = localStorage.getItem("warp_pending_prompt");
     if (saved) { setPrompt(saved); localStorage.removeItem("warp_pending_prompt"); }
   }, []);
-
   useEffect(() => {
     const id = setInterval(() => setTIdx((i) => (i + 1) % TESTIMONIALS.length), 4800);
     return () => clearInterval(id);
   }, []);
-
   useEffect(() => {
     const ta = taRef.current;
     if (ta) { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 180) + "px"; }
@@ -506,7 +411,6 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
     localStorage.setItem("warp_pending_prompt", prompt.trim());
     setAuthOpen(true);
   }
-
   function tryExample() {
     const next = (exampleIdx + 1) % EXAMPLE_PROMPTS.length;
     setExampleIdx(next);
@@ -515,75 +419,62 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
   }
 
   const navLink: React.CSSProperties = {
-    padding: "6px 12px", borderRadius: 8, fontSize: 14, color: scrolled ? C.muted : "rgba(255,255,255,0.7)",
+    padding: "6px 12px", borderRadius: 8, fontSize: 14, fontWeight: 500,
+    color: scrolled ? T.body : "rgba(255,255,255,0.9)",
     textDecoration: "none", transition: "color 120ms",
+    textShadow: scrolled ? "none" : "0 1px 6px rgba(0,0,0,0.25)",
   };
 
   return (
-    <div style={{ background: C.bg, color: C.text, minHeight: "100vh", fontFamily: "var(--font-sans)" }}>
+    <div style={{ background: T.paper, color: T.ink, minHeight: "100vh", fontFamily: "var(--font-sans)" }}>
       <AuthModal open={authOpen} prompt={prompt} onClose={() => setAuthOpen(false)} />
       <GithubDialog open={githubOpen} onOpenChange={setGithubOpen} />
 
-      {/* ══ NAV ═══════════════════════════════════════════════════════════════════ */}
+      {/* ══ NAV ═══════════════════════════════════════════════════════════════ */}
       <header style={{
         position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
-        background: scrolled ? "rgba(5,5,5,0.82)" : "transparent",
-        borderBottom: scrolled ? `1px solid ${C.border}` : "none",
+        background: scrolled ? "rgba(255,255,255,0.82)" : "transparent",
+        borderBottom: scrolled ? `1px solid ${T.line}` : "1px solid transparent",
         backdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
         WebkitBackdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
-        boxShadow: scrolled ? "inset 0 -1px 0 rgba(255,255,255,0.55), 0 8px 32px rgba(0,0,0,0.08)" : "none",
-        transition: "all 200ms ease",
+        boxShadow: scrolled ? "0 6px 24px rgba(15,23,42,0.06)" : "none",
+        transition: "all 220ms ease",
       }}>
-        <div style={{ maxWidth: 1280, margin: "0 auto", padding: "0 24px", height: 58, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-          <Link to="/" style={{ textDecoration: "none" }}><WarpNavLogo inverse={!scrolled} /></Link>
-
+        <div style={{ maxWidth: 1240, margin: "0 auto", padding: "0 24px", height: 60, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+          <Link to="/" style={{ textDecoration: "none" }}><BrandLogo light={!scrolled} /></Link>
           <nav className="hidden md:flex" style={{ alignItems: "center", gap: 2 }}>
             {[
-              { href: "#how-it-works", label: "How it works" },
-              { href: "#features",     label: "Features"     },
-              { href: "/pricing",      label: "Pricing"      },
-              { href: "/docs",         label: "Docs"         },
-              { href: "/faq",          label: "FAQ"          },
-              { href: "/contact",      label: "Contact"      },
+              { href: "#product", label: "Product" },
+              { href: "#features", label: "Features" },
+              { href: "#how", label: "How it works" },
+              { href: "/pricing", label: "Pricing" },
+              { href: "/docs", label: "Docs" },
             ].map((item) => (
               <a key={item.label} href={item.href} style={navLink}
-                onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-                onMouseLeave={(e) => (e.currentTarget.style.color = scrolled ? C.muted : "rgba(255,255,255,0.7)")}>
+                onMouseEnter={(e) => (e.currentTarget.style.color = scrolled ? T.ink : "#fff")}
+                onMouseLeave={(e) => (e.currentTarget.style.color = scrolled ? T.body : "rgba(255,255,255,0.9)")}>
                 {item.label}
               </a>
             ))}
-            <a href="/agent" style={{ ...navLink, display: "flex", alignItems: "center", gap: 6 }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-              onMouseLeave={(e) => (e.currentTarget.style.color = scrolled ? C.muted : "rgba(255,255,255,0.7)")}>
-              Agent
-              <span style={{ background: C.orange, color: "#fff", fontSize: 10, fontWeight: 700, borderRadius: 999, padding: "2px 7px" }}>New</span>
-            </a>
           </nav>
-
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {!authLoading && user && (
-              <button
-                onClick={() => setGithubOpen(true)}
-                className="hidden sm:flex"
-                style={{ alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8, fontSize: 14, fontWeight: 500, border: `1px solid ${C.border}`, background: "transparent", color: C.muted, cursor: "pointer" }}
-              >
-                <Github size={15} /> Connect GitHub
+              <button onClick={() => setGithubOpen(true)} className="hidden sm:flex"
+                style={{ alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8, fontSize: 14, fontWeight: 500, border: `1px solid ${scrolled ? T.line : "rgba(255,255,255,0.4)"}`, background: "transparent", color: scrolled ? T.body : "#fff", cursor: "pointer" }}>
+                <Github size={15} /> Connect
               </button>
             )}
             {authLoading ? null : user ? <UserMenu /> : (
               <>
-                <Link to="/auth" search={{ redirect: undefined }}
-                  style={{ padding: "7px 14px", borderRadius: 8, fontSize: 14, fontWeight: 500, color: scrolled ? C.muted : "rgba(255,255,255,0.72)", textDecoration: "none", transition: "color 120ms" }}
-                  className="hidden sm:block"
-                  onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = scrolled ? C.muted : "rgba(255,255,255,0.72)")}>
+                <Link to="/auth" search={{ redirect: undefined }} className="hidden sm:block"
+                  style={{ padding: "7px 14px", borderRadius: 8, fontSize: 14, fontWeight: 500, color: scrolled ? T.body : "#fff", textDecoration: "none", textShadow: scrolled ? "none" : "0 1px 6px rgba(0,0,0,0.25)" }}>
                   Log in
                 </Link>
                 <button onClick={() => setAuthOpen(true)}
-                  style={{ padding: "7px 16px", borderRadius: 8, fontSize: 14, fontWeight: 600, border: `1.5px solid ${C.orange}`, color: C.orange, background: "transparent", cursor: "pointer", transition: "all 150ms" }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = C.orange; e.currentTarget.style.color = "#fff"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = C.orange; }}>
-                  Create account
+                  style={{ padding: "8px 18px", borderRadius: 9, fontSize: 14, fontWeight: 700, border: "none", color: "#fff", background: T.green, cursor: "pointer", boxShadow: "0 6px 18px -6px rgba(22,163,74,0.7)", transition: "background 150ms, transform 150ms" }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = T.greenDark; e.currentTarget.style.transform = "translateY(-1px)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = T.green; e.currentTarget.style.transform = "translateY(0)"; }}>
+                  Get started free
                 </button>
               </>
             )}
@@ -591,272 +482,232 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </div>
       </header>
 
-      {/* ══ HERO ══════════════════════════════════════════════════════════════════ */}
-      <section className="workspace-root" style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", padding: "clamp(300px,48svh,470px) 24px 76px", textAlign: "center", overflow: "hidden", background: "var(--background)" }}>
-        <div className="absolute inset-0">
-          <SingularityHorizon height="100%" particles={5000} />
-        </div>
-        <div className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_50%_67%,var(--background)_0%,transparent_42%)] opacity-30" />
+      {/* ══ HERO — live grassland ═════════════════════════════════════════════ */}
+      <section ref={heroRef} style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "120px 24px 90px", textAlign: "center", overflow: "hidden" }}>
+        {/* parallax grassland photo */}
+        <motion.div style={{ position: "absolute", inset: "-10% 0 0 0", y: bgY, zIndex: 0 }}>
+          <img src="/images/hero-grassland.png" alt="People playing on a sunny green grassland meadow" style={{ width: "100%", height: "115%", objectFit: "cover", display: "block" }} />
+        </motion.div>
+        {/* animated drifting clouds / light */}
+        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: 1, background: "linear-gradient(120deg, rgba(255,255,255,0.14), rgba(14,165,233,0.10), rgba(255,255,255,0.14))", backgroundSize: "220% 220%", animation: "mesh-shift 16s ease-in-out infinite", mixBlendMode: "soft-light" }} />
+        {/* readability scrims */}
+        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: 1, background: "linear-gradient(to bottom, rgba(6,20,10,0.32) 0%, rgba(6,20,10,0.10) 34%, rgba(6,20,10,0.30) 78%, rgba(255,255,255,0.92) 100%)" }} />
+        {/* live floating petals */}
+        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: 2 }}><FlowerField3D /></div>
 
-        <div style={{ position: "relative", zIndex: 2, width: "100%", minHeight: "clamp(4.7rem, 11vw, 6rem)", display: "grid", placeItems: "center", marginBottom: 8 }}>
-          <RotatingHeroHeadline />
-        </div>
+        <motion.div style={{ position: "relative", zIndex: 3, width: "100%", maxWidth: 780, y: contentY, opacity: heroFade, display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <motion.div
+            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.35)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", color: "#fff", fontSize: 13, fontWeight: 600, marginBottom: 22, textShadow: "0 1px 6px rgba(0,0,0,0.25)" }}>
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#4ADE80", boxShadow: "0 0 10px #4ADE80" }} />
+            Real-time multiplayer whiteboard
+          </motion.div>
 
-        <motion.p
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.48, delay: 0.12 }}
-          style={{ position: "relative", zIndex: 2, fontSize: 16, color: "rgba(255,255,255,0.72)", marginBottom: 22, maxWidth: 480, lineHeight: 1.6 }}
-        >
-          Turn ideas into websites in minutes — no coding needed
-        </motion.p>
-
-        {/* Prompt box */}
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.48, delay: 0.2 }}
-          style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 680 }}
-        >
-          <div style={{
-            // Frosted glass: translucent fill + heavy backdrop blur + light rim
-            background: "linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04)) , rgba(15,13,11,0.38)",
-            backdropFilter: "blur(24px) saturate(150%)",
-            WebkitBackdropFilter: "blur(24px) saturate(150%)",
-            border: `1px solid ${detectUrls(prompt).length > 0 ? "#16A34A" : focused ? C.orange : "rgba(255,255,255,0.22)"}`,
-            borderRadius: 16,
-            boxShadow: focused
-              ? `0 0 0 3px rgba(242,91,42,0.18), inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 24px rgba(0,0,0,0.35)`
-              : "inset 0 1px 0 rgba(255,255,255,0.14), 0 4px 24px rgba(0,0,0,0.30)",
-            transition: "border-color 180ms, box-shadow 180ms",
-            overflow: "hidden",
-          }}>
-            {detectUrls(prompt).length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, padding: "12px 18px 0" }}>
-                {detectUrls(prompt).map((u) => (
-                  <span key={u} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 999, background: "rgba(22,163,74,0.18)", color: "#4ADE80", padding: "3px 10px", fontSize: 12, fontWeight: 500 }}>
-                    <Globe style={{ width: 11, height: 11 }} />{u}
-                  </span>
-                ))}
-              </div>
-            )}
-            <div style={{ padding: "16px 18px 4px" }}>
-              <div style={{ position: "relative", minHeight: 24 }}>
-
-                <AnimatedPlaceholder visible={!prompt && !focused} dark />
-                <textarea
-                  ref={taRef}
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  onFocus={() => setFocused(true)}
-                  onBlur={() => setFocused(false)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSubmit(); } }}
-                  rows={1}
-                  style={{ width: "100%", resize: "none", background: "transparent", outline: "none", fontSize: 15, color: "#FFFFFF", lineHeight: 1.6, maxHeight: 180, border: "none", padding: 0, display: "block", fontFamily: "inherit" }}
-                />
-              </div>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 14px 12px" }}>
-              <button style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 7, border: "1px solid rgba(255,255,255,0.18)", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.55)", cursor: "pointer", transition: "all 130ms" }}
-                onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.4)"; e.currentTarget.style.color = "rgba(255,255,255,0.85)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.18)"; e.currentTarget.style.color = "rgba(255,255,255,0.55)"; }}>
-                <Plus style={{ width: 14, height: 14 }} /> Attach
-              </button>
-              <button
-                onClick={handleSubmit}
-                disabled={!prompt.trim()}
-                style={{ width: 38, height: 38, borderRadius: "50%", background: prompt.trim() ? C.orange : "rgba(255,255,255,0.12)", border: "none", cursor: prompt.trim() ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", transition: "background 150ms" }}
-                onMouseEnter={(e) => prompt.trim() && (e.currentTarget.style.background = C.orangeHov)}
-                onMouseLeave={(e) => prompt.trim() && (e.currentTarget.style.background = C.orange)}
-              >
-                <ArrowRight style={{ width: 18, height: 18, color: prompt.trim() ? "#fff" : "rgba(255,255,255,0.4)" }} />
-              </button>
-            </div>
+          <div style={{ minHeight: "clamp(4.6rem, 12vw, 9.6rem)", display: "grid", placeItems: "center", width: "100%" }}>
+            <RotatingHeroHeadline />
           </div>
 
-          {/* Category chips */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
-            {CATEGORY_CHIPS.map((chip) => {
-              const Icon = chip.icon;
-              return (
-                <button
-                  key={chip.label}
-                  onClick={() => { setPrompt(`Build me a ${chip.label.toLowerCase()}`); setFocused(true); taRef.current?.focus(); }}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 14px", borderRadius: 12, border: "1px solid rgba(255,255,255,0.20)", background: "linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))", backdropFilter: "blur(18px) saturate(140%)", WebkitBackdropFilter: "blur(18px) saturate(140%)", cursor: "pointer", minWidth: 68, transition: "all 130ms", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.10)" }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 2px 12px rgba(0,0,0,0.3)"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.18)"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}
-                >
-                  <div style={{ width: 30, height: 30, borderRadius: 8, background: "rgba(255,255,255,0.10)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <Icon style={{ width: 15, height: 15, color: "rgba(255,255,255,0.65)" }} />
-                  </div>
-                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.65)", fontWeight: 500 }}>{chip.label}</span>
+          <motion.p
+            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.1 }}
+            style={{ fontSize: "clamp(1rem, 2vw, 1.2rem)", color: "rgba(255,255,255,0.94)", margin: "16px 0 26px", maxWidth: 560, lineHeight: 1.6, textShadow: "0 1px 10px rgba(0,0,0,0.4)" }}>
+            Brainstorm, diagram, and design together on an infinite canvas. Describe an idea and watch AI bring it to life — with your whole team, live.
+          </motion.p>
+
+          {/* central prompt bar */}
+          <motion.div
+            initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.18 }}
+            style={{ width: "100%", maxWidth: 660 }}>
+            <div style={{
+              background: "linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.06)), rgba(10,20,14,0.32)",
+              backdropFilter: "blur(24px) saturate(150%)", WebkitBackdropFilter: "blur(24px) saturate(150%)",
+              border: `1px solid ${detectUrls(prompt).length > 0 ? "#4ADE80" : focused ? "#86EFAC" : "rgba(255,255,255,0.35)"}`,
+              borderRadius: 16,
+              boxShadow: focused ? "0 0 0 3px rgba(74,222,128,0.28), 0 12px 40px rgba(0,0,0,0.35)" : "0 12px 40px rgba(0,0,0,0.3)",
+              transition: "border-color 180ms, box-shadow 180ms", overflow: "hidden", textAlign: "left",
+            }}>
+              {detectUrls(prompt).length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "12px 18px 0" }}>
+                  {detectUrls(prompt).map((u) => (
+                    <span key={u} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 999, background: "rgba(74,222,128,0.2)", color: "#BBF7D0", padding: "3px 10px", fontSize: 12, fontWeight: 500 }}>
+                      <Globe style={{ width: 11, height: 11 }} />{u}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div style={{ padding: "16px 18px 4px" }}>
+                <div style={{ position: "relative", minHeight: 24 }}>
+                  <AnimatedPlaceholder visible={!prompt && !focused} />
+                  <textarea ref={taRef} value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); handleSubmit(); } }}
+                    rows={1}
+                    style={{ width: "100%", resize: "none", background: "transparent", outline: "none", fontSize: 15, color: "#fff", lineHeight: 1.6, maxHeight: 180, border: "none", padding: 0, display: "block", fontFamily: "inherit" }} />
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 14px 12px" }}>
+                <button style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 7, border: "1px solid rgba(255,255,255,0.28)", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.8)", cursor: "pointer" }}>
+                  <Plus style={{ width: 14, height: 14 }} /> Attach
                 </button>
+                <button onClick={handleSubmit} disabled={!prompt.trim()} aria-label="Generate board"
+                  style={{ width: 40, height: 40, borderRadius: "50%", background: prompt.trim() ? T.green : "rgba(255,255,255,0.18)", border: "none", cursor: prompt.trim() ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", transition: "background 150ms" }}
+                  onMouseEnter={(e) => prompt.trim() && (e.currentTarget.style.background = T.greenDark)}
+                  onMouseLeave={(e) => prompt.trim() && (e.currentTarget.style.background = T.green)}>
+                  <ArrowRight style={{ width: 18, height: 18, color: prompt.trim() ? "#fff" : "rgba(255,255,255,0.5)" }} />
+                </button>
+              </div>
+            </div>
+
+            {/* category chips */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+              {CATEGORY_CHIPS.map((chip) => {
+                const Icon = chip.icon;
+                return (
+                  <button key={chip.label}
+                    onClick={() => { setPrompt(`A ${chip.label.toLowerCase()} board for my team`); setFocused(true); taRef.current?.focus(); }}
+                    style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.3)", background: "rgba(255,255,255,0.12)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)", cursor: "pointer", color: "#fff", fontSize: 13, fontWeight: 500, transition: "background 130ms, border-color 130ms" }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.24)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.6)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.12)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.3)"; }}>
+                    <Icon style={{ width: 14, height: 14 }} /> {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button onClick={tryExample}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 16, fontSize: 13, color: "rgba(255,255,255,0.85)", background: "none", border: "none", cursor: "pointer", textShadow: "0 1px 6px rgba(0,0,0,0.3)" }}>
+              <RefreshCw style={{ width: 12, height: 12 }} /> Try an example prompt
+            </button>
+
+            {/* trust row */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 26, flexWrap: "wrap" }}>
+              <div style={{ display: "flex" }}>
+                {["#16A34A", "#0EA5E9", "#7C3AED", "#F59E0B", "#EF4444"].map((c, i) => (
+                  <div key={c} style={{ width: 30, height: 30, borderRadius: "50%", background: c, border: "2px solid rgba(255,255,255,0.9)", marginLeft: i === 0 ? 0 : -9 }} />
+                ))}
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+                <div style={{ display: "flex", gap: 2 }}>{[0,1,2,3,4].map((j) => <Star key={j} style={{ width: 13, height: 13, fill: "#FBBF24", color: "#FBBF24" }} />)}</div>
+                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,0.92)", fontWeight: 500, textShadow: "0 1px 6px rgba(0,0,0,0.3)" }}>Loved by 40,000+ teams</span>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+
+        <div aria-hidden style={{ position: "absolute", bottom: 22, left: "50%", transform: "translateX(-50%)", zIndex: 3, color: "rgba(255,255,255,0.85)" }}>
+          <motion.div animate={{ y: [0, 8, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}>
+            <ChevronDown size={26} />
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ══ LOGO MARQUEE ══════════════════════════════════════════════════════ */}
+      <section style={{ background: T.paper, padding: "40px 0 44px" }}>
+        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.faint, marginBottom: 24 }}>
+          Trusted by teams at
+        </p>
+        <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)" }}>
+          <div className="flex w-max animate-marquee-x">
+            {LOGOS_ROW.map((name, i) => {
+              const mark = LOGO_MARKS[name];
+              return (
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 40px", whiteSpace: "nowrap", color: "#64748B" }}>
+                  {mark && <img src={`https://cdn.simpleicons.org/${mark.slug}/64748B`} alt="" loading="lazy" width={20} height={20} style={{ width: 20, height: 20, objectFit: "contain", opacity: 0.8 }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />}
+                  <span style={{ fontSize: 17, lineHeight: 1, fontWeight: mark?.weight ?? 700, letterSpacing: mark?.tracking ?? "-0.02em" }}>{name}</span>
+                </div>
               );
             })}
           </div>
-
-          {/* Try example prompt */}
-          <button
-            onClick={tryExample}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 14, fontSize: 13, color: "rgba(255,255,255,0.50)", background: "none", border: "none", cursor: "pointer", transition: "color 130ms" }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.85)")}
-            onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.50)")}
-          >
-            <RefreshCw style={{ width: 12, height: 12 }} />
-            Try an example prompt
-          </button>
-        </motion.div>
+        </div>
       </section>
 
-      {/* ══ SHOWCASE STATS — animated proof band ═══════════════════════════════ */}
-      <section style={{ position: "relative", background: C.dark, padding: "56px 24px", overflow: "hidden" }}>
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(120deg, rgba(242,91,42,0.14), rgba(167,139,250,0.10), rgba(52,211,153,0.10))", backgroundSize: "220% 220%", animation: "mesh-shift 12s ease-in-out infinite" }} />
-        <div style={{ position: "relative", maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 28, textAlign: "center" }}>
-          {SHOWCASE_STATS.map((stat, i) => (
-            <Reveal key={stat.label} delay={i * 0.09}>
-              <motion.div
-                whileHover={{ y: -4, scale: 1.03 }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 10px", borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.03)" }}
-              >
-                <span style={{ fontSize: "clamp(1.9rem,4vw,2.6rem)", fontWeight: 800, letterSpacing: "-0.03em", color: stat.tint, textShadow: `0 0 26px ${stat.tint}55` }}>
-                  <CountUp
-                    value={stat.value}
-                    duration={1.4}
-                    format={(n) => `${stat.decimals ? n.toFixed(stat.decimals) : Math.round(n).toLocaleString()}${stat.suffix}`}
-                  />
+      {/* ══ LIVE PRODUCT DEMO (animated 3D) ═══════════════════════════════════ */}
+      <section id="product" style={{ background: T.soft, borderTop: `1px solid ${T.line}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
+        <div style={{ maxWidth: 1160, margin: "0 auto" }}>
+          <Reveal>
+            <div style={{ textAlign: "center", marginBottom: 46 }}>
+              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 12 }}>See it live</p>
+              <h2 style={{ fontSize: "clamp(1.9rem,4vw,3rem)", fontWeight: 800, letterSpacing: "-0.03em", color: T.ink, margin: "0 auto 14px", maxWidth: 720 }}>
+                One canvas. Your whole team. In perfect sync.
+              </h2>
+              <p style={{ fontSize: 16, color: T.body, maxWidth: 560, margin: "0 auto", lineHeight: 1.6 }}>
+                Move your mouse over the board — every cursor, note, and connection updates live. This is exactly how it feels for your team.
+              </p>
+            </div>
+          </Reveal>
+          <Reveal delay={0.1}>
+            <div style={{ maxWidth: 940, margin: "0 auto" }}>
+              <LiveWhiteboard />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ══ STATS ═════════════════════════════════════════════════════════════ */}
+      <section style={{ background: T.paper, padding: "clamp(3rem,6vw,5rem) 24px" }}>
+        <div style={{ maxWidth: 1000, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 24, textAlign: "center" }}>
+          {STATS.map((stat, i) => (
+            <Reveal key={stat.label} delay={i * 0.08}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span style={{ fontSize: "clamp(2rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.03em", color: stat.tint }}>
+                  <CountUp value={stat.value} duration={1.5} format={(n) => `${stat.decimals ? n.toFixed(stat.decimals) : Math.round(n).toLocaleString()}${stat.suffix}`} />
                 </span>
-                <span style={{ fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.55)", letterSpacing: "0.01em" }}>{stat.label}</span>
-              </motion.div>
+                <span style={{ fontSize: 14, fontWeight: 500, color: T.body }}>{stat.label}</span>
+              </div>
             </Reveal>
           ))}
         </div>
       </section>
 
-      {/* ══ MODEL COST COMPARISON ═══════════════════════════════════════════════ */}
-      <section aria-labelledby="model-cost-heading" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 980, margin: "0 auto" }}>
+      {/* ══ FEATURES ══════════════════════════════════════════════════════════ */}
+      <section id="features" style={{ background: T.soft, borderTop: `1px solid ${T.line}`, borderBottom: `1px solid ${T.line}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
+        <div style={{ maxWidth: 1160, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.orange, marginBottom: 12 }}>Annual model access</p>
-            <h2 id="model-cost-heading" style={{ textAlign: "center", fontSize: "clamp(2rem,5vw,3.5rem)", fontWeight: 800, color: C.text, marginBottom: 12 }}>
-              Build more. Pay <span style={{ color: C.orange }}>less.</span>
-            </h2>
-            <p style={{ textAlign: "center", color: C.muted, marginBottom: 48 }}>A clear annual cost comparison across leading AI coding tools.</p>
+            <div style={{ textAlign: "center", marginBottom: 52 }}>
+              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 12 }}>Features</p>
+              <h2 style={{ fontSize: "clamp(1.9rem,4vw,2.9rem)", fontWeight: 800, letterSpacing: "-0.03em", color: T.ink, margin: 0 }}>
+                Everything a great idea needs
+              </h2>
+            </div>
           </Reveal>
-          <div style={{ display: "grid", gap: 18 }}>
-            {MODEL_COSTS.map((model, index) => (
-              <Reveal key={model.name} delay={index * 0.05}>
-                <div className="model-cost-row">
-                  <div className="model-cost-name">
-                    {model.brand ? <span className="model-cost-b" aria-hidden="true">B</span> : <span className="model-cost-dot" aria-hidden="true" />}
-                    <strong>{model.name}</strong>
-                  </div>
-                  <div className="model-cost-track" aria-label={`${model.name}: ${model.price}`}>
-                    <motion.div className={model.brand ? "model-cost-bar model-cost-bar--brand" : "model-cost-bar"} initial={{ width: 0 }} whileInView={{ width: model.cost === 0 ? 3 : `${Math.max(16, (model.cost / 2400) * 100)}%` }} viewport={{ once: true }} transition={{ duration: 0.8, delay: index * 0.06 }} />
-                    <span>{model.price}</span>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ COMPANY LOGOS — professional wordmark wall ═════════════════════════ */}
-      <section style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "34px 0 38px" }}>
-        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 22 }}>
-          Trusted by builders at
-        </p>
-        <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)" }}>
-          <div className="flex w-max animate-marquee-x" style={{ gap: 0 }}>
-            {LOGOS_ROW.map((name, i) => {
-              const mark = LOGO_MARKS[name];
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20 }}>
+            {FEATURES.map((f, i) => {
+              const Icon = f.icon;
               return (
-                <div
-                  key={i}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 10,
-                    padding: "0 44px", whiteSpace: "nowrap",
-                    color: C.muted,
-                    transition: "color 160ms, opacity 160ms",
-                    cursor: "default",
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}
-                >
-                  {mark && (
-                    <img
-                      src={`https://cdn.simpleicons.org/${mark.slug}/f7f7f5`}
-                      alt=""
-                      loading="lazy"
-                      width={20}
-                      height={20}
-                      style={{ width: 20, height: 20, objectFit: "contain", display: "block", opacity: 0.75, filter: "grayscale(100%)" }}
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                    />
-                  )}
-                  <span style={{ fontSize: 17, lineHeight: 1, fontWeight: mark?.weight ?? 700, letterSpacing: mark?.tracking ?? "-0.02em" }}>
-                    {name}
-                  </span>
-                </div>
+                <Reveal key={f.title} delay={i * 0.06}>
+                  <motion.div whileHover={{ y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}
+                    style={{ background: T.paper, border: `1px solid ${T.line}`, borderRadius: 18, padding: "26px 24px", height: "100%", boxShadow: "0 1px 2px rgba(15,23,42,0.04)" }}>
+                    <div style={{ width: 46, height: 46, borderRadius: 12, background: "linear-gradient(135deg, rgba(22,163,74,0.14), rgba(14,165,233,0.12))", display: "grid", placeItems: "center", marginBottom: 16 }}>
+                      <Icon style={{ width: 22, height: 22, color: T.green }} />
+                    </div>
+                    <h3 style={{ fontSize: 17, fontWeight: 700, color: T.ink, marginBottom: 8, letterSpacing: "-0.02em" }}>{f.title}</h3>
+                    <p style={{ fontSize: 14.5, color: T.body, lineHeight: 1.65 }}>{f.desc}</p>
+                  </motion.div>
+                </Reveal>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* ══ AD (below hero, before How it works) ═════════════════════════════════ */}
-      <div style={{ maxWidth: 1160, margin: "0 auto", padding: "28px 24px 0" }}>
-        <AdBanner slot="1234567890" />
-      </div>
-
-
-
-      {/* ══ HOW IT WORKS ══════════════════════════════════════════════════════════ */}
-      <section id="how-it-works" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto" }}>
+      {/* ══ HOW IT WORKS ══════════════════════════════════════════════════════ */}
+      <section id="how" style={{ background: T.paper, padding: "clamp(4rem,8vw,7rem) 24px" }}>
+        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>How it works</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
-              Idea to <span className="text-gradient-brand">live site.</span> Three steps.
-            </h2>
+            <div style={{ textAlign: "center", marginBottom: 52 }}>
+              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 12 }}>How it works</p>
+              <h2 style={{ fontSize: "clamp(1.9rem,4vw,2.9rem)", fontWeight: 800, letterSpacing: "-0.03em", color: T.ink, margin: 0 }}>
+                From blank canvas to breakthrough
+              </h2>
+            </div>
           </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(292px, 1fr))", gap: 22 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 24 }}>
             {HOW_IT_WORKS.map((s, i) => (
               <Reveal key={s.step} delay={i * 0.1}>
-                <div className="group"
-                  style={{ position: "relative", background: C.white, border: `1px solid ${C.border}`, borderRadius: 18, overflow: "hidden", height: "100%", transition: "transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease" }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.boxShadow = "0 24px 52px -20px rgba(0,0,0,0.72), 0 4px 14px -6px rgba(255,106,0,0.18)";
-                    e.currentTarget.style.borderColor = "rgba(255,106,0,0.42)";
-                    e.currentTarget.style.transform = "translateY(-6px)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.boxShadow = "none";
-                    e.currentTarget.style.borderColor = C.border;
-                    e.currentTarget.style.transform = "translateY(0)";
-                  }}>
-                  {/* Premium image plate — cinematic scrim, glass step chip, slow zoom on hover */}
-                  <div style={{ position: "relative", height: 232, overflow: "hidden", background: C.bgAlt }}>
-                    <img
-                      src={s.photo}
-                      alt={s.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.07]"
-                    />
-                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(14,12,11,0.84) 0%, rgba(14,12,11,0.34) 44%, rgba(14,12,11,0.02) 80%)" }} />
-                    <span style={{ position: "absolute", top: 14, left: 14, display: "inline-flex", alignItems: "center", padding: "5px 11px", borderRadius: 999, background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.30)", backdropFilter: "blur(12px) saturate(150%)", WebkitBackdropFilter: "blur(12px) saturate(150%)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: "0.10em", textTransform: "uppercase" }}>
-                      Step {s.step}
-                    </span>
-                    <span style={{ position: "absolute", bottom: 14, left: 16, right: 16, color: "#fff", fontSize: 13.5, fontWeight: 600, letterSpacing: "-0.01em", textShadow: "0 1px 12px rgba(0,0,0,0.45)" }}>
-                      {s.tag}
-                    </span>
-                  </div>
-                  <div style={{ padding: "24px 24px 28px" }}>
-                    <h3 style={{ fontSize: 20, fontWeight: 700, color: C.text, marginBottom: 10, letterSpacing: "-0.025em" }}>{s.title}</h3>
-                    <p style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.7 }}>{s.desc}</p>
-                  </div>
+                <div style={{ position: "relative", padding: "28px 24px", borderRadius: 18, background: T.soft, border: `1px solid ${T.line}`, height: "100%" }}>
+                  <span style={{ display: "inline-grid", placeItems: "center", width: 44, height: 44, borderRadius: 12, background: T.green, color: "#fff", fontSize: 16, fontWeight: 800, marginBottom: 16 }}>{s.step}</span>
+                  <h3 style={{ fontSize: 19, fontWeight: 700, color: T.ink, marginBottom: 10, letterSpacing: "-0.02em" }}>{s.title}</h3>
+                  <p style={{ fontSize: 14.5, color: T.body, lineHeight: 1.65 }}>{s.desc}</p>
                 </div>
               </Reveal>
             ))}
@@ -864,83 +715,49 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </div>
       </section>
 
-      {/* ══ FEATURES ══════════════════════════════════════════════════════════════ */}
-      <section id="features" style={{ background: C.bgAlt, borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-          <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>Features</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 52 }}>
-              Everything to ship. Nothing to learn.
-            </h2>
-          </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16 }}>
-            {[
-              { icon: "⚡", title: "Build in 30 seconds",   desc: "Describe any website in plain English. Black Hole generates every page, component, and style automatically." },
-              { icon: "✦",  title: "Fully editable",        desc: "Every part of your site is yours to tweak. No locked templates or vendor lock-in." },
-              { icon: "🌐", title: "Instant publishing",    desc: "One click puts your site live on a custom URL — shareable, SEO-ready, and fast." },
-              { icon: "🎨", title: "AI design system",      desc: "Black Hole picks fonts, palettes, and layouts that match your brand — then lets you override everything." },
-              { icon: "📱", title: "Mobile-first always",   desc: "Every site is responsive by default. Looks great on any screen without extra work." },
-              { icon: "🔌", title: "Plugin ecosystem",      desc: "Connect analytics, forms, payments, and more with built-in plugins." },
-            ].map((f, i) => (
-              <Reveal key={f.title} delay={i * 0.06}>
-                <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 14, padding: "22px 20px", height: "100%", transition: "all 140ms", cursor: "default" }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = C.orange; (e.currentTarget as HTMLElement).style.boxShadow = "0 4px 20px rgba(0,0,0,0.08)"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.14)"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
-                  <div style={{ fontSize: 26, marginBottom: 12 }}>{f.icon}</div>
-                  <h3 style={{ fontSize: 15, fontWeight: 700, color: C.text, marginBottom: 8, letterSpacing: "-0.02em" }}>{f.title}</h3>
-                  <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.65 }}>{f.desc}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══ TESTIMONIALS ══════════════════════════════════════════════════════════ */}
-      <section style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
+      {/* ══ TESTIMONIALS ══════════════════════════════════════════════════════ */}
+      <section style={{ background: T.soft, borderTop: `1px solid ${T.line}`, borderBottom: `1px solid ${T.line}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
         <div style={{ maxWidth: 720, margin: "0 auto", textAlign: "center" }}>
-          <Reveal>
-            <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 44 }}>What builders say</p>
-          </Reveal>
+          <Reveal><p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 40 }}>What teams say</p></Reveal>
           <AnimatePresence mode="wait">
             <motion.div key={tIdx} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.32 }}>
               <div style={{ display: "flex", justifyContent: "center", gap: 3, marginBottom: 22 }}>
-                {[0,1,2,3,4].map(j => <Star key={j} style={{ width: 16, height: 16, fill: "#F59E0B", color: "#F59E0B" }} />)}
+                {[0,1,2,3,4].map((j) => <Star key={j} style={{ width: 17, height: 17, fill: "#FBBF24", color: "#FBBF24" }} />)}
               </div>
-              <blockquote style={{ fontSize: "clamp(1.1rem,2.2vw,1.45rem)", fontWeight: 600, color: C.text, lineHeight: 1.55, letterSpacing: "-0.02em", marginBottom: 28 }}>
-                "{TESTIMONIALS[tIdx].quote}"
+              <blockquote style={{ fontSize: "clamp(1.15rem,2.4vw,1.55rem)", fontWeight: 600, color: T.ink, lineHeight: 1.5, letterSpacing: "-0.02em", margin: "0 0 28px" }}>
+                “{TESTIMONIALS[tIdx].quote}”
               </blockquote>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-                <div style={{ width: 38, height: 38, borderRadius: "50%", background: C.orange, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 700, color: "#fff", marginBottom: 4 }}>
-                  {TESTIMONIALS[tIdx].name.charAt(0)}
-                </div>
-                <span style={{ fontSize: 14, fontWeight: 600, color: C.text }}>{TESTIMONIALS[tIdx].name}</span>
-                <span style={{ fontSize: 13, color: C.muted }}>{TESTIMONIALS[tIdx].role}</span>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+                <div style={{ width: 42, height: 42, borderRadius: "50%", background: T.green, display: "grid", placeItems: "center", fontSize: 17, fontWeight: 700, color: "#fff", marginBottom: 4 }}>{TESTIMONIALS[tIdx].name.charAt(0)}</div>
+                <span style={{ fontSize: 14.5, fontWeight: 700, color: T.ink }}>{TESTIMONIALS[tIdx].name}</span>
+                <span style={{ fontSize: 13.5, color: T.body }}>{TESTIMONIALS[tIdx].role}</span>
               </div>
             </motion.div>
           </AnimatePresence>
           <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 32 }}>
             {TESTIMONIALS.map((_, j) => (
-              <button key={j} onClick={() => setTIdx(j)}
-                style={{ width: j === tIdx ? 22 : 6, height: 6, borderRadius: 999, background: j === tIdx ? C.orange : C.border, border: "none", cursor: "pointer", transition: "all 260ms" }} />
+              <button key={j} onClick={() => setTIdx(j)} aria-label={`Testimonial ${j + 1}`}
+                style={{ width: j === tIdx ? 24 : 7, height: 7, borderRadius: 999, background: j === tIdx ? T.green : "rgba(15,23,42,0.16)", border: "none", cursor: "pointer", transition: "all 260ms" }} />
             ))}
           </div>
         </div>
       </section>
 
-      {/* ══ FAQ ════════════════════════════════════════════════════════════════════ */}
-      <section id="faq" style={{ padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 660, margin: "0 auto" }}>
+      {/* ══ FAQ ═══════════════════════════════════════════════════════════════ */}
+      <section id="faq" style={{ background: T.paper, padding: "clamp(4rem,8vw,7rem) 24px" }}>
+        <div style={{ maxWidth: 680, margin: "0 auto" }}>
           <Reveal>
-            <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: C.muted, marginBottom: 10 }}>FAQ</p>
-            <h2 style={{ textAlign: "center", fontSize: "clamp(1.9rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.04em", color: C.text, marginBottom: 44 }}>Questions, answered</h2>
+            <div style={{ textAlign: "center", marginBottom: 44 }}>
+              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 12 }}>FAQ</p>
+              <h2 style={{ fontSize: "clamp(1.9rem,4vw,2.9rem)", fontWeight: 800, letterSpacing: "-0.03em", color: T.ink, margin: 0 }}>Questions, answered</h2>
+            </div>
           </Reveal>
-          <Reveal delay={0.1}>
+          <Reveal delay={0.08}>
             <Accordion type="single" collapsible className="w-full">
               {FAQ_ITEMS.map((item, i) => (
-                <AccordionItem key={i} value={`item-${i}`} style={{ borderBottom: `1px solid ${C.border}` }}>
-                  <AccordionTrigger style={{ fontSize: 15, fontWeight: 600, color: C.text, padding: "18px 0", textAlign: "left" }}>{item.q}</AccordionTrigger>
-                  <AccordionContent style={{ fontSize: 14, color: C.muted, lineHeight: 1.72, paddingBottom: 18 }}>{item.a}</AccordionContent>
+                <AccordionItem key={i} value={`item-${i}`} style={{ borderBottom: `1px solid ${T.line}` }}>
+                  <AccordionTrigger style={{ fontSize: 15.5, fontWeight: 600, color: T.ink, padding: "18px 0", textAlign: "left" }}>{item.q}</AccordionTrigger>
+                  <AccordionContent style={{ fontSize: 14.5, color: T.body, lineHeight: 1.72, paddingBottom: 18 }}>{item.a}</AccordionContent>
                 </AccordionItem>
               ))}
             </Accordion>
@@ -948,35 +765,41 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
         </div>
       </section>
 
-      {/* ══ FINAL CTA ══════════════════════════════════════════════════════════════ */}
-      <section style={{ background: C.dark, padding: "clamp(5rem,10vw,8rem) 24px", textAlign: "center" }}>
+      {/* ══ FINAL CTA ═════════════════════════════════════════════════════════ */}
+      <section style={{ position: "relative", overflow: "hidden", padding: "clamp(5rem,10vw,8rem) 24px", textAlign: "center", background: "linear-gradient(135deg, #052E16 0%, #14532D 45%, #166534 100%)" }}>
+        <div aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(120deg, rgba(74,222,128,0.18), rgba(14,165,233,0.14), rgba(124,58,237,0.14))", backgroundSize: "220% 220%", animation: "mesh-shift 14s ease-in-out infinite" }} />
         <Reveal>
-          <h2 style={{ fontSize: "clamp(2.2rem,5vw,3.8rem)", fontWeight: 800, color: "#fff", letterSpacing: "-0.045em", marginBottom: 18 }}>
-            Start building today
-          </h2>
-          <p style={{ fontSize: 16, color: "rgba(255,255,255,0.50)", marginBottom: 36, maxWidth: 420, margin: "0 auto 36px" }}>
-            No credit card. No coding. Five free builds to start.
-          </p>
-          <button onClick={() => setAuthOpen(true)}
-            style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "13px 32px", borderRadius: 9, fontSize: 15, fontWeight: 700, background: C.orange, color: "#fff", border: "none", cursor: "pointer", transition: "background 140ms" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = C.orangeHov)}
-            onMouseLeave={(e) => (e.currentTarget.style.background = C.orange)}>
-            Create free account <ArrowRight style={{ width: 17, height: 17 }} />
-          </button>
-          <p style={{ marginTop: 18, fontSize: 12, color: "rgba(255,255,255,0.28)" }}>Free forever · No credit card · Live in 30 seconds</p>
+          <div style={{ position: "relative", zIndex: 1 }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.28)", color: "#fff", fontSize: 13, fontWeight: 600, marginBottom: 22 }}>
+              <MousePointer2 size={14} /> Free forever for individuals
+            </div>
+            <h2 style={{ fontSize: "clamp(2.2rem,5vw,3.8rem)", fontWeight: 800, color: "#fff", letterSpacing: "-0.04em", margin: "0 0 18px" }}>
+              Bring your team's ideas to life
+            </h2>
+            <p style={{ fontSize: 17, color: "rgba(255,255,255,0.8)", margin: "0 auto 36px", maxWidth: 480, lineHeight: 1.6 }}>
+              Start with unlimited personal boards. Invite your team when you're ready — no credit card needed.
+            </p>
+            <button onClick={() => setAuthOpen(true)}
+              style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "15px 34px", borderRadius: 12, fontSize: 16, fontWeight: 700, background: "#fff", color: T.greenDark, border: "none", cursor: "pointer", boxShadow: "0 16px 40px -12px rgba(0,0,0,0.5)", transition: "transform 150ms" }}
+              onMouseEnter={(e) => (e.currentTarget.style.transform = "translateY(-2px)")}
+              onMouseLeave={(e) => (e.currentTarget.style.transform = "translateY(0)")}>
+              Get started free <ArrowRight style={{ width: 18, height: 18 }} />
+            </button>
+            <p style={{ marginTop: 18, fontSize: 13, color: "rgba(255,255,255,0.55)" }}>Free forever · No credit card · Live in seconds</p>
+          </div>
         </Reveal>
       </section>
 
-      {/* ══ FOOTER ══════════════════════════════════════════════════════════════════ */}
-      <footer style={{ background: C.bg, borderTop: `1px solid ${C.border}`, padding: "28px 24px" }}>
+      {/* ══ FOOTER ════════════════════════════════════════════════════════════ */}
+      <footer style={{ background: T.paper, borderTop: `1px solid ${T.line}`, padding: "32px 24px" }}>
         <div style={{ maxWidth: 1160, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
-          <WarpNavLogo />
-          <p style={{ fontSize: 13, color: C.muted }}>© {new Date().getFullYear()} Black Hole · AI website builder</p>
+          <BrandLogo />
+          <p style={{ fontSize: 13, color: T.body }}>© {new Date().getFullYear()} Black Hole · The live collaborative whiteboard</p>
           <div style={{ display: "flex", flexWrap: "wrap", columnGap: 18, rowGap: 8, fontSize: 13 }}>
-            {[["Pricing", "/pricing"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["AI website guide", "/guides/how-to-build-a-website-with-ai"], ["Getting started", "/docs/getting-started"], ["FAQ", "/faq"], ["Contact", "/contact"], ["Showcase", "/showcase"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Advertising", "/adsense-policy"]].map(([label, href]) => (
-              <a key={label} href={href} style={{ color: C.muted, textDecoration: "none", transition: "color 120ms" }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-                onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}>{label}</a>
+            {[["Pricing", "/pricing"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["FAQ", "/faq"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([label, href]) => (
+              <a key={label} href={href} style={{ color: T.body, textDecoration: "none", transition: "color 120ms" }}
+                onMouseEnter={(e) => (e.currentTarget.style.color = T.ink)}
+                onMouseLeave={(e) => (e.currentTarget.style.color = T.body)}>{label}</a>
             ))}
           </div>
         </div>
@@ -985,7 +808,7 @@ function PublicLanding({ user, loading: authLoading }: { user: object | null; lo
   );
 }
 
-// ─── ENTRY ────────────────────────────────────────────────────────────────────
+// ─── ENTRY ─────────────────────────────────────────────────────────────────
 
 function HomePage() {
   const { user, loading } = useAuth();
@@ -997,10 +820,10 @@ function HomePage() {
 
   if (loading || user) {
     return (
-      <div style={{ display: "flex", minHeight: "100vh", alignItems: "center", justifyContent: "center", background: C.bg }}>
-        <Loader2 style={{ width: 30, height: 30, color: C.orange }} className="animate-spin" />
+      <div style={{ display: "flex", minHeight: "100vh", alignItems: "center", justifyContent: "center", background: "#fff" }}>
+        <Loader2 style={{ width: 30, height: 30, color: T.green }} className="animate-spin" />
       </div>
     );
   }
-  return <PublicLanding user={null} loading={false} />;
+  return <PublicLanding />;
 }
