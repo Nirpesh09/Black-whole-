@@ -1,0 +1,17 @@
+# Rebuild the Normal Agent experience
+
+## Experience
+1. **One conversation first.** Open each new Normal Agent run in a full-width chat, with no empty preview beside it. The agent first gives a clear, specific account of what it understood, what the user wants, and what it will do. Keep existing project content available through the workspace controls; do not interrupt the request to show an empty panel.
+2. **Live, inspectable work.** After that opening account, show a restrained vertical task stream inspired by the reference image: only real work appears, in the order it occurs. The agent chooses its next task and the current label from its actual plan and tool results. The active task gets a soft RGB breathing glow cycling 1.5× faster than the present effect; completed, failed, and waiting tasks have distinct still states. Expand a task to see the agent's shareable reasoning/decision, real command and result, or files and changes, as applicable. Never invent progress or expose private chain-of-thought or secrets.
+3. **Finish, then split.** When a site build or edit has actually finished and passed its checks, show a detailed plain-language account of what changed and what was verified, then open the preview alongside chat. For research or non-build requests, keep the chat full-width. If a run fails or needs an answer, keep the single chat view, show the exact issue, and retain access to earlier previews and activity.
+4. **Rebuild `ActivityPanel` from scratch.** Replace its current content with the same live, expandable task language used in chat, rather than a stale snapshot; preserve useful commands, file inspection, differences, failures, and verified checkpoints. Keep it readable on narrow phones and keyboard-accessible.
+
+## Technical approach
+- Update the Normal Agent workspace layout state so first visit/new runs default to chat; move to split only after a verified build/edit result. Preserve the user's explicit Chat/Preview/Split controls and existing published project preview.
+- Make the opening understanding a real streamed, persisted part of the run **before** tool execution; tailor it to the classified intent instead of forcing website generation. Keep final account grounded in completed tool outputs and checks. Preserve the existing score/clarification and Plan versus Build boundaries.
+- Unify the chat task stream and the rebuilt `ActivityPanel` on the existing `data-phase`, `data-step`, tool result, task, diff, and checkpoint events. Pass current message parts/activity to the panel as they change; do not freeze activity when opened. Provide safe summaries of decision inputs; redact command outputs and never render credentials or internal reasoning tokens.
+- Use the current workspace design tokens and existing motion conventions, with a 1.5× faster breathing/glow cycle while work is truly active. Respect reduced-motion settings, avoid unnecessary animation during idle, and do not add simulated delays to make work seem longer.
+- Keep the execution path focused: no extra model pass solely for display, no fake status timers, and no change to command permissions or cost settings. Verify desktop/mobile transitions, opening/closing expansions, streaming and restored history, non-build requests, failed runs, saved files, and successful checked builds; fix any regressions found.
+
+## Scope
+This is the requested Normal Agent interaction and activity rebuild, not a promise of faster model/provider response times or changes to unrelated staff, GitHub, or account issues.
