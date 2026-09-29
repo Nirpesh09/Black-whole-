@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Check, ChevronRight, AlertTriangle, GitCommitHorizontal } from "lucide-react";
 import { collectActivity, summaryLine, type Activity, type AnyPart } from "./activity";
 
@@ -15,13 +15,14 @@ const HUE_SECONDS = 3.5 * (HUES.length - 1);
  * breathing timing is unchanged, and visibility stays tied to real backend activity.
  */
 export function BreathingGlow({ size = 34, hue }: { size?: number; hue?: string }) {
+  const reduceMotion = useReducedMotion();
   const hueCycle = {
     background: HUES,
-    transition: { duration: HUE_SECONDS, repeat: Infinity, ease: "linear" as const },
+    transition: { duration: HUE_SECONDS / 1.5, repeat: Infinity, ease: "linear" as const },
   };
   const breathe = {
     opacity: [0.25, 0.6, 0.25],
-    transition: { duration: 1.2, repeat: Infinity, ease: "easeInOut" as const },
+    transition: { duration: 0.8, repeat: Infinity, ease: "easeInOut" as const },
   };
   return (
     <motion.div
@@ -36,13 +37,13 @@ export function BreathingGlow({ size = 34, hue }: { size?: number; hue?: string 
       <motion.span
         className="absolute inset-0 rounded-full"
         style={{ filter: "blur(36px)" }}
-        animate={{ opacity: breathe.opacity, background: hue ?? hueCycle.background }}
+        animate={reduceMotion ? { opacity: 0.4, background: hue ?? GLOW } : { opacity: breathe.opacity, background: hue ?? hueCycle.background }}
         transition={{ opacity: breathe.transition, background: hue ? undefined : hueCycle.transition }}
       />
       <motion.span
         className="absolute inset-[22%] rounded-full"
         style={{ filter: "blur(8px)" }}
-        animate={{ opacity: breathe.opacity, background: hue ?? hueCycle.background }}
+        animate={reduceMotion ? { opacity: 0.4, background: hue ?? GLOW } : { opacity: breathe.opacity, background: hue ?? hueCycle.background }}
         transition={{ opacity: breathe.transition, background: hue ? undefined : hueCycle.transition }}
       />
     </motion.div>

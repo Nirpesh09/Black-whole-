@@ -1,143 +1,77 @@
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Check, AlertTriangle, ChevronRight, GitCommitHorizontal, X } from "lucide-react";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, FileCode2, GitCommitHorizontal, Loader2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { StepReasoning } from "./StepReasoning";
-import type { Activity, ActivityStep } from "./activity";
-import { summaryLine } from "./activity";
+import { ActivityTree } from "./ActivityTree";
+import { summaryLine, type Activity, type ActivityStep } from "./activity";
 
-/** Does this step carry any real payload worth opening? */
-function hasReasoning(step: ActivityStep) {
-  const input = step.input as Record<string, unknown> | undefined;
-  const output = step.output as Record<string, unknown> | undefined;
-  return Boolean((input && Object.keys(input).length) || (output && Object.keys(output).length));
+type Tab = "steps" | "tasks" | "files" | "commands" | "changes";
+
+function Status({ status }: { status: ActivityStep["status"] }) {
+  if (status === "running") return <Loader2 className="h-4 w-4 animate-spin text-primary motion-reduce:animate-none" aria-label="In progress" />;
+  if (status === "error") return <AlertTriangle className="h-4 w-4 text-destructive" aria-label="Failed" />;
+  return <Check className="h-4 w-4 text-success" aria-label="Done" />;
 }
 
-function StepRow({ step }: { step: ActivityStep }) {
-  const [open, setOpen] = useState(false);
-  const expandable = hasReasoning(step);
-  const output = step.output as Record<string, unknown> | undefined;
-  const screenshot =
-    typeof output?.screenshot === "string" ? (output.screenshot as string) : null;
-  const running = step.status === "running";
-
-  return (
-    <li className="relative pl-6">
-      <span className="absolute left-0 top-1.5">
-        {running ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-label="In progress" />
-        ) : step.status === "error" ? (
-          <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
-        ) : (
-          <Check className="h-3.5 w-3.5 text-emerald-500" />
-        )}
-      </span>
-
-      <button
-        type="button"
-        onClick={() => expandable && setOpen((v) => !v)}
-        disabled={!expandable}
-        className={`group -mx-2 -my-1 flex w-[calc(100%+16px)] items-start gap-2 rounded-lg px-2 py-1 text-left transition-colors ${
-          expandable ? "cursor-pointer hover:bg-card/60" : "cursor-default"
-        }`}
-      >
-        <span className="min-w-0 flex-1">
-          <span
-            className="block text-sm font-medium text-foreground"
-          >
-            {step.label}
+function DetailRows({ steps }: { steps: ActivityStep[] }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+  if (!steps.length) return <p className="text-sm text-muted-foreground">No steps recorded yet.</p>;
+  return <ol className="space-y-1">
+    {steps.map((step) => {
+      const canOpen = step.input !== undefined || step.output !== undefined || !!step.error;
+      const open = expanded === step.key;
+      return <li key={step.key} className="border-b border-border/50 py-2">
+        <Button type="button" variant="ghost" disabled={!canOpen} aria-expanded={canOpen} onClick={() => setExpanded(open ? null : step.key)} className="h-auto w-full justify-start gap-3 whitespace-normal px-1 py-1 text-left disabled:opacity-100">
+          <Status status={step.status} />
+          <span className="min-w-0 flex-1 text-foreground"><span className="block break-words text-sm font-medium">{step.label}</span>
+            {step.detail && <span className="block break-words text-xs text-muted-foreground">{step.detail}</span>}
+            {step.error && <span className="block break-words text-xs text-destructive">{step.error}</span>}
           </span>
-          {step.detail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{step.detail}</p>}
-          {step.error && <p className="mt-0.5 text-xs text-destructive">{step.error}</p>}
-        </span>
-        {expandable && (
-          <ChevronRight
-            className={`mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform group-hover:text-foreground ${
-              open ? "rotate-90" : ""
-            }`}
-          />
-        )}
-      </button>
-
-      <AnimatePresence initial={false}>
-        {open && expandable && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden"
-          >
-            <div className="mt-1.5 rounded-lg border border-border/50 bg-card/40 px-3 py-2">
-              <StepReasoning step={step} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {screenshot && (
-        <img
-          src={screenshot}
-          alt={`Screenshot captured by the agent for ${step.detail ?? step.label}`}
-          className="mt-2 w-full max-w-sm rounded-lg border border-border/60"
-          loading="lazy"
-        />
-      )}
-      {step.ts && (
-        <p className="mt-0.5 text-[10px] tabular-nums text-muted-foreground/70">
-          {new Date(step.ts).toLocaleTimeString()}
-        </p>
-      )}
-    </li>
-  );
+          {step.ts && <time className="hidden shrink-0 text-[10px] tabular-nums text-muted-foreground sm:block">{new Date(step.ts).toLocaleTimeString()}</time>}
+          {canOpen && <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />}
+        </Button>
+        {open && canOpen && <div className="mt-2 min-w-0 overflow-auto rounded-md border border-border bg-background p-3"><StepReasoning step={step} /></div>}
+      </li>;
+    })}
+  </ol>;
 }
 
-/** The expanded, full timeline — rendered in the preview pane. Every step
- *  that carries real input/output is clickable to reveal why the agent did
- *  it, built entirely from data the backend actually returned. */
+/** Live, inspectable work. All labels, statuses, commands and file changes come from streamed events. */
 export function ActivityPanel({ activity, onClose }: { activity: Activity; onClose: () => void }) {
-  return (
-     <div className="flex h-full min-h-0 flex-col bg-card">
-       <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3">
+  const [tab, setTab] = useState<Tab>("steps");
+  const [openDiff, setOpenDiff] = useState<string | null>(null);
+  const commands = activity.steps.filter((s) => s.kind === "tool" && /command/i.test(s.label));
+  const files = [...new Map(activity.files.map((file) => [file.path, file])).values()];
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: "steps", label: "Steps", count: activity.steps.length },
+    { key: "tasks", label: "Tasks", count: activity.tasks.length },
+    { key: "files", label: "Files", count: files.length },
+    { key: "commands", label: "Commands", count: commands.length },
+    { key: "changes", label: "Changes", count: activity.diffs.length },
+  ];
+  const current = [...activity.steps].reverse().find((s) => s.status === "running");
+
+  return <div className="flex h-full min-h-0 flex-col bg-card text-foreground">
+    <header className={`relative shrink-0 border-b border-border px-4 py-4 ${activity.running ? "agent-breathe" : ""}`}>
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-foreground">Activity</p>
-          <p className="truncate text-xs text-muted-foreground">{summaryLine(activity)}</p>
+          <p className="font-display text-base font-semibold">Agent activity</p>
+          <p aria-live="polite" className="mt-1 break-words text-xs text-muted-foreground">{current ? `${current.label}${current.detail ? ` · ${current.detail}` : ""}` : summaryLine(activity)}</p>
         </div>
-        <button
-          onClick={onClose}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border/60 text-muted-foreground hover:text-foreground"
-          aria-label="Back to preview"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Back to preview" title="Back to preview"><X className="h-4 w-4" /></Button>
       </div>
-
-       <div className="workspace-scroll min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
-         <ol className="relative space-y-5 before:absolute before:bottom-2 before:left-[6px] before:top-2 before:w-px before:bg-border">
-          {activity.steps.map((s) => (
-            <StepRow key={s.key} step={s} />
-          ))}
-        </ol>
-
-        {activity.checkpoint && (
-           <div className="mt-6 rounded-lg border border-border bg-secondary/50 p-3">
-            <p className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <GitCommitHorizontal className="h-4 w-4 text-primary" />
-              Checkpoint · {new Date(activity.checkpoint.at).toLocaleString()}
-            </p>
-            <ul className="mt-2 space-y-1">
-              {activity.checkpoint.files.map((f) => (
-                <li key={f.path} className="flex items-center gap-2 text-xs">
-                  <span className="truncate font-mono">{f.path}</span>
-                  <span className="ml-auto shrink-0 text-muted-foreground">
-                    {(f.bytes / 1024).toFixed(1)} KB
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+      {activity.running && <div aria-hidden className="agent-sheen pointer-events-none absolute inset-0" />}
+    </header>
+    <nav aria-label="Activity details" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2">
+      {tabs.map(({ key, label, count }) => <Button key={key} type="button" variant={tab === key ? "secondary" : "ghost"} size="sm" aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)} className="shrink-0 gap-1.5 text-xs">{label}<span className="tabular-nums text-muted-foreground">{count}</span></Button>)}
+    </nav>
+    <div className="workspace-scroll min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+      {tab === "steps" && <ActivityTree steps={activity.steps} live={activity.running} />}
+      {tab === "tasks" && (activity.tasks.length ? <ol className="space-y-3">{activity.tasks.map((task, i) => <li key={`${i}-${task.title}`} className="flex items-start gap-3 text-sm"><Status status={task.status === "failed" ? "error" : task.status === "done" || task.status === "skipped" ? "done" : "running"} /><span className="min-w-0 flex-1 break-words">{task.title}{task.note && <span className="block text-xs text-muted-foreground">{task.note}</span>}</span><span className="text-xs text-muted-foreground">{task.status}</span></li>)}</ol> : <p className="text-sm text-muted-foreground">No task list recorded yet.</p>)}
+      {tab === "files" && (files.length ? <ul className="space-y-2">{files.map((file) => <li key={file.path} className="flex min-w-0 items-center gap-2 border-b border-border/50 py-2 text-sm"><FileCode2 className="h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 break-all font-mono text-xs">{file.path}</span><span className="shrink-0 text-xs text-muted-foreground">{(file.bytes / 1024).toFixed(1)} KB</span></li>)}</ul> : <p className="text-sm text-muted-foreground">No file changes recorded yet.</p>)}
+      {tab === "commands" && <DetailRows steps={commands} />}
+      {tab === "changes" && (activity.diffs.length ? <div className="space-y-2">{activity.diffs.map((diff) => <div key={diff.path} className="overflow-hidden rounded-md border border-border"><Button type="button" variant="ghost" aria-expanded={openDiff === diff.path} onClick={() => setOpenDiff(openDiff === diff.path ? null : diff.path)} className="h-auto w-full justify-start gap-2 rounded-none px-3 py-2 text-left"><FileCode2 className="h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 break-all font-mono text-xs">{diff.path}</span><span className="shrink-0 text-xs text-success">+{diff.added}</span><span className="shrink-0 text-xs text-destructive">−{diff.removed}</span><ChevronDown className={`h-4 w-4 shrink-0 ${openDiff === diff.path ? "rotate-180" : ""}`} /></Button>{openDiff === diff.path && <pre className="max-h-96 overflow-auto border-t border-border bg-background p-3 font-mono text-xs text-muted-foreground">{diff.patch}</pre>}</div>)}</div> : <p className="text-sm text-muted-foreground">No changes recorded yet.</p>)}
+      {activity.checkpoint && <p className="mt-6 flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground"><GitCommitHorizontal className="h-4 w-4 text-primary" />Checkpoint saved · {new Date(activity.checkpoint.at).toLocaleString()}</p>}
     </div>
-  );
+  </div>;
 }

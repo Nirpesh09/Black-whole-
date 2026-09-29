@@ -497,7 +497,7 @@ export const Route = createFileRoute("/api/build-chat")({
               ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
               : "",
           `- score_prompt is how you ask questions now. Never ask in plain prose, and never use ask_clarification when score_prompt is available.`,
-          `- Opening line: before your FIRST tool call, write one short sentence naming what you will start with (e.g. "I'll start by surveying the current state of the code."). Never more than one sentence, never a list.`,
+          `- Before your FIRST tool call, give a brief, concrete understanding in plain language: what the user asked, what you will do, and what you will inspect first. Keep it to 2-3 short sentences; distinguish a question, a connection/setup request, and a code change. Do not promise a site build unless the user asked for one. Do not claim a tool result you have not seen. This opening is shown before the live work stream.`,
           `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
 

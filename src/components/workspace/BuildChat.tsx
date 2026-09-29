@@ -205,6 +205,8 @@ export function BuildChat({
   onOpenActivity,
   activityOpen,
   onBusyChange,
+  onVerifiedEdit,
+  onActivityChange,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
@@ -214,6 +216,8 @@ export function BuildChat({
   onOpenActivity?: (activity: Activity) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onVerifiedEdit?: () => void;
+  onActivityChange?: (activity: Activity) => void;
 }) {
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -269,6 +273,11 @@ export function BuildChat({
   });
 
   const busy = status === "submitted" || status === "streaming";
+  const activityChangeRef = useRef(onActivityChange);
+  activityChangeRef.current = onActivityChange;
+  const verifiedEditRef = useRef(onVerifiedEdit);
+  verifiedEditRef.current = onVerifiedEdit;
+  const lastEditRef = useRef("");
 
   useEffect(() => {
     onBusyChange?.(busy);
@@ -331,18 +340,36 @@ export function BuildChat({
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, status]);
 
+  // Keep the separate Activity view in sync with the same streamed parts as chat.
+  useEffect(() => {
+    const latest = [...messages].reverse().find((m) => m.role === "assistant");
+    if (latest) activityChangeRef.current?.(collectActivity((latest.parts ?? []) as AnyPart[], busy));
+  }, [messages, busy]);
+
   // Push every real build into the live preview panel.
   useEffect(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const parts = (messages[i].parts ?? []) as AnyPart[];
+    if (busy || !historyLoaded || !runStart) return;
+    const latest = messages[messages.length - 1];
+    if (latest?.role === "assistant") {
+      const parts = (latest.parts ?? []) as AnyPart[];
+      const edited = [...parts].reverse().find((p) =>
+        p.type === "tool-apply_patch" && p.state === "output-available" && p.output?.applied === true && p.output?.checks?.ok === true,
+      );
+      if (edited) {
+        const editKey = `${latest.id}:${edited.toolCallId ?? ""}`;
+        if (editKey !== lastEditRef.current) {
+          lastEditRef.current = editKey;
+          verifiedEditRef.current?.();
+        }
+      }
       const built = [...parts]
         .reverse()
         .find(
           (p) =>
-            p.type === "tool-build_website" && p.state === "output-available" && p.output?.code,
+            p.type === "tool-build_website" && p.state === "output-available" && p.output?.code && p.output?.checks?.ok === true,
         );
       if (built) {
-        const key = `${messages[i].id}:${built.toolCallId ?? ""}`;
+        const key = `${latest.id}:${built.toolCallId ?? ""}`;
         if (key !== lastSiteRef.current) {
           lastSiteRef.current = key;
           onSite({
@@ -350,10 +377,9 @@ export function BuildChat({
             files: (built.output.allFiles ?? []) as { path: string; content: string }[],
           });
         }
-        break;
       }
     }
-  }, [messages, onSite]);
+  }, [messages, onSite, busy, historyLoaded, runStart]);
 
   const restore = useServerFn(restorePreviewHtml);
 
