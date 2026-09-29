@@ -81,15 +81,13 @@ function Workspace() {
   const [view, setView] = useState<"preview" | "code" | "activity">("preview");
   const [activity, setActivity] = useState<Activity | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
-  const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">("split");
+  const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">("chat");
   const [githubOpen, setGithubOpen] = useState(false);
   const [previewFull, setPreviewFull] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  // The selected studio layout keeps the conversation rail and work canvas
-  // stable from the first prompt, including before a preview exists.
-  const split = true;
+  const split = focusMode === "split";
   const seededRef = useRef(false);
   const pushFn = useServerFn(pushProjectToGithub);
 
@@ -120,6 +118,7 @@ function Workspace() {
       if (site.files.length) setCodeFiles(site.files);
       setActiveCode(0);
       setView("preview");
+      setFocusMode("split");
       qc.invalidateQueries({ queryKey: ["project", projectId] });
       qc.invalidateQueries({ queryKey: ["projects"] });
       qc.invalidateQueries({ queryKey: ["me"] });
@@ -220,8 +219,7 @@ function Workspace() {
 
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Chat stays full-screen while the agent is working; it splits into
-            two panels only once a real build has finished. */}
+        {/* One conversation until a verified build opens its preview. */}
 
 
         {/* Chat panel */}
@@ -236,7 +234,16 @@ function Workspace() {
             initialPrompt={seedPrompt}
             onSite={onSite}
             activityOpen={view === "activity"}
-            onBusyChange={setBusy}
+            onBusyChange={(working) => {
+              setBusy(working);
+              if (working) { setFocusMode("chat"); setView("preview"); }
+            }}
+            onVerifiedEdit={() => {
+              qc.invalidateQueries({ queryKey: ["project", projectId] });
+              setView("preview");
+              setFocusMode("split");
+            }}
+            onActivityChange={setActivity}
             onOpenActivity={(a) => {
               setActivity(a);
               setView("activity");
