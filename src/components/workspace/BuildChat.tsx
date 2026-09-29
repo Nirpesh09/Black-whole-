@@ -348,14 +348,15 @@ export function BuildChat({
 
   // Push every real build into the live preview panel.
   useEffect(() => {
-    if (busy || !historyLoaded) return;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const parts = (messages[i].parts ?? []) as AnyPart[];
+    if (busy || !historyLoaded || !runStart) return;
+    const latest = messages[messages.length - 1];
+    if (latest?.role === "assistant") {
+      const parts = (latest.parts ?? []) as AnyPart[];
       const edited = [...parts].reverse().find((p) =>
         p.type === "tool-apply_patch" && p.state === "output-available" && p.output?.applied === true && p.output?.checks?.ok === true,
       );
       if (edited) {
-        const editKey = `${messages[i].id}:${edited.toolCallId ?? ""}`;
+        const editKey = `${latest.id}:${edited.toolCallId ?? ""}`;
         if (editKey !== lastEditRef.current) {
           lastEditRef.current = editKey;
           verifiedEditRef.current?.();
@@ -368,7 +369,7 @@ export function BuildChat({
             p.type === "tool-build_website" && p.state === "output-available" && p.output?.code && p.output?.checks?.ok === true,
         );
       if (built) {
-        const key = `${messages[i].id}:${built.toolCallId ?? ""}`;
+        const key = `${latest.id}:${built.toolCallId ?? ""}`;
         if (key !== lastSiteRef.current) {
           lastSiteRef.current = key;
           onSite({
@@ -376,10 +377,9 @@ export function BuildChat({
             files: (built.output.allFiles ?? []) as { path: string; content: string }[],
           });
         }
-        break;
       }
     }
-  }, [messages, onSite, busy, historyLoaded]);
+  }, [messages, onSite, busy, historyLoaded, runStart]);
 
   const restore = useServerFn(restorePreviewHtml);
 

@@ -134,6 +134,17 @@ function Workspace() {
     [qc, projectId, autoSync, pushFn],
   );
 
+  const onBusyChange = useCallback((working: boolean) => {
+    setBusy(working);
+    if (working) { setFocusMode("chat"); setView("preview"); setMobilePane("chat"); }
+  }, []);
+
+  const onVerifiedEdit = useCallback(() => {
+    qc.invalidateQueries({ queryKey: ["project", projectId] });
+    setView("preview");
+    setFocusMode("split");
+  }, [qc, projectId]);
+
 
   const plan = me?.profile?.plan ?? "free";
 
@@ -234,15 +245,8 @@ function Workspace() {
             initialPrompt={seedPrompt}
             onSite={onSite}
             activityOpen={view === "activity"}
-            onBusyChange={(working) => {
-              setBusy(working);
-              if (working) { setFocusMode("chat"); setView("preview"); }
-            }}
-            onVerifiedEdit={() => {
-              qc.invalidateQueries({ queryKey: ["project", projectId] });
-              setView("preview");
-              setFocusMode("split");
-            }}
+            onBusyChange={onBusyChange}
+            onVerifiedEdit={onVerifiedEdit}
             onActivityChange={setActivity}
             onOpenActivity={(a) => {
               setActivity(a);
