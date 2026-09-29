@@ -1,222 +1,329 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import {
-  motion, AnimatePresence, useInView, useScroll, useTransform,
-} from "framer-motion";
+import { createFileRoute } from "@tanstack/react-router";
+import { ArrowRight, Menu, Play, Star, CheckCircle2, Mail, Lock, User, Loader2 } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
+import { useAuth } from "../hooks/use-auth";
 import { toast } from "sonner";
-import {
-  ArrowRight, Loader2, Plus, Globe, RefreshCw, Github, Star,
-  Sparkles, Users, Zap, Layers, Share2, Shield, MousePointer2,
-  Palette, PenTool, ChevronDown,
-} from "lucide-react";
-import { CountUp } from "@/components/dashboard/count-up";
-import { GithubDialog } from "@/components/github/GithubDialog";
-import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
-import { UserMenu } from "@/components/cosmic/user-menu";
-import { detectUrls } from "@/components/agent/ComposerPlus";
-import { useAuth } from "@/hooks/use-auth";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
-import { WarpLogo } from "@/components/WarpLogo";
-import { FlowerField3D } from "@/components/cosmic/flower-field-3d";
-import { LiveWhiteboard } from "@/components/home/LiveWhiteboard";
+import { supabase } from "../integrations/supabase/client";
+import { lovable } from "../integrations/lovable";
+import { motion, AnimatePresence } from "framer-motion";
 
 export const Route = createFileRoute("/")({
-  ssr: false,
-  head: () => ({
-    meta: [
-      { title: "Black Hole — The Live Collaborative Whiteboard | blackwhole.online" },
-      { name: "description", content: "Black Hole is a real-time collaborative whiteboard. Brainstorm, diagram, and design together on an infinite canvas — describe an idea and watch it come to life with your whole team." },
-      { property: "og:title", content: "Black Hole — The Live Collaborative Whiteboard" },
-      { property: "og:description", content: "Brainstorm, diagram, and design together on an infinite canvas in real time." },
-      { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
-      { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [{ rel: "canonical", href: "https://blackwhole.online/" }],
-  }),
   component: HomePage,
 });
 
-// ─── Tokens ─────────────────────────────────────────────────────────────────
-// C = auth modal (kept). T = light professional page.
+export default function HomePage() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const [authOpen, setAuthOpen] = useState(false);
 
-const C = {
-  text: "#101010", muted: "#6B7280", border: "rgba(15,23,42,0.10)",
-  white: "#FFFFFF", green: "#16A34A", greenHov: "#15803D",
-} as const;
-
-const T = {
-  ink: "#0B1220", body: "#4B5563", faint: "#94A3B8",
-  line: "rgba(15,23,42,0.08)", paper: "#FFFFFF", soft: "#F5F8F6",
-  green: "#16A34A", greenDark: "#15803D", sky: "#0EA5E9",
-  violet: "#7C3AED", amber: "#F59E0B",
-} as const;
-
-// ─── Constants ─────────────────────────────────────────────────────────────
-
-const PLACEHOLDER_CYCLE = [
-  "A product roadmap for Q3…",
-  "A user-journey flow for checkout…",
-  "A brainstorm board for our offsite…",
-  "A system architecture diagram…",
-  "A wireframe for the new dashboard…",
-  "A retro board for last sprint…",
-  "A mind map for my thesis…",
-  "A kanban board for the launch…",
-];
-
-const CATEGORY_CHIPS = [
-  { label: "Brainstorm", icon: Sparkles },
-  { label: "Flowchart", icon: Share2 },
-  { label: "Wireframe", icon: PenTool },
-  { label: "Mind map", icon: Layers },
-  { label: "Kanban", icon: Palette },
-];
-
-const EXAMPLE_PROMPTS = [
-  "A product roadmap board with three swimlanes",
-  "A user-journey flow for our onboarding",
-  "A brainstorm canvas for our team offsite",
-  "A system architecture diagram with services",
-  "A retro board: start, stop, continue",
-];
-
-const HERO_MESSAGES = [
-  "Think together, in real time.",
-  "Your team's infinite canvas.",
-  "From idea to diagram in seconds.",
-  "Where great ideas take shape.",
-];
-
-const STATS: { value: number; suffix: string; label: string; tint: string; decimals?: number }[] = [
-  { value: 2400000, suffix: "+", label: "Boards created", tint: T.green },
-  { value: 190, suffix: "+", label: "Countries", tint: T.sky },
-  { value: 99.9, suffix: "%", label: "Uptime", tint: T.violet, decimals: 1 },
-  { value: 4.9, suffix: "/5", label: "Average rating", tint: T.amber, decimals: 1 },
-];
-
-const FEATURES = [
-  { icon: Users, title: "Real-time multiplayer", desc: "See every cursor, edit, and comment the instant it happens. Your whole team on one living canvas — no refreshes, no conflicts." },
-  { icon: Sparkles, title: "AI that draws for you", desc: "Describe a board in plain English and watch it assemble — sticky notes, flows, diagrams, and layouts generated in seconds." },
-  { icon: Layers, title: "Infinite canvas", desc: "Zoom from a single sticky note to an org-wide map. Frames, sections, and smart layers keep everything organized." },
-  { icon: Share2, title: "Share anything", desc: "One link shares a board, a frame, or a live presentation. Fine-grained permissions keep the right people in." },
-  { icon: Zap, title: "Lightning fast", desc: "Built on a realtime engine that stays buttery smooth with thousands of objects and dozens of collaborators." },
-  { icon: Shield, title: "Enterprise-ready", desc: "SSO, SCIM, audit logs, and SOC 2 compliance. Your ideas stay private, secure, and always yours." },
-];
-
-const HOW_IT_WORKS = [
-  { step: "01", title: "Describe or draw", desc: "Start with a prompt or a blank canvas. Sketch freely, drop sticky notes, or let AI scaffold the whole board." },
-  { step: "02", title: "Collaborate live", desc: "Invite your team with a link. Everyone edits together in real time — cursors, comments, and reactions included." },
-  { step: "03", title: "Ship the outcome", desc: "Turn the board into a flow, a doc, or a presentation. Export, embed, or present without leaving the canvas." },
-];
-
-const TESTIMONIALS = [
-  { name: "Sarah K.", role: "Design Lead, Northwind", quote: "Black Hole replaced three tools for us. Our whole team ideates on one canvas and the AI scaffolding saves hours every week." },
-  { name: "Marcus T.", role: "PM, Lattice", quote: "Remote workshops finally feel alive. Watching everyone's cursor move in real time completely changed how we run sessions." },
-  { name: "Priya M.", role: "Founder, Kiteworks", quote: "I described our roadmap in one sentence and had a beautiful board in seconds. It's genuinely magical." },
-  { name: "James O.", role: "Eng Manager, Vercel", quote: "Fast, smooth, and reliable even with fifty people on a board. It's the whiteboard we always wished we had." },
-];
-
-const FAQ_ITEMS = [
-  { q: "Is Black Hole really free to start?", a: "Yes. The Starter plan gives you unlimited personal boards and up to 3 collaborators with no credit card required. Upgrade anytime for larger teams and advanced features." },
-  { q: "How does real-time collaboration work?", a: "Every change syncs instantly across all participants through our realtime engine. You'll see live cursors, selections, comments, and edits with sub-100ms latency anywhere in the world." },
-  { q: "What can the AI actually build?", a: "Describe a board in plain English and the AI generates sticky notes, flowcharts, mind maps, wireframes, diagrams, and full layouts — all fully editable on the canvas." },
-  { q: "Can I use my own tools alongside it?", a: "Absolutely. Embed Figma, Loom, docs, and live websites directly on the canvas, and connect Slack, Jira, and more through integrations." },
-  { q: "Is my data secure?", a: "We're SOC 2 Type II compliant with SSO, SCIM, encryption in transit and at rest, and granular sharing controls. You own everything you create." },
-];
-
-const COMPANIES = ["Atlassian", "Coinbase", "Duolingo", "Google", "Spotify", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Notion", "GitHub"];
-const LOGOS_ROW = [...COMPANIES, ...COMPANIES, ...COMPANIES];
-const LOGO_MARKS: Record<string, { slug: string; weight?: number; tracking?: string }> = {
-  Atlassian: { slug: "atlassian", weight: 700 }, Coinbase: { slug: "coinbase", weight: 500 },
-  Duolingo: { slug: "duolingo", weight: 800 }, Google: { slug: "google", weight: 500 },
-  Spotify: { slug: "spotify", weight: 700 }, Shopify: { slug: "shopify", weight: 700 },
-  Stripe: { slug: "stripe", weight: 700 }, Vercel: { slug: "vercel", weight: 600 },
-  Linear: { slug: "linear", weight: 600 }, Figma: { slug: "figma", weight: 600 },
-  Notion: { slug: "notion", weight: 600 }, GitHub: { slug: "github", weight: 600 },
-};
-
-// ─── Utilities ───────────────────────────────────────────────────────────────
-
-function useScrolledPast(px: number) {
-  const [past, setPast] = useState(false);
   useEffect(() => {
-    const h = () => setPast(window.scrollY > px);
-    window.addEventListener("scroll", h, { passive: true });
-    h();
-    return () => window.removeEventListener("scroll", h);
-  }, [px]);
-  return past;
+    if (user) navigate({ to: "/dashboard", replace: true });
+  }, [navigate, user]);
+
+  if (loading || user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FDFBF7]">
+        <div className="animate-spin w-8 h-8 border-4 border-[#14532D] border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  return <PublicLanding authOpen={authOpen} setAuthOpen={setAuthOpen} />;
 }
 
-function AnimatedPlaceholder({ visible }: { visible: boolean }) {
-  const [idx, setIdx] = useState(0);
-  useEffect(() => {
-    if (!visible) return;
-    const id = setInterval(() => setIdx((i) => (i + 1) % PLACEHOLDER_CYCLE.length), 2600);
-    return () => clearInterval(id);
-  }, [visible]);
+function PublicLanding({ authOpen, setAuthOpen }: { authOpen: boolean; setAuthOpen: (b: boolean) => void }) {
   return (
-    <AnimatePresence mode="wait">
-      {visible && (
-        <motion.span
-          key={idx}
-          initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.22 }}
-          style={{ pointerEvents: "none", position: "absolute", left: 0, top: 0, fontSize: 15, lineHeight: 1.6, userSelect: "none", color: "rgba(255,255,255,0.55)" }}
-        >
-          {PLACEHOLDER_CYCLE[idx]}
-        </motion.span>
-      )}
-    </AnimatePresence>
+    <div className="min-h-screen bg-[#FDFBF7] text-[#0A0A0A] font-sans antialiased overflow-x-hidden selection:bg-[#14532D] selection:text-white">
+      {/* ── NAVIGATION ── */}
+      <nav className="fixed top-0 w-full z-50 bg-[#FDFBF7]/80 backdrop-blur-md border-b border-[#E5E0D8]">
+        <div className="max-w-[1200px] mx-auto px-6 h-20 flex items-center justify-between">
+          <div className="flex items-center gap-8">
+            <Link to="/" className="flex items-center gap-2 group">
+              <div className="w-8 h-8 rounded bg-[#14532D] flex items-center justify-center transition-transform group-hover:scale-105">
+                <div className="w-3 h-3 bg-white rounded-sm" />
+              </div>
+              <span className="font-bold text-xl tracking-tight">Black Hole</span>
+            </Link>
+
+            <div className="hidden md:flex items-center gap-6">
+              <a href="#features" className="text-[15px] font-medium text-[#4A4A4A] hover:text-[#14532D] transition-colors">Features</a>
+              <a href="#solutions" className="text-[15px] font-medium text-[#4A4A4A] hover:text-[#14532D] transition-colors">Solutions</a>
+              <a href="#pricing" className="text-[15px] font-medium text-[#4A4A4A] hover:text-[#14532D] transition-colors">Pricing</a>
+              <a href="#resources" className="text-[15px] font-medium text-[#4A4A4A] hover:text-[#14532D] transition-colors">Resources</a>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <button onClick={() => setAuthOpen(true)} className="hidden md:block text-[15px] font-medium text-[#0A0A0A] hover:text-[#14532D] transition-colors">Log in</button>
+            <button onClick={() => setAuthOpen(true)} className="flex items-center justify-center h-10 px-5 rounded-full bg-[#14532D] text-white text-[14px] font-semibold hover:bg-[#0F4022] transition-colors shadow-sm">Get Started Free</button>
+            <button className="md:hidden p-2 text-[#0A0A0A]">
+              <Menu size={24} />
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <main className="pt-20">
+        {/* ── HERO SECTION ── */}
+        <section className="relative px-6 pt-24 pb-32 md:pt-32 md:pb-40 overflow-hidden">
+          <div className="max-w-[1200px] mx-auto grid lg:grid-cols-[1fr,1.1fr] gap-16 items-center">
+
+            {/* Hero Text */}
+            <div className="relative z-10 max-w-xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#E8F3EA] text-[#14532D] text-[13px] font-bold tracking-wide uppercase mb-8 border border-[#D1E6D4]">
+                <span className="w-2 h-2 rounded-full bg-[#14532D] animate-pulse" />
+                Black Hole 2.0 is live
+              </div>
+
+              <h1 className="text-[clamp(3rem,6vw,4.5rem)] leading-[1.05] font-extrabold tracking-tight text-[#0A0A0A] mb-6">
+                Where ideas <br />
+                <span className="text-[#14532D] relative inline-block">
+                  take root.
+                  <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M2 10C50 2 150 2 198 10" stroke="#14532D" strokeWidth="4" strokeLinecap="round" />
+                  </svg>
+                </span>
+              </h1>
+
+              <p className="text-[clamp(1.1rem,2vw,1.25rem)] text-[#4A4A4A] leading-[1.6] mb-10">
+                The visual workspace that brings your team's thoughts, plans, and designs into one endlessly calm, collaborative environment.
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                <button onClick={() => setAuthOpen(true)} className="flex items-center justify-center h-14 px-8 rounded-full bg-[#14532D] text-white text-[16px] font-semibold hover:bg-[#0F4022] transition-colors shadow-lg hover:shadow-xl hover:-translate-y-0.5 duration-200 gap-2 w-full sm:w-auto">Start mapping free <ArrowRight size={18} /></button>
+                <button className="flex items-center justify-center h-14 px-8 rounded-full bg-white text-[#0A0A0A] text-[16px] font-semibold border border-[#E5E0D8] hover:border-[#14532D] hover:bg-[#FDFBF7] transition-all w-full sm:w-auto gap-2 group">
+                  <div className="w-6 h-6 rounded-full bg-[#E8F3EA] flex items-center justify-center group-hover:bg-[#14532D] transition-colors">
+                    <Play size={10} className="text-[#14532D] group-hover:text-white ml-0.5" fill="currentColor" />
+                  </div>
+                  See how it works
+                </button>
+              </div>
+
+              <div className="mt-10 flex items-center gap-4 text-[14px] text-[#6A6A6A] font-medium">
+                <div className="flex -space-x-2">
+                  <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop" alt="User" className="w-8 h-8 rounded-full border-2 border-[#FDFBF7]" />
+                  <img src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=100&h=100&fit=crop" alt="User" className="w-8 h-8 rounded-full border-2 border-[#FDFBF7]" />
+                  <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop" alt="User" className="w-8 h-8 rounded-full border-2 border-[#FDFBF7]" />
+                  <div className="w-8 h-8 rounded-full border-2 border-[#FDFBF7] bg-[#E8F3EA] text-[#14532D] flex items-center justify-center text-xs font-bold">+2k</div>
+                </div>
+                <p>Loved by forward-thinking teams</p>
+              </div>
+            </div>
+
+            {/* Hero Image/Visual */}
+            <div className="relative z-10 lg:h-[600px] flex items-center justify-center">
+              <div className="absolute inset-0 bg-[#E8F3EA] rounded-[40px] transform rotate-3 scale-105 opacity-50 blur-sm"></div>
+              <div className="relative w-full h-full rounded-[32px] overflow-hidden shadow-2xl border border-[#E5E0D8] bg-white group">
+                <img
+                  src="https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&q=80&w=1600"
+                  alt="Lush meadow representing growth and collaboration"
+                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#14532D]/40 to-transparent"></div>
+
+                {/* Floating UI Elements over image */}
+                <div className="absolute bottom-8 left-8 right-8 bg-white/90 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-lg transform translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500 delay-100">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-10 h-10 rounded-full bg-[#14532D] flex items-center justify-center text-white font-bold">JD</div>
+                    <div>
+                      <p className="text-[14px] font-bold text-[#0A0A0A]">Product Strategy Q3</p>
+                      <p className="text-[12px] text-[#6A6A6A]">Updated 2 mins ago</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <div className="h-2 rounded-full bg-[#E8F3EA] w-3/4"></div>
+                    <div className="h-2 rounded-full bg-[#14532D] w-1/4"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── LOGOS ── */}
+        <section className="py-10 border-y border-[#E5E0D8] bg-white">
+          <div className="max-w-[1200px] mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-8 opacity-60 grayscale hover:grayscale-0 transition-all duration-500">
+             <span className="text-[13px] font-bold tracking-widest uppercase text-[#8A8A8A]">Trusted by</span>
+             <div className="flex flex-wrap justify-center gap-10 md:gap-16">
+               <div className="text-xl font-black font-serif">Nordic.</div>
+               <div className="text-xl font-bold tracking-tighter">OAK&CO</div>
+               <div className="text-xl font-bold italic">Lumina</div>
+               <div className="text-xl font-black uppercase">Vertex</div>
+             </div>
+          </div>
+        </section>
+
+        {/* ── FEATURES ── */}
+        <section id="features" className="py-32 px-6">
+          <div className="max-w-[1200px] mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-20">
+              <h2 className="text-[clamp(2rem,4vw,3rem)] font-extrabold tracking-tight text-[#0A0A0A] mb-6">
+                Cultivate your workflow
+              </h2>
+              <p className="text-[18px] text-[#4A4A4A] leading-[1.6]">
+                Everything you need to map out complex projects, without the clutter. Designed for clarity, speed, and peace of mind.
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-8">
+              {[
+                { title: "Infinite Canvas", desc: "A boundless space that grows with your ideas. Never run out of room for your next big breakthrough.", icon: <div className="w-6 h-6 border-2 border-[#14532D] rounded-sm" /> },
+                { title: "Real-time Sync", desc: "See your team's cursors dance across the board. Collaborate seamlessly, no matter where you are.", icon: <div className="w-6 h-6 border-2 border-[#14532D] rounded-full" /> },
+                { title: "Zen Mode", desc: "Hide the UI and immerse yourself in the flow. Pure focus for your most important work.", icon: <div className="w-6 h-6 border-b-2 border-r-2 border-[#14532D] transform rotate-45" /> }
+              ].map((f, i) => (
+                <div key={i} className="p-8 rounded-[24px] bg-white border border-[#E5E0D8] hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                  <div className="w-12 h-12 rounded-xl bg-[#E8F3EA] flex items-center justify-center mb-6 text-[#14532D]">
+                    {f.icon}
+                  </div>
+                  <h3 className="text-[20px] font-bold text-[#0A0A0A] mb-3">{f.title}</h3>
+                  <p className="text-[15px] text-[#6A6A6A] leading-[1.6]">{f.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── SHOWCASE / IMAGE TEXT SPLIT ── */}
+        <section id="solutions" className="py-32 px-6 bg-white border-y border-[#E5E0D8]">
+          <div className="max-w-[1200px] mx-auto grid lg:grid-cols-2 gap-16 items-center">
+            <div className="order-2 lg:order-1 rounded-[32px] overflow-hidden shadow-2xl relative h-[500px]">
+              <img
+                src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&q=80&w=1200"
+                alt="Modern collaborative workspace"
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            </div>
+            <div className="order-1 lg:order-2">
+              <h2 className="text-[clamp(2rem,3.5vw,2.5rem)] font-extrabold tracking-tight text-[#0A0A0A] mb-6">
+                Plant the seed. <br/> Watch it grow.
+              </h2>
+              <p className="text-[18px] text-[#4A4A4A] leading-[1.6] mb-8">
+                From rough sketches to polished diagrams, Black Hole provides the rich soil your team needs to flourish. Connect the dots and see the bigger picture.
+              </p>
+              <ul className="space-y-4 mb-10">
+                {["Intuitive drag-and-drop mechanics", "Hundreds of pre-built natural templates", "Export to high-res PDF or PNG instantly"].map((item, i) => (
+                  <li key={i} className="flex items-center gap-3 text-[16px] font-medium text-[#0A0A0A]">
+                    <CheckCircle2 size={20} className="text-[#14532D]" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <a href="#features" className="inline-flex items-center gap-2 text-[#14532D] font-bold text-[16px] hover:gap-3 transition-all">
+                Explore all features <ArrowRight size={18} />
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* ── TESTIMONIAL ── */}
+        <section className="py-32 px-6 text-center">
+          <div className="max-w-[800px] mx-auto">
+            <div className="flex justify-center gap-1 mb-8">
+              {[...Array(5)].map((_, i) => (
+                <Star key={i} size={24} className="fill-[#14532D] text-[#14532D]" />
+              ))}
+            </div>
+            <blockquote className="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-[#0A0A0A] leading-[1.4] tracking-tight mb-12">
+              "Switching to Black Hole was a breath of fresh air. It feels less like software and more like a quiet room where we can actually think."
+            </blockquote>
+            <div className="flex items-center justify-center gap-4">
+              <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&q=80&w=150" alt="Sarah Jenkins" className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-md" />
+              <div className="text-left">
+                <div className="font-bold text-[#0A0A0A]">Sarah Jenkins</div>
+                <div className="text-[14px] text-[#6A6A6A]">Design Director, Lumina</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── CTA ── */}
+        <section id="pricing" className="py-32 px-6 relative overflow-hidden">
+          {/* Background Image behind CTA */}
+          <div className="absolute inset-0 z-0">
+             <img src="https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&q=80&w=2000" alt="Forest" className="w-full h-full object-cover" />
+             <div className="absolute inset-0 bg-[#14532D]/90 mix-blend-multiply"></div>
+          </div>
+
+          <div className="relative z-10 max-w-[800px] mx-auto text-center text-white">
+            <h2 className="text-[clamp(2.5rem,5vw,4rem)] font-extrabold tracking-tight mb-6">
+              Ready to break ground?
+            </h2>
+            <p className="text-[18px] text-white/80 leading-[1.6] mb-10 max-w-xl mx-auto">
+              Join thousands of teams creating clarity from chaos. Your first 3 boards are on us, forever.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <button onClick={() => setAuthOpen(true)} className="flex items-center justify-center h-14 px-8 rounded-full bg-white text-[#14532D] text-[16px] font-bold hover:bg-[#FDFBF7] transition-colors shadow-lg hover:shadow-xl w-full sm:w-auto">Get Started for Free</button>
+              <span className="text-[13px] text-white/60">No credit card required.</span>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* ── FOOTER ── */}
+      <footer className="bg-white border-t border-[#E5E0D8] pt-20 pb-10 px-6">
+        <div className="max-w-[1200px] mx-auto grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-10 mb-16">
+          <div className="col-span-2 lg:col-span-2">
+            <Link to="/" className="flex items-center gap-2 mb-6">
+              <div className="w-6 h-6 rounded bg-[#14532D] flex items-center justify-center">
+                <div className="w-2 h-2 bg-white rounded-sm" />
+              </div>
+              <span className="font-bold text-lg tracking-tight">Black Hole</span>
+            </Link>
+            <p className="text-[14px] text-[#6A6A6A] leading-[1.6] max-w-xs">
+              Designing a calmer, more focused future of work. Built with intention.
+            </p>
+          </div>
+
+          <div>
+            <h4 className="font-bold text-[#0A0A0A] mb-4 text-[15px]">Product</h4>
+            <ul className="space-y-3 text-[14px] text-[#6A6A6A]">
+              <li><a href="#features" className="hover:text-[#14532D]">Features</a></li>
+              <li><a href="#" className="hover:text-[#14532D]">Integrations</a></li>
+              <li><a href="#pricing" className="hover:text-[#14532D]">Pricing</a></li>
+              <li><a href="#" className="hover:text-[#14532D]">Changelog</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 id="resources" className="font-bold text-[#0A0A0A] mb-4 text-[15px]">Resources</h4>
+            <ul className="space-y-3 text-[14px] text-[#6A6A6A]">
+              <li><a href="#" className="hover:text-[#14532D]">Community</a></li>
+              <li><a href="#" className="hover:text-[#14532D]">Help Center</a></li>
+              <li><a href="#" className="hover:text-[#14532D]">Guides</a></li>
+              <li><a href="#" className="hover:text-[#14532D]">Blog</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="font-bold text-[#0A0A0A] mb-4 text-[15px]">Company</h4>
+            <ul className="space-y-3 text-[14px] text-[#6A6A6A]">
+              <li><a href="#" className="hover:text-[#14532D]">About Us</a></li>
+              <li><a href="#" className="hover:text-[#14532D]">Careers</a></li>
+              <li><a href="#" className="hover:text-[#14532D]">Legal</a></li>
+              <li><a href="#" className="hover:text-[#14532D]">Contact</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="max-w-[1200px] mx-auto flex flex-col md:flex-row items-center justify-between pt-8 border-t border-[#E5E0D8] text-[13px] text-[#8A8A8A]">
+          <p>© {new Date().getFullYear()} Black Hole Inc. All rights reserved.</p>
+          <div className="flex gap-6 mt-4 md:mt-0">
+            <a href="#" className="hover:text-[#14532D]">Twitter</a>
+            <a href="#" className="hover:text-[#14532D]">LinkedIn</a>
+            <a href="#" className="hover:text-[#14532D]">GitHub</a>
+          </div>
+        </div>
+      </footer>
+
+      <AnimatePresence>
+        {authOpen && <AuthModal open={authOpen} prompt="" onClose={() => setAuthOpen(false)} />}
+      </AnimatePresence>
+    </div>
   );
 }
 
-function RotatingHeroHeadline() {
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setIndex((c) => (c + 1) % HERO_MESSAGES.length), 3400);
-    return () => window.clearInterval(timer);
-  }, []);
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.h1
-        key={index}
-        initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        exit={{ opacity: 0, y: -20, filter: "blur(8px)" }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        aria-live="polite"
-        style={{
-          margin: 0, fontSize: "clamp(2.4rem, 6vw, 4.6rem)", fontWeight: 800,
-          letterSpacing: "-0.03em", lineHeight: 1.05, color: "#fff",
-          textShadow: "0 2px 30px rgba(0,0,0,0.35), 0 1px 4px rgba(0,0,0,0.4)",
-        }}
-      >
-        {HERO_MESSAGES[index]}
-      </motion.h1>
-    </AnimatePresence>
-  );
-}
 
-function Reveal({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.12 });
-  return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 28 }}
-      animate={inView ? { opacity: 1, y: 0 } : {}}
-      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay }}
-    >
-      {children}
-    </motion.div>
-  );
-}
 
 function GoogleIcon() {
   return (
@@ -229,19 +336,6 @@ function GoogleIcon() {
   );
 }
 
-function BrandLogo({ light = false }: { light?: boolean }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-      <WarpLogo size={30} animated={false} />
-      <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.02em", color: light ? "#fff" : T.ink, textShadow: light ? "0 1px 8px rgba(0,0,0,0.3)" : "none" }}>
-        Black Hole
-      </span>
-    </div>
-  );
-}
-
-// ─── Auth Modal (functional logic preserved) ─────────────────────────────────
-
 function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; onClose: () => void }) {
   const [mode, setMode] = useState<"signin" | "signup">("signup");
   const [email, setEmail] = useState("");
@@ -250,6 +344,10 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const navigate = useNavigate();
+
+  const T = { green: "#14532D", ink: "#0A0A0A", line: "#E5E0D8", soft: "#FDFBF7", white: "#FFF" };
+
+  if (!open) return null;
 
   function savePrompt() {
     if (prompt.trim()) localStorage.setItem("warp_pending_prompt", prompt.trim());
@@ -272,14 +370,14 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email || !password) return;
-    savePrompt();
     setLoading(true);
+    savePrompt();
     try {
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
-          email, password,
-          options: { emailRedirectTo: window.location.origin, data: { display_name: name.trim() || email.split("@")[0] } },
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin, data: { display_name: name.trim() || email.split("@")[0], prompt_memory: prompt } },
         });
         if (error) throw error;
         const { data: sess } = await supabase.auth.getSession();
@@ -293,537 +391,72 @@ function AuthModal({ open, prompt, onClose }: { open: boolean; prompt: string; o
       }
       onClose();
       navigate({ to: "/" });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Authentication failed");
+    } catch (err: any) {
+      toast.error(err.message || "An error occurred");
+    } finally {
       setLoading(false);
     }
   }
 
-  const inp: React.CSSProperties = {
-    width: "100%", padding: "10px 12px", border: `1px solid ${C.border}`,
-    borderRadius: 8, fontSize: 14, color: C.text, background: C.white,
-    outline: "none", boxSizing: "border-box", transition: "border-color 150ms",
-  };
-
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="p-0 overflow-hidden gap-0" style={{ maxWidth: 820, width: "95vw", borderRadius: 16, border: "none", boxShadow: "0 24px 80px rgba(0,0,0,0.18)" }}>
-        <div style={{ display: "flex", minHeight: 500 }}>
-          <div style={{ flex: "0 0 360px", padding: "40px 36px", display: "flex", flexDirection: "column", background: C.white }}>
-            <Link to="/" onClick={onClose} style={{ textDecoration: "none", marginBottom: 28, display: "inline-flex" }}>
-              <BrandLogo />
-            </Link>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: C.text, marginBottom: 4 }}>
-              {mode === "signin" ? "Log in to your account" : "Create your account"}
-            </h2>
-            <p style={{ fontSize: 13, color: C.muted, marginBottom: 22 }}>
-              {mode === "signin" ? "Welcome back to Black Hole." : "Start with unlimited personal boards — no credit card."}
-            </p>
-            <button type="button" onClick={handleGoogle} disabled={googleLoading}
-              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", padding: "10px 16px", border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 14, fontWeight: 500, color: C.text, background: C.white, cursor: "pointer", marginBottom: 16, transition: "border-color 150ms, box-shadow 150ms" }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#999"; e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.07)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.boxShadow = "none"; }}>
-              {googleLoading ? <Loader2 style={{ width: 16, height: 16 }} className="animate-spin" /> : <GoogleIcon />}
-              Continue with Google
-            </button>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-              <div style={{ flex: 1, height: 1, background: C.border }} />
-              <span style={{ fontSize: 12, color: C.muted }}>or</span>
-              <div style={{ flex: 1, height: 1, background: C.border }} />
-            </div>
-            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {mode === "signup" && (
-                <input type="text" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} style={inp}
-                  onFocus={(e) => (e.currentTarget.style.borderColor = C.green)} onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
-              )}
-              <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} style={inp}
-                onFocus={(e) => (e.currentTarget.style.borderColor = C.green)} onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
-              <input type="password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} style={inp}
-                onFocus={(e) => (e.currentTarget.style.borderColor = C.green)} onBlur={(e) => (e.currentTarget.style.borderColor = C.border)} />
-              {mode === "signin" && (
-                <div style={{ textAlign: "right" }}>
-                  <a href="/auth" style={{ fontSize: 12, color: C.green, textDecoration: "none" }}>Forgot password?</a>
-                </div>
-              )}
-              <button type="submit" disabled={loading}
-                style={{ padding: "11px", borderRadius: 8, background: C.green, color: "#fff", fontSize: 14, fontWeight: 600, border: "none", cursor: "pointer", opacity: loading ? 0.72 : 1, transition: "opacity 150ms, background 150ms" }}
-                onMouseEnter={(e) => !loading && (e.currentTarget.style.background = C.greenHov)}
-                onMouseLeave={(e) => (e.currentTarget.style.background = C.green)}>
-                {loading ? <Loader2 style={{ width: 14, height: 14, display: "inline", verticalAlign: "middle" }} className="animate-spin" /> : mode === "signin" ? "Log In" : "Create Account"}
-              </button>
-            </form>
-            <p style={{ marginTop: 20, fontSize: 13, color: C.muted, textAlign: "center" }}>
-              {mode === "signin" ? "New to Black Hole? " : "Already have an account? "}
-              <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-                style={{ color: C.green, fontWeight: 600, background: "none", border: "none", cursor: "pointer", fontSize: 13 }}>
-                {mode === "signin" ? "Sign up" : "Log in"}
-              </button>
-            </p>
-          </div>
-          <div className="hidden sm:block" style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-            <img src="/images/hero-grassland.png" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.55) 100%)" }} />
-            <div style={{ position: "absolute", bottom: 36, left: 32, right: 32 }}>
-              <p style={{ color: "rgba(255,255,255,0.75)", fontSize: 15, marginBottom: 10 }}>Ideas take shape on</p>
-              <BrandLogo light />
-            </div>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
+    <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }} onClick={onClose} />
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
+        style={{ position: "relative", width: "100%", maxWidth: 440, background: "#fff", borderRadius: 24, padding: 32, boxShadow: "0 24px 60px rgba(0,0,0,0.4)" }}>
 
-// ─── PUBLIC LANDING ───────────────────────────────────────────────────────────
-
-function PublicLanding() {
-  const [prompt, setPrompt] = useState("");
-  const [authOpen, setAuthOpen] = useState(false);
-  const [githubOpen, setGithubOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [exampleIdx, setExampleIdx] = useState(0);
-  const [tIdx, setTIdx] = useState(0);
-  const scrolled = useScrolledPast(60);
-  const taRef = useRef<HTMLTextAreaElement>(null);
-  const { user, loading: authLoading } = useAuth();
-
-  const heroRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
-  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "22%"]);
-  const contentY = useTransform(scrollYProgress, [0, 1], ["0%", "-14%"]);
-  const heroFade = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("warp_pending_prompt");
-    if (saved) { setPrompt(saved); localStorage.removeItem("warp_pending_prompt"); }
-  }, []);
-  useEffect(() => {
-    const id = setInterval(() => setTIdx((i) => (i + 1) % TESTIMONIALS.length), 4800);
-    return () => clearInterval(id);
-  }, []);
-  useEffect(() => {
-    const ta = taRef.current;
-    if (ta) { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 180) + "px"; }
-  }, [prompt]);
-
-  function handleSubmit() {
-    if (!prompt.trim()) return;
-    localStorage.setItem("warp_pending_prompt", prompt.trim());
-    setAuthOpen(true);
-  }
-  function tryExample() {
-    const next = (exampleIdx + 1) % EXAMPLE_PROMPTS.length;
-    setExampleIdx(next);
-    setPrompt(EXAMPLE_PROMPTS[next]);
-    taRef.current?.focus();
-  }
-
-  const navLink: React.CSSProperties = {
-    padding: "6px 12px", borderRadius: 8, fontSize: 14, fontWeight: 500,
-    color: scrolled ? T.body : "rgba(255,255,255,0.9)",
-    textDecoration: "none", transition: "color 120ms",
-    textShadow: scrolled ? "none" : "0 1px 6px rgba(0,0,0,0.25)",
-  };
-
-  return (
-    <div style={{ background: T.paper, color: T.ink, minHeight: "100vh", fontFamily: "var(--font-sans)" }}>
-      <AuthModal open={authOpen} prompt={prompt} onClose={() => setAuthOpen(false)} />
-      <GithubDialog open={githubOpen} onOpenChange={setGithubOpen} />
-
-      {/* ══ NAV ═══════════════════════════════════════════════════════════════ */}
-      <header style={{
-        position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
-        background: scrolled ? "rgba(255,255,255,0.82)" : "transparent",
-        borderBottom: scrolled ? `1px solid ${T.line}` : "1px solid transparent",
-        backdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
-        WebkitBackdropFilter: scrolled ? "blur(18px) saturate(160%)" : "none",
-        boxShadow: scrolled ? "0 6px 24px rgba(15,23,42,0.06)" : "none",
-        transition: "all 220ms ease",
-      }}>
-        <div style={{ maxWidth: 1240, margin: "0 auto", padding: "0 24px", height: 60, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-          <Link to="/" style={{ textDecoration: "none" }}><BrandLogo light={!scrolled} /></Link>
-          <nav className="hidden md:flex" style={{ alignItems: "center", gap: 2 }}>
-            {[
-              { href: "#product", label: "Product" },
-              { href: "#features", label: "Features" },
-              { href: "#how", label: "How it works" },
-              { href: "/pricing", label: "Pricing" },
-              { href: "/docs", label: "Docs" },
-            ].map((item) => (
-              <a key={item.label} href={item.href} style={navLink}
-                onMouseEnter={(e) => (e.currentTarget.style.color = scrolled ? T.ink : "#fff")}
-                onMouseLeave={(e) => (e.currentTarget.style.color = scrolled ? T.body : "rgba(255,255,255,0.9)")}>
-                {item.label}
-              </a>
-            ))}
-          </nav>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {!authLoading && user && (
-              <button onClick={() => setGithubOpen(true)} className="hidden sm:flex"
-                style={{ alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8, fontSize: 14, fontWeight: 500, border: `1px solid ${scrolled ? T.line : "rgba(255,255,255,0.4)"}`, background: "transparent", color: scrolled ? T.body : "#fff", cursor: "pointer" }}>
-                <Github size={15} /> Connect
-              </button>
-            )}
-            {authLoading ? null : user ? <UserMenu /> : (
-              <>
-                <Link to="/auth" search={{ redirect: undefined }} className="hidden sm:block"
-                  style={{ padding: "7px 14px", borderRadius: 8, fontSize: 14, fontWeight: 500, color: scrolled ? T.body : "#fff", textDecoration: "none", textShadow: scrolled ? "none" : "0 1px 6px rgba(0,0,0,0.25)" }}>
-                  Log in
-                </Link>
-                <button onClick={() => setAuthOpen(true)}
-                  style={{ padding: "8px 18px", borderRadius: 9, fontSize: 14, fontWeight: 700, border: "none", color: "#fff", background: T.green, cursor: "pointer", boxShadow: "0 6px 18px -6px rgba(22,163,74,0.7)", transition: "background 150ms, transform 150ms" }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = T.greenDark; e.currentTarget.style.transform = "translateY(-1px)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = T.green; e.currentTarget.style.transform = "translateY(0)"; }}>
-                  Get started free
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* ══ HERO — live grassland ═════════════════════════════════════════════ */}
-      <section ref={heroRef} style={{ position: "relative", minHeight: "100svh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "120px 24px 90px", textAlign: "center", overflow: "hidden" }}>
-        {/* parallax grassland photo */}
-        <motion.div style={{ position: "absolute", inset: "-10% 0 0 0", y: bgY, zIndex: 0 }}>
-          <img src="/images/hero-grassland.png" alt="People playing on a sunny green grassland meadow" style={{ width: "100%", height: "115%", objectFit: "cover", display: "block" }} />
-        </motion.div>
-        {/* animated drifting clouds / light */}
-        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: 1, background: "linear-gradient(120deg, rgba(255,255,255,0.14), rgba(14,165,233,0.10), rgba(255,255,255,0.14))", backgroundSize: "220% 220%", animation: "mesh-shift 16s ease-in-out infinite", mixBlendMode: "soft-light" }} />
-        {/* readability scrims */}
-        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: 1, background: "linear-gradient(to bottom, rgba(6,20,10,0.32) 0%, rgba(6,20,10,0.10) 34%, rgba(6,20,10,0.30) 78%, rgba(255,255,255,0.92) 100%)" }} />
-        {/* live floating petals */}
-        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: 2 }}><FlowerField3D /></div>
-
-        <motion.div style={{ position: "relative", zIndex: 3, width: "100%", maxWidth: 780, y: contentY, opacity: heroFade, display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <motion.div
-            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-            style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.35)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", color: "#fff", fontSize: 13, fontWeight: 600, marginBottom: 22, textShadow: "0 1px 6px rgba(0,0,0,0.25)" }}>
-            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#4ADE80", boxShadow: "0 0 10px #4ADE80" }} />
-            Real-time multiplayer whiteboard
-          </motion.div>
-
-          <div style={{ minHeight: "clamp(4.6rem, 12vw, 9.6rem)", display: "grid", placeItems: "center", width: "100%" }}>
-            <RotatingHeroHeadline />
-          </div>
-
-          <motion.p
-            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.1 }}
-            style={{ fontSize: "clamp(1rem, 2vw, 1.2rem)", color: "rgba(255,255,255,0.94)", margin: "16px 0 26px", maxWidth: 560, lineHeight: 1.6, textShadow: "0 1px 10px rgba(0,0,0,0.4)" }}>
-            Brainstorm, diagram, and design together on an infinite canvas. Describe an idea and watch AI bring it to life — with your whole team, live.
-          </motion.p>
-
-          {/* central prompt bar */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.18 }}
-            style={{ width: "100%", maxWidth: 660 }}>
-            <div style={{
-              background: "linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.06)), rgba(10,20,14,0.32)",
-              backdropFilter: "blur(24px) saturate(150%)", WebkitBackdropFilter: "blur(24px) saturate(150%)",
-              border: `1px solid ${detectUrls(prompt).length > 0 ? "#4ADE80" : focused ? "#86EFAC" : "rgba(255,255,255,0.35)"}`,
-              borderRadius: 16,
-              boxShadow: focused ? "0 0 0 3px rgba(74,222,128,0.28), 0 12px 40px rgba(0,0,0,0.35)" : "0 12px 40px rgba(0,0,0,0.3)",
-              transition: "border-color 180ms, box-shadow 180ms", overflow: "hidden", textAlign: "left",
-            }}>
-              {detectUrls(prompt).length > 0 && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "12px 18px 0" }}>
-                  {detectUrls(prompt).map((u) => (
-                    <span key={u} style={{ display: "flex", alignItems: "center", gap: 5, borderRadius: 999, background: "rgba(74,222,128,0.2)", color: "#BBF7D0", padding: "3px 10px", fontSize: 12, fontWeight: 500 }}>
-                      <Globe style={{ width: 11, height: 11 }} />{u}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div style={{ padding: "16px 18px 4px" }}>
-                <div style={{ position: "relative", minHeight: 24 }}>
-                  <AnimatedPlaceholder visible={!prompt && !focused} />
-                  <textarea ref={taRef} value={prompt}
-                    onChange={(e) => setPrompt(e.target.value)}
-                    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); handleSubmit(); } }}
-                    rows={1}
-                    style={{ width: "100%", resize: "none", background: "transparent", outline: "none", fontSize: 15, color: "#fff", lineHeight: 1.6, maxHeight: 180, border: "none", padding: 0, display: "block", fontFamily: "inherit" }} />
-                </div>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 14px 12px" }}>
-                <button style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 7, border: "1px solid rgba(255,255,255,0.28)", background: "transparent", fontSize: 13, color: "rgba(255,255,255,0.8)", cursor: "pointer" }}>
-                  <Plus style={{ width: 14, height: 14 }} /> Attach
-                </button>
-                <button onClick={handleSubmit} disabled={!prompt.trim()} aria-label="Generate board"
-                  style={{ width: 40, height: 40, borderRadius: "50%", background: prompt.trim() ? T.green : "rgba(255,255,255,0.18)", border: "none", cursor: prompt.trim() ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", transition: "background 150ms" }}
-                  onMouseEnter={(e) => prompt.trim() && (e.currentTarget.style.background = T.greenDark)}
-                  onMouseLeave={(e) => prompt.trim() && (e.currentTarget.style.background = T.green)}>
-                  <ArrowRight style={{ width: 18, height: 18, color: prompt.trim() ? "#fff" : "rgba(255,255,255,0.5)" }} />
-                </button>
-              </div>
-            </div>
-
-            {/* category chips */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
-              {CATEGORY_CHIPS.map((chip) => {
-                const Icon = chip.icon;
-                return (
-                  <button key={chip.label}
-                    onClick={() => { setPrompt(`A ${chip.label.toLowerCase()} board for my team`); setFocused(true); taRef.current?.focus(); }}
-                    style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.3)", background: "rgba(255,255,255,0.12)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)", cursor: "pointer", color: "#fff", fontSize: 13, fontWeight: 500, transition: "background 130ms, border-color 130ms" }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.24)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.6)"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.12)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.3)"; }}>
-                    <Icon style={{ width: 14, height: 14 }} /> {chip.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button onClick={tryExample}
-              style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 16, fontSize: 13, color: "rgba(255,255,255,0.85)", background: "none", border: "none", cursor: "pointer", textShadow: "0 1px 6px rgba(0,0,0,0.3)" }}>
-              <RefreshCw style={{ width: 12, height: 12 }} /> Try an example prompt
-            </button>
-
-            {/* trust row */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 26, flexWrap: "wrap" }}>
-              <div style={{ display: "flex" }}>
-                {["#16A34A", "#0EA5E9", "#7C3AED", "#F59E0B", "#EF4444"].map((c, i) => (
-                  <div key={c} style={{ width: 30, height: 30, borderRadius: "50%", background: c, border: "2px solid rgba(255,255,255,0.9)", marginLeft: i === 0 ? 0 : -9 }} />
-                ))}
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-                <div style={{ display: "flex", gap: 2 }}>{[0,1,2,3,4].map((j) => <Star key={j} style={{ width: 13, height: 13, fill: "#FBBF24", color: "#FBBF24" }} />)}</div>
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,0.92)", fontWeight: 500, textShadow: "0 1px 6px rgba(0,0,0,0.3)" }}>Loved by 40,000+ teams</span>
-              </div>
-            </div>
-          </motion.div>
-        </motion.div>
-
-        <div aria-hidden style={{ position: "absolute", bottom: 22, left: "50%", transform: "translateX(-50%)", zIndex: 3, color: "rgba(255,255,255,0.85)" }}>
-          <motion.div animate={{ y: [0, 8, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}>
-            <ChevronDown size={26} />
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ══ LOGO MARQUEE ══════════════════════════════════════════════════════ */}
-      <section style={{ background: T.paper, padding: "40px 0 44px" }}>
-        <p style={{ textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.faint, marginBottom: 24 }}>
-          Trusted by teams at
+        <h2 style={{ fontSize: 24, fontWeight: 800, color: T.ink, marginBottom: 8, letterSpacing: "-0.02em" }}>
+          {mode === "signup" ? "Start mapping" : "Welcome back"}
+        </h2>
+        <p style={{ fontSize: 14, color: "#666", marginBottom: 28, lineHeight: 1.5 }}>
+          {mode === "signup" ? "Create an account to save your boards and invite your team." : "Log in to access your workspace."}
         </p>
-        <div style={{ overflow: "hidden", maskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)", WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)" }}>
-          <div className="flex w-max animate-marquee-x">
-            {LOGOS_ROW.map((name, i) => {
-              const mark = LOGO_MARKS[name];
-              return (
-                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 40px", whiteSpace: "nowrap", color: "#64748B" }}>
-                  {mark && <img src={`https://cdn.simpleicons.org/${mark.slug}/64748B`} alt="" loading="lazy" width={20} height={20} style={{ width: 20, height: 20, objectFit: "contain", opacity: 0.8 }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />}
-                  <span style={{ fontSize: 17, lineHeight: 1, fontWeight: mark?.weight ?? 700, letterSpacing: mark?.tracking ?? "-0.02em" }}>{name}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
 
-      {/* ══ LIVE PRODUCT DEMO (animated 3D) ═══════════════════════════════════ */}
-      <section id="product" style={{ background: T.soft, borderTop: `1px solid ${T.line}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-          <Reveal>
-            <div style={{ textAlign: "center", marginBottom: 46 }}>
-              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 12 }}>See it live</p>
-              <h2 style={{ fontSize: "clamp(1.9rem,4vw,3rem)", fontWeight: 800, letterSpacing: "-0.03em", color: T.ink, margin: "0 auto 14px", maxWidth: 720 }}>
-                One canvas. Your whole team. In perfect sync.
-              </h2>
-              <p style={{ fontSize: 16, color: T.body, maxWidth: 560, margin: "0 auto", lineHeight: 1.6 }}>
-                Move your mouse over the board — every cursor, note, and connection updates live. This is exactly how it feels for your team.
-              </p>
+        <button type="button" onClick={handleGoogle} disabled={googleLoading}
+          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", padding: "10px 16px", border: `1px solid ${T.line}`, borderRadius: 12, fontSize: 14, fontWeight: 500, color: T.ink, background: T.white, cursor: "pointer", marginBottom: 16, transition: "border-color 150ms, box-shadow 150ms", height: 46 }}
+          onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#999"; e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.07)"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.borderColor = T.line; e.currentTarget.style.boxShadow = "none"; }}>
+          {googleLoading ? <Loader2 style={{ width: 16, height: 16 }} className="animate-spin" /> : <GoogleIcon />}
+          Continue with Google
+        </button>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+          <div style={{ flex: 1, height: 1, background: T.line }} />
+          <span style={{ fontSize: 12, color: "#999" }}>or</span>
+          <div style={{ flex: 1, height: 1, background: T.line }} />
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {mode === "signup" && (
+            <div style={{ position: "relative" }}>
+              <User style={{ position: "absolute", left: 14, top: 14, width: 18, height: 18, color: "#999" }} />
+              <input type="text" placeholder="Full name" required value={name} onChange={e => setName(e.target.value)}
+                style={{ width: "100%", height: 46, padding: "0 16px 0 42px", borderRadius: 12, background: T.soft, border: `1px solid ${T.line}`, color: T.ink, fontSize: 15 }} />
             </div>
-          </Reveal>
-          <Reveal delay={0.1}>
-            <div style={{ maxWidth: 940, margin: "0 auto" }}>
-              <LiveWhiteboard />
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* ══ STATS ═════════════════════════════════════════════════════════════ */}
-      <section style={{ background: T.paper, padding: "clamp(3rem,6vw,5rem) 24px" }}>
-        <div style={{ maxWidth: 1000, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 24, textAlign: "center" }}>
-          {STATS.map((stat, i) => (
-            <Reveal key={stat.label} delay={i * 0.08}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span style={{ fontSize: "clamp(2rem,4vw,2.8rem)", fontWeight: 800, letterSpacing: "-0.03em", color: stat.tint }}>
-                  <CountUp value={stat.value} duration={1.5} format={(n) => `${stat.decimals ? n.toFixed(stat.decimals) : Math.round(n).toLocaleString()}${stat.suffix}`} />
-                </span>
-                <span style={{ fontSize: 14, fontWeight: 500, color: T.body }}>{stat.label}</span>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* ══ FEATURES ══════════════════════════════════════════════════════════ */}
-      <section id="features" style={{ background: T.soft, borderTop: `1px solid ${T.line}`, borderBottom: `1px solid ${T.line}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-          <Reveal>
-            <div style={{ textAlign: "center", marginBottom: 52 }}>
-              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 12 }}>Features</p>
-              <h2 style={{ fontSize: "clamp(1.9rem,4vw,2.9rem)", fontWeight: 800, letterSpacing: "-0.03em", color: T.ink, margin: 0 }}>
-                Everything a great idea needs
-              </h2>
-            </div>
-          </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20 }}>
-            {FEATURES.map((f, i) => {
-              const Icon = f.icon;
-              return (
-                <Reveal key={f.title} delay={i * 0.06}>
-                  <motion.div whileHover={{ y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}
-                    style={{ background: T.paper, border: `1px solid ${T.line}`, borderRadius: 18, padding: "26px 24px", height: "100%", boxShadow: "0 1px 2px rgba(15,23,42,0.04)" }}>
-                    <div style={{ width: 46, height: 46, borderRadius: 12, background: "linear-gradient(135deg, rgba(22,163,74,0.14), rgba(14,165,233,0.12))", display: "grid", placeItems: "center", marginBottom: 16 }}>
-                      <Icon style={{ width: 22, height: 22, color: T.green }} />
-                    </div>
-                    <h3 style={{ fontSize: 17, fontWeight: 700, color: T.ink, marginBottom: 8, letterSpacing: "-0.02em" }}>{f.title}</h3>
-                    <p style={{ fontSize: 14.5, color: T.body, lineHeight: 1.65 }}>{f.desc}</p>
-                  </motion.div>
-                </Reveal>
-              );
-            })}
+          )}
+          <div style={{ position: "relative" }}>
+            <Mail style={{ position: "absolute", left: 14, top: 14, width: 18, height: 18, color: "#999" }} />
+            <input type="email" placeholder="Email address" required value={email} onChange={e => setEmail(e.target.value)}
+              style={{ width: "100%", height: 46, padding: "0 16px 0 42px", borderRadius: 12, background: T.soft, border: `1px solid ${T.line}`, color: T.ink, fontSize: 15 }} />
           </div>
-        </div>
-      </section>
-
-      {/* ══ HOW IT WORKS ══════════════════════════════════════════════════════ */}
-      <section id="how" style={{ background: T.paper, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-          <Reveal>
-            <div style={{ textAlign: "center", marginBottom: 52 }}>
-              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 12 }}>How it works</p>
-              <h2 style={{ fontSize: "clamp(1.9rem,4vw,2.9rem)", fontWeight: 800, letterSpacing: "-0.03em", color: T.ink, margin: 0 }}>
-                From blank canvas to breakthrough
-              </h2>
-            </div>
-          </Reveal>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 24 }}>
-            {HOW_IT_WORKS.map((s, i) => (
-              <Reveal key={s.step} delay={i * 0.1}>
-                <div style={{ position: "relative", padding: "28px 24px", borderRadius: 18, background: T.soft, border: `1px solid ${T.line}`, height: "100%" }}>
-                  <span style={{ display: "inline-grid", placeItems: "center", width: 44, height: 44, borderRadius: 12, background: T.green, color: "#fff", fontSize: 16, fontWeight: 800, marginBottom: 16 }}>{s.step}</span>
-                  <h3 style={{ fontSize: 19, fontWeight: 700, color: T.ink, marginBottom: 10, letterSpacing: "-0.02em" }}>{s.title}</h3>
-                  <p style={{ fontSize: 14.5, color: T.body, lineHeight: 1.65 }}>{s.desc}</p>
-                </div>
-              </Reveal>
-            ))}
+          <div style={{ position: "relative" }}>
+            <Lock style={{ position: "absolute", left: 14, top: 14, width: 18, height: 18, color: "#999" }} />
+            <input type="password" placeholder="Password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)}
+              style={{ width: "100%", height: 46, padding: "0 16px 0 42px", borderRadius: 12, background: T.soft, border: `1px solid ${T.line}`, color: T.ink, fontSize: 15 }} />
           </div>
-        </div>
-      </section>
+          <button type="submit" disabled={loading}
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, height: 46, borderRadius: 12, background: T.green, color: "#fff", fontSize: 15, fontWeight: 600, border: "none", cursor: loading ? "not-allowed" : "pointer", marginTop: 8 }}>
+            {loading ? <Loader2 className="animate-spin" size={18} /> : (mode === "signup" ? "Create account" : "Log in")}
+            {!loading && <ArrowRight size={16} />}
+          </button>
+        </form>
 
-      {/* ══ TESTIMONIALS ══════════════════════════════════════════════════════ */}
-      <section style={{ background: T.soft, borderTop: `1px solid ${T.line}`, borderBottom: `1px solid ${T.line}`, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 720, margin: "0 auto", textAlign: "center" }}>
-          <Reveal><p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 40 }}>What teams say</p></Reveal>
-          <AnimatePresence mode="wait">
-            <motion.div key={tIdx} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.32 }}>
-              <div style={{ display: "flex", justifyContent: "center", gap: 3, marginBottom: 22 }}>
-                {[0,1,2,3,4].map((j) => <Star key={j} style={{ width: 17, height: 17, fill: "#FBBF24", color: "#FBBF24" }} />)}
-              </div>
-              <blockquote style={{ fontSize: "clamp(1.15rem,2.4vw,1.55rem)", fontWeight: 600, color: T.ink, lineHeight: 1.5, letterSpacing: "-0.02em", margin: "0 0 28px" }}>
-                “{TESTIMONIALS[tIdx].quote}”
-              </blockquote>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
-                <div style={{ width: 42, height: 42, borderRadius: "50%", background: T.green, display: "grid", placeItems: "center", fontSize: 17, fontWeight: 700, color: "#fff", marginBottom: 4 }}>{TESTIMONIALS[tIdx].name.charAt(0)}</div>
-                <span style={{ fontSize: 14.5, fontWeight: 700, color: T.ink }}>{TESTIMONIALS[tIdx].name}</span>
-                <span style={{ fontSize: 13.5, color: T.body }}>{TESTIMONIALS[tIdx].role}</span>
-              </div>
-            </motion.div>
-          </AnimatePresence>
-          <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 32 }}>
-            {TESTIMONIALS.map((_, j) => (
-              <button key={j} onClick={() => setTIdx(j)} aria-label={`Testimonial ${j + 1}`}
-                style={{ width: j === tIdx ? 24 : 7, height: 7, borderRadius: 999, background: j === tIdx ? T.green : "rgba(15,23,42,0.16)", border: "none", cursor: "pointer", transition: "all 260ms" }} />
-            ))}
-          </div>
+        <div style={{ textAlign: "center", marginTop: 24, fontSize: 14, color: "#666" }}>
+          {mode === "signup" ? "Already have an account? " : "Don't have an account? "}
+          <button type="button" onClick={() => setMode(mode === "signup" ? "signin" : "signup")} style={{ background: "none", border: "none", color: T.green, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+            {mode === "signup" ? "Log in" : "Sign up"}
+          </button>
         </div>
-      </section>
-
-      {/* ══ FAQ ═══════════════════════════════════════════════════════════════ */}
-      <section id="faq" style={{ background: T.paper, padding: "clamp(4rem,8vw,7rem) 24px" }}>
-        <div style={{ maxWidth: 680, margin: "0 auto" }}>
-          <Reveal>
-            <div style={{ textAlign: "center", marginBottom: 44 }}>
-              <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 12 }}>FAQ</p>
-              <h2 style={{ fontSize: "clamp(1.9rem,4vw,2.9rem)", fontWeight: 800, letterSpacing: "-0.03em", color: T.ink, margin: 0 }}>Questions, answered</h2>
-            </div>
-          </Reveal>
-          <Reveal delay={0.08}>
-            <Accordion type="single" collapsible className="w-full">
-              {FAQ_ITEMS.map((item, i) => (
-                <AccordionItem key={i} value={`item-${i}`} style={{ borderBottom: `1px solid ${T.line}` }}>
-                  <AccordionTrigger style={{ fontSize: 15.5, fontWeight: 600, color: T.ink, padding: "18px 0", textAlign: "left" }}>{item.q}</AccordionTrigger>
-                  <AccordionContent style={{ fontSize: 14.5, color: T.body, lineHeight: 1.72, paddingBottom: 18 }}>{item.a}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* ══ FINAL CTA ═════════════════════════════════════════════════════════ */}
-      <section style={{ position: "relative", overflow: "hidden", padding: "clamp(5rem,10vw,8rem) 24px", textAlign: "center", background: "linear-gradient(135deg, #052E16 0%, #14532D 45%, #166534 100%)" }}>
-        <div aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(120deg, rgba(74,222,128,0.18), rgba(14,165,233,0.14), rgba(124,58,237,0.14))", backgroundSize: "220% 220%", animation: "mesh-shift 14s ease-in-out infinite" }} />
-        <Reveal>
-          <div style={{ position: "relative", zIndex: 1 }}>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.28)", color: "#fff", fontSize: 13, fontWeight: 600, marginBottom: 22 }}>
-              <MousePointer2 size={14} /> Free forever for individuals
-            </div>
-            <h2 style={{ fontSize: "clamp(2.2rem,5vw,3.8rem)", fontWeight: 800, color: "#fff", letterSpacing: "-0.04em", margin: "0 0 18px" }}>
-              Bring your team's ideas to life
-            </h2>
-            <p style={{ fontSize: 17, color: "rgba(255,255,255,0.8)", margin: "0 auto 36px", maxWidth: 480, lineHeight: 1.6 }}>
-              Start with unlimited personal boards. Invite your team when you're ready — no credit card needed.
-            </p>
-            <button onClick={() => setAuthOpen(true)}
-              style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "15px 34px", borderRadius: 12, fontSize: 16, fontWeight: 700, background: "#fff", color: T.greenDark, border: "none", cursor: "pointer", boxShadow: "0 16px 40px -12px rgba(0,0,0,0.5)", transition: "transform 150ms" }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = "translateY(-2px)")}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = "translateY(0)")}>
-              Get started free <ArrowRight style={{ width: 18, height: 18 }} />
-            </button>
-            <p style={{ marginTop: 18, fontSize: 13, color: "rgba(255,255,255,0.55)" }}>Free forever · No credit card · Live in seconds</p>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* ══ FOOTER ════════════════════════════════════════════════════════════ */}
-      <footer style={{ background: T.paper, borderTop: `1px solid ${T.line}`, padding: "32px 24px" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
-          <BrandLogo />
-          <p style={{ fontSize: 13, color: T.body }}>© {new Date().getFullYear()} Black Hole · The live collaborative whiteboard</p>
-          <div style={{ display: "flex", flexWrap: "wrap", columnGap: 18, rowGap: 8, fontSize: 13 }}>
-            {[["Pricing", "/pricing"], ["Features", "#features"], ["About", "/about"], ["Docs", "/docs"], ["FAQ", "/faq"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]].map(([label, href]) => (
-              <a key={label} href={href} style={{ color: T.body, textDecoration: "none", transition: "color 120ms" }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = T.ink)}
-                onMouseLeave={(e) => (e.currentTarget.style.color = T.body)}>{label}</a>
-            ))}
-          </div>
-        </div>
-      </footer>
+      </motion.div>
     </div>
   );
-}
-
-// ─── ENTRY ─────────────────────────────────────────────────────────────────
-
-function HomePage() {
-  const { user, loading } = useAuth();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (user) navigate({ to: "/dashboard", replace: true });
-  }, [navigate, user]);
-
-  if (loading || user) {
-    return (
-      <div style={{ display: "flex", minHeight: "100vh", alignItems: "center", justifyContent: "center", background: "#fff" }}>
-        <Loader2 style={{ width: 30, height: 30, color: T.green }} className="animate-spin" />
-      </div>
-    );
-  }
-  return <PublicLanding />;
 }
