@@ -741,16 +741,16 @@ a[aria-label*="Lovable"] {
   from { transform: translateX(-100%); }
   to { transform: translateX(100%); }
 }
-.agent-breathe { animation: agent-breathe 3.2s ease-in-out infinite; }
+.agent-breathe { animation: agent-breathe 2.13s ease-in-out infinite; }
 .agent-sheen {
   background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--agent-glow, var(--primary)) 9%, transparent) 50%, transparent 70%);
-  animation: agent-sheen 3.6s linear infinite;
+  animation: agent-sheen 2.4s linear infinite;
 }
 @keyframes agent-text-glow {
   0%, 100% { text-shadow: 0 0 6px color-mix(in oklab, var(--agent-glow, var(--primary)) 35%, transparent); }
   50% { text-shadow: 0 0 16px color-mix(in oklab, var(--agent-glow, var(--primary)) 75%, transparent); }
 }
-.agent-text-glow { animation: agent-text-glow 1.6s ease-in-out infinite; }
+.agent-text-glow { animation: agent-text-glow 1.07s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .agent-breathe, .agent-sheen, .agent-text-glow { animation: none; }
 }
