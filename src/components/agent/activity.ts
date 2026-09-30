@@ -282,7 +282,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
     }
   }
 
-  const running = streaming && steps.some((s) => s.status === "running");
+  const running = streaming && (steps.length > 0 || currentPhase !== null);
   return {
     steps,
     diffs: [...diffMap.values()],

@@ -251,6 +251,7 @@ function Workspace() {
             onOpenActivity={(a) => {
               setActivity(a);
               setView("activity");
+              setFocusMode("split");
               setMobilePane("preview");
             }}
           />
