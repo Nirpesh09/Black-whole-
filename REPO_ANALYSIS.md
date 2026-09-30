@@ -243,6 +243,38 @@ Requested directly: *"in the time of night UTC the vibe of the homepage change i
 
 **Verification:** phase math unit-checked at every boundary (00/05/06/12/17/18/23 UTC) · `?mood=night` SSRs `home-night` + the canvas + SingularityHorizon, `?mood=day` SSRs `home-day` + the CSS sky and no canvas · night page carries 6,041 crawler-visible characters · `tsc` clean · build exit 0 · edge headers intact · 0 lint problems on touched files · no hydration errors in the dev log.
 
+### Feature added: the normal agent became a real coding agent
+
+Requested directly: *"fully transform my agent… skilled, professional, does debugging, runs commands, installs anything the user wants… at Codex level or better."* Scoped by the user to the **normal agent only** (`/dashboard` + `/api/build-chat`) — the Superagent was deliberately left untouched.
+
+Six concrete defects were found by reading the code, not by guessing:
+
+| # | Defect found | Why it stopped the agent behaving like a real one |
+|---|---|---|
+| 1 | `run_checks`'s own tool description told the model **"This environment has NO shell, so shell commands cannot be executed"** — while `run_command` (a real E2B sandbox) sat in the *same* tool set | The agent was instructed by its own tooling that it could not run commands. It also accepted a `commands` array purely to report each entry as `notRunnable`. Self-sabotage: the model either refused or invented excuses. |
+| 2 | `run_command` re-wrote **every** project file into the sandbox before **every** command | Anything the agent scaffolded or generated inside the machine was clobbered by the next command. |
+| 3 | `run_command` **killed the warm sandbox when a command failed** | `node_modules` and the build cache were destroyed at the exact moment a debug loop needed them — the opposite of what a debugging agent requires. |
+| 4 | **No install, test, dev-server, or write-file tools** | It could not install a package the user named, could not run a test suite, could not prove an app boots, and could only create files via a whole-site rebuild. |
+| 5 | Verification was **parser-only** (`runProjectChecks`) | A type error, a missing module or a broken bundler config passed "checks". The repair loop was cosmetic, so it could not self-heal. |
+| 6 | The UI **never showed command output** — no stdout, stderr or exit code anywhere in `BuildChat`/`RunTimeline`/`activity.ts` | A coding agent that hides its commands is indistinguishable from one that never ran them. (The one component that *did* render terminals, `AgentActivityCard`, belongs to the Superagent.) |
+
+**What replaced them:**
+
+| Piece | File | What it does |
+|---|---|---|
+| Persistent machine runtime | `src/lib/agent-sandbox.server.ts` (new) | ONE warm machine per project for the whole run *and across runs* — installs, caches, generated files and cwd all survive between tool calls, so `npm install` → `npm run build` genuinely works. Files sync **once per run**, never per command. A failing command is a *result*, not an exception, and never destroys the machine. Egress allowlisted to package registries; secrets redacted (OpenAI/Supabase/GitHub/JWT patterns); output capped head+tail because the real error lives at the end. |
+| Real engineering tools | `src/routes/api/build-chat.ts` | **25 → 32 tools.** New: `install_packages` (detects npm/yarn/pnpm/pip from the real lockfile, then confirms from *disk* what actually landed), `run_tests` (real runner detection, real pass/fail counts), `run_dev_server` (background server + live public URL, reported only if it *actually answered*), `write_file`, `read_sandbox_file` (build output, lockfiles, generated config), `machine_status` (true warm/fresh state, real Node/Python versions, packages present), `reset_machine`. `run_command` gained `cwd` and now routes through one funnel. |
+| Real compilation in the loop | `autoCheck` in `build-chat.ts` | When the project declares a `build`/`typecheck`/`check`/`lint` script, the **actual** script runs and its genuine compiler output is folded into the verdict and the repair budget. If `node_modules` is missing it says so and instructs the agent to install — it never silently passes. Plain HTML/CSS/JS projects have no `package.json`, so they pay nothing. |
+| Engineering contract | system prompt in `build-chat.ts` | New `ENGINEERING LOOP`: install first → let the real build run → read the *actual* error → fix the cause → re-run until exit 0 → run tests → only then report. Plus: a non-zero exit is **information, not the end of the run**; install what the user names and confirm it landed rather than describing how they might install it. |
+| Real terminal UI | `src/components/agent/AgentTerminal.tsx` + `src/lib/agent-terminal.ts` (both new) | Renders the genuine transcript streamed as `data-command` parts: the exact command, cwd, real stdout, real stderr in destructive colour, an exit-code badge, duration, a warm/fresh machine chip, and an in-flight "running" state so a long install is visible rather than silently missing. The most recent command auto-expands — that is the one whose error matters. Nothing is simulated or animated fake text. |
+| Run transcript | `data-machine` stream part | After the stream ends, the real command log (every command, exit code, duration, output) is emitted for the UI — never a model's summary of what it thinks it did. |
+
+**Verification:** 17/17 extractor tests (transcript assembly, in-flight state, refused commands not spinning forever, nullish safety) · 29/29 runtime-helper tests (secret redaction, head+tail truncation, `cwd` traversal containment — `../../etc/passwd` and `/etc/passwd` cannot escape the project root) · `tsc` clean · build exit 0 · 13/13 routes 200 · `POST /api/build-chat` returns **400 Missing projectId** then **401 Unauthorized** (guard order intact, module loads and executes — not a 500) · 0 lint errors on touched files · clean dev-server reloads.
+
+**Not verifiable here:** live E2B execution — `E2B_API_KEY` is held in Lovable, not in this workspace. The runtime is written against the exact API pattern already proven in this repo (`Sandbox.list` → `connect` → `create` → `setTimeout` → `commands.run` → `files.*`), every SDK member that varies between versions is guarded at runtime, and the honest-failure paths are unit-tested. First deploy should be smoke-tested with "create a Vite + React app and add Tailwind" to confirm install → build → dev-server end to end.
+
+**Also fixed on the way:** a pre-existing `react-hooks/exhaustive-deps` warning in `BuildChat` (the `?? []` fallback created a new array identity every render, invalidating downstream memos), and `build-chat.ts` is now prettier-clean (it was not before — use GitHub's `?w=1` to review the real changes without the whitespace churn).
+
 ### Verification run after all changes
 - `tsc --noEmit` → **0 errors**
 - `npm run build` → **exit 0**, `.vercel/output` emitted, edge config correct (`/p/(.*)` loose CSP matched ahead of `/(.*)` strict CSP)
