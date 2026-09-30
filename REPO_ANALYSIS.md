@@ -14,7 +14,7 @@
 | Types | `tsc --noEmit` | ✅ 0 errors |
 | Lint | `eslint .` | ❌ **4,170 problems** (4,125 errors, 45 warnings) |
 | Dev server | `npm run dev` | ✅ Boots on `:3000` in ~2.4 s |
-| Public routes | `curl` × 12 | ✅ All 200 — ❌ but `/` server-renders only a spinner (F-03) |
+| Public routes | `curl` × 12 | ✅ All 200 — ❌ but `/` server-rendered only a spinner (F-03, **now fixed**) |
 | Security headers | `curl -I /` | ❌ **None** of the documented headers are present (F-05) |
 
 ---
@@ -212,7 +212,7 @@ Every SSR pass floods the log with `createServerFn().inputValidator() is depreca
 
 ## 7. Changes already applied
 
-Seven findings fixed in this pass. Each was verified after the change, not assumed.
+Nine findings plus one dead flow fixed in this pass. Each was verified after the change, not assumed.
 
 | Finding | Change | Verification |
 |---|---|---|
@@ -223,19 +223,24 @@ Seven findings fixed in this pass. Each was verified after the change, not assum
 | **F-08** Premium saw the badge | `made-with-cosmic.tsx` uses an `AD_FREE_PLANS` set covering `pro` **and** `premium`; `p.$slug.tsx` now resolves the viewer's real plan via `useSubscription()` instead of hardcoding `plan="free"` | Source-verified; `tsc` clean |
 | **F-13** sitemap ↔ robots conflict | Removed `/agent` (Disallowed in robots.txt **and** behind auth + `ProGate`, so never renderable by a crawler); added the crawlable, content-bearing `/people` | `/sitemap.xml` → 20 URLs, zero `/agent` |
 | **F-09** phantom font | `:root --font-sans/--font-display` now name faces the repo actually ships (Plus Jakarta Sans / Syne, matching `.workspace-root`) instead of the never-loaded "Cormorant Garamond"; the one remaining serif reference is now an honest system-serif stack | 20 routes no longer fall back to Georgia |
+| **F-03** homepage SSR'd only a spinner | Rewrote `src/routes/index.tsx`. The landing is now always server-rendered; the signed-in redirect to `/dashboard` moved into an effect instead of gating the whole render. Added the missing `head()` — title, description, OG/Twitter image, `og:url`, canonical | `/` now serves **42,309 bytes / 5,721 crawler-visible characters** (was 5,762 bytes containing a loader and nothing else) |
+| **F-04** homepage marketed a whiteboard app | Full rebuild on the studio design tokens (`.workspace-root`, `studio-glass`, `studio-panel`) instead of 48 hardcoded green hex values. `SingularityHorizon` is now the hero background as `.lovable/plan/singularity-horizon-homepage-hero-2026-09-24.md` specified — it had been orphaned on `/dashboard`. Real prompt composer with Build-it submit and 4 suggestion chips. Copy rewritten from the actual pipeline in `docs.index.tsx`. The modes section renders **`WARP_MODELS` imported from `src/lib/ai-models.ts`**, so the homepage cannot drift from the real catalogue. Deleted the duplicate 130-line `AuthModal` + `GoogleIcon`; footer's nine `href="#"` dead links replaced with 16 real routes | All 22 internal links return 200, zero `href="#"`, all 4 in-page anchors resolve, no hydration errors |
+| **bonus** dead pending-prompt flow | `warp_pending_prompt` was written by the homepage and read by **nothing**, so a visitor who typed a brief then signed in had to retype it. Extracted to `src/lib/pending-prompt.ts` (`savePendingPrompt` / `takePendingPrompt`, destructive read that only fills an empty composer) and wired `/dashboard` to consume it | Homepage → `/auth?redirect=/dashboard` → studio composer prefilled |
 
 ### Verification run after all changes
 - `tsc --noEmit` → **0 errors**
-- `npm run build` → **exit 0**, `.vercel/output` emitted, edge config correct
+- `npm run build` → **exit 0**, `.vercel/output` emitted, edge config correct (`/p/(.*)` loose CSP matched ahead of `/(.*)` strict CSP)
 - 20/20 public routes → expected status (19 × 200, `/p/nonexistent` × 404)
 - CSP present on both `/` (strict) and `/p/*` (published-site) in dev **and** in the production edge config
 - ESLint on every file touched → **0 problems** (formatted to the repo's own `.prettierrc`)
+- `/` link audit → 22 internal targets all 200, zero `href="#"`, all in-page anchors resolve
+- Dev server log after the homepage rewrite → no hydration or SSR errors
 
 ### A design decision worth recording
 I initially added a root `vercel.json` for headers and then **removed it**. Vercel merges `vercel.json` headers with Build Output API headers, and two `Content-Security-Policy` headers are enforced as an *intersection* — which would have silently applied the strict app policy to `/p/*` and broken every published user site's external images and fonts. Nitro's `routeRules` already produce correct edge-level, path-specific headers, so one mechanism is both sufficient and safer. `vercel.json` should not be reintroduced for headers.
 
-### Still open (12 findings, untouched)
-**F-03** homepage SSRs only a spinner · **F-04** homepage markets a whiteboard product · **F-07** credits contradict in 5 places · **F-10** five competing palettes · **F-11** inconsistent theme coverage · **F-12** 20 dead components (~4k lines) · **F-14** stale `DOCS.md` · **F-15** repo hygiene · **F-16** 4,125 lint errors · **F-17** three duplicate auth UIs · **F-18** Warp/Cosmic naming leakage · **F-19** 103 deprecated `.inputValidator()` call sites.
+### Still open (10 findings, untouched)
+**F-07** credits contradict in 5 places · **F-10** five competing palettes (the homepage no longer contributes green, but orange/cyan/indigo/purple remain) · **F-11** inconsistent theme coverage · **F-12** 20 dead components (~4k lines — note `.hero-message--*` CSS is dead too, and `SingularityHorizon` is now used on two routes so it is no longer orphaned) · **F-14** stale `DOCS.md` · **F-15** repo hygiene · **F-16** 4,125 lint errors repo-wide · **F-17** two duplicate auth UIs remaining (`/auth` + `AccountGate`; the homepage `AuthModal` is gone) · **F-18** Warp/Cosmic naming leakage · **F-19** 103 deprecated `.inputValidator()` call sites.
 
 ### Local state
 - Dev server running on `0.0.0.0:3000` (live preview).
