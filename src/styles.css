@@ -1193,3 +1193,200 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   pointer-events: none !important;
 }
 /* /GoIDE */
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Homepage day / night cycle (UTC-driven, see src/lib/home-phase.ts)
+
+   The homepage root carries `workspace-root` plus either `home-day` or
+   `home-night`. Both blocks below sit after `.workspace-root` in the cascade, so
+   they win for the same specificity and re-tint every token-driven surface on
+   the page at once — which is what makes the whole page flip mood, not just the
+   hero. The night palette is the studio dark the app already uses; the day
+   palette is a sunlit paper-and-forest light theme using real tokens rather than
+   scattered hex values.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+.home-day {
+  --background: #fbfaf6;
+  --foreground: #16211b;
+  --card: #ffffff;
+  --card-foreground: #16211b;
+  --popover: #ffffff;
+  --popover-foreground: #16211b;
+  --primary: #14532d;
+  --primary-foreground: #ffffff;
+  --secondary: #eef3ea;
+  --secondary-foreground: #24382c;
+  --muted: #eef1e9;
+  --muted-foreground: #5b6b60;
+  --accent: #2f7a4d;
+  --accent-foreground: #ffffff;
+  --border: rgba(20, 83, 45, 0.14);
+  --input: rgba(20, 83, 45, 0.2);
+  --ring: #14532d;
+  color-scheme: light;
+}
+
+.home-night {
+  --background: #050607;
+  --foreground: #f5f7fa;
+  --card: #111518;
+  --card-foreground: #f5f7fa;
+  --popover: #15191d;
+  --popover-foreground: #f5f7fa;
+  --primary: #38d9f5;
+  --primary-foreground: #031014;
+  --secondary: #1b2227;
+  --secondary-foreground: #edf8fa;
+  --muted: #171c20;
+  --muted-foreground: #91a0a8;
+  --accent: #38d9f5;
+  --accent-foreground: #031014;
+  --border: rgba(145, 213, 225, 0.16);
+  --input: rgba(145, 213, 225, 0.2);
+  --ring: #38d9f5;
+  color-scheme: dark;
+}
+
+/* The two glass/panel surfaces are hardcoded dark; give day its own. */
+.home-day .studio-glass {
+  border-color: rgba(20, 83, 45, 0.18);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 24px 70px rgba(20, 40, 28, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.6) inset,
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  backdrop-filter: blur(20px) saturate(115%);
+}
+
+.home-day .studio-panel {
+  border-color: rgba(20, 83, 45, 0.14);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 14px 44px rgba(20, 40, 28, 0.08);
+}
+
+.home-night .studio-glass {
+  border-color: rgba(128, 224, 241, 0.24);
+  background: rgba(10, 14, 17, 0.72);
+}
+
+/* Daylight sky behind the hero: warm sun, soft haze, a slow drifting light so the
+   day side is not a flat fill. Pure CSS — no image, no WebGL. */
+.home-sky-day {
+  background:
+    radial-gradient(58% 44% at 74% 16%, rgba(255, 214, 140, 0.5), transparent 62%),
+    radial-gradient(46% 40% at 20% 24%, rgba(198, 232, 200, 0.55), transparent 64%),
+    radial-gradient(90% 70% at 50% 108%, rgba(214, 236, 214, 0.65), transparent 70%),
+    linear-gradient(180deg, #f4f7ef 0%, #fbfaf6 46%, #f3f6ec 100%);
+}
+
+.home-sky-day::after {
+  content: "";
+  position: absolute;
+  inset: -20% -30%;
+  background: radial-gradient(38% 30% at 30% 30%, rgba(255, 240, 200, 0.5), transparent 60%);
+  animation: home-day-drift 26s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes home-day-drift {
+  from {
+    transform: translate3d(-6%, -3%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(9%, 5%, 0) scale(1.12);
+  }
+}
+
+/* The phase sweep: when the clock flips (or the toggle is used) a horizon band
+   rolls down the entire page, and the new palette is what is left behind under
+   it. This is the "night rolls over the homepage" moment. */
+.home-sweep {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  transform: translateY(-102%);
+  animation: home-sweep-roll 1.5s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.home-sweep--night {
+  background: linear-gradient(
+    180deg,
+    rgba(3, 6, 12, 0) 0%,
+    rgba(4, 9, 20, 0.92) 34%,
+    #04070f 52%,
+    rgba(6, 14, 26, 0.94) 70%,
+    rgba(3, 6, 12, 0) 100%
+  );
+  box-shadow: 0 0 90px 30px rgba(56, 217, 245, 0.14);
+}
+
+.home-sweep--day {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 250, 235, 0) 0%,
+    rgba(255, 244, 214, 0.94) 36%,
+    #fff8e6 52%,
+    rgba(250, 246, 226, 0.94) 68%,
+    rgba(255, 250, 235, 0) 100%
+  );
+  box-shadow: 0 0 90px 30px rgba(255, 205, 120, 0.2);
+}
+
+@keyframes home-sweep-roll {
+  from {
+    transform: translateY(-102%);
+  }
+  to {
+    transform: translateY(102%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-sweep {
+    animation: none;
+    display: none;
+  }
+  .home-sky-day::after {
+    animation: none;
+  }
+}
+
+/* Soft floating for the hero badge and sun/moon glyph. */
+@keyframes home-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.home-float {
+  animation: home-float 5.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-float {
+    animation: none;
+  }
+}
+
+/* Slow shimmer across the hero's accent line of type. */
+.home-shimmer-text {
+  background-size: 220% 100%;
+  animation: home-shimmer 7s linear infinite;
+}
+@keyframes home-shimmer {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: -220% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-shimmer-text {
+    animation: none;
+  }
+}
