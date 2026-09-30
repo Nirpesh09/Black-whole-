@@ -84,10 +84,16 @@ function ShowcasePage() {
                 className="group overflow-hidden rounded-2xl border border-border/60 bg-card/40 backdrop-blur transition-all hover:border-primary/40 hover:shadow-elevated"
               >
                 <div className="relative h-40 overflow-hidden bg-gradient-cosmic">
+                  {/* A decorative thumbnail: fully inert. `sandbox=""` strips
+                      scripting and the shared origin, so a published site can
+                      never execute here or reach this page. Scripts buy nothing
+                      in a pointer-events-none, scaled-down preview. */}
                   <iframe
                     title={item.name ?? "site"}
                     src={`/p/${item.slug}`}
-                    sandbox="allow-scripts allow-same-origin"
+                    sandbox=""
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
                     className="pointer-events-none absolute left-0 top-0 h-[800px] w-[1280px] origin-top-left scale-[0.31] border-0 bg-white"
                   />
                 </div>

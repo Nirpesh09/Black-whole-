@@ -3,11 +3,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, X } from "lucide-react";
 import { CosmicLogo } from "./cosmic-logo";
 
+/** Plans whose subscription includes removal of the badge. */
+const AD_FREE_PLANS = new Set(["pro", "premium"]);
+
 /**
  * "Made with Black Hole" badge shown on generated/published sites.
- * - Pro plan: hidden entirely (removed).
+ * - Pro or Premium plan: hidden entirely (Premium is a superset of Pro, so it
+ *   removes the badge too).
  * - Owner on free plan: clicking explains it's a trust mark, removable on Pro.
- * - Visitors: clicking redirects to the Cosmic website.
+ * - Visitors: clicking redirects to the Black Hole website.
  */
 export function MadeWithCosmic({
   isOwner,
@@ -20,8 +24,8 @@ export function MadeWithCosmic({
 }) {
   const [open, setOpen] = useState(false);
 
-  // Removed on Pro
-  if (plan === "pro") return null;
+  // Removed on every paid plan
+  if (AD_FREE_PLANS.has(plan)) return null;
 
   function handleClick() {
     if (isOwner) {

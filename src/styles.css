@@ -40,8 +40,13 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
 
-  --font-sans: "Cormorant Garamond", Georgia, serif;
-  --font-display: "Cormorant Garamond", Georgia, serif;
+  /* Plus Jakarta Sans + Syne are the faces this repo actually ships via
+     @fontsource (see the imports at the top of this file) and the ones
+     `.workspace-root` already uses. This used to name "Cormorant Garamond",
+     which was never loaded from anywhere, so all 20 routes outside
+     `.workspace-root` silently rendered body copy in Georgia. */
+  --font-sans: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+  --font-display: "Syne", "Plus Jakarta Sans", system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -559,13 +564,16 @@
   text-shadow: none;
 }
 
-/* 3 — italic serif-leaning display, rose → violet gradient */
+/* 3 — italic serif-leaning display, rose → violet gradient.
+   Uses the platform serif deliberately: no italic webfont is loaded in this repo,
+   so naming one here (it used to name "Cormorant Garamond") only produced a
+   silent fallback with an extra failed lookup. */
 .hero-message--change {
   background: linear-gradient(110deg, #fca5a5 0%, #f0abfc 50%, #a5b4fc 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-weight: 700;
   font-style: italic;
   letter-spacing: -0.03em;
