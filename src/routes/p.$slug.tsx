@@ -2,8 +2,24 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getPublishedSite } from "@/lib/public.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { useSubscription } from "@/hooks/useSubscription";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
+
+/**
+ * Published sites are arbitrary, AI-generated HTML written by our users. They must
+ * never share an origin with the app.
+ *
+ * `allow-same-origin` combined with `allow-scripts` on a `srcDoc` frame hands the
+ * framed document the parent's origin, so a script inside any published site could
+ * reach `window.parent`, read the Supabase session out of localStorage and act as
+ * the visitor. Omitting it gives the frame an opaque origin instead.
+ *
+ * `allow-popups-to-escape-sandbox` keeps outbound links usable without granting the
+ * frame `allow-top-navigation`, which would let a published site replace this page.
+ */
+const PUBLISHED_SITE_SANDBOX =
+  "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox";
 
 export const Route = createFileRoute("/p/$slug")({
   loader: async ({ params }) => {
@@ -27,6 +43,10 @@ export const Route = createFileRoute("/p/$slug")({
 function PublishedSite() {
   const site = Route.useLoaderData();
   const [isOwner, setIsOwner] = useState(false);
+  // The badge is removed for paid plans — Premium included, since it is a strict
+  // superset of Pro. Resolved for the signed-in viewer, so an owner looking at
+  // their own published site sees what their visitors see.
+  const { subscription, isPremium } = useSubscription();
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -34,16 +54,19 @@ function PublishedSite() {
     });
   }, [site.owner_id]);
 
+  const viewerPlan = isPremium ? "premium" : (subscription?.plan ?? "free");
+
   return (
     <div className="min-h-screen bg-white">
       <iframe
         title={site.name ?? "Published site"}
         srcDoc={site.html ?? ""}
-        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+        sandbox={PUBLISHED_SITE_SANDBOX}
+        referrerPolicy="no-referrer"
         className="h-screen w-full border-0"
       />
       {/* For owners the badge explains the trust mark; for visitors it links to Black Hole */}
-      <MadeWithCosmic isOwner={isOwner} plan="free" />
+      <MadeWithCosmic isOwner={isOwner} plan={viewerPlan} />
     </div>
   );
 }

@@ -8,6 +8,9 @@ import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { AgentRun, ThinkingLine } from "@/components/agent/RunTimeline";
+import { AgentTerminal } from "@/components/agent/AgentTerminal";
+import { IntentFrame, ThinkingStream } from "@/components/agent/ThinkingStream";
+import { PreviewCard, RunSummaryCard } from "@/components/agent/RunSummaryCard";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import {
@@ -43,7 +46,6 @@ import {
   editMessage,
 } from "@/components/agent/PlanCard";
 
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
 
@@ -62,25 +64,27 @@ type HistoryRow = {
  * so unfinished tool calls are dropped before the conversation is reused.
  */
 function withoutDanglingToolCalls(messages: UIMessage[]): UIMessage[] {
-  return messages
-    .map((message) => ({
-    ...message,
-    parts: (message.parts ?? []).filter((part) => {
-      if (!part.type?.startsWith("tool-")) return true;
-      const state = (part as { state?: string }).state;
-      return state === "output-available" || state === "output-error";
-      }),
-    }))
-    // A turn with no text or tool result (activity events only) is rejected.
-    .filter((message) =>
-      (message.parts ?? []).some(
-        (part) =>
-          (part.type === "text" && part.text.trim().length > 0) ||
-          part.type === "reasoning" ||
-          part.type === "file" ||
-          part.type.startsWith("tool-"),
-      ),
-    );
+  return (
+    messages
+      .map((message) => ({
+        ...message,
+        parts: (message.parts ?? []).filter((part) => {
+          if (!part.type?.startsWith("tool-")) return true;
+          const state = (part as { state?: string }).state;
+          return state === "output-available" || state === "output-error";
+        }),
+      }))
+      // A turn with no text or tool result (activity events only) is rejected.
+      .filter((message) =>
+        (message.parts ?? []).some(
+          (part) =>
+            (part.type === "text" && part.text.trim().length > 0) ||
+            part.type === "reasoning" ||
+            part.type === "file" ||
+            part.type.startsWith("tool-"),
+        ),
+      )
+  );
 }
 
 function toUIMessages(rows: HistoryRow[]): UIMessage[] {
@@ -113,7 +117,9 @@ function Bubble({
   onUndo?: () => void;
   startedAt?: number;
 }) {
-  const parts = (message.parts ?? []) as AnyPart[];
+  // Memoised so the `?? []` fallback does not create a new array identity on every
+  // render and invalidate every effect and memo below it.
+  const parts = useMemo(() => (message.parts ?? []) as AnyPart[], [message.parts]);
   const liveActivity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
   const liveHue = liveActivity.phase ? PHASE_HUE[liveActivity.phase.phase] : undefined;
   const text = parts
@@ -124,7 +130,9 @@ function Bubble({
   if (message.role === "user") {
     return (
       <Message from="user">
-        <MessageContent className="max-w-[85%] bg-primary text-primary-foreground">{text}</MessageContent>
+        <MessageContent className="max-w-[85%] bg-primary text-primary-foreground">
+          {text}
+        </MessageContent>
       </Message>
     );
   }
@@ -135,13 +143,25 @@ function Bubble({
   const plans = plansFromParts(parts);
   const hasActivity = parts.some(
     (p: AnyPart) =>
-      p?.type === "data-step" || (typeof p?.type === "string" && p.type.startsWith("tool-")),
+      p?.type === "data-step" ||
+      p?.type === "data-command" ||
+      p?.type === "data-machine" ||
+      p?.type === "data-preview" ||
+      p?.type === "data-summary" ||
+      p?.type === "reasoning" ||
+      (typeof p?.type === "string" && p.type.startsWith("tool-")),
   );
 
   return (
     <div className="flex gap-2.5">
-      <div className={`relative mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-card text-primary ${streaming ? "agent-breathe" : ""}`}>
-        {streaming && <span className="absolute inset-0 grid place-items-center"><BreathingGlow size={22} hue={liveHue} /></span>}
+      <div
+        className={`relative mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-card text-primary ${streaming ? "agent-breathe" : ""}`}
+      >
+        {streaming && (
+          <span className="absolute inset-0 grid place-items-center">
+            <BreathingGlow size={22} hue={liveHue} />
+          </span>
+        )}
         <Bot className="h-3.5 w-3.5" />
       </div>
       <div className="min-w-0 flex-1 space-y-3">
@@ -164,6 +184,14 @@ function Bubble({
             onEdit={(current, change) => onSend(editMessage(current, change))}
           />
         ))}
+        {/* Frame 1 — what the agent understood the request to be. */}
+        <IntentFrame parts={parts} />
+
+        {/* Frame 2 — the model's real reasoning, breathing while it thinks and
+            pull-down readable. It was always streamed and never shown. */}
+        <ThinkingStream parts={parts} streaming={streaming} startedAt={startedAt} />
+
+        {/* Frame 3 — every step, file, check and fix, in order. */}
         <AgentRun
           parts={parts}
           streaming={streaming}
@@ -173,6 +201,17 @@ function Bubble({
           onUndo={onUndo}
           startedAt={startedAt}
         />
+
+        {/* Frame 4 — the real terminal: actual commands, output and exit codes. A
+            coding agent that hides its commands cannot be told apart from one
+            that never ran them. */}
+        <AgentTerminal parts={parts} compact />
+
+        {/* Frame 5 — the preview the agent started itself, the moment it answers. */}
+        <PreviewCard parts={parts} />
+
+        {/* Frame 6 — the full end-of-run report, from recorded facts only. */}
+        <RunSummaryCard parts={parts} />
 
         {hasActivity && !streaming && (
           <button
@@ -192,7 +231,6 @@ function Bubble({
             onSubmit={(answer) => onSend(answer)}
           />
         )}
-
       </div>
     </div>
   );
@@ -263,8 +301,6 @@ export function BuildChat({
       }),
     [projectId, reasoning],
   );
-
-
 
   const { messages, sendMessage, regenerate, status, setMessages, stop, error } = useChat({
     id: projectId,
@@ -343,7 +379,8 @@ export function BuildChat({
   // Keep the separate Activity view in sync with the same streamed parts as chat.
   useEffect(() => {
     const latest = [...messages].reverse().find((m) => m.role === "assistant");
-    if (latest) activityChangeRef.current?.(collectActivity((latest.parts ?? []) as AnyPart[], busy));
+    if (latest)
+      activityChangeRef.current?.(collectActivity((latest.parts ?? []) as AnyPart[], busy));
   }, [messages, busy]);
 
   // Push every real build into the live preview panel.
@@ -352,9 +389,15 @@ export function BuildChat({
     const latest = messages[messages.length - 1];
     if (latest?.role === "assistant") {
       const parts = (latest.parts ?? []) as AnyPart[];
-      const edited = [...parts].reverse().find((p) =>
-        p.type === "tool-apply_patch" && p.state === "output-available" && p.output?.applied === true && p.output?.checks?.ok === true,
-      );
+      const edited = [...parts]
+        .reverse()
+        .find(
+          (p) =>
+            p.type === "tool-apply_patch" &&
+            p.state === "output-available" &&
+            p.output?.applied === true &&
+            p.output?.checks?.ok === true,
+        );
       if (edited) {
         const editKey = `${latest.id}:${edited.toolCallId ?? ""}`;
         if (editKey !== lastEditRef.current) {
@@ -366,7 +409,10 @@ export function BuildChat({
         .reverse()
         .find(
           (p) =>
-            p.type === "tool-build_website" && p.state === "output-available" && p.output?.code && p.output?.checks?.ok === true,
+            p.type === "tool-build_website" &&
+            p.state === "output-available" &&
+            p.output?.code &&
+            p.output?.checks?.ok === true,
         );
       if (built) {
         const key = `${latest.id}:${built.toolCallId ?? ""}`;
@@ -457,9 +503,7 @@ export function BuildChat({
   const glowStyle = useMemo(() => {
     const last = messages[messages.length - 1];
     const activity =
-      last?.role === "assistant"
-        ? collectActivity((last.parts ?? []) as AnyPart[], busy)
-        : null;
+      last?.role === "assistant" ? collectActivity((last.parts ?? []) as AnyPart[], busy) : null;
     return {
       "--agent-glow": activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined,
     } as React.CSSProperties;
@@ -513,10 +557,11 @@ export function BuildChat({
           <ThinkingLine hasFirstEvent={false} streaming startedAt={runStart} />
         )}
 
-
         {error && (
           <div className="flex items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            <span className="min-w-0 flex-1">{error.message || "Something went wrong. Try again."}</span>
+            <span className="min-w-0 flex-1">
+              {error.message || "Something went wrong. Try again."}
+            </span>
             <button
               type="button"
               className="shrink-0 rounded-md border border-destructive/30 px-2 py-1 text-xs font-medium hover:bg-destructive/10"
@@ -533,7 +578,6 @@ export function BuildChat({
 
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
         {detectedUrls.length > 0 && (
-
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             {detectedUrls.map((u) => (
               <span
@@ -560,9 +604,7 @@ export function BuildChat({
                 <span className="max-w-48 truncate">{file.name}</span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setAttachments((current) => current.filter((_, i) => i !== index))
-                  }
+                  onClick={() => setAttachments((current) => current.filter((_, i) => i !== index))}
                   aria-label={`Remove ${file.name}`}
                   className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
@@ -591,38 +633,38 @@ export function BuildChat({
 
           <PromptInputFooter>
             <PromptInputTools>
-            <div className="flex h-8 shrink-0 items-center rounded-lg border border-border/70 bg-muted/60 p-0.5">
-              {(["build", "plan"] as const).map((m) => (
-                <Button
-                  key={m}
-                  type="button"
-                  onClick={() => setBuildMode(m)}
-                  aria-pressed={buildMode === m}
-                  title={
-                    m === "plan"
-                      ? "Plan mode: research and return recommendations without changing files"
-                      : "Build mode: build straight away"
-                  }
-                  variant="ghost"
-                  size="sm"
-                  className={`h-7 px-2.5 capitalize ${
-                    buildMode === m
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {m}
-                </Button>
-              ))}
-            </div>
-            <ModelPicker value={modelId} onChange={choose} />
-            <ComposerPlusMenu
-              onPrompt={(t) => {
-                setInput(t);
-                inputRef.current?.focus();
-              }}
-              onFiles={(files) => setAttachments((current) => [...current, ...files].slice(0, 8))}
-            />
+              <div className="flex h-8 shrink-0 items-center rounded-lg border border-border/70 bg-muted/60 p-0.5">
+                {(["build", "plan"] as const).map((m) => (
+                  <Button
+                    key={m}
+                    type="button"
+                    onClick={() => setBuildMode(m)}
+                    aria-pressed={buildMode === m}
+                    title={
+                      m === "plan"
+                        ? "Plan mode: research and return recommendations without changing files"
+                        : "Build mode: build straight away"
+                    }
+                    variant="ghost"
+                    size="sm"
+                    className={`h-7 px-2.5 capitalize ${
+                      buildMode === m
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {m}
+                  </Button>
+                ))}
+              </div>
+              <ModelPicker value={modelId} onChange={choose} />
+              <ComposerPlusMenu
+                onPrompt={(t) => {
+                  setInput(t);
+                  inputRef.current?.focus();
+                }}
+                onFiles={(files) => setAttachments((current) => [...current, ...files].slice(0, 8))}
+              />
             </PromptInputTools>
             <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />
           </PromptInputFooter>
@@ -630,8 +672,8 @@ export function BuildChat({
 
         {modelId.startsWith("ultra") && (
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Ultra uses noticeably more credits per build ·{" "}
-            {premiumStatus?.ultraBalance ?? 0} Ultra run
+            Ultra uses noticeably more credits per build · {premiumStatus?.ultraBalance ?? 0} Ultra
+            run
             {(premiumStatus?.ultraBalance ?? 0) === 1 ? "" : "s"} left
           </p>
         )}

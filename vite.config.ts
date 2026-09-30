@@ -7,6 +7,8 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { disableDevtoolsSourcePlugin } from "./.vite-plugins/disable-devtools-source.js";
+import { securityHeadersPlugin } from "./.vite-plugins/security-headers-plugin.js";
+import { securityRouteRules } from "./.vite-plugins/security-headers.js";
 import { loadEnv } from "vite";
 import path from "node:path";
 import fs from "node:fs";
@@ -26,14 +28,61 @@ const pick = (...names: string[]) => {
   }
   return "";
 };
+
+/**
+ * The canonical Supabase project is the one in `supabase/config.toml` — that is the
+ * project the CLI pushes every migration in `supabase/migrations/` to. Reading it here
+ * keeps this file from silently drifting onto a stale project again: the previous
+ * hardcoded fallback pointed at a retired project whose legacy JWT anon key still
+ * resolved, so builds without env vars quietly read and wrote the wrong database
+ * instead of failing.
+ */
+function projectFromConfigToml(): string {
+  try {
+    const toml = fs.readFileSync(path.resolve(process.cwd(), "supabase/config.toml"), "utf8");
+    return toml.match(/^\s*project_id\s*=\s*"([^"]+)"/m)?.[1] ?? "";
+  } catch {
+    return "";
+  }
+}
+
+const CONFIG_PROJECT_ID = projectFromConfigToml();
+const FALLBACK_PROJECT_ID = CONFIG_PROJECT_ID || "mwefmfjwdhwmvqpygftd";
+const FALLBACK_PUBLISHABLE_KEY = "sb_publishable_ck4EHPt0TLayOuICAFoiIw_IHDlXMYk";
+
 const SUPABASE_URL =
-  pick("SUPABASE_URL", "VITE_SUPABASE_URL") || "https://eaeluuiwakbgtcdlytia.supabase.co";
-const SUPABASE_KEY = pick(
-  "SUPABASE_PUBLISHABLE_KEY",
-  "SUPABASE_ANON_KEY",
-  "VITE_SUPABASE_PUBLISHABLE_KEY",
-  "VITE_SUPABASE_ANON_KEY",
-) || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZWx1dWl3YWtiZ3RjZGx5dGlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxOTQwODUsImV4cCI6MjA5Nzc3MDA4NX0.e79ShyQ2odimHDP7OZaI41vLkmmpyF7C4_MBk9CBhmQ";
+  pick("SUPABASE_URL", "VITE_SUPABASE_URL") || `https://${FALLBACK_PROJECT_ID}.supabase.co`;
+const SUPABASE_KEY =
+  pick(
+    "SUPABASE_PUBLISHABLE_KEY",
+    "SUPABASE_ANON_KEY",
+    "VITE_SUPABASE_PUBLISHABLE_KEY",
+    "VITE_SUPABASE_ANON_KEY",
+  ) || FALLBACK_PUBLISHABLE_KEY;
+
+// Fail loudly rather than silently building against the wrong database.
+if (
+  !pick("SUPABASE_URL", "VITE_SUPABASE_URL") ||
+  !pick(
+    "SUPABASE_PUBLISHABLE_KEY",
+    "SUPABASE_ANON_KEY",
+    "VITE_SUPABASE_PUBLISHABLE_KEY",
+    "VITE_SUPABASE_ANON_KEY",
+  )
+) {
+  console.warn(
+    `[vite] SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY not set — falling back to the project in ` +
+      `supabase/config.toml (${FALLBACK_PROJECT_ID}). Set real env vars for production builds.`,
+  );
+}
+const urlProjectId = SUPABASE_URL.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1];
+if (CONFIG_PROJECT_ID && urlProjectId && urlProjectId !== CONFIG_PROJECT_ID) {
+  console.error(
+    `[vite] Supabase project mismatch: env points at "${urlProjectId}" but supabase/config.toml ` +
+      `(where all migrations are applied) says "${CONFIG_PROJECT_ID}". The app will read and write ` +
+      `a database that does not have this repo's schema.`,
+  );
+}
 
 export default defineConfig({
   // Vercel needs Nitro's Vercel adapter so the TanStack Start server routes and
@@ -41,8 +90,20 @@ export default defineConfig({
   // with the config package's Cloudflare default.
   nitro: {
     preset: "vercel",
-  },
-  plugins: [disableDevtoolsSourcePlugin(), mcpPlugin()],
+    // `public/_headers` is a Cloudflare Pages / Netlify convention that Vercel never
+    // reads, so the security headers documented in DOCS.md §14 were inert. Nitro emits
+    // them for real on every preset. `/p/**` gets a looser CSP because a `srcDoc`
+    // iframe inherits its parent's policy and published user sites load their own
+    // assets — see `.vite-plugins/security-headers.ts`.
+    //
+    // `routeRules` is forwarded to Nitro at runtime (the wrapper spreads the whole
+    // object into `nitro()` and even checks for `nitro.routeRules` when deciding
+    // whether to emit a route manifest), but the wrapper's TypeScript surface is
+    // deliberately narrow — "Nitro v3 is still pre-RC, so we only expose stable
+    // build-time knobs". The cast is scoped to that one key.
+    ...({ routeRules: securityRouteRules } as object),
+  } as { preset: string },
+  plugins: [disableDevtoolsSourcePlugin(), securityHeadersPlugin(), mcpPlugin()],
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
@@ -54,7 +115,10 @@ export default defineConfig({
       // v4 copy when the installer actually created one; otherwise the root
       // copy already provides these files.
       alias: fs.existsSync(
-        path.resolve(process.cwd(), "node_modules/@react-email/render/node_modules/entities/lib/decode.js"),
+        path.resolve(
+          process.cwd(),
+          "node_modules/@react-email/render/node_modules/entities/lib/decode.js",
+        ),
       )
         ? {
             "entities/lib/decode.js": path.resolve(

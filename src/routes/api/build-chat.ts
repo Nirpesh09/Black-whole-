@@ -1,7 +1,9 @@
-// Normal Agent (workspace builder) — the SAME real streaming agent the Superagent
-// uses, but scoped to a single project. Full toolset: live web search, real browser
-// with screenshot, site status check, project file read/list, and multi-file website
-// generation that writes straight into the project's live preview.
+// Normal Agent (workspace builder) — a real engineering agent scoped to one
+// project. It owns a persistent machine: it reads and writes real files, installs
+// real packages, runs real builds and tests, reads the actual compiler output when
+// something breaks, fixes it and re-runs until it passes. Every step, command and
+// diff is streamed to the UI, and nothing is ever reported as done unless a tool
+// result confirms it.
 import { createFileRoute } from "@tanstack/react-router";
 import {
   convertToModelMessages,
@@ -27,6 +29,17 @@ import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import { describeAiError } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
+// Type-only: erased at compile time, so the E2B SDK itself is still loaded
+// dynamically at runtime and never reaches the client bundle.
+import type { SandboxSession, CommandResult } from "@/lib/agent-sandbox.server";
+// Real values, but this module has no top-level E2B import (the SDK is loaded
+// lazily inside it), so importing the budgets is cheap and side-effect free.
+import {
+  COMMAND_TIMEOUT_MS,
+  INSTALL_TIMEOUT_MS,
+  DEV_SERVER_TIMEOUT_MS,
+} from "@/lib/agent-sandbox.server";
+import type { PreviewState } from "@/lib/agent-preview.server";
 
 type ChatBody = {
   messages?: UIMessage[];
@@ -38,8 +51,6 @@ type ChatBody = {
   mode?: "build" | "plan";
   reasoning?: "standard" | "deep" | "expert";
 };
-
-
 
 type CodeFile = { path: string; content: string };
 type FileOperation = {
@@ -131,12 +142,16 @@ function textOf(m: UIMessage): string {
  * bare 400. Keep the shape, shrink the payload.
  */
 function shrink(value: unknown, depth = 0): unknown {
-  if (typeof value === "string") return value.length > 400 ? `${value.slice(0, 400)}… [truncated]` : value;
+  if (typeof value === "string")
+    return value.length > 400 ? `${value.slice(0, 400)}… [truncated]` : value;
   if (depth > 4) return undefined;
   if (Array.isArray(value)) return value.slice(0, 20).map((item) => shrink(item, depth + 1));
   if (value && typeof value === "object") {
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, shrink(item, depth + 1)]),
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        shrink(item, depth + 1),
+      ]),
     );
   }
   return value;
@@ -144,35 +159,41 @@ function shrink(value: unknown, depth = 0): unknown {
 
 function sanitizeHistory(messages: UIMessage[], keepToolParts = true): UIMessage[] {
   const lastIndex = messages.length - 1;
-  return messages
-    .map((message, index) => ({
-      ...message,
-      parts: (message.parts ?? [])
-        .map((part: UIMessage["parts"][number]) =>
-          part.type?.startsWith("tool-") && index < lastIndex
-            ? ({ ...part, input: shrink((part as { input?: unknown }).input), output: shrink((part as { output?: unknown }).output) } as typeof part)
-            : part,
-        )
-        .filter((part: UIMessage["parts"][number]) => {
-          if (!part.type?.startsWith("tool-")) return true;
-          // A past tool exchange is rejected outright when this request
-          // declares no tools, which is the case for plain conversation.
-          if (!keepToolParts) return false;
-          const state = (part as { state?: string }).state;
-          return state === "output-available" || state === "output-error";
-        }),
-    }))
-    // Progress-only turns (activity events, no text or tool result) carry no
-    // content for the model and make the whole request invalid.
-    .filter((message) =>
-      (message.parts ?? []).some(
-        (part: UIMessage["parts"][number]) =>
-          (part.type === "text" && part.text.trim().length > 0) ||
-          part.type === "reasoning" ||
-          part.type === "file" ||
-          part.type.startsWith("tool-"),
-      ),
-    );
+  return (
+    messages
+      .map((message, index) => ({
+        ...message,
+        parts: (message.parts ?? [])
+          .map((part: UIMessage["parts"][number]) =>
+            part.type?.startsWith("tool-") && index < lastIndex
+              ? ({
+                  ...part,
+                  input: shrink((part as { input?: unknown }).input),
+                  output: shrink((part as { output?: unknown }).output),
+                } as typeof part)
+              : part,
+          )
+          .filter((part: UIMessage["parts"][number]) => {
+            if (!part.type?.startsWith("tool-")) return true;
+            // A past tool exchange is rejected outright when this request
+            // declares no tools, which is the case for plain conversation.
+            if (!keepToolParts) return false;
+            const state = (part as { state?: string }).state;
+            return state === "output-available" || state === "output-error";
+          }),
+      }))
+      // Progress-only turns (activity events, no text or tool result) carry no
+      // content for the model and make the whole request invalid.
+      .filter((message) =>
+        (message.parts ?? []).some(
+          (part: UIMessage["parts"][number]) =>
+            (part.type === "text" && part.text.trim().length > 0) ||
+            part.type === "reasoning" ||
+            part.type === "file" ||
+            part.type.startsWith("tool-"),
+        ),
+      )
+  );
 }
 
 /**
@@ -200,7 +221,6 @@ function mergeSameRole<T extends { role: string; content: unknown }>(messages: T
   }
   return out;
 }
-
 
 /** A turn that converts to no content at all makes the whole request invalid. */
 function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
@@ -235,6 +255,11 @@ export const Route = createFileRoute("/api/build-chat")({
           .maybeSingle();
         if (!project) return new Response("Project not found", { status: 404 });
 
+        // Narrowing does not survive into the nested tool closures below, and the
+        // machine runtime needs real strings rather than `string | undefined`.
+        const pid: string = projectId;
+        const uid: string = userId;
+
         // Top models are Pro-only; Ultra additionally needs Premium. The owner
         // always has full access.
         const [{ data: sub }, { data: isOwner }] = await Promise.all([
@@ -263,12 +288,10 @@ export const Route = createFileRoute("/api/build-chat")({
           }
           const { decryptSecret } = await import("@/lib/provider-crypto.server");
           const { providerDef } = await import("@/lib/providers.server");
-          const base =
-            conn.base_url ?? providerDef(conn.provider)?.baseUrl ?? "";
+          const base = conn.base_url ?? providerDef(conn.provider)?.baseUrl ?? "";
           if (!base) return new Response("This connection has no base URL", { status: 400 });
-          const { byokToken, registerByokKey, releaseByokKey } = await import(
-            "@/lib/ai-gateway.server"
-          );
+          const { byokToken, registerByokKey, releaseByokKey } =
+            await import("@/lib/ai-gateway.server");
           const token = byokToken({
             format: conn.api_format ?? "openai",
             baseUrl: base,
@@ -300,8 +323,7 @@ export const Route = createFileRoute("/api/build-chat")({
             .select("ultra_balance")
             .eq("user_id", userId)
             .maybeSingle();
-          const ultraBalance =
-            (ultraRow as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
+          const ultraBalance = (ultraRow as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
           if (ultraBalance <= 0) {
             return new Response(
               "You've used your Ultra runs for this month. Buy more Ultra runs, or switch to Power or Max.",
@@ -318,7 +340,6 @@ export const Route = createFileRoute("/api/build-chat")({
             reason: "Ultra build (1 Ultra run)",
           });
         }
-
 
         // Project files are durable records in Supabase. They deliberately live in the
         // existing messages table so imported projects do not require a separate storage
@@ -410,7 +431,6 @@ export const Route = createFileRoute("/api/build-chat")({
           });
         }
 
-
         const system = [
           `You are Black Hole Agent — the concise builder inside Black Hole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
           `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
@@ -429,8 +449,15 @@ export const Route = createFileRoute("/api/build-chat")({
           `- check_site_online: verify a URL is reachable.`,
           `- list_files / read_file: inspect the project's current code before changing it.`,
           `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
-          `- run_checks: run real parser-based checks over the project's files after a build.`,
-          `- run_command: run an allowed command inside a private isolated project sandbox. Use it yourself when a command is genuinely needed; never ask the user to operate a terminal.`,
+          `- run_checks: fast STATIC checks over the project's files (real parser, real line numbers). The cheap first pass — it does not compile, install or run anything.`,
+          `- run_command: run a real shell command on THIS project's own persistent Linux machine (Node + Python, network limited to package registries). The machine stays warm for the whole run and across runs, so installed packages, build caches, generated files and the working directory all survive between calls — \`npm install\` and then \`npm run build\` genuinely works. You get the real stdout, real stderr and the real exit code. NEVER ask the user to operate a terminal: run it yourself.`,
+          `- install_packages: install anything the user asks for. Detects npm/yarn/pnpm/pip from the real lockfile, installs, then confirms from disk what is actually present. ALWAYS install before building or testing a project that has dependencies.`,
+          `- run_tests: run the project's real test suite (npm test / vitest / jest / pytest) and report genuine pass/fail counts and the failing output.`,
+          `- run_dev_server: start the project's real dev server in the background and get a live public URL — but only reported as live if the server actually answered. Use it to prove a real app boots, not just static HTML.`,
+          `- write_file: create one new file or fully replace one file. For surgical edits to an existing file prefer apply_patch.`,
+          `- read_sandbox_file: read a file that exists only on the machine (build output, generated file, lockfile, config produced by an install).`,
+          `- machine_status: report the true state of the machine — warm or fresh, real Node/Python versions, packages present on disk. Use it when the user asks what you can do or what is installed.`,
+          `- reset_machine: stop the machine and discard its disk. Only when the user asks for a clean environment, or it is broken beyond repair.`,
           `- set_phase: announce every phase change (understanding / planning / researching / writing code / verifying / debugging / running commands). Call it before each group of tool calls so the user sees the live tree of what you are doing.`,
           `- diagnose: run all checks and get grouped errors with code context and references. Use it FIRST whenever anything is broken or a check fails.`,
           `- rename_file: rename/move a file and update every reference.`,
@@ -468,6 +495,14 @@ export const Route = createFileRoute("/api/build-chat")({
           `D. Verify & repair: every write returns "checks". If checks.ok is false, read the exact errors and fix them with apply_patch, then look at the new checks. When checks.stop is true, stop repairing and say plainly what still fails.`,
           `E. Report: final bullets name the files changed and what was verified. Never claim something works unless the latest checks passed.`,
           ``,
+          `ENGINEERING LOOP (mandatory for any project with a real toolchain — a package.json, requirements.txt, or anything that compiles):`,
+          `1. install_packages FIRST. Dependencies are never assumed present. If checks.realBuild says node_modules is missing, that is your instruction to install — do not report the project as verified without it.`,
+          `2. Then let the real build run. Every write re-runs the project's own build/typecheck/lint script and returns its genuine compiler output in checks.realBuild. Trust that over your own reading of the code.`,
+          `3. When it fails: read the ACTUAL error text, locate the cause with read_file / search_code, fix the cause (not the symptom), and write again so the build re-runs. Repeat until exit 0.`,
+          `4. When tests exist, run_tests and make them pass. A green build with red tests is not done.`,
+          `5. When the user asks to see it working, run_dev_server and give them the live URL — only if it really answered.`,
+          `6. Only then report. Say what you installed, what you ran, and the real exit codes.`,
+          ``,
           `DEBUG WORKFLOW (whenever a check fails, a command exits non-zero, or the user reports a bug):`,
           `1. set_phase("debug"), then diagnose (optionally with a focus) — never guess from memory.`,
           `2. Locate the root cause with search_code / find_references / read_file on the exact files diagnose named.`,
@@ -479,7 +514,9 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Surgical over sweeping: apply_patch with exact anchors; build_website only for a new site or a full redesign.`,
           `- Autonomy: in build mode never ask "should I proceed?" — decide sensibly, act, then report assumptions in one bullet.`,
           `- Self-healing: after a failed check, read the exact error, fix the cause (not the symptom), and fix sibling places with the same flaw in the same round.`,
-          `- Commands: non-interactive only; never destructive git (reset --hard, push --force), never print secrets or env values.`,
+          `- Commands: run them yourself on the project machine — never tell the user to run something you can run. Non-interactive only; never destructive git (reset --hard, push --force); never print secrets or env values (output is redacted anyway).`,
+          `- A non-zero exit code is INFORMATION, not the end of the run. Read the real stderr, diagnose the cause, fix it, and re-run. The machine survives failures precisely so you can debug on it — never treat a failed command as a reason to stop or to apologise.`,
+          `- Install what the user asks for. If they name a library, framework or CLI, install_packages it and confirm from disk that it landed, rather than describing how they might install it.`,
           `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
           `- Honesty: never describe work as done unless a tool result confirms it.`,
           `- Transparency: every phase switch goes through set_phase; the user follows your work as a live tree, so never narrate steps in prose — let the tools show them.`,
@@ -547,22 +584,293 @@ export const Route = createFileRoute("/api/build-chat")({
         let failedCheckRounds = 0;
         let lastFailingPaths = new Set<string>();
 
+        // ---- The project's real machine ------------------------------------
+        // ONE warm sandbox per run, acquired lazily and reused by every command
+        // tool after that. Project files are synced in once — never before each
+        // command, which used to clobber anything the agent had scaffolded or
+        // installed. A failing command does NOT destroy the machine: that is
+        // precisely when node_modules and the build cache are needed to debug.
+        let machineSession: SandboxSession | null = null;
+        const commandLog: CommandResult[] = [];
+        const runStartedAt = Date.now();
+
+        async function machine(): Promise<SandboxSession> {
+          if (machineSession) return machineSession;
+          const { acquireSandbox, syncWorkspace } = await import("@/lib/agent-sandbox.server");
+          const session = await acquireSandbox({ projectId: pid, userId: uid });
+          const files = await loadFiles();
+          if (files.length) {
+            await syncWorkspace(
+              session.sandbox,
+              files.map((f) => ({ path: normaliseProjectPath(f.path), content: f.content })),
+            );
+          }
+          session.synced = files.length > 0;
+          machineSession = session;
+          return session;
+        }
+
+        /**
+         * The single funnel for every real command. Enforces the safety policy,
+         * streams the full transcript to the UI as a `data-command` part, and
+         * returns the real exit code — a failure is a result the agent debugs,
+         * never an exception that ends the run.
+         */
+        async function execOnMachine(
+          command: string,
+          opts: { label: string; cwd?: string; timeoutMs?: number; phase?: AgentPhase } = {
+            label: "Running command",
+          },
+        ): Promise<CommandResult> {
+          const phase = opts.phase ?? "command";
+          const stepId = `cmd-${crypto.randomUUID().slice(0, 8)}`;
+          setPhase(phase, `${opts.label}: ${command}`);
+          emitStep({ id: stepId, label: opts.label, detail: command, status: "running", phase });
+
+          const { assertCommandAllowed } = await import("@/lib/terminal-policy");
+          try {
+            assertCommandAllowed(command, "project");
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            emitStep({
+              id: stepId,
+              label: "Command refused",
+              detail: command,
+              status: "error",
+              error: message,
+              phase,
+            });
+            return {
+              command,
+              cwd: opts.cwd ?? "/home/user/project",
+              stdout: "",
+              stderr: message,
+              exitCode: 126,
+              durationMs: 0,
+              reusedMachine: false,
+              truncated: false,
+              summary: `Refused by the sandbox safety policy: ${message}`,
+            };
+          }
+
+          try {
+            const session = await machine();
+            const { runInSandbox } = await import("@/lib/agent-sandbox.server");
+            const result = await runInSandbox({
+              session,
+              command,
+              cwd: opts.cwd,
+              timeoutMs: opts.timeoutMs,
+            });
+            commandLog.push(result);
+            // Real transcript for the UI's terminal panel. Nothing is invented:
+            // this is exactly what the machine printed.
+            try {
+              streamWriter?.write({
+                type: "data-command",
+                id: stepId,
+                data: {
+                  command,
+                  cwd: result.cwd,
+                  stdout: result.stdout,
+                  stderr: result.stderr,
+                  exitCode: result.exitCode,
+                  durationMs: result.durationMs,
+                  reusedMachine: result.reusedMachine,
+                  truncated: result.truncated,
+                  label: opts.label,
+                  ts: Date.now(),
+                },
+              });
+            } catch {
+              /* stream closed — the command still ran */
+            }
+            emitStep({
+              id: stepId,
+              label: result.exitCode === 0 ? opts.label : `${opts.label} failed`,
+              detail: `${command} · exit ${result.exitCode} · ${(result.durationMs / 1000).toFixed(1)}s${
+                result.reusedMachine ? " · warm machine" : ""
+              }`,
+              status: result.exitCode === 0 ? "done" : "error",
+              error:
+                result.exitCode === 0 ? undefined : (result.stderr || result.stdout).slice(0, 600),
+              phase,
+            });
+            return result;
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            emitStep({
+              id: stepId,
+              label: "Machine unavailable",
+              detail: command,
+              status: "error",
+              error: message,
+              phase,
+            });
+            return {
+              command,
+              cwd: opts.cwd ?? "/home/user/project",
+              stdout: "",
+              stderr: message,
+              exitCode: -1,
+              durationMs: 0,
+              reusedMachine: false,
+              truncated: false,
+              summary: message,
+            };
+          }
+        }
+
+        // ---- Automatic live preview ----------------------------------------
+        // The user never asks for this and never runs anything: as soon as real
+        // files exist, the project is served from its own machine by a real Node
+        // server, so multi-page sites, relative links and separate CSS/JS files
+        // actually work — which the single merged preview_html cannot do.
+        // Started once per run; later writes just push files to the machine, and
+        // the server picks them up live because it reads from disk per request.
+        let previewState: PreviewState | null = null;
+        const runDiffs = new Map<string, { status: string; added: number; removed: number }>();
+        let lastCheckSummary: string | null = null;
+        let lastChecksOk: boolean | null = null;
+
+        function recordDiffs(
+          diffs: { path: string; status: string; added: number; removed: number }[] | undefined,
+        ) {
+          for (const diff of diffs ?? []) {
+            runDiffs.set(diff.path, {
+              status: diff.status,
+              added: diff.added,
+              removed: diff.removed,
+            });
+          }
+        }
+
+        async function ensureLivePreview(
+          files: CodeFile[],
+          runId: string,
+        ): Promise<PreviewState | null> {
+          const id = `${runId}-preview`;
+          setPhase("deploy", "Starting the live preview");
+          emitStep({
+            id,
+            label: "Starting the live Node preview",
+            status: "running",
+            phase: "deploy",
+          });
+          try {
+            const session = await machine();
+            const payload = files.map((f) => ({
+              path: normaliseProjectPath(f.path),
+              content: f.content,
+            }));
+            const { syncWorkspace } = await import("@/lib/agent-sandbox.server");
+            await syncWorkspace(session.sandbox, payload);
+            const { detectPreviewKind, startPreview } = await import("@/lib/agent-preview.server");
+            const detected = await detectPreviewKind(session, payload);
+            const state = await startPreview({
+              session,
+              kind: detected.kind,
+              devCommand: detected.devCommand,
+            });
+            previewState = state;
+            try {
+              streamWriter?.write({
+                type: "data-preview",
+                id,
+                data: { ...state, reason: detected.reason, ts: Date.now() },
+              });
+            } catch {
+              /* stream closed — the preview still started */
+            }
+            emitStep({
+              id,
+              label: state.ready
+                ? detected.kind === "dev-script"
+                  ? "Live dev server ready"
+                  : "Live preview ready"
+                : "Live preview unavailable",
+              detail: state.ready ? (state.url ?? "") : (state.error ?? detected.reason),
+              status: state.ready ? "done" : "error",
+              error: state.ready ? undefined : (state.error ?? "Preview could not be proven."),
+              phase: "deploy",
+            });
+            return state;
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            // Never fail a real build because a preview could not be started —
+            // the files are written, and the static preview still works.
+            emitStep({
+              id,
+              label: "Live preview unavailable",
+              detail: message,
+              status: "error",
+              error: message,
+              phase: "deploy",
+            });
+            try {
+              streamWriter?.write({
+                type: "data-preview",
+                id,
+                data: { ready: false, url: null, error: message, ts: Date.now() },
+              });
+            } catch {
+              /* stream closed */
+            }
+            return null;
+          }
+        }
+
+        /** Push new file content to the already-running preview server. */
+        async function refreshLivePreview(files: CodeFile[]) {
+          if (!previewState?.ready || !machineSession) return;
+          try {
+            const { refreshPreviewFiles } = await import("@/lib/agent-preview.server");
+            await refreshPreviewFiles(
+              machineSession,
+              files.map((f) => ({ path: normaliseProjectPath(f.path), content: f.content })),
+            );
+          } catch {
+            /* the preview keeps serving the previous content; not worth failing a build */
+          }
+        }
+
         /** Writes a complete new file set, refreshes the preview and saves a restorable checkpoint. */
-        async function persistFileSet(files: CodeFile[], html: string, summary: string, runId: string) {
+        async function persistFileSet(
+          files: CodeFile[],
+          html: string,
+          summary: string,
+          runId: string,
+        ) {
           const fileSetId = crypto.randomUUID();
           setPhase("build", "Saving the updated files");
-          emitStep({ id: `${runId}-persist`, label: "Saving files", detail: `${files.length} file(s)`, status: "running", group: "write", phase: "build" });
+          emitStep({
+            id: `${runId}-persist`,
+            label: "Saving files",
+            detail: `${files.length} file(s)`,
+            status: "running",
+            group: "write",
+            phase: "build",
+          });
           const { error } = await supabase.from("messages").insert(
             files.map((file) => ({
               project_id: projectId!,
               user_id: userId,
               role: "file",
               content: null,
-              parts: { project_file: { file_set_id: fileSetId, path: file.path, content: file.content } },
+              parts: {
+                project_file: { file_set_id: fileSetId, path: file.path, content: file.content },
+              },
             })),
           );
           if (error) {
-            emitStep({ id: `${runId}-persist`, label: "Saving files", status: "error", error: error.message, group: "write", phase: "build" });
+            emitStep({
+              id: `${runId}-persist`,
+              label: "Saving files",
+              status: "error",
+              error: error.message,
+              group: "write",
+              phase: "build",
+            });
             throw new Error(`Writing project files failed: ${error.message}`);
           }
           const { error: upErr } = await supabase
@@ -578,7 +886,22 @@ export const Route = createFileRoute("/api/build-chat")({
             files_changed: files.map((f) => ({ path: f.path, bytes: f.content.length })) as never,
             html_snapshot: html,
           });
-          emitStep({ id: `${runId}-persist`, label: "Saved files and checkpoint", detail: `${files.length} file(s)`, status: "done", group: "write", phase: "build" });
+          emitStep({
+            id: `${runId}-persist`,
+            label: "Saved files and checkpoint",
+            detail: `${files.length} file(s)`,
+            status: "done",
+            group: "write",
+            phase: "build",
+          });
+
+          // The preview is automatic. The user never asks for it and never runs a
+          // command to get it: the first write starts a real Node server on the
+          // project's machine, and every later write just pushes new content to
+          // it — the server reads from disk per request, so it updates live.
+          if (previewState?.ready) await refreshLivePreview(files);
+          else await ensureLivePreview(files, runId);
+
           return {
             checkpoint: {
               id: fileSetId,
@@ -594,12 +917,19 @@ export const Route = createFileRoute("/api/build-chat")({
           const { runProjectChecks } = await import("@/lib/project-checks.server");
           const round = failedCheckRounds + 1;
           const id = `${runId}-autocheck`;
-          setPhase("verify", round > 1 ? `Re-checking after repair round ${round - 1}` : "Checking the result");
-          emitStep({ id, label: round > 1 ? `Re-checking (repair round ${round - 1})` : "Checking the result", status: "running", phase: "verify" });
+          setPhase(
+            "verify",
+            round > 1 ? `Re-checking after repair round ${round - 1}` : "Checking the result",
+          );
+          emitStep({
+            id,
+            label: round > 1 ? `Re-checking (repair round ${round - 1})` : "Checking the result",
+            status: "running",
+            phase: "verify",
+          });
           const report = runProjectChecks(files, []);
           const errors = report.issues.filter((i) => i.severity === "error");
           if (errors.length) failedCheckRounds += 1;
-          const stop = errors.length > 0 && failedCheckRounds >= MAX_REPAIR_ROUNDS;
           const byPath = new Map<string, typeof errors>();
           for (const issue of errors) {
             const current = byPath.get(issue.path) ?? [];
@@ -635,25 +965,113 @@ export const Route = createFileRoute("/api/build-chat")({
             id,
             label: errors.length ? `Checks found ${errors.length} error(s)` : "Checks passed",
             detail: errors.length
-              ? errors.slice(0, 3).map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join(" · ")
+              ? errors
+                  .slice(0, 3)
+                  .map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`)
+                  .join(" · ")
               : `${report.filesChecked} file(s) clean`,
             status: errors.length ? "error" : "done",
-            error: errors.length ? errors.map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join("\n") : undefined,
+            error: errors.length
+              ? errors.map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join("\n")
+              : undefined,
             phase: "verify",
           });
-          return {
-            ok: errors.length === 0,
+          // ---- Real compilation, when the project is a real app --------------
+          // A parser cannot catch a type error, a missing module or a broken
+          // bundler config. When the project declares a real build/typecheck/lint
+          // script, run it on the machine and fold the genuine compiler output
+          // into the verdict. This is what turns the repair loop from "looks
+          // plausible" into actually self-healing. Plain HTML/CSS/JS projects have
+          // no package.json, so they pay nothing here.
+          let realBuild:
+            | { ran: false; script: string; reason: string }
+            | {
+                ran: true;
+                script: string;
+                command: string;
+                exitCode: number;
+                ok: boolean;
+                output: string;
+              }
+            | null = null;
+          const pkgFile = files.find((f) => /(^|\/)package\.json$/i.test(f.path));
+          if (pkgFile) {
+            let scripts: Record<string, unknown> = {};
+            try {
+              scripts = ((JSON.parse(pkgFile.content) as { scripts?: Record<string, unknown> })
+                .scripts ?? {}) as Record<string, unknown>;
+            } catch {
+              scripts = {};
+            }
+            const script = ["build", "typecheck", "check", "lint"].find(
+              (name) =>
+                typeof scripts[name] === "string" && (scripts[name] as string).trim().length > 0,
+            );
+            if (script) {
+              const deps = await execOnMachine(
+                "test -d node_modules && echo present || echo missing",
+                {
+                  label: "Checking dependencies",
+                  timeoutMs: 20_000,
+                  phase: "verify",
+                },
+              );
+              if (deps.stdout.includes("missing")) {
+                realBuild = {
+                  ran: false,
+                  script,
+                  reason:
+                    "node_modules is missing, so the real build was not attempted. Call install_packages first — never report a project as verified without it.",
+                };
+              } else {
+                const command = `npm run ${script} --silent`;
+                const res = await execOnMachine(command, {
+                  label: `Running the real ${script}`,
+                  timeoutMs: COMMAND_TIMEOUT_MS,
+                  phase: "verify",
+                });
+                realBuild = {
+                  ran: true,
+                  script,
+                  command,
+                  exitCode: res.exitCode,
+                  ok: res.exitCode === 0,
+                  output: (res.stderr || res.stdout).slice(0, 4000),
+                };
+              }
+            }
+          }
+          const buildFailed = realBuild?.ran === true && realBuild.ok === false;
+          const buildBlocked = realBuild?.ran === false;
+          if (buildFailed) failedCheckRounds += 1;
+          const okNow = errors.length === 0 && !buildFailed;
+          const stopNow = !okNow && failedCheckRounds >= MAX_REPAIR_ROUNDS;
+
+          const checkResult = {
+            ok: okNow,
             errors: errors.slice(0, 15),
             warnings: report.issues.length - errors.length,
+            realBuild,
             repairRoundsUsed: failedCheckRounds,
             maxRepairRounds: MAX_REPAIR_ROUNDS,
-            stop,
-            summary: errors.length
-              ? stop
-                ? `Checks still fail after ${MAX_REPAIR_ROUNDS} repair rounds. STOP repairing and report exactly what still fails.`
-                : `Checks found ${errors.length} error(s). Fix them now with apply_patch (round ${failedCheckRounds} of ${MAX_REPAIR_ROUNDS}).`
-              : "Checks passed.",
+            stop: stopNow,
+            summary: buildFailed
+              ? stopNow
+                ? `The real \`${(realBuild as { command: string }).command}\` still fails after ${MAX_REPAIR_ROUNDS} repair rounds. STOP repairing and report the exact compiler error.`
+                : `The real \`${(realBuild as { command: string }).command}\` FAILED. Fix the reported compiler error with apply_patch, then write again so it re-runs (round ${failedCheckRounds} of ${MAX_REPAIR_ROUNDS}).`
+              : buildBlocked
+                ? `Static checks ${errors.length ? `found ${errors.length} error(s)` : "passed"}, but ${(realBuild as { reason: string }).reason}`
+                : errors.length
+                  ? stopNow
+                    ? `Checks still fail after ${MAX_REPAIR_ROUNDS} repair rounds. STOP repairing and report exactly what still fails.`
+                    : `Checks found ${errors.length} error(s). Fix them now with apply_patch (round ${failedCheckRounds} of ${MAX_REPAIR_ROUNDS}).`
+                  : realBuild?.ran
+                    ? `Checks passed and the real \`${realBuild.command}\` succeeded (exit 0).`
+                    : "Checks passed.",
           };
+          lastChecksOk = checkResult.ok;
+          lastCheckSummary = checkResult.summary;
+          return checkResult;
         }
 
         const baseTools: ToolSet = {
@@ -683,11 +1101,15 @@ export const Route = createFileRoute("/api/build-chat")({
               "FIRST step of every build or change request. Judge how complete the user's brief is as a percentage (0-100). Below 60 the brief is too thin to build well: return 2-3 short questions, each with a concrete suggested answer the user can accept as-is.",
             inputSchema: z.object({
               score: z.number(),
-              questions: z.array(
-                z.object({ question: z.string(), suggestion: z.string() }),
-              ),
+              questions: z.array(z.object({ question: z.string(), suggestion: z.string() })),
             }),
-            execute: async ({ score, questions }: { score: number; questions: { question: string; suggestion: string }[] }) => {
+            execute: async ({
+              score,
+              questions,
+            }: {
+              score: number;
+              questions: { question: string; suggestion: string }[];
+            }) => {
               setPhase("plan", "Scoring the request");
               const value = Math.max(0, Math.min(100, Math.round(score)));
               const ready = value >= 60;
@@ -713,7 +1135,15 @@ export const Route = createFileRoute("/api/build-chat")({
               enhanced: z.string(),
               stack: z.string(),
             }),
-            execute: async ({ score, enhanced, stack }: { score: number; enhanced: string; stack: string }) => {
+            execute: async ({
+              score,
+              enhanced,
+              stack,
+            }: {
+              score: number;
+              enhanced: string;
+              stack: string;
+            }) => {
               setPhase("plan", "Enhancing the request");
               return {
                 score: Math.max(0, Math.min(100, Math.round(score))),
@@ -754,7 +1184,14 @@ export const Route = createFileRoute("/api/build-chat")({
               files: z.array(z.string()),
               steps: z.array(z.string()),
             }),
-            execute: async (plan: { title: string; design_direction: string; pages: string[]; sections: string[]; files: string[]; steps: string[] }) => {
+            execute: async (plan: {
+              title: string;
+              design_direction: string;
+              pages: string[];
+              sections: string[];
+              files: string[];
+              steps: string[];
+            }) => {
               setPhase("plan", "Planning the build");
               return {
                 plan: { ...plan, awaiting_approval: planMode },
@@ -766,7 +1203,6 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
 
-
           ask_clarification: tool({
             description:
               "Ask the user ONE clarifying question when the brief is genuinely too vague to build safely. The run stops until they answer.",
@@ -775,7 +1211,15 @@ export const Route = createFileRoute("/api/build-chat")({
               question: z.string(),
               options: z.array(z.string()),
             }),
-            execute: async ({ reason, question, options }: { reason: string; question: string; options: string[] }) => {
+            execute: async ({
+              reason,
+              question,
+              options,
+            }: {
+              reason: string;
+              question: string;
+              options: string[];
+            }) => {
               setPhase("plan", "Clarifying the request");
               return {
                 reason,
@@ -839,7 +1283,11 @@ export const Route = createFileRoute("/api/build-chat")({
               emitStep({ id, label: "Checking the live page", status: "running" });
               if (!project.published || !project.slug) {
                 emitStep({ id, label: "Live page not published yet", status: "done" });
-                return { verified: false, reason: "Project is not published, so there is no live page to open. Static checks are the verification for now." };
+                return {
+                  verified: false,
+                  reason:
+                    "Project is not published, so there is no live page to open. Static checks are the verification for now.",
+                };
               }
               const page = await browsePage(`https://blackwhole.online/p/${project.slug}`);
               const empty = !page.error && page.text.trim().length < 40;
@@ -847,7 +1295,11 @@ export const Route = createFileRoute("/api/build-chat")({
               emitStep({
                 id,
                 label: ok ? "Live page loads" : "Live page problem",
-                detail: page.error ?? (empty ? "Page rendered almost no visible text" : `HTTP ${page.status} · "${page.title}"`),
+                detail:
+                  page.error ??
+                  (empty
+                    ? "Page rendered almost no visible text"
+                    : `HTTP ${page.status} · "${page.title}"`),
                 status: ok ? "done" : "error",
               });
               return { verified: ok, emptyPage: empty, ...page, text: page.text.slice(0, 3000) };
@@ -880,7 +1332,11 @@ export const Route = createFileRoute("/api/build-chat")({
                 };
               } catch (err) {
                 const message = err instanceof Error ? err.message : String(err);
-                return { url: target, error: message, summary: `Could not fetch ${target}: ${message}` };
+                return {
+                  url: target,
+                  error: message,
+                  summary: `Could not fetch ${target}: ${message}`,
+                };
               } finally {
                 clearTimeout(timer);
               }
@@ -916,26 +1372,23 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           run_checks: tool({
             description:
-              "Run real static checks over the project's real files: parse every script/TSX with a real parser, validate HTML tag nesting and inline scripts, validate JSON, and report real errors with real line numbers. This environment has NO shell, so shell commands cannot be executed — pass any command the user asked for in `commands` and it will be screened against the deny-list and honestly reported as not runnable.",
+              "Fast static checks over the project's real files: parse every script/TSX with a real parser, validate HTML tag nesting and inline scripts, validate JSON, and report real errors with real line numbers. This is the cheap first pass. You DO have a real shell — for anything that must actually execute (installing packages, compiling, bundling, running tests, starting a dev server) use run_command, install_packages or run_tests instead, which run on this project's own machine.",
             inputSchema: z.object({
-              commands: z.array(z.string()).nullish(),
+              commands: z
+                .array(z.string())
+                .nullish()
+                .describe(
+                  "Optional commands to screen against the safety deny-list. They are NOT executed here — use run_command to execute them.",
+                ),
             }),
             execute: async ({ commands }: { commands?: string[] | null }) => {
               setPhase("verify", "Running static checks");
               const id = `checks-${Date.now()}`;
               emitStep({ id, label: "Running checks", status: "running", phase: "verify" });
               const files = await loadFiles();
-              const { runProjectChecks, denyReason } = await import("@/lib/project-checks.server");
+              const { runProjectChecks } = await import("@/lib/project-checks.server");
               const requested = commands ?? [];
               const report = runProjectChecks(files, requested);
-
-              const notRunnable = requested
-                .filter((c: string) => !denyReason(c))
-                .map((c: string) => ({
-                  command: c,
-                  reason:
-                    "No shell exists in this environment (edge runtime, no operating system), so this command was not executed and no output was invented.",
-                }));
 
               const errors = report.issues.filter((i) => i.severity === "error");
               emitStep({
@@ -950,84 +1403,583 @@ export const Route = createFileRoute("/api/build-chat")({
 
               return {
                 ...report,
-                notRunnable,
                 summary: `${report.filesChecked} file(s) checked — ${errors.length} error(s), ${
                   report.issues.length - errors.length
-                } warning(s).${report.rejected.length ? ` ${report.rejected.length} command(s) refused.` : ""}${
-                  notRunnable.length ? ` ${notRunnable.length} command(s) could not run: no shell here.` : ""
-                }`,
+                } warning(s).${report.rejected.length ? ` ${report.rejected.length} command(s) refused by the safety policy.` : ""}`,
               };
             },
           }),
           run_command: tool({
-            description: "Run one safe command inside a private isolated copy of this project. Returns real stdout, stderr, exit code, and allowed-network policy.",
-            inputSchema: z.object({ command: z.string().trim().min(1).max(1000) }),
-            execute: async ({ command }: { command: string }) => {
-              setPhase("command", `Running ${command}`);
-              const stepId = `command-${crypto.randomUUID().slice(0, 8)}`;
-              emitStep({ id: stepId, label: "Running command", detail: command, status: "running", phase: "command" });
-              const { assertCommandAllowed, appendLimited, TERMINAL_ALLOWED_HOSTS, TERMINAL_COMMAND_TIMEOUT_MS, TERMINAL_SANDBOX_TIMEOUT_MS } = await import("@/lib/terminal-policy");
-              try {
-                assertCommandAllowed(command);
-              } catch (error) {
-                emitStep({ id: stepId, label: "Command refused", detail: command, status: "error", phase: "command" });
-                throw error;
+            description:
+              "Run a real shell command on THIS project's own persistent machine (Linux, Node + Python, network limited to package registries). The machine stays warm across the whole run and between runs, so installed packages, build caches, generated files and the working directory all survive — `npm install` and then `npm run build` genuinely works. Returns the real stdout, real stderr, the real exit code and the duration. A non-zero exit is reported honestly so you can read the error and fix it; it never ends the run and never destroys the machine. Use this instead of ever asking the user to run a command.",
+            inputSchema: z.object({
+              command: z
+                .string()
+                .trim()
+                .min(1)
+                .max(1000)
+                .describe("One non-interactive shell command."),
+              cwd: z
+                .string()
+                .nullish()
+                .describe('Optional sub-directory of the project to run in, e.g. "client".'),
+            }),
+            execute: async ({ command, cwd }: { command: string; cwd?: string | null }) => {
+              const result = await execOnMachine(command, {
+                label: "Running command",
+                cwd: cwd ?? undefined,
+              });
+              return {
+                ...result,
+                network: "package registries only (npm, PyPI, GitHub, Debian)",
+              };
+            },
+          }),
+          install_packages: tool({
+            description:
+              "Install the packages the user asked for, on the project's persistent machine. Detects the right package manager from the lockfile (package-lock.json → npm, yarn.lock → yarn, pnpm-lock.yaml → pnpm, requirements.txt/pyproject.toml → pip). Installs named packages, or everything in the manifest when none are named. Returns the real install log tail and the resulting dependency list, so you can confirm it actually worked. Always install before building or testing a project that has dependencies.",
+            inputSchema: z.object({
+              packages: z
+                .array(z.string().min(1))
+                .max(40)
+                .nullish()
+                .describe(
+                  "Package names to add. Omit to install everything already declared in the manifest.",
+                ),
+              dev: z
+                .boolean()
+                .nullish()
+                .describe("Install as dev dependencies (npm/yarn/pnpm only)."),
+              manager: z
+                .enum(["npm", "yarn", "pnpm", "pip"])
+                .nullish()
+                .describe("Override the detected package manager."),
+            }),
+            execute: async ({
+              packages,
+              dev,
+              manager,
+            }: {
+              packages?: string[] | null;
+              dev?: boolean | null;
+              manager?: "npm" | "yarn" | "pnpm" | "pip" | null;
+            }) => {
+              const stepId = `install-${crypto.randomUUID().slice(0, 8)}`;
+              setPhase("command", "Installing dependencies");
+              emitStep({
+                id: stepId,
+                label: "Installing dependencies",
+                detail: packages?.length ? packages.join(" ") : "from manifest",
+                status: "running",
+                phase: "command",
+              });
+
+              // Detect the real manager from what is actually on disk.
+              const detect = await execOnMachine(
+                "ls -1 package-lock.json yarn.lock pnpm-lock.yaml requirements.txt pyproject.toml package.json 2>/dev/null | tr '\\n' ' '",
+                { label: "Detecting package manager", timeoutMs: 30_000 },
+              );
+              const present = detect.stdout.split(/\s+/).filter(Boolean);
+              const chosen: "npm" | "yarn" | "pnpm" | "pip" =
+                manager ??
+                (present.includes("pnpm-lock.yaml")
+                  ? "pnpm"
+                  : present.includes("yarn.lock")
+                    ? "yarn"
+                    : present.includes("requirements.txt") || present.includes("pyproject.toml")
+                      ? "pip"
+                      : "npm");
+
+              const list = (packages ?? []).map((p) => p.trim()).filter(Boolean);
+              const command =
+                chosen === "pip"
+                  ? list.length
+                    ? `python3 -m pip install --no-input ${list.join(" ")}`
+                    : present.includes("requirements.txt")
+                      ? "python3 -m pip install --no-input -r requirements.txt"
+                      : "python3 -m pip install --no-input -e ."
+                  : chosen === "pnpm"
+                    ? list.length
+                      ? `pnpm add${dev ? " -D" : ""} ${list.join(" ")}`
+                      : "pnpm install --no-frozen-lockfile"
+                    : chosen === "yarn"
+                      ? list.length
+                        ? `yarn add${dev ? " -D" : ""} ${list.join(" ")}`
+                        : "yarn install --non-interactive"
+                      : list.length
+                        ? `npm install${dev ? " --save-dev" : " --save"} --no-audit --no-fund ${list.join(" ")}`
+                        : "npm install --no-audit --no-fund";
+
+              const result = await execOnMachine(command, {
+                label: `Installing with ${chosen}`,
+                timeoutMs: INSTALL_TIMEOUT_MS,
+              });
+
+              // Confirm from disk rather than trusting the log.
+              let installed: string[] = [];
+              if (result.exitCode === 0) {
+                const verify = await execOnMachine(
+                  chosen === "pip"
+                    ? "python3 -m pip list --format=freeze 2>/dev/null | head -60 | cut -d= -f1 | tr '\\n' ' '"
+                    : "ls -1 node_modules 2>/dev/null | grep -v '^\\.' | head -60 | tr '\\n' ' '",
+                  { label: "Verifying the install", timeoutMs: 30_000 },
+                );
+                installed = verify.stdout.split(/\s+/).filter(Boolean);
               }
-              const apiKey = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env['E2B_API_KEY'];
-              if (!apiKey) {
-                const message = "The isolated command runner is not configured.";
-                emitStep({ id: stepId, label: "Command unavailable", detail: message, status: "error", error: message, phase: "command" });
-                throw new Error(message);
-              }
-              const files = await loadFiles();
-              const { Sandbox } = await import("@e2b/code-interpreter");
-              // Reuse this project's warm machine when one is still alive, so
-              // installed packages and caches survive between commands.
-              let sandbox: InstanceType<typeof Sandbox> | null = null;
-              let reused = false;
-              try {
-                const running = await Sandbox.list({
-                  apiKey,
-                  query: { metadata: { projectId, userId }, state: ["running"] },
-                }).nextItems();
-                if (running[0]) {
-                  sandbox = await Sandbox.connect(running[0].sandboxId, { apiKey });
-                  reused = true;
+
+              emitStep({
+                id: stepId,
+                label: result.exitCode === 0 ? "Dependencies installed" : "Install failed",
+                detail: `${chosen} · exit ${result.exitCode}${installed.length ? ` · ${installed.length} package(s) present` : ""}`,
+                status: result.exitCode === 0 ? "done" : "error",
+                error:
+                  result.exitCode === 0
+                    ? undefined
+                    : (result.stderr || result.stdout).slice(0, 600),
+                phase: "command",
+              });
+
+              return {
+                manager: chosen,
+                command,
+                requested: list,
+                exitCode: result.exitCode,
+                durationMs: result.durationMs,
+                stdout: result.stdout,
+                stderr: result.stderr,
+                installedPackages: installed,
+                summary:
+                  result.exitCode === 0
+                    ? `Installed with ${chosen} in ${(result.durationMs / 1000).toFixed(1)}s — ${
+                        installed.length || "no"
+                      } package(s) confirmed on disk.`
+                    : `Install FAILED with ${chosen} (exit ${result.exitCode}). Read stderr and fix the cause before retrying.`,
+              };
+            },
+          }),
+          run_tests: tool({
+            description:
+              "Run the project's real test suite and report genuine pass/fail results. Detects the runner from package.json scripts (test, vitest, jest, playwright) or falls back to pytest. Returns the real output, the exit code and the list of failing tests. Never claim tests pass without calling this and seeing exit 0.",
+            inputSchema: z.object({
+              filter: z
+                .string()
+                .nullish()
+                .describe("Optional test name/path filter passed to the runner."),
+            }),
+            execute: async ({ filter }: { filter?: string | null }) => {
+              const stepId = `tests-${crypto.randomUUID().slice(0, 8)}`;
+              setPhase("verify", "Running the test suite");
+              emitStep({ id: stepId, label: "Running tests", status: "running", phase: "verify" });
+
+              const probe = await execOnMachine("cat package.json 2>/dev/null | head -80", {
+                label: "Detecting the test runner",
+                timeoutMs: 30_000,
+              });
+              let command: string;
+              let runner = "pytest";
+              const pkg = probe.stdout;
+              if (pkg.includes('"scripts"')) {
+                if (/"test"\s*:/.test(pkg)) {
+                  runner = "package.json test script";
+                  command = `npm test --silent${filter ? ` -- ${filter}` : ""}`;
+                } else if (/vitest/.test(pkg)) {
+                  runner = "vitest";
+                  command = `npx --no-install vitest run --reporter=basic${filter ? ` ${filter}` : ""}`;
+                } else if (/jest/.test(pkg)) {
+                  runner = "jest";
+                  command = `npx --no-install jest --ci${filter ? ` -t ${JSON.stringify(filter)}` : ""}`;
+                } else {
+                  runner = "no test script";
+                  command = "echo 'package.json has no test script' && exit 3";
                 }
-              } catch {
-                sandbox = null;
+              } else {
+                command = `python3 -m pytest -q${filter ? ` ${filter}` : ""}`;
               }
-              if (!sandbox) {
-                sandbox = await Sandbox.create({
-                  apiKey,
-                  timeoutMs: TERMINAL_SANDBOX_TIMEOUT_MS,
-                  metadata: { projectId, userId },
-                });
-              }
-              await sandbox.setTimeout(TERMINAL_SANDBOX_TIMEOUT_MS).catch(() => undefined);
-              let stdout = "";
-              let stderr = "";
-              const scrub = (s: string) =>
-                s.replace(/(sk-|sb_secret_|ghp_|eyJ)[A-Za-z0-9._-]{12,}/g, "[redacted]");
+
+              const result = await execOnMachine(command, {
+                label: `Running ${runner}`,
+                timeoutMs: COMMAND_TIMEOUT_MS,
+                phase: "verify",
+              });
+
+              // Real counts parsed from real output — never guessed.
+              const text = `${result.stdout}\n${result.stderr}`;
+              const passed = Number(
+                /(\d+)\s+passing/i.exec(text)?.[1] ?? /(\d+)\s+passed/i.exec(text)?.[1] ?? NaN,
+              );
+              const failed = Number(
+                /(\d+)\s+failing/i.exec(text)?.[1] ?? /(\d+)\s+failed/i.exec(text)?.[1] ?? NaN,
+              );
+              const skippedRaw = /(\d+)\s+(?:pending|skipped)/i.exec(text)?.[1];
+
+              emitStep({
+                id: stepId,
+                label: result.exitCode === 0 ? "Tests passed" : "Tests failed",
+                detail: `${runner} · exit ${result.exitCode}${
+                  Number.isFinite(passed) ? ` · ${passed} passed` : ""
+                }${Number.isFinite(failed) && failed > 0 ? ` · ${failed} failed` : ""}`,
+                status: result.exitCode === 0 ? "done" : "error",
+                error:
+                  result.exitCode === 0
+                    ? undefined
+                    : (result.stderr || result.stdout).slice(0, 600),
+                phase: "verify",
+              });
+
+              return {
+                runner,
+                command,
+                exitCode: result.exitCode,
+                durationMs: result.durationMs,
+                passed: Number.isFinite(passed) ? passed : null,
+                failed: Number.isFinite(failed) ? failed : null,
+                skipped: skippedRaw ? Number(skippedRaw) : null,
+                stdout: result.stdout,
+                stderr: result.stderr,
+                ok: result.exitCode === 0,
+                summary:
+                  result.exitCode === 0
+                    ? `Tests passed (${runner})${Number.isFinite(passed) ? ` — ${passed} passing` : ""}.`
+                    : `Tests FAILED (${runner}, exit ${result.exitCode})${
+                        Number.isFinite(failed) && failed > 0 ? ` — ${failed} failing` : ""
+                      }. Read the output and fix the cause.`,
+              };
+            },
+          }),
+          run_dev_server: tool({
+            description:
+              "Start the project's real dev/build server on the machine in the background (npm run dev, vite, next dev, python -m http.server …) and return the live public URL plus the real startup log. Use it to prove the app actually boots and to give the user a working preview of a real running server, not just static HTML. Report the URL only if the server really answered; otherwise report the exact startup error.",
+            inputSchema: z.object({
+              command: z
+                .string()
+                .trim()
+                .min(1)
+                .max(300)
+                .describe("The command that starts the server in the foreground."),
+              port: z.number().int().min(1).max(65535).describe("The port the server listens on."),
+            }),
+            execute: async ({ command, port }: { command: string; port: number }) => {
+              const stepId = `dev-${crypto.randomUUID().slice(0, 8)}`;
+              setPhase("verify", `Starting the dev server on :${port}`);
+              emitStep({
+                id: stepId,
+                label: "Starting dev server",
+                detail: command,
+                status: "running",
+                phase: "verify",
+              });
+
+              const { assertCommandAllowed } = await import("@/lib/terminal-policy");
               try {
-                await sandbox.files.makeDir("/home/user/project");
-                for (const file of files) await sandbox.files.write(`/home/user/project/${normaliseProjectPath(file.path)}`, file.content);
-                const result = await sandbox.commands.run(command, {
-                  cwd: "/home/user/project",
-                  timeoutMs: TERMINAL_COMMAND_TIMEOUT_MS,
-                  onStdout: (chunk: string) => { stdout = appendLimited(stdout, chunk); },
-                  onStderr: (chunk: string) => { stderr = appendLimited(stderr, chunk); },
-                }).catch((e: unknown) => {
-                  const r = e as { exitCode?: number; stdout?: string; stderr?: string };
-                  if (typeof r?.exitCode === "number") return { exitCode: r.exitCode };
-                  throw e;
-                });
-                emitStep({ id: stepId, label: "Ran command", detail: `${command} · exit ${result.exitCode}${reused ? " · warm machine" : ""}`, status: result.exitCode === 0 ? "done" : "error", phase: "command" });
-                return { command, stdout: scrub(stdout), stderr: scrub(stderr), exitCode: result.exitCode, reusedMachine: reused, network: TERMINAL_ALLOWED_HOSTS, summary: `Command finished with exit code ${result.exitCode}.` };
+                assertCommandAllowed(command, "project");
               } catch (error) {
-                emitStep({ id: stepId, label: "Command failed", detail: command, status: "error", phase: "command" });
-                await sandbox.kill().catch(() => false);
-                throw error;
+                const message = error instanceof Error ? error.message : String(error);
+                emitStep({
+                  id: stepId,
+                  label: "Dev server refused",
+                  detail: command,
+                  status: "error",
+                  error: message,
+                  phase: "verify",
+                });
+                return {
+                  started: false,
+                  command,
+                  error: message,
+                  summary: `Refused by the safety policy: ${message}`,
+                };
+              }
+
+              try {
+                const session = await machine();
+                // Detached: the server keeps running after this tool call returns,
+                // and the machine stays warm for the rest of the conversation.
+                await session.sandbox.commands.run(command, {
+                  cwd: "/home/user/project",
+                  background: true,
+                  timeoutMs: DEV_SERVER_TIMEOUT_MS,
+                });
+
+                const { sandboxHostUrl } = await import("@/lib/agent-sandbox.server");
+                const url = await sandboxHostUrl(session.sandbox, port);
+
+                // Prove it actually booted before reporting a URL to the user.
+                let reachable = false;
+                let status = 0;
+                let bootLog = "";
+                if (url) {
+                  for (let attempt = 0; attempt < 12; attempt += 1) {
+                    await new Promise((r) => setTimeout(r, 1500));
+                    try {
+                      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+                      status = res.status;
+                      if (res.ok || res.status === 404) {
+                        reachable = true;
+                        break;
+                      }
+                    } catch {
+                      /* not up yet — keep polling */
+                    }
+                  }
+                }
+                const log = await execOnMachine(
+                  `ss -ltnp 2>/dev/null | grep ':${port}' || netstat -ltn 2>/dev/null | grep ':${port}' || echo 'port ${port} not listening'`,
+                  { label: "Checking the port", timeoutMs: 20_000 },
+                );
+                bootLog = log.stdout.trim();
+
+                emitStep({
+                  id: stepId,
+                  label: reachable ? "Dev server is live" : "Dev server did not answer",
+                  detail: reachable
+                    ? `${url} · HTTP ${status}`
+                    : bootLog || `port ${port} never answered`,
+                  status: reachable ? "done" : "error",
+                  error: reachable ? undefined : bootLog || undefined,
+                  phase: "verify",
+                });
+
+                return {
+                  started: reachable,
+                  command,
+                  port,
+                  url: reachable ? url : null,
+                  httpStatus: reachable ? status : null,
+                  listening: bootLog,
+                  sandboxId: session.sandboxId,
+                  summary: reachable
+                    ? `Dev server is live at ${url} (HTTP ${status}).`
+                    : `The dev server did not answer on port ${port}. Port check: ${bootLog || "no output"}. Read the command's own logs and fix the cause.`,
+                };
+              } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                emitStep({
+                  id: stepId,
+                  label: "Dev server failed",
+                  detail: command,
+                  status: "error",
+                  error: message,
+                  phase: "verify",
+                });
+                return { started: false, command, port, error: message, summary: message };
+              }
+            },
+          }),
+          write_file: tool({
+            description:
+              "Create one new file or fully replace one existing file with exact content. Cheaper and safer than build_website for a single file, and unlike apply_patch it does not need an anchor. For surgical changes to an existing file prefer apply_patch so unrelated code is never lost. Checks run automatically afterwards.",
+            inputSchema: z.object({
+              path: z.string().min(1).max(300),
+              content: z.string().min(1).describe("The complete final content of the file."),
+              reason: z.string().min(1).max(300),
+            }),
+            execute: async ({
+              path,
+              content,
+              reason,
+            }: {
+              path: string;
+              content: string;
+              reason: string;
+            }) => {
+              setPhase("build", `Writing ${path}`);
+              const runId = crypto.randomUUID().slice(0, 8);
+              const target = normaliseProjectPath(path);
+              const before = await loadFiles();
+              const existing = before.find((f) => normaliseProjectPath(f.path) === target);
+              const after = existing
+                ? before.map((f) =>
+                    normaliseProjectPath(f.path) === target ? { ...f, content } : f,
+                  )
+                : [...before, { path: target, content } as CodeFile];
+              const { assembleHtml } = await import("@/lib/cosmic-agent.server");
+              const normalised = after.map((f) => ({
+                path: normaliseProjectPath(f.path),
+                content: f.content,
+              }));
+              emitStep({
+                id: `${runId}-write`,
+                label: existing ? `Rewrote ${target}` : `Created ${target}`,
+                detail: reason,
+                status: "running",
+                group: "write",
+                path: target,
+                phase: "build",
+              });
+              const saved = await persistFileSet(
+                normalised as CodeFile[],
+                assembleHtml(normalised as never),
+                reason,
+                runId,
+              );
+              // Keep the machine in step with the project files it will build from.
+              if (machineSession) {
+                const { syncWorkspace } = await import("@/lib/agent-sandbox.server");
+                await syncWorkspace(machineSession.sandbox, [{ path: target, content }]).catch(
+                  () => undefined,
+                );
+              }
+              const lineCount = content.split("\n").length;
+              emitStep({
+                id: `${runId}-write`,
+                label: existing ? `Rewrote ${target}` : `Created ${target}`,
+                detail: `${lineCount} line(s) · ${content.length} bytes`,
+                status: "done",
+                group: "write",
+                path: target,
+                phase: "build",
+              });
+              const checks = await autoCheck(normalised, runId);
+              return {
+                written: true,
+                path: target,
+                created: !existing,
+                lines: lineCount,
+                bytes: content.length,
+                checks,
+                checkpoint: saved.checkpoint,
+                summary: `${existing ? "Rewrote" : "Created"} ${target} (${lineCount} lines). ${checks.summary}`,
+              };
+            },
+          }),
+          read_sandbox_file: tool({
+            description:
+              "Read a file that exists only on the machine — build output, a generated file, a lockfile, a config produced by an install, or anything the agent created by running a command. Use read_file for project source files; use this for everything else on disk.",
+            inputSchema: z.object({
+              path: z
+                .string()
+                .min(1)
+                .max(400)
+                .describe("Absolute path, or relative to the project root."),
+            }),
+            execute: async ({ path }: { path: string }) => {
+              const id = `sbread-${crypto.randomUUID().slice(0, 8)}`;
+              emitStep({
+                id,
+                label: "Reading from the machine",
+                detail: path,
+                status: "running",
+                phase: "understand",
+                group: "read",
+              });
+              try {
+                const session = await machine();
+                const { readSandboxFile } = await import("@/lib/agent-sandbox.server");
+                const result = await readSandboxFile(session.sandbox, path);
+                if ("error" in result) {
+                  emitStep({
+                    id,
+                    label: "Could not read the file",
+                    detail: path,
+                    status: "error",
+                    error: result.error,
+                    phase: "understand",
+                  });
+                  return { ...result, summary: result.error };
+                }
+                emitStep({
+                  id,
+                  label: "Read from the machine",
+                  detail: `${result.path} · ${result.content.length} bytes`,
+                  status: "done",
+                  phase: "understand",
+                  group: "read",
+                  path: result.path,
+                });
+                return {
+                  ...result,
+                  summary: `Read ${result.content.length} bytes from ${result.path}.`,
+                };
+              } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                emitStep({
+                  id,
+                  label: "Machine unavailable",
+                  detail: path,
+                  status: "error",
+                  error: message,
+                  phase: "understand",
+                });
+                return { path, error: message, summary: message };
+              }
+            },
+          }),
+          machine_status: tool({
+            description:
+              "Report the true state of the project's machine: sandbox id, whether it is warm or freshly created, the Node and Python versions actually installed, the packages present on disk, and the project files. Call it when the user asks what the agent can do, what is installed, or when a command behaves unexpectedly.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const id = `machine-${crypto.randomUUID().slice(0, 8)}`;
+              emitStep({ id, label: "Checking the machine", status: "running", phase: "command" });
+              try {
+                const session = await machine();
+                const { describeSandbox } = await import("@/lib/agent-sandbox.server");
+                const info = await describeSandbox(session);
+                const files = await loadFiles();
+                emitStep({
+                  id,
+                  label: "Machine ready",
+                  detail: `${info.reused ? "warm" : "fresh"} · ${info.node ?? "node?"} · ${(info.packages ?? []).length} package(s)`,
+                  status: "done",
+                  phase: "command",
+                });
+                return {
+                  ...info,
+                  projectFiles: files.map((f) => f.path),
+                  summary: `Machine ${info.sandboxId} is ${info.reused ? "warm (reused)" : "freshly started"} — Node ${
+                    info.node ?? "unknown"
+                  }, Python ${info.python ?? "unknown"}, ${(info.packages ?? []).length} package(s) installed.`,
+                };
+              } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                emitStep({
+                  id,
+                  label: "Machine unavailable",
+                  status: "error",
+                  error: message,
+                  phase: "command",
+                });
+                return { error: message, summary: message };
+              }
+            },
+          }),
+          reset_machine: tool({
+            description:
+              "Stop this project's machine and discard its disk, so the next command starts completely clean. Use it only when the user asks for a fresh environment, or when the machine is in a genuinely broken state that reinstalling cannot fix. Everything installed on it is lost.",
+            inputSchema: z.object({
+              reason: z.string().min(1).max(200),
+            }),
+            execute: async ({ reason }: { reason: string }) => {
+              const id = `reset-${crypto.randomUUID().slice(0, 8)}`;
+              emitStep({
+                id,
+                label: "Resetting the machine",
+                detail: reason,
+                status: "running",
+                phase: "command",
+              });
+              try {
+                const { resetSandbox } = await import("@/lib/agent-sandbox.server");
+                const result = await resetSandbox({ projectId: pid, userId: uid });
+                machineSession = null;
+                emitStep({
+                  id,
+                  label: result.killed ? "Machine reset" : "Nothing to reset",
+                  detail: result.detail,
+                  status: "done",
+                  phase: "command",
+                });
+                return { ...result, summary: result.detail };
+              } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                emitStep({
+                  id,
+                  label: "Reset failed",
+                  status: "error",
+                  error: message,
+                  phase: "command",
+                });
+                return { killed: false, detail: message, summary: message };
               }
             },
           }),
@@ -1038,16 +1990,31 @@ export const Route = createFileRoute("/api/build-chat")({
             execute: async () => {
               setPhase("understand", "Mapping the project");
               const id = `map-${Date.now()}`;
-              emitStep({ id, label: "Mapping the project", status: "running", phase: "understand" });
+              emitStep({
+                id,
+                label: "Mapping the project",
+                status: "running",
+                phase: "understand",
+              });
               const { buildProjectMap } = await import("@/lib/project-map.server");
               const map = buildProjectMap(await loadFiles());
-              emitStep({ id, label: "Mapped the project", detail: map.summary, status: "done", phase: "understand" });
+              emitStep({
+                id,
+                label: "Mapped the project",
+                detail: map.summary,
+                status: "done",
+                phase: "understand",
+              });
               return map;
             },
           }),
           search_code: tool({
-            description: "Search every project file for text (or a regex). Returns file, line number and the matching line.",
-            inputSchema: z.object({ query: z.string().min(1).max(200), regex: z.boolean().nullish() }),
+            description:
+              "Search every project file for text (or a regex). Returns file, line number and the matching line.",
+            inputSchema: z.object({
+              query: z.string().min(1).max(200),
+              regex: z.boolean().nullish(),
+            }),
             execute: async ({ query, regex }: { query: string; regex?: boolean | null }) => {
               setPhase("understand", `Searching for ${query}`);
               const { searchCode } = await import("@/lib/project-map.server");
@@ -1056,13 +2023,17 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
           find_references: tool({
-            description: "Find every place a function, variable, CSS class or element id is defined and used, so a change never misses a caller.",
+            description:
+              "Find every place a function, variable, CSS class or element id is defined and used, so a change never misses a caller.",
             inputSchema: z.object({ symbol: z.string().min(1).max(120) }),
             execute: async ({ symbol }: { symbol: string }) => {
               setPhase("understand", `Finding references to ${symbol}`);
               const { findReferences } = await import("@/lib/project-map.server");
               const r = findReferences(await loadFiles(), symbol);
-              return { ...r, summary: `${r.references.length} reference(s) in ${r.files.length} file(s)` };
+              return {
+                ...r,
+                summary: `${r.references.length} reference(s) in ${r.files.length} file(s)`,
+              };
             },
           }),
           diagnose: tool({
@@ -1074,15 +2045,25 @@ export const Route = createFileRoute("/api/build-chat")({
             execute: async ({ focus }: { focus?: string | null }) => {
               setPhase("debug", focus ? `Diagnosing ${focus}` : "Diagnosing the project");
               const id = `diag-${crypto.randomUUID().slice(0, 8)}`;
-              emitStep({ id, label: "Diagnosing", detail: focus ?? undefined, status: "running", phase: "debug" });
+              emitStep({
+                id,
+                label: "Diagnosing",
+                detail: focus ?? undefined,
+                status: "running",
+                phase: "debug",
+              });
               const files = await loadFiles();
               const { runProjectChecks } = await import("@/lib/project-checks.server");
               const { findReferences } = await import("@/lib/project-map.server");
               const report = runProjectChecks(files, []);
-              const grouped = new Map<string, { errors: typeof report.issues; warnings: typeof report.issues }>();
+              const grouped = new Map<
+                string,
+                { errors: typeof report.issues; warnings: typeof report.issues }
+              >();
               const fileMap = new Map(files.map((file) => [file.path, file.content]));
               for (const issue of report.issues) {
-                if (focus && !issue.path.includes(focus) && !issue.message.includes(focus)) continue;
+                if (focus && !issue.path.includes(focus) && !issue.message.includes(focus))
+                  continue;
                 const group = grouped.get(issue.path) ?? { errors: [], warnings: [] };
                 (issue.severity === "error" ? group.errors : group.warnings).push(issue);
                 grouped.set(issue.path, group);
@@ -1095,14 +2076,22 @@ export const Route = createFileRoute("/api/build-chat")({
                     issue.line == null
                       ? []
                       : lines
-                          .slice(Math.max(0, issue.line - 4), Math.min(lines.length, issue.line + 3))
-                          .map((text, index) => ({ line: Math.max(1, issue.line! - 3) + index, text }));
+                          .slice(
+                            Math.max(0, issue.line - 4),
+                            Math.min(lines.length, issue.line + 3),
+                          )
+                          .map((text, index) => ({
+                            line: Math.max(1, issue.line! - 3) + index,
+                            text,
+                          }));
                   const identifier = issue.message.match(/['"`]([A-Za-z_$][\w$]*)['"`]/)?.[1];
                   return {
                     line: issue.line,
                     message: issue.message,
                     context,
-                    references: identifier ? findReferences(files, identifier).references.slice(0, 8) : [],
+                    references: identifier
+                      ? findReferences(files, identifier).references.slice(0, 8)
+                      : [],
                   };
                 });
                 emitStep({
@@ -1117,13 +2106,18 @@ export const Route = createFileRoute("/api/build-chat")({
                 return {
                   path,
                   errors,
-                  warnings: group.warnings.map((issue) => ({ line: issue.line, message: issue.message })),
+                  warnings: group.warnings.map((issue) => ({
+                    line: issue.line,
+                    message: issue.message,
+                  })),
                 };
               });
               const errors = filesReport.reduce((sum, file) => sum + file.errors.length, 0);
               emitStep({
                 id,
-                label: errors ? `Found ${errors} error(s) in ${filesReport.length} file(s)` : "No errors found",
+                label: errors
+                  ? `Found ${errors} error(s) in ${filesReport.length} file(s)`
+                  : "No errors found",
                 status: errors ? "error" : "done",
                 phase: "debug",
               });
@@ -1131,7 +2125,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 ok: errors === 0,
                 files: filesReport,
                 focus: focus ?? null,
-                summary: errors ? `Found ${errors} error(s) in ${filesReport.length} file(s).` : "No errors found.",
+                summary: errors
+                  ? `Found ${errors} error(s) in ${filesReport.length} file(s).`
+                  : "No errors found.",
               };
             },
           }),
@@ -1155,7 +2151,8 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
           restore_checkpoint: tool({
-            description: "Restore the preview HTML from an earlier checkpoint without changing project files.",
+            description:
+              "Restore the preview HTML from an earlier checkpoint without changing project files.",
             inputSchema: z.object({
               checkpointId: z.string().uuid(),
               reason: z.string().max(200),
@@ -1170,7 +2167,10 @@ export const Route = createFileRoute("/api/build-chat")({
                 .eq("user_id", userId)
                 .maybeSingle();
               if (error || !checkpoint?.html_snapshot) {
-                return { ok: false, error: error?.message ?? "Checkpoint not found or has no saved preview." };
+                return {
+                  ok: false,
+                  error: error?.message ?? "Checkpoint not found or has no saved preview.",
+                };
               }
               const { error: updateError } = await supabase
                 .from("projects")
@@ -1179,10 +2179,21 @@ export const Route = createFileRoute("/api/build-chat")({
                 .eq("user_id", userId);
               const id = `restore-${crypto.randomUUID().slice(0, 8)}`;
               if (updateError) {
-                emitStep({ id, label: "Checkpoint restore failed", detail: updateError.message, status: "error", phase: "build" });
+                emitStep({
+                  id,
+                  label: "Checkpoint restore failed",
+                  detail: updateError.message,
+                  status: "error",
+                  phase: "build",
+                });
                 return { ok: false, error: updateError.message };
               }
-              emitStep({ id, label: `Restored checkpoint ${checkpoint.summary}`, status: "done", phase: "build" });
+              emitStep({
+                id,
+                label: `Restored checkpoint ${checkpoint.summary}`,
+                status: "done",
+                phase: "build",
+              });
               return {
                 ok: true,
                 summary: checkpoint.summary,
@@ -1205,7 +2216,15 @@ export const Route = createFileRoute("/api/build-chat")({
                 .min(1)
                 .max(20),
             }),
-            execute: async ({ tasks }: { tasks: Array<{ title: string; status: "pending" | "running" | "done" | "failed" | "skipped"; note?: string | null }> }) => {
+            execute: async ({
+              tasks,
+            }: {
+              tasks: Array<{
+                title: string;
+                status: "pending" | "running" | "done" | "failed" | "skipped";
+                note?: string | null;
+              }>;
+            }) => {
               setPhase("plan", "Updating the task list");
               runTasks = tasks;
               try {
@@ -1245,26 +2264,58 @@ export const Route = createFileRoute("/api/build-chat")({
               edits,
             }: {
               reason: string;
-              edits: Array<{ path: string; find?: string | null; replace?: string | null; content?: string | null; delete?: boolean | null }>;
+              edits: Array<{
+                path: string;
+                find?: string | null;
+                replace?: string | null;
+                content?: string | null;
+                delete?: boolean | null;
+              }>;
             }) => {
               setPhase("build", `Applying edits: ${reason}`);
               const runId = crypto.randomUUID().slice(0, 8);
-              emitStep({ id: `${runId}-patch`, label: "Applying targeted edits", detail: reason, status: "running", phase: "build" });
+              emitStep({
+                id: `${runId}-patch`,
+                label: "Applying targeted edits",
+                detail: reason,
+                status: "running",
+                phase: "build",
+              });
               const { applyEdits, diffFileSets } = await import("@/lib/project-map.server");
               const before = await loadFiles();
               const { files: after, errors } = applyEdits(before, edits);
               if (errors.length) {
-                emitStep({ id: `${runId}-patch`, label: "Edits rejected", detail: errors[0], status: "error", error: errors.join("\n"), phase: "build" });
+                emitStep({
+                  id: `${runId}-patch`,
+                  label: "Edits rejected",
+                  detail: errors[0],
+                  status: "error",
+                  error: errors.join("\n"),
+                  phase: "build",
+                });
                 return { applied: false, errors, summary: `No files changed. ${errors.join(" ")}` };
               }
               const diffs = diffFileSets(before, after);
               if (!diffs.length) {
-                emitStep({ id: `${runId}-patch`, label: "No changes needed", status: "done", phase: "build" });
+                emitStep({
+                  id: `${runId}-patch`,
+                  label: "No changes needed",
+                  status: "done",
+                  phase: "build",
+                });
                 return { applied: false, diffs, summary: "The edits produced no change." };
               }
-              const normalised = after.map((f) => ({ path: normaliseProjectPath(f.path), content: f.content }));
+              const normalised = after.map((f) => ({
+                path: normaliseProjectPath(f.path),
+                content: f.content,
+              }));
               const { assembleHtml } = await import("@/lib/cosmic-agent.server");
-              const saved = await persistFileSet(normalised, assembleHtml(normalised as never), reason, runId);
+              const saved = await persistFileSet(
+                normalised,
+                assembleHtml(normalised as never),
+                reason,
+                runId,
+              );
               emitStep({
                 id: `${runId}-patch`,
                 label: "Applied targeted edits",
@@ -1290,7 +2341,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 diffs,
                 checks,
                 checkpoint: saved.checkpoint,
-                files: diffs.filter((d) => d.status !== "removed").map((d) => ({ path: d.path, bytes: normalised.find((f) => f.path === d.path)?.content.length ?? 0 })),
+                files: diffs
+                  .filter((d) => d.status !== "removed")
+                  .map((d) => ({
+                    path: d.path,
+                    bytes: normalised.find((f) => f.path === d.path)?.content.length ?? 0,
+                  })),
                 summary: `Changed ${diffs.length} file(s). ${checks.summary}`,
               };
             },
@@ -1307,26 +2363,46 @@ export const Route = createFileRoute("/api/build-chat")({
               setPhase("build", `Renaming ${from} to ${to}`);
               const runId = crypto.randomUUID().slice(0, 8);
               const parent = `${runId}-rename`;
-              emitStep({ id: parent, label: `Renaming ${from} → ${to}`, detail: reason, status: "running", phase: "build", group: "write" });
+              emitStep({
+                id: parent,
+                label: `Renaming ${from} → ${to}`,
+                detail: reason,
+                status: "running",
+                phase: "build",
+                group: "write",
+              });
               const { diffFileSets } = await import("@/lib/project-map.server");
               const { assembleHtml } = await import("@/lib/cosmic-agent.server");
               const before = await loadFiles();
               const source = before.find((file) => file.path === from);
               if (!source) {
-                emitStep({ id: parent, label: "Rename failed", detail: `${from} was not found`, status: "error", phase: "build", group: "write" });
+                emitStep({
+                  id: parent,
+                  label: "Rename failed",
+                  detail: `${from} was not found`,
+                  status: "error",
+                  phase: "build",
+                  group: "write",
+                });
                 return { ok: false, error: "File not found", from, to };
               }
               const basename = from.split("/").pop() ?? from;
-              const basenameMatches = before.filter((file) => file.path.split("/").pop() === basename);
+              const basenameMatches = before.filter(
+                (file) => file.path.split("/").pop() === basename,
+              );
               const after = before
                 .filter((file) => file.path !== from)
                 .map((file) => {
                   let content = file.content.split(from).join(to);
-                  if (basenameMatches.length === 1) content = content.split(basename).join(to.split("/").pop() ?? to);
+                  if (basenameMatches.length === 1)
+                    content = content.split(basename).join(to.split("/").pop() ?? to);
                   return { path: file.path, content };
                 });
               after.push({ path: to, content: source.content });
-              const normalised = after.map((file) => ({ path: normaliseProjectPath(file.path), content: file.content }));
+              const normalised = after.map((file) => ({
+                path: normaliseProjectPath(file.path),
+                content: file.content,
+              }));
               const diffs = diffFileSets(before, normalised);
               for (const diff of diffs) {
                 emitStep({
@@ -1342,7 +2418,14 @@ export const Route = createFileRoute("/api/build-chat")({
               }
               await persistFileSet(normalised, assembleHtml(normalised as never), reason, runId);
               const checks = await autoCheck(normalised, runId);
-              emitStep({ id: parent, label: `Renamed ${from} → ${to}`, detail: `${diffs.length} file(s) changed`, status: "done", phase: "build", group: "write" });
+              emitStep({
+                id: parent,
+                label: `Renamed ${from} → ${to}`,
+                detail: `${diffs.length} file(s) changed`,
+                status: "done",
+                phase: "build",
+                group: "write",
+              });
               return {
                 ok: true,
                 diffs,
@@ -1462,7 +2545,9 @@ export const Route = createFileRoute("/api/build-chat")({
                     emitStep({
                       id: `${runId}-${stage}`,
                       label:
-                        stage === "draft" ? "Drafting with the base model" : "Refining with Codestral",
+                        stage === "draft"
+                          ? "Drafting with the base model"
+                          : "Refining with Codestral",
                       detail,
                       status,
                       phase: "build",
@@ -1480,8 +2565,6 @@ export const Route = createFileRoute("/api/build-chat")({
                 });
                 throw new Error(`Build failed — no files were written. ${message}`);
               }
-
-
 
               emitStep({
                 id: `${runId}-gen`,
@@ -1501,21 +2584,21 @@ export const Route = createFileRoute("/api/build-chat")({
               // written to durable storage. If an insert fails, the tool throws and
               // the AI SDK emits output-error instead of a fake checkmark.
               const fileRows = normalisedFiles.map((file) => ({
-                  project_id: projectId,
-                  user_id: userId,
-                  // File records are intentionally not assistant messages. This keeps
-                  // durable code out of the chat transcript while retaining the
-                  // existing RLS/ownership boundary.
-                  role: "file",
-                  content: null,
-                  parts: {
-                    project_file: {
-                      file_set_id: fileSetId,
-                      path: file.path,
-                      content: file.content,
-                    },
+                project_id: projectId,
+                user_id: userId,
+                // File records are intentionally not assistant messages. This keeps
+                // durable code out of the chat transcript while retaining the
+                // existing RLS/ownership boundary.
+                role: "file",
+                content: null,
+                parts: {
+                  project_file: {
+                    file_set_id: fileSetId,
+                    path: file.path,
+                    content: file.content,
                   },
-                }));
+                },
+              }));
               emitStep({
                 id: `${runId}-write`,
                 label: "Writing files",
@@ -1721,7 +2804,6 @@ export const Route = createFileRoute("/api/build-chat")({
                     ),
                   );
 
-
         const stream = createUIMessageStream({
           originalMessages: messages,
           execute: async ({ writer }) => {
@@ -1753,11 +2835,93 @@ export const Route = createFileRoute("/api/build-chat")({
                 console.error("[build-chat] streamText error", error);
               },
             });
-            writer.merge(
+            await writer.merge(
               result.toUIMessageStream({
                 onError: (error: unknown) => describeAiError(error, modelId).message,
               }),
             );
+
+            // ---- The full end-of-run summary -------------------------------
+            // Assembled only from things the tools really recorded: the classified
+            // intent, the final task list, the real per-file diffs, the commands
+            // that actually ran with their true exit codes, the last verification
+            // verdict, and whether the live preview was genuinely proven to answer.
+            // A model is never asked to summarise its own run, because that is how
+            // agents end up claiming work they did not do.
+            try {
+              const finalFiles = await loadFiles();
+              const succeeded = commandLog.filter((c) => c.exitCode === 0).length;
+              const failedCommands = commandLog.filter((c) => c.exitCode !== 0);
+              const changed = [...runDiffs.entries()];
+              writer.write({
+                type: "data-summary",
+                data: {
+                  intent,
+                  confidence,
+                  intentLabel: intentLabel[intent],
+                  durationMs: Date.now() - runStartedAt,
+                  tasks: runTasks,
+                  filesChanged: changed.map(([path, d]) => ({ path, ...d })),
+                  added: changed.filter(([, d]) => d.status === "added").length,
+                  modified: changed.filter(([, d]) => d.status === "modified").length,
+                  removed: changed.filter(([, d]) => d.status === "removed").length,
+                  projectFiles: finalFiles.map((f) => ({ path: f.path, bytes: f.content.length })),
+                  commandsRun: commandLog.length,
+                  commandsSucceeded: succeeded,
+                  commandsFailed: failedCommands.length,
+                  failedCommands: failedCommands.map((c) => ({
+                    command: c.command,
+                    exitCode: c.exitCode,
+                    stderr: c.stderr.slice(0, 800),
+                  })),
+                  checksOk: lastChecksOk,
+                  checksSummary: lastCheckSummary,
+                  repairRoundsUsed: failedCheckRounds,
+                  preview: previewState
+                    ? {
+                        ready: previewState.ready,
+                        url: previewState.url,
+                        kind: previewState.kind,
+                        httpStatus: previewState.httpStatus,
+                        error: previewState.error,
+                      }
+                    : null,
+                  machine: machineSession
+                    ? { sandboxId: machineSession.sandboxId, reused: machineSession.reused }
+                    : null,
+                  ts: Date.now(),
+                },
+              });
+            } catch (e) {
+              console.error("build-chat summary error", e);
+            }
+
+            // The real record of what this run did on the machine. Nothing here is
+            // inferred or summarised by a model: it is the transcript the tools
+            // actually produced, so the UI can show a genuine terminal.
+            if (commandLog.length || machineSession) {
+              const failed = commandLog.filter((c) => c.exitCode !== 0);
+              writer.write({
+                type: "data-machine",
+                data: {
+                  sandboxId: machineSession?.sandboxId ?? null,
+                  reused: machineSession?.reused ?? false,
+                  synced: machineSession?.synced ?? false,
+                  commands: commandLog.map((c) => ({
+                    command: c.command,
+                    cwd: c.cwd,
+                    exitCode: c.exitCode,
+                    durationMs: c.durationMs,
+                    stdout: c.stdout,
+                    stderr: c.stderr,
+                    truncated: c.truncated,
+                  })),
+                  summary: `${commandLog.length} command(s) ran on the project machine${
+                    failed.length ? `, ${failed.length} failed` : ", all exit 0"
+                  }.`,
+                },
+              });
+            }
           },
           onError: (error: unknown) => describeAiError(error, modelId).message,
           onFinish: async ({ responseMessage }: { responseMessage?: UIMessage }) => {

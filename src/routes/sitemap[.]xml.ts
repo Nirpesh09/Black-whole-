@@ -18,11 +18,16 @@ export const Route = createFileRoute("/sitemap.xml")({
         // pages (showcase before it has published sites, auth/login forms)
         // are deliberately excluded — Google flagged the site for "low
         // value content" partly because those were the pages submitted.
+        //
+        // Everything listed must also be crawlable: `/agent` used to appear here
+        // while `robots.txt` carried `Disallow: /agent/`, and the route sits behind
+        // auth + ProGate so a crawler could never render it. A URL that is both
+        // submitted and blocked is a Search Console coverage error, not a ranking
+        // signal. Keep this list and `public/robots.txt` in sync.
         const entries: SitemapEntry[] = [
           { path: "/", changefreq: "weekly", priority: "1.0" },
           { path: "/about", changefreq: "monthly", priority: "0.8" },
           { path: "/pricing", changefreq: "monthly", priority: "0.9" },
-          { path: "/agent", changefreq: "monthly", priority: "0.8" },
           { path: "/docs", changefreq: "weekly", priority: "0.8" },
           { path: "/docs/getting-started", changefreq: "monthly", priority: "0.7" },
           { path: "/docs/prompting", changefreq: "monthly", priority: "0.7" },
@@ -35,6 +40,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/docs/troubleshooting", changefreq: "monthly", priority: "0.6" },
           { path: "/guides/how-to-build-a-website-with-ai", lastmod: "2026-09-23", changefreq: "monthly", priority: "0.9" },
           { path: "/faq", changefreq: "monthly", priority: "0.8" },
+          { path: "/people", changefreq: "weekly", priority: "0.6" },
           { path: "/contact", changefreq: "monthly", priority: "0.7" },
           { path: "/adsense-policy", changefreq: "yearly", priority: "0.4" },
           { path: "/privacy", changefreq: "yearly", priority: "0.5" },
