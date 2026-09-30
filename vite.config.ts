@@ -9,6 +9,7 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { disableDevtoolsSourcePlugin } from "./.vite-plugins/disable-devtools-source.js";
 import { loadEnv } from "vite";
 import path from "node:path";
+import fs from "node:fs";
 
 // Hosting injects the backend credentials as real environment variables, but
 // local/preview builds only have them in .env — which Vite does NOT expose to
@@ -49,19 +50,23 @@ export default defineConfig({
   },
   vite: {
     resolve: {
-      alias: {
-        // React Email imports the legacy `entities/lib/*` entry points. The
-        // root `entities` copy belongs to the Markdown renderer and is v6;
-        // resolve these imports to React Email's compatible v4 copy instead.
-        "entities/lib/decode.js": path.resolve(
-          process.cwd(),
-          "node_modules/@react-email/render/node_modules/entities/lib/decode.js",
-        ),
-        "entities/lib/encode.js": path.resolve(
-          process.cwd(),
-          "node_modules/@react-email/render/node_modules/entities/lib/encode.js",
-        ),
-      },
+      // React Email imports legacy `entities/lib/*`. Only alias to its nested
+      // v4 copy when the installer actually created one; otherwise the root
+      // copy already provides these files.
+      alias: fs.existsSync(
+        path.resolve(process.cwd(), "node_modules/@react-email/render/node_modules/entities/lib/decode.js"),
+      )
+        ? {
+            "entities/lib/decode.js": path.resolve(
+              process.cwd(),
+              "node_modules/@react-email/render/node_modules/entities/lib/decode.js",
+            ),
+            "entities/lib/encode.js": path.resolve(
+              process.cwd(),
+              "node_modules/@react-email/render/node_modules/entities/lib/encode.js",
+            ),
+          }
+        : {},
     },
     // Published builds occasionally miss the VITE_* injection, which crashed the
     // whole app with "Missing Supabase environment variable(s)" / "Invalid API
