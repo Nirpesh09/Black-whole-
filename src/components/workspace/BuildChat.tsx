@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { AgentRun, ThinkingLine } from "@/components/agent/RunTimeline";
 import { AgentTerminal } from "@/components/agent/AgentTerminal";
+import { IntentFrame, ThinkingStream } from "@/components/agent/ThinkingStream";
+import { PreviewCard, RunSummaryCard } from "@/components/agent/RunSummaryCard";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import {
@@ -144,6 +146,9 @@ function Bubble({
       p?.type === "data-step" ||
       p?.type === "data-command" ||
       p?.type === "data-machine" ||
+      p?.type === "data-preview" ||
+      p?.type === "data-summary" ||
+      p?.type === "reasoning" ||
       (typeof p?.type === "string" && p.type.startsWith("tool-")),
   );
 
@@ -179,6 +184,14 @@ function Bubble({
             onEdit={(current, change) => onSend(editMessage(current, change))}
           />
         ))}
+        {/* Frame 1 — what the agent understood the request to be. */}
+        <IntentFrame parts={parts} />
+
+        {/* Frame 2 — the model's real reasoning, breathing while it thinks and
+            pull-down readable. It was always streamed and never shown. */}
+        <ThinkingStream parts={parts} streaming={streaming} startedAt={startedAt} />
+
+        {/* Frame 3 — every step, file, check and fix, in order. */}
         <AgentRun
           parts={parts}
           streaming={streaming}
@@ -189,10 +202,16 @@ function Bubble({
           startedAt={startedAt}
         />
 
-        {/* The real transcript of what the agent ran on its machine: actual
-            commands, actual output, actual exit codes. A coding agent that hides
-            its commands cannot be told apart from one that never ran them. */}
+        {/* Frame 4 — the real terminal: actual commands, output and exit codes. A
+            coding agent that hides its commands cannot be told apart from one
+            that never ran them. */}
         <AgentTerminal parts={parts} compact />
+
+        {/* Frame 5 — the preview the agent started itself, the moment it answers. */}
+        <PreviewCard parts={parts} />
+
+        {/* Frame 6 — the full end-of-run report, from recorded facts only. */}
+        <RunSummaryCard parts={parts} />
 
         {hasActivity && !streaming && (
           <button

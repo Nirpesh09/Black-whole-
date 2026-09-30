@@ -39,6 +39,7 @@ import {
   INSTALL_TIMEOUT_MS,
   DEV_SERVER_TIMEOUT_MS,
 } from "@/lib/agent-sandbox.server";
+import type { PreviewState } from "@/lib/agent-preview.server";
 
 type ChatBody = {
   messages?: UIMessage[];
@@ -591,6 +592,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // precisely when node_modules and the build cache are needed to debug.
         let machineSession: SandboxSession | null = null;
         const commandLog: CommandResult[] = [];
+        const runStartedAt = Date.now();
 
         async function machine(): Promise<SandboxSession> {
           if (machineSession) return machineSession;
@@ -719,6 +721,119 @@ export const Route = createFileRoute("/api/build-chat")({
           }
         }
 
+        // ---- Automatic live preview ----------------------------------------
+        // The user never asks for this and never runs anything: as soon as real
+        // files exist, the project is served from its own machine by a real Node
+        // server, so multi-page sites, relative links and separate CSS/JS files
+        // actually work — which the single merged preview_html cannot do.
+        // Started once per run; later writes just push files to the machine, and
+        // the server picks them up live because it reads from disk per request.
+        let previewState: PreviewState | null = null;
+        const runDiffs = new Map<string, { status: string; added: number; removed: number }>();
+        let lastCheckSummary: string | null = null;
+        let lastChecksOk: boolean | null = null;
+
+        function recordDiffs(
+          diffs: { path: string; status: string; added: number; removed: number }[] | undefined,
+        ) {
+          for (const diff of diffs ?? []) {
+            runDiffs.set(diff.path, {
+              status: diff.status,
+              added: diff.added,
+              removed: diff.removed,
+            });
+          }
+        }
+
+        async function ensureLivePreview(
+          files: CodeFile[],
+          runId: string,
+        ): Promise<PreviewState | null> {
+          const id = `${runId}-preview`;
+          setPhase("deploy", "Starting the live preview");
+          emitStep({
+            id,
+            label: "Starting the live Node preview",
+            status: "running",
+            phase: "deploy",
+          });
+          try {
+            const session = await machine();
+            const payload = files.map((f) => ({
+              path: normaliseProjectPath(f.path),
+              content: f.content,
+            }));
+            const { syncWorkspace } = await import("@/lib/agent-sandbox.server");
+            await syncWorkspace(session.sandbox, payload);
+            const { detectPreviewKind, startPreview } = await import("@/lib/agent-preview.server");
+            const detected = await detectPreviewKind(session, payload);
+            const state = await startPreview({
+              session,
+              kind: detected.kind,
+              devCommand: detected.devCommand,
+            });
+            previewState = state;
+            try {
+              streamWriter?.write({
+                type: "data-preview",
+                id,
+                data: { ...state, reason: detected.reason, ts: Date.now() },
+              });
+            } catch {
+              /* stream closed — the preview still started */
+            }
+            emitStep({
+              id,
+              label: state.ready
+                ? detected.kind === "dev-script"
+                  ? "Live dev server ready"
+                  : "Live preview ready"
+                : "Live preview unavailable",
+              detail: state.ready ? (state.url ?? "") : (state.error ?? detected.reason),
+              status: state.ready ? "done" : "error",
+              error: state.ready ? undefined : (state.error ?? "Preview could not be proven."),
+              phase: "deploy",
+            });
+            return state;
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            // Never fail a real build because a preview could not be started —
+            // the files are written, and the static preview still works.
+            emitStep({
+              id,
+              label: "Live preview unavailable",
+              detail: message,
+              status: "error",
+              error: message,
+              phase: "deploy",
+            });
+            try {
+              streamWriter?.write({
+                type: "data-preview",
+                id,
+                data: { ready: false, url: null, error: message, ts: Date.now() },
+              });
+            } catch {
+              /* stream closed */
+            }
+            return null;
+          }
+        }
+
+        /** Push new file content to the already-running preview server. */
+        async function refreshLivePreview(files: CodeFile[]) {
+          if (!previewState?.ready || !machineSession) return;
+          try {
+            const { refreshPreviewFiles } = await import("@/lib/agent-preview.server");
+            await refreshPreviewFiles(
+              machineSession,
+              files.map((f) => ({ path: normaliseProjectPath(f.path), content: f.content })),
+            );
+          } catch {
+            /* the preview keeps serving the previous content; not worth failing a build */
+          }
+        }
+
         /** Writes a complete new file set, refreshes the preview and saves a restorable checkpoint. */
         async function persistFileSet(
           files: CodeFile[],
@@ -779,6 +894,14 @@ export const Route = createFileRoute("/api/build-chat")({
             group: "write",
             phase: "build",
           });
+
+          // The preview is automatic. The user never asks for it and never runs a
+          // command to get it: the first write starts a real Node server on the
+          // project's machine, and every later write just pushes new content to
+          // it — the server reads from disk per request, so it updates live.
+          if (previewState?.ready) await refreshLivePreview(files);
+          else await ensureLivePreview(files, runId);
+
           return {
             checkpoint: {
               id: fileSetId,
@@ -924,7 +1047,7 @@ export const Route = createFileRoute("/api/build-chat")({
           const okNow = errors.length === 0 && !buildFailed;
           const stopNow = !okNow && failedCheckRounds >= MAX_REPAIR_ROUNDS;
 
-          return {
+          const checkResult = {
             ok: okNow,
             errors: errors.slice(0, 15),
             warnings: report.issues.length - errors.length,
@@ -946,6 +1069,9 @@ export const Route = createFileRoute("/api/build-chat")({
                     ? `Checks passed and the real \`${realBuild.command}\` succeeded (exit 0).`
                     : "Checks passed.",
           };
+          lastChecksOk = checkResult.ok;
+          lastCheckSummary = checkResult.summary;
+          return checkResult;
         }
 
         const baseTools: ToolSet = {
@@ -2714,6 +2840,61 @@ export const Route = createFileRoute("/api/build-chat")({
                 onError: (error: unknown) => describeAiError(error, modelId).message,
               }),
             );
+
+            // ---- The full end-of-run summary -------------------------------
+            // Assembled only from things the tools really recorded: the classified
+            // intent, the final task list, the real per-file diffs, the commands
+            // that actually ran with their true exit codes, the last verification
+            // verdict, and whether the live preview was genuinely proven to answer.
+            // A model is never asked to summarise its own run, because that is how
+            // agents end up claiming work they did not do.
+            try {
+              const finalFiles = await loadFiles();
+              const succeeded = commandLog.filter((c) => c.exitCode === 0).length;
+              const failedCommands = commandLog.filter((c) => c.exitCode !== 0);
+              const changed = [...runDiffs.entries()];
+              writer.write({
+                type: "data-summary",
+                data: {
+                  intent,
+                  confidence,
+                  intentLabel: intentLabel[intent],
+                  durationMs: Date.now() - runStartedAt,
+                  tasks: runTasks,
+                  filesChanged: changed.map(([path, d]) => ({ path, ...d })),
+                  added: changed.filter(([, d]) => d.status === "added").length,
+                  modified: changed.filter(([, d]) => d.status === "modified").length,
+                  removed: changed.filter(([, d]) => d.status === "removed").length,
+                  projectFiles: finalFiles.map((f) => ({ path: f.path, bytes: f.content.length })),
+                  commandsRun: commandLog.length,
+                  commandsSucceeded: succeeded,
+                  commandsFailed: failedCommands.length,
+                  failedCommands: failedCommands.map((c) => ({
+                    command: c.command,
+                    exitCode: c.exitCode,
+                    stderr: c.stderr.slice(0, 800),
+                  })),
+                  checksOk: lastChecksOk,
+                  checksSummary: lastCheckSummary,
+                  repairRoundsUsed: failedCheckRounds,
+                  preview: previewState
+                    ? {
+                        ready: previewState.ready,
+                        url: previewState.url,
+                        kind: previewState.kind,
+                        httpStatus: previewState.httpStatus,
+                        error: previewState.error,
+                      }
+                    : null,
+                  machine: machineSession
+                    ? { sandboxId: machineSession.sandboxId, reused: machineSession.reused }
+                    : null,
+                  ts: Date.now(),
+                },
+              });
+            } catch (e) {
+              console.error("build-chat summary error", e);
+            }
 
             // The real record of what this run did on the machine. Nothing here is
             // inferred or summarised by a model: it is the transcript the tools

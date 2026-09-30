@@ -275,6 +275,36 @@ Six concrete defects were found by reading the code, not by guessing:
 
 **Also fixed on the way:** a pre-existing `react-hooks/exhaustive-deps` warning in `BuildChat` (the `?? []` fallback created a new array identity every render, invalidating downstream memos), and `build-chat.ts` is now prettier-clean (it was not before — use GitHub's `?w=1` to review the real changes without the whitespace churn).
 
+### Feature added: the full Codex-style run experience
+
+Requested directly: *"full codex vibe — first the thinking 'breathing effect' and user can pull down what AI is thinking, then fully step by step, frame by frame, everything telling the user… files added, terminal used, run commands, debugging, analyse code, fixing errors… and when everything is built up writing files make the preview Node.js, it handles all, don't need the user… and when all things done so in the last show full summary."*
+
+Two further defects surfaced while reading for this:
+
+| # | Defect found | Consequence |
+|---|---|---|
+| 7 | The model's **real reasoning was streamed and then thrown away**. `ai-gateway.server` already sets `forceReasoning: true`, `reasoningSummary: "auto"` and a reasoning-effort ladder, and `BuildChat:80` kept `reasoning` parts in the message — but **not one character was ever rendered**. `ThinkingLine` breathed and showed a phase note only. | The user watched a spinner while the agent reasoned in private. The single biggest "it doesn't feel like a real agent" gap. |
+| 8 | The preview was the merged `preview_html` — **one document assembled from every file** | A real multi-page project lost its sibling pages, relative links and separate CSS/JS in the preview, so what the user saw was not what was written. |
+
+**What now renders, in order, as six frames:**
+
+| Frame | Component | Content |
+|---|---|---|
+| 1 · Understanding | `IntentFrame` | What the agent classified the request as, with the real confidence — before any tool runs. |
+| 2 · Thinking | `ThinkingStream` | The model's **actual reasoning**, breathing glow while it streams, live text with a caret, auto-scrolling. **Pull-down** to read every word; auto-collapses to "Thought for N.Ns" when it commits to acting. If the user takes control of the collapse state, that choice is never overridden. Renders **nothing** when there is no reasoning — it never fabricates plausible-looking thoughts. |
+| 3 · Working | `AgentRun` (existing) | Every step, phase, file, check and fix in order. |
+| 4 · Terminal | `AgentTerminal` | Real commands, cwd, stdout, stderr, exit codes, durations, warm/fresh machine chip, in-flight state. |
+| 5 · Preview | `PreviewCard` | The live URL the agent's own Node server answered, with an Open button. |
+| 6 · Summary | `RunSummaryCard` | The full end-of-run report (below). |
+
+**The automatic Node.js preview** (`src/lib/agent-preview.server.ts`): the first write starts a real, **dependency-free** Node HTTP server on the project's machine serving the actual file tree — so sibling pages, relative links, nested CSS/JS and correct MIME types all genuinely work. It must boot before anything is installed, so it has no dependencies at all. Started once per run; later writes just push files to the machine and the server picks them up live because it reads from disk per request, so the preview updates as the agent works with no restart. When the project has a real `dev`/`start`/`serve` script *and* `node_modules` present, it runs the framework's own dev server instead. It is **never reported as live until it actually answered** (polled up to 14s); if it cannot be proven, the card says so plainly and the static preview keeps working. Path traversal is contained to the project root, and a directory with no `index.html` lists truthfully instead of going blank.
+
+**The full summary** (`data-summary`, emitted at end of run): classified intent, real duration, the final task list with statuses, per-file diffs with +/−, line and byte totals, commands run vs succeeded vs failed **with the real stderr of every failure**, the last verification verdict, repair rounds used, preview state, and the machine id. Deliberately strict verdict — an unproven preview, a failed command, a task left `pending`/`running`, or a run that wrote nothing is reported as **"Completed with issues"** with the reasons listed. A model is never asked to summarise its own run, because that is how agents end up claiming work they did not do.
+
+**Verification:** **21/21** tests against the *actually running* injected preview server (spawned with real Node and fetched over HTTP): index served, **sibling page reachable so relative links survive**, nested CSS with correct MIME, real 404s, raw *and* URL-encoded traversal blocked with nothing leaked, directory listing, and **live update without restart** · **32/32** summary/reasoning/preview extractor tests (including "a run that did nothing says so" and "unknown checks are not claimed as passed") · **18/18** combined regression suite · 17/17 terminal · 29/29 sandbox helpers · `tsc` clean · build exit 0 · 14/14 routes 200 · `/api/build-chat` still 400 → 401 · 0 lint errors and 0 warnings on touched files.
+
+**Environment note:** `node_modules` was found empty mid-task (the sandbox resets it); `npm ci` restored 953 packages in 21s with no lockfile rewriting, which independently confirms the F-01 registry fix works from a clean checkout.
+
 ### Verification run after all changes
 - `tsc --noEmit` → **0 errors**
 - `npm run build` → **exit 0**, `.vercel/output` emitted, edge config correct (`/p/(.*)` loose CSP matched ahead of `/(.*)` strict CSP)
