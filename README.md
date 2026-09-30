@@ -1,4 +1,4 @@
-# Cosmic Canvas
+# Black whole.online
 
 Platform
 
