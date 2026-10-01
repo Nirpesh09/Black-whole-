@@ -1390,3 +1390,251 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
     animation: none;
   }
 }
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Homepage v3 — composer beam, send button, chips, section motion
+   ──────────────────────────────────────────────────────────────────────────── */
+
+@property --home-beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* A rotating conic highlight travelling around the composer's 1px border.
+   The gradient lives on the wrapper; the form covers all but the padding. */
+.home-beam {
+  --home-beam-angle: 0deg;
+  background:
+    conic-gradient(
+      from var(--home-beam-angle),
+      transparent 0deg,
+      color-mix(in oklab, var(--primary) 85%, white) 40deg,
+      transparent 90deg,
+      transparent 180deg,
+      color-mix(in oklab, var(--primary) 55%, transparent) 230deg,
+      transparent 280deg
+    ),
+    color-mix(in oklab, var(--primary) 22%, var(--border));
+  animation: home-beam-spin 6s linear infinite;
+  box-shadow:
+    0 30px 100px -20px rgba(0, 0, 0, 0.6),
+    0 0 0 1px color-mix(in oklab, var(--primary) 8%, transparent);
+  transition: box-shadow 0.5s ease;
+}
+.home-beam--active {
+  animation-duration: 2.6s;
+  box-shadow:
+    0 30px 110px -20px rgba(0, 0, 0, 0.65),
+    0 0 0 1px color-mix(in oklab, var(--primary) 35%, transparent),
+    0 0 60px -10px color-mix(in oklab, var(--primary) 45%, transparent);
+}
+.home-beam[data-listening] {
+  background:
+    conic-gradient(
+      from var(--home-beam-angle),
+      transparent 0deg,
+      color-mix(in oklab, var(--destructive) 85%, white) 60deg,
+      transparent 120deg
+    ),
+    color-mix(in oklab, var(--destructive) 35%, var(--border));
+  animation-duration: 1.4s;
+}
+@keyframes home-beam-spin {
+  to {
+    --home-beam-angle: 360deg;
+  }
+}
+
+.home-composer {
+  background: color-mix(in oklab, var(--card) 78%, transparent);
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+}
+.home-day .home-composer {
+  background: rgba(255, 255, 255, 0.86);
+}
+
+/* Send button: a gradient that slides on hover and a soft ring when ready. */
+.home-send {
+  background: var(--primary);
+  background-image: linear-gradient(
+    110deg,
+    transparent 0%,
+    color-mix(in oklab, white 28%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  transition:
+    background-position 0.7s ease,
+    box-shadow 0.4s ease,
+    transform 0.2s ease;
+}
+.home-send--ready {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent),
+    0 10px 30px -8px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+.home-send--ready:hover {
+  background-position: 0 0;
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 70%, transparent),
+    0 14px 40px -8px color-mix(in oklab, var(--primary) 85%, transparent);
+}
+
+.home-chip {
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s,
+    color 0.3s,
+    box-shadow 0.3s;
+}
+.home-chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -12px color-mix(in oklab, var(--primary) 50%, transparent);
+}
+
+/* Soft pulsing outer ring on the pipeline core. */
+@keyframes home-ring-breathe {
+  0%,
+  100% {
+    stroke-opacity: 0.18;
+    r: 54;
+  }
+  50% {
+    stroke-opacity: 0.4;
+    r: 60;
+  }
+}
+.home-ring-breathe {
+  animation: home-ring-breathe 3.6s ease-in-out infinite;
+}
+
+/* Aurora band drifting behind section heads. */
+.home-aurora {
+  background:
+    radial-gradient(40% 60% at 20% 50%, color-mix(in oklab, var(--primary) 18%, transparent), transparent 70%),
+    radial-gradient(35% 55% at 75% 40%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 70%),
+    radial-gradient(30% 50% at 50% 80%, color-mix(in oklab, var(--accent) 10%, transparent), transparent 70%);
+  filter: blur(40px);
+  animation: home-aurora 18s ease-in-out infinite alternate;
+}
+@keyframes home-aurora {
+  from {
+    transform: translate3d(-4%, -2%, 0) scale(1) rotate(0deg);
+  }
+  to {
+    transform: translate3d(5%, 3%, 0) scale(1.15) rotate(4deg);
+  }
+}
+
+/* Dot-grid that fades at the edges — the "studio" texture under sections. */
+.home-grid {
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 10%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 26px 26px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+/* Marquee in both directions. */
+@keyframes home-marquee-rev {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.home-marquee {
+  animation: marquee-x 42s linear infinite;
+}
+.home-marquee--rev {
+  animation: home-marquee-rev 48s linear infinite;
+}
+.home-marquee:hover,
+.home-marquee--rev:hover {
+  animation-play-state: paused;
+}
+
+/* Scroll cue at the bottom of the hero. */
+@keyframes home-scroll-cue {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+.home-scroll-cue::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 3px;
+  height: 7px;
+  margin-left: -1.5px;
+  border-radius: 999px;
+  background: var(--primary);
+  animation: home-scroll-cue 1.8s ease-in-out infinite;
+}
+
+/* Gradient headline that drifts slowly. */
+.home-gradient-text {
+  background-image: linear-gradient(
+    100deg,
+    var(--foreground) 0%,
+    color-mix(in oklab, var(--primary) 85%, white) 35%,
+    var(--primary) 50%,
+    color-mix(in oklab, var(--primary) 85%, white) 65%,
+    var(--foreground) 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: home-gradient-drift 9s ease-in-out infinite alternate;
+}
+@keyframes home-gradient-drift {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+/* Live "signal" dot. */
+@keyframes home-signal {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 60%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+.home-signal {
+  animation: home-signal 2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-beam,
+  .home-ring-breathe,
+  .home-aurora,
+  .home-marquee,
+  .home-marquee--rev,
+  .home-gradient-text,
+  .home-signal,
+  .home-scroll-cue::after {
+    animation: none;
+  }
+}
