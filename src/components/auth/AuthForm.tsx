@@ -163,7 +163,7 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
     try {
       // Both paths run server-side: the password policy and the account
       // lockout are enforced there, not in the browser.
-      const result =
+      let result =
         mode === "signup"
           ? await runSignUp({
               data: {
@@ -174,8 +174,26 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
             })
           : await runSignIn({ data: { email: liveEmail, password: livePassword, adminPortal } });
 
+      if (!result.ok && "adminPortal" in result && result.adminPortal && mode === "signin") {
+        // Staff signing in on the normal form: go straight through the staff portal.
+        setAdminPortal(true);
+        result = await runSignIn({ data: { email: liveEmail, password: livePassword, adminPortal: true } });
+        if (result.ok && "accessToken" in result) {
+          const { error: se } = await supabase.auth.setSession({
+            access_token: result.accessToken,
+            refresh_token: result.refreshToken,
+          });
+          if (se) throw se;
+          setLoading(false);
+          setSuccess(true);
+          navigate({ to: "/secure-admin-access", replace: true });
+          return;
+        }
+      }
       if (!result.ok) {
         setLoading(false);
+        const msg = typeof result.error === "string" && result.error ? result.error : "Sign-in failed. Check your email and password.";
+        result = { ...result, error: msg };
         if ("adminPortal" in result && result.adminPortal) {
           setAdminNotice(true);
           setErrors({});
@@ -213,7 +231,7 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
       await finishSuccess();
     } catch (err) {
       setLoading(false);
-      toast.error(err instanceof Error ? err.message : "Authentication failed");
+      toast.error(err instanceof Error && err.message && err.message !== "{}" ? err.message : "Authentication failed. Please try again.");
     }
   }
 

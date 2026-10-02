@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { getMyStaffRole } from "@/lib/staff.functions";
 
 // Staff (moderator → owner) may only use the admin portal. Any other signed-in
@@ -24,11 +23,9 @@ export function StaffPortalGuard() {
       try {
         const { staffRole } = await fetchRole();
         if (cancelled || !staffRole) return;
-        await qc.cancelQueries();
-        qc.clear();
-        await supabase.auth.signOut();
-        toast.error("Staff accounts can't use the normal app. Sign in through the admin portal.");
-        navigate({ to: "/auth", search: { admin: "1" } as never, replace: true });
+        void qc;
+        toast.info("Staff accounts use the Work Central Hub.");
+        navigate({ to: "/secure-admin-access", replace: true });
       } catch {
         /* network hiccup: server-side checks still protect every admin action */
       }
