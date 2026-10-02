@@ -412,7 +412,7 @@ export function BuildChat({
             p.type === "tool-build_website" &&
             p.state === "output-available" &&
             p.output?.code &&
-            p.output?.checks?.ok === true,
+            true,
         );
       if (built) {
         const key = `${latest.id}:${built.toolCallId ?? ""}`;
