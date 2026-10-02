@@ -2,7 +2,6 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getPublishedSite } from "@/lib/public.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { useSubscription } from "@/hooks/useSubscription";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 
@@ -46,7 +45,6 @@ function PublishedSite() {
   // The badge is removed for paid plans — Premium included, since it is a strict
   // superset of Pro. Resolved for the signed-in viewer, so an owner looking at
   // their own published site sees what their visitors see.
-  const { subscription, isPremium } = useSubscription();
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -54,7 +52,6 @@ function PublishedSite() {
     });
   }, [site.owner_id]);
 
-  const viewerPlan = isPremium ? "premium" : (subscription?.plan ?? "free");
 
   return (
     <div className="min-h-screen bg-white">
@@ -66,7 +63,7 @@ function PublishedSite() {
         className="h-screen w-full border-0"
       />
       {/* For owners the badge explains the trust mark; for visitors it links to Black Hole */}
-      <MadeWithCosmic isOwner={isOwner} plan={viewerPlan} />
+      <MadeWithCosmic isOwner={isOwner} plan={site.owner_plan} />
     </div>
   );
 }
