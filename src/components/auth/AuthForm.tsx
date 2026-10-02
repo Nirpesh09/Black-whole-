@@ -178,7 +178,7 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
         // Staff signing in on the normal form: go straight through the staff portal.
         setAdminPortal(true);
         result = await runSignIn({ data: { email: liveEmail, password: livePassword, adminPortal: true } });
-        if (result.ok) {
+        if (result.ok && "accessToken" in result) {
           const { error: se } = await supabase.auth.setSession({
             access_token: result.accessToken,
             refresh_token: result.refreshToken,
