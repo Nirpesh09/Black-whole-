@@ -53,7 +53,17 @@ export const getPublishedSite = createServerFn({ method: "GET" })
       .eq("published", true)
       .maybeSingle();
     if (!project) return null;
+    // Badge removal follows the site OWNER's plan, never the viewer's.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: sub } = await supabaseAdmin
+      .from("subscriptions")
+      .select("plan, status")
+      .eq("user_id", project.user_id)
+      .maybeSingle();
+    const active = sub && ["active", "trialing"].includes(String(sub.status ?? ""));
+    const owner_plan = active ? String(sub.plan ?? "free") : "free";
     return {
+      owner_plan,
       name: project.name,
       slug: project.slug,
       html: project.published_html,

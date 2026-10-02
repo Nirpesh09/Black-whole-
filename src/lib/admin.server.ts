@@ -9,7 +9,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export async function assertAdmin(
   supabase: SupabaseClient<Database>,
   userId: string,
+  min: "moderator" | "admin" = "admin",
 ): Promise<void> {
   const { requireStaff } = await import("./staff.server");
-  await requireStaff(supabase, userId, "admin");
+  await requireStaff(supabase, userId, min);
 }
