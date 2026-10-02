@@ -128,6 +128,15 @@ Verified: `/` returns **5,762 bytes / 1,984 body chars** while every other page 
 Secondary bug: even inside `_headers`, the CSP block is scoped to the `/` path only, so every other route would be uncovered if the file were honoured.
 
 **F-06 · The app can silently connect to the wrong database.**
+
+> **RESOLVED 2026-10-02 — the canonical project is `eaeluuiwakbgtcdlytia`, not `mwefmfjwdhwmvqpygftd`.**
+> The `mwefmfjwdhwmvqpygftd` project referenced by `supabase/config.toml` / `.replit` was **deleted** from Supabase
+> (its hostname no longer resolves). Every build that pointed at it produced a fully broken app: no login
+> (the auth fetch failed and surfaced as a bare `"{}"` error), no data. The live project holding all real
+> users, projects, subscriptions and the 25-applied migrations is `eaeluuiwakbgtcdlytia`. `supabase/config.toml`,
+> `.replit` and the `vite.config.ts` fallback key now point there. **Do not "fix" them back to
+> `mwefmfjwdhwmvqpygftd` or a `sb_publishable_…` key for a deleted project.**
+
 Two different Supabase projects are referenced:
 - `supabase/config.toml:1` and `.replit` → **`mwefmfjwdhwmvqpygftd`** with a new-format `sb_publishable_…` key (this is where all 25 migrations target).
 - `vite.config.ts:30-40` bakes a hardcoded fallback → **`eaeluuiwakbgtcdlytia`** with a legacy JWT anon key, injected via `define` into `import.meta.env.VITE_SUPABASE_URL`.

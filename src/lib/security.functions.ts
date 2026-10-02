@@ -4,6 +4,26 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { validatePasswordPolicy } from "./password-policy";
 
+// supabase-js reports network-level failures (dead/unreachable Supabase
+// project) as errors whose `message` is the JSON of a bodyless object, which
+// renders to users as a bare "{}". Map anything unreadable to a clear message
+// instead of leaking it to the sign-in form.
+function readableAuthError(error: unknown): string | null {
+  const raw =
+    typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message?: unknown }).message ?? "")
+      : "";
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned === "{}" || cleaned === "[object Object]") {
+    return "The login service is unreachable right now. Please try again in a moment.";
+  }
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(cleaned)) {
+    return "The login service is unreachable right now. Please try again in a moment.";
+  }
+  return cleaned;
+}
+
+
 const credentials = z.object({
   // Normalised server-side so "  Me@Example.COM " and "me@example.com" are the
   // same account for lockout counting as well as for the provider.
@@ -117,7 +137,7 @@ export const signInSecure = createServerFn({ method: "POST" })
         error:
           remaining > 0
             ? `Too many failed attempts. This account is locked for ${remaining} minutes.`
-            : (error?.message ?? "Invalid email or password."),
+            : (readableAuthError(error) ?? "Invalid email or password."),
       };
     }
 

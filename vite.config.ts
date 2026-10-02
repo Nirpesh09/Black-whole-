@@ -48,7 +48,7 @@ function projectFromConfigToml(): string {
 
 const CONFIG_PROJECT_ID = projectFromConfigToml();
 const FALLBACK_PROJECT_ID = CONFIG_PROJECT_ID || "mwefmfjwdhwmvqpygftd";
-const FALLBACK_PUBLISHABLE_KEY = "sb_publishable_ck4EHPt0TLayOuICAFoiIw_IHDlXMYk";
+const FALLBACK_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZWx1dWl3YWtiZ3RjZGx5dGlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxOTQwODUsImV4cCI6MjA5Nzc3MDA4NX0.e79ShyQ2odimHDP7OZaI41vLkmmpyF7C4_MBk9CBhmQ";
 
 const SUPABASE_URL =
   pick("SUPABASE_URL", "VITE_SUPABASE_URL") || `https://${FALLBACK_PROJECT_ID}.supabase.co`;
