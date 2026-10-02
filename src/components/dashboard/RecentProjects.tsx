@@ -20,7 +20,7 @@ export type RecentProjectsProps = {
   loading: boolean;
 };
 
-const VISIBLE = 6;
+const VISIBLE = 9;
 
 export function RecentProjects({ projects, loading }: RecentProjectsProps) {
   const recent = projects.slice(0, VISIBLE);
@@ -39,7 +39,7 @@ export function RecentProjects({ projects, loading }: RecentProjectsProps) {
           <p className="studio-eyebrow">Continuity</p>
           <h2
             id="studio-recent-heading"
-            className="mt-1.5 font-display text-[26px] font-bold tracking-tight text-[#f2f7fa] sm:text-[30px]"
+            className="mt-1.5 font-display text-[24px] font-bold tracking-tight text-[#f2f7fa] sm:text-[28px]"
           >
             Recent work
           </h2>
@@ -59,25 +59,18 @@ export function RecentProjects({ projects, loading }: RecentProjectsProps) {
       </motion.header>
 
       {loading ? (
-        <div className="studio-rail" aria-hidden="true">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
           {[0, 1, 2].map((n) => (
-            <div
-              key={n}
-              className="studio-panel h-[268px] w-[300px] shrink-0 animate-pulse sm:w-[340px]"
-            />
+            <div key={n} className="studio-panel h-[290px] animate-pulse" />
           ))}
         </div>
       ) : recent.length > 0 ? (
         <motion.div
           variants={stagger(0.04, 0.07)}
-          className="studio-rail -mx-4 px-4 pb-2 sm:-mx-6 sm:px-6"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
           {recent.map((project) => (
-            <motion.div
-              key={project.id}
-              variants={rise}
-              className="w-[300px] shrink-0 sm:w-[340px]"
-            >
+            <motion.div key={project.id} variants={rise}>
               <ProjectCard project={project} />
             </motion.div>
           ))}
@@ -116,10 +109,10 @@ function ProjectCard({ project }: { project: StudioProject }) {
     <Link
       to="/workspace/$projectId"
       params={{ projectId: project.id }}
-      className="studio-panel studio-sheen group block h-full overflow-hidden transition-[transform,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:border-[rgba(56,217,245,0.36)] hover:shadow-[0_36px_80px_-34px_rgba(0,0,0,0.95),0_0_46px_-14px_rgba(56,217,245,0.4)] focus-visible:-translate-y-1.5"
+      className="studio-panel studio-sheen group flex h-full flex-col overflow-hidden transition-[transform,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:border-[rgba(56,217,245,0.36)] hover:shadow-[0_36px_80px_-34px_rgba(0,0,0,0.95),0_0_46px_-14px_rgba(56,217,245,0.4)] focus-visible:-translate-y-1.5"
     >
       {/* Live thumbnail of the generated site, rendered inert. */}
-      <div className="relative h-[164px] overflow-hidden border-b border-[rgba(145,213,225,0.12)] bg-[#080b0e]">
+      <div className="relative h-[176px] shrink-0 overflow-hidden border-b border-[rgba(145,213,225,0.12)] bg-[#080b0e]">
         <iframe
           title={`${title} preview`}
           srcDoc={safePreview(project.preview_html)}
@@ -147,12 +140,12 @@ function ProjectCard({ project }: { project: StudioProject }) {
         )}
       </div>
 
-      <div className="p-5">
+      <div className="flex grow flex-col p-5">
         <h3 className="truncate font-display text-[16px] font-semibold text-[#f2f7fa]">{title}</h3>
         <p className="mt-2 line-clamp-2 min-h-[38px] text-[13px] leading-[1.55] text-[#7f939d]">
           {project.prompt || "Start building this project"}
         </p>
-        <div className="mt-4 flex items-center justify-between border-t border-[rgba(145,213,225,0.09)] pt-3">
+        <div className="mt-auto flex items-center justify-between border-t border-[rgba(145,213,225,0.09)] pt-3">
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#5d707a]">
             {relativeTime(project.updated_at)}
           </span>

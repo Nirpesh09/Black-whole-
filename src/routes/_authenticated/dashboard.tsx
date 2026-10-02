@@ -3,9 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
-import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
+import { useModelChoice } from "@/components/agent/ModelPicker";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { useMe } from "@/hooks/use-me";
 import { takePendingPrompt } from "@/lib/pending-prompt";
@@ -15,9 +14,10 @@ import { StudioComposer } from "@/components/dashboard/StudioComposer";
 import { StudioPipeline } from "@/components/dashboard/StudioPipeline";
 import { StudioStats } from "@/components/dashboard/StudioStats";
 import { StudioOnboarding } from "@/components/dashboard/StudioOnboarding";
+import { StudioSidebar } from "@/components/dashboard/StudioSidebar";
 import { StudioTopbar } from "@/components/dashboard/StudioTopbar";
 import { RecentProjects, type StudioProject } from "@/components/dashboard/RecentProjects";
-import { EASE, rise, stagger } from "@/components/dashboard/studio-motion";
+import { rise, stagger } from "@/components/dashboard/studio-motion";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -70,7 +70,7 @@ function Dashboard() {
   const { data: me, isLoading: meLoading } = useMe();
 
   // Shares the cache key with /projects so opening the studio after visiting
-  // the grid is instant, and vice versa.
+  // the grid is instant, and vice-versa.
   const projectsQuery = useQuery({
     queryKey: ["dashboard-projects"],
     queryFn: async () => (await fetchProjects()) as StudioProject[],
@@ -128,146 +128,141 @@ function Dashboard() {
   const greeting = useMemo(() => greetingFor(new Date()), []);
 
   return (
-    <div className="studio-root relative min-h-[100dvh] overflow-x-hidden bg-[#04060a] text-[#f2f7fa]">
-      <StudioTopbar balance={balance} loading={meLoading} />
+    <div className="studio-root studio-shell relative min-h-[100dvh] bg-[#04060a] text-[#f2f7fa]">
+      <StudioSidebar
+        balance={balance}
+        allowance={allowance}
+        plan={plan}
+        loading={meLoading}
+      />
 
-      <main>
-        {/* ── Hero: the singularity, the greeting, the composer ─────────── */}
-        <section className="relative flex min-h-[calc(100dvh-4rem)] flex-col justify-center overflow-hidden px-4 pb-24 pt-14 sm:px-6 lg:px-8">
-          <StudioBackdrop />
+      <div className="studio-main relative flex min-h-[100dvh] min-w-0 flex-col">
+        <StudioTopbar balance={balance} loading={meLoading} />
 
-          <div className="relative z-10 mx-auto w-full max-w-[1000px]">
-            <motion.div
-              className="text-center"
-              variants={stagger(0, 0.09)}
-              initial="hidden"
-              animate="show"
-            >
-              <motion.p
-                variants={rise}
-                className="inline-flex items-center gap-2.5 rounded-full border border-[rgba(145,213,225,0.16)] bg-white/[0.03] px-3.5 py-1.5 backdrop-blur-md"
+        <main className="grow">
+          {/* ── Hero: greeting + composer, on the calm horizon ───────────── */}
+          <section className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center overflow-hidden px-4 pb-20 pt-14 sm:px-6 lg:px-10">
+            <StudioBackdrop />
+
+            <div className="relative z-10 mx-auto w-full max-w-[860px]">
+              <motion.div
+                className="text-center"
+                variants={stagger(0, 0.09)}
+                initial="hidden"
+                animate="show"
               >
-                <span className="studio-signal" aria-hidden="true" />
-                <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#7f939d]">
-                  Studio online
-                </span>
-              </motion.p>
-
-              <motion.h1
-                variants={rise}
-                className="mt-6 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.03em] text-[#f2f7fa] sm:text-[56px] lg:text-[64px]"
-              >
-                {greeting},{" "}
-                <span
-                  className="bg-clip-text text-transparent"
-                  style={{
-                    backgroundImage:
-                      "linear-gradient(100deg, #38d9f5 0%, #a78bfa 45%, #38d9f5 90%)",
-                    backgroundSize: "200% 100%",
-                    animation: reduce
-                      ? undefined
-                      : "home-gradient-drift 8s ease-in-out infinite alternate",
-                  }}
+                <motion.p
+                  variants={rise}
+                  className="inline-flex items-center gap-2.5 rounded-full border border-[rgba(145,213,225,0.16)] bg-white/[0.03] px-3.5 py-1.5 backdrop-blur-md"
                 >
-                  {name}
-                </span>
-              </motion.h1>
+                  <span className="studio-signal" aria-hidden="true" />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#7f939d]">
+                    Studio online
+                  </span>
+                </motion.p>
 
-              <motion.p
-                variants={rise}
-                className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#8fa3ad] sm:text-[17px]"
-              >
-                Describe what you want to exist. Black Hole plans it, builds it, and hands you a
-                live URL.
-              </motion.p>
-            </motion.div>
+                <motion.h1
+                  variants={rise}
+                  className="mt-5 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.028em] text-[#f2f7fa] sm:text-[44px] lg:text-[50px]"
+                >
+                  {greeting},{" "}
+                  <span
+                    className="bg-clip-text text-transparent"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(100deg, #38d9f5 0%, #a78bfa 45%, #38d9f5 90%)",
+                      backgroundSize: "200% 100%",
+                      animation: reduce
+                        ? undefined
+                        : "home-gradient-drift 8s ease-in-out infinite alternate",
+                    }}
+                  >
+                    {name}
+                  </span>
+                </motion.h1>
 
-            <div className="mt-10 sm:mt-12">
-              <StudioComposer
-                value={prompt}
-                onChange={setPrompt}
-                onSubmit={() => void startProject()}
-                creating={creating}
-                modelId={modelId}
-                onModelChange={choose}
-                mode={mode}
-                onModeChange={setMode}
-                reasoning={reasoning}
-                onReasoningChange={setReasoning}
-                textareaRef={textareaRef}
+                <motion.p
+                  variants={rise}
+                  className="mx-auto mt-3.5 max-w-lg text-[14.5px] leading-relaxed text-[#8fa3ad] sm:text-[16px]"
+                >
+                  Describe what you want to exist. Black Hole plans it, builds it, and hands you a
+                  live URL.
+                </motion.p>
+              </motion.div>
+
+              <div className="mt-9 sm:mt-10">
+                <StudioComposer
+                  value={prompt}
+                  onChange={setPrompt}
+                  onSubmit={() => void startProject()}
+                  creating={creating}
+                  modelId={modelId}
+                  onModelChange={choose}
+                  mode={mode}
+                  onModeChange={setMode}
+                  reasoning={reasoning}
+                  onReasoningChange={setReasoning}
+                  textareaRef={textareaRef}
+                />
+              </div>
+
+              <div className="mt-7">
+                <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5d707a]">
+                  Or start from a blueprint
+                </p>
+                <StudioBlueprints onPick={applyBlueprint} disabled={creating} />
+              </div>
+            </div>
+
+            {/* Fades the hero into the solid surface below. */}
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-32 bg-gradient-to-b from-transparent to-[#05070a]"
+              aria-hidden="true"
+            />
+          </section>
+
+          {/* ── Content: the command center ─────────────────────────────── */}
+          <section className="relative border-t border-[rgba(145,213,225,0.08)] bg-[#05070a] px-4 py-16 sm:px-6 sm:py-20 lg:px-10">
+            <div
+              className="pointer-events-none absolute inset-0 studio-gridlines opacity-30"
+              aria-hidden="true"
+            />
+            <div className="relative mx-auto flex w-full max-w-[1200px] flex-col gap-16">
+              <StudioStats
+                balance={balance}
+                allowance={allowance}
+                plan={plan}
+                projectCount={projects.length}
+                publishedCount={publishedCount}
+                loading={meLoading || projectsQuery.isLoading}
               />
+
+              <RecentProjects projects={projects} loading={projectsQuery.isLoading} />
+
+              <StudioPipeline />
             </div>
+          </section>
+        </main>
 
-            <div className="mt-8">
-              <p className="mb-3.5 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5d707a]">
-                Or start from a blueprint
-              </p>
-              <StudioBlueprints onPick={applyBlueprint} disabled={creating} />
+        <footer className="border-t border-[rgba(145,213,225,0.08)] bg-[#05070a] px-4 py-8 sm:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 text-[12.5px] text-[#5d707a] sm:flex-row">
+            <p>Describe an idea. Watch it become a real, published website.</p>
+            <div className="flex items-center gap-5">
+              <Link to="/projects" className="transition-colors hover:text-[#9db0bb]">
+                Projects
+              </Link>
+              <Link to="/usage" className="transition-colors hover:text-[#9db0bb]">
+                Usage
+              </Link>
+              <Link to="/pricing" className="transition-colors hover:text-[#9db0bb]">
+                Pricing
+              </Link>
             </div>
           </div>
+        </footer>
 
-          {/* Scroll affordance — only when there is actually more below. */}
-          <motion.div
-            className="absolute inset-x-0 bottom-7 z-10 hidden justify-center sm:flex"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.5, duration: 0.8, ease: EASE }}
-            aria-hidden="true"
-          >
-            <ChevronDown
-              className="h-5 w-5 animate-bounce text-[#3f535c]"
-              style={{ animationDuration: "2.4s" }}
-            />
-          </motion.div>
-
-          {/* Fades the hero into the solid surface below. */}
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-40 bg-gradient-to-b from-transparent to-[#05070a]"
-            aria-hidden="true"
-          />
-        </section>
-
-        {/* ── Content: the actual command center ───────────────────────── */}
-        <section className="relative border-t border-[rgba(145,213,225,0.08)] bg-[#05070a] px-4 py-20 sm:px-6 lg:px-8">
-          <div
-            className="pointer-events-none absolute inset-0 studio-gridlines opacity-40"
-            aria-hidden="true"
-          />
-          <div className="relative mx-auto flex w-full max-w-[1280px] flex-col gap-20">
-            <StudioStats
-              balance={balance}
-              allowance={allowance}
-              plan={plan}
-              projectCount={projects.length}
-              publishedCount={publishedCount}
-              loading={meLoading || projectsQuery.isLoading}
-            />
-
-            <RecentProjects projects={projects} loading={projectsQuery.isLoading} />
-
-            <StudioPipeline />
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-[rgba(145,213,225,0.08)] bg-[#05070a] px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-4 text-[13px] text-[#5d707a] sm:flex-row">
-          <p>Describe an idea. Watch it become a real, published website.</p>
-          <div className="flex items-center gap-5">
-            <Link to="/projects" className="transition-colors hover:text-[#9db0bb]">
-              Projects
-            </Link>
-            <Link to="/usage" className="transition-colors hover:text-[#9db0bb]">
-              Usage
-            </Link>
-            <Link to="/pricing" className="transition-colors hover:text-[#9db0bb]">
-              Pricing
-            </Link>
-          </div>
-        </div>
-      </footer>
-
-      <StudioOnboardingLazy userId={me?.userId ?? null} />
+        <StudioOnboardingLazy userId={me?.userId ?? null} />
+      </div>
     </div>
   );
 }

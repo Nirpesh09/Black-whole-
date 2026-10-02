@@ -96,9 +96,9 @@ export function StudioComposer({
         event.preventDefault();
         if (ready && !overLimit) onSubmit();
       }}
-      initial={{ opacity: 0, y: 28, scale: 0.985 }}
+      initial={{ opacity: 0, y: 24, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.85, ease: EASE, delay: 0.12 }}
+      transition={{ duration: 0.8, ease: EASE, delay: 0.1 }}
     >
       <label htmlFor="studio-prompt" className="sr-only">
         Describe what you want to build
@@ -116,7 +116,7 @@ export function StudioComposer({
         spellCheck
         autoFocus
         aria-describedby="studio-composer-hint"
-        className="studio-scroll max-h-80 w-full resize-none bg-transparent px-6 pb-2 pt-6 text-[17px] leading-[1.65] text-[#f2f7fa] outline-none placeholder:text-[#5d707a] sm:px-7 sm:text-[19px]"
+        className="studio-scroll max-h-80 w-full resize-none bg-transparent px-5 pb-2 pt-5 text-[16px] leading-[1.65] text-[#f2f7fa] outline-none placeholder:text-[#5d707a] sm:px-6 sm:pt-6 sm:text-[18px]"
       />
 
       <div className="flex flex-wrap items-center gap-2 border-t border-[rgba(145,213,225,0.12)] px-3 py-3 sm:px-4">
@@ -214,7 +214,7 @@ export function StudioComposer({
             whileHover={ready && !overLimit ? { scale: 1.04, y: -1 } : undefined}
             whileTap={ready && !overLimit ? { scale: 0.97 } : undefined}
             aria-label="Start building"
-            className="relative inline-flex h-10 items-center gap-2 overflow-hidden rounded-xl bg-[#38d9f5] px-4 text-[14px] font-semibold text-[#031014] shadow-[0_0_28px_-6px_rgba(56,217,245,0.8)] transition-all disabled:cursor-not-allowed disabled:bg-[#1d2a30] disabled:text-[#5d707a] disabled:shadow-none"
+            className="studio-launch relative inline-flex h-10 items-center gap-2 overflow-hidden rounded-xl px-4 text-[14px] font-semibold text-[#031014] transition-all disabled:cursor-not-allowed disabled:text-[#5d707a] disabled:shadow-none"
           >
             {creating ? (
               <>
@@ -245,7 +245,7 @@ export function StudioComposer({
         )}
       </AnimatePresence>
 
-      <p className="px-6 pb-4 pt-2 text-[11px] text-[#5d707a] sm:px-7">
+      <p className="px-5 pb-4 pt-2 text-[11px] text-[#5d707a] sm:px-6">
         <AnimatePresence mode="wait" initial={false}>
           <motion.span
             key={activeMode.id}
