@@ -1638,3 +1638,752 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   STUDIO — the signed-in command center.
+   Scoped to `.studio-root` so it composes with (and never leaks into) the
+   light marketing surface. The palette is the same deep-space scheme the
+   WebGL singularity renders in, so the chrome sits *inside* the scene rather
+   than on top of it.
+   ========================================================================== */
+
+.studio-root {
+  /* Same reason as `.auth-root`: the global palette is light, so any
+     component reading a semantic token (wordmark, logo disc, button) would
+     render near-black on this surface. */
+  --background: #04060a;
+  --foreground: #f2f7fa;
+  --card: #0d1216;
+  --card-foreground: #f2f7fa;
+  --popover: #0f141a;
+  --popover-foreground: #f2f7fa;
+  --primary: #38d9f5;
+  --primary-foreground: #031014;
+  --secondary: #161d22;
+  --secondary-foreground: #e2eef3;
+  --muted: rgba(145, 213, 225, 0.08);
+  --muted-foreground: #9db0bb;
+  --accent: #38d9f5;
+  --accent-foreground: #031014;
+  --destructive: #ff6b8a;
+  --destructive-foreground: #04060a;
+  --border: rgba(145, 213, 225, 0.16);
+  --input: rgba(145, 213, 225, 0.16);
+  --ring: #38d9f5;
+
+  --studio-void: #04060a;
+  --studio-abyss: #070a0d;
+  --studio-surface: rgba(13, 18, 22, 0.62);
+  --studio-surface-raised: rgba(19, 26, 31, 0.78);
+  --studio-hairline: rgba(145, 213, 225, 0.14);
+  --studio-hairline-strong: rgba(145, 213, 225, 0.3);
+
+  --studio-cyan: #38d9f5;
+  --studio-violet: #a78bfa;
+  --studio-amber: #ffc46b;
+  --studio-rose: #ff6b8a;
+  --studio-lime: #d9ffb5;
+
+  --studio-ink: #f2f7fa;
+  --studio-ink-soft: #9db0bb;
+  --studio-ink-faint: #66787f;
+
+  --studio-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---- Panels ------------------------------------------------------------- */
+
+.studio-panel {
+  position: relative;
+  border: 1px solid var(--studio-hairline);
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 42%),
+    var(--studio-surface);
+  box-shadow:
+    0 28px 70px -30px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(22px) saturate(130%);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+}
+
+/* A 1px specular line that rides the top edge — reads as a light source. */
+.studio-panel::before {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--studio-cyan) 55%, transparent) 22%,
+    color-mix(in oklab, var(--studio-violet) 45%, transparent) 58%,
+    transparent
+  );
+  opacity: 0.75;
+  content: "";
+  pointer-events: none;
+}
+
+/* ---- Light sweep on hover ---------------------------------------------- */
+
+.studio-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.studio-sheen::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 45%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    color-mix(in oklab, var(--studio-cyan) 16%, transparent),
+    transparent
+  );
+  transform: skewX(-16deg);
+  content: "";
+  pointer-events: none;
+}
+.studio-sheen:hover::after,
+.studio-sheen:focus-within::after {
+  animation: studio-sheen 1.15s var(--studio-ease) forwards;
+}
+@keyframes studio-sheen {
+  to {
+    left: 125%;
+  }
+}
+
+/* ---- Gradient hairline border (rotating conic) -------------------------- */
+
+.studio-ring {
+  position: relative;
+}
+.studio-ring::before {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--studio-ring-angle, 0deg),
+    transparent 0deg,
+    color-mix(in oklab, var(--studio-cyan) 70%, transparent) 60deg,
+    color-mix(in oklab, var(--studio-violet) 60%, transparent) 130deg,
+    transparent 200deg,
+    transparent 360deg
+  );
+  opacity: 0;
+  transition: opacity 420ms var(--studio-ease);
+  content: "";
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  padding: 1px;
+}
+.studio-ring:hover::before,
+.studio-ring:focus-within::before {
+  opacity: 1;
+  animation: studio-ring-spin 5.5s linear infinite;
+}
+@property --studio-ring-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes studio-ring-spin {
+  to {
+    --studio-ring-angle: 360deg;
+  }
+}
+
+/* ---- Backdrop layers ---------------------------------------------------- */
+
+.studio-aurora {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+  will-change: transform;
+}
+.studio-aurora--cyan {
+  background: radial-gradient(circle, rgba(56, 217, 245, 0.24), transparent 68%);
+  animation: studio-drift-a 26s ease-in-out infinite alternate;
+}
+.studio-aurora--violet {
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.2), transparent 68%);
+  animation: studio-drift-b 31s ease-in-out infinite alternate;
+}
+.studio-aurora--rose {
+  background: radial-gradient(circle, rgba(255, 107, 138, 0.14), transparent 68%);
+  animation: studio-drift-c 37s ease-in-out infinite alternate;
+}
+@keyframes studio-drift-a {
+  from {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(8%, 6%, 0) scale(1.16);
+  }
+}
+@keyframes studio-drift-b {
+  from {
+    transform: translate3d(6%, 3%, 0) scale(1.1);
+  }
+  to {
+    transform: translate3d(-7%, -5%, 0) scale(0.94);
+  }
+}
+@keyframes studio-drift-c {
+  from {
+    transform: translate3d(0, 5%, 0) scale(0.95);
+  }
+  to {
+    transform: translate3d(-4%, -6%, 0) scale(1.2);
+  }
+}
+
+/* Fine engineering grid, faded out toward the horizon. */
+.studio-gridlines {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(56, 217, 245, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 217, 245, 0.055) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 0%, transparent 78%);
+  pointer-events: none;
+}
+
+/* Film grain keeps the large flat gradients from banding on 4K panels. */
+.studio-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.28;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+/* ---- Composer ----------------------------------------------------------- */
+
+.studio-composer {
+  border: 1px solid var(--studio-hairline-strong);
+  border-radius: 1.5rem;
+  background:
+    linear-gradient(180deg, rgba(56, 217, 245, 0.05) 0%, rgba(56, 217, 245, 0) 30%),
+    rgba(8, 12, 15, 0.78);
+  box-shadow:
+    0 40px 120px -40px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(56, 217, 245, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(30px) saturate(140%);
+  -webkit-backdrop-filter: blur(30px) saturate(140%);
+  transition:
+    border-color 420ms var(--studio-ease),
+    box-shadow 420ms var(--studio-ease),
+    transform 420ms var(--studio-ease);
+}
+.studio-composer:focus-within {
+  border-color: color-mix(in oklab, var(--studio-cyan) 55%, transparent);
+  box-shadow:
+    0 44px 130px -40px rgba(0, 0, 0, 0.95),
+    0 0 0 1px color-mix(in oklab, var(--studio-cyan) 34%, transparent),
+    0 0 60px -12px rgba(56, 217, 245, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+/* Live "recording" bar under the textarea while a build is launching. */
+.studio-launching {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--studio-cyan),
+    var(--studio-violet),
+    transparent
+  );
+  background-size: 200% 100%;
+  animation: studio-launch 1.15s linear infinite;
+}
+@keyframes studio-launch {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---- Credits meter ------------------------------------------------------ */
+
+.studio-meter {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(145, 213, 225, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.studio-meter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--studio-cyan), var(--studio-violet));
+  box-shadow: 0 0 18px -2px rgba(56, 217, 245, 0.6);
+  transition: width 1.1s var(--studio-ease);
+}
+.studio-meter__fill::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.5),
+    transparent
+  );
+  background-size: 200% 100%;
+  animation: studio-meter-shine 2.4s linear infinite;
+  content: "";
+}
+@keyframes studio-meter-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---- Scrollers ---------------------------------------------------------- */
+
+.studio-rail {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  /* Fades the trailing card instead of letting it shear off the edge, so a
+     partially visible card reads as "there is more" rather than as a bug. */
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 64px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 64px), transparent 100%);
+}
+.studio-rail::-webkit-scrollbar {
+  display: none;
+}
+.studio-rail > * {
+  scroll-snap-align: start;
+}
+
+/* ---- Small pieces ------------------------------------------------------- */
+
+.studio-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--studio-ink-faint);
+}
+
+.studio-signal {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--studio-lime);
+  box-shadow: 0 0 10px var(--studio-lime);
+}
+.studio-signal::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: inherit;
+  animation: studio-signal 2.1s var(--studio-ease) infinite;
+  content: "";
+}
+@keyframes studio-signal {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70%,
+  100% {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+
+/* Blueprint chip: keyboard-focusable, so the affordance must be visible. */
+.studio-chip {
+  border: 1px solid var(--studio-hairline);
+  border-radius: 0.9rem;
+  background: rgba(13, 18, 22, 0.5);
+  transition:
+    border-color 260ms var(--studio-ease),
+    background 260ms var(--studio-ease),
+    transform 260ms var(--studio-ease);
+}
+.studio-chip:hover {
+  border-color: color-mix(in oklab, var(--studio-cyan) 45%, transparent);
+  background: rgba(56, 217, 245, 0.08);
+  transform: translateY(-2px);
+}
+.studio-chip:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--studio-cyan) 70%, transparent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-aurora,
+  .studio-sheen::after,
+  .studio-ring::before,
+  .studio-meter__fill::after,
+  .studio-signal::after,
+  .studio-launching {
+    animation: none !important;
+  }
+  .studio-composer,
+  .studio-chip,
+  .studio-meter__fill {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   AUTH — the sign-in cinematic.
+   Same deep-space palette as the studio so the moment a user authenticates,
+   the studio feels like the same room rather than a different website.
+   ========================================================================== */
+
+.auth-root {
+  /* The global `:root` palette is the light marketing theme, so its
+     `--foreground` is near-black. Without these overrides anything that reads
+     a semantic token (the wordmark, the logo disc, buttons) would render
+     invisible on this dark surface. */
+  --background: #04060a;
+  --foreground: #f2f7fa;
+  --card: #0d1216;
+  --card-foreground: #f2f7fa;
+  --popover: #0f141a;
+  --popover-foreground: #f2f7fa;
+  --primary: #38d9f5;
+  --primary-foreground: #031014;
+  --secondary: #161d22;
+  --secondary-foreground: #e2eef3;
+  --muted: rgba(145, 213, 225, 0.08);
+  --muted-foreground: #9db0bb;
+  --accent: #38d9f5;
+  --accent-foreground: #031014;
+  --destructive: #ff6b8a;
+  --destructive-foreground: #04060a;
+  --border: rgba(145, 213, 225, 0.16);
+  --input: rgba(145, 213, 225, 0.16);
+  --ring: #38d9f5;
+
+  --auth-void: #04060a;
+  --auth-ink: #f2f7fa;
+  --auth-soft: #9db0bb;
+  --auth-faint: #5d707a;
+  --auth-cyan: #38d9f5;
+  --auth-violet: #a78bfa;
+  --auth-hairline: rgba(145, 213, 245, 0.16);
+  --auth-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-shell {
+  background:
+    radial-gradient(ellipse 60% 50% at 22% 18%, rgba(56, 217, 245, 0.1), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 82% 78%, rgba(167, 139, 250, 0.1), transparent 62%),
+    #04060a;
+}
+
+/* Short viewports: the cinematic is the first thing to give up space, because
+   the headline and the form matter more than the effect. */
+@media (max-height: 880px) {
+  .auth-bh {
+    width: min(46vw, 224px);
+  }
+}
+@media (max-height: 740px) {
+  .auth-bh {
+    width: min(40vw, 172px);
+  }
+  .auth-showcase__pillars {
+    display: none;
+  }
+}
+@media (max-height: 620px) {
+  .auth-showcase__proof {
+    display: none;
+  }
+}
+
+/* Field-level entrance for the conditional signup row. */
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Grain stops the large flat gradients banding on wide, high-DPI displays. */
+.auth-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.3;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+/* ---- The black hole ----------------------------------------------------- */
+
+.auth-bh {
+  position: relative;
+  aspect-ratio: 1;
+  /* Sized here rather than with a Tailwind arbitrary value: `min()` with a
+     comma does not survive the utility parser, and the class is dropped
+     silently — leaving this box to fall back to the track width. */
+  width: min(268px, 52vw);
+  max-width: 100%;
+  margin-inline: auto;
+  flex: 0 0 auto;
+}
+
+/* Gravitational lensing: light bent and smeared around the horizon. */
+.auth-bh__lens {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle,
+    transparent 30%,
+    rgba(56, 217, 245, 0.3) 36%,
+    rgba(167, 139, 250, 0.22) 43%,
+    rgba(56, 217, 245, 0.08) 54%,
+    transparent 64%
+  );
+  filter: blur(9px);
+  animation: auth-lens-breathe 9s var(--auth-ease) infinite alternate;
+}
+@keyframes auth-lens-breathe {
+  from {
+    transform: scale(0.97);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+/* The accretion disk — a flattened, rotating disc of infalling matter.
+   Saturated rather than pastel: matter at this temperature reads as a hot
+   band, and the dark gap is where the disk passes behind the horizon. */
+.auth-bh__disk {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    #38d9f5 0deg,
+    #a78bfa 38deg,
+    #ffc46b 66deg,
+    #ff6b8a 92deg,
+    rgba(56, 217, 245, 0.22) 128deg,
+    transparent 178deg,
+    rgba(217, 255, 181, 0.55) 250deg,
+    rgba(56, 217, 245, 0.9) 320deg,
+    #38d9f5 360deg
+  );
+  filter: blur(6px) saturate(150%);
+  transform: scaleY(0.24);
+  animation: auth-disk-spin 14s linear infinite;
+  -webkit-mask-image: radial-gradient(circle, transparent 16%, #000 33%, #000 100%);
+  mask-image: radial-gradient(circle, transparent 16%, #000 33%, #000 100%);
+}
+@keyframes auth-disk-spin {
+  to {
+    transform: scaleY(0.24) rotate(360deg);
+  }
+}
+
+/* Doppler beaming: the side of the disk swinging toward us burns brighter. */
+.auth-bh__beaming {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 50%,
+    rgba(255, 255, 255, 0.6),
+    transparent 44%
+  );
+  transform: scaleY(0.24);
+  filter: blur(5px);
+  mix-blend-mode: screen;
+}
+
+/* The photon ring — the bright, razor-thin circle of light that no larger
+   object can sit inside. This is what makes it read as a black hole rather
+   than a dark disc. */
+.auth-bh__ring {
+  position: absolute;
+  inset: 34.5%;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 18px 5px rgba(190, 245, 255, 0.95),
+    0 0 48px 14px rgba(56, 217, 245, 0.6),
+    0 0 110px 34px rgba(167, 139, 250, 0.3);
+  filter: blur(5px);
+}
+
+.auth-bh__horizon {
+  position: absolute;
+  inset: 37.5%;
+  border-radius: 50%;
+  background: #000;
+  box-shadow:
+    0 0 0 1px rgba(56, 217, 245, 0.28),
+    inset 0 0 40px 10px rgba(0, 0, 0, 1);
+}
+
+/* Infalling matter streaking into the horizon. */
+.auth-bh__streaks {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.16) 0deg 1.2deg,
+    transparent 1.2deg 7deg
+  );
+  transform: scaleY(0.3);
+  filter: blur(3px);
+  animation: auth-disk-spin 22s linear infinite reverse;
+  -webkit-mask-image: radial-gradient(circle, transparent 30%, #000 44%, transparent 62%);
+  mask-image: radial-gradient(circle, transparent 30%, #000 44%, transparent 62%);
+}
+
+/* ---- Form card ---------------------------------------------------------- */
+
+.auth-card {
+  position: relative;
+  border: 1px solid var(--auth-hairline);
+  border-radius: 1.5rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)),
+    rgba(9, 13, 17, 0.72);
+  box-shadow:
+    0 40px 120px -40px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(28px) saturate(135%);
+  -webkit-backdrop-filter: blur(28px) saturate(135%);
+}
+.auth-card::before {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(56, 217, 245, 0.6) 30%,
+    rgba(167, 139, 250, 0.5) 70%,
+    transparent
+  );
+  content: "";
+  pointer-events: none;
+}
+
+/* ---- Inputs ------------------------------------------------------------- */
+
+.auth-field {
+  position: relative;
+  border: 1px solid rgba(145, 213, 225, 0.16);
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.03);
+  transition:
+    border-color 220ms var(--auth-ease),
+    background 220ms var(--auth-ease),
+    box-shadow 220ms var(--auth-ease);
+}
+.auth-field:hover {
+  border-color: rgba(145, 213, 225, 0.28);
+}
+.auth-field:focus-within {
+  border-color: rgba(56, 217, 245, 0.65);
+  background: rgba(56, 217, 245, 0.05);
+  box-shadow: 0 0 0 3px rgba(56, 217, 245, 0.14);
+}
+.auth-field[data-error="true"] {
+  border-color: rgba(255, 107, 138, 0.6);
+  box-shadow: 0 0 0 3px rgba(255, 107, 138, 0.12);
+}
+
+.auth-cta {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #38d9f5, #7c6cf5);
+  color: #031014;
+  box-shadow: 0 14px 40px -12px rgba(56, 217, 245, 0.65);
+  transition:
+    transform 220ms var(--auth-ease),
+    box-shadow 220ms var(--auth-ease),
+    opacity 220ms var(--auth-ease);
+}
+.auth-cta:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 52px -12px rgba(56, 217, 245, 0.8);
+}
+.auth-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+/* Light sweeps across the primary action on hover. */
+.auth-cta::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: skewX(-18deg);
+  content: "";
+}
+.auth-cta:hover:not(:disabled)::after {
+  animation: auth-sheen 0.9s var(--auth-ease) forwards;
+}
+@keyframes auth-sheen {
+  to {
+    left: 130%;
+  }
+}
+
+.auth-oauth {
+  border: 1px solid rgba(145, 213, 225, 0.16);
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.03);
+  color: #dbe9ef;
+  transition:
+    border-color 220ms var(--auth-ease),
+    background 220ms var(--auth-ease),
+    transform 220ms var(--auth-ease);
+}
+.auth-oauth:hover:not(:disabled) {
+  border-color: rgba(145, 213, 225, 0.34);
+  background: rgba(255, 255, 255, 0.06);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-bh__lens,
+  .auth-bh__disk,
+  .auth-bh__streaks,
+  .auth-cta::after {
+    animation: none !important;
+  }
+}

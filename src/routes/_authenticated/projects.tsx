@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Plus, Search } from "lucide-react";
 import { listProjects } from "@/lib/projects.functions";
+import { projectTitle, safePreview } from "@/lib/safe-preview";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { Button } from "@/components/ui/button";
@@ -22,16 +23,6 @@ export const Route = createFileRoute("/_authenticated/projects")({
 });
 
 type Project = { id: string; name: string | null; status: string | null; published: boolean | null; updated_at: string | null; prompt: string | null; preview_html: string | null };
-
-function projectTitle(project: Project) {
-  return project.name && project.name !== "New Project" ? project.name : project.prompt?.split(/\s+/).slice(0, 5).join(" ") || "Untitled project";
-}
-
-function safePreview(html?: string | null) {
-  return (html ?? "<style>body{background:#080808}</style>")
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/\son\w+\s*=\s*(["'])[^"']*\1/gi, "");
-}
 
 function ProjectsPage() {
   const fetchProjects = useServerFn(listProjects);
