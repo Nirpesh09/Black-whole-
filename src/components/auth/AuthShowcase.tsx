@@ -1,10 +1,38 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Blocks, Globe, Rocket, Sparkles } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
+import { CountUp } from "@/components/dashboard/count-up";
 
 /**
- * Left split panel — pure black with animated orange particle field,
- * pulsing rings, cycling testimonials, and a counting stat.
+ * The left half of the sign-in screen: a black hole rendered entirely in CSS
+ * (lensing, an infalling accretion disk, Doppler beaming and the event
+ * horizon itself), sitting under the product's actual claim.
+ *
+ * No WebGL here on purpose — this screen is server-rendered and has to paint
+ * before anything else loads, so the hero is a handful of composited layers
+ * instead of a canvas. Every animation is disabled under reduced-motion.
  */
+
+const PILLARS = [
+  {
+    id: "plans",
+    title: "It plans before it builds",
+    body: "A real engineering loop, not a one-shot guess.",
+    icon: Blocks,
+  },
+  {
+    id: "runs",
+    title: "It runs what it writes",
+    body: "Code executes in a live sandbox and gets fixed.",
+    icon: Sparkles,
+  },
+  {
+    id: "publishes",
+    title: "It publishes for you",
+    body: "A live URL you own, on the first attempt.",
+    icon: Globe,
+  },
+];
 
 const TESTIMONIALS = [
   { quote: "Built my agency site in 40 seconds.", author: "Sarah K." },
@@ -14,181 +42,165 @@ const TESTIMONIALS = [
 
 const WEBSITES_BUILT = 12847;
 
-function ParticleField() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
-  // Stable seed so SSR renders nothing; client renders after mount
-  const particles = useMemo(
-    () =>
-      Array.from({ length: 90 }).map((_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        size: 1 + Math.random() * 3,
-        duration: 9 + Math.random() * 14,
-        delay: -Math.random() * 22,
-        opacity: 0.20 + Math.random() * 0.55,
-        orange: Math.random() > 0.55,
-      })),
-    [],
-  );
-
-  if (!mounted) return null;
-
+function BlackHole() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {particles.map((p) => (
-        <span
-          key={p.id}
-          className="animate-float-up absolute bottom-0 rounded-full"
-          style={{
-            left: `${p.left}%`,
-            width: p.size,
-            height: p.size,
-            opacity: p.opacity,
-            background: p.orange ? "#F2532A" : "#fff",
-            boxShadow: p.orange ? "0 0 7px #F2532A" : "0 0 5px rgba(255,255,255,0.6)",
-            animationDuration: `${p.duration}s`,
-            animationDelay: `${p.delay}s`,
-          }}
-        />
-      ))}
+    <div className="auth-bh" aria-hidden="true">
+      <div className="auth-bh__lens" />
+      <div className="auth-bh__disk" />
+      <div className="auth-bh__beaming" />
+      <div className="auth-bh__streaks" />
+      <div className="auth-bh__ring" />
+      <div className="auth-bh__horizon" />
     </div>
   );
-}
-
-function WarpRings() {
-  const rings = [
-    { color: "#F2532A", size: 240, delay: 0 },
-    { color: "rgba(255,255,255,0.25)", size: 340, delay: 0.8 },
-    { color: "#F2532A", size: 440, delay: 1.6 },
-  ];
-  return (
-    <div className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0 -translate-x-1/2 -translate-y-1/2">
-      {rings.map((r, i) => (
-        <span
-          key={i}
-          className="animate-pulse-ring absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border"
-          style={{
-            width: r.size,
-            height: r.size,
-            borderColor: r.color,
-            borderWidth: 1,
-            animationDelay: `${r.delay}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Subtle scanline overlay for depth. */
-function Scanlines() {
-  return (
-    <div
-      className="pointer-events-none absolute inset-0"
-      style={{
-        backgroundImage:
-          "repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.012) 3px, rgba(255,255,255,0.012) 4px)",
-      }}
-    />
-  );
-}
-
-function CountUp({ target, duration = 1500 }: { target: number; duration?: number }) {
-  const [value, setValue] = useState(0);
-  const startedRef = useRef(false);
-
-  useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setValue(Math.round(target * eased));
-      if (t < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, duration]);
-
-  return <>{value.toLocaleString()}</>;
 }
 
 export function AuthShowcase() {
   const [index, setIndex] = useState(0);
+  // The screen is server-rendered, so the carousel only starts after mount —
+  // rendering a different testimonial on the server would be a mismatch.
+  const [mounted, setMounted] = useState(false);
+
   useEffect(() => {
-    const t = setInterval(() => setIndex((i) => (i + 1) % TESTIMONIALS.length), 4000);
-    return () => clearInterval(t);
+    setMounted(true);
+    const id = window.setInterval(() => setIndex((i) => (i + 1) % TESTIMONIALS.length), 5200);
+    return () => window.clearInterval(id);
   }, []);
 
-  return (
-    <div
-      className="relative hidden flex-col justify-between overflow-hidden p-10 lg:flex"
-      style={{ background: "#080808" }}
-    >
-      <ParticleField />
-      <WarpRings />
-      <Scanlines />
+  const testimonial = TESTIMONIALS[index];
 
-      {/* Logo */}
-      <div className="relative z-10" style={{ filter: "drop-shadow(0 0 18px rgba(242,83,42,0.55))" }}>
+  return (
+    <div className="auth-root relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12 xl:px-16">
+      {/* Backdrop */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 70% 60% at 50% 42%, rgba(56,217,245,0.13), transparent 62%), radial-gradient(ellipse 45% 40% at 18% 78%, rgba(167,139,250,0.12), transparent 66%)",
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(56,217,245,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56,217,245,0.05) 1px, transparent 1px)",
+            backgroundSize: "58px 58px",
+            WebkitMaskImage:
+              "radial-gradient(ellipse 78% 62% at 50% 40%, #000 0%, transparent 76%)",
+            maskImage: "radial-gradient(ellipse 78% 62% at 50% 40%, #000 0%, transparent 76%)",
+          }}
+        />
+        <div className="auth-grain" />
+      </div>
+
+      {/* Wordmark */}
+      <div className="relative z-10">
         <WarpWordmark size={34} />
       </div>
 
-      {/* Headline */}
-      <div className="relative z-10 flex flex-1 flex-col justify-center gap-8">
-        {/* Testimonial carousel */}
-        <div className="relative h-36 w-full max-w-md">
-          {TESTIMONIALS.map((t, i) => (
-            <figure
-              key={t.author}
-              className="absolute inset-0 flex flex-col justify-center rounded-2xl border p-6 transition-all duration-700"
-              style={{
-                background: "rgba(255,255,255,0.04)",
-                backdropFilter: "blur(20px)",
-                borderColor: i === index ? "rgba(242,83,42,0.30)" : "rgba(255,255,255,0.07)",
-                boxShadow: i === index ? "0 0 24px rgba(242,83,42,0.12)" : "none",
-                opacity: i === index ? 1 : 0,
-                transform: i === index ? "translateY(0)" : "translateY(16px)",
-                pointerEvents: i === index ? "auto" : "none",
-              }}
-            >
-              <blockquote className="text-lg font-medium text-white">
-                &ldquo;{t.quote}&rdquo;
-              </blockquote>
-              <figcaption className="mt-2 text-sm" style={{ color: "#F2532A" }}>— {t.author}</figcaption>
-            </figure>
-          ))}
+      {/* Hero */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-5 py-6 text-center xl:gap-6">
+        <BlackHole />
+
+        {/* Explicit width: left to shrink-to-fit, the `<br/>` line would wrap
+            "Every idea has an" onto three lines in Syne at this size. */}
+        <div className="w-[430px] max-w-full">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#38d9f5]">
+            Black Hole Studio
+          </p>
+          <h2 className="mt-3 font-display text-[34px] font-bold leading-[1.1] tracking-[-0.03em] text-[#f2f7fa] xl:text-[40px]">
+            Every idea has an
+            <br />
+            <span className="bg-clip-text text-transparent [background-image:linear-gradient(100deg,#38d9f5,#a78bfa_50%,#38d9f5)] [background-size:200%_100%]">
+              event horizon.
+            </span>
+          </h2>
+          <p className="mx-auto mt-3 max-w-sm text-[14.5px] leading-relaxed text-[#9db0bb]">
+            Cross it. Describe what you want, and watch a real agent plan, build and publish it.
+          </p>
         </div>
 
-        {/* Dot indicators */}
-        <div className="flex gap-2">
-          {TESTIMONIALS.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setIndex(i)}
-              className="rounded-full transition-all duration-300"
-              style={{
-                width: i === index ? 20 : 6,
-                height: 6,
-                background: i === index ? "#F2532A" : "rgba(255,255,255,0.25)",
-              }}
-              aria-label={`Testimonial ${i + 1}`}
-            />
-          ))}
+        {/* What it actually does — the three concrete claims. */}
+        <ul className="auth-showcase__pillars grid w-full max-w-md gap-2 text-left">
+          {PILLARS.map((pillar) => {
+            const Icon = pillar.icon;
+            return (
+              <li
+                key={pillar.id}
+                className="flex items-center gap-3 rounded-xl border border-[rgba(145,213,225,0.1)] bg-white/[0.025] px-3.5 py-2.5"
+              >
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[rgba(56,217,245,0.25)] bg-[rgba(56,217,245,0.08)]">
+                  <Icon className="h-3.5 w-3.5 text-[#38d9f5]" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-semibold leading-tight text-[#e2eef3]">
+                    {pillar.title}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] leading-tight text-[#7f939d]">
+                    {pillar.body}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Rotating social proof */}
+        <div className="auth-showcase__proof w-full max-w-md">
+          <div className="relative h-[66px]">
+            {TESTIMONIALS.map((item, i) => (
+              <figure
+                key={item.author}
+                aria-hidden={i !== index}
+                className="absolute inset-0 flex flex-col items-center justify-center transition-all duration-700"
+                style={{
+                  opacity: i === index ? 1 : 0,
+                  transform: i === index ? "translateY(0)" : "translateY(10px)",
+                  transitionTimingFunction: "cubic-bezier(0.22,1,0.36,1)",
+                }}
+              >
+                <blockquote className="text-[15px] font-medium text-[#dbe9ef]">
+                  &ldquo;{mounted ? item.quote : TESTIMONIALS[0].quote}&rdquo;
+                </blockquote>
+                <figcaption className="mt-1.5 text-[12.5px] text-[#38d9f5]">
+                  — {item.author}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <div className="mt-3 flex justify-center gap-2">
+            {TESTIMONIALS.map((item, i) => (
+              <button
+                key={item.author}
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-label={`Read the review from ${item.author}`}
+                aria-current={i === index}
+                className="h-1.5 rounded-full transition-all duration-500"
+                style={{
+                  width: i === index ? 22 : 6,
+                  background: i === index ? "#38d9f5" : "rgba(145,213,225,0.28)",
+                }}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Bottom stat */}
-      <div className="relative z-10">
-        <p className="text-3xl font-bold text-white" style={{ letterSpacing: "-0.04em" }}>
-          <CountUp target={WEBSITES_BUILT} />
-          <span style={{ color: "#F2532A" }}>+</span>
+      {/* Footer stat */}
+      <div className="relative z-10 flex items-end justify-between gap-6">
+        <div>
+          <p className="font-display text-[32px] font-bold leading-none tracking-[-0.03em] text-[#f2f7fa]">
+            <CountUp value={WEBSITES_BUILT} format={(n) => Math.round(n).toLocaleString()} />
+            <span className="text-[#38d9f5]">+</span>
+          </p>
+          <p className="mt-1.5 text-[13px] text-[#5d707a]">websites built this month</p>
+        </div>
+        <p className="inline-flex items-center gap-2 text-[13px] text-[#5d707a]">
+          <Rocket className="h-3.5 w-3.5 text-[#7f939d]" aria-hidden="true" />
+          Free to start
         </p>
-        <p className="mt-1 text-sm" style={{ color: "rgba(255,255,255,0.50)" }}>websites built this month</p>
       </div>
     </div>
   );
