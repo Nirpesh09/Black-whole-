@@ -8,15 +8,15 @@ import { useModelChoice } from "@/components/agent/ModelPicker";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { useMe } from "@/hooks/use-me";
 import { takePendingPrompt } from "@/lib/pending-prompt";
-import { StudioBackdrop } from "@/components/dashboard/StudioBackdrop";
+import { NebulaCanvas } from "@/components/dashboard/NebulaCanvas";
 import { StudioBlueprints } from "@/components/dashboard/StudioBlueprints";
-import { StudioComposer } from "@/components/dashboard/StudioComposer";
+import { SingularityComposer } from "@/components/dashboard/SingularityComposer";
 import { StudioPipeline } from "@/components/dashboard/StudioPipeline";
-import { StudioStats } from "@/components/dashboard/StudioStats";
+import { StatsGlass } from "@/components/dashboard/StatsGlass";
 import { StudioOnboarding } from "@/components/dashboard/StudioOnboarding";
 import { StudioSidebar } from "@/components/dashboard/StudioSidebar";
 import { StudioTopbar } from "@/components/dashboard/StudioTopbar";
-import { RecentProjects, type StudioProject } from "@/components/dashboard/RecentProjects";
+import { ProjectShowcase, type StudioProject } from "@/components/dashboard/ProjectShowcase";
 import { rise, stagger } from "@/components/dashboard/studio-motion";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -40,7 +40,6 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
 
-/** Client-side only: the `_authenticated` route tree is `ssr: false`. */
 function greetingFor(date: Date): string {
   const hour = date.getHours();
   if (hour < 5) return "Still up";
@@ -69,17 +68,14 @@ function Dashboard() {
   const { mode, setMode, reasoning, setReasoning } = useBuildPreferences();
   const { data: me, isLoading: meLoading } = useMe();
 
-  // Shares the cache key with /projects so opening the studio after visiting
-  // the grid is instant, and vice-versa.
   const projectsQuery = useQuery({
     queryKey: ["dashboard-projects"],
     queryFn: async () => (await fetchProjects()) as StudioProject[],
     staleTime: 20_000,
   });
 
-  // Pick up a brief typed on the public homepage before sign-in. Runs once and
-  // only into an empty composer, so it can never overwrite what the user has
-  // already started typing here.
+  // A brief typed on the public homepage before sign-in lands here once —
+  // and only into an empty composer, never over what the user has started.
   useEffect(() => {
     const pending = takePendingPrompt();
     if (!pending) return;
@@ -104,7 +100,6 @@ function Dashboard() {
 
   function applyBlueprint(text: string) {
     setPrompt(text);
-    // Put the caret at the end so the brief is immediately editable.
     requestAnimationFrame(() => {
       const node = textareaRef.current;
       if (!node) return;
@@ -128,49 +123,48 @@ function Dashboard() {
   const greeting = useMemo(() => greetingFor(new Date()), []);
 
   return (
-    <div className="studio-root studio-shell relative min-h-[100dvh] bg-[#04060a] text-[#f2f7fa]">
-      <StudioSidebar
-        balance={balance}
-        allowance={allowance}
-        plan={plan}
-        loading={meLoading}
-      />
+    <div className="studio-root studio-shell relative min-h-[100dvh] bg-[#030407] text-[#f2f7fa]">
+      <StudioSidebar balance={balance} allowance={allowance} plan={plan} loading={meLoading} />
 
       <div className="studio-main relative flex min-h-[100dvh] min-w-0 flex-col">
         <StudioTopbar balance={balance} loading={meLoading} />
 
         <main className="grow">
-          {/* ── Hero: greeting + composer, on the calm horizon ───────────── */}
-          <section className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center overflow-hidden px-4 pb-20 pt-14 sm:px-6 lg:px-10">
-            <StudioBackdrop />
+          {/* ── The singularity: canvas sky + the prompt bar ─────────────── */}
+          <section className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden px-4 pb-16 pt-10 sm:px-6">
+            <NebulaCanvas className="absolute inset-0 h-full w-full" />
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-[#05060a]"
+              aria-hidden="true"
+            />
 
-            <div className="relative z-10 mx-auto w-full max-w-[860px]">
+            <div className="relative z-10 mx-auto flex w-full max-w-[820px] flex-col items-center">
               <motion.div
-                className="text-center"
-                variants={stagger(0, 0.09)}
+                className="flex flex-col items-center text-center"
+                variants={stagger(0, 0.08)}
                 initial="hidden"
                 animate="show"
               >
                 <motion.p
                   variants={rise}
-                  className="inline-flex items-center gap-2.5 rounded-full border border-[rgba(145,213,225,0.16)] bg-white/[0.03] px-3.5 py-1.5 backdrop-blur-md"
+                  className="inline-flex items-center gap-2.5 rounded-full border border-[#22d3ee]/20 bg-white/[0.03] px-3.5 py-1.5 backdrop-blur-md"
                 >
                   <span className="studio-signal" aria-hidden="true" />
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#7f939d]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7f939d]">
                     Studio online
                   </span>
                 </motion.p>
 
                 <motion.h1
                   variants={rise}
-                  className="mt-5 font-display text-[32px] font-bold leading-[1.08] tracking-[-0.028em] text-[#f2f7fa] sm:text-[44px] lg:text-[50px]"
+                  className="mt-5 font-display text-[28px] font-bold leading-[1.1] tracking-[-0.02em] text-[#f2f7fa] sm:text-[38px]"
                 >
                   {greeting},{" "}
                   <span
                     className="bg-clip-text text-transparent"
                     style={{
                       backgroundImage:
-                        "linear-gradient(100deg, #38d9f5 0%, #a78bfa 45%, #38d9f5 90%)",
+                        "linear-gradient(100deg, #22d3ee 0%, #a78bfa 45%, #e879f9 80%, #22d3ee 100%)",
                       backgroundSize: "200% 100%",
                       animation: reduce
                         ? undefined
@@ -183,15 +177,15 @@ function Dashboard() {
 
                 <motion.p
                   variants={rise}
-                  className="mx-auto mt-3.5 max-w-lg text-[14.5px] leading-relaxed text-[#8fa3ad] sm:text-[16px]"
+                  className="mt-3 max-w-md text-[14px] leading-relaxed text-[#8fa3ad]"
                 >
                   Describe what you want to exist. Black Hole plans it, builds it, and hands you a
                   live URL.
                 </motion.p>
               </motion.div>
 
-              <div className="mt-9 sm:mt-10">
-                <StudioComposer
+              <div className="mt-8 w-full sm:mt-9">
+                <SingularityComposer
                   value={prompt}
                   onChange={setPrompt}
                   onSubmit={() => void startProject()}
@@ -206,29 +200,24 @@ function Dashboard() {
                 />
               </div>
 
-              <div className="mt-7">
-                <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5d707a]">
+              <motion.div
+                className="mt-8 w-full"
+                variants={rise}
+                initial="hidden"
+                animate="show"
+              >
+                <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-[#4d5f68]">
                   Or start from a blueprint
                 </p>
                 <StudioBlueprints onPick={applyBlueprint} disabled={creating} />
-              </div>
+              </motion.div>
             </div>
-
-            {/* Fades the hero into the solid surface below. */}
-            <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-32 bg-gradient-to-b from-transparent to-[#05070a]"
-              aria-hidden="true"
-            />
           </section>
 
-          {/* ── Content: the command center ─────────────────────────────── */}
-          <section className="relative border-t border-[rgba(145,213,225,0.08)] bg-[#05070a] px-4 py-16 sm:px-6 sm:py-20 lg:px-10">
-            <div
-              className="pointer-events-none absolute inset-0 studio-gridlines opacity-30"
-              aria-hidden="true"
-            />
-            <div className="relative mx-auto flex w-full max-w-[1200px] flex-col gap-16">
-              <StudioStats
+          {/* ── Mission control ──────────────────────────────────────────── */}
+          <section className="relative border-t border-white/[0.05] bg-[#05060a] px-4 py-16 sm:px-6 sm:py-20">
+            <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-16">
+              <StatsGlass
                 balance={balance}
                 allowance={allowance}
                 plan={plan}
@@ -237,15 +226,15 @@ function Dashboard() {
                 loading={meLoading || projectsQuery.isLoading}
               />
 
-              <RecentProjects projects={projects} loading={projectsQuery.isLoading} />
+              <ProjectShowcase projects={projects} loading={projectsQuery.isLoading} />
 
               <StudioPipeline />
             </div>
           </section>
         </main>
 
-        <footer className="border-t border-[rgba(145,213,225,0.08)] bg-[#05070a] px-4 py-8 sm:px-6 lg:px-10">
-          <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 text-[12.5px] text-[#5d707a] sm:flex-row">
+        <footer className="border-t border-white/[0.05] bg-[#05060a] px-4 py-8 sm:px-6">
+          <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 text-[12.5px] text-[#4d5f68] sm:flex-row">
             <p>Describe an idea. Watch it become a real, published website.</p>
             <div className="flex items-center gap-5">
               <Link to="/projects" className="transition-colors hover:text-[#9db0bb]">
@@ -267,10 +256,6 @@ function Dashboard() {
   );
 }
 
-/**
- * The onboarding tour mounts a modal and is irrelevant until the account is
- * known. Deferring it keeps the hero's entrance clean.
- */
 function StudioOnboardingLazy({ userId }: { userId: string | null }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {

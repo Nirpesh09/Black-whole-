@@ -2479,3 +2479,109 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   background: #1d2a30;
   box-shadow: none;
 }
+
+/* ==========================================================================
+   Singularity dashboard (v3) — glass, bolt borders, glow
+   ========================================================================== */
+
+@property --bolt-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* A slow bolt of light orbiting the composer's border. */
+.bolt-border {
+  position: relative;
+  isolation: isolate;
+}
+
+.bolt-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--bolt-angle),
+    rgba(34, 211, 238, 0) 0deg,
+    rgba(34, 211, 238, 0.9) 40deg,
+    rgba(139, 92, 246, 0.95) 110deg,
+    rgba(232, 121, 249, 0.8) 150deg,
+    rgba(34, 211, 238, 0) 220deg,
+    rgba(34, 211, 238, 0.25) 300deg,
+    rgba(34, 211, 238, 0) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: bolt-spin 6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes bolt-spin {
+  to {
+    --bolt-angle: 360deg;
+  }
+}
+
+/* When the composer is focused the whole slab blooms. */
+.bolt-border.bloom::before {
+  animation-duration: 2.4s;
+}
+
+.bolt-border.bloom {
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.18),
+    0 0 90px -18px rgba(34, 211, 238, 0.5),
+    0 0 140px -30px rgba(139, 92, 246, 0.4);
+}
+
+/* The Launch button: a cyan-to-violet gradient with an inner specular. */
+.launch-glow {
+  background: linear-gradient(120deg, #22d3ee 0%, #38bdf8 35%, #8b5cf6 100%);
+  box-shadow:
+    0 0 30px -6px rgba(34, 211, 238, 0.75),
+    0 0 60px -18px rgba(139, 92, 246, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.launch-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: launch-sheen 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes launch-sheen {
+  0%,
+  55% {
+    background-position: 130% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+
+/* Glass tiles with a per-tile accent glow that lifts on hover. */
+.glass-tile {
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(13, 17, 23, 0.66);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  box-shadow: 0 24px 60px -36px rgba(0, 0, 0, 0.9);
+}
+
+.glass-tile:hover {
+  border-color: rgba(34, 211, 238, 0.35);
+  box-shadow:
+    0 30px 70px -36px rgba(0, 0, 0, 0.95),
+    0 0 44px -14px var(--tile-glow, rgba(34, 211, 238, 0.35));
+}
