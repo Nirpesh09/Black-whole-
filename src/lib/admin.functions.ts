@@ -42,7 +42,7 @@ export const listUsers = createServerFn({ method: "GET" })
     z.object({ search: z.string().max(200).optional() }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context.supabase, context.userId, "moderator");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: authList } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
@@ -276,7 +276,7 @@ export const listActivity = createServerFn({ method: "GET" })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context.supabase, context.userId, "moderator");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("activity_log")
@@ -292,7 +292,7 @@ export const listActivity = createServerFn({ method: "GET" })
 export const listAudit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context.supabase, context.userId, "moderator");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows } = await supabaseAdmin
       .from("admin_audit_log")
@@ -305,7 +305,7 @@ export const listAudit = createServerFn({ method: "GET" })
 export const listFraudFlags = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context.supabase, context.userId, "moderator");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows } = await supabaseAdmin
       .from("fraud_flags")
