@@ -51,9 +51,12 @@ function Fallback({ message }: { message: string }) {
   );
 }
 
+type ProfileBadge = { key: string; tier: string; name: string };
+type ProfileSite = { id: string; slug?: string; name: string; prompt?: string };
+
 function ProfilePage() {
   const { profile, badges, sites } = Route.useLoaderData();
-  const isOwner = badges.some((b) => b.key === "warp_owner");
+  const isOwner = badges.some((b: ProfileBadge) => b.key === "warp_owner");
   const joined = new Date(profile.created_at).toLocaleDateString(undefined, {
     month: "long",
     year: "numeric",
@@ -140,7 +143,7 @@ function ProfilePage() {
             <p className="mt-2 text-sm text-muted-foreground">No badges earned yet.</p>
           ) : (
             <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {badges.map((b) => (
+              {badges.map((b: ProfileBadge) => (
                 <div
                   key={b.key}
                   className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card p-4 text-center"
@@ -160,7 +163,7 @@ function ProfilePage() {
             <p className="mt-2 text-sm text-muted-foreground">Nothing published yet.</p>
           ) : (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {sites.map((s) => (
+              {sites.map((s: ProfileSite) => (
                 <a
                   key={s.id}
                   href={s.slug ? `/p/${s.slug}` : "#"}

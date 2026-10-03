@@ -110,27 +110,28 @@ function AuthPage() {
   }, [navigate, target]);
 
   return (
-    <div className="auth-root auth-shell min-h-screen lg:grid lg:grid-cols-[54%_46%]">
+    <div className="auth-root auth-shell relative min-h-screen overflow-hidden lg:grid lg:grid-cols-[54%_46%]">
+      {/* Emergent-style scrolling perspective floor — spans the full page
+          width behind both columns, exactly like the emergent.sh login. */}
+      <RetroGrid
+        height="50%"
+        top="50%"
+        gridSizeX={70}
+        gridSizeY={30}
+        gridLineWidth={1.2}
+        gridOpacity={0.75}
+        fadeIntensity={55}
+        lineRgb="168, 182, 193"
+        backgroundColor="transparent"
+        fadeRgb="4, 6, 10"
+      />
       <AuthShowcase />
       <MobileStrip />
 
       <main
         id="main-content"
-        className="relative flex min-h-[calc(100vh-120px)] items-center justify-center overflow-hidden px-5 py-12 sm:px-8 lg:min-h-screen"
+        className="relative flex min-h-[calc(100vh-120px)] items-center justify-center px-5 py-12 sm:px-8 lg:min-h-screen"
       >
-        {/* Emergent-style scrolling perspective grid — the login page's
-            signature motion. Sits behind the card and fades into the void. */}
-        <RetroGrid
-          height="70%"
-          top="30%"
-          gridSizeX={70}
-          gridSizeY={30}
-          gridLineWidth={0.3}
-          gridOpacity={0.6}
-          fadeIntensity={90}
-          backgroundColor="#04060a"
-          fadeRgb="4, 6, 10"
-        />
         <div className="relative z-10 w-full max-w-[430px]">
           <AuthForm redirectTo={target} />
         </div>
