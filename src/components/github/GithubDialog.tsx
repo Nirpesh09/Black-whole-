@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   githubStatus,
+  beginGithubOAuth,
   connectGithub,
   disconnectGithub,
   listGithubRepos,
@@ -57,6 +58,7 @@ export function GithubDialog({
   const qc = useQueryClient();
   const status = useGithubStatus(open);
   const connect = useServerFn(connectGithub);
+  const beginOauth = useServerFn(beginGithubOAuth);
   const disconnect = useServerFn(disconnectGithub);
   const push = useServerFn(pushProjectToGithub);
   const pull = useServerFn(pullProjectFromGithub);
@@ -108,19 +110,55 @@ export function GithubDialog({
 
         {!status.isLoading && !connected && (
           <div className="space-y-3">
-            <a
-              href={TOKEN_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center justify-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+            <button
+              disabled={busy === "oauth"}
+              onClick={() =>
+                run("oauth", async () => {
+                  const res = await beginOauth();
+                  window.location.href = res.url;
+                })
+              }
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
             >
-              <Github className="h-4 w-4" /> Create access token on GitHub{" "}
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <p className="text-xs text-muted-foreground">
-              The page opens with the right permissions pre-selected. Generate it, then paste it
-              below — we store it securely on the server, never in your browser.
+              {busy === "oauth" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Github className="h-4 w-4" />
+              )}{" "}
+              Connect GitHub in one click
+            </button>
+            <p className="text-center text-xs text-muted-foreground">
+              Authorize once on GitHub — no token copying. Your account links instantly and
+              push, pull and sync all unlock.
             </p>
+            <div className="flex items-center gap-2 pt-1">
+              <div className="h-px flex-1 bg-border/60" />
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                or paste a token manually
+              </span>
+              <div className="h-px flex-1 bg-border/60" />
+            </div>
+            <details className="group">
+              <summary className="cursor-pointer list-none text-xs text-muted-foreground transition-colors hover:text-foreground">
+                Advanced: create a personal access token{" "}
+                <ExternalLink className="inline h-3 w-3" />
+              </summary>
+              <div className="mt-2 space-y-2">
+                <a
+                  href={TOKEN_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-border/60 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+                >
+                  <Github className="h-4 w-4" /> Create access token on GitHub{" "}
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                <p className="text-xs text-muted-foreground">
+                  The page opens with the right permissions pre-selected. Generate it, then paste
+                  it below — we store it securely on the server, never in your browser.
+                </p>
+              </div>
+            </details>
             <div className="flex gap-2">
               <Input
                 value={token}

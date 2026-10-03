@@ -263,3 +263,113 @@ export const importGithubRepo = createServerFn({ method: "POST" })
 
     return { projectId: project.id as string, name: project.name as string, files: files.length };
   });
+
+// ---------------------------------------------------------------------------
+// One-click OAuth connect (no personal access token pasting).
+// Requires the GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET secrets and a GitHub
+// OAuth App whose callback URL is https://blackwhole.online/auth/github.
+// ---------------------------------------------------------------------------
+
+function githubOAuthEnv() {
+  const clientId = process.env.GITHUB_CLIENT_ID;
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET;
+  if (!clientId) {
+    throw new Error(
+      "GitHub one-click connect is not configured yet — ask the team to add the GITHUB_CLIENT_ID secret.",
+    );
+  }
+  return { clientId, clientSecret };
+}
+
+function githubCallbackUrl() {
+  return process.env.GITHUB_OAUTH_CALLBACK_URL || "https://blackwhole.online/auth/github";
+}
+
+/** Start the OAuth flow: returns the GitHub authorize URL to redirect to. */
+export const beginGithubOAuth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { clientId } = githubOAuthEnv();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // One active state per user; replace any stale one.
+    await supabaseAdmin.from("github_oauth_states").delete().eq("user_id", context.userId);
+    const state = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "");
+    const { error } = await supabaseAdmin
+      .from("github_oauth_states")
+      .insert({ user_id: context.userId, state });
+    if (error) throw new Error(error.message);
+
+    const url = new URL("https://github.com/login/oauth/authorize");
+    url.searchParams.set("client_id", clientId);
+    url.searchParams.set("redirect_uri", githubCallbackUrl());
+    url.searchParams.set("scope", "repo");
+    url.searchParams.set("state", state);
+    return { url: url.toString() };
+  });
+
+/** Finish the OAuth flow: verify state, exchange the code, store the token. */
+export const completeGithubOAuth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { code: string; state: string }) =>
+    z
+      .object({
+        code: z.string().min(10).max(600),
+        state: z.string().min(10).max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { clientId, clientSecret } = githubOAuthEnv();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Verify and consume the CSRF state in one go.
+    const { data: stateRow } = await supabaseAdmin
+      .from("github_oauth_states")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("state", data.state)
+      .maybeSingle();
+    if (!stateRow) {
+      throw new Error("This GitHub connect request is no longer valid. Please try connecting again.");
+    }
+    await supabaseAdmin.from("github_oauth_states").delete().eq("user_id", context.userId);
+
+    // Exchange the authorization code for an access token.
+    const res = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: data.code,
+        redirect_uri: githubCallbackUrl(),
+      }),
+    });
+    const payload = (await res.json().catch(() => ({}))) as {
+      access_token?: string;
+      error_description?: string;
+    };
+    const token = payload.access_token;
+    if (!token) {
+      throw new Error(
+        payload.error_description || "GitHub did not return an access token. Please try again.",
+      );
+    }
+
+    const { githubUser } = await import("@/lib/github.server");
+    const user = await githubUser(token);
+    const { error } = await supabaseAdmin
+      .from("github_connections")
+      .upsert(
+        {
+          user_id: context.userId,
+          access_token: token,
+          username: user.login,
+          avatar_url: user.avatar_url,
+        },
+        { onConflict: "user_id" },
+      );
+    if (error) throw new Error(error.message);
+    return { connected: true, username: user.login, avatarUrl: user.avatar_url };
+  });

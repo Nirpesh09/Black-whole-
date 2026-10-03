@@ -41,6 +41,7 @@ import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
+import { Route as AuthGithubRouteImport } from './routes/auth.github'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
 import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
@@ -229,6 +230,11 @@ const ApiSuperagentChatRoute = ApiSuperagentChatRouteImport.update({
   path: '/api/superagent-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthGithubRoute = AuthGithubRouteImport.update({
+  id: '/github',
+  path: '/github',
+  getParentRoute: () => AuthRoute,
+} as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -367,7 +373,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/contact': typeof ContactRoute
   '/docs': typeof DocsRouteWithChildren
   '/faq': typeof FaqRoute
@@ -395,6 +401,7 @@ export interface FileRoutesByFullPath {
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/auth/github': typeof AuthGithubRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -425,7 +432,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -451,6 +458,7 @@ export interface FileRoutesByTo {
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/auth/github': typeof AuthGithubRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -483,7 +491,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/contact': typeof ContactRoute
   '/docs': typeof DocsRouteWithChildren
   '/faq': typeof FaqRoute
@@ -511,6 +519,7 @@ export interface FileRoutesById {
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/auth/github': typeof AuthGithubRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -571,6 +580,7 @@ export interface FileRouteTypes {
     | '/warp-master'
     | '/api/build-chat'
     | '/api/superagent-chat'
+    | '/auth/github'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -627,6 +637,7 @@ export interface FileRouteTypes {
     | '/warp-master'
     | '/api/build-chat'
     | '/api/superagent-chat'
+    | '/auth/github'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -686,6 +697,7 @@ export interface FileRouteTypes {
     | '/_authenticated/warp-master'
     | '/api/build-chat'
     | '/api/superagent-chat'
+    | '/auth/github'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -718,7 +730,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
   AdsensePolicyRoute: typeof AdsensePolicyRoute
-  AuthRoute: typeof AuthRoute
+  AuthRoute: typeof AuthRouteWithChildren
   ContactRoute: typeof ContactRoute
   DocsRoute: typeof DocsRouteWithChildren
   FaqRoute: typeof FaqRoute
@@ -971,6 +983,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSuperagentChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/github': {
+      id: '/auth/github'
+      path: '/github'
+      fullPath: '/auth/github'
+      preLoaderRoute: typeof AuthGithubRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/docs/': {
       id: '/docs/'
       path: '/'
@@ -1203,6 +1222,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface AuthRouteChildren {
+  AuthGithubRoute: typeof AuthGithubRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthGithubRoute: AuthGithubRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 interface DocsRouteChildren {
   DocsApiKeysRoute: typeof DocsApiKeysRoute
   DocsCreditsRoute: typeof DocsCreditsRoute
@@ -1236,7 +1265,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
   AdsensePolicyRoute: AdsensePolicyRoute,
-  AuthRoute: AuthRoute,
+  AuthRoute: AuthRouteWithChildren,
   ContactRoute: ContactRoute,
   DocsRoute: DocsRouteWithChildren,
   FaqRoute: FaqRoute,
