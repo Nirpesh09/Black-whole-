@@ -121,8 +121,8 @@ export default defineConfig({
       // vendor/entities-legacy/ (copied verbatim from entities@4.5.0) so the
       // alias is unconditional and layout-independent.
       alias: {
-        "entities/lib/decode.js": path.resolve(__dirname, "vendor/entities-legacy/decode.js"),
-        "entities/lib/encode.js": path.resolve(__dirname, "vendor/entities-legacy/encode.js"),
+        "entities/lib/decode.js": path.resolve(process.cwd(), "vendor/entities-legacy/decode.js"),
+        "entities/lib/encode.js": path.resolve(process.cwd(), "vendor/entities-legacy/encode.js"),
       },
     },
     // Published builds occasionally miss the VITE_* injection, which crashed the
