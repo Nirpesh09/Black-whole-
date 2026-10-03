@@ -117,6 +117,33 @@ const XRAY_SCRIPT = `
     return bits.join("");
   }
 
+  /**
+   * Serializes the element for the AI without the picker's own outline /
+   * box-shadow / cursor styles that paint() added to it.
+   */
+  function cleanHtml(el) {
+    var clone = el.cloneNode(false);
+    var style = clone.getAttribute("style") || "";
+    style = style
+      .split(";")
+      .filter(function (decl) {
+        var prop = decl.split(":")[0].trim().toLowerCase();
+        return prop && prop !== "outline" && prop !== "outline-offset" && prop !== "box-shadow" && prop !== "cursor";
+      })
+      .join(";");
+    if (style) clone.setAttribute("style", style);
+    else clone.removeAttribute("style");
+    // Re-attach light children (text nodes and elements) without styles.
+    el.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) {
+        clone.appendChild(document.createTextNode(n.textContent || ""));
+      } else if (n.nodeType === 1) {
+        clone.appendChild(cleanHtml(n));
+      }
+    });
+    return clone.outerHTML;
+  }
+
   function select(el) {
     selEl = el;
     paint(selEl, SELECT_COLOR);
@@ -184,7 +211,9 @@ const XRAY_SCRIPT = `
           kind: "edit",
           target: describe(selEl),
           text: snippet(selEl.innerText, 160),
-          html: snippet(selEl.outerHTML, 700),
+          // Strip the X-Ray highlight styles before capturing, so the AI sees
+          // the element exactly as the real site renders it.
+          html: snippet(cleanHtml(selEl), 700),
           rect: {
             x: Math.round(r.left),
             y: Math.round(r.top),
