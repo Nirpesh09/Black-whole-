@@ -41,6 +41,7 @@ import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { AgentRunPanel } from "@/components/agent/AgentRunPanel";
 import { AgentCore } from "@/components/agent/AgentCore";
+import { BusyCanvas } from "@/components/agent/BusyCanvas";
 import type { Activity } from "@/components/agent/activity";
 import { PHASE_HUE, PHASE_LABEL } from "@/lib/agent-phase";
 import {
@@ -464,20 +465,7 @@ function Workspace() {
               </div>
             )}
             {view !== "activity" && busy && !html && (
-              <div className="relative flex h-full flex-col items-center justify-center gap-5 px-6 text-center">
-                <AgentCore
-                  state="running"
-                  hue={activity?.phase ? PHASE_HUE[activity.phase.phase] : "#22D3EE"}
-                  size={140}
-                  label={activity?.phase ? PHASE_LABEL[activity.phase.phase] : "Crossing the event horizon"}
-                />
-                <p className="fx-title-glow font-display text-lg font-semibold tracking-tight">
-                  Black Hole is building your site
-                </p>
-                <p className="max-w-sm text-xs leading-5 text-muted-foreground">
-                  Every read, edit, command and check the agent runs lands in Mission Control — nothing is simulated.
-                </p>
-              </div>
+              <BusyCanvas activity={activity} />
             )}
             {html && view === "preview" && (
               <div

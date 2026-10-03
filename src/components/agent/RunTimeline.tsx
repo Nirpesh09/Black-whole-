@@ -73,11 +73,15 @@ export function ThinkingLine({
       <div className="flex items-center gap-2">
         {settled ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <BreathingGlow size={18} />}
         <span
-          className={`text-[12px] tabular-nums ${
+          className={`text-[12px] ${
             settled ? "text-muted-foreground" : "font-medium text-foreground"
           }`}
         >
-          {settled ? `Thought for ${seconds.toFixed(1)}s` : `Thinking ${seconds.toFixed(1)}s`}
+          {settled
+            ? seconds < 1
+              ? "Thought for less than a second"
+              : `Thought for ${Math.max(1, Math.round(seconds))}s`
+            : "Thinking..."}
         </span>
       </div>
       <AnimatePresence initial={false}>
@@ -220,7 +224,6 @@ function followUps(activity: Activity, plan?: { pages?: string[]; steps?: string
   if (activity.files.length) chips.push("Polish the design and spacing");
   if (activity.files.length) chips.push("Make it look great on mobile");
   if (activity.searches) chips.push("Add more detail from those sources");
-  if (!chips.length) chips.push("Tell me what you would improve first");
   return chips.slice(0, 4);
 }
 
@@ -388,6 +391,7 @@ export function RunSummary({
         )}
       </div>
 
+      {chips.length > 0 && (
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {chips.map((chip) => (
           <button
@@ -401,6 +405,7 @@ export function RunSummary({
           </button>
         ))}
       </div>
+      )}
     </motion.div>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Bot, Globe, Paperclip, X } from "lucide-react";
+import { Bot, Globe, Loader2, Paperclip, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
@@ -523,6 +523,33 @@ export function BuildChat({
     } as React.CSSProperties;
   }, [messages, busy]);
 
+  /** Base44-style footer verb: a plain, contextual sentence, never generic. */
+  const footerStatus = useMemo(() => {
+    if (!busy) return null;
+    const last = messages[messages.length - 1];
+    const activity =
+      last?.role === "assistant" ? collectActivity((last.parts ?? []) as AnyPart[], true) : null;
+    switch (activity?.phase?.phase) {
+      case "research":
+        return "Researching...";
+      case "build":
+        return "Editing your code...";
+      case "verify":
+        return "Checking your code...";
+      case "debug":
+        return "Fixing issues...";
+      case "command":
+        return "Running commands...";
+      case "deploy":
+        return "Publishing...";
+      case "plan":
+      case "understand":
+        return "Thinking...";
+      default:
+        return "Thinking...";
+    }
+  }, [busy, messages]);
+
   return (
     <>
       <div
@@ -591,6 +618,12 @@ export function BuildChat({
       </div>
 
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
+        {busy && footerStatus && (
+          <div className="mb-2 flex items-center gap-2 px-1" aria-live="polite">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+            <span className="text-[12px] font-medium text-muted-foreground">{footerStatus}</span>
+          </div>
+        )}
         {detectedUrls.length > 0 && (
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             {detectedUrls.map((u) => (

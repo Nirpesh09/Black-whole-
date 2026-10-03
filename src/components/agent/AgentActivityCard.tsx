@@ -131,6 +131,66 @@ function phaseOf(state: "running" | "done" | "error", label: string) {
   return { label: "Thinking", cls: busy };
 }
 
+/* ------------------------------------------------------------------ */
+/* Base44-style verbs: a live sentence ("Building index.html…") and a  */
+/* past-tense badge ("Wrote index.html"), derived from the real step. */
+/* ------------------------------------------------------------------ */
+
+function shortName(p: string) {
+  return p.split("/").pop() || p;
+}
+
+function looksLikePath(v: string) {
+  return /\.[a-z0-9]{1,5}$/i.test(v) || v.includes("/");
+}
+
+function objectOf(s: ActivityStep) {
+  if (s.path) return shortName(s.path);
+  const detail = (s.detail ?? "").trim();
+  if (detail && looksLikePath(detail)) return shortName(detail);
+  if (detail) return detail.length > 42 ? detail.slice(0, 42) + "…" : detail;
+  return s.label || "your site";
+}
+
+function verbPair(s: ActivityStep): { present: string; past: string; object: string } {
+  const l = (s.label || "").toLowerCase();
+  if (/building the site/.test(l)) return { present: "Building", past: "Built", object: "your site" };
+  if (/editing files|apply_patch/.test(l)) return { present: "Editing", past: "Edited", object: objectOf(s) };
+  if (/running command/.test(l)) return { present: "Running", past: "Ran", object: "checks" };
+  if (/checking the code/.test(l)) return { present: "Checking", past: "Checked", object: "your code" };
+  if (/writing the build plan|planning/.test(l)) return { present: "Planning", past: "Planned", object: objectOf(s) };
+  if (/searching the web/.test(l)) return { present: "Researching", past: "Searched", object: objectOf(s) };
+  if (/opening in browser|fetching|checking site/.test(l)) return { present: "Researching", past: "Opened", object: objectOf(s) };
+  if (/reading|listing|mapping|searching the code|finding references/.test(l))
+    return { present: "Reading", past: "Read", object: objectOf(s) };
+  if (/scoring|enhancing|analysing/.test(l)) return { present: "Understanding", past: "Analysed", object: "your brief" };
+  if (/diagnos/.test(l)) return { present: "Diagnosing", past: "Diagnosed", object: objectOf(s) };
+  if (/restore|checkpoint/.test(l)) return { present: "Restoring", past: "Restored", object: "a checkpoint" };
+  return { present: "Working", past: "Updated", object: objectOf(s) };
+}
+
+/** Base44's past-tense collapse: "Updated index.html, hero.css, and 2 more". */
+function updatedSummary(activity: { files: { path: string }[] }) {
+  const names = activity.files.map((f) => shortName(f.path));
+  if (names.length === 0) return "Done";
+  if (names.length === 1) return `Updated ${names[0]}`;
+  if (names.length === 2) return `Updated ${names[0]} and ${names[1]}`;
+  return `Updated ${names[0]}, ${names[1]}, and ${names.length - 2} more`;
+}
+
+/**
+ * The rows Base44 shows in the collapsed card: research checks and writes,
+ * not bookkeeping steps (scoring, phase changes, task-list updates).
+ */
+function workRows(steps: ActivityStep[]) {
+  return steps.filter(
+    (s) =>
+      !/(scoring|enhancing|analysing the brief|changing phase|updating the task list|listing checkpoints|listing project files)/i.test(
+        s.label || "",
+      ),
+  );
+}
+
 export function AgentActivityCard({
   parts,
   streaming,
@@ -151,6 +211,7 @@ export function AgentActivityCard({
   if (steps.length === 0) return null;
 
   const errors = steps.filter((s) => s.status === "error");
+  const writes = workRows(steps);
   const commands = steps.filter(isCommand);
   const research = steps.filter(isResearch);
   const state: "running" | "done" | "error" = live ? "running" : errors.length ? "error" : "done";
@@ -168,9 +229,20 @@ export function AgentActivityCard({
     { id: "errors", label: "Errors", icon: AlertTriangle, count: errors.length },
   ].filter((t) => t.id === "timeline" || t.count > 0) as never;
 
+  // Base44 pattern: the header is the live sentence while working
+  // ("Building index.html…") and collapses to a past-tense summary when the
+  // run finishes ("Updated index.html, hero.css, and 2 more").
+  const liveStep = [...steps].reverse().find((s) => s.status === "running");
+  const liveVerb = liveStep ? verbPair(liveStep) : null;
   const heading =
     title ??
-    (state === "running" ? "Working on it" : state === "error" ? "Finished with issues" : "Done");
+    (state === "running"
+      ? liveVerb
+        ? `${liveVerb.present} ${liveVerb.object}…`
+        : "Working…"
+      : state === "error"
+        ? "Finished with issues"
+        : updatedSummary(activity));
 
   const current = [...steps].reverse().find((s) => s.status === "running") ?? steps[steps.length - 1];
   const phase = phaseOf(state, current?.label ?? "");
@@ -223,24 +295,27 @@ export function AgentActivityCard({
       >
         <CoreMark state={state} hue={hue} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="truncate font-display text-sm font-semibold text-foreground">{heading}</p>
-            <AnimatePresence mode="wait">
-              <motion.span
-                key={phase.label}
-                initial={{ opacity: 0, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -3 }}
-                transition={{ duration: FAST, ease: EASE }}
-                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${phase.cls}`}
-                style={activity.phase ? { borderColor: `${hue}66`, color: hue, backgroundColor: `${hue}18` } : undefined}
-              >
-                {activity.phase?.phase && live ? phaseNote || PHASE_LABEL[activity.phase.phase] : phase.label}
-              </motion.span>
-            </AnimatePresence>
-          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p
+              key={heading}
+              initial={{ opacity: 0, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -3 }}
+              transition={{ duration: FAST, ease: EASE }}
+              className="truncate font-display text-sm font-semibold text-foreground"
+            >
+              {heading}
+              {state === "running" && (
+                <span className="agent-ellipsis" aria-hidden>…</span>
+              )}
+            </motion.p>
+          </AnimatePresence>
           <p className="truncate text-[11px] tabular-nums text-muted-foreground">
-            {live ? `${phaseNote ? `${phaseNote} · ` : ""}${doneCount}/${steps.length} steps · ${elapsed}s` : summaryLine(activity)}
+            {live
+              ? `${doneCount}/${steps.length} steps`
+              : errors.length
+                ? `${errors.length} issue${errors.length === 1 ? "" : "s"} found`
+                : summaryLine(activity)}
           </p>
         </div>
         <ChevronDown
@@ -249,9 +324,39 @@ export function AgentActivityCard({
       </button>
 
       {!open && (
-        <div className="space-y-1 px-3.5 pb-3">
-          <ActivityTree steps={steps} live={live} compact />
-        </div>
+        <ol className="space-y-1 px-3.5 pb-3 pt-1">
+          {writes.slice(-8).map((row) => {
+            const v = verbPair(row);
+            const running = row.status === "running";
+            return (
+              <motion.li
+                key={row.key}
+                layout
+                initial={{ opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: FAST, ease: EASE }}
+                className="flex min-w-0 items-center gap-2 text-[12px]"
+              >
+                <span className="grid h-3.5 w-3.5 shrink-0 place-items-center">
+                  <StepIcon status={row.status} />
+                </span>
+                <span
+                  className={`shrink-0 ${running ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                >
+                  {running ? v.present : v.past}
+                </span>
+                <span className="min-w-0 truncate rounded-md border border-border bg-secondary/60 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+                  {v.object}
+                </span>
+              </motion.li>
+            );
+          })}
+          {writes.length > 8 && (
+            <li className="pl-[22px] text-[11px] text-muted-foreground">
+              and {writes.length - 8} earlier action{writes.length - 8 === 1 ? "" : "s"}
+            </li>
+          )}
+        </ol>
       )}
 
       <AnimatePresence initial={false}>
