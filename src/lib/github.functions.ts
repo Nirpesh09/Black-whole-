@@ -373,3 +373,182 @@ export const completeGithubOAuth = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { connected: true, username: user.login, avatarUrl: user.avatar_url };
   });
+
+/** The single long-lived sync branch every project's pull requests come from. */
+const SYNC_BRANCH = "black-hole/sync";
+
+/**
+ * Resolve the project's repository the same way pushProjectToGithub does
+ * (use the linked repo, or create a fresh one), commit the project's files to
+ * the sync branch and open a pull request from it. If a PR from that branch is
+ * already open, the new commits land in it and the existing PR is returned.
+ */
+export const openProjectPullRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      projectId: string;
+      repo?: string;
+      private?: boolean;
+      files?: { path: string; content: string }[];
+    }) =>
+      z
+        .object({
+          projectId: z.string().uuid(),
+          repo: z
+            .string()
+            .regex(/^[\w.-]+(\/[\w.-]+)?$/)
+            .optional(),
+          private: z.boolean().optional(),
+          files: z
+            .array(z.object({ path: z.string().min(1).max(200), content: z.string() }))
+            .max(60)
+            .optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const row = await tokenFor(context.userId);
+    if (!row) throw new Error("Connect GitHub first");
+
+    const { data: project, error: pErr } = await context.supabase
+      .from("projects")
+      .select("id, name, github_repo, preview_html, published_html")
+      .eq("id", data.projectId)
+      .maybeSingle();
+    if (pErr) throw new Error(pErr.message);
+    if (!project) throw new Error("Project not found");
+
+    const { createRepo, getRepo, createBranch, putFileOnBranch, createPullRequest, listPullRequests } =
+      await import("@/lib/github.server");
+
+    let full = project.github_repo as string | null;
+    const requested = data.repo?.trim();
+    if (requested?.includes("/")) {
+      full = (await getRepo(row.access_token, requested)).full_name;
+    } else if (!full) {
+      const name =
+        (requested || project.name || "warp-site")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 60) || "warp-site";
+      full = (await createRepo(row.access_token, name, data.private ?? false)).full_name;
+    }
+
+    const html = (project.published_html || project.preview_html || "") as string;
+    const files = data.files?.length
+      ? data.files
+      : html
+        ? [{ path: "index.html", content: html }]
+        : [];
+    if (!files.length) throw new Error("Nothing to push yet — build your site first");
+
+    const stamp = new Date().toISOString();
+    await createBranch(row.access_token, full, SYNC_BRANCH);
+    for (const f of files) {
+      await putFileOnBranch(
+        row.access_token,
+        full,
+        SYNC_BRANCH,
+        f.path.replace(/^\/+/, ""),
+        f.content,
+        `Black Hole sync ${stamp}`,
+      );
+    }
+    await putFileOnBranch(
+      row.access_token,
+      full,
+      SYNC_BRANCH,
+      "README.md",
+      `# ${project.name}\n\nBuilt with [Black Hole](https://blackwhole.online). Last sync: ${stamp}\n`,
+      `Black Hole sync ${stamp}`,
+    );
+
+    await context.supabase
+      .from("projects")
+      .update({ github_repo: full })
+      .eq("id", data.projectId);
+
+    let pr: { number: number; html_url: string };
+    let updated = false;
+    try {
+      const created = await createPullRequest(
+        row.access_token,
+        full,
+        SYNC_BRANCH,
+        `Black Hole sync: ${project.name}`,
+        `Latest Black Hole sync: ${stamp}`,
+      );
+      pr = { number: created.number, html_url: created.html_url };
+    } catch {
+      const open = await listPullRequests(row.access_token, full);
+      const existing = open.find((p) => p.head?.ref === SYNC_BRANCH);
+      if (!existing) throw new Error("Could not open the pull request");
+      pr = { number: existing.number, html_url: existing.html_url };
+      updated = true;
+    }
+
+    return { repo: full, prNumber: pr.number, prUrl: pr.html_url, updated };
+  });
+
+/** List the open pull requests of the project's linked repository. */
+export const listProjectPullRequests = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { projectId: string }) =>
+    z.object({ projectId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const row = await tokenFor(context.userId);
+    if (!row) return [];
+    const { data: project } = await context.supabase
+      .from("projects")
+      .select("github_repo")
+      .eq("id", data.projectId)
+      .maybeSingle();
+    const repo = project?.github_repo as string | undefined;
+    if (!repo) return [];
+    const { listPullRequests } = await import("@/lib/github.server");
+    const prs = await listPullRequests(row.access_token, repo);
+    return prs.map((p) => ({
+      number: p.number,
+      title: p.title,
+      url: p.html_url,
+      author: p.user?.login ?? "",
+      branch: p.head?.ref ?? "",
+    }));
+  });
+
+/** Merge one of the project's open pull requests and clean up its branch. */
+export const mergeProjectPullRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { projectId: string; prNumber: number; branch?: string }) =>
+    z
+      .object({
+        projectId: z.string().uuid(),
+        prNumber: z.number().int().positive(),
+        branch: z.string().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const row = await tokenFor(context.userId);
+    if (!row) throw new Error("Connect GitHub first");
+    const { data: project } = await context.supabase
+      .from("projects")
+      .select("github_repo")
+      .eq("id", data.projectId)
+      .maybeSingle();
+    const repo = project?.github_repo as string | undefined;
+    if (!repo) throw new Error("This project isn't linked to a repository yet");
+
+    const { mergePullRequest, deleteBranch } = await import("@/lib/github.server");
+    const res = await mergePullRequest(
+      row.access_token,
+      repo,
+      data.prNumber,
+      `Black Hole: merge PR #${data.prNumber}`,
+    );
+    if (data.branch) await deleteBranch(row.access_token, repo, data.branch);
+    return { merged: res.merged, sha: res.sha };
+  });

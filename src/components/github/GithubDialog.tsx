@@ -2,7 +2,17 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Github, ExternalLink, Loader2, RefreshCw, Upload, Download, Unplug } from "lucide-react";
+import {
+  Github,
+  ExternalLink,
+  Loader2,
+  RefreshCw,
+  Upload,
+  Download,
+  Unplug,
+  GitPullRequest,
+  GitMerge,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +31,9 @@ import {
   linkGithubRepo,
   pushProjectToGithub,
   pullProjectFromGithub,
+  openProjectPullRequest,
+  listProjectPullRequests,
+  mergeProjectPullRequest,
   setGithubSync,
   importGithubRepo,
 } from "@/lib/github.functions";
@@ -62,6 +75,9 @@ export function GithubDialog({
   const disconnect = useServerFn(disconnectGithub);
   const push = useServerFn(pushProjectToGithub);
   const pull = useServerFn(pullProjectFromGithub);
+  const openPr = useServerFn(openProjectPullRequest);
+  const listProjectPullRequestsFn = useServerFn(listProjectPullRequests);
+  const mergePr = useServerFn(mergeProjectPullRequest);
   const link = useServerFn(linkGithubRepo);
   const setSync = useServerFn(setGithubSync);
   const importRepo = useServerFn(importGithubRepo);
@@ -70,6 +86,12 @@ export function GithubDialog({
     queryKey: ["github-repos"],
     queryFn: () => listGithubRepos(),
     enabled: open && !!status.data?.connected,
+  });
+
+  const prsQ = useQuery({
+    queryKey: ["github-prs", projectId, linkedRepo],
+    queryFn: () => listProjectPullRequestsFn({ data: { projectId: projectId! } }),
+    enabled: open && !!status.data?.connected && !!projectId && !!linkedRepo,
   });
 
   const [token, setToken] = useState("");
@@ -298,6 +320,78 @@ export function GithubDialog({
                       Pull latest
                     </button>
                   </div>
+
+                  <div className="mt-2 grid grid-cols-1">
+                    <button
+                      onClick={() =>
+                        run("open-pr", async () => {
+                          const res = await openPr({ data: { projectId, files } });
+                          qc.invalidateQueries({ queryKey: ["project", projectId] });
+                          qc.invalidateQueries({ queryKey: ["github-prs", projectId] });
+                          toast.success(
+                            res.updated
+                              ? `Pull request #${res.prNumber} updated with your changes`
+                              : `Pull request #${res.prNumber} opened`,
+                          );
+                        })
+                      }
+                      className="flex items-center justify-center gap-1.5 rounded-lg border border-border/60 px-3 py-2 text-sm font-medium transition-colors hover:bg-secondary disabled:opacity-40"
+                      disabled={busy === "open-pr"}
+                    >
+                      {busy === "open-pr" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <GitPullRequest className="h-4 w-4" />
+                      )}
+                      Open pull request
+                    </button>
+                  </div>
+
+                  {!!linkedRepo && !!prsQ.data?.length && (
+                    <div className="mt-3 rounded-lg border border-border/60 p-2">
+                      <p className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        Open pull requests
+                      </p>
+                      <div className="mt-1 space-y-1">
+                        {prsQ.data.map((pr) => (
+                          <div
+                            key={pr.number}
+                            className="flex items-center justify-between gap-2 rounded-lg px-1.5 py-1.5 text-sm"
+                          >
+                            <a
+                              href={pr.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="truncate text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                            >
+                              <GitPullRequest className="mr-1 inline h-3.5 w-3.5 text-emerald-400" />
+                              #{pr.number} {pr.title}
+                            </a>
+                            <button
+                              onClick={() =>
+                                run(`merge:${pr.number}`, async () => {
+                                  await mergePr({
+                                    data: { projectId, prNumber: pr.number, branch: pr.branch },
+                                  });
+                                  qc.invalidateQueries({ queryKey: ["github-prs", projectId] });
+                                  toast.success(`Pull request #${pr.number} merged`);
+                                })
+                              }
+                              disabled={busy === `merge:${pr.number}`}
+                              className="flex shrink-0 items-center gap-1 rounded-md bg-gradient-cosmic px-2.5 py-1 text-xs font-medium text-white disabled:opacity-40"
+                            >
+                              {busy === `merge:${pr.number}` ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <GitMerge className="h-3 w-3" />
+                              )}
+                              Merge
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <label className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2">
                     <span className="text-sm">

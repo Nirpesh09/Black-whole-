@@ -130,3 +130,114 @@ export async function downloadRepo(token: string, fullName: string) {
   }
   return out;
 }
+
+// --------------------------------------------------------- branches + PRs --
+
+export type GithubPullRequest = {
+  number: number;
+  title: string;
+  html_url: string;
+  user: { login: string } | null;
+  head: { ref: string } | null;
+};
+
+/**
+ * Create a branch off the repo's default branch. A 422 ("reference already
+ * exists") is not an error — the caller simply reuses the existing branch.
+ */
+export async function createBranch(token: string, repo: string, branch: string) {
+  const info = await getRepo(token, repo);
+  const ref = await gh<{ object: { sha: string } }>(
+    token,
+    `/repos/${repo}/git/ref/heads/${encodeURIComponent(info.default_branch)}`,
+  );
+  try {
+    await gh(token, `/repos/${repo}/git/refs`, {
+      method: "POST",
+      body: { ref: `refs/heads/${branch}`, sha: ref.object.sha },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (!msg.includes("422")) throw err;
+  }
+  return branch;
+}
+
+async function fileShaOnBranch(
+  token: string,
+  repo: string,
+  branch: string,
+  path: string,
+): Promise<string | null> {
+  try {
+    const f = await gh<{ sha: string }>(
+      token,
+      `/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`,
+    );
+    return f.sha ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Commit a single file to a branch (creates or updates it there). */
+export async function putFileOnBranch(
+  token: string,
+  repo: string,
+  branch: string,
+  path: string,
+  content: string,
+  message: string,
+) {
+  const sha = await fileShaOnBranch(token, repo, branch, path);
+  await gh(token, `/repos/${repo}/contents/${encodeURI(path)}`, {
+    method: "PUT",
+    body: { message, content: toBase64(content), sha: sha ?? undefined, branch },
+  });
+}
+
+/** Open a pull request from `head` into the repo's default branch. */
+export function createPullRequest(
+  token: string,
+  repo: string,
+  head: string,
+  title: string,
+  body: string,
+) {
+  return getRepo(token, repo).then((info) =>
+    gh<GithubPullRequest>(token, `/repos/${repo}/pulls`, {
+      method: "POST",
+      body: { title, body, head, base: info.default_branch },
+    }),
+  );
+}
+
+/** List the open pull requests of a repo (newest first). */
+export function listPullRequests(token: string, repo: string) {
+  return gh<GithubPullRequest[]>(token, `/repos/${repo}/pulls?state=open&per_page=20`);
+}
+
+/** Merge a pull request. */
+export function mergePullRequest(
+  token: string,
+  repo: string,
+  pullNumber: number,
+  commitTitle: string,
+) {
+  return gh<{ merged: boolean; sha: string }>(token, `/repos/${repo}/pulls/${pullNumber}/merge`, {
+    method: "PUT",
+    body: { merge_method: "squash", commit_title: commitTitle },
+  });
+}
+
+/** Delete a branch ref. Failing because it is already gone is fine. */
+export async function deleteBranch(token: string, repo: string, branch: string) {
+  try {
+    await gh(token, `/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
+      method: "DELETE",
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (!msg.includes("422")) throw err;
+  }
+}
