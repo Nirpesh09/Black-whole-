@@ -204,10 +204,13 @@ const XRAY_SCRIPT = `
     });
     ta.addEventListener("keydown", function (e) {
       e.stopPropagation();
-      if ((e.key === "Enter" && (e.metaKey || e.ctrlKey)) || e.key === "Escape") {
+      if (e.key === "Escape") {
         e.preventDefault();
-        if (e.key === "Escape") deselect();
-        else submit();
+        deselect();
+      } else if (e.key === "Enter" && !e.shiftKey) {
+        // Enter sends; Shift+Enter starts a new line.
+        e.preventDefault();
+        submit();
       }
     });
     cancel.addEventListener("click", function (e) {
