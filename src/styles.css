@@ -1691,6 +1691,19 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   --studio-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+
+/* ---- Dot-matrix display type (closing CTA) ------------------------------- */
+
+.studio-dotmatrix {
+  color: transparent;
+  background-image: radial-gradient(circle, #d9ffb5 1.4px, transparent 1.8px);
+  background-size: 4px 4px;
+  background-position: 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 12px rgba(217, 255, 181, 0.22));
+}
+
 /* ---- Panels ------------------------------------------------------------- */
 
 .studio-panel {

@@ -129,7 +129,7 @@ export function SingularityComposer({
               onChange(event.target.value.slice(0, MAX_CHARACTERS))
             }
             onKeyDown={handleKeyDown}
-            placeholder="Describe the website you want to build — be as ambitious as you like…"
+            placeholder="Describe your idea, we will bring it to life…"
             rows={3}
             spellCheck
             autoFocus
