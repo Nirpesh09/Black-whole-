@@ -21,6 +21,10 @@ import {
   RotateCcw,
   ListChecks,
   Users,
+  Download,
+  Monitor,
+  Tablet,
+  Smartphone,
 } from "lucide-react";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
@@ -90,6 +94,7 @@ function Workspace() {
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
+  const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [xrayRequest, setXrayRequest] = useState<{ text: string; nonce: number } | null>(null);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const split = focusMode === "split";
@@ -172,6 +177,25 @@ function Workspace() {
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
   }, [xrayOn]);
+
+  // Export: download the current site as a single, self-contained index.html.
+  const downloadSite = useCallback(() => {
+    if (!html) return;
+    try {
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "index.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast.success("Downloaded index.html");
+    } catch {
+      toast.error("Could not download the site.");
+    }
+  }, [html]);
 
   const plan = me?.profile?.plan ?? "free";
 
@@ -319,6 +343,47 @@ function Workspace() {
               )}
             </div>
             <div className="flex items-center gap-2">
+              {html && view === "preview" && (
+                <div
+                  role="group"
+                  aria-label="Preview device width"
+                  className="hidden items-center rounded-md border border-border bg-secondary p-0.5 sm:flex"
+                >
+                  {([
+                    { id: "desktop", Icon: Monitor, label: "Desktop width", width: "100%" },
+                    { id: "tablet", Icon: Tablet, label: "Tablet width (768px)", width: "768px" },
+                    { id: "mobile", Icon: Smartphone, label: "Mobile width (390px)", width: "390px" },
+                  ] as const).map(({ id, Icon, label }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setDevice(id)}
+                      aria-pressed={device === id}
+                      title={label}
+                      className={`flex h-7 w-7 items-center justify-center rounded-[5px] transition-colors ${
+                        device === id
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {html && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={downloadSite}
+                  title="Download this site as a single index.html file"
+                  className="gap-1.5"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Download</span>
+                </Button>
+              )}
               {html && (
                 <Button
                   type="button"
@@ -387,16 +452,37 @@ function Workspace() {
               </div>
             )}
             {html && view === "preview" && (
-              <iframe
-                ref={previewFrameRef}
-                title="Live preview"
-                srcDoc={previewDoc}
-                // No `allow-same-origin` and no `allow-top-navigation`: links and
-                // buttons inside a generated page stay inside the preview frame
-                // and can never navigate the workspace itself.
-                sandbox="allow-scripts allow-forms allow-modals"
-                className="h-full w-full border-0 bg-white"
-              />
+              <div
+                className={
+                  device === "desktop"
+                    ? "h-full w-full"
+                    : "workspace-scroll flex h-full w-full justify-center overflow-auto bg-secondary/40 py-6"
+                }
+              >
+                <div
+                  className={
+                    device === "desktop"
+                      ? "h-full w-full"
+                      : "h-full overflow-hidden rounded-2xl border border-border bg-white shadow-xl"
+                  }
+                  style={
+                    device === "desktop"
+                      ? undefined
+                      : { width: device === "mobile" ? 390 : 768, maxWidth: "100%" }
+                  }
+                >
+                  <iframe
+                    ref={previewFrameRef}
+                    title="Live preview"
+                    srcDoc={previewDoc}
+                    // No `allow-same-origin` and no `allow-top-navigation`: links and
+                    // buttons inside a generated page stay inside the preview frame
+                    // and can never navigate the workspace itself.
+                    sandbox="allow-scripts allow-forms allow-modals"
+                    className="h-full w-full border-0 bg-white"
+                  />
+                </div>
+              </div>
             )}
             {html && view === "code" && (
               <div className="flex h-full min-h-0">
