@@ -43,6 +43,11 @@ async function reconcileCredits(
 ): Promise<{ balance: number; period: string; allowance: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const period = thisMonth();
+  // credits.last_daily_claim is a DATE column: Postgres rejects the bare
+  // "YYYY-MM" month string with `invalid input syntax for type date`, which
+  // silently swallowed every welcome-grant insert (audit finding: balances
+  // showed 0 despite ledger entries). Always write the first of the month.
+  const periodDate = `${period}-01`;
   const allowance = allowanceForPlan(plan);
 
   let row: { balance: number | null; last_daily_claim: string | null } | null;
@@ -64,7 +69,7 @@ async function reconcileCredits(
     const { data: created } = await supabaseAdmin
       .from("credits")
       .upsert(
-        { user_id: userId, balance: STARTUP_CREDITS, last_daily_claim: period },
+        { user_id: userId, balance: STARTUP_CREDITS, last_daily_claim: periodDate },
         { onConflict: "user_id", ignoreDuplicates: true },
       )
       .select();
@@ -105,9 +110,9 @@ async function reconcileCredits(
   const delta = next - (row.balance ?? 0);
   const { data: updated } = await supabaseAdmin
     .from("credits")
-    .update({ balance: next, last_daily_claim: period })
+    .update({ balance: next, last_daily_claim: periodDate })
     .eq("user_id", userId)
-    .neq("last_daily_claim", period)
+    .neq("last_daily_claim", periodDate)
     .select();
   if (updated && updated.length > 0 && delta > 0) {
     await supabaseAdmin.from("credit_ledger").insert({
