@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthShowcase } from "@/components/auth/AuthShowcase";
 import { AuthForm } from "@/components/auth/AuthForm";
+import { RetroGrid } from "@/components/auth/RetroGrid";
 import { WarpLogo } from "@/components/WarpLogo";
 
 export const Route = createFileRoute("/auth")({
@@ -115,9 +116,22 @@ function AuthPage() {
 
       <main
         id="main-content"
-        className="relative flex min-h-[calc(100vh-120px)] items-center justify-center px-5 py-12 sm:px-8 lg:min-h-screen"
+        className="relative flex min-h-[calc(100vh-120px)] items-center justify-center overflow-hidden px-5 py-12 sm:px-8 lg:min-h-screen"
       >
-        <div className="w-full max-w-[430px]">
+        {/* Emergent-style scrolling perspective grid — the login page's
+            signature motion. Sits behind the card and fades into the void. */}
+        <RetroGrid
+          height="70%"
+          top="30%"
+          gridSizeX={70}
+          gridSizeY={30}
+          gridLineWidth={0.3}
+          gridOpacity={0.6}
+          fadeIntensity={90}
+          backgroundColor="#04060a"
+          fadeRgb="4, 6, 10"
+        />
+        <div className="relative z-10 w-full max-w-[430px]">
           <AuthForm redirectTo={target} />
         </div>
       </main>
