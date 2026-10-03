@@ -322,6 +322,17 @@ export function BuildChat({
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
 
+  // X-Ray pick: the user described a change on a preview element and pressed
+  // send — post it as the next chat message right away.
+  const xrayNonceRef = useRef(0);
+  useEffect(() => {
+    if (!xrayRequest || busy) return;
+    if (xrayRequest.nonce === xrayNonceRef.current) return;
+    xrayNonceRef.current = xrayRequest.nonce;
+    setRunStart(Date.now());
+    void sendMessage({ text: xrayRequest.text });
+  }, [xrayRequest, busy, sendMessage]);
+
   // Auth token + prior conversation for this project.
   useEffect(() => {
     let alive = true;
