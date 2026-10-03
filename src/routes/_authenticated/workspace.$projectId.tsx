@@ -342,7 +342,7 @@ function Workspace() {
                 } ${mobilePane === "preview" ? "flex" : "hidden"}`
           }`}
         >
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-5">
+          <div className="fx-toolbar flex h-12 shrink-0 items-center justify-between px-3 sm:px-5">
             <div className="flex h-full min-w-0 items-center gap-4 overflow-x-auto sm:gap-6">
               <button aria-selected={view === "preview"}
                 onClick={() => setView("preview")}

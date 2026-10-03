@@ -2807,3 +2807,74 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   .fx-terminal::after, .fx-rise, .fx-diff-bar, .workspace-tab::after,
   .fx-spark-el, .fx-core-el, .fx-ring-el { animation: none !important; }
 }
+
+/* ================================================================
+   TOPBAR LIFT — every control up top stays readable.
+   The old bars sank into pure black; these give them a raised,
+   lit glass surface with brighter text and visible borders.
+   ================================================================ */
+
+.workspace-root > header {
+  background:
+    linear-gradient(to bottom, rgba(36, 41, 49, 0.96), rgba(23, 26, 32, 0.92));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 36px -26px rgba(0, 0, 0, 0.85);
+}
+
+/* Brighter labels for everything in the top bar. */
+.workspace-root > header button,
+.workspace-root > header a,
+.workspace-root > header .text-muted-foreground {
+  color: rgba(224, 231, 238, 0.82);
+}
+.workspace-root > header button:hover,
+.workspace-root > header a:hover {
+  color: #ffffff;
+}
+
+/* Outline buttons and boxes: visible hairlines instead of near-black. */
+.workspace-root > header .border-border,
+.workspace-root > header .border-input {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* The Chat / Preview segmented control. */
+.workspace-root > header .bg-secondary {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+.workspace-root > header .bg-secondary button {
+  color: rgba(224, 231, 238, 0.75);
+}
+.workspace-root > header .bg-secondary button.bg-card {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow: 0 0 16px -6px rgba(255, 255, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* The preview toolbar row (device toggle, Download, X-Ray, Publish). */
+.fx-toolbar {
+  background: linear-gradient(to bottom, rgba(32, 36, 43, 0.95), rgba(21, 24, 29, 0.9));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.fx-toolbar button,
+.fx-toolbar a {
+  color: rgba(224, 231, 238, 0.85);
+}
+.fx-toolbar button:hover,
+.fx-toolbar a:hover {
+  color: #ffffff;
+}
+.fx-toolbar .border-border {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+.fx-toolbar .bg-secondary {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.fx-toolbar .bg-secondary button.bg-card {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  box-shadow: 0 0 14px -6px rgba(255, 255, 255, 0.38);
+}
