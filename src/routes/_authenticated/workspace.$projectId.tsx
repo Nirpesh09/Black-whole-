@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   Code2,
+  Crosshair,
   Eye,
   Loader2,
   Rocket,
@@ -29,6 +30,7 @@ import { LiveClock } from "@/components/cosmic/cosmic-background";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
+import { injectXray, xrayPromptFor, type XrayEditRequest } from "@/components/workspace/xray";
 import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { VercelPublish } from "@/components/workspace/VercelPublish";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
@@ -87,9 +89,19 @@ function Workspace() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [xrayOn, setXrayOn] = useState(false);
+  const [xrayRequest, setXrayRequest] = useState<{ text: string; nonce: number } | null>(null);
+  const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const split = focusMode === "split";
   const seededRef = useRef(false);
   const pushFn = useServerFn(pushProjectToGithub);
+
+  // X-Ray: only inject the picking script while the mode is on, so the preview
+  // stays byte-identical to the real site otherwise.
+  const previewDoc = useMemo(
+    () => (xrayOn ? injectXray(html) : html),
+    [html, xrayOn]
+  );
 
   const projectQ = useQuery({
     queryKey: ["project", projectId],
@@ -145,6 +157,21 @@ function Workspace() {
     setFocusMode("split");
   }, [qc, projectId]);
 
+
+  // X-Ray: receive the pick from the sandboxed preview frame.
+  useEffect(() => {
+    if (!xrayOn) return;
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as XrayEditRequest | undefined;
+      if (!d || d.type !== "bh-xray" || d.kind !== "edit") return;
+      if (previewFrameRef.current && e.source !== previewFrameRef.current.contentWindow) return;
+      setFocusMode("chat");
+      setMobilePane("chat");
+      setXrayRequest({ text: xrayPromptFor(d), nonce: Date.now() });
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [xrayOn]);
 
   const plan = me?.profile?.plan ?? "free";
 
@@ -243,6 +270,7 @@ function Workspace() {
           <BuildChat
             projectId={projectId}
             initialPrompt={seedPrompt}
+            xrayRequest={xrayRequest}
             onSite={onSite}
             activityOpen={view === "activity"}
             onBusyChange={onBusyChange}
@@ -291,6 +319,19 @@ function Workspace() {
               )}
             </div>
             <div className="flex items-center gap-2">
+              {html && (
+                <Button
+                  type="button"
+                  variant={xrayOn ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setXrayOn((v) => !v)}
+                  aria-pressed={xrayOn}
+                  title="X-Ray: point at any element on the preview, tell the AI what to change"
+                  className="gap-1.5"
+                >
+                  <Crosshair className="h-3.5 w-3.5" /> X-Ray
+                </Button>
+              )}
               {projectQ.data?.published && projectQ.data.slug && (
                 <a
                   href={`/p/${projectQ.data.slug}`}
@@ -347,8 +388,9 @@ function Workspace() {
             )}
             {html && view === "preview" && (
               <iframe
+                ref={previewFrameRef}
                 title="Live preview"
-                srcDoc={html}
+                srcDoc={previewDoc}
                 // No `allow-same-origin` and no `allow-top-navigation`: links and
                 // buttons inside a generated page stay inside the preview frame
                 // and can never navigate the workspace itself.

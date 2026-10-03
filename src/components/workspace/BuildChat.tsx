@@ -239,6 +239,7 @@ function Bubble({
 export function BuildChat({
   projectId,
   initialPrompt,
+  xrayRequest,
   onSite,
   onOpenActivity,
   activityOpen,
@@ -249,6 +250,8 @@ export function BuildChat({
   projectId: string;
   /** Sent automatically once for a brand-new project. */
   initialPrompt?: string | null;
+  /** X-Ray edit: prompt sent whenever the user points at an element on the preview. */
+  xrayRequest?: { text: string; nonce: number } | null;
   onSite: (site: BuiltSite) => void;
   /** Clicking the activity box opens the full timeline in the preview pane. */
   onOpenActivity?: (activity: Activity) => void;
