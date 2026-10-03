@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -14,9 +14,28 @@ import {
   type WarpMasterProposal,
 } from "@/lib/warp-master.functions";
 import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/warp-master")({
   head: () => ({ meta: [{ title: "Black Hole Master" }] }),
+  beforeLoad: async () => {
+    // Hide the admin surface entirely from ordinary users. Execution is
+    // already owner-gated server-side (assertOwner in the server fns); this
+    // route-level check stops the console UI from even rendering for
+    // non-owner accounts, closing the recon window flagged in the security
+    // audit. Client-side only — never a security boundary on its own.
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    // Unauthenticated visitors never get here — the _authenticated layout
+    // already redirects them to /auth beforeLoad.
+    if (!user) throw redirect({ to: "/dashboard" });
+    const { data: role } = await supabase.rpc("staff_role", { _user_id: user.id });
+    const rank: Record<string, number> = { moderator: 1, admin: 2, super_admin: 3, owner: 4 };
+    if (!role || (rank[role] ?? 0) < rank.super_admin) {
+      throw redirect({ to: "/dashboard" });
+    }
+  },
   component: WarpMasterPage,
 });
 

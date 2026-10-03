@@ -92,7 +92,14 @@ Deno.serve(async (req) => {
         { onConflict: "user_id" },
       );
       if (uid) {
-        await sb.from("profiles").update({ plan }).eq("id", uid);
+        // Upsert, not update: accounts created before profile rows were
+        // guaranteed at signup have no profiles row, so a plain update used
+        // to silently no-op and leave the billing page stuck on "Free"
+        // forever (audit finding #3).
+        await sb.from("profiles").upsert(
+          { id: uid, plan },
+          { onConflict: "id" },
+        );
         if (plan === "premium") {
           await addUltraCredits(sb, uid, ULTRA_MONTHLY_CREDITS, true);
         }
@@ -123,7 +130,7 @@ Deno.serve(async (req) => {
       })
       .eq("stripe_subscription_id", s.id);
     const uid = s.metadata?.supabase_user_id;
-    if (uid) await sb.from("profiles").update({ plan: "free" }).eq("id", uid);
+    if (uid) await sb.from("profiles").upsert({ id: uid, plan: "free" }, { onConflict: "id" });
   }
 
   if (event.type === "invoice.payment_failed") {

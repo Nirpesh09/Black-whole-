@@ -52,7 +52,7 @@ function Fallback({ message }: { message: string }) {
 }
 
 type ProfileBadge = { key: string; tier: string; name: string };
-type ProfileSite = { id: string; slug?: string; name: string; prompt?: string };
+type ProfileSite = { id: string; slug: string | null; name: string; prompt: string | null };
 
 function ProfilePage() {
   const { profile, badges, sites } = Route.useLoaderData();

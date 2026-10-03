@@ -45,22 +45,51 @@ async function reconcileCredits(
   const period = thisMonth();
   const allowance = allowanceForPlan(plan);
 
-  const { data: row } = await supabaseAdmin
-    .from("credits")
-    .select("balance, last_daily_claim")
-    .eq("user_id", userId)
-    .maybeSingle();
+  let row: { balance: number | null; last_daily_claim: string | null } | null;
+  {
+    const { data } = await supabaseAdmin
+      .from("credits")
+      .select("balance, last_daily_claim")
+      .eq("user_id", userId)
+      .maybeSingle();
+    row = (data as { balance: number | null; last_daily_claim: string | null } | null) ?? null;
+  }
 
   if (!row) {
-    await supabaseAdmin
+    // Race-proof welcome grant: signup fires several concurrent setup calls,
+    // and a naive check-then-insert let every one of them insert a row (the
+    // audit caught 4x welcome bonuses). ON CONFLICT DO NOTHING means only ONE
+    // call actually creates the row — the others see zero returned rows and
+    // skip the ledger entry entirely.
+    const { data: created } = await supabaseAdmin
       .from("credits")
-      .insert({ user_id: userId, balance: STARTUP_CREDITS, last_daily_claim: period });
-    await supabaseAdmin.from("credit_ledger").insert({
-      user_id: userId,
-      delta: STARTUP_CREDITS,
-      reason: `Welcome allowance (${STARTUP_CREDITS} credits)`,
-    });
-    return { balance: STARTUP_CREDITS, period, allowance };
+      .upsert(
+        { user_id: userId, balance: STARTUP_CREDITS, last_daily_claim: period },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      )
+      .select();
+    if (created && created.length > 0) {
+      await supabaseAdmin.from("credit_ledger").insert({
+        user_id: userId,
+        delta: STARTUP_CREDITS,
+        reason: `Welcome allowance (${STARTUP_CREDITS} credits)`,
+      });
+      return { balance: STARTUP_CREDITS, period, allowance };
+    }
+    // Another concurrent call created the row first — re-read it so the
+    // code below operates on the row that actually exists.
+    if (!row) {
+      const { data: reread } = await supabaseAdmin
+        .from("credits")
+        .select("balance, last_daily_claim")
+        .eq("user_id", userId)
+        .maybeSingle();
+      row = reread as { balance: number | null; last_daily_claim: string | null } | null;
+    }
+    if (!row) {
+      // Should be unreachable now, but never crash signup over a credit read.
+      return { balance: 0, period, allowance };
+    }
   }
 
   if ((row.last_daily_claim ?? "").slice(0, 7) === period) {
@@ -69,14 +98,18 @@ async function reconcileCredits(
 
   // New month: the allowance refreshes to at least the plan's allowance so
   // unused credits never inflate the balance indefinitely, and an account is
-  // never left stranded at zero.
+  // never left stranded at zero. The UPDATE is guarded with neq(period) so a
+  // concurrent reconciliation can never double-apply the same month, and the
+  // ledger entry is only written when this call actually changed the row.
   const next = Math.max(row.balance ?? 0, allowance);
   const delta = next - (row.balance ?? 0);
-  await supabaseAdmin
+  const { data: updated } = await supabaseAdmin
     .from("credits")
     .update({ balance: next, last_daily_claim: period })
-    .eq("user_id", userId);
-  if (delta > 0) {
+    .eq("user_id", userId)
+    .neq("last_daily_claim", period)
+    .select();
+  if (updated && updated.length > 0 && delta > 0) {
     await supabaseAdmin.from("credit_ledger").insert({
       user_id: userId,
       delta,

@@ -31,6 +31,7 @@ import {
 import { WarpWordmark } from "@/components/WarpLogo";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
+import { useSubscription } from "@/hooks/useSubscription";
 import { updateProfile, getLedger, getReferralInfo } from "@/lib/user.functions";
 import { SecurityTab } from "@/components/settings/SecurityTab";
 import { useQuery } from "@tanstack/react-query";
@@ -66,6 +67,10 @@ type TabId = (typeof TABS)[number]["id"];
 function SettingsPage() {
   const [tab, setTab] = useState<TabId>("account");
   const { data: me } = useMe();
+  // The subscriptions table is the canonical source of truth for the plan
+  // (the Stripe webhook writes it); profile.plan is a cached mirror that used
+  // to drift for accounts without a profiles row (audit finding #3).
+  const sub = useSubscription();
 
   return (
     <div className="workspace-root relative min-h-screen bg-background text-foreground">
@@ -113,7 +118,18 @@ function SettingsPage() {
           >
             {tab === "account" && <AccountTab />}
             {tab === "security" && <SecurityTab />}
-            {tab === "billing" && <BillingTab plan={me?.profile?.plan ?? "free"} balance={me?.credits?.balance ?? 0} />}
+            {tab === "billing" && (
+              <BillingTab
+                plan={
+                  sub.isPro
+                    ? sub.subscription?.plan ?? "pro"
+                    : me?.profile?.plan === "pro" || me?.profile?.plan === "premium"
+                      ? me?.profile?.plan ?? "free"
+                      : "free"
+                }
+                balance={me?.credits?.balance ?? 0}
+              />
+            )}
             {tab === "invite" && <InviteTab />}
             {tab === "providers" && <ProvidersTab />}
             {tab === "build" && <BuildDefaultsTab />}
