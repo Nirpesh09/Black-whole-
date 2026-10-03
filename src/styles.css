@@ -2903,3 +2903,29 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 @media (prefers-reduced-motion: reduce) {
   .agent-ellipsis::after { animation: none; content: "..."; }
 }
+
+/* ================= Black Hole run experience (light workspace) =========== */
+/* Glows are always colored shadows on solid ink text — never glow-only text,
+   never white-on-white surfaces. */
+
+.run-chip-breathe {
+  animation: run-chip-breathe 1.9s ease-in-out infinite;
+}
+@keyframes run-chip-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--run-accent, #4F46E5) 22%, transparent); }
+  50%      { box-shadow: 0 0 0 5px color-mix(in oklab, var(--run-accent, #4F46E5) 0%, transparent); }
+}
+
+/* Breathing border for the live run card. */
+.run-card-live {
+  position: relative;
+  animation: run-card-live 2.6s ease-in-out infinite;
+}
+@keyframes run-card-live {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in oklab, var(--run-accent, #4F46E5) 18%, transparent), 0 1px 2px rgba(15, 23, 42, 0.05); }
+  50%      { box-shadow: 0 0 0 1px color-mix(in oklab, var(--run-accent, #4F46E5) 42%, transparent), 0 4px 18px -4px color-mix(in oklab, var(--run-accent, #4F46E5) 30%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-chip-breathe, .run-card-live { animation: none; }
+}

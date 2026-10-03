@@ -5,7 +5,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgentContext } from "@/components/agent/agent-context";
 import { AgentFace, type FaceState } from "@/components/agent/AgentFace";
-import { AgentActivityCard } from "@/components/agent/AgentActivityCard";
+import { RunCard } from "@/components/agent/run/RunCard";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -219,7 +219,7 @@ function SuperagentChat() {
             return (
               <div key={message.id} className="space-y-1.5">
                 {message.role === "assistant" && tools.length > 0 && (
-                  <AgentActivityCard
+                  <RunCard
                     parts={parts}
                     streaming={busy && message.id === messages[messages.length - 1]?.id}
                     title={busy && message.id === messages[messages.length - 1]?.id ? "Superagent is working" : undefined}

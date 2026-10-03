@@ -7,10 +7,8 @@ import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { AgentRun, ThinkingLine } from "@/components/agent/RunTimeline";
-import { AgentTerminal } from "@/components/agent/AgentTerminal";
-import { IntentFrame, ThinkingStream } from "@/components/agent/ThinkingStream";
-import { PreviewCard, RunSummaryCard } from "@/components/agent/RunSummaryCard";
+import { RunCard } from "@/components/agent/run/RunCard";
+import { StatusLine } from "@/components/agent/run/StatusLine";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import {
@@ -36,7 +34,6 @@ import {
 } from "@/components/agent/ModelPicker";
 import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { collectActivity, type Activity } from "@/components/agent/activity";
-import { BreathingGlow } from "@/components/agent/ActivityBox";
 import { PHASE_HUE } from "@/lib/agent-phase";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import {
@@ -155,13 +152,9 @@ function Bubble({
   return (
     <div className="flex gap-2.5">
       <div
-        className={`relative mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-card text-primary ${streaming ? "agent-breathe" : ""}`}
+        className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-indigo-600 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ${streaming ? "run-chip-breathe" : ""}`}
+        style={streaming ? ({ "--run-accent": liveHue } as React.CSSProperties) : undefined}
       >
-        {streaming && (
-          <span className="absolute inset-0 grid place-items-center">
-            <BreathingGlow size={22} hue={liveHue} />
-          </span>
-        )}
         <Bot className="h-3.5 w-3.5" />
       </div>
       <div className="min-w-0 flex-1 space-y-3">
@@ -184,44 +177,19 @@ function Bubble({
             onEdit={(current, change) => onSend(editMessage(current, change))}
           />
         ))}
-        {/* Frame 1 — what the agent understood the request to be. */}
-        <IntentFrame parts={parts} />
-
-        {/* Frame 2 — the model's real reasoning, breathing while it thinks and
-            pull-down readable. It was always streamed and never shown. */}
-        <ThinkingStream parts={parts} streaming={streaming} startedAt={startedAt} />
-
-        {/* Frame 3 — every step, file, check and fix, in order. */}
-        <AgentRun
+        {/* The single Base44-style run card: thinking line, live sentence,
+            verb rows, terminal, preview, answer, done row. */}
+        <RunCard
           parts={parts}
           streaming={streaming}
+          startedAt={startedAt}
           projectId={projectId}
           messageId={message.id}
           onSend={onSend}
           onUndo={onUndo}
-          startedAt={startedAt}
+          onOpenActivity={onOpenActivity}
+          plan={plans[0]?.plan}
         />
-
-        {/* Frame 4 — the real terminal: actual commands, output and exit codes. A
-            coding agent that hides its commands cannot be told apart from one
-            that never ran them. */}
-        <AgentTerminal parts={parts} compact />
-
-        {/* Frame 5 — the preview the agent started itself, the moment it answers. */}
-        <PreviewCard parts={parts} />
-
-        {/* Frame 6 — the full end-of-run report, from recorded facts only. */}
-        <RunSummaryCard parts={parts} />
-
-        {hasActivity && !streaming && (
-          <button
-            type="button"
-            onClick={() => onOpenActivity(collectActivity(parts, false))}
-            className="text-[11px] font-medium text-primary hover:underline"
-          >
-            Full activity
-          </button>
-        )}
 
         {clarify && (
           <ClarificationCard
@@ -595,7 +563,9 @@ export function BuildChat({
         ))}
 
         {status === "submitted" && (
-          <ThinkingLine hasFirstEvent={false} streaming startedAt={runStart} />
+          <div className="pl-8">
+            <StatusLine streaming startedAt={runStart} />
+          </div>
         )}
 
         {error && (

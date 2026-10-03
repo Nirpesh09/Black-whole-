@@ -39,9 +39,9 @@ import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { VercelPublish } from "@/components/workspace/VercelPublish";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
-import { AgentRunPanel } from "@/components/agent/AgentRunPanel";
+import { ConsolePanel } from "@/components/agent/run/ConsolePanel";
 import { AgentCore } from "@/components/agent/AgentCore";
-import { BusyCanvas } from "@/components/agent/BusyCanvas";
+import { BusyCanvas } from "@/components/agent/run/BusyCanvas";
 import type { Activity } from "@/components/agent/activity";
 import { PHASE_HUE, PHASE_LABEL } from "@/lib/agent-phase";
 import {
@@ -246,8 +246,7 @@ function Workspace() {
           </div>
           {busy && (
             <span
-              className="mr-1 hidden items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium xl:flex"
-              style={{ "--fx-hue": activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined } as React.CSSProperties}
+              className="mr-1 hidden items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium xl:flex"
             >
               <span
                 className="h-1.5 w-1.5 rounded-full"
@@ -257,8 +256,8 @@ function Workspace() {
                   animation: "fx-dot 1.2s ease-in-out infinite",
                 }}
               />
-              <span className="agent-text-glow" style={{ color: activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined }}>
-                {activity?.phase ? PHASE_LABEL[activity.phase.phase] : "Agent working"}
+              <span className="font-medium text-indigo-700">
+                {activity?.phase ? activity.phase.note : "Agent working"}
               </span>
             </span>
           )}
@@ -447,7 +446,7 @@ function Workspace() {
 
           <div className="relative min-h-0 flex-1">
             {view === "activity" && activity && (
-              <AgentRunPanel activity={activity} onClose={() => setView("preview")} />
+              <ConsolePanel activity={activity} onClose={() => setView("preview")} />
             )}
             {view === "activity" && !activity && (
               <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
@@ -699,7 +698,7 @@ function PublishDialog({
                 href={liveUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 block break-all font-display text-lg font-semibold text-gradient-cosmic hover:underline"
+                className="mt-1 block break-all font-display text-lg font-semibold text-foreground hover:underline"
               >
                 {liveUrl}
               </a>
