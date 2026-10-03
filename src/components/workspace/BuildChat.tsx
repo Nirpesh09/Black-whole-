@@ -108,7 +108,7 @@ function Bubble({
   streaming: boolean;
   onSend: (text: string) => void;
   onApprovePlan: (plan: import("@/components/agent/PlanCard").AgentPlan) => void;
-  onOpenActivity: (activity: Activity) => void;
+  onOpenActivity: (activity: Activity, parts: AnyPart[]) => void;
   activityOpen: boolean;
   projectId: string;
   onUndo?: () => void;
@@ -222,7 +222,7 @@ export function BuildChat({
   xrayRequest?: { text: string; nonce: number } | null;
   onSite: (site: BuiltSite) => void;
   /** Clicking the activity box opens the full timeline in the preview pane. */
-  onOpenActivity?: (activity: Activity) => void;
+  onOpenActivity?: (activity: Activity, parts: AnyPart[]) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
   onVerifiedEdit?: () => void;
@@ -554,7 +554,7 @@ export function BuildChat({
               setRunStart(Date.now());
               void sendMessage({ text: approvalMessage(plan) });
             }}
-            onOpenActivity={(a) => onOpenActivity?.(a)}
+            onOpenActivity={(a, p) => onOpenActivity?.(a, p)}
             activityOpen={!!activityOpen}
             projectId={projectId}
             onUndo={undoFor(m.id)}

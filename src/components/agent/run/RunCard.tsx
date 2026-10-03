@@ -250,7 +250,7 @@ export function RunCard({
   messageId?: string;
   onSend?: (text: string) => void;
   onUndo?: () => void;
-  onOpenActivity?: (activity: Activity) => void;
+  onOpenActivity?: (activity: Activity, parts: AnyPart[]) => void;
   plan?: { pages?: string[]; steps?: string[] };
   /** Optional heading for surfaces that want one (the /agent route). */
   title?: string;
@@ -491,7 +491,7 @@ export function RunCard({
                 {onOpenActivity && (
                   <button
                     type="button"
-                    onClick={() => onOpenActivity(activity)}
+                    onClick={() => onOpenActivity(activity, parts)}
                     className="rounded-md px-1.5 py-1 text-[11px] font-medium text-indigo-600 transition-colors hover:bg-indigo-50"
                   >
                     Full activity

@@ -89,6 +89,7 @@ function Workspace() {
   const [activeCode, setActiveCode] = useState(0);
   const [view, setView] = useState<"preview" | "code" | "activity">("preview");
   const [activity, setActivity] = useState<Activity | null>(null);
+  const [activityParts, setActivityParts] = useState<unknown[]>([]);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">("chat");
   const [githubOpen, setGithubOpen] = useState(false);
@@ -321,8 +322,9 @@ function Workspace() {
             onBusyChange={onBusyChange}
             onVerifiedEdit={onVerifiedEdit}
             onActivityChange={setActivity}
-            onOpenActivity={(a) => {
+            onOpenActivity={(a, p) => {
               setActivity(a);
+              setActivityParts(p ?? []);
               setView("activity");
               setFocusMode("split");
               setMobilePane("preview");
@@ -446,7 +448,7 @@ function Workspace() {
 
           <div className="relative min-h-0 flex-1">
             {view === "activity" && activity && (
-              <ConsolePanel activity={activity} onClose={() => setView("preview")} />
+              <ConsolePanel activity={activity} parts={activityParts} onClose={() => setView("preview")} />
             )}
             {view === "activity" && !activity && (
               <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
