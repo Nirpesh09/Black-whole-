@@ -59,8 +59,9 @@ CREATE POLICY "Earned badges are publicly viewable"
 -- anon grant set; the showcase server fn now fetches prompts via
 -- the service role instead. (Audit finding #1, projects half.)
 
+-- Note: projects has no `description` column; verified set below.
 REVOKE SELECT ON public.projects FROM anon;
-GRANT SELECT (id, name, slug, description, published, status, updated_at, created_at, user_id, published_html)
+GRANT SELECT (id, user_id, name, slug, status, published, published_html, created_at, updated_at)
   ON public.projects TO anon;
 
 -- ── 4. credits: dedupe + reconcile ────────────────────────────
@@ -72,16 +73,17 @@ GRANT SELECT (id, name, slug, description, published, status, updated_at, create
 CREATE UNIQUE INDEX IF NOT EXISTS credits_user_id_key
   ON public.credits (user_id);
 
--- Keep the newest row per user, discard duplicates.
+-- Keep the newest row per user, discard duplicates. (credits has no id
+-- column; created_at is the tiebreaker.)
 DELETE FROM public.credits a
 USING public.credits b
 WHERE a.user_id = b.user_id
-  AND (a.updated_at, a.id) < (b.updated_at, b.id);
+  AND (a.updated_at, a.created_at) < (b.updated_at, b.created_at);
 
 -- Bring balances up to what the ledger actually granted (only ever
 -- inflates, never reduces; webhook-managed ultra_balance untouched).
 UPDATE public.credits c
-SET balance = sub.earned
+SET balance = sub.earned::numeric
 FROM (
   SELECT user_id, SUM(delta)::numeric AS earned
   FROM public.credit_ledger
