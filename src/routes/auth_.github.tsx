@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { WarpLogo } from "@/components/WarpLogo";
 import { completeGithubOAuth } from "@/lib/github.functions";
 
-export const Route = createFileRoute("/auth/github")({
+export const Route = createFileRoute("/auth_/github")({
   head: () => ({
     meta: [
       { title: "Connecting GitHub — Black Hole" },

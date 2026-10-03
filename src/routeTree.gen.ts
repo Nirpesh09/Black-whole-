@@ -41,7 +41,7 @@ import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
-import { Route as AuthGithubRouteImport } from './routes/auth.github'
+import { Route as AuthGithubRouteImport } from './routes/auth_.github'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
 import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
@@ -231,9 +231,9 @@ const ApiSuperagentChatRoute = ApiSuperagentChatRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthGithubRoute = AuthGithubRouteImport.update({
-  id: '/github',
-  path: '/github',
-  getParentRoute: () => AuthRoute,
+  id: '/auth_/github',
+  path: '/auth/github',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/',
@@ -373,7 +373,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
-  '/auth': typeof AuthRouteWithChildren
+  '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/docs': typeof DocsRouteWithChildren
   '/faq': typeof FaqRoute
@@ -432,7 +432,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
-  '/auth': typeof AuthRouteWithChildren
+  '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -491,7 +491,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
-  '/auth': typeof AuthRouteWithChildren
+  '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/docs': typeof DocsRouteWithChildren
   '/faq': typeof FaqRoute
@@ -519,7 +519,7 @@ export interface FileRoutesById {
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
-  '/auth/github': typeof AuthGithubRoute
+  '/auth_/github': typeof AuthGithubRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
@@ -697,7 +697,7 @@ export interface FileRouteTypes {
     | '/_authenticated/warp-master'
     | '/api/build-chat'
     | '/api/superagent-chat'
-    | '/auth/github'
+    | '/auth_/github'
     | '/docs/api-keys'
     | '/docs/credits'
     | '/docs/editing'
@@ -730,7 +730,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
   AdsensePolicyRoute: typeof AdsensePolicyRoute
-  AuthRoute: typeof AuthRouteWithChildren
+  AuthRoute: typeof AuthRoute
   ContactRoute: typeof ContactRoute
   DocsRoute: typeof DocsRouteWithChildren
   FaqRoute: typeof FaqRoute
@@ -748,6 +748,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
+  AuthGithubRoute: typeof AuthGithubRoute
   GuidesHowToBuildAWebsiteWithAiRoute: typeof GuidesHowToBuildAWebsiteWithAiRoute
   PSlugRoute: typeof PSlugRoute
   UUsernameRoute: typeof UUsernameRoute
@@ -983,12 +984,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSuperagentChatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/github': {
-      id: '/auth/github'
-      path: '/github'
+    '/auth_/github': {
+      id: '/auth_/github'
+      path: '/auth/github'
       fullPath: '/auth/github'
       preLoaderRoute: typeof AuthGithubRouteImport
-      parentRoute: typeof AuthRoute
+      parentRoute: typeof rootRouteImport
     }
     '/docs/': {
       id: '/docs/'
@@ -1222,16 +1223,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
-interface AuthRouteChildren {
-  AuthGithubRoute: typeof AuthGithubRoute
-}
-
-const AuthRouteChildren: AuthRouteChildren = {
-  AuthGithubRoute: AuthGithubRoute,
-}
-
-const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
-
 interface DocsRouteChildren {
   DocsApiKeysRoute: typeof DocsApiKeysRoute
   DocsCreditsRoute: typeof DocsCreditsRoute
@@ -1265,7 +1256,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
   AdsensePolicyRoute: AdsensePolicyRoute,
-  AuthRoute: AuthRouteWithChildren,
+  AuthRoute: AuthRoute,
   ContactRoute: ContactRoute,
   DocsRoute: DocsRouteWithChildren,
   FaqRoute: FaqRoute,
@@ -1284,6 +1275,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
+  AuthGithubRoute: AuthGithubRoute,
   GuidesHowToBuildAWebsiteWithAiRoute: GuidesHowToBuildAWebsiteWithAiRoute,
   PSlugRoute: PSlugRoute,
   UUsernameRoute: UUsernameRoute,
@@ -1295,13 +1287,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
