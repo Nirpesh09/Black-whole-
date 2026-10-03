@@ -39,8 +39,10 @@ import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { VercelPublish } from "@/components/workspace/VercelPublish";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
-import { ActivityPanel } from "@/components/agent/ActivityPanel";
+import { AgentRunPanel } from "@/components/agent/AgentRunPanel";
+import { AgentCore } from "@/components/agent/AgentCore";
 import type { Activity } from "@/components/agent/activity";
+import { PHASE_HUE, PHASE_LABEL } from "@/lib/agent-phase";
 import {
   Dialog,
   DialogContent,
@@ -204,7 +206,8 @@ function Workspace() {
   const showUsageWarning = balance !== null && balance > 0 && balance <= 3;
 
   return (
-    <div className="workspace-root flex h-[100dvh] flex-col overflow-hidden bg-background">
+    <div className="workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background">
+      <div aria-hidden className="fx-aurora" />
       <LiveClock />
       {/* Top bar */}
       <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-4">
@@ -240,6 +243,24 @@ function Workspace() {
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
           </div>
+          {busy && (
+            <span
+              className="mr-1 hidden items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium xl:flex"
+              style={{ "--fx-hue": activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined } as React.CSSProperties}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{
+                  background: activity?.phase ? PHASE_HUE[activity.phase.phase] : "#94a3b8",
+                  boxShadow: `0 0 8px ${activity?.phase ? PHASE_HUE[activity.phase.phase] : "#94a3b8"}`,
+                  animation: "fx-dot 1.2s ease-in-out infinite",
+                }}
+              />
+              <span className="agent-text-glow" style={{ color: activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined }}>
+                {activity?.phase ? PHASE_LABEL[activity.phase.phase] : "Agent working"}
+              </span>
+            </span>
+          )}
           {showUsageWarning && (
             <Link
               to="/usage"
@@ -311,7 +332,9 @@ function Workspace() {
 
         {/* Preview / Code panel */}
         <section
-          className={`min-w-0 flex-col bg-background pb-14 md:pb-0 ${
+          className={`relative min-w-0 flex-col bg-transparent pb-14 md:pb-0 ${
+            busy && !previewFull ? "fx-live-border" : ""
+          } ${
             previewFull
               ? "fixed inset-0 z-[75] flex w-full"
               : `relative w-full transition-[width] duration-200 ease-out ${
@@ -423,12 +446,12 @@ function Workspace() {
 
           <div className="relative min-h-0 flex-1">
             {view === "activity" && activity && (
-              <ActivityPanel activity={activity} onClose={() => setView("preview")} />
+              <AgentRunPanel activity={activity} onClose={() => setView("preview")} />
             )}
             {view === "activity" && !activity && (
               <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-                <ListChecks className="h-8 w-8 text-muted-foreground/60" />
-                <p className="font-display text-sm font-semibold text-foreground">No activity yet</p>
+                <AgentCore state="idle" size={88} />
+                <p className="font-display text-sm font-semibold text-foreground">Mission Control is standing by</p>
                 <p className="max-w-xs text-xs leading-5 text-muted-foreground">
                   Real file reads, edits, checks, and command results will appear here after the agent starts working.
                 </p>
@@ -436,19 +459,24 @@ function Workspace() {
             )}
             {view !== "activity" && !html && !busy && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-                <CosmicLogo size={48} />
+                <AgentCore state="idle" size={72} />
                 <p className="text-sm">Your live preview will appear here.</p>
               </div>
             )}
             {view !== "activity" && busy && !html && (
-              <div className="flex h-full flex-col items-center justify-center gap-4">
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                >
-                  <CosmicLogo size={56} animated={false} />
-                </motion.div>
-                <p className="text-sm text-muted-foreground">Black Hole is building your site…</p>
+              <div className="relative flex h-full flex-col items-center justify-center gap-5 px-6 text-center">
+                <AgentCore
+                  state="running"
+                  hue={activity?.phase ? PHASE_HUE[activity.phase.phase] : "#22D3EE"}
+                  size={140}
+                  label={activity?.phase ? PHASE_LABEL[activity.phase.phase] : "Crossing the event horizon"}
+                />
+                <p className="fx-title-glow font-display text-lg font-semibold tracking-tight">
+                  Black Hole is building your site
+                </p>
+                <p className="max-w-sm text-xs leading-5 text-muted-foreground">
+                  Every read, edit, command and check the agent runs lands in Mission Control — nothing is simulated.
+                </p>
               </div>
             )}
             {html && view === "preview" && (
@@ -463,7 +491,7 @@ function Workspace() {
                   className={
                     device === "desktop"
                       ? "h-full w-full"
-                      : "h-full overflow-hidden rounded-2xl border border-border bg-white shadow-xl"
+                      : "h-full overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl"
                   }
                   style={
                     device === "desktop"

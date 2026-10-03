@@ -2598,3 +2598,212 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
     0 30px 70px -36px rgba(0, 0, 0, 0.95),
     0 0 44px -14px var(--tile-glow, rgba(34, 211, 238, 0.35));
 }
+
+/* ================================================================
+   SINGULARITY FX — the agent experience layer.
+   Breathing glows, orbit rings, aurora fields, CRT terminal glass.
+   Every effect honors prefers-reduced-motion.
+   ================================================================ */
+
+@property --fx-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* --- keyframes ------------------------------------------------- */
+
+@keyframes fx-breathe {
+  0%, 100% { box-shadow: 0 0 18px -6px var(--fx-hue, rgba(94, 234, 212, 0.45)), 0 0 44px -18px var(--fx-hue, rgba(94, 234, 212, 0.3)); }
+  50%      { box-shadow: 0 0 30px -4px var(--fx-hue, rgba(94, 234, 212, 0.75)), 0 0 72px -12px var(--fx-hue, rgba(94, 234, 212, 0.5)); }
+}
+
+@keyframes fx-core-breathe {
+  0%, 100% { transform: scale(1);    filter: brightness(0.92); }
+  50%      { transform: scale(1.09); filter: brightness(1.18); }
+}
+
+@keyframes fx-ring-spin {
+  to { --fx-angle: 360deg; }
+}
+
+@keyframes fx-ring-spin-rev {
+  to { --fx-angle: -360deg; }
+}
+
+@keyframes fx-spark {
+  0%   { transform: rotate(0deg)   translateX(var(--fx-r, 30px)) scale(1);    opacity: 1; }
+  50%  { transform: rotate(180deg) translateX(var(--fx-r, 30px)) scale(0.55); opacity: 0.5; }
+  100% { transform: rotate(360deg) translateX(var(--fx-r, 30px)) scale(1);    opacity: 1; }
+}
+
+@keyframes fx-aurora {
+  0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1);    opacity: 0.55; }
+  33%      { transform: translate3d(3%, 2%, 0)  scale(1.08); opacity: 0.8; }
+  66%      { transform: translate3d(-2%, 4%, 0) scale(1.03); opacity: 0.65; }
+}
+
+@keyframes fx-sheen {
+  0%, 55%  { background-position: 130% 0; }
+  100%     { background-position: -60% 0; }
+}
+
+@keyframes fx-node-pulse {
+  0%, 100% { transform: scale(1);     box-shadow: 0 0 0 0 var(--fx-hue, rgba(94, 234, 212, 0.5)); }
+  50%      { transform: scale(1.12);   box-shadow: 0 0 0 7px color-mix(in srgb, var(--fx-hue, rgba(94, 234, 212, 0.5)) 0%, transparent); }
+}
+
+@keyframes fx-beam {
+  0%, 100% { opacity: 0.25; }
+  50%      { opacity: 0.9; }
+}
+
+@keyframes fx-scan {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(1200%); }
+}
+
+@keyframes fx-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fx-dot {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 1; }
+}
+
+/* --- utilities -------------------------------------------------- */
+
+/* Deep glass panel used across the new agent surfaces. */
+.fx-panel {
+  position: relative;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012) 38%),
+    rgba(10, 13, 16, 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: 0 28px 70px -40px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Breathing glow on any element. Set --fx-hue to recolor. */
+.fx-breathe { animation: fx-breathe 3.4s ease-in-out infinite; }
+
+/* Animated conic hairline border (the "alive" frame). */
+.fx-live-border { position: relative; }
+.fx-live-border::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--fx-angle),
+    transparent 0deg, var(--fx-hue, rgba(94, 234, 212, 0.85)) 55deg,
+    transparent 130deg, transparent 230deg,
+    var(--fx-hue, rgba(94, 234, 212, 0.5)) 290deg, transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: fx-ring-spin 4.5s linear infinite;
+  pointer-events: none;
+}
+
+/* Aurora field — layered drifting radial glows behind the workspace. */
+.fx-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.fx-aurora::before,
+.fx-aurora::after {
+  content: "";
+  position: absolute;
+  width: 65%;
+  height: 75%;
+  border-radius: 50%;
+  filter: blur(70px);
+  will-change: transform, opacity;
+}
+.fx-aurora::before {
+  top: -18%; left: -10%;
+  background: radial-gradient(closest-side, rgba(94, 234, 212, 0.13), transparent 70%);
+  animation: fx-aurora 16s ease-in-out infinite;
+}
+.fx-aurora::after {
+  bottom: -22%; right: -12%;
+  background: radial-gradient(closest-side, rgba(129, 140, 248, 0.12), transparent 70%);
+  animation: fx-aurora 21s ease-in-out infinite reverse;
+}
+
+/* CRT-style terminal glass. */
+.fx-terminal {
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid rgba(94, 234, 212, 0.16);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(94, 234, 212, 0.05), transparent 60%),
+    rgba(6, 10, 12, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 18px 44px -28px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+.fx-terminal::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 14px;
+  background: linear-gradient(to bottom, transparent, rgba(94, 234, 212, 0.055), transparent);
+  animation: fx-scan 7s linear infinite;
+  pointer-events: none;
+}
+
+/* Glowing tab pill. */
+.fx-pill {
+  border: 1px solid transparent;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, color 0.2s;
+}
+.fx-pill[aria-current="page"],
+.fx-pill[data-active="true"] {
+  border-color: rgba(94, 234, 212, 0.3);
+  background: rgba(94, 234, 212, 0.08);
+  box-shadow: 0 0 20px -8px rgba(94, 234, 212, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #d9fef5;
+}
+
+/* Workspace tabs: glowing underline that breathes while the agent works. */
+.workspace-tab { position: relative; color: var(--muted-foreground); transition: color 0.2s; }
+.workspace-tab[aria-selected="true"] { color: var(--foreground); }
+.workspace-tab::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(94, 234, 212, 0.9), transparent);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.workspace-tab[aria-selected="true"]::after { opacity: 1; animation: fx-beam 3s ease-in-out infinite; }
+
+/* Entrance for panels and rows. */
+.fx-rise { animation: fx-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Title glow for hero text. */
+.fx-title-glow {
+  text-shadow: 0 0 22px rgba(94, 234, 212, 0.35), 0 0 54px rgba(94, 234, 212, 0.16);
+}
+
+/* Diff bar shimmer. */
+.fx-diff-bar { animation: fx-dot 2.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-breathe, .fx-live-border::before, .fx-aurora::before, .fx-aurora::after,
+  .fx-terminal::after, .fx-rise, .fx-diff-bar, .workspace-tab::after,
+  .fx-spark-el, .fx-core-el, .fx-ring-el { animation: none !important; }
+}
