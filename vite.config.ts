@@ -85,11 +85,13 @@ if (CONFIG_PROJECT_ID && urlProjectId && urlProjectId !== CONFIG_PROJECT_ID) {
 }
 
 export default defineConfig({
-  // Vercel needs Nitro's Vercel adapter so the TanStack Start server routes and
-  // server functions are deployed as Vercel functions instead of being built
-  // with the config package's Cloudflare default.
+  // Lovable hosts this app on its Cloudflare-based pipeline, and Nitro v3's
+  // preset is named "cloudflare-module" (the bare "cloudflare" name errors
+  // with "Nitro entry is missing"). Note: inside the Lovable build sandbox
+  // this preset is forced to cloudflare-module anyway; this explicit value
+  // matters for local/offline builds so they mirror what Lovable deploys.
   nitro: {
-    preset: "vercel",
+    preset: "cloudflare-module",
     // `public/_headers` is a Cloudflare Pages / Netlify convention that Vercel never
     // reads, so the security headers documented in DOCS.md §14 were inert. Nitro emits
     // them for real on every preset. `/p/**` gets a looser CSP because a `srcDoc`
@@ -111,26 +113,17 @@ export default defineConfig({
   },
   vite: {
     resolve: {
-      // React Email imports legacy `entities/lib/*`. Only alias to its nested
-      // v4 copy when the installer actually created one; otherwise the root
-      // copy already provides these files.
-      alias: fs.existsSync(
-        path.resolve(
-          process.cwd(),
-          "node_modules/@react-email/render/node_modules/entities/lib/decode.js",
-        ),
-      )
-        ? {
-            "entities/lib/decode.js": path.resolve(
-              process.cwd(),
-              "node_modules/@react-email/render/node_modules/entities/lib/decode.js",
-            ),
-            "entities/lib/encode.js": path.resolve(
-              process.cwd(),
-              "node_modules/@react-email/render/node_modules/entities/lib/encode.js",
-            ),
-          }
-        : {},
+      // React Email imports the legacy sub-paths `entities/lib/decode.js`.
+      // Those files only exist in a nested entities@4 copy whose availability
+      // depends on the installer's hoisting (Lovable's build sandbox had the
+      // file at config time but could not load it at bundle time, failing
+      // every build since Sept 30). The files are now vendored in
+      // vendor/entities-legacy/ (copied verbatim from entities@4.5.0) so the
+      // alias is unconditional and layout-independent.
+      alias: {
+        "entities/lib/decode.js": path.resolve(__dirname, "vendor/entities-legacy/decode.js"),
+        "entities/lib/encode.js": path.resolve(__dirname, "vendor/entities-legacy/encode.js"),
+      },
     },
     // Published builds occasionally miss the VITE_* injection, which crashed the
     // whole app with "Missing Supabase environment variable(s)" / "Invalid API
