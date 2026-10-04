@@ -462,7 +462,7 @@ function SourceControlTab() {
 }
 
 function PublishingTab() {
-  return <div className="space-y-5"><div><h2 className="font-display text-lg font-semibold">Publishing</h2><p className="text-sm text-muted-foreground">Black Hole publishing and Vercel deployment live inside each project, where deployment status can be verified.</p></div><Button asChild><Link to="/dashboard"><Rocket /> Open a project</Link></Button></div>;
+  return <div className="space-y-5"><div><h2 className="font-display text-lg font-semibold">Publishing</h2><p className="text-sm text-muted-foreground">Black Hole publishing lives inside each project, where deployment status can be verified.</p></div><Button asChild><Link to="/dashboard"><Rocket /> Open a project</Link></Button></div>;
 }
 
 function NotificationsTab() {

@@ -36,7 +36,6 @@ import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import { injectXray, xrayPromptFor, type XrayEditRequest } from "@/components/workspace/xray";
 import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
-import { VercelPublish } from "@/components/workspace/VercelPublish";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ConsolePanel } from "@/components/agent/run/ConsolePanel";
@@ -430,7 +429,7 @@ function Workspace() {
                   rel="noreferrer"
                   className="hidden items-center gap-1 text-xs text-accent hover:underline sm:flex"
                 >
-                  {projectQ.data.slug}.cosmic.host <ExternalLink className="h-3 w-3" />
+                  blackwhole.online/p/{projectQ.data.slug} <ExternalLink className="h-3 w-3" />
                 </a>
               )}
                <Button type="button" variant="outline" size="icon-sm"
@@ -654,11 +653,10 @@ function PublishDialog({
           <DialogTitle className="font-display">Publish your site</DialogTitle>
           <DialogDescription>
             Choose a name. Your site goes live at{" "}
-            <span className="text-accent">name.cosmic.host</span>.
+            <span className="text-accent">blackwhole.online/p/name</span>.
           </DialogDescription>
         </DialogHeader>
 
-        <VercelPublish projectId={projectId} />
 
         {!slug ? (
           <div className="space-y-4">
