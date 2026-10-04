@@ -64,6 +64,8 @@ function googleDirectProvider() {
     baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
     supportsStructuredOutputs: true,
     headers: { Authorization: `Bearer ${key}` },
+    // Gemini 3 tool loops fail on the second call without this (see below).
+    fetch: googleSignatureFetch(),
   });
 }
 
@@ -97,6 +99,128 @@ export function isByok(model?: string | null): boolean {
   return !!model && model.startsWith("byok|");
 }
 
+
+/**
+ * Gemini 3 models attach a `thought_signature` to every function call. Google
+ * returns it (OpenAI-compat shape) as
+ *   tool_calls[].extra_content.google.thought_signature
+ * and rejects the follow-up request of a tool loop with 400 "Function call is
+ * missing a thought_signature" when a replayed functionCall part has lost it —
+ * which is exactly what happens if the AI SDK's OpenAI-compatible converter
+ * re-serialises the assistant turn, because it drops unknown fields.
+ *
+ * This fetch wrapper closes the loop: it scans every Google response (JSON or
+ * SSE) for tool-call signatures and re-injects them into the replayed
+ * assistant tool_calls of later requests, so multi-step tool loops keep working
+ * on Gemini 3+ with either the project's own key or a user's BYOK key.
+ */
+const googleThoughtSignatures = new Map<string, string>();
+
+function collectGoogleToolSignatures(json: unknown): void {
+  const j = json as {
+    choices?: {
+      message?: { tool_calls?: ToolCallWithSignature[] };
+      delta?: { tool_calls?: ToolCallWithSignature[] };
+    }[];
+  };
+  for (const choice of j?.choices ?? []) {
+    for (const tc of [
+      ...(choice?.message?.tool_calls ?? []),
+      ...(choice?.delta?.tool_calls ?? []),
+    ]) {
+      const sig = tc?.extra_content?.google?.thought_signature;
+      if (typeof tc?.id === "string" && typeof sig === "string") {
+        googleThoughtSignatures.set(tc.id, sig);
+      }
+    }
+  }
+}
+
+type ToolCallWithSignature = {
+  id?: string;
+  extra_content?: { google?: { thought_signature?: string } };
+};
+
+export function googleSignatureFetch(): typeof fetch {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    let body = init?.body;
+    if (typeof body === "string") {
+      try {
+        const parsed = JSON.parse(body) as {
+          messages?: { tool_calls?: { id?: string; extra_content?: unknown }[] }[];
+        };
+        let touched = false;
+        for (const message of parsed?.messages ?? []) {
+          for (const tc of message?.tool_calls ?? []) {
+            const sig = tc?.id ? googleThoughtSignatures.get(tc.id) : undefined;
+            if (sig) {
+              tc.extra_content = {
+                ...(tc.extra_content as object | undefined ?? {}),
+                google: { thought_signature: sig },
+              };
+              touched = true;
+            }
+          }
+        }
+        if (touched) body = JSON.stringify(parsed);
+      } catch {
+        // Not JSON or unexpected shape — send the body through untouched.
+      }
+    }
+    const res = await fetch(input, (body !== undefined ? { ...init, body } : init) as RequestInit);
+
+    if (!res.ok || !res.body) return res;
+    const contentType = res.headers.get("content-type") ?? "";
+
+    const scanSse = (stream: ReadableStream<Uint8Array>) => {
+      const reader = stream.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      void (async () => {
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let newline: number;
+            while ((newline = buffer.indexOf("\n")) >= 0) {
+              const line = buffer.slice(0, newline).trim();
+              buffer = buffer.slice(newline + 1);
+              if (line.startsWith("data:")) {
+                const payload = line.slice(5).trim();
+                if (payload && payload !== "[DONE]") {
+                  try { collectGoogleToolSignatures(JSON.parse(payload)); } catch { /* partial chunk */ }
+                }
+              }
+            }
+          }
+          const tail = buffer.trim();
+          if (tail.startsWith("data:")) {
+            try { collectGoogleToolSignatures(JSON.parse(tail.slice(5).trim())); } catch { /* ignore */ }
+          }
+        } catch {
+          // The scan stream is best-effort; never break the real one.
+        }
+      })();
+    };
+
+    if (contentType.includes("application/json")) {
+      try { collectGoogleToolSignatures(await res.clone().json()); } catch { /* ignore */ }
+      return res;
+    }
+    if (contentType.includes("text/event-stream")) {
+      const [main, scan] = res.body.tee();
+      scanSse(scan);
+      return new Response(main, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: res.headers,
+      });
+    }
+    return res;
+  }) as typeof fetch;
+}
+
 function byokProvider(token: string) {
   const [, , format, baseUrl, ...rest] = token.split("|");
   const modelId = rest.join("|");
@@ -124,6 +248,8 @@ function byokProvider(token: string) {
       baseURL: `${base.replace(/\/openai$/, "")}/openai`,
       supportsStructuredOutputs: true,
       headers: { Authorization: `Bearer ${apiKey}` },
+      // Gemini 3 tool loops fail on the second call without this (see above).
+      fetch: googleSignatureFetch(),
     })(modelId);
   }
   return createOpenAICompatible({
