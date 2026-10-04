@@ -5,7 +5,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgentContext } from "@/components/agent/agent-context";
 import { AgentFace, type FaceState } from "@/components/agent/AgentFace";
-import { RunCard } from "@/components/agent/run/RunCard";
+import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -149,6 +149,7 @@ function SuperagentChat() {
   const [input, setInput] = useState("");
   const [mobileView, setMobileView] = useState<"chat" | "browser">("chat");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const runStartedAt = useRef<number>(0);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -177,6 +178,9 @@ function SuperagentChat() {
 
   const busy = status === "submitted" || status === "streaming";
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+  if (busy && !runStartedAt.current) runStartedAt.current = Date.now();
+  if (!busy) runStartedAt.current = 0;
+
   const runningTool = busy
     ? ((lastAssistant?.parts ?? []) as AnyPart[])
         .filter((p) => p.type?.startsWith("tool-") && p.state !== "output-available")
@@ -273,15 +277,11 @@ function SuperagentChat() {
             return (
               <div key={message.id} className="space-y-1.5">
                 {message.role === "assistant" && tools.length > 0 && (
-                  <RunCard
-                    parts={parts}
-                    streaming={busy && message.id === messages[messages.length - 1]?.id}
-                    title={
-                      busy && message.id === messages[messages.length - 1]?.id
-                        ? "Superagent is working"
-                        : undefined
-                    }
-                  />
+                  busy && message.id === messages[messages.length - 1]?.id ? (
+                    <LiveRun parts={parts} streaming startedAt={runStartedAt.current} />
+                  ) : (
+                    <RunSummaryMessage parts={parts} messageId={message.id} />
+                  )
                 )}
                 {text && (
                   <Message from={message.role === "user" ? "user" : "assistant"}>

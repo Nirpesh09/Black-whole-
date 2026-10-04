@@ -21,7 +21,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { collectActivity, type Activity, type AnyPart } from "@/components/agent/activity";
 import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent-run-summary";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
-import { PHASE_ACCENT, INK } from "./tokens";
+import { PHASE_ACCENT } from "./tokens";
+
+/** All agent text is dark black — the whole run reads as ink. */
+const BLACK = "text-[#0A0A0A]";
+const BLACK_META = "text-slate-700";
 
 /* ------------------------------ glow orb -------------------------------- */
 
@@ -73,10 +77,10 @@ function StepLine({ step, accent }: { step: Activity["steps"][number]; accent: s
       <span
         className={`agent-ellipsis min-w-0 truncate text-[13px] leading-5 ${
           running
-            ? `font-medium text-slate-900`
+            ? `agent-live-glow font-medium text-[#0A0A0A]`
             : step.status === "error"
               ? "text-red-600"
-              : INK.meta
+              : BLACK_META
         }`}
       >
         {stepLine(step)}
@@ -135,19 +139,19 @@ export function LiveRun({
       {!hasEvents && (
         <div className="flex items-center gap-2.5 py-1">
           <GlowOrb accent={accent} />
-          <span className="agent-ellipsis text-[13px] font-medium text-slate-900">Thinking</span>
+          <span className="agent-ellipsis agent-live-glow text-[13px] font-medium text-[#0A0A0A]">Thinking</span>
         </div>
       )}
 
       {/* The short summary of what the agent is about to do. */}
       {lead && (
-        <p className={`pb-1.5 text-[13.5px] leading-5 ${INK.body}`}>
+        <p className={`agent-live-glow pb-1.5 text-[13.5px] font-medium leading-5 text-[#0A0A0A]`}>
           {lead}
         </p>
       )}
 
       {hidden > 0 && (
-        <p className={`pl-[18px] text-[11px] leading-4 ${INK.faint}`}>+{hidden} earlier steps</p>
+        <p className={`pl-[18px] text-[11px] leading-4 ${BLACK_META}`}>+{hidden} earlier steps</p>
       )}
 
       {visible.map((step) => (
@@ -158,14 +162,14 @@ export function LiveRun({
       {steps.length > 0 && !steps.some((s) => s.status === "running") && activity.phase?.note && (
         <div className="flex items-center gap-2.5 py-[3px]">
           <GlowOrb accent={accent} size={7} />
-          <span className="agent-ellipsis truncate text-[13px] font-medium text-slate-900">
+          <span className="agent-ellipsis agent-live-glow truncate text-[13px] font-medium text-[#0A0A0A]">
             {activity.phase.note}
           </span>
         </div>
       )}
 
       {elapsed > 0 && (
-        <p className={`pt-1 text-[11px] tabular-nums ${INK.faint}`}>{elapsed}s</p>
+        <p className={`pt-1 text-[11px] tabular-nums ${BLACK_META}`}>{elapsed}s</p>
       )}
     </div>
   );
@@ -181,7 +185,7 @@ function RunSummaryMessage({
   onOpenActivity,
 }: {
   parts: AnyPart[];
-  projectId: string;
+  projectId?: string;
   messageId: string;
   onUndo?: () => void;
   onOpenActivity?: (activity: Activity, parts: AnyPart[]) => void;
@@ -199,8 +203,11 @@ function RunSummaryMessage({
   const verdict = summary ? summaryVerdict(summary) : null;
   const rate = useServerFn(rateAgentMessage);
   const [rating, setRating] = useState<1 | -1 | null>(null);
+  // Ratings and undo only make sense inside a project chat.
+  const canRate = !!projectId;
   const submitRating = useCallback(
     async (value: 1 | -1) => {
+      if (!projectId) return;
       setRating(value);
       const result = await rate({ data: { projectId, messageId, rating: value } });
       if (!result.ok) {
@@ -233,13 +240,13 @@ function RunSummaryMessage({
   return (
     <div className="min-w-0 space-y-2">
       {body && (
-        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-slate-700">{body}</div>
+        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[#0A0A0A]">{body}</div>
       )}
 
       {summary && (
         <div className="space-y-1.5">
           {/* Headline: what happened, in one honest line. */}
-          <p className="text-[12px] font-medium text-slate-900">
+          <p className="text-[12px] font-semibold text-[#0A0A0A]">
             {verdict?.ok ? "Run complete" : "Completed with issues"}
             {summary.durationMs ? ` · ${formatRunDuration(summary.durationMs)}` : ""}
             {summary.intentLabel ? ` · ${summary.intentLabel}` : ""}
@@ -250,12 +257,12 @@ function RunSummaryMessage({
           )}
 
           {facts.length > 0 && (
-            <p className={`text-[12px] leading-5 ${INK.meta}`}>{facts.join(" · ")}</p>
+            <p className={`text-[12px] leading-5 ${BLACK_META}`}>{facts.join(" · ")}</p>
           )}
 
           {/* What was actually written, from the real end-of-run file list. */}
           {summary.projectFiles.length > 0 && (
-            <p className={`break-words text-[11.5px] leading-5 ${INK.faint}`}>
+            <p className={`break-words text-[11.5px] leading-5 ${BLACK_META}`}>
               {summary.projectFiles.map((f) => basename(f.path)).join("  ·  ")}
             </p>
           )}
@@ -275,11 +282,13 @@ function RunSummaryMessage({
 
       {/* Light actions — plain text buttons, no card chrome. */}
       <div className="flex items-center gap-3 pt-0.5">
+        {canRate && (
+        <>
         <button
           type="button"
           onClick={() => submitRating(1)}
           className={`flex items-center gap-1 text-[11.5px] transition-colors ${
-            rating === 1 ? "font-semibold text-emerald-700" : `${INK.meta} hover:text-slate-700`
+            rating === 1 ? "font-semibold text-emerald-700" : `${BLACK_META} hover:text-slate-700`
           }`}
         >
           <ThumbsUp className="h-3 w-3" /> Good
@@ -288,16 +297,18 @@ function RunSummaryMessage({
           type="button"
           onClick={() => submitRating(-1)}
           className={`flex items-center gap-1 text-[11.5px] transition-colors ${
-            rating === -1 ? "font-semibold text-red-600" : `${INK.meta} hover:text-slate-700`
+            rating === -1 ? "font-semibold text-red-600" : `${BLACK_META} hover:text-slate-700`
           }`}
         >
           <ThumbsDown className="h-3 w-3" /> Needs work
         </button>
+        </>
+        )}
         {onUndo && (
           <button
             type="button"
             onClick={onUndo}
-            className={`flex items-center gap-1 text-[11.5px] transition-colors ${INK.meta} hover:text-slate-700`}
+            className={`flex items-center gap-1 text-[11.5px] transition-colors ${BLACK_META} hover:text-slate-700`}
           >
             <RotateCcw className="h-3 w-3" /> Undo
           </button>
@@ -306,7 +317,7 @@ function RunSummaryMessage({
           <button
             type="button"
             onClick={() => onOpenActivity(activity, parts)}
-            className={`text-[11.5px] transition-colors ${INK.meta} hover:text-slate-700`}
+            className={`text-[11.5px] transition-colors ${BLACK_META} hover:text-slate-700`}
           >
             Full timeline
           </button>

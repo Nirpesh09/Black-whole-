@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { Check, Pencil, Layers, FileCode2, Palette } from "lucide-react";
+
+/**
+ * The agent's plan, rendered as PLAIN TEXT — no card, no borders, no chrome.
+ * The plan text breathes with the same glow the live run uses while it waits
+ * for approval. Approval still sends a real message back into the same chat,
+ * so the decision lives in the transcript.
+ */
 
 export type AgentPlan = {
   title?: string;
@@ -13,12 +19,9 @@ export type AgentPlan = {
   awaiting_approval?: boolean;
 };
 
+const INK = "text-[#0A0A0A]";
+const INK_META = "text-slate-700";
 
-/**
- * The plan card the agent streams before it writes any code. Nothing is built
- * until the user presses "Approve & build" — the button sends a real message
- * back into the same chat, so approval lives in the transcript.
- */
 export function PlanCard({
   plan,
   disabled,
@@ -36,68 +39,45 @@ export function PlanCard({
   const [editing, setEditing] = useState(false);
   const [change, setChange] = useState("");
 
-  const Row = ({
-    icon,
-    label,
-    value,
-  }: {
-    icon: React.ReactNode;
-    label: string;
-    value?: string;
-  }) =>
-    value ? (
-      <div className="flex gap-2.5 px-4 py-2 text-xs">
-        <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
-        <span className="w-28 shrink-0 font-medium text-muted-foreground">{label}</span>
-        <span className="min-w-0 flex-1 text-foreground">{value}</span>
-      </div>
-    ) : null;
+  const rows: string[] = [];
+  if (plan.design_direction) rows.push(`Design — ${plan.design_direction}`);
+  if (plan.pages?.length) rows.push(`Pages — ${plan.pages.join(", ")}`);
+  if (plan.sections?.length) rows.push(`Sections — ${plan.sections.join(", ")}`);
+  if (plan.files?.length) rows.push(`Files — ${plan.files.join(", ")}`);
 
   return (
-    <div className="my-2 overflow-hidden rounded-xl border border-border/70 bg-card/70">
-      <div className="border-b border-border/60 px-4 py-2.5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          {interactive ? "Action plan" : "Action plan · active"}
-        </p>
-        <p className="text-sm font-semibold text-foreground">{plan.title || "Proposed build"}</p>
-      </div>
+    <div className="space-y-1.5">
+      <p className={`text-[13.5px] font-semibold ${interactive ? "agent-live-glow" : ""} ${INK}`}>
+        {plan.title || "Proposed build"}
+      </p>
 
-      <div className="divide-y divide-border/40">
-        <Row icon={<Palette className="h-3.5 w-3.5" />} label="Design" value={plan.design_direction} />
-        <Row icon={<Layers className="h-3.5 w-3.5" />} label="Pages" value={plan.pages?.join(", ")} />
-        <Row
-          icon={<Layers className="h-3.5 w-3.5" />}
-          label="Sections"
-          value={plan.sections?.join(", ")}
-        />
-        <Row
-          icon={<FileCode2 className="h-3.5 w-3.5" />}
-          label="Files"
-          value={plan.files?.join(", ")}
-        />
-      </div>
+      {rows.map((row) => (
+        <p key={row} className={`text-[13px] leading-5 ${INK}`}>
+          {row}
+        </p>
+      ))}
 
       {plan.steps?.length ? (
-        <ol className="space-y-1 border-t border-border/40 px-4 py-2.5 text-xs text-muted-foreground">
+        <div className="space-y-0.5">
           {plan.steps.map((s, i) => (
-            <li key={i}>
+            <p key={i} className={`text-[12.5px] leading-5 ${INK_META}`}>
               {i + 1}. {s}
-            </li>
+            </p>
           ))}
-        </ol>
+        </div>
       ) : null}
 
       {editing && interactive ? (
-        <div className="border-t border-border/60 p-3">
+        <div className="space-y-1.5">
           <textarea
             autoFocus
             rows={2}
             value={change}
             onChange={(e) => setChange(e.target.value)}
             placeholder="What should change in this plan?"
-            className="w-full resize-none rounded-lg border border-border/70 bg-background px-3 py-2 text-xs outline-none"
+            className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none"
           />
-          <div className="mt-2 flex gap-2">
+          <div className="flex gap-3">
             <button
               disabled={!change.trim() || disabled}
               onClick={() => {
@@ -105,42 +85,39 @@ export function PlanCard({
                 setEditing(false);
                 setChange("");
               }}
-              className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-40"
+              className={`text-[12.5px] font-medium ${INK} disabled:opacity-40 hover:underline`}
             >
               Update plan
             </button>
             <button
               onClick={() => setEditing(false)}
-              className="rounded-lg border border-border/70 px-3 py-1.5 text-xs"
+              className={`text-[12.5px] ${INK_META} hover:underline`}
             >
               Cancel
             </button>
           </div>
         </div>
       ) : interactive ? (
-        <div className="flex flex-wrap gap-2 border-t border-border/60 p-3">
+        <div className="flex flex-wrap gap-4 pt-0.5">
           <button
             disabled={disabled}
             onClick={() => onApprove(plan)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-40"
+            className={`text-[12.5px] font-semibold ${INK} disabled:opacity-40 hover:underline`}
           >
-            <Check className="h-3.5 w-3.5" />
             Approve &amp; build
           </button>
           <button
             disabled={disabled}
             onClick={() => setEditing(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 px-3 py-1.5 text-xs disabled:opacity-40"
+            className={`text-[12.5px] ${INK_META} disabled:opacity-40 hover:underline`}
           >
-            <Pencil className="h-3.5 w-3.5" />
             Edit plan
           </button>
         </div>
       ) : (
-        <div className="flex items-center gap-2 border-t border-border/60 px-4 py-2.5 text-[11px] text-muted-foreground">
-          <Check className="h-3.5 w-3.5 text-emerald-500" />
+        <p className={`text-[11.5px] ${INK_META}`}>
           Following this plan and reporting each verified step below.
-        </div>
+        </p>
       )}
     </div>
   );
@@ -169,7 +146,6 @@ export function latestPendingPlan(messages: { parts?: any[] }[]): AgentPlan | nu
   }
   return null;
 }
-
 
 export function approvalMessage(plan: AgentPlan): string {
   return `Approved — build this plan exactly as proposed:\n${JSON.stringify(plan)}`;

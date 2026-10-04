@@ -143,7 +143,7 @@ function Bubble({
   return (
     <div className="flex gap-2.5">
       <div
-        className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-indigo-600 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ${streaming ? "run-chip-breathe" : ""}`}
+        className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center text-[#0A0A0A] ${streaming ? "run-chip-breathe" : ""}`}
         style={streaming ? ({ "--run-accent": liveHue } as React.CSSProperties) : undefined}
       >
         <Bot className="h-3.5 w-3.5" />
@@ -155,7 +155,7 @@ function Bubble({
           <LiveRun parts={parts} streaming startedAt={startedAt} />
         ) : awaiting ? (
           plainText && (
-            <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-slate-700">
+            <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[#0A0A0A]">
               {plainText}
             </div>
           )

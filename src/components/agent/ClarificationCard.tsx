@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
 
 /**
  * PHASE 2 — the real clarifying question.
@@ -61,18 +60,18 @@ export function ClarificationCard({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22 }}
-      className="rounded-xl border border-border bg-card p-3.5"
+      className="space-y-1.5"
     >
       {clarification.reason && (
-        <p className="text-sm text-muted-foreground">{clarification.reason}</p>
+        <p className="text-[12.5px] text-slate-700">{clarification.reason}</p>
       )}
-      <p className="mt-2 text-sm font-medium text-foreground">{clarification.question}</p>
+      <p className="agent-live-glow text-[13.5px] font-semibold text-[#0A0A0A]">{clarification.question}</p>
 
-      <div className="mt-3 space-y-1.5">
+      <div className="space-y-0.5">
         {clarification.options.map((opt) => (
           <label
             key={opt}
-            className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-secondary/60"
+            className="flex cursor-pointer items-center gap-2 py-0.5 text-[13px] text-[#0A0A0A] hover:underline"
           >
             <input
               type="radio"
@@ -85,7 +84,7 @@ export function ClarificationCard({
             <span>{opt}</span>
           </label>
         ))}
-        <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-secondary/60">
+        <label className="flex cursor-pointer items-center gap-2 py-0.5 text-[13px] text-[#0A0A0A] hover:underline">
           <input
             type="radio"
             name={`clarify-${clarification.question}`}
@@ -102,23 +101,23 @@ export function ClarificationCard({
             onChange={(e) => setOther(e.target.value)}
             disabled={sent || disabled}
             placeholder="Tell the agent what you want"
-            className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm outline-none focus:border-primary"
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-[#0A0A0A] outline-none focus:border-slate-400"
           />
         )}
       </div>
 
-      <Button
-        size="sm"
-        className="mt-3"
+      <button
+        type="button"
         disabled={!canSend}
         onClick={() => {
           if (!canSend) return;
           setSent(true);
           onSubmit(answer);
         }}
+        className="text-[12.5px] font-semibold text-[#0A0A0A] disabled:opacity-40 hover:underline"
       >
         {sent ? "Answer sent" : "Submit"}
-      </Button>
+      </button>
     </motion.div>
   );
 }
