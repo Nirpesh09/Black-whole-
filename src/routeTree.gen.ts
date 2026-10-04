@@ -65,7 +65,6 @@ import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenticated/agent.memory'
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
-import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
@@ -357,11 +356,6 @@ const AuthenticatedWorkspaceProjectIdRoute =
     path: '/workspace/$projectId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ApiPublicVercelCallbackRoute = ApiPublicVercelCallbackRouteImport.update({
-  id: '/api/public/vercel/callback',
-  path: '/api/public/vercel/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -425,7 +419,6 @@ export interface FileRoutesByFullPath {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
-  '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
@@ -482,7 +475,6 @@ export interface FileRoutesByTo {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
-  '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
@@ -543,7 +535,6 @@ export interface FileRoutesById {
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
-  '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
@@ -604,7 +595,6 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/agent/'
-    | '/api/public/vercel/callback'
     | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -661,7 +651,6 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/agent'
-    | '/api/public/vercel/callback'
     | '/lovable/email/transactional/preview'
   id:
     | '__root__'
@@ -721,7 +710,6 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/settings'
     | '/_authenticated/workspace/$projectId'
     | '/_authenticated/agent/'
-    | '/api/public/vercel/callback'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
@@ -754,7 +742,6 @@ export interface RootRouteChildren {
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
-  ApiPublicVercelCallbackRoute: typeof ApiPublicVercelCallbackRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -1152,13 +1139,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspaceProjectIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/public/vercel/callback': {
-      id: '/api/public/vercel/callback'
-      path: '/api/public/vercel/callback'
-      fullPath: '/api/public/vercel/callback'
-      preLoaderRoute: typeof ApiPublicVercelCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -1281,7 +1261,6 @@ const rootRouteChildren: RootRouteChildren = {
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
-  ApiPublicVercelCallbackRoute: ApiPublicVercelCallbackRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport

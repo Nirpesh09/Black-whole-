@@ -66,7 +66,7 @@ export function HealthTab() {
         />
         <Stat label="Published" value={String(data.publishedProjects)} />
         <Stat
-          label="Vercel success"
+          label="Old Vercel deploys"
           value={pct(data.vercelSuccessRate)}
           hint={`${data.vercelAttempts} attempt(s)`}
         />
