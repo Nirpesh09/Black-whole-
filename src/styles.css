@@ -40,13 +40,8 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
 
-  /* Plus Jakarta Sans + Syne are the faces this repo actually ships via
-     @fontsource (see the imports at the top of this file) and the ones
-     `.workspace-root` already uses. This used to name "Cormorant Garamond",
-     which was never loaded from anywhere, so all 20 routes outside
-     `.workspace-root` silently rendered body copy in Georgia. */
-  --font-sans: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
-  --font-display: "Syne", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -161,8 +156,8 @@
 }
 
 .workspace-root {
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-display: "Syne", system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif;
   --background: #050607;
   --foreground: #f5f7fa;
   --card: #111518;
@@ -239,7 +234,7 @@
 
 .model-cost-b {
   color: #ff6a00;
-  font-family: "Syne", system-ui, sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   box-shadow: 0 0 22px rgba(255, 106, 0, 0.28);
 }
@@ -526,15 +521,13 @@
   }
 }
 
-/* Homepage hero headlines: explicit contrast keeps animated copy visible over every background.
-   Each rotating message gets its own font pairing + color treatment so the headline never
-   feels static — a mix of weight, italics, and gradient fills while staying readable. */
+/* Homepage hero headlines: explicit contrast keeps animated copy visible over every background. */
 .hero-message {
   display: block;
   max-width: min(92vw, 900px);
   margin: 0;
   color: #ffffff;
-  font-family: "Outfit", Inter, sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(2.75rem, 8.4vw, 6.4rem);
   font-style: normal;
   font-weight: 800;
@@ -548,7 +541,7 @@
 /* 1 — plain, bold, high-contrast white */
 .hero-message--orbit {
   color: #ffffff;
-  font-family: "Outfit", Inter, sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
 }
 
@@ -558,22 +551,19 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.045em;
   text-shadow: none;
 }
 
-/* 3 — italic serif-leaning display, rose → violet gradient.
-   Uses the platform serif deliberately: no italic webfont is loaded in this repo,
-   so naming one here (it used to name "Cormorant Garamond") only produced a
-   silent fallback with an extra failed lookup. */
+/* 3 — italic display, rose → violet gradient. */
 .hero-message--change {
   background: linear-gradient(110deg, #fca5a5 0%, #f0abfc 50%, #a5b4fc 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-display);
   font-weight: 700;
   font-style: italic;
   letter-spacing: -0.03em;
@@ -586,7 +576,7 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font-family: "Outfit", Inter, sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.07em;
   text-shadow: none;
