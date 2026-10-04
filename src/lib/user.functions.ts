@@ -1,27 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { ULTRA_MONTHLY_CREDITS } from "./plans";
 
-// Usage-based model: generous monthly allowance instead of tiny daily cap.
-const STARTUP_CREDITS = 500;  // ~100 builds worth; resets monthly
-const MONTHLY_TOPUP = 500;    // monthly allowance (no daily drip)
-export const REFERRAL_BONUS = 50;
-
-/** Monthly allowance per plan. Paid plans get the credits their plan includes. */
-export const PLAN_ALLOWANCE: Record<string, number> = {
-  free: 500,
-  pro: 2000,
-  premium: 3500,
-};
-
-export function allowanceForPlan(plan?: string | null): number {
-  return PLAN_ALLOWANCE[plan ?? "free"] ?? MONTHLY_TOPUP;
-}
-
-function thisMonth() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
+/**
+ * Billing model (Oct 2026): standard builds are NOT metered.
+ *   free    — you build with your own connected provider key.
+ *   pro     — hosted Power & Max builds are included in the plan.
+ *   premium — everything in Pro plus Ultra runs (frontier models like GPT-6)
+ *             on workspace keys. Ultra runs are the ONLY metered resource.
+ * The credits row still exists for every account because it carries
+ * ultra_balance / ultra_period, the Ultra-run allowance.
+ */
+export const REFERRAL_BONUS_ULTRA_RUNS = 1;
 
 function genReferralCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -31,100 +22,20 @@ function genReferralCode() {
 }
 
 /**
- * Real credit reconciliation. Creates the row for a brand-new account and
- * applies the monthly allowance whenever the stored period is behind the
- * current month. Called from BOTH onboarding and every `getMe`, so the
- * balance a user sees is always the true, up-to-date balance instead of a
- * stale number left over from the month they signed up.
+ * Credits are NOT metered for Free or Pro users: Free builds on the user's
+ * own provider key and Pro's hosted Power & Max modes are included in the
+ * plan. This only makes sure the credits row exists — it carries ultra_balance,
+ * the Ultra-run allowance for the Premium plan. Race-proof via ON CONFLICT
+ * DO NOTHING, and it never writes grants or ledger entries.
  */
-async function reconcileCredits(
-  userId: string,
-  plan?: string | null,
-): Promise<{ balance: number; period: string; allowance: number }> {
+async function reconcileCredits(userId: string): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const period = thisMonth();
-  // credits.last_daily_claim is a DATE column: Postgres rejects the bare
-  // "YYYY-MM" month string with `invalid input syntax for type date`, which
-  // silently swallowed every welcome-grant insert (audit finding: balances
-  // showed 0 despite ledger entries). Always write the first of the month.
-  const periodDate = `${period}-01`;
-  const allowance = allowanceForPlan(plan);
-
-  let row: { balance: number | null; last_daily_claim: string | null } | null;
-  {
-    const { data } = await supabaseAdmin
-      .from("credits")
-      .select("balance, last_daily_claim")
-      .eq("user_id", userId)
-      .maybeSingle();
-    row = (data as { balance: number | null; last_daily_claim: string | null } | null) ?? null;
-  }
-
-  if (!row) {
-    // Race-proof welcome grant: signup fires several concurrent setup calls,
-    // and a naive check-then-insert let every one of them insert a row (the
-    // audit caught 4x welcome bonuses). ON CONFLICT DO NOTHING means only ONE
-    // call actually creates the row — the others see zero returned rows and
-    // skip the ledger entry entirely.
-    const { data: created } = await supabaseAdmin
-      .from("credits")
-      .upsert(
-        { user_id: userId, balance: STARTUP_CREDITS, last_daily_claim: periodDate },
-        { onConflict: "user_id", ignoreDuplicates: true },
-      )
-      .select();
-    if (created && created.length > 0) {
-      await supabaseAdmin.from("credit_ledger").insert({
-        user_id: userId,
-        delta: STARTUP_CREDITS,
-        reason: `Welcome allowance (${STARTUP_CREDITS} credits)`,
-      });
-      return { balance: STARTUP_CREDITS, period, allowance };
-    }
-    // Another concurrent call created the row first — re-read it so the
-    // code below operates on the row that actually exists.
-    if (!row) {
-      const { data: reread } = await supabaseAdmin
-        .from("credits")
-        .select("balance, last_daily_claim")
-        .eq("user_id", userId)
-        .maybeSingle();
-      row = reread as { balance: number | null; last_daily_claim: string | null } | null;
-    }
-    if (!row) {
-      // Should be unreachable now, but never crash signup over a credit read.
-      return { balance: 0, period, allowance };
-    }
-  }
-
-  if ((row.last_daily_claim ?? "").slice(0, 7) === period) {
-    return { balance: row.balance ?? 0, period, allowance };
-  }
-
-  // New month: the allowance refreshes to at least the plan's allowance so
-  // unused credits never inflate the balance indefinitely, and an account is
-  // never left stranded at zero. The UPDATE is guarded with neq(period) so a
-  // concurrent reconciliation can never double-apply the same month, and the
-  // ledger entry is only written when this call actually changed the row.
-  const next = Math.max(row.balance ?? 0, allowance);
-  const delta = next - (row.balance ?? 0);
-  const { data: updated } = await supabaseAdmin
+  await supabaseAdmin
     .from("credits")
-    .update({ balance: next, last_daily_claim: periodDate })
-    .eq("user_id", userId)
-    .neq("last_daily_claim", periodDate)
-    .select();
-  if (updated && updated.length > 0 && delta > 0) {
-    await supabaseAdmin.from("credit_ledger").insert({
-      user_id: userId,
-      delta,
-      reason: `Monthly allowance — ${period}`,
-    });
-  }
-  return { balance: next, period, allowance };
+    .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
 }
 
-// Ensures profile + credits exist, grants welcome bonus, tops up monthly allowance.
+// Ensures profile + credits row exist (Ultra-run carrier). No credit grants — builds are unmetered.
 export const ensureUserSetup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -178,8 +89,8 @@ export const getMe = createServerFn({ method: "GET" })
       .select("plan")
       .eq("id", userId)
       .maybeSingle();
-    // Reconcile first so the balance returned here is the real, current one.
-    await reconcileCredits(userId, planRow?.plan);
+    // Reconcile first so the row (and its Ultra-run balance) is current.
+    await reconcileCredits(userId);
     const [{ data: profile }, { data: credits }, { data: isAdmin }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
       supabase.from("credits").select("*").eq("user_id", userId).maybeSingle(),
@@ -190,7 +101,6 @@ export const getMe = createServerFn({ method: "GET" })
       credits,
       userId,
       isOwner: !!isAdmin,
-      monthlyAllowance: allowanceForPlan(planRow?.plan),
     };
   });
 
@@ -231,36 +141,35 @@ export const getUsageStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const [creditsRes, ledgerRes] = await Promise.all([
-      supabase.from("credits").select("balance, last_daily_claim").eq("user_id", userId).maybeSingle(),
+    const [creditsRes, ledgerRes, profileRes] = await Promise.all([
+      supabase
+        .from("credits")
+        .select("balance, ultra_balance, ultra_period")
+        .eq("user_id", userId)
+        .maybeSingle(),
       supabase
         .from("credit_ledger")
         .select("delta, reason, created_at")
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(50),
+      supabase.from("profiles").select("plan").eq("id", userId).maybeSingle(),
     ]);
 
-    const balance = creditsRes.data?.balance ?? 0;
-    const lastReset = creditsRes.data?.last_daily_claim ?? thisMonth();
-    const ledger = ledgerRes.data ?? [];
+    const plan = ((profileRes.data as { plan?: string } | null)?.plan ?? "free") as string;
+    const ultraBalance =
+      (creditsRes.data as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
+    const ledger = (ledgerRes.data ?? []) as Array<{ delta: number; reason: string; created_at: string }>;
 
-    // Calculate this month's spend
-    const monthStart = `${thisMonth()}-01`;
-    const monthlySpend = ledger
-      .filter((l) => l.created_at >= monthStart && l.delta < 0)
-      .reduce((s, l) => s + Math.abs(l.delta), 0);
-
-    // Next reset date
+    // Next reset date — the Ultra allowance refreshes on the 1st.
     const now = new Date();
     const nextReset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
     return {
-      balance,
-      monthlyAllowance: MONTHLY_TOPUP,
-      monthlySpend,
-      usedPercent: Math.min(100, Math.round((monthlySpend / MONTHLY_TOPUP) * 100)),
-      lastReset,
+      plan,
+      isPremium: plan === "premium",
+      ultraBalance,
+      ultraMonthly: ULTRA_MONTHLY_CREDITS,
       nextReset: nextReset.toISOString(),
       recentActivity: ledger.slice(0, 20),
     };
@@ -282,7 +191,7 @@ export const getReferralInfo = createServerFn({ method: "GET" })
     return {
       code: profile?.referral_code ?? null,
       invitedCount: count ?? 0,
-      bonus: REFERRAL_BONUS,
+      bonus: REFERRAL_BONUS_ULTRA_RUNS,
     };
   });
 
@@ -317,24 +226,31 @@ export const redeemReferral = createServerFn({ method: "POST" })
       .insert({ referrer_id: referrer.id, referred_id: userId });
     if (refErr) return { ok: false, reason: "already_redeemed" as const };
 
+    // Referral rewards are Ultra runs now — standard builds are not metered.
     for (const uid of [referrer.id, userId]) {
       const { data: c } = await supabaseAdmin
         .from("credits")
-        .select("balance")
+        .select("ultra_balance")
         .eq("user_id", uid)
         .maybeSingle();
-      const base = c?.balance ?? 0;
+      const base = (c as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
       await supabaseAdmin
         .from("credits")
-        .upsert({ user_id: uid, balance: base + REFERRAL_BONUS }, { onConflict: "user_id" });
+        .upsert(
+          { user_id: uid, ultra_balance: base + REFERRAL_BONUS_ULTRA_RUNS } as never,
+          { onConflict: "user_id" },
+        );
       await supabaseAdmin.from("credit_ledger").insert({
         user_id: uid,
-        delta: REFERRAL_BONUS,
-        reason: uid === userId ? "Referral bonus (joined via invite)" : "Referral bonus (invited a friend)",
+        delta: 0,
+        reason:
+          uid === userId
+            ? `Referral bonus (+${REFERRAL_BONUS_ULTRA_RUNS} Ultra run)`
+            : `Referral bonus — invited a friend (+${REFERRAL_BONUS_ULTRA_RUNS} Ultra run)`,
       });
     }
 
-    return { ok: true, bonus: REFERRAL_BONUS };
+    return { ok: true, bonus: REFERRAL_BONUS_ULTRA_RUNS };
   });
 
 // ===================== OWNER / ADMIN PANEL =====================

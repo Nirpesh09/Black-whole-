@@ -4,16 +4,16 @@ import { DocTitle, Lead, H2, H3, P, UL, Table, Note } from "@/components/docs/do
 export const Route = createFileRoute("/docs/credits")({
   head: () => ({
     meta: [
-      { title: "Black Hole credits and plans explained" },
+      { title: "Black Hole plans and Ultra runs explained" },
       {
         name: "description",
         content:
-          "What a Black Hole credit is, what each action costs, how the daily free allowance works, what Pro unlocks, and how billing and cancellation are handled.",
+          "How Black Hole billing works: standard builds are not metered — Free builds on your own key, Pro is hosted and included — and only Ultra runs (frontier models like GPT-6) are metered for Premium.",
       },
-      { property: "og:title", content: "Black Hole credits and plans explained" },
+      { property: "og:title", content: "Black Hole plans and Ultra runs explained" },
       {
         property: "og:description",
-        content: "Credit costs per action, the daily allowance, what Pro unlocks, and billing.",
+        content: "No credit meter for standard builds — only Ultra runs are metered, for Premium.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -25,55 +25,59 @@ export const Route = createFileRoute("/docs/credits")({
 function Credits() {
   return (
     <article>
-      <DocTitle kicker="Reference">Credits and plans</DocTitle>
+      <DocTitle kicker="Reference">Plans and Ultra runs</DocTitle>
       <Lead>
-        Credits measure the work Black Hole does on your behalf using its own hosted models. Actions that
-        cost real compute cost credits; conversation does not. If you build with your own provider
-        key, credits are not consumed at all — you pay your provider directly instead.
+        Standard builds are not metered. On the Free plan you build with your own connected provider
+        key; on Pro the hosted Power & Max modes are included in the plan. The only metered resource
+        is the Ultra run — a build on the frontier model (GPT-6 class), included with the Premium
+        plan.
       </Lead>
 
       <H2 id="costs">What each action costs</H2>
       <Table
-        head={["Action", "Credits", "Notes"]}
+        head={["Action", "Cost", "Notes"]}
         rows={[
-          ["Conversation", "0", "Questions, clarifications, and discussion are always free."],
-          ["Plan", "2", "A full written plan you approve before any files are written."],
-          ["Build or edit", "1", "One pass of file generation, however many files it touches."],
-          ["Full site generation", "3", "A multi-page build from scratch."],
-          ["Web research", "1", "Opening, screenshotting, and reading a page you linked."],
+          ["Conversation", "Free", "Questions, clarifications, and discussion are always free."],
+          ["Plan", "Free", "A full written plan you approve before any files are written."],
+          ["Build or edit", "Free", "One pass of file generation — on your key (Free) or hosted (Pro+)."],
+          ["Full site generation", "Free", "A multi-page build from scratch."],
+          ["Ultra build (GPT-6 class)", "1 Ultra run", "Frontier reasoning model, included with Premium."],
         ]}
       />
       <P>
-        A failed action does not consume credits. If a build stops with an error, the credit is not
-        taken — you are only charged for work that produced a result.
+        A failed Ultra build does not consume a run. If a build stops with an error, the run is
+        returned — you only spend a run on work that produced a result.
       </P>
 
       <H2 id="free">The free plan</H2>
       <P>
-        Free accounts get a daily credit allowance that refreshes every day, plus unlimited use of
-        the builder with their own provider key. The allowance is sized for trying Black Hole out and for
-        light ongoing use: enough to plan and build a small site, not enough to run an agency on.
+        Free accounts build with their own connected provider key, with no meter and nothing to run
+        out of. You pay your provider directly for the tokens you use.
       </P>
       <UL>
-        <li>Daily credits reset automatically; unused credits do not roll over.</li>
-        <li>Conversation, clarification, and previewing never touch the allowance.</li>
-        <li>Connecting your own key removes the ceiling entirely for building.</li>
+        <li>Connect your own key in Settings → AI Providers and build as much as you like.</li>
+        <li>Conversation, clarification, and previewing are always free.</li>
+        <li>3 websites and publishing to a Black Hole subdomain.</li>
       </UL>
 
       <H2 id="pro">What Pro unlocks</H2>
       <UL>
         <li><strong>Hosted Power mode</strong> — Black Hole's own model chain, no provider account needed.</li>
         <li><strong>Hosted Max mode</strong> — the highest-effort chain, for complex multi-page work.</li>
-        <li><strong>A far larger credit allowance</strong>, sized for daily professional use.</li>
+        <li><strong>No credit meter</strong> — hosted builds are included in the plan.</li>
         <li><strong>Priority processing</strong> when the platform is busy.</li>
         <li><strong>The Black Hole Agent</strong>, for automations that run without you sitting there.</li>
       </UL>
-      <Note title="Free accounts and hosted modes">
-        Power and Max run on models Black Hole pays for, so they are Pro-only. Free accounts get the same
-        builder, the same pipeline, and the same UI — they just route the model calls through their
-        own key. See{" "}
+      <Note title="Ultra runs and the Premium plan">
+        The frontier model is expensive to run, so it is metered: Premium includes 2 Ultra runs a
+        month, and you can top up 3 extra runs for $5 whenever you need them. Invite a friend and
+        you both get a free Ultra run. See{" "}
         <Link to="/docs/api-keys" className="font-medium text-[#B23A18] underline">
           Connecting your API key
+        </Link>
+        {" "}or the{" "}
+        <Link to="/pricing" className="font-medium text-[#B23A18] underline">
+          pricing page
         </Link>
         .
       </Note>
@@ -93,9 +97,9 @@ function Credits() {
 
       <H2 id="usage">Checking your usage</H2>
       <P>
-        The usage page shows your current balance, the daily allowance, and a history of what each
-        action cost. If you build with your own key, that page also shows the usage Black Hole recorded
-        per connection so you can reconcile it against your provider's own dashboard.
+        Standard builds have no meter, so there is no balance to watch. Premium members can see
+        their remaining Ultra runs and their history on the usage page. If you build with your own
+        key, your provider's own dashboard is the source of truth for token usage.
       </P>
       <P>
         Current prices are listed on the{" "}

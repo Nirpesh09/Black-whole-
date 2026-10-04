@@ -132,7 +132,7 @@ function PricingPage() {
           </p>
           <p className="mt-1 text-sm opacity-65">
             {ULTRA_PACK.perCredit}. Premium includes {ULTRA_MONTHLY_CREDITS} Ultra runs each month; buy more
-            whenever you need them. Ultra uses noticeably more credits per run.
+            whenever you need them. Ultra runs are the only metered resource — standard builds are included.
           </p>
         </div>
         <button

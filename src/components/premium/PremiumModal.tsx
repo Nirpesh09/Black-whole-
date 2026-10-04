@@ -140,7 +140,7 @@ export function PremiumModal({
         </div>
 
         <p className="px-6 pb-6 text-center text-[11px] text-muted-foreground">
-          Ultra uses noticeably more credits per run than Power or Max. Cancel anytime · Payments secured by Stripe.
+          Ultra runs are the only metered resource — standard builds are included. Cancel anytime · Payments secured by Stripe.
         </p>
       </DialogContent>
     </Dialog>

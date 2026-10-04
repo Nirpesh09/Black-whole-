@@ -404,32 +404,9 @@ export const Route = createFileRoute("/api/build-chat")({
         // the user is in a workspace. This is the safety boundary against false claims.
         const canBuild = intent === "code_generation" && !planMode;
 
-        // Planning is a deeper, more expensive run than a plain build turn.
-        const PLAN_CREDITS = 2;
-        if (planMode) {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: credits } = await supabaseAdmin
-            .from("credits")
-            .select("balance")
-            .eq("user_id", userId)
-            .maybeSingle();
-          const balance = credits?.balance ?? 0;
-          if (balance < PLAN_CREDITS) {
-            return new Response(
-              `Plan mode needs ${PLAN_CREDITS} credits and you have ${balance}. Switch to Build mode or top up.`,
-              { status: 402 },
-            );
-          }
-          await supabaseAdmin
-            .from("credits")
-            .update({ balance: balance - PLAN_CREDITS })
-            .eq("user_id", userId);
-          await supabaseAdmin.from("credit_ledger").insert({
-            user_id: userId,
-            delta: -PLAN_CREDITS,
-            reason: "Plan mode — full plan before build",
-          });
-        }
+        // Plan mode is unmetered: standard builds are included in every plan
+        // (Free on the user's own key, Pro hosted). Ultra models are the only
+        // metered resource, gated on the Ultra-run allowance earlier above.
 
         const system = [
           `You are Black Hole Agent — the concise builder inside Black Hole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,

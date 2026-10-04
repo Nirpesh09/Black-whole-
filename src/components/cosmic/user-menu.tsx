@@ -22,9 +22,10 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
 
   const name = me?.profile?.display_name ?? "Black Hole Builder";
   const initial = name.charAt(0).toUpperCase();
-  const balance = me?.credits?.balance ?? 0;
   const plan = me?.profile?.plan ?? "free";
   const paid = plan === "pro" || plan === "premium";
+  const isPremium = plan === "premium";
+  const ultraRuns = me?.credits?.ultra_balance ?? 0;
 
   function signOut() {
     void cleanSignOut(qc, (opts) => navigate(opts as never));
@@ -32,11 +33,11 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
 
   return (
     <div className="flex items-center gap-3">
-      {showCredits && paid && (
+      {showCredits && isPremium && (
         <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm backdrop-blur sm:flex">
           <Zap className="h-3.5 w-3.5 text-accent" />
-          <span className="font-medium">{balance}</span>
-          <span className="text-muted-foreground">credits</span>
+          <span className="font-medium">{ultraRuns}</span>
+          <span className="text-muted-foreground">Ultra runs</span>
         </div>
       )}
       <DropdownMenu>
@@ -90,7 +91,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
            {paid && (
             <DropdownMenuItem asChild>
               <Link to="/usage" className="cursor-pointer">
-                <BarChart3 className="mr-2 h-4 w-4" /> Usage &amp; credits
+                <BarChart3 className="mr-2 h-4 w-4" /> Usage
               </Link>
             </DropdownMenuItem>
           )}

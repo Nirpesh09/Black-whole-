@@ -9,21 +9,23 @@ import { CountUp } from "./count-up";
 import { EASE } from "./studio-motion";
 
 export type EmergentTopbarProps = {
-  balance: number;
+  /** Ultra runs left — the only metered resource (Premium plan). */
+  ultraRuns: number;
+  /** Premium users see the meter; Free/Pro builds are unmetered, so no pill. */
+  showUltra: boolean;
   loading: boolean;
 };
 
 /**
  * The whole navigation, in one quiet strip: brand left, the two places a
- * builder goes every day, and the two numbers they care about — credits
- * and themselves — on the right. No sidebar, nothing else competing.
+ * builder goes every day, and the one number that matters — Ultra runs for
+ * Premium members — on the right. No sidebar, nothing else competing.
  */
-export function EmergentTopbar({ balance, loading }: EmergentTopbarProps) {
+export function EmergentTopbar({ ultraRuns, showUltra, loading }: EmergentTopbarProps) {
   const [ghOpen, setGhOpen] = useState(false);
   // Same query key the dialog uses, so the dot and the panel share one cache.
   const gh = useGithubStatus();
   const ghConnected = !!gh.data?.connected;
-
   return (
     <motion.header
       className="sticky top-0 z-40 border-b border-[rgba(145,213,225,0.08)] bg-[#05070a]/75 backdrop-blur-2xl"
@@ -72,20 +74,22 @@ export function EmergentTopbar({ balance, loading }: EmergentTopbarProps) {
               />
             )}
           </button>
-          <Link
-            to="/usage"
-            aria-label="Credits remaining"
-            className="inline-flex items-center gap-2 rounded-full border border-[rgba(255,196,107,0.25)] bg-white/[0.03] py-1.5 pl-3 pr-3.5 transition-all duration-300 hover:border-[rgba(255,196,107,0.5)] hover:bg-[rgba(255,196,107,0.06)]"
-          >
-            <span
-              className="h-[9px] w-[9px] rounded-full bg-[#ffc46b] shadow-[0_0_8px_rgba(255,196,107,0.8)]"
-              aria-hidden="true"
-            />
-            <span className="text-[13px] font-semibold tabular-nums text-[#f4e3c4]">
-              {loading ? "—" : <CountUp value={balance} />}
-            </span>
-            <span className="hidden text-[11.5px] text-[#8a929a] sm:inline">credits</span>
-          </Link>
+          {showUltra && (
+            <Link
+              to="/usage"
+              aria-label="Ultra runs remaining"
+              className="inline-flex items-center gap-2 rounded-full border border-[rgba(255,196,107,0.25)] bg-white/[0.03] py-1.5 pl-3 pr-3.5 transition-all duration-300 hover:border-[rgba(255,196,107,0.5)] hover:bg-[rgba(255,196,107,0.06)]"
+            >
+              <span
+                className="h-[9px] w-[9px] rounded-full bg-[#ffc46b] shadow-[0_0_8px_rgba(255,196,107,0.8)]"
+                aria-hidden="true"
+              />
+              <span className="text-[13px] font-semibold tabular-nums text-[#f4e3c4]">
+                {loading ? "—" : <CountUp value={ultraRuns} />}
+              </span>
+              <span className="hidden text-[11.5px] text-[#8a929a] sm:inline">Ultra runs</span>
+            </Link>
+          )}
           <UserMenu showCredits={false} />
         </div>
       </div>

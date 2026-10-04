@@ -27,6 +27,7 @@ import {
   Rocket,
   Bell,
   Database,
+  Infinity as InfinityIcon,
 } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { Input } from "@/components/ui/input";
@@ -127,7 +128,7 @@ function SettingsPage() {
                       ? me?.profile?.plan ?? "free"
                       : "free"
                 }
-                balance={me?.credits?.balance ?? 0}
+                ultraBalance={me?.credits?.ultra_balance ?? 0}
               />
             )}
             {tab === "invite" && <InviteTab />}
@@ -191,13 +192,13 @@ function AccountTab() {
   );
 }
 
-function BillingTab({ plan, balance }: { plan: string; balance: number }) {
+function BillingTab({ plan, ultraBalance }: { plan: string; ultraBalance: number }) {
   const ledgerQ = useQuery({ queryKey: ["ledger"], queryFn: () => getLedger() });
 
   const ledger = ledgerQ.data ?? [];
   const earned = ledger.filter((l) => l.delta > 0).reduce((s, l) => s + l.delta, 0);
   const spent = ledger.filter((l) => l.delta < 0).reduce((s, l) => s + Math.abs(l.delta), 0);
-  const builds = ledger.filter((l) => l.delta < 0).length;
+
 
   function entryMeta(reason: string, delta: number) {
     if (delta < 0) return { Icon: Hammer, tint: "text-destructive", bg: "bg-destructive/10" };
@@ -220,42 +221,44 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
       <div>
         <h2 className="font-display text-lg font-semibold">Plan & billing</h2>
         <p className="text-sm text-muted-foreground">
-          {plan === "pro"
-            ? "Your Pro plan includes a monthly credit allowance for builds."
-            : "The Free plan builds with the workspace’s own AI keys — no credit meter to watch."}
+          {plan === "premium"
+            ? "Your Premium plan includes 2 Ultra runs a month for frontier models like GPT-6. Standard builds are unlimited."
+            : plan === "pro"
+              ? "Your Pro plan includes hosted Power & Max builds — no credit meter to watch."
+              : "The Free plan builds with your own provider key — no credit meter to watch."}
         </p>
       </div>
 
-      {plan === "pro" && (
+      {plan === "premium" && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-primary/40 bg-gradient-to-br from-primary/10 to-transparent p-4">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Coins className="h-3.5 w-3.5 text-primary" /> Balance
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ultra runs left
             </div>
-            <div className="mt-1 font-display text-2xl font-semibold">{balance}</div>
+            <div className="mt-1 font-display text-2xl font-semibold">{ultraBalance}</div>
           </div>
           <div className="rounded-xl border border-border/60 bg-card/40 p-4">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <CalendarDays className="h-3.5 w-3.5 text-primary" /> Monthly allowance
+              <CalendarDays className="h-3.5 w-3.5 text-primary" /> Included monthly
             </div>
-            <div className="mt-1 font-display text-2xl font-semibold">2000</div>
-            <div className="text-[11px] text-muted-foreground">refreshes each month</div>
+            <div className="mt-1 font-display text-2xl font-semibold">2</div>
+            <div className="text-[11px] text-muted-foreground">refills on the 1st</div>
           </div>
           <div className="rounded-xl border border-border/60 bg-card/40 p-4">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Hammer className="h-3.5 w-3.5 text-destructive" /> Builds
+              <InfinityIcon className="h-3.5 w-3.5 text-accent" /> Standard builds
             </div>
-            <div className="mt-1 font-display text-2xl font-semibold">{builds}</div>
-            <div className="text-[11px] text-muted-foreground">{spent} credits spent</div>
+            <div className="mt-1 font-display text-2xl font-semibold">∞</div>
+            <div className="text-[11px] text-muted-foreground">unmetered</div>
           </div>
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <div className={`rounded-xl border p-5 ${plan === "free" ? "border-primary/50" : "border-border/60"}`}>
           <div className="font-display text-lg font-semibold">Free</div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Unlimited standard builds on the workspace keys · Black Hole badge on sites
+            Build with your own provider key · 3 websites · Black Hole badge on sites
           </p>
           <button
             disabled
@@ -264,17 +267,30 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
             {plan === "free" ? "Current plan" : "Switch to Free"}
           </button>
         </div>
-        <div className={`relative rounded-xl border p-5 ${plan === "pro" ? "border-accent/60" : "border-primary/40"}`}>
+        <div className={`rounded-xl border p-5 ${plan === "pro" ? "border-accent/60" : "border-border/60"}`}>
           <div className="flex items-center gap-2 font-display text-lg font-semibold">
             Pro <Sparkles className="h-4 w-4 text-accent" />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">More credits · Remove Black Hole badge · Priority builds</p>
+          <p className="mt-1 text-sm text-muted-foreground">Hosted Power & Max builds included · Remove badge · Priority builds</p>
           <button
-            disabled={plan === "pro"}
+            disabled={plan === "pro" || plan === "premium"}
             onClick={() => { window.location.href = "/pricing"; }}
             className="mt-4 w-full rounded-lg bg-gradient-cosmic py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
             {plan === "pro" ? "Current plan" : "Upgrade to Pro"}
+          </button>
+        </div>
+        <div className={`rounded-xl border p-5 ${plan === "premium" ? "border-primary/50 bg-gradient-to-br from-primary/10 to-transparent" : "border-primary/40"}`}>
+          <div className="flex items-center gap-2 font-display text-lg font-semibold">
+            Premium <Sparkles className="h-4 w-4 text-primary" />
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">Everything in Pro · 2 Ultra runs/mo for frontier models like GPT-6 · Top-up packs</p>
+          <button
+            disabled={plan === "premium"}
+            onClick={() => { window.location.href = "/pricing"; }}
+            className="mt-4 w-full rounded-lg bg-gradient-cosmic py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {plan === "premium" ? "Current plan" : "Upgrade to Premium"}
           </button>
         </div>
       </div>
@@ -282,7 +298,7 @@ function BillingTab({ plan, balance }: { plan: string; balance: number }) {
       {/* Credit ledger */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-medium">Credit ledger</h3>
+          <h3 className="text-sm font-medium">Activity</h3>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1 text-accent">
               <ArrowUpRight className="h-3.5 w-3.5" /> {earned} earned
@@ -346,7 +362,7 @@ function InviteTab() {
       try {
         await navigator.share({
           title: "Build websites with Black Hole",
-          text: `Join me on Black Hole and we both get ${info?.bonus ?? 10} free credits!`,
+          text: `Join me on Black Hole and we both get ${info?.bonus ?? 1} free Ultra run${(info?.bonus ?? 1) > 1 ? 's' : ''}!`,
           url: link,
         });
       } catch {
@@ -363,7 +379,7 @@ function InviteTab() {
         <h2 className="font-display text-lg font-semibold">Invite & Earn</h2>
         <p className="text-sm text-muted-foreground">
           Share your link. When a friend signs up, you{" "}
-          <span className="font-medium text-foreground">both get {info?.bonus ?? 10} credits</span>.
+          <span className="font-medium text-foreground">both get {info?.bonus ?? 1} free Ultra run{(info?.bonus ?? 1) > 1 ? "s" : ""}</span> for frontier models.
         </p>
       </div>
 

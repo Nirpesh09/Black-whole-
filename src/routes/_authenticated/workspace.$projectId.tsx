@@ -203,9 +203,10 @@ function Workspace() {
 
   const plan = me?.profile?.plan ?? "free";
 
-  // Usage warning (soft, non-blocking)
-  const balance = me?.credits?.balance ?? null;
-  const showUsageWarning = balance !== null && balance > 0 && balance <= 3;
+  // Ultra-run warning (soft, non-blocking) — standard builds are unmetered now.
+  const isPremium = plan === "premium";
+  const ultraRuns = me?.credits?.ultra_balance ?? 0;
+  const showUsageWarning = isPremium && ultraRuns <= 1;
 
   return (
     <div className="workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background">
@@ -268,7 +269,7 @@ function Workspace() {
               className="hidden items-center gap-1.5 rounded-md border border-warning/20 bg-warning/10 px-2.5 py-1.5 text-xs font-medium text-warning xl:flex"
             >
               <AlertTriangle className="h-3 w-3" />
-              Low usage — {balance} credits left
+              Low Ultra runs — {ultraRuns} left
             </Link>
           )}
           <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />

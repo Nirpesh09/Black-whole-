@@ -109,13 +109,14 @@ function Dashboard() {
   }
 
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
-  const balance = me?.credits?.balance ?? 0;
+  const isPremium = me?.profile?.plan === "premium";
+  const ultraRuns = me?.credits?.ultra_balance ?? 0;
   const name = firstNameOf(me?.profile?.display_name);
   const returning = projects.length > 0;
 
   return (
     <div className="studio-root relative flex min-h-[100dvh] flex-col bg-[#04060a] text-[#f2f7fa]">
-      <EmergentTopbar balance={balance} loading={meLoading} />
+      <EmergentTopbar ultraRuns={ultraRuns} showUltra={isPremium} loading={meLoading} />
 
       <main className="grow">
         {/* ── The prompt is the hero ──────────────────────────────────── */}
