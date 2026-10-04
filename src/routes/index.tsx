@@ -201,7 +201,7 @@ function useUtcClock(intervalMs = 30_000) {
 }
 
 export default function HomePage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
   const { mood } = Route.useSearch();
 
@@ -211,7 +211,26 @@ export default function HomePage() {
     if (user) navigate({ to: "/dashboard", replace: true });
   }, [navigate, user]);
 
-  return <PublicLanding authed={!!user} mood={mood} />;
+  // While the session is still restoring — and while a signed-in user is being
+  // handed over to the studio — hold on a quiet splash instead of painting the
+  // whole marketing page first. Returning users go splash → studio, never
+  // homepage → studio.
+  if (loading || user) return <SessionSplash />;
+
+  return <PublicLanding authed={false} mood={mood} />;
+}
+
+function SessionSplash() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#04060a]">
+      <div className="flex flex-col items-center gap-4">
+        <WarpWordmark size={34} />
+        <div className="h-1 w-16 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden="true">
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-[#38d9f5] to-[#a78bfa]" />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) {

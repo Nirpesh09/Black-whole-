@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Gauge, FolderOpen } from "lucide-react";
+import { Gauge, FolderOpen, Github } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
+import { GithubDialog, useGithubStatus } from "@/components/github/GithubDialog";
 import { CountUp } from "./count-up";
 import { EASE } from "./studio-motion";
 
@@ -17,6 +19,11 @@ export type EmergentTopbarProps = {
  * and themselves — on the right. No sidebar, nothing else competing.
  */
 export function EmergentTopbar({ balance, loading }: EmergentTopbarProps) {
+  const [ghOpen, setGhOpen] = useState(false);
+  // Same query key the dialog uses, so the dot and the panel share one cache.
+  const gh = useGithubStatus();
+  const ghConnected = !!gh.data?.connected;
+
   return (
     <motion.header
       className="sticky top-0 z-40 border-b border-[rgba(145,213,225,0.08)] bg-[#05070a]/75 backdrop-blur-2xl"
@@ -50,6 +57,21 @@ export function EmergentTopbar({ balance, loading }: EmergentTopbarProps) {
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setGhOpen(true)}
+            aria-label={ghConnected ? "GitHub" : "Connect GitHub"}
+            title={ghConnected ? "GitHub" : "Connect GitHub"}
+            className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.10] text-[#aebfc9] transition-colors duration-200 hover:bg-white/[0.05] hover:text-white"
+          >
+            <Github className="h-[15px] w-[15px]" aria-hidden="true" />
+            {!ghConnected && !gh.isLoading && (
+              <span
+                className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#ffc46b] shadow-[0_0_8px_rgba(255,196,107,0.9)]"
+                aria-hidden="true"
+              />
+            )}
+          </button>
           <Link
             to="/usage"
             aria-label="Credits remaining"
@@ -67,6 +89,8 @@ export function EmergentTopbar({ balance, loading }: EmergentTopbarProps) {
           <UserMenu showCredits={false} />
         </div>
       </div>
+
+      <GithubDialog open={ghOpen} onOpenChange={setGhOpen} />
     </motion.header>
   );
 }
