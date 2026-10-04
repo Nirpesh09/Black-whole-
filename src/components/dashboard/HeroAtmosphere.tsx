@@ -43,7 +43,7 @@ function readSky(date: Date): Sky {
   return { night, moonAlt, moonOp, horizon };
 }
 
-const FIRE = { x: 36, y: 61 }; // campfire position in the photo, % of frame
+const FIRE = { x: 30, y: 50 }; // campfire position in the photo, % of frame
 const RIDGE = 33; // where the mountain ridge cuts the sky, % from top
 
 // Deterministic star field — stable across renders and SSR-safe.
@@ -55,9 +55,9 @@ const STARS = Array.from({ length: 42 }, (_, i) => ({
 }));
 
 const CLOUDS = [
-  { top: "5%", w: "26vw", h: "7vh", dur: "75s", delay: "-20s", op: 0.5 },
-  { top: "13%", w: "18vw", h: "5vh", dur: "110s", delay: "-70s", op: 0.4 },
-  { top: "21%", w: "32vw", h: "8vh", dur: "150s", delay: "-40s", op: 0.34 },
+  { top: "4%", w: "28vw", h: "8vh", dur: "26s", delay: "-9s", op: 0.6 },
+  { top: "13%", w: "20vw", h: "6vh", dur: "38s", delay: "-26s", op: 0.5 },
+  { top: "22%", w: "34vw", h: "9vh", dur: "52s", delay: "-38s", op: 0.44 },
 ];
 
 function mix(a: number, b: number, t: number) {
@@ -75,8 +75,8 @@ export function HeroAtmosphere() {
   }, []);
 
   const night = sky.night;
-  const cloudColor = `rgba(${mix(255, 125, night)},${mix(255, 138, night)},${mix(255, 158, night)},${mix(0.42, 0.16, night)})`;
-  const smokeColor = `rgba(${mix(235, 168, night)},${mix(240, 178, night)},${mix(245, 190, night)},${mix(0.5, 0.24, night)})`;
+  const cloudColor = `rgba(${mix(255, 148, night)},${mix(255, 160, night)},${mix(255, 178, night)},${mix(0.62, 0.26, night)})`;
+  const smokeColor = `rgba(${mix(240, 175, night)},${mix(244, 184, night)},${mix(250, 196, night)},${mix(0.72, 0.34, night)})`;
 
   const moon = useMemo(() => {
     const size = "clamp(46px, 6.5vw, 92px)";
@@ -158,7 +158,7 @@ export function HeroAtmosphere() {
         style={{
           opacity: night,
           background:
-            "linear-gradient(180deg, rgba(3,7,18,0.88) 0%, rgba(4,9,22,0.5) 55%, rgba(2,6,14,0.66) 100%)",
+            "linear-gradient(180deg, rgba(3,7,18,0.78) 0%, rgba(4,9,22,0.42) 55%, rgba(2,6,14,0.58) 100%)",
         }}
       />
 
@@ -185,21 +185,29 @@ export function HeroAtmosphere() {
           style={{
             left: `${FIRE.x}%`,
             top: `${FIRE.y - 2}%`,
-            width: "clamp(16px, 2.4vw, 34px)",
-            height: "clamp(16px, 2.4vw, 34px)",
+            width: "clamp(20px, 3vw, 46px)",
+            height: "clamp(20px, 3vw, 46px)",
             background: smokeColor,
-            animation: `hero-smoke-rise 6.5s ease-out ${i * 2.1}s infinite`,
+            animation: `hero-smoke-rise 5.5s ease-out ${i * 1.8}s infinite`,
           }}
         />
       ))}
 
-      {/* A breeze sweeping through the meadow grass */}
+      {/* Breezes sweeping through the meadow grass */}
       <div
-        className="hero-motion absolute bottom-[6%] h-[34%] w-[42%] blur-md"
+        className="hero-motion absolute bottom-[5%] h-[34%] w-[44%] blur-md"
         style={{
           background:
-            "linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0) 100%)",
-          animation: "hero-wind-sweep 13s linear infinite",
+            "linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.16) 50%, rgba(255,255,255,0) 100%)",
+          animation: "hero-wind-sweep 8s linear infinite",
+        }}
+      />
+      <div
+        className="hero-motion absolute bottom-[24%] h-[26%] w-[34%] blur-md"
+        style={{
+          background:
+            "linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.12) 50%, rgba(255,255,255,0) 100%)",
+          animation: "hero-wind-sweep 11s linear -4s infinite",
         }}
       />
     </div>

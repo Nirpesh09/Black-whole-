@@ -129,7 +129,6 @@ function Dashboard() {
               the page below — the photo itself stays crisp and untinted. */}
           <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
             <picture className="hero-photo absolute inset-0 block h-full w-full">
-              <source srcSet="/images/hero-camp.webp" type="image/webp" />
               <img
                 src="/images/hero-camp.jpg"
                 alt=""

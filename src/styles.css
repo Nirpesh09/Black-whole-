@@ -2938,16 +2938,16 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 @keyframes hero-smoke-rise {
   0%   { transform: translate(-50%, 0) scale(0.45); opacity: 0; }
   16%  { opacity: 0.9; }
-  100% { transform: translate(calc(-50% - 16px), -9rem) scale(1.9); opacity: 0; }
+  100% { transform: translate(calc(-50% + 22px), -10rem) scale(2); opacity: 0; }
 }
 @keyframes hero-fire-flicker {
   from { opacity: 0.55; transform: translate(-50%, -35%) scale(1); }
   to   { opacity: 0.95; transform: translate(-50%, -35%) scale(1.16); }
 }
 @keyframes hero-wind-sweep {
-  0%   { transform: translateX(-70%); opacity: 0; }
-  25%  { opacity: 0.7; }
-  100% { transform: translateX(240%); opacity: 0; }
+  0%   { transform: translateX(-80%); opacity: 0; }
+  25%  { opacity: 1; }
+  100% { transform: translateX(260%); opacity: 0; }
 }
 @keyframes hero-breathe {
   from { transform: scale(1); }
