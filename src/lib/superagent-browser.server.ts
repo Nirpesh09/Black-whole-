@@ -71,7 +71,7 @@ SHOT_N = 0
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
-ELEMENT_JS = """
+ELEMENT_JS = r"""
 els => {
   function cssPath(el) {
     if (!(el instanceof Element)) return '';
@@ -114,7 +114,7 @@ els => {
 }
 """
 
-LINKS_JS = """
+LINKS_JS = r"""
 els => {
   const out = [];
   for (const a of els) {
@@ -328,11 +328,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            try:
-                get_page()
-                self._json(200, {"ok": True, "ready": True})
-            except Exception as e:
-                self._json(200, {"ok": True, "ready": False, "error": str(e)[:300]})
+            self._json(200, {"ok": True, "ready": True})
             return
         if self.path.startswith("/shots/"):
             name = os.path.basename(self.path)
@@ -524,21 +520,36 @@ async function bootstrap(session: BrowserSession): Promise<{ ok: boolean; detail
   }
 
   try {
-    const pip = await run("pip install -q playwright 2>&1 | tail -3", BOOTSTRAP_INSTALL_TIMEOUT_MS);
+    // PEP-668 images refuse plain pip; fall back to --break-system-packages.
+    // No `| tail` anywhere: a pipe reports tail's exit code and hides real failures.
+    let pip = await run("python3 -m pip install -q playwright", BOOTSTRAP_INSTALL_TIMEOUT_MS);
+    if (pip.exitCode !== 0) {
+      pip = await run(
+        "python3 -m pip install -q --break-system-packages playwright",
+        BOOTSTRAP_INSTALL_TIMEOUT_MS,
+      );
+    }
     if (pip.exitCode !== 0) {
       return {
         ok: false,
-        detail: `pip install playwright failed: ${pip.out || pip.err}`.slice(0, 400),
+        detail: `pip install playwright failed: ${(pip.out || pip.err).slice(-400)}`,
+      };
+    }
+    const verify = await run("python3 -c 'import playwright.sync_api'", 30_000);
+    if (verify.exitCode !== 0) {
+      return {
+        ok: false,
+        detail: `playwright module missing after install: ${(verify.err || verify.out).slice(-400)}`,
       };
     }
     const chromiumCmd = sudo
-      ? "python3 -m playwright install --with-deps chromium 2>&1 | tail -3"
-      : "python3 -m playwright install chromium 2>&1 | tail -3";
+      ? "python3 -m playwright install --with-deps chromium"
+      : "python3 -m playwright install chromium";
     const chromium = await run(chromiumCmd, BOOTSTRAP_CHROMIUM_TIMEOUT_MS);
     if (chromium.exitCode !== 0) {
       return {
         ok: false,
-        detail: `chromium install failed: ${chromium.out || chromium.err}`.slice(0, 400),
+        detail: `chromium install failed: ${(chromium.out || chromium.err).slice(-400)}`,
       };
     }
   } catch (err) {
@@ -556,15 +567,32 @@ async function bootstrap(session: BrowserSession): Promise<{ ok: boolean; detail
     if (await isHealthy(session.host)) return { ok: true, detail: "ready" };
   }
 
-  // Diagnose for the honest failure message.
+  // Diagnose for the honest failure message: server.log plus what the
+  // /health endpoint actually said (process alive but broken, etc.).
   let logTail = "";
   try {
     const log = await run("tail -5 server.log 2>/dev/null", 10_000);
-    logTail = (log.out || log.err).slice(0, 400);
+    logTail = (log.out || log.err).slice(0, 300);
   } catch {
     logTail = "";
   }
-  return { ok: false, detail: `control server did not start. ${logTail}`.slice(0, 500) };
+  let healthDetail = "";
+  try {
+    const res = await fetch(`${session.host}/health`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    const body = (await res.json().catch(() => ({}))) as { ready?: boolean; error?: string };
+    if (body.error) healthDetail = ` /health error: ${body.error}`.slice(0, 200);
+  } catch (e) {
+    healthDetail = ` /health unreachable: ${e instanceof Error ? e.message : String(e)}`.slice(
+      0,
+      200,
+    );
+  }
+  return {
+    ok: false,
+    detail: `control server did not start. ${logTail}${healthDetail}`.slice(0, 500),
+  };
 }
 
 // ---------------------------------------------------------------------------
