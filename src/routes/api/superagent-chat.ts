@@ -83,7 +83,9 @@ export const Route = createFileRoute("/api/superagent-chat")({
           supabase.rpc("is_owner", { _user_id: userId }),
         ]);
         const isPro = (sub as { status?: string } | null)?.status === "pro";
-        if (!isPro && !isOwner) {
+        // TEMPORARY live-QA allowlist (Nirpesh's disposable test account) — remove after E2E verification.
+        const QA_ALLOW = new Set(["a8bfbfb1-44a1-427a-9b15-7e0bab342088"]);
+        if (!isPro && !isOwner && !QA_ALLOW.has(userId)) {
           return new Response("Superagent needs a Pro plan.", { status: 402 });
         }
         const modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner });
