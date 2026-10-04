@@ -674,7 +674,7 @@ function PublishDialog({
                     .toLowerCase()
                     .replace(/[^a-z0-9]+/g, "-")
                     .replace(/^-|-$/g, "") || "site"}
-                  .cosmic.host
+                  {" (blackwhole.online/p/…)"}
                 </span>
               </p>
             </div>
