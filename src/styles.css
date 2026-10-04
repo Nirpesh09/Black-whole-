@@ -2971,6 +2971,7 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 .hero-photo {
   animation: hero-photo-breathe 14s ease-in-out infinite alternate;
   transform-origin: 50% 70%;
+}
 
 /* Breathing glow orb — the live run's heartbeat (LiveRun.tsx). */
 .run-orb {
