@@ -1,11 +1,11 @@
 /**
  * Optimized black-hole renderer host.
  *
- * The heavy WebGL module (three.js + the shader) is loaded lazily so it never
- * lands in the dashboard's first bundle. `createRenderer` returns a tiny handle
- * with a `ready` promise that resolves once the first frame is on screen, and a
- * `dispose` that is safe to call at any point — even while the module is still
- * loading.
+ * The heavy WebGL module (three.js + the ray-traced lensing shader) is loaded
+ * lazily so it never lands in the dashboard's first bundle. `createRenderer`
+ * returns a tiny handle with a `ready` promise that resolves once the first
+ * frame is on screen, and a `dispose` that is safe to call at any point —
+ * even while the module is still loading.
  */
 
 export type BlackHoleRendererHandle = {
@@ -22,9 +22,9 @@ export function createRenderer({ canvas }: { canvas: HTMLCanvasElement }): Black
   const ready = new Promise<void>((resolve) => {
     void (async () => {
       try {
-        const { BlackHoleRenderer } = await import("@/components/ui/black-hole-utils/renderer");
+        const { BlackHoleRenderer } = await import("./black-hole-shader");
         if (disposed) return;
-        instance = new BlackHoleRenderer(canvas, {});
+        instance = new BlackHoleRenderer(canvas);
         // The constructor paints the first frame synchronously; fade it in.
         resolve();
       } catch (error) {
