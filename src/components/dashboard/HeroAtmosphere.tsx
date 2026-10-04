@@ -54,6 +54,12 @@ const STARS = Array.from({ length: 42 }, (_, i) => ({
   delay: `${((i * 13) % 30) / 10}s`,
 }));
 
+const METEORS = [
+  { top: "8%", left: "58%", len: "10vw", dur: "11s", delay: "-2s", op: 0.95 },
+  { top: "17%", left: "12%", len: "8vw", dur: "17s", delay: "-9s", op: 0.8 },
+  { top: "5%", left: "34%", len: "7vw", dur: "23s", delay: "-15s", op: 0.7 },
+];
+
 const CLOUDS = [
   { top: "4%", w: "28vw", h: "8vh", dur: "26s", delay: "-9s", op: 0.6 },
   { top: "13%", w: "20vw", h: "6vh", dur: "38s", delay: "-26s", op: 0.5 },

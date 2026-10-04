@@ -2953,6 +2953,14 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   from { transform: scale(1); }
   to   { transform: scale(1.015); }
 }
+@keyframes hero-meteor {
+  0%   { transform: translate(0, 0) rotate(-28deg) scaleX(0.3); opacity: 0; }
+  1.5% { opacity: 1; }
+  5%   { transform: translate(15vw, 8vw) rotate(-28deg) scaleX(1); opacity: 1; }
+  8%   { transform: translate(21vw, 11.2vw) rotate(-28deg) scaleX(0.5); opacity: 0; }
+  100% { transform: translate(0, 0) rotate(-28deg); opacity: 0; }
+}
+
 @keyframes hero-star-twinkle {
   from { opacity: 0.25; }
   to   { opacity: 1; }
