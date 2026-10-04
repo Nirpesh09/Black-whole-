@@ -8,7 +8,7 @@ import { useModelChoice } from "@/components/agent/ModelPicker";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { useMe } from "@/hooks/use-me";
 import { takePendingPrompt } from "@/lib/pending-prompt";
-import { NebulaCanvas } from "@/components/dashboard/NebulaCanvas";
+import { Example as BlackHoleBackground } from "@/components/dashboard/Example";
 import { SingularityComposer } from "@/components/dashboard/SingularityComposer";
 import { StudioSuggestions } from "@/components/dashboard/StudioSuggestions";
 import { EmergentTopbar } from "@/components/dashboard/EmergentTopbar";
@@ -124,7 +124,11 @@ function Dashboard() {
           ref={heroRef}
           className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden px-4 pb-16 pt-12 sm:px-6"
         >
-          <NebulaCanvas className="absolute inset-0 h-full w-full opacity-70" />
+          {/* The optimized black-hole renderer, behind everything in the hero.
+              Pointer events stay on the content layer so touch scrolling works. */}
+          <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+            <BlackHoleBackground />
+          </div>
           <div
             className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-b from-transparent to-[#04060a]"
             aria-hidden="true"
