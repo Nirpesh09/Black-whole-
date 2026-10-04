@@ -20,11 +20,7 @@ function getGatewayKey(): string | null {
 }
 
 function getGoogleKey(): string | null {
-  return (
-    process.env.GOOGLE_GENERATIVE_AI_API_KEY ??
-    process.env.GEMINI_API_KEY ??
-    null
-  );
+  return process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? process.env.GEMINI_API_KEY ?? null;
 }
 
 function lovableGateway() {
@@ -99,7 +95,6 @@ export function isByok(model?: string | null): boolean {
   return !!model && model.startsWith("byok|");
 }
 
-
 /**
  * Gemini 3 models attach a `thought_signature` to every function call. Google
  * returns it (OpenAI-compat shape) as
@@ -141,33 +136,79 @@ type ToolCallWithSignature = {
   extra_content?: { google?: { thought_signature?: string } };
 };
 
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export function googleSignatureFetch(): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
-    let body = init?.body;
-    if (typeof body === "string") {
-      try {
-        const parsed = JSON.parse(body) as {
-          messages?: { tool_calls?: { id?: string; extra_content?: unknown }[] }[];
-        };
-        let touched = false;
-        for (const message of parsed?.messages ?? []) {
-          for (const tc of message?.tool_calls ?? []) {
-            const sig = tc?.id ? googleThoughtSignatures.get(tc.id) : undefined;
-            if (sig) {
-              tc.extra_content = {
-                ...(tc.extra_content as object | undefined ?? {}),
-                google: { thought_signature: sig },
-              };
-              touched = true;
+    // A string body is safely replayable, which both the signature injection and
+    // the rate-limit retry below rely on. Streamed bodies are sent once, as-is.
+    const rawBody = typeof init?.body === "string" ? (init.body as string) : undefined;
+
+    const send = async (): Promise<Response> => {
+      let body = rawBody;
+      if (typeof body === "string") {
+        try {
+          const parsed = JSON.parse(body) as {
+            messages?: { tool_calls?: { id?: string; extra_content?: unknown }[] }[];
+          };
+          let touched = false;
+          for (const message of parsed?.messages ?? []) {
+            for (const tc of message?.tool_calls ?? []) {
+              const sig = tc?.id ? googleThoughtSignatures.get(tc.id) : undefined;
+              if (sig) {
+                tc.extra_content = {
+                  ...((tc.extra_content as object | undefined) ?? {}),
+                  google: { thought_signature: sig },
+                };
+                touched = true;
+              }
             }
           }
+          if (touched) body = JSON.stringify(parsed);
+        } catch {
+          // Not JSON or unexpected shape — send the body through untouched.
         }
-        if (touched) body = JSON.stringify(parsed);
-      } catch {
-        // Not JSON or unexpected shape — send the body through untouched.
       }
+      return fetch(input, (body !== undefined ? { ...init, body } : init) as RequestInit);
+    };
+
+    let res = await send();
+
+    // Free-tier Gemini keys trip the token-per-minute quota mid-build; Google
+    // tells us how long to wait (retryDelay in the JSON body, or Retry-After).
+    // The SDK's own retries fire within seconds and always lose that race, so
+    // wait the REAL delay here, up to three times, before giving up.
+    for (
+      let attempt = 0;
+      attempt < 3 && rawBody !== undefined && RETRYABLE_STATUSES.has(res.status);
+      attempt++
+    ) {
+      let delayMs = 0;
+      const ra = res.headers.get("retry-after");
+      if (ra) {
+        const seconds = Number(ra);
+        delayMs = Number.isFinite(seconds)
+          ? seconds * 1000
+          : Math.max(0, Date.parse(ra) - Date.now());
+      }
+      try {
+        const err = (await res
+          .clone()
+          .json()
+          .catch(() => null)) as { error?: { details?: { retryDelay?: string }[] } } | null;
+        const retryDelay = err?.error?.details?.find(
+          (d) => typeof d?.retryDelay === "string",
+        )?.retryDelay;
+        const match = /^([\d.]+)s$/.exec(retryDelay ?? "");
+        if (match) delayMs = Math.max(delayMs, parseFloat(match[1]) * 1000);
+      } catch {
+        // Body unreadable — fall back to the header or the backoff below.
+      }
+      if (!delayMs) delayMs = Math.min(60000, 5000 * 2 ** attempt);
+      await sleep(Math.min(delayMs, 65000));
+      res = await send();
     }
-    const res = await fetch(input, (body !== undefined ? { ...init, body } : init) as RequestInit);
 
     if (!res.ok || !res.body) return res;
     const contentType = res.headers.get("content-type") ?? "";
@@ -189,14 +230,22 @@ export function googleSignatureFetch(): typeof fetch {
               if (line.startsWith("data:")) {
                 const payload = line.slice(5).trim();
                 if (payload && payload !== "[DONE]") {
-                  try { collectGoogleToolSignatures(JSON.parse(payload)); } catch { /* partial chunk */ }
+                  try {
+                    collectGoogleToolSignatures(JSON.parse(payload));
+                  } catch {
+                    /* partial chunk */
+                  }
                 }
               }
             }
           }
           const tail = buffer.trim();
           if (tail.startsWith("data:")) {
-            try { collectGoogleToolSignatures(JSON.parse(tail.slice(5).trim())); } catch { /* ignore */ }
+            try {
+              collectGoogleToolSignatures(JSON.parse(tail.slice(5).trim()));
+            } catch {
+              /* ignore */
+            }
           }
         } catch {
           // The scan stream is best-effort; never break the real one.
@@ -205,7 +254,11 @@ export function googleSignatureFetch(): typeof fetch {
     };
 
     if (contentType.includes("application/json")) {
-      try { collectGoogleToolSignatures(await res.clone().json()); } catch { /* ignore */ }
+      try {
+        collectGoogleToolSignatures(await res.clone().json());
+      } catch {
+        /* ignore */
+      }
       return res;
     }
     if (contentType.includes("text/event-stream")) {

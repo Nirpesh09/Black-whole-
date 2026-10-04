@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 /**
  * The prompt-quality gate.
  *
- * Every number and question here is the model's real `score_prompt` output for
+ * Every number and question here is the model's real `review_brief` output for
  * this exact brief — nothing is hardcoded. Under the 60% minimum the run stops
  * and the user answers 2-3 short questions, each pre-filled with the concrete
  * answer the agent suggests, so accepting the defaults is one click.
@@ -22,12 +22,14 @@ export type PromptScore = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
 
-export function promptScoreFromParts(
-  parts: AnyPart[],
-): { key: string; score: PromptScore } | null {
+export function promptScoreFromParts(parts: AnyPart[]): { key: string; score: PromptScore } | null {
   for (let i = (parts ?? []).length - 1; i >= 0; i--) {
     const p = parts[i];
-    if (p?.type === "tool-score_prompt" && p.state === "output-available" && p.output) {
+    if (
+      (p?.type === "tool-review_brief" || p?.type === "tool-score_prompt") &&
+      p.state === "output-available" &&
+      p.output
+    ) {
       const out = p.output as Partial<PromptScore>;
       if (typeof out.score !== "number") return null;
       return {
@@ -36,9 +38,7 @@ export function promptScoreFromParts(
           score: out.score,
           minimum: out.minimum ?? 60,
           ready: !!out.ready,
-          questions: Array.isArray(out.questions)
-            ? out.questions.filter((q) => q?.question)
-            : [],
+          questions: Array.isArray(out.questions) ? out.questions.filter((q) => q?.question) : [],
         },
       };
     }
@@ -131,7 +131,11 @@ export type EnhancedBrief = { score: number; enhanced: string; stack: string };
 export function enhancedBriefFromParts(parts: AnyPart[]): EnhancedBrief | null {
   for (let i = (parts ?? []).length - 1; i >= 0; i--) {
     const p = parts[i];
-    if (p?.type === "tool-enhance_prompt" && p.state === "output-available" && p.output?.enhanced) {
+    if (
+      (p?.type === "tool-review_brief" || p?.type === "tool-enhance_prompt") &&
+      p.state === "output-available" &&
+      p.output?.enhanced
+    ) {
       const out = p.output as EnhancedBrief;
       return { score: out.score, enhanced: out.enhanced, stack: out.stack };
     }

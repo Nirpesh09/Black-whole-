@@ -416,9 +416,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }.`,
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
-          `- score_prompt: grade how complete the brief is (0-100) and, under 60, return 2-3 questions each with a concrete suggested answer.`,
-          `- enhance_prompt: restate the brief as one enriched paragraph plus the stack, once the score reaches 60 or more.`,
-          `- analyze_request: read the brief like a designer — product type, audience, tone, design direction, palette, pages, sections, files, steps and anything genuinely unknown.`,
+          `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 (under 60 it returns 2-3 questions with concrete suggested answers), then returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps.`,
           `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
           `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
           `- web_search: live Google Search research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
@@ -447,21 +445,18 @@ export const Route = createFileRoute("/api/build-chat")({
           planMode
             ? [
                 `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
-                `1. Call score_prompt on the user's brief. If it is not ready, stop immediately and write nothing.`,
-                `2. Call enhance_prompt, then analyze_request on the user's brief.`,
-                `3. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
-                `4. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
-                `5. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
+                `1. Call review_brief exactly once on the user's brief. If it is not ready, stop immediately and write nothing.`,
+                `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
+                `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
+                `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
               ].join("\n")
             : [
                 `BUILD WORKFLOW (never skip a step):`,
-                `1. Call score_prompt FIRST on any request to build or change the site. Judge the brief honestly: a one-liner like "Makena 3D landing page" scores low (30-45%); a brief naming the product, audience, sections and goal scores high.`,
+                `1. Call review_brief FIRST on any request to build or change the site — exactly once, never as separate scoring/enhancing/analysing steps. Judge the brief honestly: a one-liner like "Makena 3D landing page" scores low (30-45%); a brief naming the product, audience, sections and goal scores high.`,
                 `   - If the result says ready:false, STOP the run right there. Write no text, call no other tool. The user answers the questions and the next message continues the run.`,
-                `   - If the user's latest message answers earlier questions, call score_prompt again — it must now score 60 or more — and continue.`,
-                `2. Call enhance_prompt once with the final score, an enriched 2-3 sentence brief written in your own words, and the stack line.`,
-                `3. Call analyze_request. Make sensible product and design assumptions yourself.`,
-                `4. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
-                `5. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
+                `   - If the user's latest message answers earlier questions, call review_brief again — it must now score 60 or more — and continue.`,
+                `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
+                `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
 
           ``,
@@ -510,7 +505,7 @@ export const Route = createFileRoute("/api/build-chat")({
             : intent === "real_action"
               ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
               : "",
-          `- score_prompt is how you ask questions now. Never ask in plain prose, and never use ask_clarification when score_prompt is available.`,
+          `- review_brief is how you ask questions now. Never ask in plain prose, and never use ask_clarification when review_brief is available.`,
           `- Before your FIRST tool call, give a brief, concrete understanding in plain language: what the user asked, what you will do, and what you will inspect first. Keep it to 2-3 short sentences; distinguish a question, a connection/setup request, and a code change. Do not promise a site build unless the user asked for one. Do not claim a tool result you have not seen. This opening is shown before the live work stream.`,
           `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
@@ -1073,79 +1068,55 @@ export const Route = createFileRoute("/api/build-chat")({
               return { ok: true, phase, summary: `Phase: ${PHASE_LABEL[phase]} — ${note}` };
             },
           }),
-          score_prompt: tool({
+          review_brief: tool({
             description:
-              "FIRST step of every build or change request. Judge how complete the user's brief is as a percentage (0-100). Below 60 the brief is too thin to build well: return 2-3 short questions, each with a concrete suggested answer the user can accept as-is.",
-            inputSchema: z.object({
-              score: z.number(),
-              questions: z.array(z.object({ question: z.string(), suggestion: z.string() })),
-            }),
-            execute: async ({
-              score,
-              questions,
-            }: {
-              score: number;
-              questions: { question: string; suggestion: string }[];
-            }) => {
-              setPhase("plan", "Scoring the request");
-              const value = Math.max(0, Math.min(100, Math.round(score)));
-              const ready = value >= 60;
-              return {
-                score: value,
-                minimum: 60,
-                ready,
-                questions: ready ? [] : questions.slice(0, 3),
-                summary: ready
-                  ? `Prompt score ${value}% — ready to build.`
-                  : `Prompt score ${value}% (minimum 60%) — asking ${Math.min(
-                      questions.length,
-                      3,
-                    )} question(s).`,
-              };
-            },
-          }),
-          enhance_prompt: tool({
-            description:
-              "After the brief scores 60% or higher, restate it as one clear, enriched build brief the user can read, plus the stack you will use. Call this exactly once, right before analyze_request.",
-            inputSchema: z.object({
-              score: z.number(),
-              enhanced: z.string(),
-              stack: z.string(),
-            }),
-            execute: async ({
-              score,
-              enhanced,
-              stack,
-            }: {
-              score: number;
-              enhanced: string;
-              stack: string;
-            }) => {
-              setPhase("plan", "Enhancing the request");
-              return {
-                score: Math.max(0, Math.min(100, Math.round(score))),
-                enhanced,
-                stack,
-                summary: `Final prompt score ${Math.round(score)}%. Proceeding to build.`,
-              };
-            },
-          }),
-          analyze_request: tool({
-            description:
-              "Analyse the user's brief before building: product type, audience, tone, design direction, palette, pages, sections, files, steps and open questions.",
+              "FIRST step of every build or change request — call it exactly once, instead of separate scoring, enhancing and analysing steps. Grades the brief 0-100; under 60 it returns 2-3 questions each with a concrete suggested answer instead of a plan. At 60+ it returns the enriched final brief, the stack, and the full design analysis.",
             inputSchema: z.object({ prompt: z.string() }),
             execute: async ({ prompt }: { prompt: string }) => {
-              setPhase("understand", "Analysing the request");
-              const { analyseBrief } = await import("@/lib/agent-brain.server");
-              const analysis = await analyseBrief({
+              setPhase("plan", "Reviewing the brief");
+              const { reviewBrief } = await import("@/lib/agent-brain.server");
+              const review = await reviewBrief({
                 prompt,
                 projectName: project.name,
                 existingFiles: existingFiles.map((f) => f.path),
                 modelId,
               });
+              const value = Math.max(0, Math.min(100, Math.round(review.score)));
+              const ready = value >= 60;
+              if (ready) setPhase("understand", "Analysis ready");
               return {
-                analysis,
-                summary: `Analysed the brief: ${analysis.productType} for ${analysis.audience}, ${analysis.designDirection}.`,
+                score: value,
+                minimum: 60,
+                ready,
+                questions: ready ? [] : review.questions.slice(0, 3),
+                enhanced: ready ? review.enhanced : "",
+                stack: ready ? review.stack : "",
+                // The design analysis, nested the way the old analyze_request
+                // result looked so downstream cards keep working.
+                analysis: ready
+                  ? {
+                      productType: review.productType,
+                      audience: review.audience,
+                      tone: review.tone,
+                      designDirection: review.designDirection,
+                      palette: review.palette,
+                      pages: review.pages,
+                      sections: review.sections,
+                      files: review.files,
+                      steps: review.steps,
+                      unknowns: review.unknowns,
+                      needsClarification: review.needsClarification,
+                      clarifyQuestion: review.clarifyQuestion,
+                      clarifyOptions: review.clarifyOptions,
+                      title: review.title,
+                    }
+                  : null,
+                summary: ready
+                  ? `Prompt score ${value}% — ready to build.`
+                  : `Prompt score ${value}% (minimum 60%) — asking ${Math.min(
+                      review.questions.length,
+                      3,
+                    )} question(s).`,
               };
             },
           }),
@@ -2775,11 +2746,13 @@ export const Route = createFileRoute("/api/build-chat")({
                         name !== "rename_file" &&
                         name !== "restore_checkpoint" &&
                         name !== "propose_plan" &&
-                        name !== "score_prompt" &&
-                        name !== "enhance_prompt" &&
-                        name !== "analyze_request",
+                        name !== "review_brief",
                     ),
                   );
+
+        // Set when the underlying stream fails; onFinish persists it so history
+        // never shows a prompt with no outcome.
+        let streamErrorMessage: string | null = null;
 
         const stream = createUIMessageStream({
           originalMessages: messages,
@@ -2814,7 +2787,13 @@ export const Route = createFileRoute("/api/build-chat")({
             });
             await writer.merge(
               result.toUIMessageStream({
-                onError: (error: unknown) => describeAiError(error, modelId).message,
+                onError: (error: unknown) => {
+                  const described = describeAiError(error, modelId).message;
+                  // Keep it for onFinish: an errored run still gets an assistant
+                  // record, so history never shows a bare prompt with no outcome.
+                  streamErrorMessage = described;
+                  return described;
+                },
               }),
             );
 
@@ -2921,6 +2900,24 @@ export const Route = createFileRoute("/api/build-chat")({
                   parts: JSON.parse(
                     JSON.stringify({
                       ui: responseMessage.parts ?? [],
+                      intent_classification: intent,
+                    }),
+                  ),
+                });
+              } else if (streamErrorMessage) {
+                // The run failed mid-stream: responseMessage is undefined, but
+                // history must still show what happened instead of nothing.
+                await supabase.from("messages").insert({
+                  project_id: projectId,
+                  user_id: userId,
+                  role: "assistant",
+                  content: streamErrorMessage,
+                  parts: JSON.parse(
+                    JSON.stringify({
+                      ui: [
+                        { type: "data-run-error", data: { message: streamErrorMessage } },
+                        { type: "text", text: streamErrorMessage },
+                      ],
                       intent_classification: intent,
                     }),
                   ),

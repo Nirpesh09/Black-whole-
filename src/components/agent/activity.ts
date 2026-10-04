@@ -77,9 +77,7 @@ export function asText(v: unknown, max = 1600) {
 }
 
 const TOOL_PHASE: Record<string, AgentPhase | undefined> = {
-  score_prompt: "plan",
-  enhance_prompt: "plan",
-  analyze_request: "plan",
+  review_brief: "plan",
   propose_plan: "plan",
   ask_clarification: "plan",
   update_tasks: "plan",
@@ -107,12 +105,8 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
   const name = String(part?.type ?? "").replace(/^tool-/, "");
   const input = part?.input ?? part?.args ?? {};
   switch (name) {
-    case "score_prompt":
-      return { label: "Scoring the brief" };
-    case "enhance_prompt":
-      return { label: "Enhancing the brief" };
-    case "analyze_request":
-      return { label: "Analysing the brief" };
+    case "review_brief":
+      return { label: "Reviewing the brief" };
     case "propose_plan":
       return { label: "Writing the build plan", detail: input?.title };
     case "web_search":
@@ -144,13 +138,19 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
     case "diagnose":
       return { label: "Diagnosing", detail: input?.focus ?? undefined };
     case "rename_file":
-      return { label: "Renaming", detail: input?.from && input?.to ? `${input.from} → ${input.to}` : undefined };
+      return {
+        label: "Renaming",
+        detail: input?.from && input?.to ? `${input.from} → ${input.to}` : undefined,
+      };
     case "list_checkpoints":
       return { label: "Listing checkpoints" };
     case "restore_checkpoint":
       return { label: "Restoring checkpoint", detail: input?.reason };
     case "apply_patch":
-      return { label: "Editing files", detail: input?.reason ? String(input.reason).slice(0, 90) : undefined };
+      return {
+        label: "Editing files",
+        detail: input?.reason ? String(input.reason).slice(0, 90) : undefined,
+      };
     case "build_website":
       return {
         label: "Building the site",
@@ -168,7 +168,9 @@ function outputDetail(part: AnyPart): string | undefined {
   if (name === "web_search" && Array.isArray(out.results)) return `${out.results.length} sources`;
   if (name === "read_file" && out.bytes) return `${(out.bytes / 1024).toFixed(1)} KB read`;
   if (name === "fetch_url")
-    return out.error ? `failed: ${String(out.error).slice(0, 60)}` : `HTTP ${out.status} · ${(Number(out.bytes ?? 0) / 1024).toFixed(1)} KB`;
+    return out.error
+      ? `failed: ${String(out.error).slice(0, 60)}`
+      : `HTTP ${out.status} · ${(Number(out.bytes ?? 0) / 1024).toFixed(1)} KB`;
   if (name === "check_site_online")
     return out.online ? `online (HTTP ${out.status})` : "not reachable";
   if (name === "browse_website" && out.title) return String(out.title).slice(0, 80);
@@ -278,7 +280,8 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
       if (typeof out.screenshot === "string") screenshots.push(out.screenshot);
       if (out.checkpoint?.id) checkpoint = out.checkpoint;
       if (Array.isArray(out.diffs)) for (const d of out.diffs) if (d?.path) diffMap.set(d.path, d);
-      if (type === "tool-update_tasks" && Array.isArray(p.input?.tasks) && !tasks.length) tasks = p.input.tasks;
+      if (type === "tool-update_tasks" && Array.isArray(p.input?.tasks) && !tasks.length)
+        tasks = p.input.tasks;
     }
   }
 
@@ -299,8 +302,13 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
 }
 
 function nodeStatus(node: TreeNode): ActivityStep["status"] {
-  if (node.step.status === "running" || node.children.some((child) => nodeStatus(child) === "running")) return "running";
-  if (node.step.status === "error" || node.children.some((child) => nodeStatus(child) === "error")) return "error";
+  if (
+    node.step.status === "running" ||
+    node.children.some((child) => nodeStatus(child) === "running")
+  )
+    return "running";
+  if (node.step.status === "error" || node.children.some((child) => nodeStatus(child) === "error"))
+    return "error";
   return "done";
 }
 
@@ -334,11 +342,12 @@ export function buildTree(steps: ActivityStep[]): PhaseGroup[] {
     };
     group.nodes.push(node);
     group.count += countNodes(node);
-    group.status = group.status === "running" || nodeStatus(node) === "running"
-      ? "running"
-      : group.status === "error" || nodeStatus(node) === "error"
-        ? "error"
-        : "done";
+    group.status =
+      group.status === "running" || nodeStatus(node) === "running"
+        ? "running"
+        : group.status === "error" || nodeStatus(node) === "error"
+          ? "error"
+          : "done";
     groups.set(phase, group);
   }
   return [...groups.values()];

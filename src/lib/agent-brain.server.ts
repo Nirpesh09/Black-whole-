@@ -106,6 +106,61 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
   }
 }
 
+// ---------------------------------------------------------------- review --
+
+const briefReviewSchema = analysisSchema.extend({
+  score: z.number(),
+  enhanced: z.string(),
+  stack: z.string(),
+  questions: z.array(z.object({ question: z.string(), suggestion: z.string() })),
+});
+
+export type BriefReview = z.infer<typeof briefReviewSchema>;
+
+/**
+ * Stage 0 — one pass that does what score_prompt, enhance_prompt and
+ * analyze_request used to do in three separate tool round-trips (plus their
+ * own replay round-trips): grade the brief 0-100, write the enriched final
+ * brief + stack when it is buildable, and extract the full design analysis.
+ * Collapsing them keeps free-tier BYOK keys inside their token-per-minute
+ * quota: one big request instead of five.
+ */
+export async function reviewBrief(opts: {
+  prompt: string;
+  existingFiles?: string[];
+  projectName?: string;
+  modelId?: string;
+}): Promise<BriefReview> {
+  try {
+    const result = streamText({
+      model: getModelProvider(opts.modelId),
+      output: Output.object({ schema: briefReviewSchema }),
+      providerOptions: getModelProviderOptions(opts.modelId),
+      system: `You are a senior product designer reviewing a website brief before any code is written. Do three things in one pass:
+1. Grade how complete the brief is (0-100) in "score". A one-liner like "Makena 3D landing page" scores 30-45%; a brief naming the product, audience, sections and goal scores high. Under 60, write 2-3 short questions in "questions" — each with a concrete suggested answer the user can accept as-is — and leave "enhanced" and "stack" empty.
+2. At 60 or higher, restate the brief as one clear, enriched 2-4 sentence build brief the user can read in "enhanced", plus the stack line you will build with in "stack".
+3. Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
+Make confident product and design assumptions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions. Use English only.
+${PREMIUM_BUILD_RULES}`,
+      prompt: `Brief: """${opts.prompt}"""
+Project name: ${opts.projectName ?? "(none)"}
+Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "(none — this is a new build)"}`,
+    });
+    const out = await result.output;
+    return { ...out, questions: out.questions ?? [] };
+  } catch (err) {
+    console.error("[reviewBrief] failed:", err);
+    return {
+      ...FALLBACK,
+      score: 75,
+      enhanced: opts.prompt,
+      stack: "HTML5, Tailwind CSS, Lucide Icons, JavaScript",
+      questions: [],
+      title: opts.projectName ?? FALLBACK.title,
+    };
+  }
+}
+
 // ------------------------------------------------------------- build + QA --
 
 const filesSchema = z.object({
@@ -116,7 +171,6 @@ const reviewSchema = z.object({
   issues: z.array(z.string()),
   fixedFiles: z.array(z.object({ path: z.string(), content: z.string() })),
 });
-
 
 /**
  * Guarantees a real multi-file project. When the model returns a single HTML
@@ -188,7 +242,6 @@ export async function buildPremiumSite(opts: {
   powerMode?: boolean;
   onStage?: (stage: "draft" | "refine", status: "running" | "done", detail?: string) => void;
 }): Promise<PremiumBuild> {
-
   const provider = getModelProvider(opts.modelId);
   const a = opts.analysis;
 
@@ -244,8 +297,6 @@ ${brief}${previous}`;
   files = splitSingleFile(files);
   opts.onStage?.("draft", "done", `${files.length} file(s) drafted`);
 
-
-
   // ---- Self-review: the agent audits its own output before reporting done. ----
   let issues: string[] = [];
   try {
@@ -294,5 +345,4 @@ Return the corrected FULL content in fixedFiles for every file that needed a cha
   }
 
   return { files, html: assembleHtml(files), issues, refineNotes, refineSkipped };
-
 }
