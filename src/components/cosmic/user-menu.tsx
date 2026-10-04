@@ -8,7 +8,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Settings, LogOut, Sparkles, LayoutGrid, Zap, LayoutDashboard, BadgeCheck, BarChart3, CreditCard, FolderOpen } from "lucide-react";
+import {
+  Settings,
+  LogOut,
+  Sparkles,
+  LayoutGrid,
+  Zap,
+  LayoutDashboard,
+  BadgeCheck,
+  BarChart3,
+  CreditCard,
+  FolderOpen,
+  Bot,
+} from "lucide-react";
 import { useMe } from "@/hooks/use-me";
 import { cleanSignOut } from "@/lib/sign-out";
 import { Button } from "@/components/ui/button";
@@ -65,7 +77,8 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
             <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
               {paid ? (
                 <>
-                   <Sparkles className="h-3 w-3 text-accent" /> {plan === "premium" ? "Premium plan" : "Pro plan"}
+                  <Sparkles className="h-3 w-3 text-accent" />{" "}
+                  {plan === "premium" ? "Premium plan" : "Pro plan"}
                 </>
               ) : (
                 "Free plan"
@@ -73,6 +86,11 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link to="/agent" className="cursor-pointer">
+              <Bot className="mr-2 h-4 w-4" /> Superagent
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link to="/dashboard" className="cursor-pointer">
               <LayoutDashboard className="mr-2 h-4 w-4" /> New project
@@ -88,7 +106,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
               <LayoutGrid className="mr-2 h-4 w-4" /> Showcase
             </Link>
           </DropdownMenuItem>
-           {paid && (
+          {paid && (
             <DropdownMenuItem asChild>
               <Link to="/usage" className="cursor-pointer">
                 <BarChart3 className="mr-2 h-4 w-4" /> Usage
@@ -105,7 +123,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
               <Settings className="mr-2 h-4 w-4" /> Settings
             </Link>
           </DropdownMenuItem>
-           {!paid && (
+          {!paid && (
             <DropdownMenuItem asChild>
               <Link to="/pricing" className="cursor-pointer">
                 <CreditCard className="mr-2 h-4 w-4" /> Upgrade plan
@@ -114,7 +132,10 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
           )}
 
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={signOut} className="cursor-pointer text-destructive focus:text-destructive">
+          <DropdownMenuItem
+            onClick={signOut}
+            className="cursor-pointer text-destructive focus:text-destructive"
+          >
             <LogOut className="mr-2 h-4 w-4" /> Sign out
           </DropdownMenuItem>
         </DropdownMenuContent>
