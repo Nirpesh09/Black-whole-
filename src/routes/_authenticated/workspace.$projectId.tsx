@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { getProject } from "@/lib/projects.functions";
+import { getPreviewUrl } from "@/lib/preview.functions";
 import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
@@ -101,6 +102,8 @@ function Workspace() {
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [xrayRequest, setXrayRequest] = useState<{ text: string; nonce: number } | null>(null);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
+  // The preview is served by Node: a signed URL for this project's HTML.
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const split = focusMode === "split";
   const seededRef = useRef(false);
   const pushFn = useServerFn(pushProjectToGithub);
@@ -122,6 +125,23 @@ function Workspace() {
   useEffect(() => {
     if (projectQ.data?.preview_html) setHtml(projectQ.data.preview_html);
   }, [projectQ.data?.preview_html]);
+
+  // Node-served preview: mint a short-lived signed URL for this project.
+  // Re-minted on every HTML change — each new token is a new URL, so the
+  // frame reloads and the server serves the freshly written site.
+  useEffect(() => {
+    let cancelled = false;
+    getPreviewUrl({ data: { projectId } })
+      .then((u) => {
+        if (!cancelled) setPreviewUrl(u);
+      })
+      .catch(() => {
+        // Falls back to the inline srcDoc preview below.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, html]);
 
   // A brand-new project auto-starts from its brief. Derived, not stored in an
   // effect: a discarded first mount used to swallow the brief and leave the
@@ -492,7 +512,11 @@ function Workspace() {
                   <iframe
                     ref={previewFrameRef}
                     title="Live preview"
-                    srcDoc={previewDoc}
+                    // Node-served preview: the app's server renders this project's
+                    // HTML as a real HTTP response (src). The srcDoc path is only a
+                    // fallback while the signed URL is being minted.
+                    src={previewUrl ? (xrayOn ? `${previewUrl}&xray=1` : previewUrl) : undefined}
+                    srcDoc={previewUrl ? undefined : previewDoc}
                     // No `allow-same-origin` and no `allow-top-navigation`: links and
                     // buttons inside a generated page stay inside the preview frame
                     // and can never navigate the workspace itself.
