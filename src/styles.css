@@ -2971,4 +2971,23 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 .hero-photo {
   animation: hero-photo-breathe 14s ease-in-out infinite alternate;
   transform-origin: 50% 70%;
+
+/* Breathing glow orb — the live run's heartbeat (LiveRun.tsx). */
+.run-orb {
+  animation: run-orb 1.9s ease-in-out infinite;
+}
+@keyframes run-orb {
+  0%, 100% {
+    box-shadow:
+      0 0 0 0 color-mix(in oklab, var(--run-accent, #4F46E5) 0%, transparent),
+      0 0 5px 0 color-mix(in oklab, var(--run-accent, #4F46E5) 40%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px color-mix(in oklab, var(--run-accent, #4F46E5) 0%, transparent),
+      0 0 13px 2px color-mix(in oklab, var(--run-accent, #4F46E5) 70%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-orb { animation: none; }
 }

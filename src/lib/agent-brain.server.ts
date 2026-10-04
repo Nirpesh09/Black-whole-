@@ -281,6 +281,7 @@ ${brief}${previous}`;
   try {
     const buildResult = streamText({
       model: provider,
+      maxOutputTokens: 32768,
       output: Output.object({ schema: filesSchema }),
       providerOptions: getModelProviderOptions(opts.modelId),
       system,
@@ -297,30 +298,35 @@ ${brief}${previous}`;
   files = splitSingleFile(files);
   opts.onStage?.("draft", "done", `${files.length} file(s) drafted`);
 
-  // ---- Self-review: the agent audits its own output before reporting done. ----
+  // ---- Self-review — Power Mode only.
+  // The audit resends every file and often rewrites the whole project: a full
+  // second generation that doubles quota and wall time. Standard runs skip it
+  // and ship the draft directly; Power Mode keeps the full QA pass.
   let issues: string[] = [];
-  try {
-    const reviewResult = streamText({
-      model: provider,
-      output: Output.object({ schema: reviewSchema }),
-      providerOptions: getModelProviderOptions(opts.modelId),
-      system: `You are a strict design/QA reviewer. Audit the project against this contract and list only real problems you can see in the code.
+  if (opts.powerMode) {
+    try {
+      const reviewResult = streamText({
+        model: provider,
+        output: Output.object({ schema: reviewSchema }),
+        providerOptions: getModelProviderOptions(opts.modelId),
+        system: `You are a strict design/QA reviewer. Audit the project against this contract and list only real problems you can see in the code.
 ${PREMIUM_BUILD_RULES}
 Check for: placeholder or lorem copy, missing design tokens, low contrast, empty or duplicated sections, broken relative links between pages, missing meta/OG tags, missing alt text, mobile overflow, dead buttons.
 Return the corrected FULL content in fixedFiles for every file that needed a change. Return an empty fixedFiles array when the project already passes.`,
-      prompt: files.map((f) => `--- ${f.path} ---\n${f.content.slice(0, 12000)}`).join("\n\n"),
-    });
-    const review = await reviewResult.output;
-    issues = review.issues ?? [];
-    for (const fixed of review.fixedFiles ?? []) {
-      if (!fixed.path || !fixed.content) continue;
-      const i = files.findIndex((f) => f.path === fixed.path);
-      if (i >= 0) files[i] = fixed;
-      else files.push(fixed);
+        prompt: files.map((f) => `--- ${f.path} ---\n${f.content.slice(0, 12000)}`).join("\n\n"),
+      });
+      const review = await reviewResult.output;
+      issues = review.issues ?? [];
+      for (const fixed of review.fixedFiles ?? []) {
+        if (!fixed.path || !fixed.content) continue;
+        const i = files.findIndex((f) => f.path === fixed.path);
+        if (i >= 0) files[i] = fixed;
+        else files.push(fixed);
+      }
+    } catch (err) {
+      // A failed review must never fail the build — the files are already real.
+      console.error("[buildPremiumSite] review pass failed:", err);
     }
-  } catch (err) {
-    // A failed review must never fail the build — the files are already real.
-    console.error("[buildPremiumSite] review pass failed:", err);
   }
 
   // ---- Power Mode: a second, independent refinement pass by Mistral Codestral. ----

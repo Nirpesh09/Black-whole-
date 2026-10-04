@@ -433,7 +433,6 @@ export const Route = createFileRoute("/api/build-chat")({
           `- read_sandbox_file: read a file that exists only on the machine (build output, generated file, lockfile, config produced by an install).`,
           `- machine_status: report the true state of the machine — warm or fresh, real Node/Python versions, packages present on disk. Use it when the user asks what you can do or what is installed.`,
           `- reset_machine: stop the machine and discard its disk. Only when the user asks for a clean environment, or it is broken beyond repair.`,
-          `- set_phase: announce every phase change (understanding / planning / researching / writing code / verifying / debugging / running commands). Call it before each group of tool calls so the user sees the live tree of what you are doing.`,
           `- diagnose: run all checks and get grouped errors with code context and references. Use it FIRST whenever anything is broken or a check fails.`,
           `- rename_file: rename/move a file and update every reference.`,
           `- list_checkpoints / restore_checkpoint: see and restore earlier site states when a change made things worse.`,
@@ -476,7 +475,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `6. Only then report. Say what you installed, what you ran, and the real exit codes.`,
           ``,
           `DEBUG WORKFLOW (whenever a check fails, a command exits non-zero, or the user reports a bug):`,
-          `1. set_phase("debug"), then diagnose (optionally with a focus) — never guess from memory.`,
+          `1. diagnose (optionally with a focus) — never guess from memory.`,
           `2. Locate the root cause with search_code / find_references / read_file on the exact files diagnose named.`,
           `3. Explain the cause in ONE short sentence in chat, then fix it with apply_patch (fix the cause, not the symptom; fix every sibling with the same flaw).`,
           `4. Re-run diagnose. Repeat at most 3 rounds; then say plainly what still fails and offer restore_checkpoint if the site regressed.`,
@@ -491,7 +490,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Install what the user asks for. If they name a library, framework or CLI, install_packages it and confirm from disk that it landed, rather than describing how they might install it.`,
           `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
           `- Honesty: never describe work as done unless a tool result confirms it.`,
-          `- Transparency: every phase switch goes through set_phase; the user follows your work as a live tree, so never narrate steps in prose — let the tools show them.`,
+          `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
           `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
           `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
           ``,
@@ -1047,27 +1046,6 @@ export const Route = createFileRoute("/api/build-chat")({
         }
 
         const baseTools: ToolSet = {
-          set_phase: tool({
-            description:
-              "Announce the phase you are entering so the user sees what you are doing right now. Call it every time you switch between understanding, planning, researching, writing code, verifying, debugging, running commands or publishing. Cheap; call it freely.",
-            inputSchema: z.object({
-              phase: z.enum([
-                "understand",
-                "plan",
-                "research",
-                "build",
-                "verify",
-                "debug",
-                "command",
-                "deploy",
-              ]),
-              note: z.string().max(120),
-            }),
-            execute: async ({ phase, note }: { phase: AgentPhase; note: string }) => {
-              setPhase(phase, note);
-              return { ok: true, phase, summary: `Phase: ${PHASE_LABEL[phase]} — ${note}` };
-            },
-          }),
           review_brief: tool({
             description:
               "FIRST step of every build or change request — call it exactly once, instead of separate scoring, enhancing and analysing steps. Grades the brief 0-100; under 60 it returns 2-3 questions each with a concrete suggested answer instead of a plan. At 60+ it returns the enriched final brief, the stack, and the full design analysis.",
@@ -2770,6 +2748,7 @@ export const Route = createFileRoute("/api/build-chat")({
             }
             const result = streamText({
               model: provider,
+              maxOutputTokens: 32768,
               system,
               messages: mergeSameRole<ModelMessage>(
                 withoutEmptyTurns<ModelMessage>(

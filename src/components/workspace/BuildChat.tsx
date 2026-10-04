@@ -7,16 +7,10 @@ import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { RunCard } from "@/components/agent/run/RunCard";
+import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { StatusLine } from "@/components/agent/run/StatusLine";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
-import {
-  EnhancedBriefCard,
-  PromptScoreCard,
-  enhancedBriefFromParts,
-  promptScoreFromParts,
-} from "@/components/agent/PromptScoreCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
@@ -135,19 +129,16 @@ function Bubble({
   }
 
   const clarify = clarificationFromParts(parts);
-  const promptScore = promptScoreFromParts(parts);
-  const enhanced = enhancedBriefFromParts(parts);
   const plans = plansFromParts(parts);
-  const hasActivity = parts.some(
-    (p: AnyPart) =>
-      p?.type === "data-step" ||
-      p?.type === "data-command" ||
-      p?.type === "data-machine" ||
-      p?.type === "data-preview" ||
-      p?.type === "data-summary" ||
-      p?.type === "reasoning" ||
-      (typeof p?.type === "string" && p.type.startsWith("tool-")),
-  );
+  // Plan mode is the only interactive surface left: an awaiting-approval plan
+  // must keep its approve/edit UI or the run would stall with no way forward.
+  const awaiting = plans.some(({ plan }) => plan.awaiting_approval === true);
+  // The model's own closing text — shown as a plain message in plan mode.
+  const plainText = parts
+    .filter((p) => p.type === "text")
+    .map((p) => p.text)
+    .join("")
+    .trim();
 
   return (
     <div className="flex gap-2.5">
@@ -158,38 +149,38 @@ function Bubble({
         <Bot className="h-3.5 w-3.5" />
       </div>
       <div className="min-w-0 flex-1 space-y-3">
-        {promptScore && !promptScore.score.ready && (
-          <PromptScoreCard
-            key={promptScore.key}
-            score={promptScore.score}
-            disabled={streaming}
-            onSubmit={(answer) => onSend(answer)}
+        {/* The card-free flow: a breathing glowing live stream while the agent
+            works, and ONE full summary message when it finishes. */}
+        {streaming ? (
+          <LiveRun parts={parts} streaming startedAt={startedAt} />
+        ) : awaiting ? (
+          plainText && (
+            <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-slate-700">
+              {plainText}
+            </div>
+          )
+        ) : (
+          <RunSummaryMessage
+            parts={parts}
+            projectId={projectId}
+            messageId={message.id}
+            onUndo={onUndo}
+            onOpenActivity={onOpenActivity}
           />
         )}
-        {enhanced && <EnhancedBriefCard brief={enhanced} />}
-        {plans.map(({ key, plan }) => (
-          <PlanCard
-            key={key}
-            plan={plan}
-            disabled={streaming}
-            interactive={plan.awaiting_approval === true}
-            onApprove={(approved) => onApprovePlan(approved)}
-            onEdit={(current, change) => onSend(editMessage(current, change))}
-          />
-        ))}
-        {/* The single Base44-style run card: thinking line, live sentence,
-            verb rows, terminal, preview, answer, done row. */}
-        <RunCard
-          parts={parts}
-          streaming={streaming}
-          startedAt={startedAt}
-          projectId={projectId}
-          messageId={message.id}
-          onSend={onSend}
-          onUndo={onUndo}
-          onOpenActivity={onOpenActivity}
-          plan={plans[0]?.plan}
-        />
+
+        {plans
+          .filter(({ plan }) => plan.awaiting_approval === true)
+          .map(({ key, plan }) => (
+            <PlanCard
+              key={key}
+              plan={plan}
+              disabled={streaming}
+              interactive
+              onApprove={(approved) => onApprovePlan(approved)}
+              onEdit={(current, change) => onSend(editMessage(current, change))}
+            />
+          ))}
 
         {clarify && (
           <ClarificationCard
