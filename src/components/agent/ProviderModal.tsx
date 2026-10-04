@@ -118,7 +118,7 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4 backdrop-blur-md">
       <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl">
         <div className="mb-4 flex items-start justify-between gap-2">
           <div>

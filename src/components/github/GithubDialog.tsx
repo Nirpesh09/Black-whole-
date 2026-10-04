@@ -182,12 +182,14 @@ export function GithubDialog({
               </div>
             </details>
             <div className="flex gap-2">
-              <Input
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="ghp_…"
-                type="password"
-              />
+              <div className="min-w-0 flex-1">
+                <Input
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  placeholder="ghp_…"
+                  type="password"
+                />
+              </div>
               <button
                 disabled={!token.trim() || busy === "connect"}
                 onClick={() =>
@@ -362,7 +364,7 @@ export function GithubDialog({
                               href={pr.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="truncate text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                              className="min-w-0 truncate text-muted-foreground transition-colors hover:text-foreground hover:underline"
                             >
                               <GitPullRequest className="mr-1 inline h-3.5 w-3.5 text-emerald-400" />
                               #{pr.number} {pr.title}

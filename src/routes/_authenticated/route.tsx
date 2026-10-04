@@ -2,6 +2,22 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { StaffPortalGuard } from "@/components/admin/StaffPortalGuard";
 
+// getSession() can make a token-refresh network call. On a bad connection
+// that call can hang indefinitely with no built-in timeout, which would hang
+// this whole route transition (and the router's pending UI) with it. Race it
+// against a timeout and fail closed — same posture as a confirmed logged-out
+// session — so navigation always resolves instead of hanging.
+const SESSION_CHECK_TIMEOUT_MS = 6000;
+
+async function getSessionWithTimeout() {
+  return Promise.race([
+    supabase.auth.getSession(),
+    new Promise<{ data: { session: null } }>((resolve) =>
+      setTimeout(() => resolve({ data: { session: null } }), SESSION_CHECK_TIMEOUT_MS),
+    ),
+  ]);
+}
+
 /**
  * Onboarding is asked once per signed-in user, not once per navigation. The
  * check below still runs the first time we see a user (and any time we could
@@ -15,7 +31,7 @@ export const Route = createFileRoute("/_authenticated")({
     // getSession restores the persisted session from local storage instantly.
     // getUser() would add a network round-trip to every navigation and made the
     // dashboard visibly slow to arrive after sign-in.
-    const { data } = await supabase.auth.getSession();
+    const { data } = await getSessionWithTimeout();
     const user = data.session?.user;
     if (!user) {
       throw redirect({

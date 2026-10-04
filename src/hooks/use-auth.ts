@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
+// getSession() can trigger a token-refresh network call. On a slow or flaky
+// connection that call can hang well past any reasonable wait, and with no
+// timeout the splash screen that gates on `loading` would then hang forever
+// too — a dead end with no retry and no way out. Past this many ms we stop
+// waiting and treat the session as unknown/logged-out (fails closed, same as
+// the catch block below), so the page always resolves to something usable.
+const SESSION_RESTORE_TIMEOUT_MS = 6000;
+
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -13,10 +21,17 @@ export function useAuth() {
     mounted.current = true;
 
     let unsubscribe: (() => void) | undefined;
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      if (!mounted.current) return;
+      timedOut = true;
+      setLoading(false);
+    }, SESSION_RESTORE_TIMEOUT_MS);
 
     try {
       const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
         if (!mounted.current) return;
+        clearTimeout(timeout);
         setSession(s);
         setUser(s?.user ?? null);
         setLoading(false);
@@ -25,7 +40,7 @@ export function useAuth() {
 
       void supabase.auth.getSession()
         .then(({ data }) => {
-          if (!mounted.current) return;
+          if (!mounted.current || timedOut) return;
           setSession(data.session);
           setUser(data.session?.user ?? null);
         })
@@ -33,6 +48,7 @@ export function useAuth() {
           console.error("Unable to restore the authentication session:", error);
         })
         .finally(() => {
+          clearTimeout(timeout);
           if (mounted.current) setLoading(false);
         });
     } catch (error) {
@@ -40,6 +56,7 @@ export function useAuth() {
       // also keeps the site usable if a deployment briefly misses its runtime
       // bindings while they are being refreshed.
       console.error("Unable to initialize authentication:", error);
+      clearTimeout(timeout);
       setSession(null);
       setUser(null);
       setLoading(false);
@@ -47,6 +64,7 @@ export function useAuth() {
 
     return () => {
       mounted.current = false;
+      clearTimeout(timeout);
       unsubscribe?.();
     };
   }, []);

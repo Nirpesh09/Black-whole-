@@ -155,9 +155,11 @@ export class BlackHoleRenderer {
   constructor(private canvas: HTMLCanvasElement) {
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
-    // This shader ray-marches per pixel — keep the pixel ratio conservative so
-    // phones stay smooth; the bloom/vignette hide the slightly softer edges.
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    // This shader ray-marches per pixel, so the ratio still trades off against
+    // phone frame time — but 1.25 was soft enough to look visibly blocky on
+    // today's 2-3x-DPI phones. 1.75 is a meaningfully sharper middle ground
+    // without the full (2/1.25)² ≈ 2.6x cost jump a full uncapped ratio would add.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.material = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
