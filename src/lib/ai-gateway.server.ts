@@ -206,7 +206,15 @@ export function googleSignatureFetch(): typeof fetch {
         // Body unreadable — fall back to the header or the backoff below.
       }
       if (!delayMs) delayMs = Math.min(60000, 5000 * 2 ** attempt);
-      await sleep(Math.min(delayMs, 65000));
+      // Google's retryDelay for quota errors is optimistic (often ~9s), but the
+      // free tier quota is a rolling 60s window: retrying inside it always
+      // fails again. A 429 therefore waits out the full window.
+      if (res.status === 429) delayMs = Math.max(delayMs, 60000);
+      delayMs = Math.min(delayMs, 90000);
+      console.warn(
+        `[ai] ${res.status} from provider — retrying in ${Math.round(delayMs / 1000)}s (attempt ${attempt + 1}/3)`,
+      );
+      await sleep(delayMs);
       res = await send();
     }
 
