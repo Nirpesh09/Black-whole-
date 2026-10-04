@@ -17,3 +17,7 @@
 - [x] Model "Bad Request" falls back to Lovable Cloud; restore via History
 - [ ] Resume an interrupted run from its last finished step
 - [ ] Live collaboration on runs + comments on files/changes
+
+## Website presentation (2026-10-04)
+- [ ] Change website typography to SF-style display headings and Inter body text
+- [ ] Remove the homepage session loading screen
