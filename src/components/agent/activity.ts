@@ -90,6 +90,8 @@ const TOOL_PHASE: Record<string, AgentPhase | undefined> = {
   browser_scroll: "research",
   browser_back: "research",
   browser_extract: "research",
+  take_screenshot: "research",
+  run_skill: "command",
   remember: "plan",
   recall_memory: "understand",
   list_projects: "understand",
@@ -137,6 +139,10 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
       return { label: "Going back a page" };
     case "browser_extract":
       return { label: "Reading the full page" };
+    case "take_screenshot":
+      return { label: "Taking a screenshot", detail: input?.url };
+    case "run_skill":
+      return { label: "Running skill", detail: input?.skill };
     case "remember":
       return { label: "Saving to memory", detail: input?.content };
     case "recall_memory":

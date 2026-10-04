@@ -21,7 +21,12 @@ import { browsePage } from "@/lib/web-browse.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
-import { browserAct, BrowserUnavailableError } from "@/lib/superagent-browser.server";
+import {
+  browserAct,
+  BrowserUnavailableError,
+  runSkillScript,
+} from "@/lib/superagent-browser.server";
+import { SKILLS, getSkill, skillListForPrompt } from "@/lib/superagent-skills.server";
 
 type Body = {
   messages?: UIMessage[];
@@ -288,6 +293,92 @@ export const Route = createFileRoute("/api/superagent-chat")({
             },
           }),
 
+          // ---- Screenshots handed to the user ----
+          take_screenshot: tool({
+            description:
+              "Screenshot any public URL in the real browser and hand the image to the user — it renders directly in the chat. Optionally capture the FULL page (full_page) instead of the visible viewport. Always use this when the user asks for a screenshot or wants to SEE a page.",
+            inputSchema: z.object({
+              url: z.string(),
+              full_page: z.boolean().optional(),
+            }),
+            execute: async ({ url, full_page }) => {
+              const result = await browserAct(userId, "screenshot", {
+                url,
+                full_page: !!full_page,
+              });
+              if (!result.ok || !result.screenshot) {
+                return {
+                  ...result,
+                  instructions:
+                    "The screenshot failed. Tell the user what went wrong; if the browser machine could not start, fall back to browse_website.",
+                };
+              }
+              // Try to store the image durably so old chat screenshots
+              // survive the warm machine shutting down.
+              let durable = false;
+              try {
+                const res = await fetch(result.screenshot, { signal: AbortSignal.timeout(15_000) });
+                if (res.ok) {
+                  const bytes = new Uint8Array(await res.arrayBuffer());
+                  const path = `agent/${userId}/${Date.now()}.png`;
+                  const { error } = await supabase.storage
+                    .from("screenshots")
+                    .upload(path, bytes, { contentType: "image/png" });
+                  if (!error) {
+                    const { data } = supabase.storage.from("screenshots").getPublicUrl(path);
+                    if (data?.publicUrl) {
+                      result.screenshot = data.publicUrl;
+                      durable = true;
+                    }
+                  }
+                }
+              } catch {
+                // keep the live machine URL
+              }
+              return {
+                ...result,
+                durable,
+                instructions:
+                  "Screenshot captured. Include it in your answer: write the raw screenshot URL on its own line so the user can open it.",
+              };
+            },
+          }),
+
+          // ---- Skills ----
+          run_skill: tool({
+            description:
+              "Run one of your prebuilt skills — ready-made Python scripts that run on your cloud machine. Skills: see the system list. Pass args as a JSON object.",
+            inputSchema: z.object({
+              skill: z.string(),
+              args: z.record(z.string(), z.unknown()).optional(),
+            }),
+            execute: async ({ skill, args }) => {
+              const found = getSkill(skill);
+              if (!found) {
+                return {
+                  ok: false,
+                  error: `Unknown skill "${skill}".`,
+                  available: SKILLS.map((sk) => sk.name),
+                  summary: `Skill "${skill}" does not exist.`,
+                };
+              }
+              const result = await runSkillScript(
+                userId,
+                found.name,
+                found.script,
+                JSON.stringify(args ?? {}),
+              );
+              return {
+                ...result,
+                skill: found.name,
+                summary: result.ok
+                  ? `Skill ${found.name} finished in ${Math.round(result.durationMs / 1000)}s.`
+                  : `Skill ${found.name} failed.`,
+                instructions:
+                  "Read the output and interpret it for the user in plain language. Quote the key numbers.",
+              };
+            },
+          }),
           // ---- The user's own projects ----
           list_projects: tool({
             description:
@@ -309,6 +400,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           }),
         };
 
+        const SKILL_PROMPT = skillListForPrompt();
         const system = [
           `You are Black Hole Superagent — a warm, direct operator who feels, thinks out loud briefly, and then actually does the work. English only.`,
           `You are NOT limited to one project. You research, browse, verify and run commands on the user's behalf.`,
@@ -317,10 +409,16 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `- web_search: Perplexity live search. Use it for ANY question about current facts, comparisons or anything you are not certain about. Never answer from memory when the answer could be stale.`,
           `- browse_website: fast read-only page load (text + screenshot). Good for quick reads; it cannot click or type.`,
           `- THE REAL BROWSER — browser_open, browser_click, browser_type, browser_press_key, browser_scroll, browser_back, browser_extract. A real headless Chromium on an isolated machine that you DRIVE. browser_open loads a URL and returns the page plus a numbered list of every link, button and input. Then chain actions: click element 7, type into element 12, scroll, extract the full text. The user watches a screenshot of every step in the browser panel, so narrate what you are doing. The first browser_open per session boots the machine (1-3 minutes); later actions are quick. Use the real browser whenever the task needs clicking, forms, menus, pagination or anything interactive. If the browser machine fails to boot, say so and fall back to browse_website.`,
+          `- take_screenshot: screenshots any public URL in the real browser and hands the image straight to the user — it renders in the chat. Use it whenever the user wants to SEE something, and include the screenshot URL in your answer on its own line.`,
+          `- run_skill: runs your prebuilt skills (Python scripts on your cloud machine). Available skills:\n` +
+            SKILL_PROMPT,
           `- check_site_online, fetch_url: real network checks and fetches.`,
           `- run_command: a real isolated sandbox (Node, Python, package installs). Use it yourself instead of instructing the user — analyze data, run calculations, process files.`,
           `- remember / recall_memory: your long-term memory across conversations. recall_memory when the user references earlier context; remember durable facts and preferences they share.`,
           `- list_projects: the user's own Warp projects, with status.`,
+          ``,
+          `For prospecting and web work, PREFER skills over run_command: page_speed for speed reports, site_audit for proving a site is weak, contact_finder for finding outreach emails and phones.`,
+          `When you take a screenshot, ALWAYS tell the user what it shows and put the screenshot URL on its own line so they can open the image.`,
           ``,
           `Browser workflow: open the page -> read the elements list -> act by element index -> read the NEW elements list that comes back -> repeat until the task is done. Never guess an element's index from a previous step — always use the latest elements list. If a click navigates, the new page's text and elements come back with it.`,
           ``,

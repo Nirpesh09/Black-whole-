@@ -25,6 +25,8 @@ import {
   Keyboard,
   Save,
   FolderOpen,
+  Camera,
+  Zap,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/agent/chat")({
@@ -54,6 +56,7 @@ export const Route = createFileRoute("/_authenticated/agent/chat")({
 type AnyPart = any;
 
 const STARTERS = [
+  "Take a screenshot of stripe.com and show me",
   "Research the best pricing model for a solo SaaS and cite sources",
   "Open lovable.dev and tell me what you actually see",
   "Check which Node and Python versions your sandbox has",
@@ -68,6 +71,21 @@ function textOf(message: UIMessage) {
 
 /** Real pages the agent opened — from browse_website results and from every
  * step of the interactive browser (browser_open / click / type / scroll). */
+/** Screenshots the agent captured for the user, inline in the chat. */
+function capturedScreenshots(messages: UIMessage[]): string[] {
+  const shots: string[] = [];
+  for (const message of messages) {
+    for (const part of (message.parts ?? []) as AnyPart[]) {
+      if (part.type !== "tool-take_screenshot") continue;
+      if (part.state === "output-available" && part.output?.ok && part.output?.screenshot) {
+        const url = part.output.screenshot as string;
+        if (!shots.includes(url)) shots.push(url);
+      }
+    }
+  }
+  return shots;
+}
+
 const BROWSER_PAGE_TOOLS = [
   "tool-browse_website",
   "tool-browser_open",
@@ -111,6 +129,9 @@ function toolLabel(type: string) {
     return { icon: MousePointerClick, label: "Scrolling the page" };
   if (type === "tool-browser_back") return { icon: Globe, label: "Going back a page" };
   if (type === "tool-browser_extract") return { icon: Globe, label: "Reading the full page" };
+  if (type === "tool-take_screenshot")
+    return { icon: Camera, label: "Taking a screenshot for you" };
+  if (type === "tool-run_skill") return { icon: Zap, label: "Running a skill" };
   if (type === "tool-remember") return { icon: Save, label: "Saving to memory" };
   if (type === "tool-recall_memory") return { icon: Save, label: "Recalling memory" };
   if (type === "tool-list_projects") return { icon: FolderOpen, label: "Listing projects" };
@@ -269,6 +290,31 @@ function SuperagentChat() {
                     </MessageContent>
                   </Message>
                 )}
+                {message.role === "assistant" &&
+                  parts
+                    .filter(
+                      (p) =>
+                        p.type === "tool-take_screenshot" &&
+                        p.state === "output-available" &&
+                        p.output?.ok &&
+                        p.output?.screenshot,
+                    )
+                    .map((p, i) => (
+                      <a
+                        key={`${message.id}-shot-${i}`}
+                        href={p.output.screenshot}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block mt-1"
+                      >
+                        <img
+                          src={p.output.screenshot}
+                          alt={p.output.title ? `Screenshot of ${p.output.title}` : "Screenshot"}
+                          className="w-full max-w-md rounded-xl border border-border shadow-lg"
+                          loading="lazy"
+                        />
+                      </a>
+                    ))}
               </div>
             );
           })}

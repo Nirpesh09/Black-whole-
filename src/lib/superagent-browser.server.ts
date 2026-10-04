@@ -236,6 +236,26 @@ def handle_act(payload):
         page.wait_for_timeout(1500)
         return snapshot(page)
 
+    if action == "screenshot":
+        url = str(params.get("url") or "")
+        if not url:
+            raise RuntimeError("screenshot requires url")
+        if page.url != url:
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(1500)
+        result = {"ok": True, "url": page.url, "title": "", "text": "", "elements": [], "screenshot": None}
+        try:
+            result["title"] = (page.title() or "")[:200]
+        except Exception:
+            pass
+        full = bool(params.get("full_page"))
+        global SHOT_N
+        SHOT_N = SHOT_N + 1
+        name = "shot-" + str(SHOT_N) + ".png"
+        page.screenshot(path=os.path.join(SHOTS, name), full_page=full, timeout=20000)
+        result["screenshot"] = "/shots/" + name
+        return result
+
     if action == "click":
         locator, el = resolve_locator(page, params.get("element"))
         locator.click(timeout=12000)
@@ -548,15 +568,87 @@ async function bootstrap(session: BrowserSession): Promise<{ ok: boolean; detail
 }
 
 // ---------------------------------------------------------------------------
+// Skill execution. Skills run on the same warm open-network machine as the
+// browser: they are app-shipped Python scripts (never model-generated), and
+// their input travels as a base64 JSON blob so nothing leaks into the shell.
+// ---------------------------------------------------------------------------
+
+export type SkillRun = {
+  ok: boolean;
+  exitCode?: number;
+  output: string;
+  error?: string;
+  durationMs: number;
+};
+
+export async function runSkillScript(
+  userId: string,
+  skillName: string,
+  script: string,
+  inputJson: string,
+): Promise<SkillRun> {
+  if (!/^[a-z0-9_-]{1,40}$/.test(skillName)) {
+    return { ok: false, output: "", error: "Invalid skill name.", durationMs: 0 };
+  }
+  const started = Date.now();
+
+  let session: BrowserSession;
+  try {
+    session = await acquireSession(userId);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, output: "", error: `Machine unavailable: ${message}`, durationMs: 0 };
+  }
+
+  try {
+    const dir = `${BROWSER_ROOT}/skills`;
+    const b64 = Buffer.from(inputJson, "utf-8").toString("base64");
+    await session.sandbox.commands.run(`mkdir -p ${dir}`).catch(() => undefined);
+    await session.sandbox.files.write(`${dir}/${skillName}.py`, script);
+
+    let out = "";
+    let err = "";
+    const result = await session.sandbox.commands.run(
+      `SKILL_INPUT_B64=${b64} python3 ${dir}/${skillName}.py`,
+      {
+        timeoutMs: 120_000,
+        onStdout: (c) => {
+          out = (out + c).slice(-20_000);
+        },
+        onStderr: (c) => {
+          err = (err + c).slice(-2000);
+        },
+      },
+    );
+    const output = (out || err).slice(0, 20_000);
+    return {
+      ok: result.exitCode === 0,
+      exitCode: result.exitCode,
+      output,
+      error: result.exitCode === 0 ? undefined : `exit ${result.exitCode}: ${err.slice(0, 500)}`,
+      durationMs: Date.now() - started,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      output: "",
+      error: message.slice(0, 500),
+      durationMs: Date.now() - started,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
 export async function browserAct(
   userId: string,
-  action: "open" | "click" | "type" | "press" | "scroll" | "back" | "extract",
+  action: "open" | "screenshot" | "click" | "type" | "press" | "scroll" | "back" | "extract",
   params: Record<string, unknown>,
 ): Promise<BrowserActResult> {
-  if (action === "open") {
+  if (action === "open" || action === "screenshot") {
     const raw = String(params.url ?? "");
     try {
       params = { ...params, url: safeWebsiteUrl(raw).toString() };
@@ -625,6 +717,8 @@ function describe(
   switch (action) {
     case "open":
       return `Opened ${body.url} in the real browser — "${body.title ?? "untitled"}".`;
+    case "screenshot":
+      return `Captured a screenshot of ${body.url}.`;
     case "click":
       return `Clicked element ${String(params.element)} — now on ${body.url}.`;
     case "type":
