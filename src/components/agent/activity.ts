@@ -83,6 +83,16 @@ const TOOL_PHASE: Record<string, AgentPhase | undefined> = {
   update_tasks: "plan",
   web_search: "research",
   browse_website: "research",
+  browser_open: "research",
+  browser_click: "research",
+  browser_type: "research",
+  browser_press_key: "research",
+  browser_scroll: "research",
+  browser_back: "research",
+  browser_extract: "research",
+  remember: "plan",
+  recall_memory: "understand",
+  list_projects: "understand",
   check_site_online: "research",
   fetch_url: "research",
   list_files: "understand",
@@ -112,7 +122,27 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
     case "web_search":
       return { label: "Searching the web", detail: input?.query };
     case "browse_website":
-      return { label: "Opening in browser", detail: input?.url };
+      return { label: "Opening page", detail: input?.url };
+    case "browser_open":
+      return { label: "Opening in the real browser", detail: input?.url };
+    case "browser_click":
+      return { label: "Clicking in browser", detail: `element ${input?.element ?? ""}` };
+    case "browser_type":
+      return { label: "Typing in browser", detail: input?.text };
+    case "browser_press_key":
+      return { label: "Pressing key", detail: input?.key };
+    case "browser_scroll":
+      return { label: "Scrolling the page" };
+    case "browser_back":
+      return { label: "Going back a page" };
+    case "browser_extract":
+      return { label: "Reading the full page" };
+    case "remember":
+      return { label: "Saving to memory", detail: input?.content };
+    case "recall_memory":
+      return { label: "Recalling memory" };
+    case "list_projects":
+      return { label: "Listing projects" };
     case "check_site_online":
       return { label: "Checking site status", detail: input?.url };
     case "fetch_url":

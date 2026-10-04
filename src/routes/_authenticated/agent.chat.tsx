@@ -16,7 +16,16 @@ import {
   PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { Globe, MessageSquare, Search, TerminalSquare } from "lucide-react";
+import {
+  Globe,
+  MessageSquare,
+  Search,
+  TerminalSquare,
+  MousePointerClick,
+  Keyboard,
+  Save,
+  FolderOpen,
+} from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/agent/chat")({
   head: () => ({
@@ -57,12 +66,22 @@ function textOf(message: UIMessage) {
     .join("");
 }
 
-/** Real pages the agent opened, collected from browse_website tool results. */
+/** Real pages the agent opened — from browse_website results and from every
+ * step of the interactive browser (browser_open / click / type / scroll). */
+const BROWSER_PAGE_TOOLS = [
+  "tool-browse_website",
+  "tool-browser_open",
+  "tool-browser_click",
+  "tool-browser_type",
+  "tool-browser_scroll",
+  "tool-browser_back",
+];
+
 function browsedPages(messages: UIMessage[]): BrowsedPage[] {
   const pages: BrowsedPage[] = [];
   for (const message of messages) {
     for (const part of (message.parts ?? []) as AnyPart[]) {
-      if (part.type !== "tool-browse_website") continue;
+      if (!BROWSER_PAGE_TOOLS.includes(part.type)) continue;
       if (part.state === "output-available" && part.output) {
         pages.push({
           url: part.output.url,
@@ -72,7 +91,7 @@ function browsedPages(messages: UIMessage[]): BrowsedPage[] {
           text: part.output.text,
           error: part.output.error,
         });
-      } else if (part.input?.url) {
+      } else if (part.type === "tool-browser_open" && part.input?.url) {
         pages.push({ url: part.input.url, loading: true });
       }
     }
@@ -82,10 +101,24 @@ function browsedPages(messages: UIMessage[]): BrowsedPage[] {
 
 function toolLabel(type: string) {
   if (type === "tool-web_search") return { icon: Search, label: "Researching the live web" };
-  if (type === "tool-browse_website") return { icon: Globe, label: "Opening the page in a real browser" };
-  if (type === "tool-run_command") return { icon: TerminalSquare, label: "Running a command in the sandbox" };
+  if (type === "tool-browse_website") return { icon: Globe, label: "Opening the page" };
+  if (type === "tool-browser_open") return { icon: Globe, label: "Opening in the real browser" };
+  if (type === "tool-browser_click")
+    return { icon: MousePointerClick, label: "Clicking in the browser" };
+  if (type === "tool-browser_type") return { icon: Keyboard, label: "Typing in the browser" };
+  if (type === "tool-browser_press_key") return { icon: Keyboard, label: "Pressing a key" };
+  if (type === "tool-browser_scroll")
+    return { icon: MousePointerClick, label: "Scrolling the page" };
+  if (type === "tool-browser_back") return { icon: Globe, label: "Going back a page" };
+  if (type === "tool-browser_extract") return { icon: Globe, label: "Reading the full page" };
+  if (type === "tool-remember") return { icon: Save, label: "Saving to memory" };
+  if (type === "tool-recall_memory") return { icon: Save, label: "Recalling memory" };
+  if (type === "tool-list_projects") return { icon: FolderOpen, label: "Listing projects" };
+  if (type === "tool-run_command")
+    return { icon: TerminalSquare, label: "Running a command in the sandbox" };
   if (type === "tool-fetch_url") return { icon: Globe, label: "Fetching a URL" };
-  if (type === "tool-check_site_online") return { icon: Globe, label: "Checking if the site is online" };
+  if (type === "tool-check_site_online")
+    return { icon: Globe, label: "Checking if the site is online" };
   return null;
 }
 
@@ -176,11 +209,11 @@ function SuperagentChat() {
       </div>
 
       <section
-         className={`studio-panel min-h-0 flex-1 flex-col overflow-hidden rounded-3xl ${
+        className={`studio-panel min-h-0 flex-1 flex-col overflow-hidden rounded-3xl ${
           mobileView === "chat" ? "flex" : "hidden"
         } lg:flex`}
       >
-         <div className="relative flex items-center gap-3 border-b border-border px-4 py-3 before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-primary/30 before:shadow-[0_0_18px_#38d9f5]">
+        <div className="relative flex items-center gap-3 border-b border-border px-4 py-3 before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-primary/30 before:shadow-[0_0_18px_#38d9f5]">
           <AgentFace state={faceState} size={56} />
           <div className="min-w-0">
             <h1 className="font-display text-base font-semibold text-foreground">Superagent</h1>
@@ -222,7 +255,11 @@ function SuperagentChat() {
                   <RunCard
                     parts={parts}
                     streaming={busy && message.id === messages[messages.length - 1]?.id}
-                    title={busy && message.id === messages[messages.length - 1]?.id ? "Superagent is working" : undefined}
+                    title={
+                      busy && message.id === messages[messages.length - 1]?.id
+                        ? "Superagent is working"
+                        : undefined
+                    }
                   />
                 )}
                 {text && (
@@ -237,10 +274,14 @@ function SuperagentChat() {
           })}
         </div>
 
-         <div className="border-t border-border p-3">
+        <div className="border-t border-border p-3">
           <PromptInput
             onSubmit={() => submit(input)}
-             className={busy ? "border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.14)]" : "border-border bg-black/30"}
+            className={
+              busy
+                ? "border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.14)]"
+                : "border-border bg-black/30"
+            }
           >
             <PromptInputTextarea
               value={input}
