@@ -9,6 +9,7 @@ import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { useMe } from "@/hooks/use-me";
 import { takePendingPrompt } from "@/lib/pending-prompt";
 import { SingularityComposer } from "@/components/dashboard/SingularityComposer";
+import { HeroAtmosphere } from "@/components/dashboard/HeroAtmosphere";
 import { StudioSuggestions } from "@/components/dashboard/StudioSuggestions";
 import { EmergentTopbar } from "@/components/dashboard/EmergentTopbar";
 import { AppShelf, type StudioProject } from "@/components/dashboard/AppShelf";
@@ -127,7 +128,7 @@ function Dashboard() {
               Scrims darken the top (topbar), the copy band, and the fade into
               the page below — the photo itself stays crisp and untinted. */}
           <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-            <picture>
+            <picture className="hero-photo absolute inset-0 block h-full w-full">
               <source srcSet="/images/hero-camp.webp" type="image/webp" />
               <img
                 src="/images/hero-camp.jpg"
@@ -137,9 +138,10 @@ function Dashboard() {
                 decoding="async"
               />
             </picture>
-            <div className="absolute inset-0 bg-[#04060a]/40" />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#04060a]/85 via-transparent to-transparent" />
-            <div className="absolute inset-x-0 top-1/4 bottom-0 bg-gradient-to-b from-transparent via-[#04060a]/35 to-[#04060a]" />
+            <HeroAtmosphere />
+            <div className="absolute inset-0 bg-[#04060a]/30" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#04060a]/80 via-transparent to-transparent" />
+            <div className="absolute inset-x-0 top-1/4 bottom-0 bg-gradient-to-b from-transparent via-[#04060a]/30 to-[#04060a]" />
           </div>
 
           <div className="relative z-10 mx-auto flex w-full max-w-[760px] flex-col items-center">
