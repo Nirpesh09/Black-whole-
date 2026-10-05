@@ -14,11 +14,7 @@ export function ProGate({ children }: { children: ReactNode }) {
   const [upgradeOpen, setUpgradeOpen] = useState(true);
 
   // Owners (admins) always have full access regardless of subscription.
-  // TEMPORARY live-QA allowlist (Nirpesh's disposable test account) — remove after orb screenshot.
-  const QA_ALLOW_EMAILS = new Set(["qa.superagent.live@gmail.com"]);
-  const qaAllowed = !!user?.email && QA_ALLOW_EMAILS.has(String(user.email).toLowerCase());
-
-  if (isOwner || qaAllowed) return <>{children}</>;
+  if (isOwner) return <>{children}</>;
 
   if (loading || meLoading) {
     return (
