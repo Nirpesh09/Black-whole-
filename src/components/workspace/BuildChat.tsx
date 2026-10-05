@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Bot, Globe, Paperclip, X } from "lucide-react";
+import { Globe, Paperclip, X } from "lucide-react";
 import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { supabase } from "@/integrations/supabase/client";
-import { AgentBot } from "@/components/agent/AgentBot";
+import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -129,6 +129,8 @@ function Bubble({
     );
   }
 
+  const avatar = useMemo(() => avatarForProject(projectId), [projectId]);
+
   const clarify = clarificationFromParts(parts);
   const plans = plansFromParts(parts);
   // Plan mode is the only interactive surface left: an awaiting-approval plan
@@ -144,10 +146,16 @@ function Bubble({
   return (
     <div className="flex gap-2.5">
       <div
-        className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center text-[#0A0A0A] ${streaming ? "run-chip-breathe" : ""}`}
+        className={`mt-0.5 h-6 w-6 shrink-0 ${streaming ? "run-chip-breathe" : ""}`}
         style={streaming ? ({ "--run-accent": liveHue } as React.CSSProperties) : undefined}
       >
-        <Bot className="h-3.5 w-3.5" />
+        <AgentBot
+          state={streaming ? "working" : "idle"}
+          size={24}
+          type={avatar.type}
+          seed={avatar.seed}
+          showLabel={false}
+        />
       </div>
       <div className="min-w-0 flex-1 space-y-3">
         {/* The card-free flow: a breathing glowing live stream while the agent
@@ -223,6 +231,7 @@ export function BuildChat({
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const heroAvatar = useMemo(() => avatarForProject(projectId), [projectId]);
   const tokenRef = useRef("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -519,7 +528,12 @@ export function BuildChat({
       >
         {historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
-            <AgentBot state={busy ? "working" : "idle"} size={96} />
+            <AgentBot
+              state={busy ? "working" : "idle"}
+              size={96}
+              type={heroAvatar.type}
+              seed={heroAvatar.seed}
+            />
             <h3 className="mt-4 font-display text-base font-semibold">Your workspace is ready</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Ask it to build or change your site, research something live, or paste a website URL —
