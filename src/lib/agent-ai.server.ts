@@ -104,6 +104,21 @@ export async function classifyIntent(
     );
   if (explicitBuildIntent) return { intent: "code_generation", confidence: 0.99 };
 
+  // ---------- Speed fast paths: classify with ZERO model calls ----------
+  // A full LLM classification round-trip sat in front of every reply, adding
+  // seconds of dead time (or a whole quota window when the key was rate
+  // limited) before the first streamed word. The most common messages —
+  // greetings, acknowledgements, and questions about the agent itself —
+  // are recognisable in pure regex, so answer them instantly.
+  const trivial =
+    /^(hi|hello|hey|yo|sup|namaste|hola|good (morning|afternoon|evening)|thanks|thank you|thx|ty|ok|okay|cool|nice|great|good|bye|goodbye|see you)[!,. ]*$/i;
+  const aboutAgent =
+    /who are you|what are you|what can you (do|build)|who made you|what('s| is) your name|are you (an )?(ai|robot|human)|how do you work|what is black hole|tell me about yourself|what can this (agent|app) do|what do you (do|build)/i;
+  if (trivial.test(normalized) && normalized.length <= 40) {
+    return { intent: "conversation", confidence: 0.99 };
+  }
+  if (aboutAgent.test(normalized)) return { intent: "conversation", confidence: 0.95 };
+
   try {
     const { text } = await generateText({
       model: geminiModel("flash"),

@@ -408,7 +408,18 @@ export const Route = createFileRoute("/api/build-chat")({
         // (Free on the user's own key, Pro hosted). Ultra models are the only
         // metered resource, gated on the Ultra-run allowance earlier above.
 
-        const system = [
+        const system =
+          intent === "conversation"
+            ? [
+                `You are Black Hole Agent — the concise builder inside Black Hole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+                `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
+                ``,
+                `CONVERSATION MODE: reply naturally in plain text — call no tools, create no files, show no execution steps.`,
+                `- Answer the user's message directly, in at most 2-3 short sentences unless they clearly ask for more.`,
+                `- If they ask you to build, change or research something, say you will do it as soon as they send it as a Build-mode request.`,
+                `- Never claim a file was created or a tool was run.`,
+              ].join("\n")
+            : [
           `You are Black Hole Agent — the concise builder inside Black Hole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
           `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
           `Current files in this project: ${
@@ -499,11 +510,9 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Before editing existing code, read_file the relevant file so your change is grounded in what is really there.`,
           `- Never paste a big code block into chat instead of calling build_website.`,
           `- The request was classified as ${intentLabel[intent]} (${Math.round(confidence * 100)}% confidence). Do not claim a file was created unless the tool result confirms a completed write.`,
-          intent === "conversation"
-            ? `- This is conversation only. Do not call tools, create files, or show execution steps. Reply naturally.`
-            : intent === "real_action"
-              ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
-              : "",
+          intent === "real_action"
+            ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
+            : "",
           `- review_brief is how you ask questions now. Never ask in plain prose, and never use ask_clarification when review_brief is available.`,
           `- Before your FIRST tool call, give a brief, concrete understanding in plain language: what the user asked, what you will do, and what you will inspect first. Keep it to 2-3 short sentences; distinguish a question, a connection/setup request, and a code change. Do not promise a site build unless the user asked for one. Do not claim a tool result you have not seen. This opening is shown before the live work stream.`,
           `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
