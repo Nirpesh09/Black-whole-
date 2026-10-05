@@ -19,6 +19,7 @@ import {
 import { useBuildPreferences, type ReasoningLevel } from "@/hooks/use-build-preferences";
 import { cn } from "@/lib/utils";
 import { EASE } from "./motion";
+import { AgentOrb } from "@/components/ui/ThinkingOrb";
 
 /** Briefs that show what a useful prompt actually looks like. */
 const BRIEF_POOL: { icon: typeof Coffee; text: string }[] = [
@@ -468,7 +469,7 @@ export function HeroComposer({
               >
                 {starting ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
+                    <AgentOrb state="composing" />
                     Starting
                   </>
                 ) : (

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Bot, Globe, Loader2, Paperclip, X } from "lucide-react";
+import { Bot, Globe, Paperclip, X } from "lucide-react";
+import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { supabase } from "@/integrations/supabase/client";
 import { AgentBot } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
@@ -581,7 +582,7 @@ export function BuildChat({
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
         {busy && footerStatus && (
           <div className="mb-2 flex items-center gap-2 px-1" aria-live="polite">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+            <AgentOrb state="working" />
             <span className="text-[12px] font-medium text-muted-foreground">{footerStatus}</span>
           </div>
         )}

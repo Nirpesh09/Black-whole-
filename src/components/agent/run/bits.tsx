@@ -3,9 +3,8 @@
 // Every piece is solid and readable on the light workspace.
 // ---------------------------------------------------------------------------
 
-import { AgentOrb } from "@/components/agent/ThinkingOrb";
 import { motion } from "framer-motion";
-import { Check, AlertTriangle } from "lucide-react";
+import { Check, AlertTriangle, Loader2 } from "lucide-react";
 import { VERB, type VerbKind } from "./tokens";
 
 /** Pulsing status dot. The glow is a shadow, not the text. */
@@ -64,7 +63,7 @@ export function StepChip({
       }
     >
       {status === "running" ? (
-        <AgentOrb state="working" />
+        <Loader2 className="h-3 w-3 animate-spin" style={{ color: accent }} />
       ) : status === "error" ? (
         <AlertTriangle className="h-3 w-3" />
       ) : (

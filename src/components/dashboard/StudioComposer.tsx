@@ -7,7 +7,8 @@ import {
   type RefObject,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, Brain, Loader2, Paperclip, Rocket } from "lucide-react";
+import { ArrowUp, Brain, Paperclip, Rocket } from "lucide-react";
+import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { ModelPicker } from "@/components/agent/ModelPicker";
 import type { BuildMode, ReasoningLevel } from "@/hooks/use-build-preferences";
 import { EASE, SNAP_SPRING } from "./studio-motion";
@@ -218,7 +219,7 @@ export function StudioComposer({
           >
             {creating ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <AgentOrb state="composing" />
                 <span className="hidden sm:inline">Launching</span>
               </>
             ) : (

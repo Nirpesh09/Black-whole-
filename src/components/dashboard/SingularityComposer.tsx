@@ -7,7 +7,8 @@ import {
   type RefObject,
 } from "react";
 import { motion } from "framer-motion";
-import { Brain, Loader2, Paperclip, Rocket } from "lucide-react";
+import { Brain, Paperclip, Rocket } from "lucide-react";
+import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { ModelPicker } from "@/components/agent/ModelPicker";
 import type { BuildMode, ReasoningLevel } from "@/hooks/use-build-preferences";
 import { EASE } from "./studio-motion";
@@ -233,7 +234,7 @@ export function SingularityComposer({
               >
                 {creating ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <AgentOrb state="composing" />
                     Launching…
                   </>
                 ) : (

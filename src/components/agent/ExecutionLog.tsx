@@ -1,9 +1,9 @@
-import { AgentOrb } from "@/components/agent/ThinkingOrb";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
   X,
+  Loader2,
   Search,
   ChevronDown,
   ChevronRight,
@@ -181,7 +181,7 @@ export function ExecutionLog({
         ) : errored && allDone ? (
           <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERROR_TO }} />
         ) : (
-          <AgentOrb state="working" />
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ color: "#6366F1" }} />
         )}
         <span className="flex-1 font-medium" style={{ color: "#1A1A1A" }}>
           {summary}
@@ -359,7 +359,7 @@ function StepAnimation({ kind, status }: { kind: StepKind; status: Status }) {
       icon = <DataPulse color={color} />;
       break;
     default:
-      icon = <AgentOrb state="working" />;
+      icon = <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color }} />;
   }
   return (
     <span className="flex items-center gap-1.5">
