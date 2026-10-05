@@ -13,14 +13,8 @@ export function ProGate({ children }: { children: ReactNode }) {
   const isOwner = !!me?.isOwner;
   const [upgradeOpen, setUpgradeOpen] = useState(true);
 
-  // TEMPORARY live-QA allowlist (Nirpesh's disposable test account) — remove
-  // after E2E verification. Mirrors the server allowlist in
-  // src/routes/api/superagent-chat.ts.
-  const QA_ALLOW_EMAILS = new Set(["warpai099+bhxraytest@gmail.com"]);
-  const qaAllowed = !!user?.email && QA_ALLOW_EMAILS.has(String(user.email).toLowerCase());
-
   // Owners (admins) always have full access regardless of subscription.
-  if (isOwner || qaAllowed) return <>{children}</>;
+  if (isOwner) return <>{children}</>;
 
   if (loading || meLoading) {
     return (
@@ -35,7 +29,7 @@ export function ProGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!isPro && !qaAllowed) {
+  if (!isPro) {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center text-foreground">
         <div className="relative mb-6">
