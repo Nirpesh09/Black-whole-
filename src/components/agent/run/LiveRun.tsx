@@ -1,16 +1,20 @@
 // ---------------------------------------------------------------------------
-// LiveRun + RunSummaryMessage — the card-free run experience.
+// LiveRun + RunSummaryMessage — the Codex-style terminal run experience.
 //
-// The flow, exactly as designed:
-//   prompt → breathing glowing "Thinking..." orb →
-//   a short intent line (what I'm about to build) →
-//   plain status lines streaming one by one while the agent works, the whole
-//   region breathing a soft glow that follows the live phase →
-//   on finish the live region disappears and ONE full summary message remains
-//   (what was built, the real files, checks, commands, duration).
+// Mirrors OpenAI Codex CLI (v0.160) frame by frame, same to same:
+//   • "• Thinking…" pulse before anything streams
+//   • bold "•" bullet lines for the live intent + each running step
+//   • dim "└" sub-lines for outputs, "+ N lines" collapse hints
+//   • real diffs: dim line numbers, green "+" lines on dark-green cells,
+//     "└ file.ts (+58 -0)" per-file summary rows
+//   • braille spinner + "Working (Xs)" status row while live
+//   • on finish ONE summary message remains with the transcript,
+//     the per-file diffs and the dim "Worked for Xm Ys" footer.
 //
-// No cards, no verb badges, no terminal blocks, no expandable rows in chat.
-// Every value still comes from real streamed parts — nothing is simulated.
+// Palette: Catppuccin Mocha (Codex's own):
+//   base #11111b · text #cdd6f4 · dim #6c7086 · blue #89b4fa ·
+//   green #a6e3a1 · red #f38ba8 · amber #f9e2af · dark-green bg #005f00.
+// Every value comes from real streamed parts — nothing is simulated.
 // ---------------------------------------------------------------------------
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -18,79 +22,121 @@ import { motion } from "framer-motion";
 import { Check, ExternalLink, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { collectActivity, type Activity, type AnyPart } from "@/components/agent/activity";
+import { collectActivity, type Activity, type ActivityDiff, type AnyPart } from "@/components/agent/activity";
 import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent-run-summary";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
-import { PHASE_ACCENT } from "./tokens";
 
-/** All agent text is dark black — the whole run reads as ink. */
+/** Light-theme chat ink (final summary text lives in the page, not the terminal). */
 const BLACK = "text-[color:var(--run-ink,#0A0A0A)]";
 const BLACK_META = "text-[color:var(--run-ink-meta,#334155)]";
 
-/* ------------------------------ glow orb -------------------------------- */
+/* --------------------------- codex terminal bits -------------------------- */
 
-/** Breathing glowing dot — the run's heartbeat, tinted by the live phase. */
-function GlowOrb({ accent, size = 10 }: { accent: string; size?: number }) {
+/** Codex's braille spinner frames, cycling while the run is live. */
+const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+function useSpinnerFrame(active: boolean): number {
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setFrame((f) => f + 1), 80);
+    return () => clearInterval(t);
+  }, [active]);
+  return frame;
+}
+
+function Spinner({ frame, className = "" }: { frame: number; className?: string }) {
+  return <span className={`tabular-nums text-[#89b4fa] ${className}`}>{SPINNER[frame % SPINNER.length]}</span>;
+}
+
+/** The dark terminal block itself — Codex's Mocha surface, safe on the light page. */
+function TerminalBlock({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <span
-      className="run-orb inline-block shrink-0"
-      style={{
-        width: size,
-        height: size,
-        background: accent,
-        "--run-accent": accent,
-      } as React.CSSProperties}
-    />
+    <div
+      className={`overflow-hidden rounded-xl border border-[#1e1e2e] bg-[#11111b] px-3.5 py-2.5 font-mono text-[12.5px] leading-[1.45] text-[#cdd6f4] shadow-sm ${className}`}
+    >
+      {children}
+    </div>
   );
 }
 
-/* ----------------------------- status lines ------------------------------ */
+/** "• Line" — Codex's bold bullet row. */
+function Bullet({
+  children,
+  tone = "bright",
+}: {
+  children: React.ReactNode;
+  tone?: "bright" | "dim" | "error";
+}) {
+  const toneClass =
+    tone === "bright" ? "font-semibold text-[#cdd6f4]" : tone === "error" ? "text-[#f38ba8]" : "text-[#9399b2]";
+  return (
+    <div className={`whitespace-pre-wrap break-words ${toneClass}`}>
+      <span className="mr-1.5 inline-block w-2 shrink-0">•</span>
+      <span className="whitespace-pre-wrap break-words">{children}</span>
+    </div>
+  );
+}
+
+/** "└ sub-line" — Codex's dim indented detail row. */
+function SubLine({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="whitespace-pre-wrap break-words pl-4 text-[#6c7086]">
+      <span className="mr-1.5 inline-block w-2 shrink-0">└</span>
+      <span className="whitespace-pre-wrap break-words">{children}</span>
+    </div>
+  );
+}
 
 function basename(path: string): string {
   const clean = path.split("/").filter(Boolean).pop() ?? path;
-  return clean.length > 42 ? `${clean.slice(0, 39)}…` : clean;
+  return clean.length > 46 ? `${clean.slice(0, 43)}…` : clean;
 }
 
-/** The live sentence for a step: "Working on index.html", "Searching the web". */
-function stepLine(step: Activity["steps"][number]): string {
-  if (step.path) return `${step.status === "running" ? "Working on" : "Finished"} ${basename(step.path)}`;
-  return step.label;
-}
+/** A snippet of added lines from a real patch, Codex-style: dim gutter, green +. */
+function DiffPreview({ diff, maxLines = 5 }: { diff: ActivityDiff; maxLines?: number }) {
+  const added = useMemo(() => {
+    const lines = String(diff.patch ?? "")
+      .split("\n")
+      .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+      .map((l) => l.slice(1).trimEnd())
+      .filter(Boolean);
+    return lines.slice(0, maxLines);
+  }, [diff.patch, maxLines]);
 
-function StepLine({ step, accent }: { step: Activity["steps"][number]; accent: string }) {
-  const running = step.status === "running";
+  if (added.length === 0) return null;
+
   return (
-    <motion.div
-      layout="position"
-      initial={{ opacity: 0, y: 2 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18 }}
-      className="flex items-center gap-2.5 py-[3px]"
-    >
-      {running ? (
-        <GlowOrb accent={accent} size={7} />
-      ) : step.status === "error" ? (
-        <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-red-500" />
-      ) : (
-        <Check className="h-3 w-3 shrink-0 text-[color:var(--run-ok,#059669)]" />
-      )}
-      <span
-        className={`agent-ellipsis min-w-0 truncate text-[13px] leading-5 ${
-          running
-            ? `agent-live-glow font-medium text-[color:var(--run-ink,#0A0A0A)]`
-            : step.status === "error"
-              ? "text-[color:var(--run-err,#dc2626)]"
-              : BLACK_META
-        }`}
-      >
-        {stepLine(step)}
-        {step.status === "error" && step.error ? ` — ${String(step.error).slice(0, 90)}` : ""}
-      </span>
-    </motion.div>
+    <div className="py-0.5 pl-4">
+      {added.map((line, i) => (
+        <div key={i} className="flex gap-1.5">
+          <span className="w-4 shrink-0 select-none text-right text-[#585b70]">{i + 1}</span>
+          <span className="rounded-[3px] bg-[#005f00]/60 px-1 text-[#a6e3a1]">+</span>
+          <span className="min-w-0 break-all text-[#cdd6f4]">{line.slice(0, 120)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** "└ todo.ts (+58 -0)" — Codex's per-file row. */
+function DiffSummary({ diff }: { diff: ActivityDiff }) {
+  return (
+    <SubLine>
+      <span className="text-[#cdd6f4]">{basename(diff.path)}</span>{" "}
+      <span className="text-[#a6e3a1]">(+{diff.added})</span>{" "}
+      <span className="text-[#f38ba8]">-{diff.removed}</span>
+    </SubLine>
   );
 }
 
 /* -------------------------------- live run ------------------------------- */
+
+/** The live sentence for a step, Codex verb style. */
+function stepLine(step: Activity["steps"][number]): string {
+  if (step.path) return `${step.status === "running" ? "Working on" : step.status === "error" ? "Failed" : "Edited"} ${basename(step.path)}`;
+  return step.label;
+}
 
 export function LiveRun({
   parts,
@@ -102,7 +148,7 @@ export function LiveRun({
   startedAt?: number;
 }) {
   const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
-  const accent = activity.phase ? PHASE_ACCENT[activity.phase.phase] : PHASE_ACCENT.plan;
+  const spinnerFrame = useSpinnerFrame(streaming);
 
   // The short intent line: the model's first streamed sentence before the tools.
   const lead = useMemo(() => {
@@ -123,55 +169,69 @@ export function LiveRun({
     return () => clearInterval(t);
   }, [streaming, startedAt]);
 
-  const steps = activity.steps;
-  const visible = steps.slice(-7);
-  const hidden = steps.length - visible.length;
-  const hasEvents = steps.length > 0 || !!activity.phase || !!lead;
-
   if (!streaming) return null;
 
+  const steps = activity.steps;
+  const visible = steps.slice(-6);
+  const hidden = steps.length - visible.length;
+  const hasEvents = steps.length > 0 || !!activity.phase || !!lead;
+  const liveDiff = activity.diffs.at(-1);
+
   return (
-    <div
-      className="run-card-live space-y-0.5 rounded-xl px-3 py-2"
-      style={{ "--run-accent": accent } as React.CSSProperties}
-    >
-      {/* Thinking — the breathing glowing heartbeat before anything streams. */}
+    <TerminalBlock>
+      {/* Thinking — Codex's first line while the model warms up. */}
       {!hasEvents && (
-        <div className="flex items-center gap-2.5 py-1">
-          <GlowOrb accent={accent} />
-          <span className="agent-ellipsis agent-live-glow text-[13px] font-medium text-[color:var(--run-ink,#0A0A0A)]">Thinking</span>
+        <div className="flex items-center gap-2">
+          <Spinner frame={spinnerFrame} />
+          <span className="animate-pulse font-semibold">Thinking…</span>
         </div>
       )}
 
-      {/* The short summary of what the agent is about to do. */}
-      {lead && (
-        <p className={`agent-live-glow pb-1.5 text-[13.5px] font-medium leading-5 text-[color:var(--run-ink,#0A0A0A)]`}>
-          {lead}
-        </p>
-      )}
+      {/* The short intent sentence, Codex's bold bullet. */}
+      {lead && <Bullet>{lead}</Bullet>}
 
-      {hidden > 0 && (
-        <p className={`pl-[18px] text-[11px] leading-4 ${BLACK_META}`}>+{hidden} earlier steps</p>
-      )}
+      {hidden > 0 && <SubLine>+{hidden} earlier steps</SubLine>}
 
       {visible.map((step) => (
-        <StepLine key={step.key} step={step} accent={accent} />
+        <motion.div
+          layout="position"
+          initial={{ opacity: 0, y: 2 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18 }}
+          key={step.key}
+        >
+          {step.status === "running" ? (
+            <div className="flex items-start gap-2 whitespace-pre-wrap break-words font-semibold text-[#cdd6f4]">
+              <span className="inline-block w-2 shrink-0">•</span>
+              <span className="animate-pulse whitespace-pre-wrap break-words">{stepLine(step)}</span>
+            </div>
+          ) : step.status === "error" ? (
+            <Bullet tone="error">
+              Failed {stepLine(step)}
+              {step.error ? ` — ${String(step.error).slice(0, 90)}` : ""}
+            </Bullet>
+          ) : (
+            <Bullet tone="dim">{stepLine(step)}</Bullet>
+          )}
+          {step.detail && step.status === "running" && (
+            <SubLine>{String(step.detail).slice(0, 110)}</SubLine>
+          )}
+        </motion.div>
       ))}
 
-      {/* Between tools the phase note keeps the glow alive. */}
-      {steps.length > 0 && !steps.some((s) => s.status === "running") && activity.phase?.note && (
-        <div className="flex items-center gap-2.5 py-[3px]">
-          <GlowOrb accent={accent} size={7} />
-          <span className="agent-ellipsis agent-live-glow truncate text-[13px] font-medium text-[color:var(--run-ink,#0A0A0A)]">
-            {activity.phase.note}
-          </span>
-        </div>
-      )}
+      {/* Real streamed diff — added lines in Codex's green-on-dark cells. */}
+      {liveDiff && <DiffPreview diff={liveDiff} />}
+      {liveDiff && <DiffSummary diff={liveDiff} />}
 
-      {elapsed > 0 && (
-        <p className={`pt-1 text-[11px] tabular-nums ${BLACK_META}`}>{elapsed}s</p>
-      )}
-    </div>
+      {/* The status row: spinner + live seconds, exactly like Codex's footer. */}
+      <div className="mt-1 flex items-center justify-between gap-3 border-t border-[#1e1e2e] pt-1.5 text-[#6c7086]">
+        <span className="flex items-center gap-1.5 tabular-nums">
+          <Spinner frame={spinnerFrame} className="text-[#6c7086]" />
+          Working ({elapsed}s)
+        </span>
+        {activity.diffs.length > 1 && <span>{activity.diffs.length} files changed</span>}
+      </div>
+    </TerminalBlock>
   );
 }
 
@@ -222,6 +282,12 @@ function RunSummaryMessage({
 
   if (!body && !summary) return null;
 
+  // The transcript tail, Codex-style "• Ran / Edited" rows.
+  const steps = activity.steps;
+  const tail = steps.slice(-5);
+  const hiddenSteps = steps.length - tail.length;
+  const diffs = activity.diffs;
+
   const facts: string[] = [];
   if (summary) {
     if (summary.added) facts.push(`${summary.added} file${summary.added === 1 ? "" : "s"} created`);
@@ -240,44 +306,58 @@ function RunSummaryMessage({
   return (
     <div className="min-w-0 space-y-2">
       {body && (
-        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">{body}</div>
+        <div className={`whitespace-pre-wrap text-[13.5px] leading-6 ${BLACK}`}>{body}</div>
       )}
 
-      {summary && (
-        <div className="space-y-1.5">
-          {/* Headline: what happened, in one honest line. */}
-          <p className="text-[12px] font-semibold text-[color:var(--run-ink,#0A0A0A)]">
-            {verdict?.ok ? "Run complete" : "Completed with issues"}
-            {summary.durationMs ? ` · ${formatRunDuration(summary.durationMs)}` : ""}
-            {summary.intentLabel ? ` · ${summary.intentLabel}` : ""}
-          </p>
+      {/* Codex transcript block: what was actually run, edited, and written. */}
+      {(tail.length > 0 || diffs.length > 0 || verdict?.ok === false) && (
+        <TerminalBlock>
+          {tail.map((step) =>
+            step.status === "error" ? (
+              <Bullet key={step.key} tone="error">
+                Failed {stepLine(step)}
+              </Bullet>
+            ) : (
+              <Bullet key={step.key} tone="dim">
+                {stepLine(step)}
+              </Bullet>
+            ),
+          )}
+          {hiddenSteps > 0 && <SubLine>+{hiddenSteps} earlier steps</SubLine>}
+
+          {diffs.map((d) => (
+            <DiffSummary key={d.path} diff={d} />
+          ))}
 
           {verdict && !verdict.ok && (
-            <p className="text-[12px] leading-5 text-[color:var(--run-warn,#b45309)]">{verdict.reasons.join(" · ")}</p>
+            <div className="whitespace-pre-wrap break-words text-[#f9e2af]">
+              <span className="mr-1.5 inline-block w-2 shrink-0">⚠</span>
+              {verdict.reasons.join(" · ")}
+            </div>
           )}
 
-          {facts.length > 0 && (
-            <p className={`text-[12px] leading-5 ${BLACK_META}`}>{facts.join(" · ")}</p>
+          {/* Codex's dim closing line. */}
+          {summary?.durationMs != null && summary.durationMs > 0 && (
+            <div className="mt-1 border-t border-[#1e1e2e] pt-1.5 text-[#6c7086] tabular-nums">
+              Worked for {formatRunDuration(summary.durationMs)}
+            </div>
           )}
+        </TerminalBlock>
+      )}
 
-          {/* What was actually written, from the real end-of-run file list. */}
-          {summary.projectFiles.length > 0 && (
-            <p className={`break-words text-[11.5px] leading-5 ${BLACK_META}`}>
-              {summary.projectFiles.map((f) => basename(f.path)).join("  ·  ")}
-            </p>
-          )}
+      {facts.length > 0 && (
+        <p className={`text-[12px] leading-5 ${BLACK_META}`}>{facts.join(" · ")}</p>
+      )}
 
-          {summary.preview?.ready && summary.preview.url && (
-            <a
-              href={summary.preview.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--run-ok-strong,#047857)] hover:underline"
-            >
-              Open the preview <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
-        </div>
+      {summary?.preview?.ready && summary.preview.url && (
+        <a
+          href={summary.preview.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--run-ok-strong,#047857)] hover:underline"
+        >
+          Open the preview <ExternalLink className="h-3 w-3" />
+        </a>
       )}
 
       {/* Light actions — plain text buttons, no card chrome. */}
@@ -317,9 +397,9 @@ function RunSummaryMessage({
           <button
             type="button"
             onClick={() => onOpenActivity(activity, parts)}
-            className={`text-[11.5px] transition-colors ${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`}
+            className={`flex items-center gap-1 text-[11.5px] transition-colors ${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`}
           >
-            Full timeline
+            <Check className="h-3 w-3" /> Full timeline
           </button>
         )}
       </div>
