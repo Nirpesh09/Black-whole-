@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { createProject, listProjects } from "@/lib/projects.functions";
-import { useModelChoice } from "@/components/agent/ModelPicker";
+import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { useMe } from "@/hooks/use-me";
 import { takePendingPrompt } from "@/lib/pending-prompt";
 import { Example as BlackHoleBackground } from "@/components/dashboard/Example";
-import { SingularityComposer } from "@/components/dashboard/SingularityComposer";
+import { PromptBar } from "@/components/ui/PromptBar";
 import { StudioSuggestions } from "@/components/dashboard/StudioSuggestions";
 import { EmergentTopbar } from "@/components/dashboard/EmergentTopbar";
 import { AppShelf, type StudioProject } from "@/components/dashboard/AppShelf";
@@ -180,18 +180,20 @@ function Dashboard() {
             </motion.div>
 
             <div className="mt-8 w-full sm:mt-9">
-              <SingularityComposer
+              <PromptBar
                 value={prompt}
                 onChange={setPrompt}
-                onSubmit={() => void startProject()}
-                creating={creating}
-                modelId={modelId}
-                onModelChange={choose}
+                onSubmit={(text) => void startProject()}
+                sending={creating}
+                maxLength={4000}
+                placeholder="Describe your idea, we will bring it to life…"
                 mode={mode}
                 onModeChange={setMode}
                 reasoning={reasoning}
                 onReasoningChange={setReasoning}
-                textareaRef={textareaRef}
+                externalTextareaRef={textareaRef}
+                defaultLayout="wide"
+                extraControls={<ModelPicker value={modelId} onChange={choose} />}
               />
             </div>
 

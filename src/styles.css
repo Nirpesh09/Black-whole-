@@ -3042,3 +3042,39 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 @media (prefers-reduced-motion: reduce) {
   .agent-black .run-card-live { animation: none; }
 }
+
+/* ── PromptBar — the orbiting arc of light around every prompt ─────────── */
+@property --pb-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.prompt-bar-glow {
+  --pb-accent: #5c8dff;
+  --pb-angle: 0deg;
+  background-image: conic-gradient(
+    from var(--pb-angle),
+    transparent 0deg,
+    transparent 295deg,
+    color-mix(in oklab, var(--pb-accent) 45%, #000) 308deg,
+    #ffffff 325deg,
+    var(--pb-accent) 342deg,
+    transparent 355deg,
+    transparent 360deg
+  );
+  animation: pb-rotate 7s linear infinite;
+}
+@keyframes pb-rotate {
+  to { --pb-angle: 360deg; }
+}
+.prompt-bar-mic-recording {
+  animation: pb-mic-pulse 1.2s ease-out infinite;
+}
+@keyframes pb-mic-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+  100% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prompt-bar-glow { animation: none; background-image: none; }
+  .prompt-bar-mic-recording { animation: none; }
+}

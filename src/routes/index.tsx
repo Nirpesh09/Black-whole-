@@ -32,7 +32,7 @@ import deepseekLogo from "@lobehub/icons-static-svg/icons/deepseek-color.svg";
 import togetherLogo from "@lobehub/icons-static-svg/icons/together-color.svg";
 import bedrockLogo from "@lobehub/icons-static-svg/icons/bedrock-color.svg";
 import { GravityLens } from "@/components/home/GravityLens";
-import { HeroComposer } from "@/components/home/HeroComposer";
+import { PromptBar } from "@/components/ui/PromptBar";
 import { PipelineOrbit, type Stage } from "@/components/home/PipelineOrbit";
 import {
   CharStagger,
@@ -565,12 +565,12 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               </motion.p>
 
               <div className="mt-10">
-                <HeroComposer
-                  authed={authed}
-                  starting={starting}
-                  onSubmit={(text) => void start(text)}
+                <PromptBar
                   value={prompt}
                   onChange={setPrompt}
+                  onSubmit={(text) => void start(text)}
+                  sending={starting}
+                  placeholder="Describe the website you want"
                 />
               </div>
 
