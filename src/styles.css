@@ -3010,3 +3010,82 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 @media (prefers-reduced-motion: reduce) {
   .agent-live-glow { animation: none; }
 }
+
+/* ==========================================================================
+   Normal agent — a pure black UI
+   ==========================================================================
+   The superagent section (/agent) sits on flat black instead of the deep
+   studio navy. Every surface here is black; every piece of text is light,
+   including the run ink, which the workspace renders as dark-on-light. */
+
+.agent-black {
+  --background: #000000;
+  --foreground: #f2f5f7;
+  --card: #050505;
+  --card-foreground: #f2f5f7;
+  --popover: #0a0a0a;
+  --popover-foreground: #f2f5f7;
+  --secondary: #131313;
+  --secondary-foreground: #f2f5f7;
+  --muted: #0d0d0d;
+  --muted-foreground: #9aa5ad;
+  --accent: #38d9f5;
+  --accent-foreground: #031014;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.14);
+  --studio-surface: #000000;
+  --studio-hairline: rgba(255, 255, 255, 0.1);
+
+  /* Run ink flipped for the black surface — light text, bright status
+     colors. Defaults (dark ink) live with each utility in LiveRun. */
+  --run-ink: #f2f5f7;
+  --run-ink-meta: #9aa5ad;
+  --run-err: #f87171;
+  --run-ok: #34d399;
+  --run-ok-strong: #6ee7b7;
+  --run-warn: #fbbf24;
+  color-scheme: dark;
+}
+
+/* Panels: black glass, a white hairline, the same soft top light. */
+.agent-black .studio-panel {
+  border-color: rgba(255, 255, 255, 0.1);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 42%),
+    #020202;
+  box-shadow:
+    0 28px 70px -30px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(22px) saturate(120%);
+  -webkit-backdrop-filter: blur(22px) saturate(120%);
+}
+
+.agent-black .studio-panel::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--primary) 45%, transparent) 22%,
+    rgba(255, 255, 255, 0.25) 58%,
+    transparent
+  );
+  opacity: 0.6;
+}
+
+/* The faint studio grid reads as a hint of white thread on black felt. */
+.agent-black .studio-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+}
+
+/* The live run's breathing border is brighter on black. */
+.agent-black .run-card-live {
+  animation: run-card-live-black 2.6s ease-in-out infinite;
+}
+@keyframes run-card-live-black {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in oklab, var(--run-accent, #38d9f5) 22%, transparent), 0 1px 2px rgba(0, 0, 0, 0.4); }
+  50%      { box-shadow: 0 0 0 1px color-mix(in oklab, var(--run-accent, #38d9f5) 48%, transparent), 0 4px 22px -4px color-mix(in oklab, var(--run-accent, #38d9f5) 34%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-black .run-card-live { animation: none; }
+}

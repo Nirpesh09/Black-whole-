@@ -24,8 +24,8 @@ import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 import { PHASE_ACCENT } from "./tokens";
 
 /** All agent text is dark black — the whole run reads as ink. */
-const BLACK = "text-[#0A0A0A]";
-const BLACK_META = "text-slate-700";
+const BLACK = "text-[color:var(--run-ink,#0A0A0A)]";
+const BLACK_META = "text-[color:var(--run-ink-meta,#334155)]";
 
 /* ------------------------------ glow orb -------------------------------- */
 
@@ -72,14 +72,14 @@ function StepLine({ step, accent }: { step: Activity["steps"][number]; accent: s
       ) : step.status === "error" ? (
         <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-red-500" />
       ) : (
-        <Check className="h-3 w-3 shrink-0 text-emerald-600" />
+        <Check className="h-3 w-3 shrink-0 text-[color:var(--run-ok,#059669)]" />
       )}
       <span
         className={`agent-ellipsis min-w-0 truncate text-[13px] leading-5 ${
           running
-            ? `agent-live-glow font-medium text-[#0A0A0A]`
+            ? `agent-live-glow font-medium text-[color:var(--run-ink,#0A0A0A)]`
             : step.status === "error"
-              ? "text-red-600"
+              ? "text-[color:var(--run-err,#dc2626)]"
               : BLACK_META
         }`}
       >
@@ -139,13 +139,13 @@ export function LiveRun({
       {!hasEvents && (
         <div className="flex items-center gap-2.5 py-1">
           <GlowOrb accent={accent} />
-          <span className="agent-ellipsis agent-live-glow text-[13px] font-medium text-[#0A0A0A]">Thinking</span>
+          <span className="agent-ellipsis agent-live-glow text-[13px] font-medium text-[color:var(--run-ink,#0A0A0A)]">Thinking</span>
         </div>
       )}
 
       {/* The short summary of what the agent is about to do. */}
       {lead && (
-        <p className={`agent-live-glow pb-1.5 text-[13.5px] font-medium leading-5 text-[#0A0A0A]`}>
+        <p className={`agent-live-glow pb-1.5 text-[13.5px] font-medium leading-5 text-[color:var(--run-ink,#0A0A0A)]`}>
           {lead}
         </p>
       )}
@@ -162,7 +162,7 @@ export function LiveRun({
       {steps.length > 0 && !steps.some((s) => s.status === "running") && activity.phase?.note && (
         <div className="flex items-center gap-2.5 py-[3px]">
           <GlowOrb accent={accent} size={7} />
-          <span className="agent-ellipsis agent-live-glow truncate text-[13px] font-medium text-[#0A0A0A]">
+          <span className="agent-ellipsis agent-live-glow truncate text-[13px] font-medium text-[color:var(--run-ink,#0A0A0A)]">
             {activity.phase.note}
           </span>
         </div>
@@ -240,20 +240,20 @@ function RunSummaryMessage({
   return (
     <div className="min-w-0 space-y-2">
       {body && (
-        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[#0A0A0A]">{body}</div>
+        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">{body}</div>
       )}
 
       {summary && (
         <div className="space-y-1.5">
           {/* Headline: what happened, in one honest line. */}
-          <p className="text-[12px] font-semibold text-[#0A0A0A]">
+          <p className="text-[12px] font-semibold text-[color:var(--run-ink,#0A0A0A)]">
             {verdict?.ok ? "Run complete" : "Completed with issues"}
             {summary.durationMs ? ` · ${formatRunDuration(summary.durationMs)}` : ""}
             {summary.intentLabel ? ` · ${summary.intentLabel}` : ""}
           </p>
 
           {verdict && !verdict.ok && (
-            <p className="text-[12px] leading-5 text-amber-700">{verdict.reasons.join(" · ")}</p>
+            <p className="text-[12px] leading-5 text-[color:var(--run-warn,#b45309)]">{verdict.reasons.join(" · ")}</p>
           )}
 
           {facts.length > 0 && (
@@ -272,7 +272,7 @@ function RunSummaryMessage({
               href={summary.preview.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-emerald-700 hover:underline"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--run-ok-strong,#047857)] hover:underline"
             >
               Open the preview <ExternalLink className="h-3 w-3" />
             </a>
@@ -288,7 +288,7 @@ function RunSummaryMessage({
           type="button"
           onClick={() => submitRating(1)}
           className={`flex items-center gap-1 text-[11.5px] transition-colors ${
-            rating === 1 ? "font-semibold text-emerald-700" : `${BLACK_META} hover:text-slate-700`
+            rating === 1 ? "font-semibold text-[color:var(--run-ok-strong,#047857)]" : `${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`
           }`}
         >
           <ThumbsUp className="h-3 w-3" /> Good
@@ -297,7 +297,7 @@ function RunSummaryMessage({
           type="button"
           onClick={() => submitRating(-1)}
           className={`flex items-center gap-1 text-[11.5px] transition-colors ${
-            rating === -1 ? "font-semibold text-red-600" : `${BLACK_META} hover:text-slate-700`
+            rating === -1 ? "font-semibold text-[color:var(--run-err,#dc2626)]" : `${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`
           }`}
         >
           <ThumbsDown className="h-3 w-3" /> Needs work
@@ -308,7 +308,7 @@ function RunSummaryMessage({
           <button
             type="button"
             onClick={onUndo}
-            className={`flex items-center gap-1 text-[11.5px] transition-colors ${BLACK_META} hover:text-slate-700`}
+            className={`flex items-center gap-1 text-[11.5px] transition-colors ${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`}
           >
             <RotateCcw className="h-3 w-3" /> Undo
           </button>
@@ -317,7 +317,7 @@ function RunSummaryMessage({
           <button
             type="button"
             onClick={() => onOpenActivity(activity, parts)}
-            className={`text-[11.5px] transition-colors ${BLACK_META} hover:text-slate-700`}
+            className={`text-[11.5px] transition-colors ${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`}
           >
             Full timeline
           </button>
