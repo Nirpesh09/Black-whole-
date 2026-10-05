@@ -597,9 +597,10 @@ export function BuildChat({
             ))}
           </div>
         )}
+        <div className="prompt-bar-glow rounded-[24px] p-[2px]">
         <PromptInput
           onSubmit={() => submit()}
-          className={`rounded-lg border bg-background shadow-sm transition-colors ${busy ? "agent-breathe" : ""} ${
+          className={`rounded-[22px] border bg-background shadow-sm transition-colors ${busy ? "agent-breathe" : ""} ${
             detectedUrls.length > 0 ? "border-success" : "border-input"
           }`}
         >
@@ -652,6 +653,7 @@ export function BuildChat({
             <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />
           </PromptInputFooter>
         </PromptInput>
+        </div>
 
         {modelId.startsWith("ultra") && (
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
