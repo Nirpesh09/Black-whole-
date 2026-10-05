@@ -97,7 +97,7 @@ function AgentShell() {
     return (
       <main
         id="main-content"
-        className="agent-black workspace-root min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
+        className="workspace-root min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
       >
         <div className="flex justify-center py-24">
           <AgentOrb size={56} state="thinking" />
@@ -110,7 +110,7 @@ function AgentShell() {
     <AgentProvider agentId={agentId}>
       <main
         id="main-content"
-        className="agent-black workspace-root studio-grid min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
+        className="workspace-root studio-grid min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
       >
          <header className="studio-panel mx-auto mb-5 flex max-w-7xl items-center justify-between rounded-2xl px-4 py-3">
           <Link to="/">

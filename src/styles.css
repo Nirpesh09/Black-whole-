@@ -3035,6 +3035,10 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   --input: rgba(255, 255, 255, 0.14);
   --studio-surface: #000000;
   --studio-hairline: rgba(255, 255, 255, 0.1);
+  --workspace-canvas: #020202;
+  --workspace-rail: #030303;
+  --workspace-code: #0a0a0a;
+  --workspace-code-foreground: #e8edf0;
 
   /* Run ink flipped for the black surface — light text, bright status
      colors. Defaults (dark ink) live with each utility in LiveRun. */

@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgentContext } from "@/components/agent/agent-context";
-import { AgentBot, type FaceState } from "@/components/agent/AgentBot";
+import { AgentFace, type FaceState } from "@/components/agent/AgentFace";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
 import { AgentOrb, orbStateFor } from "@/components/agent/ThinkingOrb";
@@ -240,7 +240,7 @@ function SuperagentChat() {
         } lg:flex`}
       >
         <div className="relative flex items-center gap-3 border-b border-border px-4 py-3 before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-primary/30 before:shadow-[0_0_18px_#38d9f5]">
-          <AgentBot state={faceState} size={56} />
+          <AgentFace state={faceState} size={56} />
           <div className="min-w-0">
             <h1 className="font-display text-base font-semibold text-foreground">Superagent</h1>
             <p className="flex items-center gap-2 truncate text-xs text-muted-foreground">
@@ -259,7 +259,7 @@ function SuperagentChat() {
         <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {messages.length === 0 && (
             <div className="space-y-3 py-6 text-center">
-              <AgentBot state="idle" size={96} label="Say hello" />
+              <AgentFace state="idle" size={96} label="Say hello" />
               <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2">
                 {STARTERS.map((s) => (
                   <button

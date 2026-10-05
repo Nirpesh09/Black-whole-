@@ -3,7 +3,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { Bot, Globe, Loader2, Paperclip, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
+import { AgentBot } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -518,7 +518,7 @@ export function BuildChat({
       >
         {historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
-            <CosmicLogo size={56} />
+            <AgentBot state={busy ? "working" : "idle"} size={96} />
             <h3 className="mt-4 font-display text-base font-semibold">Your workspace is ready</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Ask it to build or change your site, research something live, or paste a website URL —

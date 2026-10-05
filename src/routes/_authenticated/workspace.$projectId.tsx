@@ -229,7 +229,7 @@ function Workspace() {
   const showUsageWarning = isPremium && ultraRuns <= 1;
 
   return (
-    <div className="workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background">
+    <div className="agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background">
       <div aria-hidden className="fx-aurora" />
       <LiveClock />
       {/* Top bar */}
