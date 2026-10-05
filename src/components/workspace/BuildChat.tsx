@@ -163,7 +163,7 @@ function Bubble({
           <BuildRunOrb parts={parts} streaming={streaming} />
         ) : awaiting ? (
           plainText && (
-            <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[#0A0A0A]">
+            <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
               {plainText}
             </div>
           )

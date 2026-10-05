@@ -61,7 +61,9 @@ export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
   return (
     <div className="min-w-0 space-y-2">
       {body && (
-        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[#0A0A0A]">{body}</div>
+        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
+          {body}
+        </div>
       )}
 
       {summary?.preview?.ready && summary.preview.url && (
@@ -69,7 +71,7 @@ export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
           href={summary.preview.url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-[12px] font-medium text-[#047857] hover:underline"
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--run-ok-strong,#047857)] hover:underline"
         >
           Open the preview
         </a>
