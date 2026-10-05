@@ -1,9 +1,9 @@
+import { AgentOrb } from "@/components/agent/ThinkingOrb";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
   X,
-  Loader2,
   Search,
   ChevronDown,
   ChevronRight,
@@ -181,7 +181,7 @@ export function ExecutionLog({
         ) : errored && allDone ? (
           <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERROR_TO }} />
         ) : (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ color: "#6366F1" }} />
+          <AgentOrb state="working" />
         )}
         <span className="flex-1 font-medium" style={{ color: "#1A1A1A" }}>
           {summary}
@@ -207,8 +207,7 @@ export function ExecutionLog({
             {steps.map((s) => {
               const expandable = !!s.detail || !!s.code_preview || !!s.error_text;
               // Errors force themselves open — they must be noticeable, not hidden.
-              const isOpen =
-                openRows[s.key] ?? (s.status === "running" || s.status === "error");
+              const isOpen = openRows[s.key] ?? (s.status === "running" || s.status === "error");
               const accent = s.status === "error" ? ERROR_TO : KIND_COLOR[s.kind];
               return (
                 <motion.li
@@ -360,7 +359,7 @@ function StepAnimation({ kind, status }: { kind: StepKind; status: Status }) {
       icon = <DataPulse color={color} />;
       break;
     default:
-      icon = <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color }} />;
+      icon = <AgentOrb state="working" />;
   }
   return (
     <span className="flex items-center gap-1.5">

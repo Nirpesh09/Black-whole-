@@ -3,8 +3,9 @@
 // Every piece is solid and readable on the light workspace.
 // ---------------------------------------------------------------------------
 
+import { AgentOrb } from "@/components/agent/ThinkingOrb";
 import { motion } from "framer-motion";
-import { Check, AlertTriangle, Loader2 } from "lucide-react";
+import { Check, AlertTriangle } from "lucide-react";
 import { VERB, type VerbKind } from "./tokens";
 
 /** Pulsing status dot. The glow is a shadow, not the text. */
@@ -18,7 +19,10 @@ export function LiveDot({
   size?: number;
 }) {
   return (
-    <span className={`relative inline-grid shrink-0 place-items-center ${className}`} style={{ width: size, height: size }}>
+    <span
+      className={`relative inline-grid shrink-0 place-items-center ${className}`}
+      style={{ width: size, height: size }}
+    >
       <motion.span
         className="absolute rounded-full"
         style={{ backgroundColor: color, inset: 0 }}
@@ -53,10 +57,14 @@ export function StepChip({
   return (
     <span
       className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[10px] ${ring} ${cls}`}
-      style={status === "running" ? { borderColor: `${accent}33`, backgroundColor: `${accent}14`, color: accent } : undefined}
+      style={
+        status === "running"
+          ? { borderColor: `${accent}33`, backgroundColor: `${accent}14`, color: accent }
+          : undefined
+      }
     >
       {status === "running" ? (
-        <Loader2 className="h-3 w-3 animate-spin" style={{ color: accent }} />
+        <AgentOrb state="working" />
       ) : status === "error" ? (
         <AlertTriangle className="h-3 w-3" />
       ) : (
@@ -81,7 +89,13 @@ export function VerbBadge({ kind, done }: { kind: VerbKind; done: boolean }) {
 }
 
 /** Thin animated progress rail. */
-export function ProgressRail({ value, indeterminate }: { value?: number; indeterminate?: boolean }) {
+export function ProgressRail({
+  value,
+  indeterminate,
+}: {
+  value?: number;
+  indeterminate?: boolean;
+}) {
   if (indeterminate) {
     return (
       <div className="h-[3px] w-full overflow-hidden rounded-full bg-slate-100">

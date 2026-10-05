@@ -7,6 +7,7 @@ import { useAgentContext } from "@/components/agent/agent-context";
 import { AgentBot, type FaceState } from "@/components/agent/AgentBot";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
+import { AgentOrb, orbStateFor } from "@/components/agent/ThinkingOrb";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
@@ -242,12 +243,15 @@ function SuperagentChat() {
           <AgentBot state={faceState} size={56} />
           <div className="min-w-0">
             <h1 className="font-display text-base font-semibold text-foreground">Superagent</h1>
-            <p className="truncate text-xs text-muted-foreground">
-              {busy
-                ? runningTool
-                  ? (toolLabel(runningTool.type)?.label ?? "Working")
-                  : "Thinking it through"
-                : "She searches, browses and runs real commands for you."}
+            <p className="flex items-center gap-2 truncate text-xs text-muted-foreground">
+              {busy && <AgentOrb state={orbStateFor(runningTool?.type)} speed={1.15} />}
+              <span className="truncate">
+                {busy
+                  ? runningTool
+                    ? (toolLabel(runningTool.type)?.label ?? "Working")
+                    : "Thinking it through"
+                  : "She searches, browses and runs real commands for you."}
+              </span>
             </p>
           </div>
         </div>
@@ -276,13 +280,13 @@ function SuperagentChat() {
             const tools = parts.filter((p) => p.type?.startsWith("tool-"));
             return (
               <div key={message.id} className="space-y-1.5">
-                {message.role === "assistant" && tools.length > 0 && (
-                  busy && message.id === messages[messages.length - 1]?.id ? (
+                {message.role === "assistant" &&
+                  tools.length > 0 &&
+                  (busy && message.id === messages[messages.length - 1]?.id ? (
                     <LiveRun parts={parts} streaming startedAt={runStartedAt.current} />
                   ) : (
                     <RunSummaryMessage parts={parts} messageId={message.id} />
-                  )
-                )}
+                  ))}
                 {text && (
                   <Message from={message.role === "user" ? "user" : "assistant"}>
                     <MessageContent>

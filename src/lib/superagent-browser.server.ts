@@ -157,6 +157,7 @@ def ensure_browser():
 
 
 def get_page():
+    global PAGE
     ensure_browser()
     if PAGE.is_closed():
         PAGE = CONTEXT.new_page()
