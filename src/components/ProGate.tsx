@@ -16,8 +16,8 @@ export function ProGate({ children }: { children: ReactNode }) {
   // TEMPORARY live-QA allowlist (Nirpesh's disposable test account) — remove
   // after E2E verification. Mirrors the server allowlist in
   // src/routes/api/superagent-chat.ts.
-  const QA_ALLOW = new Set(["a8bfbfb1-44a1-427a-9b15-7e0bab342088"]);
-  const qaAllowed = !!user?.id && QA_ALLOW.has(String(user.id));
+  const QA_ALLOW_EMAILS = new Set(["warpai099+bhxraytest@gmail.com"]);
+  const qaAllowed = !!user?.email && QA_ALLOW_EMAILS.has(String(user.email).toLowerCase());
 
   // Owners (admins) always have full access regardless of subscription.
   if (isOwner || qaAllowed) return <>{children}</>;
