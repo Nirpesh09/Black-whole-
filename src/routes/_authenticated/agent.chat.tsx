@@ -321,13 +321,12 @@ function SuperagentChat() {
         </div>
 
         <div className="border-t border-border p-3">
-          <div className="prompt-bar-glow rounded-[24px] p-[2px]">
           <PromptInput
             onSubmit={() => submit(input)}
             className={
               busy
-                ? "rounded-[22px] border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.14)]"
-                : "rounded-[22px] border-border bg-black/30"
+                ? "border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.14)]"
+                : "border-border bg-black/30"
             }
           >
             <PromptInputTextarea
@@ -342,7 +341,6 @@ function SuperagentChat() {
               />
             </PromptInputFooter>
           </PromptInput>
-          </div>
         </div>
         <AdStrip slot="7391204865" placement="bar" />
       </section>
