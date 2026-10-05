@@ -2920,57 +2920,6 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   .run-chip-breathe, .run-card-live { animation: none; }
 }
 
-/* ── The living hero (dashboard) ────────────────────────────────────────── */
-@keyframes hero-cloud-drift {
-  from { transform: translateX(-32vw); }
-  to   { transform: translateX(132vw); }
-}
-@keyframes hero-smoke-rise {
-  0%   { transform: translate(-50%, 0) scale(0.45); opacity: 0; }
-  16%  { opacity: 0.9; }
-  100% { transform: translate(calc(-50% + 22px), -10rem) scale(2); opacity: 0; }
-}
-@keyframes hero-fire-flicker {
-  from { opacity: 0.55; transform: translate(-50%, -35%) scale(1); }
-  to   { opacity: 0.95; transform: translate(-50%, -35%) scale(1.16); }
-}
-@keyframes hero-wind-sweep {
-  0%   { transform: translateX(-80%); opacity: 0; }
-  25%  { opacity: 1; }
-  100% { transform: translateX(260%); opacity: 0; }
-}
-@keyframes hero-breathe {
-  from { transform: scale(1); }
-  to   { transform: scale(1.015); }
-}
-@keyframes hero-meteor {
-  0%   { transform: translate(0, 0) rotate(-28deg) scaleX(0.3); opacity: 0; }
-  1.5% { opacity: 1; }
-  5%   { transform: translate(15vw, 8vw) rotate(-28deg) scaleX(1); opacity: 1; }
-  8%   { transform: translate(21vw, 11.2vw) rotate(-28deg) scaleX(0.5); opacity: 0; }
-  100% { transform: translate(0, 0) rotate(-28deg); opacity: 0; }
-}
-
-@keyframes hero-star-twinkle {
-  from { opacity: 0.25; }
-  to   { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-motion,
-  .hero-photo {
-    animation: none !important;
-  }
-}
-
-@keyframes hero-photo-breathe {
-  from { transform: scale(1); }
-  to   { transform: scale(1.016); }
-}
-.hero-photo {
-  animation: hero-photo-breathe 14s ease-in-out infinite alternate;
-  transform-origin: 50% 70%;
-}
-
 /* Breathing glow orb — the live run's heartbeat (LiveRun.tsx). */
 .run-orb {
   animation: run-orb 1.9s ease-in-out infinite;

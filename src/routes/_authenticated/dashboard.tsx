@@ -8,8 +8,8 @@ import { useModelChoice } from "@/components/agent/ModelPicker";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { useMe } from "@/hooks/use-me";
 import { takePendingPrompt } from "@/lib/pending-prompt";
+import { Example as BlackHoleBackground } from "@/components/dashboard/Example";
 import { SingularityComposer } from "@/components/dashboard/SingularityComposer";
-import { HeroAtmosphere } from "@/components/dashboard/HeroAtmosphere";
 import { StudioSuggestions } from "@/components/dashboard/StudioSuggestions";
 import { EmergentTopbar } from "@/components/dashboard/EmergentTopbar";
 import { AppShelf, type StudioProject } from "@/components/dashboard/AppShelf";
@@ -124,24 +124,15 @@ function Dashboard() {
           ref={heroRef}
           className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden px-4 pb-16 pt-12 sm:px-6"
         >
-          {/* The owner's summit-and-tents shot, full-bleed behind the hero.
-              Scrims darken the top (topbar), the copy band, and the fade into
-              the page below — the photo itself stays crisp and untinted. */}
+          {/* The optimized black-hole renderer, behind everything in the hero.
+              Pointer events stay on the content layer so touch scrolling works. */}
           <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-            <picture className="hero-photo absolute inset-0 block h-full w-full">
-              <img
-                src="/images/hero-camp.jpg"
-                alt=""
-                className="h-full w-full object-cover"
-                fetchPriority="high"
-                decoding="async"
-              />
-            </picture>
-            <HeroAtmosphere />
-            <div className="absolute inset-0 bg-[#04060a]/30" />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#04060a]/80 via-transparent to-transparent" />
-            <div className="absolute inset-x-0 top-1/4 bottom-0 bg-gradient-to-b from-transparent via-[#04060a]/30 to-[#04060a]" />
+            <BlackHoleBackground />
           </div>
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-b from-transparent to-[#04060a]"
+            aria-hidden="true"
+          />
 
           <div className="relative z-10 mx-auto flex w-full max-w-[760px] flex-col items-center">
             <motion.div
@@ -152,7 +143,7 @@ function Dashboard() {
             >
               <motion.h1
                 variants={rise}
-                className="max-w-[540px] font-display text-[26px] font-bold leading-[1.12] tracking-[-0.02em] text-[#f2f7fa] sm:text-[34px] [text-shadow:0_2px_28px_rgba(0,0,0,0.6)]"
+                className="max-w-[540px] font-display text-[26px] font-bold leading-[1.12] tracking-[-0.02em] text-[#f2f7fa] sm:text-[34px]"
               >
                 {returning ? (
                   <>
@@ -180,7 +171,7 @@ function Dashboard() {
               {!returning && (
                 <motion.p
                   variants={rise}
-                  className="mt-3 max-w-md text-[13.5px] leading-relaxed text-[#a8bcc7] [text-shadow:0_1px_18px_rgba(0,0,0,0.7)]"
+                  className="mt-3 max-w-md text-[13.5px] leading-relaxed text-[#7f939d]"
                 >
                   Describe what you want to exist. Black Hole plans it, builds it, and hands you a
                   live URL.

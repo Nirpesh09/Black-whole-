@@ -96,16 +96,16 @@ export function SingularityComposer({
       transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
       className="relative"
     >
-      {/* Bloom beneath the bar — a whisper of the horizon's light under the slab. */}
+      {/* Bloom beneath the bar — the horizon's light caught by the glass. */}
       <div
-        className="pointer-events-none absolute -inset-x-8 -top-10 bottom-2 -z-10 blur-3xl"
+        className="pointer-events-none absolute -inset-x-10 -top-8 bottom-0 -z-10 blur-2xl"
         aria-hidden="true"
       >
         <div
-          className="h-44 w-full opacity-50"
+          className="h-40 w-full opacity-70"
           style={{
             background:
-              "radial-gradient(60% 100% at 30% 0%, rgba(34,211,238,0.14), transparent 70%), radial-gradient(50% 100% at 75% 10%, rgba(139,92,246,0.16), transparent 70%), linear-gradient(rgba(0,0,0,0.45), transparent 80%)",
+              "radial-gradient(60% 100% at 30% 0%, rgba(34,211,238,0.16), transparent 70%), radial-gradient(50% 100% at 75% 10%, rgba(139,92,246,0.18), transparent 70%)",
           }}
         />
       </div>
@@ -117,12 +117,7 @@ export function SingularityComposer({
           if (ready && !overLimit) onSubmit();
         }}
       >
-        <div className="relative overflow-hidden rounded-[26px] border border-white/[0.08] bg-gradient-to-b from-[rgba(12,16,23,0.92)] to-[rgba(3,5,8,0.97)] shadow-[0_50px_140px_-40px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
-          {/* Hairline of light along the top edge — the premium tell. */}
-          <div
-            className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
-            aria-hidden="true"
-          />
+        <div className="rounded-[24px] bg-[rgba(10,14,22,0.72)] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
           <label htmlFor="studio-prompt" className="sr-only">
             Describe what you want to build
           </label>
@@ -139,7 +134,7 @@ export function SingularityComposer({
             spellCheck
             autoFocus
             aria-describedby="studio-composer-hint"
-            className="studio-scroll max-h-80 w-full resize-none bg-transparent px-5 pb-2 pt-6 text-[16px] leading-[1.65] text-[#eef6fa] outline-none placeholder:text-[#70828e] sm:px-7 sm:pt-7 sm:text-[19px]"
+            className="studio-scroll max-h-80 w-full resize-none bg-transparent px-5 pb-2 pt-6 text-[16px] leading-[1.65] text-[#eef6fa] outline-none placeholder:text-[#63747e] sm:px-7 sm:pt-7 sm:text-[19px]"
           />
 
           <div className="flex flex-wrap items-center gap-2 px-3 pb-3.5 pt-2 sm:px-5">
@@ -155,7 +150,7 @@ export function SingularityComposer({
 
             {/* Mode segmented control */}
             <div
-              className="relative flex items-center rounded-xl border border-white/[0.07] bg-black/55 p-1"
+              className="relative flex items-center rounded-xl border border-white/[0.07] bg-black/40 p-1"
               role="radiogroup"
               aria-label="Build mode"
             >
@@ -191,7 +186,7 @@ export function SingularityComposer({
               <select
                 value={reasoning}
                 onChange={(event) => onReasoningChange(event.target.value as ReasoningLevel)}
-                className="h-10 cursor-pointer appearance-none rounded-xl border border-white/[0.08] bg-black/55 pl-9 pr-8 text-[13px] font-medium text-[#cfe0e8] outline-none transition-colors hover:border-white/[0.16] focus:border-[#22d3ee]/60"
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-white/[0.07] bg-black/40 pl-9 pr-8 text-[13px] font-medium text-[#cfe0e8] outline-none transition-colors hover:border-white/[0.16] focus:border-[#22d3ee]/60"
               >
                 {REASONING.map((item) => (
                   <option key={item.id} value={item.id} className="bg-[#0b1013] text-[#e6f1f5]">
@@ -233,7 +228,7 @@ export function SingularityComposer({
                 className={`relative inline-flex h-11 items-center gap-2 overflow-hidden rounded-xl px-6 text-[14px] font-bold tracking-wide transition-all duration-300 ${
                   ready
                     ? "launch-glow text-[#03131a]"
-                    : "cursor-not-allowed bg-[#0b0f14] text-[#4d5f68]"
+                    : "cursor-not-allowed bg-[#141a21] text-[#4d5f68]"
                 }`}
               >
                 {creating ? (
