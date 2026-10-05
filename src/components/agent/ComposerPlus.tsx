@@ -99,7 +99,7 @@ const INTEGRATIONS: Action[] = [
 ];
 
 const OWNER: Action[] = [
-  { icon: Terminal, label: "Black Hole Master", hint: "Owner control console", to: "/warp-master" },
+  { icon: Terminal, label: "Black Whole Master", hint: "Owner control console", to: "/warp-master" },
 ];
 
 export function ComposerPlusMenu({

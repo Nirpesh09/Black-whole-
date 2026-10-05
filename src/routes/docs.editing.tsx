@@ -4,13 +4,13 @@ import { DocTitle, Lead, H2, H3, P, UL, OL, Table, Note } from "@/components/doc
 export const Route = createFileRoute("/docs/editing")({
   head: () => ({
     meta: [
-      { title: "Editing and iterating on a Black Hole build" },
+      { title: "Editing and iterating on a Black Whole build" },
       {
         name: "description",
         content:
           "How to refine a site after the first build: targeted corrections, Plan versus Build mode, the activity checklist, project switching, and recovering from a bad change.",
       },
-      { property: "og:title", content: "Editing and iterating on a Black Hole build" },
+      { property: "og:title", content: "Editing and iterating on a Black Whole build" },
       {
         property: "og:description",
         content: "Targeted corrections, Plan versus Build mode, and recovering from a bad change.",

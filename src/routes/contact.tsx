@@ -7,17 +7,17 @@ import { PageShell, Section, P } from "@/components/site/PageShell";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact Black Hole — support, billing, press and privacy requests" },
+      { title: "Contact Black Whole — support, billing, press and privacy requests" },
       {
         name: "description",
         content:
-          "Reach the Black Hole team. Support response times, billing and refund contacts, privacy and data-deletion requests, press enquiries, and our postal address.",
+          "Reach the Black Whole team. Support response times, billing and refund contacts, privacy and data-deletion requests, press enquiries, and our postal address.",
       },
-      { property: "og:title", content: "Contact Black Hole" },
+      { property: "og:title", content: "Contact Black Whole" },
       {
         property: "og:description",
         content:
-          "Support, billing, privacy and press contacts for Black Hole, with expected response times for each channel.",
+          "Support, billing, privacy and press contacts for Black Whole, with expected response times for each channel.",
       },
       { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
@@ -53,7 +53,7 @@ const CHANNELS = [
     name: "Press and partnerships",
     email: "support@blackwhole.online",
     time: "Within 5 business days",
-    body: "Interviews, review units, integration proposals and anything involving the Black Hole name or logo. Tell us the publication or company and your deadline in the first message so we can prioritise correctly.",
+    body: "Interviews, review units, integration proposals and anything involving the Black Whole name or logo. Tell us the publication or company and your deadline in the first message so we can prioritise correctly.",
   },
   {
     name: "Security disclosure",
@@ -117,8 +117,8 @@ function ContactPage() {
   return (
     <PageShell
       eyebrow="Contact"
-      title="Talk to the people who build Black Hole"
-      intro="Black Hole is run by a small team, and the same people who write the code answer the email. There is no ticket maze and no outsourced first line. Pick the channel that matches your question below — routing it correctly is the single biggest thing you can do to get a fast, useful answer."
+      title="Talk to the people who build Black Whole"
+      intro="Black Whole is run by a small team, and the same people who write the code answer the email. There is no ticket maze and no outsourced first line. Pick the channel that matches your question below — routing it correctly is the single biggest thing you can do to get a fast, useful answer."
       updated="21 September 2026"
     >
       <Section title="Where to write, and what to expect">
@@ -209,7 +209,7 @@ function ContactPage() {
         <p>
           A large share of the email we receive is already covered in writing, and reading the relevant page
           is usually faster than waiting for a reply. If your build produced something you did not expect,
-          the prompting guide explains how Black Hole interprets a brief and which details change the output most.
+          the prompting guide explains how Black Whole interprets a brief and which details change the output most.
           If a publish failed, the publishing guide lists the four reasons that account for almost every
           failure. If your credit balance moved in a way you did not anticipate, the credits page breaks down
           exactly what each kind of action costs and why a plan step costs more than a conversational reply.
@@ -223,7 +223,7 @@ function ContactPage() {
 
       <Section title="Company details">
         <p>
-          Black Hole is operated as an independent software product. Correspondence that must be sent on paper —
+          Black Whole is operated as an independent software product. Correspondence that must be sent on paper —
           formal legal notices, for example — should be addressed to the operator of the service and emailed
           in parallel to <a href="mailto:support@blackwhole.online" style={{ color: P.orange }}>support@blackwhole.online</a> so
           that we can acknowledge receipt promptly. For anything routine, email is not just acceptable, it is

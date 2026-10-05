@@ -30,7 +30,7 @@ export function createRenderer({ canvas }: { canvas: HTMLCanvasElement }): Black
       } catch (error) {
         // WebGL unavailable or the module failed to load — resolve quietly so
         // the host can show its static background instead of hanging invisible.
-        console.error("Black hole renderer unavailable:", error);
+        console.error("Black whole renderer unavailable:", error);
         resolve();
       }
     })();

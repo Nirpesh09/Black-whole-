@@ -13,7 +13,7 @@ function supabaseForUser(ctx: ToolContext) {
 export default defineTool({
   name: "create_project",
   title: "Create project",
-  description: "Create a new Black Hole project for the signed-in user with a name and an optional prompt.",
+  description: "Create a new Black Whole project for the signed-in user with a name and an optional prompt.",
   inputSchema: {
     name: z.string().trim().min(1).describe("A short name for the project."),
     prompt: z.string().optional().describe("Optional description of what the project should build."),

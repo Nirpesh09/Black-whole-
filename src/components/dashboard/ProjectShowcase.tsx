@@ -89,7 +89,7 @@ export function ProjectShowcase({ projects, loading }: ProjectShowcaseProps) {
               Nothing in orbit yet
             </h3>
             <p className="relative mt-2 max-w-sm text-[14px] leading-relaxed text-[#7f939d]">
-              Describe something above and Black Hole will plan it, build it, and hand you a live
+              Describe something above and Black Whole will plan it, build it, and hand you a live
               URL. Your work collects here.
             </p>
           </div>

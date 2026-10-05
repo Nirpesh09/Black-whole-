@@ -8,17 +8,17 @@ import securityImage from "@/assets/docs-security-vault.jpg";
 export const Route = createFileRoute("/docs/")({
   head: () => ({
     meta: [
-      { title: "Black Hole Documentation — Build websites with AI" },
+      { title: "Black Whole Documentation — Build websites with AI" },
       {
         name: "description",
         content:
-          "Complete documentation for Black Hole: how the AI builder works, writing prompts, connecting your own API key, editing, publishing, credits, and security.",
+          "Complete documentation for Black Whole: how the AI builder works, writing prompts, connecting your own API key, editing, publishing, credits, and security.",
       },
-      { property: "og:title", content: "Black Hole Documentation — Build websites with AI" },
+      { property: "og:title", content: "Black Whole Documentation — Build websites with AI" },
       {
         property: "og:description",
         content:
-          "Guides for building, editing, and publishing websites with the Black Hole builder, plus credits, keys and security reference.",
+          "Guides for building, editing, and publishing websites with the Black Whole builder, plus credits, keys and security reference.",
       },
       { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
@@ -34,9 +34,9 @@ export const Route = createFileRoute("/docs/")({
 function DocsOverview() {
   return (
     <article>
-      <DocTitle kicker="Documentation">How Black Hole works</DocTitle>
+      <DocTitle kicker="Documentation">How Black Whole works</DocTitle>
       <Lead>
-        Black Hole turns a plain-language description into a working website. You write what you want,
+        Black Whole turns a plain-language description into a working website. You write what you want,
         the agent researches, plans, writes the files, checks its own work, and hands you a live
         preview you can keep editing. This documentation explains every part of that loop, from
         your first prompt to a published site on your own domain.
@@ -45,7 +45,7 @@ function DocsOverview() {
 
       <H2 id="pipeline">The build pipeline</H2>
       <P>
-        A Black Hole build is not a single call to a language model. Each request moves through a fixed
+        A Black Whole build is not a single call to a language model. Each request moves through a fixed
         sequence of stages, and you can watch every stage happen in the activity panel next to the
         chat. Nothing in that panel is decorative: each line appears because the server emitted a
         real event for it.
@@ -61,11 +61,11 @@ function DocsOverview() {
           ["Review", "The agent re-reads what it produced, looks for broken links, missing sections, and inconsistent styling, and repairs them before handing over."],
         ]}
       />
-      <figure className="my-8 overflow-hidden rounded-2xl border border-border bg-card"><img src={workflowImage} alt="Black Hole workspace with conversation, files, live preview, and agent activity" loading="lazy" width={1600} height={900} className="w-full" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Conversation, code, preview, and real activity stay connected in one workspace.</figcaption></figure>
+      <figure className="my-8 overflow-hidden rounded-2xl border border-border bg-card"><img src={workflowImage} alt="Black Whole workspace with conversation, files, live preview, and agent activity" loading="lazy" width={1600} height={900} className="w-full" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Conversation, code, preview, and real activity stay connected in one workspace.</figcaption></figure>
 
-      <H2 id="who">Who Black Hole is for</H2>
+      <H2 id="who">Who Black Whole is for</H2>
       <P>
-        Black Hole is built for people who know exactly what they want on a page but do not want to spend
+        Black Whole is built for people who know exactly what they want on a page but do not want to spend
         a week assembling it. Small business owners use it for a site that actually describes their
         business instead of a template's placeholder text. Freelancers use it to put a client
         concept in front of someone within an hour. Developers use it as a first draft they then
@@ -106,7 +106,7 @@ function DocsOverview() {
       </UL>
 
       <Note title="A note on honesty">
-        Black Hole does not pretend to do things it cannot. If a build fails, the error you see is the
+        Black Whole does not pretend to do things it cannot. If a build fails, the error you see is the
         real error from the model or the provider, not a friendly stand-in. If the agent could not
         reach a website you linked, it says so instead of inventing the contents.
       </Note>

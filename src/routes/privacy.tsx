@@ -5,9 +5,9 @@ import { WarpWordmark } from "@/components/WarpLogo";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — Black Hole" },
-      { name: "description", content: "Learn how Black Hole collects, uses, and protects your personal information when you use our AI website builder." },
-      { property: "og:title", content: "Privacy Policy — Black Hole" },
+      { title: "Privacy Policy — Black Whole" },
+      { name: "description", content: "Learn how Black Whole collects, uses, and protects your personal information when you use our AI website builder." },
+      { property: "og:title", content: "Privacy Policy — Black Whole" },
       { name: "robots", content: "index, follow" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/privacy" }],
@@ -54,7 +54,7 @@ function PrivacyPage() {
           <h1 className="text-3xl font-bold text-[#1C1917]" style={{ letterSpacing: "-0.03em" }}>Privacy Policy</h1>
           <p className="mt-2 text-sm text-[#78716C]">Last updated: {LAST_UPDATED}</p>
           <p className="mx-auto mt-4 max-w-xl text-sm text-[#44403C] leading-relaxed">
-            Black Hole ("we", "our", "us") is committed to protecting your privacy. This policy explains what information we collect,
+            Black Whole ("we", "our", "us") is committed to protecting your privacy. This policy explains what information we collect,
             why we collect it, and how you can control it.
           </p>
         </div>
@@ -62,14 +62,14 @@ function PrivacyPage() {
         {/* Sections */}
         <Section icon={Database} title="1. Information We Collect">
           <p><strong className="text-[#1C1917]">Account information.</strong> When you create an account we collect your email address, display name, and (optionally) a profile picture. If you sign in with Google, we receive your Google profile name and email.</p>
-          <p><strong className="text-[#1C1917]">Usage data.</strong> We log which features you use, pages you visit, and actions you take inside Black Hole (e.g. prompts submitted, projects created). This data is used exclusively to improve the product.</p>
+          <p><strong className="text-[#1C1917]">Usage data.</strong> We log which features you use, pages you visit, and actions you take inside Black Whole (e.g. prompts submitted, projects created). This data is used exclusively to improve the product.</p>
           <p><strong className="text-[#1C1917]">Payment information.</strong> Billing is handled by Stripe. We never store your full card number — Stripe stores a tokenised reference only.</p>
-          <p><strong className="text-[#1C1917]">Project content.</strong> The prompts you submit and the websites Black Hole generates on your behalf are stored in our database so you can access them later. You own this content.</p>
+          <p><strong className="text-[#1C1917]">Project content.</strong> The prompts you submit and the websites Black Whole generates on your behalf are stored in our database so you can access them later. You own this content.</p>
         </Section>
 
         <Section icon={Eye} title="2. How We Use Your Information">
           <ul className="list-disc pl-5 space-y-1.5">
-            <li>To provide, operate, and improve the Black Hole service.</li>
+            <li>To provide, operate, and improve the Black Whole service.</li>
             <li>To authenticate your identity and maintain session security.</li>
             <li>To process payments and manage your subscription.</li>
             <li>To send transactional emails (account confirmation, password reset, billing receipts). We do <em>not</em> send marketing emails unless you opt in explicitly.</li>
@@ -113,15 +113,15 @@ function PrivacyPage() {
           <p>We use the following cookie categories:</p>
           <ul className="list-disc pl-5 space-y-1.5">
             <li><strong className="text-[#1C1917]">Essential cookies</strong> — session tokens, CSRF protection, and authentication state. These are required for the service to work and cannot be disabled.</li>
-            <li><strong className="text-[#1C1917]">Analytics cookies</strong> — PostHog collects anonymised behavioural data to help us improve Black Hole. Only activated with your consent.</li>
-            <li><strong className="text-[#1C1917]">Advertising cookies</strong> — Google AdSense serves personalised ads to help fund free access to Black Hole. Only activated with your consent. Google's use of advertising cookies is governed by the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#F2532A] hover:underline">Google Privacy Policy</a>.</li>
+            <li><strong className="text-[#1C1917]">Analytics cookies</strong> — PostHog collects anonymised behavioural data to help us improve Black Whole. Only activated with your consent.</li>
+            <li><strong className="text-[#1C1917]">Advertising cookies</strong> — Google AdSense serves personalised ads to help fund free access to Black Whole. Only activated with your consent. Google's use of advertising cookies is governed by the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#F2532A] hover:underline">Google Privacy Policy</a>.</li>
           </ul>
           <p>You can change your cookie preferences at any time by clicking "Cookie settings" in the site footer.</p>
         </Section>
 
         <Section icon={Globe} title="5. Data Retention &amp; International Transfers">
           <p>We retain your account data for as long as your account is active. You can request deletion at any time (see Section 7). Project content is retained for 90 days after account deletion, then permanently erased.</p>
-          <p>Our servers are located in the United States (Vercel/Supabase US region). If you access Black Hole from the EU/EEA, your data is transferred under Standard Contractual Clauses (SCCs).</p>
+          <p>Our servers are located in the United States (Vercel/Supabase US region). If you access Black Whole from the EU/EEA, your data is transferred under Standard Contractual Clauses (SCCs).</p>
         </Section>
 
         <Section icon={Shield} title="6. Security">
@@ -144,7 +144,7 @@ function PrivacyPage() {
         <Section icon={Mail} title="8. Contact">
           <p>If you have questions about this policy, please contact us:</p>
           <div className="rounded-xl border border-[#F0EDE8] bg-[#FAFAF8] p-4 text-sm">
-            <p><strong className="text-[#1C1917]">Black Hole</strong></p>
+            <p><strong className="text-[#1C1917]">Black Whole</strong></p>
             <p>Email: <a href="mailto:support@blackwhole.online" className="text-[#F2532A] hover:underline">support@blackwhole.online</a></p>
           </div>
         </Section>
@@ -156,7 +156,7 @@ function PrivacyPage() {
 
       {/* Footer */}
       <footer className="border-t border-[#F0EDE8] bg-[#FAFAF8] py-6 text-center text-xs text-[#A8A29E]">
-        <p>© {new Date().getFullYear()} Black Hole · <Link to="/terms" className="hover:text-[#F2532A]">Terms</Link> · <Link to="/privacy" className="hover:text-[#F2532A]">Privacy</Link> · <Link to="/adsense-policy" className="hover:text-[#F2532A]">Ads Policy</Link></p>
+        <p>© {new Date().getFullYear()} Black Whole · <Link to="/terms" className="hover:text-[#F2532A]">Terms</Link> · <Link to="/privacy" className="hover:text-[#F2532A]">Privacy</Link> · <Link to="/adsense-policy" className="hover:text-[#F2532A]">Ads Policy</Link></p>
       </footer>
     </div>
   );

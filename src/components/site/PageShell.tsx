@@ -63,7 +63,7 @@ export function PageShell({
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-5 px-6">
           <Link to="/" className="flex items-center gap-2" style={{ textDecoration: "none", color: P.text }}>
             <WarpLogo size={26} animated={false} />
-            <span className="text-[15px] font-extrabold tracking-tight">Black Hole</span>
+            <span className="text-[15px] font-extrabold tracking-tight">Black Whole</span>
           </Link>
           <nav className="ml-auto hidden items-center gap-1 md:flex">
             {NAV.map((n) => (
@@ -124,7 +124,7 @@ export function PageShell({
             ))}
           </div>
           <p className="mt-6 text-[13px]" style={{ color: "rgba(28,25,23,0.40)" }}>
-            © {new Date().getFullYear()} Black Hole — an AI website builder. Black Hole is an independent product and
+            © {new Date().getFullYear()} Black Whole — an AI website builder. Black Whole is an independent product and
             is not affiliated with, or endorsed by, any of the model providers it integrates with.
           </p>
         </div>

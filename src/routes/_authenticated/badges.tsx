@@ -8,16 +8,16 @@ import { BadgeMedal, tierLabel } from "@/components/rewards/BadgeMedal";
 export const Route = createFileRoute("/_authenticated/badges")({
   head: () => ({
     meta: [
-      { title: "Your badges — Black Hole builder achievements" },
+      { title: "Your badges — Black Whole builder achievements" },
       {
         name: "description",
         content:
-          "Track every Black Hole achievement: builds shipped, publish streaks and Founder Tier progress, all earned from real activity.",
+          "Track every Black Whole achievement: builds shipped, publish streaks and Founder Tier progress, all earned from real activity.",
       },
-      { property: "og:title", content: "Your badges — Black Hole builder achievements" },
+      { property: "og:title", content: "Your badges — Black Whole builder achievements" },
       {
         property: "og:description",
-        content: "Real milestones, real badges. See what you've unlocked on Black Hole.",
+        content: "Real milestones, real badges. See what you've unlocked on Black Whole.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

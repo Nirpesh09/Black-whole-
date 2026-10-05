@@ -7,7 +7,7 @@ export type DotMatrixCTAProps = {
 };
 
 /**
- * The closing call: a dot-matrix "BLACK HOLE TODAY" line (pure CSS — a dot
+ * The closing call: a dot-matrix "BLACK WHOLE TODAY" line (pure CSS — a dot
  * pattern clipped into the glyphs) and one white pill that carries you
  * straight back to the composer.
  */
@@ -33,7 +33,7 @@ export function DotMatrixCTA({ onKeepBuilding }: DotMatrixCTAProps) {
         aria-hidden="true"
         className="studio-dotmatrix mt-2 select-none font-display text-[26px] font-black uppercase leading-none tracking-[0.14em] sm:text-[34px]"
       >
-        Black Hole Today
+        Black Whole Today
       </motion.p>
       <motion.button
         variants={rise}

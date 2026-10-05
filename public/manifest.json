@@ -1,7 +1,7 @@
 {
-  "name": "Black Hole — AI Website Builder",
-  "short_name": "Black Hole",
-  "description": "Describe your idea. Black Hole builds and publishes a real website in seconds.",
+  "name": "Black Whole — AI Website Builder",
+  "short_name": "Black Whole",
+  "description": "Describe your idea. Black Whole builds and publishes a real website in seconds.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -26,7 +26,7 @@
     {
       "name": "Showcase",
       "short_name": "Showcase",
-      "description": "Browse websites built with Black Hole",
+      "description": "Browse websites built with Black Whole",
       "url": "/showcase",
       "icons": [{ "src": "/favicon.png", "sizes": "256x256" }]
     }
@@ -37,7 +37,7 @@
       "sizes": "1200x630",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "Black Hole Website Builder"
+      "label": "Black Whole Website Builder"
     }
   ]
 }

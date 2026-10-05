@@ -11,7 +11,7 @@ const GUIDE_URL = "https://blackwhole.online/guides/how-to-build-a-website-with-
 export const Route = createFileRoute("/guides/how-to-build-a-website-with-ai")({
   head: () => ({
     meta: [
-      { title: "How to Build a Website with AI: Step-by-Step Guide — Black Hole" },
+      { title: "How to Build a Website with AI: Step-by-Step Guide — Black Whole" },
       { name: "description", content: "Learn how to build a website with AI, from writing a useful prompt to reviewing, refining, and publishing a complete site with an AI website creator." },
       { property: "og:title", content: "How to Build a Website with AI: Step-by-Step Guide" },
       { property: "og:description", content: "Follow a real prompt from first draft to a reviewed and published AI-built website." },
@@ -37,7 +37,7 @@ const STEPS = [
 
 const FAQ = [
   ["Can AI build an entire website?", "Yes. An AI website creator can generate the layout, copy, pages, navigation, styling, and working interactions from a written brief. You still need to review factual details and test the final result before publishing."],
-  ["Do I need to know how to code?", "No. You can describe changes in normal language and work from the live preview. Black Hole also keeps the generated files available for people who want to inspect or export the code."],
+  ["Do I need to know how to code?", "No. You can describe changes in normal language and work from the live preview. Black Whole also keeps the generated files available for people who want to inspect or export the code."],
   ["What should I include in an AI website prompt?", "Include what the business does, the target visitor, the main action, required pages or sections, real content, and a clear visual direction. Specific constraints produce a more useful first draft than broad adjectives alone."],
   ["Can I edit the website after AI creates it?", "Yes. Send focused follow-up instructions, such as replacing a section, changing the visual hierarchy, or improving the mobile menu. Each request updates the existing project rather than forcing you to start again."],
   ["How do I publish an AI-built website?", "Review the copy, links, forms, mobile layout, page title, and description. Then use Publish to create a public address. You can continue editing and republish later without changing that address."],
@@ -86,7 +86,7 @@ function AiWebsiteGuide() {
       </Section>
 
       <Section id="step-3" title="Step 3: Let the agent build — and read its work">
-        <p>Submit the prompt in Build mode. Black Hole evaluates whether essential information is missing, then creates the site and reports real activity as it works. If a choice would materially change the result, such as whether classes require payment or only an enquiry, answer the clarification before the build continues.</p>
+        <p>Submit the prompt in Build mode. Black Whole evaluates whether essential information is missing, then creates the site and reports real activity as it works. If a choice would materially change the result, such as whether classes require payment or only an enquiry, answer the clarification before the build continues.</p>
         <Figure src={workflowImage} alt="AI website workspace showing the conversation, generated files, activity, and live website preview" caption="The conversation, generated files, activity, and live page remain connected, so every revision has visible evidence." />
         <p>You do not need to manage the internal plan. The agent records the work it needs to do and proceeds. Watch for completed files, checks, and the preview rather than a decorative loading animation.</p>
       </Section>
@@ -103,12 +103,12 @@ function AiWebsiteGuide() {
         <p>Before publishing, complete a final pass:</p>
         <ul className="ml-5 list-disc space-y-2"><li>Give every public page a specific title and description.</li><li>Use one clear H1 that matches what the page offers.</li><li>Add meaningful alternative text to informative images.</li><li>Remove invented testimonials, addresses, phone numbers, and results.</li><li>Check the privacy policy if a form collects personal information.</li><li>Preview the site at phone and desktop sizes.</li></ul>
         <Figure src={publishImage} alt="An AI-built website moving from generated project files through checks to a published web address" caption="Publishing is the last checkpoint, not the first: verify the content and interactions before making the site public." />
-        <p>Select <strong>Publish</strong> in the workspace when the checks pass. Black Hole creates a public address for the site. Future edits stay private until you publish again, so visitors continue seeing the last completed version while you work.</p>
+        <p>Select <strong>Publish</strong> in the workspace when the checks pass. Black Whole creates a public address for the site. Future edits stay private until you publish again, so visitors continue seeing the last completed version while you work.</p>
       </Section>
 
       <Section id="example" title="The finished example: what changed from the first prompt">
         <div className="grid gap-3 sm:grid-cols-2">{["A specific opening message replaced generic studio copy.", "The next workshop moved into the first visitor journey.", "A concrete booking action replaced a vague Learn more button.", "Real dates and prices became easy to check before contacting.", "The gallery supported the craft story instead of delaying the offer.", "Mobile navigation and every action were checked before launch."].map((item) => <div key={item} className="flex gap-3 border-t border-border py-3 text-sm leading-6 text-muted-foreground"><Check className="mt-1 h-4 w-4 shrink-0 text-primary" /><span>{item}</span></div>)}</div>
-        <p>Browse the <Link to="/showcase" className="font-semibold text-primary underline">Black Hole showcase</Link> to see how different prompts become portfolios, product pages, dashboards, and business sites.</p>
+        <p>Browse the <Link to="/showcase" className="font-semibold text-primary underline">Black Whole showcase</Link> to see how different prompts become portfolios, product pages, dashboards, and business sites.</p>
       </Section>
 
       <Section id="mistakes" title="Common AI website mistakes to avoid">

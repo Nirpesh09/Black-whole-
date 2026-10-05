@@ -2,9 +2,9 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 /**
- * SuperagentLogo — a "max-animated" mark for the Black Hole Superagent.
+ * SuperagentLogo — a "max-animated" mark for the Black Whole Superagent.
  * A living neural core: a pulsing gradient orb, three orbiting electrons on
- * tilted rings, and a soft breathing glow. Base44-superagent energy, Black Hole brand.
+ * tilted rings, and a soft breathing glow. Base44-superagent energy, Black Whole brand.
  */
 export function SuperagentLogo({
   size = 40,

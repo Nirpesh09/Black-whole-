@@ -34,7 +34,7 @@ export function EmergentTopbar({ ultraRuns, showUltra, loading }: EmergentTopbar
       transition={{ duration: 0.55, ease: EASE }}
     >
       <div className="mx-auto flex h-14 max-w-[1080px] items-center gap-3 px-4 sm:px-6">
-        <Link to="/" aria-label="Black Hole home" className="shrink-0 rounded-lg">
+        <Link to="/" aria-label="Black Whole home" className="shrink-0 rounded-lg">
           <WarpWordmark size={26} />
         </Link>
 

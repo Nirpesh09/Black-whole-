@@ -23,7 +23,7 @@ function AdminBrowserAlert(p: Props) {
   return (
     <Html>
       <Head />
-      <Preview>A new browser wants admin access to Black Hole</Preview>
+      <Preview>A new browser wants admin access to Black Whole</Preview>
       <Body style={{ backgroundColor: '#ffffff', fontFamily: 'Arial, sans-serif' }}>
         <Container style={{ maxWidth: 560, padding: 24 }}>
           <Heading style={{ fontSize: 22, color: '#050607' }}>New browser tried to open the admin login</Heading>
@@ -52,7 +52,7 @@ function AdminBrowserAlert(p: Props) {
 
 export const template = {
   component: AdminBrowserAlert,
-  subject: 'New browser wants admin access — Black Hole',
+  subject: 'New browser wants admin access — Black Whole',
   displayName: 'Admin browser alert',
   to: 'parulnirpesh@gmail.com',
   previewData: {

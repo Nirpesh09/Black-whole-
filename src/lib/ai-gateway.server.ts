@@ -328,7 +328,7 @@ export function resolveGatewayModelId(model?: AIModel | null): string {
   return gatewayModelFor(aliased);
 }
 
-/** Google model used for a given Black Hole mode when running on the own key. */
+/** Google model used for a given Black Whole mode when running on the own key. */
 function googleModelFor(gatewayModelId: string): string {
   // "max" maps to the frontier gateway model; give it the deeper Google model.
   if (gatewayModelId.startsWith("openai/")) return "gemini-3.1-pro-preview";

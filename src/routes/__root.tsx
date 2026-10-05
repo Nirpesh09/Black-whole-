@@ -81,18 +81,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1" },
-      { title: "Black Hole — AI Website Builder | Build & Publish in Seconds" },
+      { title: "Black Whole — AI Website Builder | Build & Publish in Seconds" },
       {
         name: "description",
         content:
-          "Black Hole is the fastest AI website builder. Describe your idea and Black Hole plans, designs, codes, and publishes a production-ready website instantly — no coding needed.",
+          "Black Whole is the fastest AI website builder. Describe your idea and Black Whole plans, designs, codes, and publishes a production-ready website instantly — no coding needed.",
       },
       {
         name: "keywords",
         content:
-          "blackwhole ai, BlackHole AI, Black Hole AI, AI website builder, build website with AI, no-code website builder, publish website AI",
+          "blackwhole ai, BlackHole AI, Black Whole AI, AI website builder, build website with AI, no-code website builder, publish website AI",
       },
-      { name: "author", content: "Black Hole" },
+      { name: "author", content: "Black Whole" },
       { name: "robots", content: "index, follow" },
       { name: "theme-color", content: "#F2532A" },
       { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
@@ -101,25 +101,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "google-site-verification", content: "H28q8Ovk6T--KLR6bMNZGvmFiCcfzo6559X_UmJTcN8" },
       // Open Graph
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "Black Hole — Build Websites with AI" },
+      { property: "og:title", content: "Black Whole — Build Websites with AI" },
       {
         property: "og:description",
         content:
-          "Describe your idea. Black Hole builds and publishes a real website in seconds. No code needed.",
+          "Describe your idea. Black Whole builds and publishes a real website in seconds. No code needed.",
       },
-      { property: "og:site_name", content: "Black Hole" },
+      { property: "og:site_name", content: "Black Whole" },
       { property: "og:locale", content: "en_US" },
       // Twitter / X
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@warpai" },
-      { name: "twitter:title", content: "Black Hole — Build with AI" },
-      { name: "twitter:description", content: "Black Hole your idea into a website in seconds." },
+      { name: "twitter:title", content: "Black Whole — Build with AI" },
+      { name: "twitter:description", content: "Black Whole your idea into a website in seconds." },
       // Mobile / PWA
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "Black Hole" },
-      { name: "application-name", content: "Black Hole" },
+      { name: "apple-mobile-web-app-title", content: "Black Whole" },
+      { name: "application-name", content: "Black Whole" },
       { name: "msapplication-TileColor", content: "#F2532A" },
     ],
     links: [
@@ -139,8 +139,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             {
               "@type": "WebSite",
               url: "https://blackwhole.online/",
-              name: "Black Hole",
-              alternateName: ["BlackHole AI", "Blackwhole AI", "Black Hole AI"],
+              name: "Black Whole",
+              alternateName: ["BlackHole AI", "Blackwhole AI", "Black Whole AI"],
               description: "AI website builder",
               potentialAction: {
                 "@type": "SearchAction",
@@ -150,7 +150,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             },
             {
               "@type": "SoftwareApplication",
-              name: "Black Hole",
+              name: "Black Whole",
               alternateName: ["BlackHole AI", "Blackwhole AI"],
               applicationCategory: "WebApplication",
               operatingSystem: "Web Browser",
@@ -168,7 +168,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             },
             {
               "@type": "Organization",
-              name: "Black Hole",
+              name: "Black Whole",
               alternateName: ["BlackHole AI", "Blackwhole AI"],
               url: "https://blackwhole.online/",
               logo: "https://blackwhole.online/favicon.png",

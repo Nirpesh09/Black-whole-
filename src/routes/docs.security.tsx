@@ -4,17 +4,17 @@ import { DocTitle, Lead, H2, H3, P, UL, Table, Note } from "@/components/docs/do
 export const Route = createFileRoute("/docs/security")({
   head: () => ({
     meta: [
-      { title: "Security and privacy in Black Hole" },
+      { title: "Security and privacy in Black Whole" },
       {
         name: "description",
         content:
-          "How Black Hole protects accounts and data: password breach checks, two-factor authentication, biometric admin access, encrypted API keys, and row-level data isolation.",
+          "How Black Whole protects accounts and data: password breach checks, two-factor authentication, biometric admin access, encrypted API keys, and row-level data isolation.",
       },
-      { property: "og:title", content: "Security and privacy in Black Hole" },
+      { property: "og:title", content: "Security and privacy in Black Whole" },
       {
         property: "og:description",
         content:
-          "Account protection, encrypted credentials, data isolation, and what Black Hole does with your content.",
+          "Account protection, encrypted credentials, data isolation, and what Black Whole does with your content.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -28,9 +28,9 @@ function Security() {
     <article>
       <DocTitle kicker="Reference">Security and privacy</DocTitle>
       <Lead>
-        Black Hole holds two things worth protecting: access to your account, and the provider credentials
+        Black Whole holds two things worth protecting: access to your account, and the provider credentials
         you connect to it. This page describes, concretely, what protects each of them — and what
-        Black Hole does and does not do with the content you create.
+        Black Whole does and does not do with the content you create.
       </Lead>
 
       <H2 id="accounts">Account protection</H2>
@@ -49,7 +49,7 @@ function Security() {
       <P>
         Open your settings, choose the security tab, and scan the code with your authenticator app.
         Save the recovery codes somewhere safe before you finish — they are the only way back into
-        the account if you lose the device, and Black Hole stores only their hashes, so they cannot be
+        the account if you lose the device, and Black Whole stores only their hashes, so they cannot be
         recovered or re-shown.
       </P>
 
@@ -67,7 +67,7 @@ function Security() {
       </UL>
       <Note title="If a key is ever exposed">
         Revoke it in your provider's dashboard. That is the only action that invalidates a key
-        everywhere. Deleting it from Black Hole removes Black Hole's copy but cannot invalidate copies elsewhere.
+        everywhere. Deleting it from Black Whole removes Black Whole's copy but cannot invalidate copies elsewhere.
       </Note>
 
       <H2 id="isolation">Data isolation</H2>
@@ -92,7 +92,7 @@ function Security() {
         <li>A signed-in session alone is never sufficient — role and fresh verification are both required.</li>
       </UL>
 
-      <H2 id="content">What Black Hole does with your content</H2>
+      <H2 id="content">What Black Whole does with your content</H2>
       <UL>
         <li>Your prompts and generated files belong to you.</li>
         <li>Projects are private until you choose to publish them.</li>

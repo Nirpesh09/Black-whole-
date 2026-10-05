@@ -4,13 +4,13 @@ import { DocTitle, Lead, H2, H3, P, UL, OL, Note } from "@/components/docs/doc-u
 export const Route = createFileRoute("/docs/troubleshooting")({
   head: () => ({
     meta: [
-      { title: "Troubleshooting Black Hole — Fixes for common problems" },
+      { title: "Troubleshooting Black Whole — Fixes for common problems" },
       {
         name: "description",
         content:
-          "Fixes for the most common Black Hole problems: failed builds, rejected API keys, sign-in trouble, blank previews, publishing issues, and GitHub sync errors.",
+          "Fixes for the most common Black Whole problems: failed builds, rejected API keys, sign-in trouble, blank previews, publishing issues, and GitHub sync errors.",
       },
-      { property: "og:title", content: "Troubleshooting Black Hole — Fixes for common problems" },
+      { property: "og:title", content: "Troubleshooting Black Whole — Fixes for common problems" },
       {
         property: "og:description",
         content: "Diagnose failed builds, key errors, sign-in trouble, and publishing problems.",
@@ -27,7 +27,7 @@ function Troubleshooting() {
     <article>
       <DocTitle kicker="Reference">Troubleshooting</DocTitle>
       <Lead>
-        Most problems fall into a handful of categories, and the error Black Hole shows you is the real
+        Most problems fall into a handful of categories, and the error Black Whole shows you is the real
         one from the underlying service. Reading it carefully usually points straight at the fix.
         This page covers the cases that come up most often.
       </Lead>
@@ -69,8 +69,8 @@ function Troubleshooting() {
         <li>For a custom endpoint, check the base URL and that the API format matches what your server actually speaks.</li>
       </OL>
       <P>
-        Black Hole verifies keys with a real call, so the message you see is the provider's own response.
-        If it says the key is invalid, the provider is saying that, not Black Hole.
+        Black Whole verifies keys with a real call, so the message you see is the provider's own response.
+        If it says the key is invalid, the provider is saying that, not Black Whole.
       </P>
 
       <H2 id="signin">I cannot sign in</H2>
@@ -119,7 +119,7 @@ function Troubleshooting() {
         </li>
         <li>
           <strong>A custom domain is not resolving.</strong> DNS changes take time to spread and are
-          configured at your registrar, not in Black Hole. See{" "}
+          configured at your registrar, not in Black Whole. See{" "}
           <Link to="/docs/publishing" className="font-medium text-[#B23A18] underline">
             Publishing and GitHub
           </Link>
@@ -131,7 +131,7 @@ function Troubleshooting() {
       <UL>
         <li>Reconnect GitHub if the authorisation was revoked or expired.</li>
         <li>Confirm your account can write to the repository you selected.</li>
-        <li>If a push is rejected, pull first — the repository has changes Black Hole does not have yet.</li>
+        <li>If a push is rejected, pull first — the repository has changes Black Whole does not have yet.</li>
       </UL>
 
       <H2 id="still-stuck">Still stuck</H2>

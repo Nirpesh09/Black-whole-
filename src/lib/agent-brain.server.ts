@@ -262,7 +262,7 @@ Files: ${a.files.join(", ")}`
         .join("\n\n")}`
     : "";
 
-  const system = `You are Black Hole, a senior product engineer who ships premium marketing sites.
+  const system = `You are Black Whole, a senior product engineer who ships premium marketing sites.
 Return a complete MULTI-FILE project in "files" — never a single HTML file. At minimum: index.html, styles.css and script.js as SEPARATE entries (all CSS in styles.css, all JS in script.js, no inline <style> or inline <script> blocks), plus one file per additional page. index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>).
 ${PREMIUM_BUILD_RULES}`;
 

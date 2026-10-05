@@ -8,8 +8,7 @@ import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
-import { StatusLine } from "@/components/agent/run/StatusLine";
+import { BuildRunOrb, BuildRunSummary } from "@/components/workspace/BuildRun";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -161,7 +160,7 @@ function Bubble({
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
         {streaming ? (
-          <LiveRun parts={parts} streaming startedAt={startedAt} />
+          <BuildRunOrb parts={parts} streaming={streaming} />
         ) : awaiting ? (
           plainText && (
             <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[#0A0A0A]">
@@ -169,13 +168,7 @@ function Bubble({
             </div>
           )
         ) : (
-          <RunSummaryMessage
-            parts={parts}
-            projectId={projectId}
-            messageId={message.id}
-            onUndo={onUndo}
-            onOpenActivity={onOpenActivity}
-          />
+          <BuildRunSummary parts={parts} />
         )}
 
         {plans
@@ -492,33 +485,6 @@ export function BuildChat({
     } as React.CSSProperties;
   }, [messages, busy]);
 
-  /** Base44-style footer verb: a plain, contextual sentence, never generic. */
-  const footerStatus = useMemo(() => {
-    if (!busy) return null;
-    const last = messages[messages.length - 1];
-    const activity =
-      last?.role === "assistant" ? collectActivity((last.parts ?? []) as AnyPart[], true) : null;
-    switch (activity?.phase?.phase) {
-      case "research":
-        return "Researching...";
-      case "build":
-        return "Editing your code...";
-      case "verify":
-        return "Checking your code...";
-      case "debug":
-        return "Fixing issues...";
-      case "command":
-        return "Running commands...";
-      case "deploy":
-        return "Publishing...";
-      case "plan":
-      case "understand":
-        return "Thinking...";
-      default:
-        return "Thinking...";
-    }
-  }, [busy, messages]);
-
   return (
     <>
       <div
@@ -570,7 +536,7 @@ export function BuildChat({
 
         {status === "submitted" && (
           <div className="pl-8">
-            <StatusLine streaming startedAt={runStart} />
+            <AgentOrb state="solving" size={32} />
           </div>
         )}
 
@@ -594,12 +560,6 @@ export function BuildChat({
       </div>
 
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
-        {busy && footerStatus && (
-          <div className="mb-2 flex items-center gap-2 px-1" aria-live="polite">
-            <AgentOrb state="working" />
-            <span className="text-[12px] font-medium text-muted-foreground">{footerStatus}</span>
-          </div>
-        )}
         {detectedUrls.length > 0 && (
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             {detectedUrls.map((u) => (
@@ -650,7 +610,7 @@ export function BuildChat({
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Black Hole to build or change anything…"
+              placeholder="Ask Black Whole to build or change anything…"
               className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
             />
           </div>

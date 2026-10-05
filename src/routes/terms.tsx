@@ -5,9 +5,9 @@ import { WarpWordmark } from "@/components/WarpLogo";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Service — Black Hole" },
-      { name: "description", content: "Read the terms and conditions governing your use of Black Hole, the AI website builder." },
-      { property: "og:title", content: "Terms of Service — Black Hole" },
+      { title: "Terms of Service — Black Whole" },
+      { name: "description", content: "Read the terms and conditions governing your use of Black Whole, the AI website builder." },
+      { property: "og:title", content: "Terms of Service — Black Whole" },
       { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
       { property: "og:url", content: "https://blackwhole.online/terms" },
@@ -57,28 +57,28 @@ function TermsPage() {
           <h1 className="text-3xl font-bold text-[#1C1917]" style={{ letterSpacing: "-0.03em" }}>Terms of Service</h1>
           <p className="mt-2 text-sm text-[#78716C]">Last updated: {LAST_UPDATED}</p>
           <p className="mx-auto mt-4 max-w-xl text-sm text-[#44403C] leading-relaxed">
-            Please read these Terms of Service carefully before using Black Hole. By accessing or using the service you agree to be bound by these terms.
+            Please read these Terms of Service carefully before using Black Whole. By accessing or using the service you agree to be bound by these terms.
           </p>
         </div>
 
         <Section icon={FileText} title="1. Acceptance of Terms">
-          <p>These Terms of Service ("Terms") constitute a legally binding agreement between you and Black Hole ("Black Hole", "we", "us") governing your use of the Black Hole website builder platform, including all features, APIs, and generated content (the "Service").</p>
+          <p>These Terms of Service ("Terms") constitute a legally binding agreement between you and Black Whole ("Black Whole", "we", "us") governing your use of the Black Whole website builder platform, including all features, APIs, and generated content (the "Service").</p>
           <p>If you are using the Service on behalf of an organisation, you represent and warrant that you have authority to bind that organisation to these Terms.</p>
         </Section>
 
         <Section icon={Zap} title="2. Service Description">
-          <p>Black Hole is an AI-powered website builder. You provide natural-language prompts; Black Hole generates, hosts, and optionally publishes websites on your behalf. The Service includes:</p>
+          <p>Black Whole is an AI-powered website builder. You provide natural-language prompts; Black Whole generates, hosts, and optionally publishes websites on your behalf. The Service includes:</p>
           <ul className="list-disc pl-5 space-y-1">
             <li>AI-driven website generation using large language models</li>
-            <li>Hosting of generated websites on Black Hole's infrastructure</li>
+            <li>Hosting of generated websites on Black Whole's infrastructure</li>
             <li>A visual workspace for editing and managing your projects</li>
-            <li>Publishing to a public URL under a Black Hole subdomain</li>
+            <li>Publishing to a public URL under a Black Whole subdomain</li>
             <li>An agent mode for advanced agentic website building tasks</li>
           </ul>
         </Section>
 
         <Section icon={Shield} title="3. Accounts &amp; Eligibility">
-          <p>You must be at least 13 years old (or the minimum age of digital consent in your country) to use Black Hole. Accounts are personal — you may not share, sell, or transfer your account.</p>
+          <p>You must be at least 13 years old (or the minimum age of digital consent in your country) to use Black Whole. Accounts are personal — you may not share, sell, or transfer your account.</p>
           <p>You are responsible for maintaining the confidentiality of your login credentials and for all activity that occurs under your account. Notify us immediately at <a href="mailto:support@blackwhole.online" className="text-[#F2532A] hover:underline">support@blackwhole.online</a> if you suspect unauthorised access.</p>
         </Section>
 
@@ -104,9 +104,9 @@ function TermsPage() {
         </Section>
 
         <Section icon={FileText} title="6. Intellectual Property">
-          <p><strong className="text-[#1C1917]">Your content.</strong> You retain ownership of all prompts, content, and data you provide to Black Hole. By submitting content you grant us a limited, non-exclusive licence to process and store it solely to provide the Service.</p>
-          <p><strong className="text-[#1C1917]">Generated websites.</strong> Subject to these Terms, you own the websites Black Hole generates for you. You may export, modify, and publish them freely.</p>
-          <p><strong className="text-[#1C1917]">Black Hole brand.</strong> The Black Hole name, logo, and trademarks are our property. You may not use them without prior written permission.</p>
+          <p><strong className="text-[#1C1917]">Your content.</strong> You retain ownership of all prompts, content, and data you provide to Black Whole. By submitting content you grant us a limited, non-exclusive licence to process and store it solely to provide the Service.</p>
+          <p><strong className="text-[#1C1917]">Generated websites.</strong> Subject to these Terms, you own the websites Black Whole generates for you. You may export, modify, and publish them freely.</p>
+          <p><strong className="text-[#1C1917]">Black Whole brand.</strong> The Black Whole name, logo, and trademarks are our property. You may not use them without prior written permission.</p>
           <p><strong className="text-[#1C1917]">AI model outputs.</strong> AI-generated content may not be copyrightable in all jurisdictions. We make no warranties regarding intellectual property ownership of AI-generated output.</p>
         </Section>
 
@@ -128,7 +128,7 @@ function TermsPage() {
         <Section icon={Mail} title="10. Contact">
           <p>Questions about these Terms?</p>
           <div className="rounded-xl border border-[#F0EDE8] bg-[#FAFAF8] p-4 text-sm">
-            <p><strong className="text-[#1C1917]">Black Hole — Legal</strong></p>
+            <p><strong className="text-[#1C1917]">Black Whole — Legal</strong></p>
             <p>Email: <a href="mailto:support@blackwhole.online" className="text-[#F2532A] hover:underline">support@blackwhole.online</a></p>
           </div>
         </Section>
@@ -139,7 +139,7 @@ function TermsPage() {
       </main>
 
       <footer className="border-t border-[#F0EDE8] bg-[#FAFAF8] py-6 text-center text-xs text-[#A8A29E]">
-        <p>© {new Date().getFullYear()} Black Hole · <Link to="/terms" className="hover:text-[#F2532A]">Terms</Link> · <Link to="/privacy" className="hover:text-[#F2532A]">Privacy</Link> · <Link to="/adsense-policy" className="hover:text-[#F2532A]">Ads Policy</Link></p>
+        <p>© {new Date().getFullYear()} Black Whole · <Link to="/terms" className="hover:text-[#F2532A]">Terms</Link> · <Link to="/privacy" className="hover:text-[#F2532A]">Privacy</Link> · <Link to="/adsense-policy" className="hover:text-[#F2532A]">Ads Policy</Link></p>
       </footer>
     </div>
   );

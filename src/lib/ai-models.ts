@@ -1,9 +1,9 @@
-// Black Hole build modes. Users pick a curated mode, each backed by a real gateway
+// Black Whole build modes. Users pick a curated mode, each backed by a real gateway
 // model.
 //   Power — fast, single-pass build.            (Pro)
 //   Max   — frontier model plus a refinement pass. (Pro)
-//   Ultra — the most capable reasoning model Black Hole can run. (Premium, metered)
-// Power and Max run on Black Hole's own inference budget, so both are Pro / owner
+//   Ultra — the most capable reasoning model Black Whole can run. (Premium, metered)
+// Power and Max run on Black Whole's own inference budget, so both are Pro / owner
 // only. Ultra is Premium-only and spends a separate small monthly allowance
 // because each run costs far more.
 // Free accounts build by connecting their own provider API key (BYOK), which
@@ -22,7 +22,7 @@ export type WarpModel = {
   gateway: string;
   /** Second-pass refinement (Max / Ultra). */
   refine: boolean;
-  vendor: "Black Hole";
+  vendor: "Black Whole";
 };
 
 export const WARP_MODELS: WarpModel[] = [
@@ -33,7 +33,7 @@ export const WARP_MODELS: WarpModel[] = [
     locked: true,
     gateway: "google/gemini-3.6-flash",
     refine: false,
-    vendor: "Black Hole",
+    vendor: "Black Whole",
   },
   {
     id: "max",
@@ -42,17 +42,17 @@ export const WARP_MODELS: WarpModel[] = [
     locked: true,
     gateway: "openai/gpt-5.4",
     refine: true,
-    vendor: "Black Hole",
+    vendor: "Black Whole",
   },
   {
     id: "ultra",
     label: "Ultra · Auto",
-    hint: "Black Hole chooses the best verified reasoning model for this task",
+    hint: "Black Whole chooses the best verified reasoning model for this task",
     locked: true,
     premium: true,
     gateway: "openai/gpt-6-astra",
     refine: true,
-    vendor: "Black Hole",
+    vendor: "Black Whole",
   },
   {
     id: "ultra-astra",
@@ -62,7 +62,7 @@ export const WARP_MODELS: WarpModel[] = [
     premium: true,
     gateway: "openai/gpt-6-astra",
     refine: true,
-    vendor: "Black Hole",
+    vendor: "Black Whole",
   },
 ];
 
@@ -82,7 +82,7 @@ export function gatewayModelFor(id?: string | null): string {
 
 export type ModelAccess = { isPro: boolean; isOwner?: boolean; isPremium?: boolean };
 
-/** Black Hole-hosted modes are Pro/owner only; Ultra additionally needs Premium. */
+/** Black Whole-hosted modes are Pro/owner only; Ultra additionally needs Premium. */
 export function canUseModel(id: string, opts: ModelAccess): boolean {
   const model = WARP_MODELS.find((m) => m.id === id);
   if (!model) return false;

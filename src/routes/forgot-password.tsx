@@ -11,8 +11,8 @@ import { validatePasswordPolicy } from "@/lib/password-policy";
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({
     meta: [
-      { title: "Reset password — Black Hole" },
-      { name: "description", content: "Reset your Black Hole account password." },
+      { title: "Reset password — Black Whole" },
+      { name: "description", content: "Reset your Black Whole account password." },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/forgot-password" }],
   }),

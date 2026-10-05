@@ -3,17 +3,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 export const Route = createFileRoute("/adsense-policy")({
   head: () => ({
     meta: [
-      { title: "Google AdSense & Advertising Policy | Black Hole" },
+      { title: "Google AdSense & Advertising Policy | Black Whole" },
       {
         name: "description",
         content:
-          "How Black Hole uses Google AdSense: cookies, personalised ads, consent, opt-out choices and the ad standards we hold ourselves to.",
+          "How Black Whole uses Google AdSense: cookies, personalised ads, consent, opt-out choices and the ad standards we hold ourselves to.",
       },
-      { property: "og:title", content: "Google AdSense & Advertising Policy | Black Hole" },
+      { property: "og:title", content: "Google AdSense & Advertising Policy | Black Whole" },
       {
         property: "og:description",
         content:
-          "Black Hole's advertising policy — Google AdSense cookies, consent, personalised ads and how to opt out.",
+          "Black Whole's advertising policy — Google AdSense cookies, consent, personalised ads and how to opt out.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -39,25 +39,25 @@ function AdsensePolicy() {
         Google AdSense &amp; Advertising Policy
       </h1>
       <p className="mt-3 text-sm text-muted-foreground">
-        Last updated: 10 August 2026. This policy explains how advertising works on Black Hole and the
+        Last updated: 10 August 2026. This policy explains how advertising works on Black Whole and the
         rules we and our advertising partners follow.
       </p>
 
       <div className="mt-10 space-y-10">
-        <Section title="1. Advertising on Black Hole">
+        <Section title="1. Advertising on Black Whole">
           <p>
-            Black Hole is free to start. To keep the free tier available we show advertising supplied
+            Black Whole is free to start. To keep the free tier available we show advertising supplied
             by Google AdSense on some pages. Ads are clearly separated from product content and are
             never disguised as agent output, build results or navigation.
           </p>
-          <p>Pro subscribers browse Black Hole without AdSense advertising.</p>
+          <p>Pro subscribers browse Black Whole without AdSense advertising.</p>
         </Section>
 
         <Section title="2. Third-party vendors and cookies">
           <p>
             Third-party vendors, including Google, use cookies to serve ads based on a user&apos;s
             prior visits to this or other websites. Google&apos;s use of advertising cookies enables
-            it and its partners to serve ads to our users based on their visit to Black Hole and/or
+            it and its partners to serve ads to our users based on their visit to Black Whole and/or
             other sites on the internet.
           </p>
           <p>
@@ -94,8 +94,8 @@ function AdsensePolicy() {
 
         <Section title="4. Content standards we uphold">
           <p>
-            Black Hole is built for legitimate website creation. Content generated, hosted or published
-            through Black Hole must comply with the Google Publisher Policies and Google Publisher
+            Black Whole is built for legitimate website creation. Content generated, hosted or published
+            through Black Whole must comply with the Google Publisher Policies and Google Publisher
             Restrictions. In particular, we do not allow:
           </p>
           <ul className="list-disc space-y-1 pl-5">
@@ -125,7 +125,7 @@ function AdsensePolicy() {
         <Section title="6. Ad placement rules on generated sites">
           <p>
             Ad units are limited in number per page, never overlay content, never auto-refresh and
-            are always labelled. Sites you build with Black Hole carry no Black Hole-owned ad code — if you
+            are always labelled. Sites you build with Black Whole carry no Black Whole-owned ad code — if you
             add your own AdSense units to a published site, you are the publisher of record and are
             responsible for compliance with Google&apos;s policies.
           </p>
@@ -133,7 +133,7 @@ function AdsensePolicy() {
 
         <Section title="7. Data and children">
           <p>
-            Black Hole is not directed to children under 13 and we do not knowingly serve personalised
+            Black Whole is not directed to children under 13 and we do not knowingly serve personalised
             advertising to them. Ad-related data handling is described further in our{" "}
             <Link to="/privacy" className="text-primary underline">
               Privacy Policy
@@ -145,7 +145,7 @@ function AdsensePolicy() {
         <Section title="8. Changes and contact">
           <p>
             We may update this policy as advertising requirements evolve; the date at the top always
-            reflects the current version. Questions about advertising on Black Hole can be sent through
+            reflects the current version. Questions about advertising on Black Whole can be sent through
             the support link in your account.
           </p>
         </Section>
@@ -159,7 +159,7 @@ function AdsensePolicy() {
           Terms of Service
         </Link>
         <Link to="/" className="text-muted-foreground hover:underline">
-          Back to Black Hole
+          Back to Black Whole
         </Link>
       </div>
     </main>

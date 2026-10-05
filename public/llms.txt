@@ -1,8 +1,8 @@
-# Black Hole
+# Black Whole
 
-> Black Hole (also known as BlackHole AI, at blackwhole.online) is an AI website builder. Describe an idea in plain English and the agent plans it, designs it, writes the code, and publishes a real, shareable website in seconds — no coding needed.
+> Black Whole (also known as BlackHole AI, at blackwhole.online) is an AI website builder. Describe an idea in plain English and the agent plans it, designs it, writes the code, and publishes a real, shareable website in seconds — no coding needed.
 
-## What Black Hole does
+## What Black Whole does
 - Turns a plain-English prompt into a complete, multi-page, production-ready website.
 - Offers Plan mode (the agent designs an inspectable plan first) and Build mode (it builds right away).
 - Streams the agent's work live: thinking, steps, files changed, and a live preview.

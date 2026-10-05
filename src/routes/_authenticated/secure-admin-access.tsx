@@ -75,8 +75,8 @@ const POSITION_LABEL = {
 } as const;
 
 const POSITION_POWERS: Record<string, string> = {
-  Owner: "Full control of Black Hole: staff, browsers, users, credits, Black Hole Master and every setting.",
-  "Super admin": "Users, credits, bans and Black Hole Master.",
+  Owner: "Full control of Black Whole: staff, browsers, users, credits, Black Whole Master and every setting.",
+  "Super admin": "Users, credits, bans and Black Whole Master.",
   Admin: "Users, credits, bans and moderation tools.",
   Moderator: "Review users and activity. Changes need an admin.",
 };
@@ -251,7 +251,7 @@ function SecureAdminAccess() {
         <h1 className="mt-3 text-lg font-semibold text-[#1A1A1A]">Restricted</h1>
         <p className="mt-1 text-sm text-[#6B6B6B]">This area is not available for your account.</p>
         <Link to="/agent" className="mt-4 inline-block text-sm font-medium text-[#6366F1] underline">
-          Back to Black Hole
+          Back to Black Whole
         </Link>
       </Shell>
     );
@@ -320,7 +320,7 @@ function SecureAdminAccess() {
           </span>
           {(state.staffRole === "owner" || state.staffRole === "super_admin") && (
             <Link to="/warp-master" className="text-xs font-medium text-[#6366F1] underline">
-              Open Black Hole Master
+              Open Black Whole Master
             </Link>
           )}
           <Button

@@ -40,8 +40,8 @@ export function ProGate({ children }: { children: ReactNode }) {
         </div>
         <h1 className="mb-2 font-display text-2xl font-bold">This is a paid feature</h1>
         <p className="mb-6 max-w-md text-sm text-muted-foreground">
-          Black Hole Agent and the advanced automation tools come with Pro. Premium adds Ultra — the most
-          capable reasoning model Black Hole can run.
+          Black Whole Agent and the advanced automation tools come with Pro. Premium adds Ultra — the most
+          capable reasoning model Black Whole can run.
         </p>
         <button
           type="button"

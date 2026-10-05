@@ -123,7 +123,7 @@ export function ModelPicker({
           className="z-50 max-h-[60vh] w-72 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl"
         >
           <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Black Hole modes
+            Black Whole modes
           </p>
           {(isPro || owner) &&
             WARP_MODELS.map((m, index) => {

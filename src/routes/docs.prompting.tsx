@@ -4,13 +4,13 @@ import { DocTitle, Lead, H2, H3, P, UL, Table, Note } from "@/components/docs/do
 export const Route = createFileRoute("/docs/prompting")({
   head: () => ({
     meta: [
-      { title: "Writing good prompts for the Black Hole builder" },
+      { title: "Writing good prompts for the Black Whole builder" },
       {
         name: "description",
         content:
           "How to describe a website so the AI builds what you pictured: structure, tone, reference links, and the corrections that work best when iterating.",
       },
-      { property: "og:title", content: "Writing good prompts for the Black Hole builder" },
+      { property: "og:title", content: "Writing good prompts for the Black Whole builder" },
       {
         property: "og:description",
         content: "Practical prompt patterns, worked examples, and correction phrasing that works.",

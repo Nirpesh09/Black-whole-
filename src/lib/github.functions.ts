@@ -174,14 +174,14 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
     const stamp = new Date().toISOString();
     for (const f of files) {
       const path = f.path.replace(/^\/+/, "");
-      await putFile(row.access_token, full, path, f.content, `Black Hole sync ${stamp}`);
+      await putFile(row.access_token, full, path, f.content, `Black Whole sync ${stamp}`);
     }
     await putFile(
       row.access_token,
       full,
       "README.md",
-      `# ${project.name}\n\nBuilt with [Black Hole](https://blackwhole.online). Last sync: ${stamp}\n`,
-      `Black Hole sync ${stamp}`,
+      `# ${project.name}\n\nBuilt with [Black Whole](https://blackwhole.online). Last sync: ${stamp}\n`,
+      `Black Whole sync ${stamp}`,
     );
 
     await context.supabase
@@ -215,7 +215,7 @@ export const pullProjectFromGithub = createServerFn({ method: "POST" })
   });
 
 /**
- * One-click import: pull a whole repository into a brand-new Black Hole project.
+ * One-click import: pull a whole repository into a brand-new Black Whole project.
  * No questions asked — the repo is downloaded, stored as project files and linked.
  */
 export const importGithubRepo = createServerFn({ method: "POST" })
@@ -453,7 +453,7 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
         SYNC_BRANCH,
         f.path.replace(/^\/+/, ""),
         f.content,
-        `Black Hole sync ${stamp}`,
+        `Black Whole sync ${stamp}`,
       );
     }
     await putFileOnBranch(
@@ -461,8 +461,8 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
       full,
       SYNC_BRANCH,
       "README.md",
-      `# ${project.name}\n\nBuilt with [Black Hole](https://blackwhole.online). Last sync: ${stamp}\n`,
-      `Black Hole sync ${stamp}`,
+      `# ${project.name}\n\nBuilt with [Black Whole](https://blackwhole.online). Last sync: ${stamp}\n`,
+      `Black Whole sync ${stamp}`,
     );
 
     await context.supabase
@@ -477,8 +477,8 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
         row.access_token,
         full,
         SYNC_BRANCH,
-        `Black Hole sync: ${project.name}`,
-        `Latest Black Hole sync: ${stamp}`,
+        `Black Whole sync: ${project.name}`,
+        `Latest Black Whole sync: ${stamp}`,
       );
       pr = { number: created.number, html_url: created.html_url };
     } catch {
@@ -547,7 +547,7 @@ export const mergeProjectPullRequest = createServerFn({ method: "POST" })
       row.access_token,
       repo,
       data.prNumber,
-      `Black Hole: merge PR #${data.prNumber}`,
+      `Black Whole: merge PR #${data.prNumber}`,
     );
     if (data.branch) await deleteBranch(row.access_token, repo, data.branch);
     return { merged: res.merged, sha: res.sha };

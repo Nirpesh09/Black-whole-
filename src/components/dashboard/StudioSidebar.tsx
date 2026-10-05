@@ -38,7 +38,7 @@ export function StudioSidebar({ balance, allowance, plan, loading }: StudioSideb
       aria-label="Studio navigation"
     >
       <div className="flex h-full flex-col gap-6 px-4 pb-5 pt-6">
-        <Link to="/" aria-label="Black Hole home" className="px-2">
+        <Link to="/" aria-label="Black Whole home" className="px-2">
           <WarpWordmark size={34} />
         </Link>
 

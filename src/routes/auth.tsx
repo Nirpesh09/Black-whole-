@@ -12,13 +12,13 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Sign in — Black Hole" },
+      { title: "Sign in — Black Whole" },
       {
         name: "description",
         content:
-          "Sign in or create a free Black Hole account to describe an idea and watch it become a real, published website in seconds.",
+          "Sign in or create a free Black Whole account to describe an idea and watch it become a real, published website in seconds.",
       },
-      { property: "og:title", content: "Sign in — Black Hole" },
+      { property: "og:title", content: "Sign in — Black Whole" },
       {
         property: "og:description",
         content: "Describe an idea. Watch it become a real, published website.",

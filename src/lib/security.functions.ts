@@ -154,7 +154,7 @@ export const signInSecure = createServerFn({ method: "POST" })
     // The admin portal only signs in staff. Ordinary accounts get the same
     // generic refusal, so the portal never confirms which accounts exist.
     if (!isAdmin && data.adminPortal) {
-      return { ok: false, error: "This sign-in is for Black Hole staff only." };
+      return { ok: false, error: "This sign-in is for Black Whole staff only." };
     }
     if (isAdmin && !data.adminPortal) {
       return {
@@ -233,7 +233,7 @@ export const completeOnboarding = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (data.referralSource === "Other" && !data.referralSourceOther) {
-      return { ok: false as const, error: "Tell us where you heard about Black Hole." };
+      return { ok: false as const, error: "Tell us where you heard about Black Whole." };
     }
     const { error } = await context.supabase
       .from("profiles")

@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({ meta: [
-    { title: "Projects — Black Hole" },
-    { name: "description", content: "Browse and continue your Black Hole projects." },
-    { property: "og:title", content: "Projects — Black Hole" },
-    { property: "og:description", content: "Browse and continue your Black Hole projects." },
+    { title: "Projects — Black Whole" },
+    { name: "description", content: "Browse and continue your Black Whole projects." },
+    { property: "og:title", content: "Projects — Black Whole" },
+    { property: "og:description", content: "Browse and continue your Black Whole projects." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex" },
@@ -37,7 +37,7 @@ function ProjectsPage() {
     <div className="workspace-root min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-8">
-          <Link to="/" aria-label="Black Hole home"><WarpWordmark /></Link>
+          <Link to="/" aria-label="Black Whole home"><WarpWordmark /></Link>
           <div className="ml-auto"><UserMenu showCredits={false} /></div>
         </div>
       </header>

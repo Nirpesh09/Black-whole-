@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Black Hole agent run — design tokens (light-workspace first).
+// Black Whole agent run — design tokens (light-workspace first).
 //
 // The workspace is a LIGHT surface. Everything here is tuned for contrast on
 // near-white cards: solid ink text, dark terminal blocks, colored status

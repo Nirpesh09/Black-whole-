@@ -37,7 +37,7 @@ const PILLARS = [
 const TESTIMONIALS = [
   { quote: "Built my agency site in 40 seconds.", author: "Sarah K." },
   { quote: "Finally an AI builder that doesn't break.", author: "Mike T." },
-  { quote: "Black Hole Agent saved me 10 hours a week.", author: "Priya R." },
+  { quote: "Black Whole Agent saved me 10 hours a week.", author: "Priya R." },
 ];
 
 const WEBSITES_BUILT = 12847;
@@ -107,7 +107,7 @@ export function AuthShowcase() {
             "Every idea has an" onto three lines in Syne at this size. */}
         <div className="w-[430px] max-w-full">
           <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#38d9f5]">
-            Black Hole Studio
+            Black Whole Studio
           </p>
           <h2 className="mt-3 font-display text-[34px] font-bold leading-[1.1] tracking-[-0.03em] text-[#f2f7fa] xl:text-[40px]">
             Every idea has an

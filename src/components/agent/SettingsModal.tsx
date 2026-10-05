@@ -204,8 +204,8 @@ function useSettings() {
 /* -------- General: models + voice + appearance -------- */
 const MODEL_OPTIONS = [
   { value: "automatic", label: "Automatic" },
-  { value: "warp-turbo", label: "Black Hole Turbo" },
-  { value: "warp-pro", label: "Black Hole Pro" },
+  { value: "warp-turbo", label: "Black Whole Turbo" },
+  { value: "warp-pro", label: "Black Whole Pro" },
 ];
 const VOICES = [
   { value: "aria", label: "Aria", sample: "Hi, I'm Aria — your agent's voice." },

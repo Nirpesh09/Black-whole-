@@ -22,15 +22,15 @@ import { rise, stagger } from "@/components/dashboard/studio-motion";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "Studio — Black Hole" },
+      { title: "Studio — Black Whole" },
       {
         name: "description",
-        content: "Describe what you want to build in the Black Hole AI studio.",
+        content: "Describe what you want to build in the Black Whole AI studio.",
       },
-      { property: "og:title", content: "Studio — Black Hole" },
+      { property: "og:title", content: "Studio — Black Whole" },
       {
         property: "og:description",
-        content: "Describe what you want to build in the Black Hole AI studio.",
+        content: "Describe what you want to build in the Black Whole AI studio.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -173,7 +173,7 @@ function Dashboard() {
                   variants={rise}
                   className="mt-3 max-w-md text-[13.5px] leading-relaxed text-[#7f939d]"
                 >
-                  Describe what you want to exist. Black Hole plans it, builds it, and hands you a
+                  Describe what you want to exist. Black Whole plans it, builds it, and hands you a
                   live URL.
                 </motion.p>
               )}

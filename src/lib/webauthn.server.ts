@@ -1,7 +1,7 @@
 // Server-only WebAuthn (Face ID / Touch ID / Windows Hello) helpers.
 import { getRequest } from "@tanstack/react-start/server";
 
-export const RP_NAME = "Black Hole";
+export const RP_NAME = "Black Whole";
 const CHALLENGE_TTL_MS = 5 * 60_000;
 
 /** Expected origin + relying-party id, derived from the live request. */

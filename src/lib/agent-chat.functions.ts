@@ -14,7 +14,7 @@ function slugify(input: string) {
   );
 }
 
-// Get or create the user's single Black Hole Agent.
+// Get or create the user's single Black Whole Agent.
 export const ensureAgent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -32,7 +32,7 @@ export const ensureAgent = createServerFn({ method: "POST" })
       .from("agents")
       .insert({
         user_id: userId,
-        name: "Black Hole Superagent",
+        name: "Black Whole Superagent",
         description: "Your 24/7 chat-first AI operator",
         instructions:
           "Be proactive and grounded. Build real websites when asked, search the web for current facts, and answer questions about the user's projects using their actual data.",

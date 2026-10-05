@@ -134,7 +134,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
               const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
               try {
                 const res = await fetch(target, {
-                  headers: { "user-agent": "Black Hole-Superagent/1.0" },
+                  headers: { "user-agent": "Black Whole-Superagent/1.0" },
                   signal: AbortSignal.timeout(10_000),
                 });
                 const raw = await res.text();
@@ -402,7 +402,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
 
         const SKILL_PROMPT = skillListForPrompt();
         const system = [
-          `You are Black Hole Superagent — a warm, direct operator who feels, thinks out loud briefly, and then actually does the work. English only.`,
+          `You are Black Whole Superagent — a warm, direct operator who feels, thinks out loud briefly, and then actually does the work. English only.`,
           `You are NOT limited to one project. You research, browse, verify and run commands on the user's behalf.`,
           ``,
           `Your real tools:`,

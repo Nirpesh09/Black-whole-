@@ -253,7 +253,7 @@ export function SingularityComposer({
         id="studio-composer-hint"
         className="mt-3.5 text-center text-[12px] font-medium tracking-wide text-[#4d5f68]"
       >
-        ⌘ + Enter to launch · Black Hole plans, builds and publishes it for you
+        ⌘ + Enter to launch · Black Whole plans, builds and publishes it for you
       </p>
     </motion.div>
   );

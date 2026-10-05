@@ -65,10 +65,10 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   }),
   head: () => ({
     meta: [
-      { title: "Workspace — Black Hole" },
-      { name: "description", content: "Build, inspect, test, and publish your Black Hole project." },
-      { property: "og:title", content: "Workspace — Black Hole" },
-      { property: "og:description", content: "Build, inspect, test, and publish your Black Hole project." },
+      { title: "Workspace — Black Whole" },
+      { name: "description", content: "Build, inspect, test, and publish your Black Whole project." },
+      { property: "og:title", content: "Workspace — Black Whole" },
+      { property: "og:description", content: "Build, inspect, test, and publish your Black Whole project." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -714,7 +714,7 @@ function PublishDialog({
               ) : (
                 <Rocket className="h-4 w-4" />
               )}
-              Publish to Black Hole
+              Publish to Black Whole
             </button>
           </div>
         ) : (

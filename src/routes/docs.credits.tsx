@@ -4,13 +4,13 @@ import { DocTitle, Lead, H2, H3, P, UL, Table, Note } from "@/components/docs/do
 export const Route = createFileRoute("/docs/credits")({
   head: () => ({
     meta: [
-      { title: "Black Hole plans and Ultra runs explained" },
+      { title: "Black Whole plans and Ultra runs explained" },
       {
         name: "description",
         content:
-          "How Black Hole billing works: standard builds are not metered — Free builds on your own key, Pro is hosted and included — and only Ultra runs (frontier models like GPT-6) are metered for Premium.",
+          "How Black Whole billing works: standard builds are not metered — Free builds on your own key, Pro is hosted and included — and only Ultra runs (frontier models like GPT-6) are metered for Premium.",
       },
-      { property: "og:title", content: "Black Hole plans and Ultra runs explained" },
+      { property: "og:title", content: "Black Whole plans and Ultra runs explained" },
       {
         property: "og:description",
         content: "No credit meter for standard builds — only Ultra runs are metered, for Premium.",
@@ -57,16 +57,16 @@ function Credits() {
       <UL>
         <li>Connect your own key in Settings → AI Providers and build as much as you like.</li>
         <li>Conversation, clarification, and previewing are always free.</li>
-        <li>3 websites and publishing to a Black Hole subdomain.</li>
+        <li>3 websites and publishing to a Black Whole subdomain.</li>
       </UL>
 
       <H2 id="pro">What Pro unlocks</H2>
       <UL>
-        <li><strong>Hosted Power mode</strong> — Black Hole's own model chain, no provider account needed.</li>
+        <li><strong>Hosted Power mode</strong> — Black Whole's own model chain, no provider account needed.</li>
         <li><strong>Hosted Max mode</strong> — the highest-effort chain, for complex multi-page work.</li>
         <li><strong>No credit meter</strong> — hosted builds are included in the plan.</li>
         <li><strong>Priority processing</strong> when the platform is busy.</li>
-        <li><strong>The Black Hole Agent</strong>, for automations that run without you sitting there.</li>
+        <li><strong>The Black Whole Agent</strong>, for automations that run without you sitting there.</li>
       </UL>
       <Note title="Ultra runs and the Premium plan">
         The frontier model is expensive to run, so it is metered: Premium includes 2 Ultra runs a
@@ -84,7 +84,7 @@ function Credits() {
 
       <H2 id="billing">Billing</H2>
       <P>
-        Payments run through Stripe. Black Hole never receives or stores your card number — the card
+        Payments run through Stripe. Black Whole never receives or stores your card number — the card
         details are entered on Stripe's own payment page and stay with Stripe. Your Pro status is
         updated automatically when Stripe confirms the payment, usually within a few seconds.
       </P>

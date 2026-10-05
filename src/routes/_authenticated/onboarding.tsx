@@ -15,8 +15,8 @@ import { WarpLogo } from "@/components/WarpLogo";
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({
     meta: [
-      { title: "Welcome to Black Hole — set up your account" },
-      { name: "description", content: "Tell us a little about you so Black Hole can tailor your workspace." },
+      { title: "Welcome to Black Whole — set up your account" },
+      { name: "description", content: "Tell us a little about you so Black Whole can tailor your workspace." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -65,7 +65,7 @@ function Onboarding() {
         className="w-full max-w-md rounded-2xl border border-[#E5E3DE] bg-white p-7 shadow-sm"
       >
         <WarpLogo size={40} />
-        <h1 className="mt-4 text-xl font-semibold text-[#1C1917]">Welcome to Black Hole</h1>
+        <h1 className="mt-4 text-xl font-semibold text-[#1C1917]">Welcome to Black Whole</h1>
         <p className="mt-1 text-sm text-[#78716C]">
           Three quick questions — we only ask once.
         </p>
@@ -98,7 +98,7 @@ function Onboarding() {
           ))}
         </div>
 
-        <p className="mt-5 text-sm font-medium text-[#1C1917]">Where did you hear about Black Hole?</p>
+        <p className="mt-5 text-sm font-medium text-[#1C1917]">Where did you hear about Black Whole?</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {REFERRAL_SOURCES.map((s) => (
             <button

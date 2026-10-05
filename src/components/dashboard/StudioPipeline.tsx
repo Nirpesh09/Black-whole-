@@ -35,7 +35,7 @@ export function StudioPipeline() {
       initial="hidden"
       whileInView="show"
       viewport={{ once: true, amount: 0.25 }}
-      aria-label="How Black Hole works"
+      aria-label="How Black Whole works"
     >
       <div className="grid gap-3 md:grid-cols-3">
         {STEPS.map((step, index) => {

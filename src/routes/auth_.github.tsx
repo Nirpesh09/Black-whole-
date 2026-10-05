@@ -10,7 +10,7 @@ import { completeGithubOAuth } from "@/lib/github.functions";
 export const Route = createFileRoute("/auth_/github")({
   head: () => ({
     meta: [
-      { title: "Connecting GitHub — Black Hole" },
+      { title: "Connecting GitHub — Black Whole" },
       { name: "robots", content: "noindex" },
     ],
   }),

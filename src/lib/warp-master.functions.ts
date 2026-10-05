@@ -17,8 +17,8 @@ async function assertOwner(supabase: OwnerRpcClient, userId: string) {
     const msg = e instanceof Error ? e.message : "";
     throw new Error(
       msg.startsWith("ADMIN_GRANT_REQUIRED")
-        ? "Open Black Hole Master from the admin portal (blackwhole.online/secure-admin-access)."
-        : "FORBIDDEN: Black Hole Master is for the owner and super admins.",
+        ? "Open Black Whole Master from the admin portal (blackwhole.online/secure-admin-access)."
+        : "FORBIDDEN: Black Whole Master is for the owner and super admins.",
     );
   }
 }
@@ -27,7 +27,7 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]:
 
 // ─── Protected boundary ────────────────────────────────────────────────────
 // These files contain the owner authentication checks that prevent self-lockout.
-// Black Hole Master will refuse any action that would modify them.
+// Black Whole Master will refuse any action that would modify them.
 const AUTH_PROTECTED_FILES = [
   "src/lib/warp-master.functions.ts",
   "src/lib/admin.functions.ts",
@@ -59,7 +59,7 @@ function checkProtectedBoundary(plan: WarpMasterPlan) {
     if (AUTH_PROTECTED_SHELL_PATTERNS.some((p) => p.test(cmd))) {
       throw new Error(
         `PROTECTED BOUNDARY: This command appears to target the owner auth boundary.\n` +
-          `Black Hole Master cannot modify the authentication system via shell.`,
+          `Black Whole Master cannot modify the authentication system via shell.`,
       );
     }
   }
@@ -214,7 +214,7 @@ export const warpMasterConversation = createServerFn({ method: "POST" })
     const { callGeminiDirect } = await import("./ai-gateway.server");
 
     // Classify: is this a command to execute, or a conversation?
-    const classifyPrompt = `You are Black Hole Master, the AI brain of the Black Hole platform (owner: ${OWNER_LABEL}).
+    const classifyPrompt = `You are Black Whole Master, the AI brain of the Black Whole platform (owner: ${OWNER_LABEL}).
 Determine if the following message is:
 (A) A COMMAND that requires executing an action (file read/write, shell, SQL, git, users, packages)
 (B) A CONVERSATION message (question, greeting, discussion, general chat)
@@ -233,13 +233,13 @@ Message: """${data.message}"""`.trim();
     // Generate conversational response
     const historyText = data.history
       .slice(-8)
-      .map((h) => `${h.role === "user" ? "Owner" : "Black Hole Master"}: ${h.text}`)
+      .map((h) => `${h.role === "user" ? "Owner" : "Black Whole Master"}: ${h.text}`)
       .join("\n");
 
-    const chatPrompt = `You are Black Hole Master — the private AI system controller for the Black Hole platform. You are talking with ${OWNER_LABEL} via a private console.
+    const chatPrompt = `You are Black Whole Master — the private AI system controller for the Black Whole platform. You are talking with ${OWNER_LABEL} via a private console.
 
 Your personality:
-- Precise, technical, and deeply knowledgeable about the Black Hole codebase
+- Precise, technical, and deeply knowledgeable about the Black Whole codebase
 - Proactive: suggest next steps, spot issues, recommend improvements
 - Concise but complete — no unnecessary filler
 - You can reference the codebase, recent actions, and platform state
@@ -249,7 +249,7 @@ ${historyText || "(fresh conversation)"}
 
 Owner: ${data.message}
 
-Respond as Black Hole Master in 1-4 sentences. If relevant, mention specific files, commands, or actions you could run.`.trim();
+Respond as Black Whole Master in 1-4 sentences. If relevant, mention specific files, commands, or actions you could run.`.trim();
 
     const reply = await callGeminiDirect({ prompt: chatPrompt }).catch(
       () => "I'm here. What would you like to do with the platform?"
@@ -258,7 +258,7 @@ Respond as Black Hole Master in 1-4 sentences. If relevant, mention specific fil
   });
 
 const PARSE_PROMPT = (command: string) => `
-You are Black Hole Master's command router for ${OWNER_LABEL}.
+You are Black Whole Master's command router for ${OWNER_LABEL}.
 Convert the owner's natural language instruction into a single structured JSON action plan.
 
 Available actions and required fields:
@@ -306,7 +306,7 @@ async function parseCommandToPlan(command: string): Promise<WarpMasterPlan> {
     const json = JSON.parse(raw);
     return PlanSchema.parse(json);
   } catch (e) {
-    console.error("Black Hole Master parse failed:", e);
+    console.error("Black Whole Master parse failed:", e);
     return {
       action: "change_request",
       target_email: null,
@@ -475,7 +475,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
               user_id: uid,
               status: "suspended",
               suspended_until: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-              reason: plan.reason ?? "Suspended by Black Hole Master",
+              reason: plan.reason ?? "Suspended by Black Whole Master",
               auto_unsuspend: true,
               updated_by: context.userId,
             },
@@ -739,7 +739,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
 
       // ── Git: commit + push ───────────────────────────────────────────────
       case "git_commit_push": {
-        const msg = plan.commit_message ?? "Black Hole Master update";
+        const msg = plan.commit_message ?? "Black Whole Master update";
         const { exec } = await import("child_process");
         const { promisify } = await import("util");
         const execAsync = promisify(exec);

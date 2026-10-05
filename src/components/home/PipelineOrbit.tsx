@@ -83,7 +83,7 @@ export function PipelineOrbit({ stages, interval = 2800 }: { stages: Stage[]; in
           viewBox="0 0 400 400"
           className="relative h-full w-full overflow-visible"
           role="img"
-          aria-label="The six build stages orbiting the Black Hole core"
+          aria-label="The six build stages orbiting the Black Whole core"
         >
           <defs>
             <radialGradient id="po-core" cx="50%" cy="50%" r="50%">

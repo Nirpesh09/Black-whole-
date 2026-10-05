@@ -38,7 +38,7 @@ export function StudioTopbar({ balance, loading }: StudioTopbarProps) {
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-3 px-4 sm:px-6 lg:px-10">
         {/* Mobile: the sidebar is hidden, so the brand and the two key
             destinations live here instead. */}
-        <Link to="/" aria-label="Black Hole home" className="rounded-lg lg:hidden">
+        <Link to="/" aria-label="Black Whole home" className="rounded-lg lg:hidden">
           <WarpWordmark size={28} />
         </Link>
 

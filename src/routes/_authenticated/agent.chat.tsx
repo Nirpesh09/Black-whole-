@@ -32,17 +32,17 @@ import {
 export const Route = createFileRoute("/_authenticated/agent/chat")({
   head: () => ({
     meta: [
-      { title: "Chat with Superagent — Black Hole" },
+      { title: "Chat with Superagent — Black Whole" },
       {
         name: "description",
         content:
-          "Talk to Black Hole Superagent: she searches the live web, opens pages in a real browser beside the chat and runs real commands.",
+          "Talk to Black Whole Superagent: she searches the live web, opens pages in a real browser beside the chat and runs real commands.",
       },
-      { property: "og:title", content: "Chat with Superagent — Black Hole" },
+      { property: "og:title", content: "Chat with Superagent — Black Whole" },
       {
         property: "og:description",
         content:
-          "Talk to Black Hole Superagent: she searches the live web, opens real pages and runs real commands.",
+          "Talk to Black Whole Superagent: she searches the live web, opens real pages and runs real commands.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

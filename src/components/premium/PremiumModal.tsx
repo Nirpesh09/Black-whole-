@@ -8,12 +8,12 @@ export type PremiumReason = "plan" | "credits" | "pro";
 
 const HEADLINES: Record<PremiumReason, { title: string; body: string }> = {
   pro: {
-    title: "Unlock Black Hole's own build models",
-    body: "Power and Max run on Black Hole's inference. Pick a plan to build without connecting your own API key.",
+    title: "Unlock Black Whole's own build models",
+    body: "Power and Max run on Black Whole's inference. Pick a plan to build without connecting your own API key.",
   },
   plan: {
     title: "Ultra is a Premium mode",
-    body: `Ultra runs the most capable reasoning model Black Hole can reach. Premium includes ${ULTRA_MONTHLY_CREDITS} Ultra runs every month.`,
+    body: `Ultra runs the most capable reasoning model Black Whole can reach. Premium includes ${ULTRA_MONTHLY_CREDITS} Ultra runs every month.`,
   },
   credits: {
     title: "You've used your Ultra runs",
@@ -45,7 +45,7 @@ export function PremiumModal({
       <DialogContent className="workspace-root max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto border-primary/25 bg-[#0b0e10] p-0 text-foreground shadow-[0_30px_120px_rgba(0,0,0,.8),0_0_60px_rgba(56,217,245,.1)] sm:w-full">
         <div className="relative overflow-hidden rounded-t-lg border-b border-border bg-primary/5 px-6 py-7">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary">
-            <Sparkles className="h-3 w-3" /> Black Hole Premium
+            <Sparkles className="h-3 w-3" /> Black Whole Premium
           </span>
           <DialogTitle className="mt-3 font-display text-2xl font-bold text-foreground">{copy.title}</DialogTitle>
           <DialogDescription className="mt-1.5 max-w-lg text-sm text-muted-foreground">{copy.body}</DialogDescription>

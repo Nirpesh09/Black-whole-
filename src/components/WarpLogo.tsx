@@ -18,7 +18,7 @@ export function WarpLogo({
     >
       <motion.img
         src={logoAsset.url}
-        alt="Black Hole"
+        alt="Black Whole"
         className="h-full w-full object-cover"
         animate={animated ? { scale: [1, 1.045, 1], rotate: [0, 0.6, 0] } : undefined}
         transition={animated ? { duration: 7.2, repeat: Infinity, ease: "easeInOut" } : undefined}
@@ -32,7 +32,7 @@ export function WarpWordmark({ size = 36 }: { size?: number }) {
     <div className="flex items-center gap-2.5">
       <WarpLogo size={size} animated={false} />
       <span className="font-display text-[22px] font-extrabold tracking-tight whitespace-nowrap text-foreground">
-        BLACK HOLE
+        BLACK WHOLE
       </span>
     </div>
   );

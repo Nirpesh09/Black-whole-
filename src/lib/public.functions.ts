@@ -46,7 +46,7 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
     slug: p.slug,
     prompt: promptMap.get(p.id) ?? "",
     updated_at: p.updated_at,
-    author: profileMap.get(p.user_id)?.display_name ?? "Black Hole Builder",
+    author: profileMap.get(p.user_id)?.display_name ?? "Black Whole Builder",
   }));
 });
 

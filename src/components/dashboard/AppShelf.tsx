@@ -87,7 +87,7 @@ export function AppShelf({ projects, loading }: AppShelfProps) {
         <motion.div variants={rise} className="rounded-2xl border border-white/[0.06] bg-white/[0.015] px-6 py-16 text-center">
           <h3 className="font-display text-[19px] font-semibold text-[#f2f7fa]">Nothing here yet</h3>
           <p className="mx-auto mt-2 max-w-sm text-[13.5px] leading-relaxed text-[#7f939d]">
-            Describe something above and Black Hole will build it. Your apps collect here.
+            Describe something above and Black Whole will build it. Your apps collect here.
           </p>
         </motion.div>
       )}

@@ -4,16 +4,16 @@ import { DocTitle, Lead, H2, H3, P, OL, UL, Note } from "@/components/docs/doc-u
 export const Route = createFileRoute("/docs/getting-started")({
   head: () => ({
     meta: [
-      { title: "Getting started with Black Hole — Your first AI build" },
+      { title: "Getting started with Black Whole — Your first AI build" },
       {
         name: "description",
         content:
-          "Create a Black Hole account, write your first prompt, answer the agent's questions, and get a working website preview. A step-by-step first-build walkthrough.",
+          "Create a Black Whole account, write your first prompt, answer the agent's questions, and get a working website preview. A step-by-step first-build walkthrough.",
       },
-      { property: "og:title", content: "Getting started with Black Hole — Your first AI build" },
+      { property: "og:title", content: "Getting started with Black Whole — Your first AI build" },
       {
         property: "og:description",
-        content: "A step-by-step walkthrough of your first website build in Black Hole.",
+        content: "A step-by-step walkthrough of your first website build in Black Whole.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -36,32 +36,32 @@ function GettingStarted() {
       <P>
         Sign up with an email address and password, or with a Google account. After signing up you
         are asked three short onboarding questions — what you do, what you plan to build, and how
-        you found Black Hole. The answers are used to set sensible defaults for your first build and to
+        you found Black Whole. The answers are used to set sensible defaults for your first build and to
         skip questions the agent would otherwise ask you every time.
       </P>
       <P>
-        Choose a strong password. Black Hole checks every new password against a list of passwords known
+        Choose a strong password. Black Whole checks every new password against a list of passwords known
         to have appeared in public breaches and refuses the ones that have. This check happens on
         the server and your password is never sent anywhere in readable form.
       </P>
 
       <H2 id="key">2. Connect a provider key, or upgrade</H2>
       <P>
-        Every build runs on a large language model, and that model costs money to run. Black Hole gives
+        Every build runs on a large language model, and that model costs money to run. Black Whole gives
         you two honest ways to pay for it:
       </P>
       <UL>
         <li>
           <strong>Use your own key.</strong> Connect an API key from OpenAI, Anthropic, Google AI
           Studio, Mistral, OpenRouter, DeepSeek, Together, or a custom endpoint. You pay your
-          provider directly at their rates, and Black Hole's builder is free. See{" "}
+          provider directly at their rates, and Black Whole's builder is free. See{" "}
           <Link to="/docs/api-keys" className="font-medium text-[#B23A18] underline">
             Connecting your API key
           </Link>
           .
         </li>
         <li>
-          <strong>Upgrade to Pro.</strong> Pro unlocks Black Hole's own hosted Power and Max modes, so you
+          <strong>Upgrade to Pro.</strong> Pro unlocks Black Whole's own hosted Power and Max modes, so you
           do not need any provider account at all. Billing runs through Stripe.
         </li>
       </UL>

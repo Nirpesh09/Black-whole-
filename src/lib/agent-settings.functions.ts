@@ -178,13 +178,13 @@ export const checkIntegrationHealth = createServerFn({ method: "GET" })
       services: [
         {
           key: "backend",
-          name: "Black Hole Cloud",
+          name: "Black Whole Cloud",
           status: error ? "error" : "connected",
           detail: error ? "Backend check failed" : `Auth and data online · ${Date.now() - started}ms`,
         },
         {
           key: "ai",
-          name: "Black Hole",
+          name: "Black Whole",
           status: configured("LOVABLE_API_KEY") ? "connected" : "action_required",
           detail: configured("LOVABLE_API_KEY") ? "AI gateway ready" : "AI gateway needs configuration",
         },

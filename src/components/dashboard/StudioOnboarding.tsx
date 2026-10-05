@@ -11,7 +11,7 @@ const STEPS = [
   {
     icon: Wand2,
     title: "Describe what you want",
-    body: "Type your idea into the glowing prompt bar — a page, a dashboard, a full product. Plain language is enough; Black Hole asks follow-up questions when it needs them.",
+    body: "Type your idea into the glowing prompt bar — a page, a dashboard, a full product. Plain language is enough; Black Whole asks follow-up questions when it needs them.",
   },
   {
     icon: Sparkles,

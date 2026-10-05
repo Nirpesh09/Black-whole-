@@ -57,7 +57,7 @@ export function SecurityTab() {
   async function startEnroll() {
     const { data, error } = await supabase.auth.mfa.enroll({
       factorType: "totp",
-      friendlyName: `Black Hole ${new Date().toISOString().slice(0, 10)}`,
+      friendlyName: `Black Whole ${new Date().toISOString().slice(0, 10)}`,
     });
     if (error || !data) {
       toast.error(error?.message ?? "Could not start enrolment.");

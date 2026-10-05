@@ -75,13 +75,13 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "Black Hole — Describe it. Get a real website." },
+      { title: "Black Whole — Describe it. Get a real website." },
       {
         name: "description",
         content:
-          "Black Hole is an AI website builder that researches your brief, plans the pages, writes the files, verifies its own work and publishes a real website. Build free with your own provider key, or go Pro for hosted Power, Max and Ultra modes.",
+          "Black Whole is an AI website builder that researches your brief, plans the pages, writes the files, verifies its own work and publishes a real website. Build free with your own provider key, or go Pro for hosted Power, Max and Ultra modes.",
       },
-      { property: "og:title", content: "Black Hole — Describe it. Get a real website." },
+      { property: "og:title", content: "Black Whole — Describe it. Get a real website." },
       {
         property: "og:description",
         content:
@@ -347,7 +347,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-8">
             <Link
               to="/"
-              aria-label="Black Hole home"
+              aria-label="Black Whole home"
               className="transition-transform hover:scale-[1.02]"
             >
               <WarpWordmark size={30} />
@@ -559,7 +559,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                 transition={{ duration: 0.7, delay: 0.75, ease: EASE }}
                 className="mx-auto mt-6 max-w-2xl text-center text-base leading-7 text-muted-foreground sm:text-lg [text-shadow:0_1px_12px_var(--background)]"
               >
-                Black Hole reads your brief, opens the links you paste, plans the pages, writes the
+                Black Whole reads your brief, opens the links you paste, plans the pages, writes the
                 files and verifies its own work — then hands you a live preview you can keep editing
                 and publish in one click.
               </motion.p>
@@ -720,7 +720,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                 <SectionHead
                   kicker="Build modes"
                   title="Three hosted modes, one honest gate"
-                  lead="Hosted modes run on models Black Hole pays for, so they are gated by plan — and the gate is checked on the server, never in the browser. Connect your own key and you skip all of it: the same builder, the same pipeline, your provider's rates."
+                  lead="Hosted modes run on models Black Whole pays for, so they are gated by plan — and the gate is checked on the server, never in the browser. Connect your own key and you skip all of it: the same builder, the same pipeline, your provider's rates."
                 />
               </Reveal>
 
@@ -839,7 +839,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                   The contract
                 </p>
                 <h2 className="mt-4 font-display text-[clamp(1.9rem,4vw,2.9rem)] font-bold leading-[1.1] tracking-[-0.035em] text-balance">
-                  What Black Hole will not do
+                  What Black Whole will not do
                 </h2>
                 <p className="mt-5 text-base leading-7 text-muted-foreground">
                   It also writes convincingly about your business — which is exactly why you should
@@ -1034,7 +1034,7 @@ function SiteFooter() {
 
         <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-border/60 pt-7 sm:flex-row">
           <p className="text-xs text-muted-foreground/70">
-            © {new Date().getFullYear()} Black Hole. All rights reserved.
+            © {new Date().getFullYear()} Black Whole. All rights reserved.
           </p>
           <ul className="flex gap-5">
             <li>

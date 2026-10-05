@@ -202,14 +202,14 @@ export function CookieBanner() {
                     <ConsentRow
                       icon={BarChart2}
                       title="Analytics"
-                      description="Helps us understand how visitors use Black Hole so we can improve it (PostHog)."
+                      description="Helps us understand how visitors use Black Whole so we can improve it (PostHog)."
                       checked={analytics}
                       onChange={setAnalytics}
                     />
                     <ConsentRow
                       icon={Megaphone}
                       title="Advertising"
-                      description="Personalised ads via Google AdSense help keep Black Hole free for everyone."
+                      description="Personalised ads via Google AdSense help keep Black Whole free for everyone."
                       checked={advertising}
                       onChange={setAdvertising}
                     />
