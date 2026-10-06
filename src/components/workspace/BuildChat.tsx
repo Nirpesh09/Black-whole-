@@ -11,6 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { BuildRunOrb, BuildRunSummary } from "@/components/workspace/BuildRun";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
+import { PromptScoreCard, promptScoreFromParts } from "@/components/agent/PromptScoreCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
@@ -131,6 +132,7 @@ function Bubble({
   const avatar = useMemo(() => avatarForProject(projectId), [projectId]);
 
   const clarify = clarificationFromParts(parts);
+  const promptScore = promptScoreFromParts(parts);
   const plans = plansFromParts(parts);
   // Plan mode is the only interactive surface left: an awaiting-approval plan
   // must keep its approve/edit UI or the run would stall with no way forward.
@@ -169,6 +171,15 @@ function Bubble({
           )
         ) : (
           <BuildRunSummary parts={parts} />
+        )}
+
+        {promptScore && !promptScore.score.ready && (
+          <PromptScoreCard
+            key={promptScore.key}
+            score={promptScore.score}
+            disabled={streaming}
+            onSubmit={(answer) => onSend(answer)}
+          />
         )}
 
         {plans
