@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { sendBroadcast, listBroadcasts } from "@/lib/rewards.functions";
+import { sendUpdateEmail } from "@/lib/update-email.functions";
 import {
   amIAdmin,
   listUsers,
@@ -615,6 +616,8 @@ function BroadcastTab() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <UpdateEmailCard />
+
       <Card>
         <h2 className="mb-3 text-sm font-semibold">New announcement</h2>
         <Label className="text-xs">Image URL (optional)</Label>
@@ -664,5 +667,126 @@ function BroadcastTab() {
         </div>
       </Card>
     </div>
+  );
+}
+
+
+// ─── Update email: tiered announcement email for major releases ─────────────
+function UpdateEmailCard() {
+  const send = useServerFn(sendUpdateEmail);
+  const [title, setTitle] = useState("");
+  const [version, setVersion] = useState("");
+  const [userSummary, setUserSummary] = useState("");
+  const [staffNotes, setStaffNotes] = useState("");
+  const [adminNotes, setAdminNotes] = useState("");
+  const [bannerUrls, setBannerUrls] = useState("");
+
+  const banners = bannerUrls
+    .split(/\n/)
+    .map((u) => u.trim())
+    .filter(Boolean)
+    .slice(0, 4);
+
+  const fire = (test: boolean) =>
+    send({
+      data: {
+        title: title.trim(),
+        version: version.trim(),
+        userSummary: userSummary.trim(),
+        staffNotes: staffNotes.trim() || null,
+        adminNotes: adminNotes.trim() || null,
+        bannerUrls: banners,
+        test,
+      },
+    });
+
+  const testM = useMutation({
+    mutationFn: () => fire(true),
+    onSuccess: (r) => toast.success(`Test sent to ${r.sentTo} — ${r.sent} tier previews`),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not send test"),
+  });
+  const sendM = useMutation({
+    mutationFn: () => fire(false),
+    onSuccess: (r) => {
+      if (r.test) return;
+      toast.success(
+        `Sent to ${r.sent.user} users, ${r.sent.staff} staff, ${r.sent.admin} admins${
+          r.failed.user + r.failed.staff + r.failed.admin ? " (some failed)" : ""
+        }`,
+      );
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not send"),
+  });
+
+  const busy = testM.isPending || sendM.isPending;
+  const ready = title.trim() && version.trim() && userSummary.trim();
+
+  return (
+    <Card className="lg:col-span-2">
+      <h2 className="mb-1 text-sm font-semibold">Update announcement email</h2>
+      <p className="mb-3 text-xs text-muted-foreground">
+        Every registered user gets the summary; staff get extra notes; admins and the owner get
+        the full internal picture. Send a test to yourself first.
+      </p>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="col-span-1">
+              <Label className="text-xs">Version</Label>
+              <Input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="2.4.0" className="mt-1" />
+            </div>
+            <div className="col-span-2">
+              <Label className="text-xs">Title</Label>
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="The living sky, Codex-style runs & more" className="mt-1" />
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">What users see (summary)</Label>
+            <Textarea
+              value={userSummary}
+              onChange={(e) => setUserSummary(e.target.value)}
+              rows={6}
+              placeholder="What shipped, in plain words. Separate paragraphs with a blank line."
+              className="mt-1"
+            />
+          </div>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <Label className="text-xs">Banner image URLs (one per line, up to 4)</Label>
+            <Textarea
+              value={bannerUrls}
+              onChange={(e) => setBannerUrls(e.target.value)}
+              rows={2}
+              placeholder={"https://…/banner-1.png\nhttps://…/banner-2.png"}
+              className="mt-1"
+            />
+          </div>
+          <div>
+            <Label className="text-xs">Staff notes (staff + admins see this)</Label>
+            <Textarea value={staffNotes} onChange={(e) => setStaffNotes(e.target.value)} rows={4} placeholder="Optional — what staff should watch for, how to answer questions." className="mt-1" />
+          </div>
+          <div>
+            <Label className="text-xs">Admin notes (admins + owner only)</Label>
+            <Textarea value={adminNotes} onChange={(e) => setAdminNotes(e.target.value)} rows={4} placeholder="Optional — internal context, metrics, follow-ups." className="mt-1" />
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="outline" disabled={!ready || busy} onClick={() => testM.mutate()}>
+          {testM.isPending ? "Sending…" : "Send test to me"}
+        </Button>
+        <Button disabled={!ready || busy} onClick={() => sendM.mutate()}>
+          {sendM.isPending ? "Sending to everyone…" : "Send to everyone"}
+        </Button>
+      </div>
+      {banners.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {banners.map((u) => (
+            <img key={u} src={u} alt="banner" loading="lazy" className="h-20 rounded-md border object-cover" style={{ borderColor: "#E5E5E0" }} />
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
