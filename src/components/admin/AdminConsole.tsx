@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { sendBroadcast, listBroadcasts } from "@/lib/rewards.functions";
-import { sendUpdateEmail } from "@/lib/update-email.functions";
+import { sendUpdateEmail, updateEmailAudienceCounts } from "@/lib/update-email.functions";
+import { emailHtml, type Audience, type Tier } from "@/lib/update-email-template";
 import {
   amIAdmin,
   listUsers,
@@ -671,23 +672,43 @@ function BroadcastTab() {
 }
 
 
-// ─── Update email: tiered announcement email for major releases ─────────────
+
+// ─── Update email studio: compose, preview, and send to any audience ─────────
+const PRESET_BANNERS: { label: string; url: string }[] = [
+  { label: "The orb", url: "https://media.base44.com/images/public/6a6701a282ff3c2def939306/51179a1c9_generated_image.png" },
+  { label: "Weekly digest", url: "https://media.base44.com/images/public/6a6701a282ff3c2def939306/4c192fc6b_generated_image.png" },
+  { label: "Feature launch", url: "https://media.base44.com/images/public/6a6701a282ff3c2def939306/d39a0ea36_generated_image.png" },
+  { label: "Speed boost", url: "https://media.base44.com/images/public/6a6701a282ff3c2def939306/20b147864_generated_image.png" },
+  { label: "Celebration", url: "https://media.base44.com/images/public/6a6701a282ff3c2def939306/af1dc174d_generated_image.png" },
+  { label: "New release", url: "https://media.base44.com/images/public/6a6701a282ff3c2def939306/33447a033_generated_image.png" },
+];
+
+const PREVIEW_TIERS: { tier: Tier; label: string }[] = [
+  { tier: "user", label: "User view" },
+  { tier: "staff", label: "Staff view" },
+  { tier: "admin", label: "Admin view" },
+];
+
 function UpdateEmailCard() {
   const send = useServerFn(sendUpdateEmail);
+  const qc = useQueryClient();
+  const counts = useServerFn(updateEmailAudienceCounts);
   const [title, setTitle] = useState("");
   const [version, setVersion] = useState("");
   const [userSummary, setUserSummary] = useState("");
   const [staffNotes, setStaffNotes] = useState("");
   const [adminNotes, setAdminNotes] = useState("");
-  const [bannerUrls, setBannerUrls] = useState("");
+  const [bannerUrls, setBannerUrls] = useState<string[]>([]);
+  const [customUrl, setCustomUrl] = useState("");
+  const [previewTier, setPreviewTier] = useState<Tier>("user");
 
-  const banners = bannerUrls
-    .split(/\n/)
-    .map((u) => u.trim())
-    .filter(Boolean)
-    .slice(0, 4);
+  const { data: rc } = useQuery({
+    queryKey: ["updateEmailCounts"],
+    queryFn: () => counts(),
+    refetchOnWindowFocus: false,
+  });
 
-  const fire = (test: boolean) =>
+  const fire = (test: boolean, audience: Audience) =>
     send({
       data: {
         title: title.trim(),
@@ -695,28 +716,28 @@ function UpdateEmailCard() {
         userSummary: userSummary.trim(),
         staffNotes: staffNotes.trim() || null,
         adminNotes: adminNotes.trim() || null,
-        bannerUrls: banners,
+        bannerUrls,
+        audience,
         test,
       },
     });
 
   const testM = useMutation({
-    mutationFn: () => fire(true),
+    mutationFn: (audience: Audience) => fire(true, audience),
     onSuccess: (r) => {
       if (!r.test) return;
-      toast.success(`Test sent to ${r.sentTo} — ${r.sent} tier previews`);
+      toast.success(`Test sent to ${r.sentTo} — ${r.sent} preview${r.sent === 1 ? "" : "s"}`);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not send test"),
   });
   const sendM = useMutation({
-    mutationFn: () => fire(false),
+    mutationFn: (audience: Audience) => fire(false, audience),
     onSuccess: (r) => {
       if (r.test) return;
-      toast.success(
-        `Sent to ${r.sent.user} users, ${r.sent.staff} staff, ${r.sent.admin} admins${
-          r.failed.user + r.failed.staff + r.failed.admin ? " (some failed)" : ""
-        }`,
-      );
+      const n = r.sent.user + r.sent.staff + r.sent.admin;
+      if (n === 0) return;
+      toast.success(`Delivered to ${n} recipient${n === 1 ? "" : "s"}`);
+      qc.invalidateQueries({ queryKey: ["updateEmailCounts"] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not send"),
   });
@@ -724,12 +745,38 @@ function UpdateEmailCard() {
   const busy = testM.isPending || sendM.isPending;
   const ready = title.trim() && version.trim() && userSummary.trim();
 
+  const toggleBanner = (url: string) =>
+    setBannerUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : prev.length >= 4 ? prev : [...prev, url],
+    );
+
+  const addCustom = () => {
+    const u = customUrl.trim();
+    if (!u) return;
+    if (!/^https?:\/\//.test(u)) {
+      toast.error("Banner URL must start with http(s)://");
+      return;
+    }
+    setBannerUrls((prev) => (prev.includes(u) || prev.length >= 4 ? prev : [...prev, u]));
+    setCustomUrl("");
+  };
+
+  const previewHtml = emailHtml({
+    tier: previewTier,
+    title: title.trim() || "Your update title",
+    version: version.trim() || "1.0.0",
+    userSummary: userSummary.trim() || "What users see goes here. Separate paragraphs with a blank line.",
+    staffNotes: staffNotes.trim() || null,
+    adminNotes: adminNotes.trim() || null,
+    bannerUrls,
+  });
+
   return (
     <Card className="lg:col-span-2">
       <h2 className="mb-1 text-sm font-semibold">Update announcement email</h2>
       <p className="mb-3 text-xs text-muted-foreground">
-        Every registered user gets the summary; staff get extra notes; admins and the owner get
-        the full internal picture. Send a test to yourself first.
+        Compose once, preview exactly what sends, then pick an audience below. Staff get extra
+        notes; admins and the owner get the full internal picture.
       </p>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="space-y-3">
@@ -753,18 +800,6 @@ function UpdateEmailCard() {
               className="mt-1"
             />
           </div>
-        </div>
-        <div className="space-y-3">
-          <div>
-            <Label className="text-xs">Banner image URLs (one per line, up to 4)</Label>
-            <Textarea
-              value={bannerUrls}
-              onChange={(e) => setBannerUrls(e.target.value)}
-              rows={2}
-              placeholder={"https://…/banner-1.png\nhttps://…/banner-2.png"}
-              className="mt-1"
-            />
-          </div>
           <div>
             <Label className="text-xs">Staff notes (staff + admins see this)</Label>
             <Textarea value={staffNotes} onChange={(e) => setStaffNotes(e.target.value)} rows={4} placeholder="Optional — what staff should watch for, how to answer questions." className="mt-1" />
@@ -774,22 +809,161 @@ function UpdateEmailCard() {
             <Textarea value={adminNotes} onChange={(e) => setAdminNotes(e.target.value)} rows={4} placeholder="Optional — internal context, metrics, follow-ups." className="mt-1" />
           </div>
         </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="outline" disabled={!ready || busy} onClick={() => testM.mutate()}>
-          {testM.isPending ? "Sending…" : "Send test to me"}
-        </Button>
-        <Button disabled={!ready || busy} onClick={() => sendM.mutate()}>
-          {sendM.isPending ? "Sending to everyone…" : "Send to everyone"}
-        </Button>
-      </div>
-      {banners.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {banners.map((u) => (
-            <img key={u} src={u} alt="banner" loading="lazy" className="h-20 rounded-md border object-cover" style={{ borderColor: "#E5E5E0" }} />
-          ))}
+        <div className="space-y-3">
+          <div>
+            <Label className="text-xs">Banner — one-click photos (up to 4)</Label>
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              {PRESET_BANNERS.map((b) => {
+                const on = bannerUrls.includes(b.url);
+                return (
+                  <button
+                    key={b.url}
+                    type="button"
+                    onClick={() => toggleBanner(b.url)}
+                    className="group relative overflow-hidden rounded-lg border-2 transition"
+                    style={{ borderColor: on ? "#4F46E5" : "#E5E5E0" }}
+                    title={b.label}
+                  >
+                    <img src={b.url} alt={b.label} loading="lazy" className="h-16 w-full object-cover" />
+                    <span className="absolute bottom-0 left-0 right-0 bg-black/55 px-1 py-0.5 text-[10px] font-medium text-white">
+                      {b.label}
+                    </span>
+                    {on && (
+                      <span className="absolute right-1 top-1 rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold text-white">✓</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <Input
+                value={customUrl}
+                onChange={(e) => setCustomUrl(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && addCustom()}
+                placeholder="…or paste your own image URL"
+                className="text-xs"
+              />
+              <Button type="button" variant="outline" onClick={addCustom} disabled={bannerUrls.length >= 4}>
+                Add
+              </Button>
+            </div>
+            {bannerUrls.length > 0 && (
+              <p className="mt-1 text-[11px] text-muted-foreground">{bannerUrls.length}/4 selected — tap to remove.</p>
+            )}
+          </div>
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <Label className="text-xs">Live preview</Label>
+              <div className="flex gap-1">
+                {PREVIEW_TIERS.map((t) => (
+                  <button
+                    key={t.tier}
+                    type="button"
+                    onClick={() => setPreviewTier(t.tier)}
+                    className="rounded-full px-2 py-0.5 text-[11px] font-medium transition"
+                    style={{
+                      background: previewTier === t.tier ? "#1A1A1A" : "transparent",
+                      color: previewTier === t.tier ? "#fff" : "#6B6B6B",
+                      border: "1px solid #E5E5E0",
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="overflow-hidden rounded-lg border" style={{ borderColor: "#E5E5E0" }}>
+              <iframe
+                title="Email preview"
+                srcDoc={previewHtml}
+                className="h-[420px] w-full"
+                style={{ border: 0 }}
+              />
+            </div>
+          </div>
         </div>
-      )}
+      </div>
+
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <AudienceSection
+          title="Admins only"
+          desc="Owner and admins only. Perfect for internal change briefings before anything goes public."
+          count={rc ? `${rc.admin}` : "…"}
+          ready={!!ready}
+          busy={busy}
+          pendingAudience={testM.isPending || sendM.isPending}
+          onTest={() => testM.mutate("admins")}
+          onSend={() => sendM.mutate("admins")}
+          sendLabel="Send to admins"
+        />
+        <AudienceSection
+          title="Users + admins"
+          desc="Everyone — users get the summary, staff their notes, admins the full picture. The classic release blast."
+          count={rc ? `${rc.total}` : "…"}
+          ready={!!ready}
+          busy={busy}
+          pendingAudience={testM.isPending || sendM.isPending}
+          onTest={() => testM.mutate("all")}
+          onSend={() => sendM.mutate("all")}
+          sendLabel="Send to everyone"
+        />
+        <AudienceSection
+          title="Users only"
+          desc="Regular users only — no staff, no admins. Cleanest signal for public-facing news."
+          count={rc ? `${rc.user}` : "…"}
+          ready={!!ready}
+          busy={busy}
+          pendingAudience={testM.isPending || sendM.isPending}
+          onTest={() => testM.mutate("users")}
+          onSend={() => sendM.mutate("users")}
+          sendLabel="Send to users"
+        />
+      </div>
     </Card>
+  );
+}
+
+function AudienceSection({
+  title,
+  desc,
+  count,
+  ready,
+  busy,
+  pendingAudience,
+  onTest,
+  onSend,
+  sendLabel,
+}: {
+  title: string;
+  desc: string;
+  count: string;
+  ready: boolean;
+  busy: boolean;
+  pendingAudience: boolean;
+  onTest: () => void;
+  onSend: () => void;
+  sendLabel: string;
+}) {
+  return (
+    <div className="rounded-xl border p-3" style={{ borderColor: "#E5E5E0" }}>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <span
+          className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+          style={{ background: "#FAFAF8", color: "#1A1A1A", border: "1px solid #E5E5E0" }}
+        >
+          {count} recipients
+        </span>
+      </div>
+      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{desc}</p>
+      <div className="mt-2 flex flex-col gap-1.5">
+        <Button variant="outline" size="sm" disabled={!ready || busy || pendingAudience} onClick={onTest}>
+          Send test to me
+        </Button>
+        <Button size="sm" disabled={!ready || busy || pendingAudience} onClick={onSend}>
+          {sendLabel}
+        </Button>
+      </div>
+    </div>
   );
 }

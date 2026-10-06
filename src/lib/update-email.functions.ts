@@ -2,7 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { assertAdmin } from "./admin.server";
-import { announcementInputSchema, sendPreview, sendToEveryone } from "./update-email.server";
+import {
+  announcementInputSchema,
+  collectRecipients,
+  sendPreview,
+  sendToAudience,
+} from "./update-email.server";
 
 export type UpdateEmailResult =
   | { test: true; sentTo: string; sent: number; errors: string[] }
@@ -34,19 +39,20 @@ export const sendUpdateEmail = createServerFn({ method: "POST" })
       staffNotes: data.staffNotes ?? null,
       adminNotes: data.adminNotes ?? null,
       bannerUrls: data.bannerUrls,
+      audience: data.audience,
     };
 
     if (data.test) {
       const { data: me } = await supabaseAdmin.auth.admin.getUserById(context.userId);
       const myEmail = me?.user?.email;
       if (!myEmail) throw new Error("Your account has no email to preview to.");
-      const r = await sendPreview(content, myEmail);
+      const r = await sendPreview(content, myEmail, data.audience);
       if (r.sent === 0)
         throw new Error(r.errors[0] ?? "Email connector not linked — link Resend in Lovable first.");
       return { test: true, sentTo: myEmail, ...r };
     }
 
-    const r = await sendToEveryone(content);
+    const r = await sendToAudience(content, data.audience);
     if (r.sent.user + r.sent.staff + r.sent.admin === 0)
       throw new Error(r.errors[0] ?? "Email connector not linked — link Resend in Lovable first.");
 
@@ -58,6 +64,7 @@ export const sendUpdateEmail = createServerFn({ method: "POST" })
       details: {
         title: data.title,
         version: data.version,
+        audience: data.audience,
         recipients: r.sent,
         failures: r.failed,
         banners: data.bannerUrls.length,
@@ -65,4 +72,18 @@ export const sendUpdateEmail = createServerFn({ method: "POST" })
     });
 
     return { test: false, ...r };
+  });
+
+/** Recipient counts per tier, so the admin composer can show who will get what. */
+export const updateEmailAudienceCounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ user: number; staff: number; admin: number; total: number }> => {
+    await assertAdmin(context.supabase, context.userId, "admin");
+    const { tiers, total } = await collectRecipients();
+    return {
+      user: tiers.user.length,
+      staff: tiers.staff.length,
+      admin: tiers.admin.length,
+      total,
+    };
   });

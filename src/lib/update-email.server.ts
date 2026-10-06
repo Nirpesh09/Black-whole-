@@ -2,17 +2,21 @@
 // Shared by the admin server function (session auth) and the automation
 // API route (secret auth) so both paths send the exact same emails.
 import { z } from "zod";
+import {
+  type Audience,
+  type Tier,
+  emailHtml,
+  subjectFor,
+  tiersForAudience,
+} from "./update-email-template";
 
-export type Tier = "user" | "staff" | "admin";
+export { emailHtml, subjectFor, tiersForAudience } from "./update-email-template";
+export type { Audience, Tier } from "./update-email-template";
 
 const RESEND_GATEWAY = "https://connector-gateway.lovable.dev/resend/emails";
 const FROM = "Black Whole <onboarding@resend.dev>";
 const FROM_ADDR = "onboarding@resend.dev"; // bare address for the BCC sender line
 const CHUNK = 45; // Resend accepts up to 50 recipients per message; keep headroom.
-const BRAND = "#0A0A0A";
-const INK = "#1A1A1A";
-const MUTED = "#6B6B6B";
-const HAIRLINE = "#E5E5E0";
 
 export const announcementInputSchema = z.object({
   title: z.string().min(1).max(120),
@@ -21,92 +25,10 @@ export const announcementInputSchema = z.object({
   staffNotes: z.string().max(4000).nullish(),
   adminNotes: z.string().max(4000).nullish(),
   bannerUrls: z.array(z.string().url()).max(4).default([]),
+  audience: z.enum(["users", "admins", "all"]).default("all"),
 });
 
 export type AnnouncementContent = z.infer<typeof announcementInputSchema>;
-
-export function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function paragraphs(s: string): string {
-  return s
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map(
-      (p) =>
-        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${INK}">${escapeHtml(p).replace(/\n/g, "<br />")}</p>`,
-    )
-    .join("");
-}
-
-function banners(urls: string[]): string {
-  if (!urls.length) return "";
-  const imgs = urls
-    .map(
-      (u) =>
-        `<img src="${escapeHtml(u)}" alt="Black Whole update banner" width="600" style="display:block;width:100%;max-width:600px;height:auto;border-radius:12px;margin:0 0 14px;border:1px solid ${HAIRLINE}" />`,
-    )
-    .join("");
-  return `<div style="margin:0 0 20px">${imgs}</div>`;
-}
-
-function section(title: string, body: string, accent: string): string {
-  return `
-  <div style="margin:24px 0;padding:18px 20px;border-left:3px solid ${accent};background:#FAFAF8;border-radius:0 12px 12px 0">
-    <p style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${accent}">${escapeHtml(title)}</p>
-    ${paragraphs(body)}
-  </div>`;
-}
-
-export function emailHtml(input: {
-  tier: Tier;
-  title: string;
-  version: string;
-  userSummary: string;
-  staffNotes?: string | null;
-  adminNotes?: string | null;
-  bannerUrls: string[];
-  test?: boolean;
-}): string {
-  const { tier, title, version, userSummary, staffNotes, adminNotes, bannerUrls, test } = input;
-  const badge = test
-    ? `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:11px;font-weight:700;letter-spacing:0.06em;vertical-align:middle">TEST PREVIEW</span>`
-    : "";
-  const staffBlock =
-    tier !== "user" && staffNotes ? section("Staff notes", staffNotes, "#4F46E5") : "";
-  const adminBlock =
-    tier === "admin" && adminNotes ? section("Admin notes — internal", adminNotes, "#DC2626") : "";
-  const tierLabel = { user: "User update", staff: "Staff update", admin: "Admin update" }[tier];
-
-  return `<div style="margin:0;padding:0;background:#F5F5F2">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F2;padding:28px 12px">
-    <tr><td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid ${HAIRLINE}">
-        <tr><td style="padding:28px 32px 0 32px">
-          <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${MUTED}">Black Whole · ${escapeHtml(tierLabel)} ${badge}</p>
-          <h1 style="margin:0 0 4px 0;font-size:24px;line-height:1.25;color:${BRAND}">${escapeHtml(title)}</h1>
-          <p style="margin:0;font-size:13px;color:${MUTED}">Version ${escapeHtml(version)}</p>
-        </td></tr>
-        <tr><td style="padding:22px 32px 8px 32px">
-          ${banners(bannerUrls)}
-          ${paragraphs(userSummary)}
-          ${staffBlock}
-          ${adminBlock}
-        </td></tr>
-        <tr><td style="padding:20px 32px 28px 32px;border-top:1px solid ${HAIRLINE}">
-          <p style="margin:0;font-size:12px;color:${MUTED}">You are receiving this because you have a Black Whole account. Try it at <a href="https://blackwhole.online" style="color:#4F46E5">blackwhole.online</a>.</p>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</div>`;
-}
 
 /** Send one email through the Resend connector gateway.
  *  Returns the gateway status and body so callers can diagnose failures. */
@@ -181,20 +103,15 @@ export async function collectRecipients() {
   return { tiers, total: users.length };
 }
 
-const SUBJECTS: Record<Tier, (t: string, v: string) => string> = {
-  user: (t, v) => `What's new in Black Whole — ${t}`,
-  staff: (t, v) => `[Black Whole Staff] v${v} — ${t}`,
-  admin: (t, v) => `[Black Whole Admin] v${v} — ${t}`,
-};
-
-/** Preview mode: one email per tier, delivered to a single address. */
+/** Preview mode: one email per tier of the chosen audience, to a single address. */
 export async function sendPreview(
   content: AnnouncementContent,
   previewTo: string,
+  audience: Audience = "all",
 ): Promise<{ sent: number; errors: string[] }> {
   let sent = 0;
   const errors: string[] = [];
-  for (const tier of ["user", "staff", "admin"] as Tier[]) {
+  for (const tier of tiersForAudience(audience)) {
     const r = await sendEmail({
       subject: `[TEST · ${tier}] Black Whole v${content.version} — ${content.title}`,
       html: emailHtml({ tier, ...content, test: true }),
@@ -206,9 +123,10 @@ export async function sendPreview(
   return { sent, errors };
 }
 
-/** Real send: three tier variants, chunked BCC to hide recipient lists. */
-export async function sendToEveryone(
+/** Real send: tier variants for the chosen audience, chunked BCC to hide lists. */
+export async function sendToAudience(
   content: AnnouncementContent,
+  audience: Audience,
 ): Promise<{
   total: number;
   sent: Record<Tier, number>;
@@ -219,13 +137,18 @@ export async function sendToEveryone(
   const counts: Record<Tier, number> = { user: 0, staff: 0, admin: 0 };
   const failures: Record<Tier, number> = { user: 0, staff: 0, admin: 0 };
   const errors: string[] = [];
-  for (const tier of ["user", "staff", "admin"] as Tier[]) {
+  for (const tier of tiersForAudience(audience)) {
     const list = tiers[tier];
     if (!list.length) continue;
     const html = emailHtml({ tier, ...content });
     for (let i = 0; i < list.length; i += CHUNK) {
       const bcc = list.slice(i, i + CHUNK);
-      const r = await sendEmail({ subject: SUBJECTS[tier](content.title, content.version), html, to: [FROM_ADDR], bcc });
+      const r = await sendEmail({
+        subject: subjectFor(tier, content.title, content.version),
+        html,
+        to: [FROM_ADDR],
+        bcc,
+      });
       if (r.ok) counts[tier] += bcc.length;
       else {
         failures[tier] += bcc.length;

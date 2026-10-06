@@ -4,21 +4,20 @@
 //
 // The secret lives in the Lovable environment (UPDATE_EMAIL_SECRET) and is
 // compared in constant time. Only Nirpesh's Superagent automation calls this:
-// when a major release lands in the GitHub repo, the agent composes the
-// announcement and fires it here, so the email goes out without anyone
-// opening the admin console.
+// the weekly digest agent composes the announcement and fires it here, so
+// the email goes out without anyone opening the admin console.
 //
 // Body: { title, version, userSummary, staffNotes?, adminNotes?, bannerUrls?,
-//         test?: boolean, previewTo?: string }
+//         audience?: "users" | "admins" | "all", test?: boolean, previewTo?: string }
 //
-//   test:true  + previewTo → the three tier variants, sent to previewTo only.
-//   test:false              → the real tiered send to every registered user.
+//   test:true  + previewTo → the tier variants for the audience, sent to previewTo only.
+//   test:false               → the real send to the chosen audience.
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import {
   announcementInputSchema,
   sendPreview,
-  sendToEveryone,
+  sendToAudience,
 } from "@/lib/update-email.server";
 
 function secretOk(provided: string | undefined): boolean {
@@ -63,6 +62,7 @@ export const Route = createFileRoute("/api/update-email")({
         staffNotes: (body.staffNotes as string | null | undefined) ?? null,
         adminNotes: (body.adminNotes as string | null | undefined) ?? null,
         bannerUrls: Array.isArray(body.bannerUrls) ? body.bannerUrls : [],
+        audience: body.audience ?? "all",
       });
 
       if (!parsed.success) {
@@ -73,7 +73,7 @@ export const Route = createFileRoute("/api/update-email")({
       }
 
       if (test && previewTo) {
-        const r = await sendPreview(parsed.data, previewTo);
+        const r = await sendPreview(parsed.data, previewTo, parsed.data.audience);
         return new Response(JSON.stringify({ test: true, sentTo: previewTo, ...r }), {
           status: r.sent > 0 ? 200 : 502,
           headers: { "Content-Type": "application/json" },
@@ -87,7 +87,7 @@ export const Route = createFileRoute("/api/update-email")({
         );
       }
 
-      const r = await sendToEveryone(parsed.data);
+      const r = await sendToAudience(parsed.data, parsed.data.audience);
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       // Attribute the automation's audit entry to the platform owner it acts for.
       const { data: owner } = await supabaseAdmin
@@ -102,6 +102,7 @@ export const Route = createFileRoute("/api/update-email")({
         details: {
           title: parsed.data.title,
           version: parsed.data.version,
+          audience: parsed.data.audience,
           recipients: r.sent,
           failures: r.failed,
           banners: parsed.data.bannerUrls.length,
