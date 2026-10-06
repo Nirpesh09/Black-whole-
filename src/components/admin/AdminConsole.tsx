@@ -702,7 +702,10 @@ function UpdateEmailCard() {
 
   const testM = useMutation({
     mutationFn: () => fire(true),
-    onSuccess: (r) => toast.success(`Test sent to ${r.sentTo} — ${r.sent} tier previews`),
+    onSuccess: (r) => {
+      if (!r.test) return;
+      toast.success(`Test sent to ${r.sentTo} — ${r.sent} tier previews`);
+    },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not send test"),
   });
   const sendM = useMutation({

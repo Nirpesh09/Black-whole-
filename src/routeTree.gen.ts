@@ -41,6 +41,7 @@ import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
+import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
@@ -231,6 +232,11 @@ const ApiSuperagentChatRoute = ApiSuperagentChatRouteImport.update({
   path: '/api/superagent-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUpdateEmailRoute = ApiUpdateEmailRouteImport.update({
+  id: '/api/update-email',
+  path: '/api/update-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthGithubRoute = AuthGithubRouteImport.update({
   id: '/auth_/github',
   path: '/auth/github',
@@ -407,6 +413,7 @@ export interface FileRoutesByFullPath {
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
@@ -465,6 +472,7 @@ export interface FileRoutesByTo {
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
@@ -527,6 +535,7 @@ export interface FileRoutesById {
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth_/github': typeof AuthGithubRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/credits': typeof DocsCreditsRoute
@@ -589,6 +598,7 @@ export interface FileRouteTypes {
     | '/warp-master'
     | '/api/build-chat'
     | '/api/superagent-chat'
+    | '/api/update-email'
     | '/auth/github'
     | '/docs/api-keys'
     | '/docs/credits'
@@ -647,6 +657,7 @@ export interface FileRouteTypes {
     | '/warp-master'
     | '/api/build-chat'
     | '/api/superagent-chat'
+    | '/api/update-email'
     | '/auth/github'
     | '/docs/api-keys'
     | '/docs/credits'
@@ -708,6 +719,7 @@ export interface FileRouteTypes {
     | '/_authenticated/warp-master'
     | '/api/build-chat'
     | '/api/superagent-chat'
+    | '/api/update-email'
     | '/auth_/github'
     | '/docs/api-keys'
     | '/docs/credits'
@@ -760,6 +772,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
+  ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
   GuidesHowToBuildAWebsiteWithAiRoute: typeof GuidesHowToBuildAWebsiteWithAiRoute
   PSlugRoute: typeof PSlugRoute
@@ -995,6 +1008,13 @@ declare module '@tanstack/react-router' {
       path: '/api/superagent-chat'
       fullPath: '/api/superagent-chat'
       preLoaderRoute: typeof ApiSuperagentChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/update-email': {
+      id: '/api/update-email'
+      path: '/api/update-email'
+      fullPath: '/api/update-email'
+      preLoaderRoute: typeof ApiUpdateEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth_/github': {
@@ -1295,6 +1315,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
+  ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,
   GuidesHowToBuildAWebsiteWithAiRoute: GuidesHowToBuildAWebsiteWithAiRoute,
   PSlugRoute: PSlugRoute,
