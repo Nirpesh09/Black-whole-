@@ -546,8 +546,11 @@ export function BuildChat({
         ))}
 
         {status === "submitted" && (
-          <div className="pl-8">
+          <div className="flex items-center gap-2.5 py-1 pl-8">
             <AgentOrb state="solving" size={32} />
+            <span className="text-[13px] font-medium text-[color:var(--run-ink-meta,#9aa5ad)]">
+              Thinking…
+            </span>
           </div>
         )}
 

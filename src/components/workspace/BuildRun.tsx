@@ -5,17 +5,18 @@
 // LiveRun/RunSummaryMessage from "@/components/agent/run/LiveRun").
 //
 // The flow here, exactly as requested:
-//   prompt → ONE orb in the chat area, nothing else, for the whole run →
+//   prompt → ONE orb in the chat area with a live status label
+//   (thinking / solving / working …) for the whole run →
 //   on finish the orb disappears and a plain-text summary message remains
 //   (what was built — no status card, no meta line, no action row).
 // ---------------------------------------------------------------------------
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { OrbState } from "thinking-orbs";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
 import { summaryFromParts } from "@/lib/agent-run-summary";
 import { AgentOrb } from "@/components/ui/ThinkingOrb";
-import type { AgentPhase } from "@/lib/agent-phase";
+import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
 /** Map the run's real phase to one of the orb's hand-tuned states. */
 const PHASE_ORB: Record<AgentPhase, OrbState> = {
@@ -29,16 +30,48 @@ const PHASE_ORB: Record<AgentPhase, OrbState> = {
   deploy: "composing",
 };
 
-/** While a message is streaming: the orb, in the chat area, and nothing else. */
+/** Short live label per phase — the "thinking… / working…" text next to the orb. */
+const PHASE_TEXT: Record<AgentPhase, string> = {
+  understand: "Thinking",
+  plan: "Solving",
+  research: "Searching",
+  build: "Working",
+  verify: "Verifying",
+  debug: "Debugging",
+  command: "Working",
+  deploy: "Publishing",
+};
+
+/** Animated trailing dots for the live label ("Thinking" → "Thinking…"). */
+function useDots(active: boolean): string {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setN((x) => (x + 1) % 4), 450);
+    return () => clearInterval(t);
+  }, [active]);
+  return ".".repeat(n) + " ".repeat(3 - n);
+}
+
+/** While a message is streaming: the orb + its live status label, nothing else. */
 export function BuildRunOrb({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
   const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
-  const orbState: OrbState = activity.phase ? PHASE_ORB[activity.phase.phase] : "solving";
+  const phase = activity.phase?.phase as AgentPhase | undefined;
+  const orbState: OrbState = phase ? PHASE_ORB[phase] : "solving";
+  const dots = useDots(streaming);
 
   if (!streaming) return null;
 
   return (
-    <div className="flex items-center py-1">
+    <div className="flex items-center gap-2.5 py-1">
       <AgentOrb state={orbState} size={32} />
+      <span
+        className="text-[13px] font-medium tabular-nums text-[color:var(--run-ink-meta,#9aa5ad)]"
+        aria-label={phase ? PHASE_LABEL[phase] : "Thinking"}
+      >
+        {phase ? PHASE_TEXT[phase] : "Thinking"}
+        {dots}
+      </span>
     </div>
   );
 }
