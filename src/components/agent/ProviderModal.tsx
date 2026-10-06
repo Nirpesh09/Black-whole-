@@ -319,14 +319,18 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
                 className="ml-auto text-xs text-muted-foreground underline"
                 onClick={async () => {
                   setError(null);
-                  const res = (await codex()) as {
-                    ok: boolean;
-                    error?: string;
-                    verification_uri_complete?: string;
-                  };
-                  if (!res.ok) setError(res.error ?? "Sign in with ChatGPT failed");
-                  else if (res.verification_uri_complete)
-                    window.open(res.verification_uri_complete, "_blank", "noopener");
+                  try {
+                    const res = (await codex()) as {
+                      ok: boolean;
+                      error?: string;
+                      verification_uri_complete?: string;
+                    };
+                    if (!res.ok) setError(res.error ?? "Sign in with ChatGPT failed");
+                    else if (res.verification_uri_complete)
+                      window.open(res.verification_uri_complete, "_blank", "noopener");
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "Sign in with ChatGPT failed");
+                  }
                 }}
               >
                 Sign in with ChatGPT

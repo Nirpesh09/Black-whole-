@@ -19,7 +19,6 @@ import {
   Mic,
   ChevronDown,
   CornerDownLeft,
-  Loader2,
 } from "lucide-react";
 import { ModelPicker } from "@/components/agent/ModelPicker";
 import type { BuildMode, ReasoningLevel } from "@/hooks/use-build-preferences";

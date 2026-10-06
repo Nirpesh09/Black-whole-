@@ -3,10 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { motion, useMotionValue, useSpring, useReducedMotion, useMotionTemplate } from "framer-motion";
 import {
   ArrowUpRight,
-  ExternalLink,
   MoreVertical,
-  Radio,
-  Sparkles,
   Layers,
   Globe,
   Clock,
@@ -14,7 +11,7 @@ import {
 } from "lucide-react";
 import { projectTitle, relativeTime, safePreview } from "@/lib/safe-preview";
 import { AnimatedButton } from "./AnimatedButton";
-import { STUDIO_EASE, stagger, rise } from "./motion";
+import { STUDIO_EASE, rise } from "./motion";
 
 export type StudioProject = {
   id: string;

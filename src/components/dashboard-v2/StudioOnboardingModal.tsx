@@ -146,8 +146,7 @@ export function StudioOnboardingModal({
       setStep((s) => s - 1);
     }
   };
-
-  if (!open) return null;
+  void handlePrev;
 
   const current = STEPS[step]!;
   const isLast = step === STEPS.length - 1;
@@ -186,6 +185,7 @@ export function StudioOnboardingModal({
 
   return (
     <AnimatePresence>
+      {open && (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         {/* Backdrop */}
         <motion.div
@@ -380,6 +380,7 @@ export function StudioOnboardingModal({
           </div>
         </motion.div>
       </div>
+      )}
     </AnimatePresence>
   );
 }

@@ -73,7 +73,6 @@ type Config = {
 type Settings = Record<string, unknown>;
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
-  const navigate = useNavigate();
   const [tab, setTab] = useState<TabId>("general");
 
   useEffect(() => {
@@ -717,7 +716,7 @@ function SecretsTab() {
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
-  const mounted = useRef(false);
+  const lastFetchedId = useRef<string | null>(null);
 
   async function refresh() {
     try {
@@ -728,8 +727,8 @@ function SecretsTab() {
   }
 
   useEffect(() => {
-    if (mounted.current) return;
-    mounted.current = true;
+    if (lastFetchedId.current === agentId) return;
+    lastFetchedId.current = agentId;
     (async () => {
       await refresh();
       setLoading(false);

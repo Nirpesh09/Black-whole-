@@ -5,7 +5,7 @@ import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import { BarChart3, Radio, Users, Activity, Sparkles } from "lucide-react";
 import { platformStats, type PlatformStats } from "@/lib/platform-stats.functions";
 import { CountUp } from "@/components/dashboard/count-up";
-import { STUDIO_EASE, stagger, rise, BOUNCY_SPRING, SOFT_SPRING } from "./motion";
+import { STUDIO_EASE, rise, BOUNCY_SPRING, SOFT_SPRING } from "./motion";
 
 export function LiveActivityBoard() {
   const fetchStats = useServerFn(platformStats);

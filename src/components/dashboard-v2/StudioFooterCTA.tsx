@@ -114,10 +114,10 @@ export function StudioFooterCTA({ onKeepBuilding }: StudioFooterCTAProps) {
             ? {}
             : {
                 backgroundPosition: ["0% center", "100% center", "0% center"],
+                transition: { duration: 4, repeat: Infinity, ease: "linear" },
               }
         }
         style={{ backgroundSize: "200% auto" }}
-        aria-hidden="true"
         className="mt-2 select-none font-display text-3xl sm:text-5xl font-black uppercase tracking-[0.14em] text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-sky-500 to-indigo-600"
       >
         Black Whole Today
