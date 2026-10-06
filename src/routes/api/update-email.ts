@@ -33,7 +33,8 @@ function secretOk(provided: string | undefined): boolean {
 
 export const Route = createFileRoute("/api/update-email")({
   server: {
-    async POST({ request }: { request: Request }) {
+    handlers: {
+      async POST({ request }: { request: Request }) {
       const provided = request.headers.get("x-update-secret") ?? undefined;
       if (!secretOk(provided)) {
         return new Response(JSON.stringify({ error: "unauthorized" }), {
@@ -111,6 +112,7 @@ export const Route = createFileRoute("/api/update-email")({
         status: anySent ? 200 : 502,
         headers: { "Content-Type": "application/json" },
       });
+    },
     },
   },
 });
