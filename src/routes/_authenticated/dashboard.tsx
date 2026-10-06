@@ -4,20 +4,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { createProject, listProjects } from "@/lib/projects.functions";
-import { ModelPicker, useModelChoice } from "@/components/agent/ModelPicker";
+import { useModelChoice } from "@/components/agent/ModelPicker";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { useMe } from "@/hooks/use-me";
 import { takePendingPrompt } from "@/lib/pending-prompt";
-import { Example as BlackHoleBackground } from "@/components/dashboard/Example";
-import { PromptBar } from "@/components/ui/PromptBar";
-import { StudioSuggestions } from "@/components/dashboard/StudioSuggestions";
-import { EmergentTopbar } from "@/components/dashboard/EmergentTopbar";
-import { AppShelf, type StudioProject } from "@/components/dashboard/AppShelf";
-import { LiveBoard } from "@/components/dashboard/LiveBoard";
-import { OwnItBanner } from "@/components/dashboard/OwnItBanner";
-import { DotMatrixCTA } from "@/components/dashboard/DotMatrixCTA";
-import { StudioOnboarding } from "@/components/dashboard/StudioOnboarding";
-import { rise, stagger } from "@/components/dashboard/studio-motion";
+import { BlackHoleBackdrop } from "@/components/dashboard-v2/BlackHoleBackdrop";
+import { StudioTopbar } from "@/components/dashboard-v2/StudioTopbar";
+import { HeroComposer } from "@/components/dashboard-v2/HeroComposer";
+import { SuggestionChips } from "@/components/dashboard-v2/SuggestionChips";
+import { ProjectShelf, type StudioProject } from "@/components/dashboard-v2/ProjectShelf";
+import { StudioStatsOverview } from "@/components/dashboard-v2/StudioStatsOverview";
+import { LiveActivityBoard } from "@/components/dashboard-v2/LiveActivityBoard";
+import { OwnershipBanner } from "@/components/dashboard-v2/OwnershipBanner";
+import { StudioFooterCTA } from "@/components/dashboard-v2/StudioFooterCTA";
+import { StudioOnboardingModal } from "@/components/dashboard-v2/StudioOnboardingModal";
+import { InvitesAlert } from "@/components/dashboard-v2/InvitesAlert";
+import { STUDIO_EASE, stagger, rise, heroReveal } from "@/components/dashboard-v2/motion";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -43,7 +45,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function firstNameOf(displayName?: string | null): string {
   const trimmed = (displayName ?? "").trim();
   if (!trimmed) return "Builder";
-  return trimmed.split(/\s+/)[0];
+  return trimmed.split(/\s+/)[0] ?? "Builder";
 }
 
 function Dashboard() {
@@ -67,8 +69,7 @@ function Dashboard() {
     staleTime: 20_000,
   });
 
-  // A brief typed on the public homepage before sign-in lands here once —
-  // and only into an empty composer, never over what the user has started.
+  // Landing page / pre-signin pending prompt transfer
   useEffect(() => {
     const pending = takePendingPrompt();
     if (!pending) return;
@@ -111,135 +112,192 @@ function Dashboard() {
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
   const isPremium = me?.profile?.plan === "premium";
   const ultraRuns = me?.credits?.ultra_balance ?? 0;
+  const balance = me?.credits?.balance ?? 0;
+  const plan = me?.profile?.plan ?? "free";
+  const allowance = isPremium ? 200 : plan === "pro" ? 100 : 25;
   const name = firstNameOf(me?.profile?.display_name);
   const returning = projects.length > 0;
+  const publishedCount = useMemo(() => projects.filter((p) => p.published).length, [projects]);
 
   return (
-    <div className="studio-root relative flex min-h-[100dvh] flex-col bg-[#04060a] text-[#f2f7fa]">
-      <EmergentTopbar ultraRuns={ultraRuns} showUltra={isPremium} loading={meLoading} />
+    <div className="studio-root relative flex min-h-[100dvh] flex-col bg-slate-50 text-slate-900 selection:bg-indigo-500 selection:text-white">
+      {/* Cinematic one-time light sweep across the page on initial arrival */}
+      {!reduce && (
+        <motion.div
+          initial={{ x: "-100%" }}
+          animate={{ x: "200%" }}
+          transition={{ duration: 1.4, ease: STUDIO_EASE }}
+          className="pointer-events-none fixed inset-0 z-50 bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-12"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Glassmorphic Topbar */}
+      <StudioTopbar ultraRuns={ultraRuns} showUltra={isPremium} loading={meLoading} />
 
       <main className="grow">
-        {/* ── The prompt is the hero ──────────────────────────────────── */}
+        {/* ── HERO SECTION: Singularity & Prompt Composer ──────────────── */}
         <section
           ref={heroRef}
-          className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden px-4 pb-16 pt-12 sm:px-6"
+          className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden px-4 pb-20 pt-10 sm:px-6"
         >
-          {/* The optimized black-hole renderer, behind everything in the hero.
-              Pointer events stay on the content layer so touch scrolling works. */}
-          <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-            <BlackHoleBackground />
-          </div>
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-b from-transparent to-[#04060a]"
-            aria-hidden="true"
-          />
+          {/* Living Black Hole Backdrop calibrated for light theme */}
+          <BlackHoleBackdrop />
 
-          <div className="relative z-10 mx-auto flex w-full max-w-[760px] flex-col items-center">
+          <div className="relative z-10 mx-auto flex w-full max-w-[840px] flex-col items-center">
+            {/* Header copy with spring entrance */}
             <motion.div
-              className="flex flex-col items-center text-center"
-              variants={stagger(0, 0.08)}
+              className="flex flex-col items-center text-center mb-8 sm:mb-9"
+              variants={stagger(0.04, 0.08)}
               initial="hidden"
               animate="show"
             >
-              <motion.h1
+              <motion.div
                 variants={rise}
-                className="max-w-[540px] font-display text-[26px] font-bold leading-[1.12] tracking-[-0.02em] text-[#f2f7fa] sm:text-[34px]"
+                className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-white/90 px-3.5 py-1 text-xs font-bold text-indigo-700 shadow-sm backdrop-blur-md mb-3"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-500 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-500" />
+                </span>
+                <span>Studio OS 2.0</span>
+                <span className="text-slate-300">·</span>
+                <span className="text-slate-500 font-medium">Kinetic Workspace</span>
+              </motion.div>
+
+              <motion.h1
+                variants={heroReveal}
+                className="max-w-[620px] font-display text-[30px] sm:text-[44px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900"
               >
                 {returning ? (
                   <>
                     What do you want to build next,{" "}
-                    <span
-                      className="bg-clip-text text-transparent"
-                      style={{
-                        backgroundImage:
-                          "linear-gradient(100deg, #38d9f5 0%, #a78bfa 45%, #e879f9 80%, #38d9f5 100%)",
-                        backgroundSize: "200% 100%",
-                        animation: reduce
-                          ? undefined
-                          : "home-gradient-drift 8s ease-in-out infinite alternate",
-                      }}
-                    >
+                    <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 bg-clip-text text-transparent">
                       {name}
                     </span>
                     ?
                   </>
                 ) : (
-                  "Start with one prompt. You can change everything later."
+                  <>
+                    Turn an idea into a{" "}
+                    <span className="bg-gradient-to-r from-indigo-600 via-sky-600 to-purple-600 bg-clip-text text-transparent">
+                      published app
+                    </span>{" "}
+                    in minutes.
+                  </>
                 )}
               </motion.h1>
 
-              {!returning && (
-                <motion.p
-                  variants={rise}
-                  className="mt-3 max-w-md text-[13.5px] leading-relaxed text-[#7f939d]"
-                >
-                  Describe what you want to exist. Black Whole plans it, builds it, and hands you a
-                  live URL.
-                </motion.p>
-              )}
+              <motion.p
+                variants={rise}
+                className="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-slate-600"
+              >
+                Describe what you want to exist. Black Whole plans the full-stack architecture,
+                writes verified production code, and provisions a live preview URL.
+              </motion.p>
             </motion.div>
 
-            <div className="mt-8 w-full sm:mt-9">
-              <PromptBar
+            {/* Pending Collaboration Invites Alert */}
+            <InvitesAlert />
+
+            {/* Centerpiece Hero Prompt Composer */}
+            <motion.div
+              variants={heroReveal}
+              initial="hidden"
+              animate="show"
+              className="w-full"
+            >
+              <HeroComposer
                 value={prompt}
                 onChange={setPrompt}
-                onSubmit={(text) => void startProject()}
-                sending={creating}
-                maxLength={4000}
-                placeholder="Describe your idea, we will bring it to life…"
+                onSubmit={() => void startProject()}
+                creating={creating}
+                modelId={modelId}
+                onModelChange={choose}
                 mode={mode}
                 onModeChange={setMode}
                 reasoning={reasoning}
                 onReasoningChange={setReasoning}
-                externalTextareaRef={textareaRef}
-                defaultLayout="wide"
-                extraControls={<ModelPicker value={modelId} onChange={choose} />}
+                textareaRef={textareaRef}
               />
-            </div>
+            </motion.div>
 
-            <div className="mt-8 w-full">
-              <StudioSuggestions onPick={applyBlueprint} disabled={creating} />
-            </div>
+            {/* Kinetic Starting Suggestion Chips */}
+            <motion.div
+              variants={rise}
+              initial="hidden"
+              animate="show"
+              transition={{ delay: 0.2 }}
+              className="mt-8 w-full"
+            >
+              <SuggestionChips onPick={applyBlueprint} disabled={creating} />
+            </motion.div>
           </div>
         </section>
 
-        {/* ── Your apps ─────────────────────────────────────────────────── */}
-        <section className="relative border-t border-white/[0.05] bg-[#05060a] px-4 py-16 sm:px-6 sm:py-20">
-          <div className="mx-auto flex w-full max-w-[880px] flex-col gap-16">
-            <AppShelf projects={projects} loading={projectsQuery.isLoading} />
+        {/* ── WORKSPACE SECTION: Shelf, Activity, Stats & Assurance ────── */}
+        <section className="relative border-t border-slate-200/80 bg-white/60 px-4 py-16 sm:px-6 sm:py-24 backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-[960px] flex-col gap-16">
+            {/* Quick Metrics Overview */}
+            <StudioStatsOverview
+              balance={balance}
+              allowance={allowance}
+              plan={plan}
+              projectCount={projects.length}
+              publishedCount={publishedCount}
+              loading={meLoading || projectsQuery.isLoading}
+            />
 
-            <LiveBoard />
+            {/* App Shelf with 3D Tilt Cards */}
+            <ProjectShelf
+              projects={projects}
+              loading={projectsQuery.isLoading}
+              onNewProject={keepBuilding}
+            />
 
-            <OwnItBanner />
+            {/* Live Activity Board */}
+            <LiveActivityBoard />
 
-            <DotMatrixCTA onKeepBuilding={keepBuilding} />
+            {/* IP Ownership Guarantee Banner */}
+            <OwnershipBanner />
+
+            {/* Closing Kinetic Call To Action */}
+            <StudioFooterCTA onKeepBuilding={keepBuilding} />
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-white/[0.05] bg-[#05060a] px-4 py-8 sm:px-6">
-        <div className="mx-auto flex max-w-[880px] flex-col items-center justify-between gap-3 text-[12.5px] text-[#4d5f68] sm:flex-row">
+      {/* Pristine Light Theme Studio Footer */}
+      <footer className="border-t border-slate-200 bg-white px-4 py-8 sm:px-6">
+        <div className="mx-auto flex max-w-[960px] flex-col items-center justify-between gap-4 text-xs font-medium text-slate-500 sm:flex-row">
           <p>Describe an idea. Watch it become a real, published website.</p>
-          <div className="flex items-center gap-5">
-            <Link to="/projects" className="transition-colors hover:text-[#9db0bb]">
+          <div className="flex items-center gap-6">
+            <Link to="/projects" className="transition-colors hover:text-indigo-600">
               Projects
             </Link>
-            <Link to="/usage" className="transition-colors hover:text-[#9db0bb]">
-              Usage
+            <Link to="/usage" className="transition-colors hover:text-indigo-600">
+              Usage & Credits
             </Link>
-            <Link to="/pricing" className="transition-colors hover:text-[#9db0bb]">
-              Pricing
+            <Link to="/pricing" className="transition-colors hover:text-indigo-600">
+              Pricing Plans
             </Link>
           </div>
         </div>
       </footer>
 
-      <StudioOnboardingLazy userId={me?.userId ?? null} />
+      {/* Guided First-Run Tour */}
+      <StudioOnboardingLazy userId={me?.userId ?? null} onComplete={keepBuilding} />
     </div>
   );
 }
 
-function StudioOnboardingLazy({ userId }: { userId: string | null }) {
+function StudioOnboardingLazy({
+  userId,
+  onComplete,
+}: {
+  userId: string | null;
+  onComplete?: () => void;
+}) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     if (!userId) return;
@@ -248,5 +306,5 @@ function StudioOnboardingLazy({ userId }: { userId: string | null }) {
   }, [userId]);
 
   if (!mounted) return null;
-  return <StudioOnboarding userId={userId} />;
+  return <StudioOnboardingModal userId={userId} onComplete={onComplete} />;
 }

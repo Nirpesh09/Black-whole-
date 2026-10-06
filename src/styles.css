@@ -1638,47 +1638,45 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
    ========================================================================== */
 
 .studio-root {
-  /* Same reason as `.auth-root`: the global palette is light, so any
-     component reading a semantic token (wordmark, logo disc, button) would
-     render near-black on this surface. */
-  --background: #04060a;
-  --foreground: #f2f7fa;
-  --card: #0d1216;
-  --card-foreground: #f2f7fa;
-  --popover: #0f141a;
-  --popover-foreground: #f2f7fa;
-  --primary: #38d9f5;
-  --primary-foreground: #031014;
-  --secondary: #161d22;
-  --secondary-foreground: #e2eef3;
-  --muted: rgba(145, 213, 225, 0.08);
-  --muted-foreground: #9db0bb;
-  --accent: #38d9f5;
-  --accent-foreground: #031014;
-  --destructive: #ff6b8a;
-  --destructive-foreground: #04060a;
-  --border: rgba(145, 213, 225, 0.16);
-  --input: rgba(145, 213, 225, 0.16);
-  --ring: #38d9f5;
+  /* Studio OS — pristine light theme foundation */
+  --background: oklch(0.99 0 0);
+  --foreground: oklch(0.16 0.01 280);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0.01 280);
+  --popover: oklch(0.99 0.004 286);
+  --popover-foreground: oklch(0.16 0.01 280);
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f8fafc;
+  --muted-foreground: #64748b;
+  --accent: #0284c7;
+  --accent-foreground: #ffffff;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: rgba(15, 23, 42, 0.08);
+  --input: rgba(15, 23, 42, 0.08);
+  --ring: #6366f1;
 
-  --studio-void: #04060a;
-  --studio-abyss: #070a0d;
-  --studio-surface: rgba(13, 18, 22, 0.62);
-  --studio-surface-raised: rgba(19, 26, 31, 0.78);
-  --studio-hairline: rgba(145, 213, 225, 0.14);
-  --studio-hairline-strong: rgba(145, 213, 225, 0.3);
+  --studio-void: #f8fafc;
+  --studio-abyss: #f1f5f9;
+  --studio-surface: #ffffff;
+  --studio-surface-raised: #ffffff;
+  --studio-hairline: rgba(15, 23, 42, 0.08);
+  --studio-hairline-strong: rgba(15, 23, 42, 0.16);
 
-  --studio-cyan: #38d9f5;
-  --studio-violet: #a78bfa;
-  --studio-amber: #ffc46b;
-  --studio-rose: #ff6b8a;
-  --studio-lime: #d9ffb5;
+  --studio-cyan: #0284c7;
+  --studio-violet: #6366f1;
+  --studio-amber: #d97706;
+  --studio-rose: #f43f5e;
+  --studio-lime: #10b981;
 
-  --studio-ink: #f2f7fa;
-  --studio-ink-soft: #9db0bb;
-  --studio-ink-faint: #66787f;
+  --studio-ink: #0f172a;
+  --studio-ink-soft: #475569;
+  --studio-ink-faint: #64748b;
 
-  --studio-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --studio-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 
