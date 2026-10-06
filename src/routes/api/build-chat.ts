@@ -391,7 +391,11 @@ export const Route = createFileRoute("/api/build-chat")({
         const existingFiles = await loadFiles();
         const lastUser = [...messages].reverse().find((m) => m.role === "user");
         const lastUserText = lastUser ? textOf(lastUser) : "";
-        const { intent, confidence } = await classifyIntent(lastUserText, false);
+        // The user already has turns in this project (a brief, questions, a
+        // plan) AND the Build toggle is on — a bare "go ahead / start" reply
+        // is the real continuation of that thread, not idle chit-chat.
+        const buildContinuation = body.mode === "build" && messages.length > 1;
+        const { intent, confidence } = await classifyIntent(lastUserText, false, buildContinuation);
         const intentLabel: Record<IntentClass, string> = {
           conversation: "conversation",
           real_action: "real_action",
@@ -416,7 +420,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 ``,
                 `CONVERSATION MODE: reply naturally in plain text — call no tools, create no files, show no execution steps.`,
                 `- Answer the user's message directly, in at most 2-3 short sentences unless they clearly ask for more.`,
-                `- If they ask you to build, change or research something, say you will do it as soon as they send it as a Build-mode request.`,
+                `- If they ask you to build, change or research something: look at the Build/Plan toggle already in their request. If it is on "Build", tell them in one sentence that you're starting now and nothing else needs to be typed — never ask them to resend a special phrase. If it is on "Plan", tell them to switch the toggle to Build when they're ready.`,
                 `- Never claim a file was created or a tool was run.`,
               ].join("\n")
             : [

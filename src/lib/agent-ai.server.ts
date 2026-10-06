@@ -93,6 +93,16 @@ Never invent capabilities you don't have. Always say which model powers you accu
 export async function classifyIntent(
   message: string,
   hasMention: boolean,
+  // True when the UI's Build/Plan toggle is on "Build" AND this project
+  // already has prior turns (a brief, a plan, or clarifying answers already
+  // in the thread). A bare "go ahead / start working / do it" follow-up has
+  // no buildable keywords on its own, so the classifier used to read it as
+  // idle chit-chat and loop the user back to "send it as a Build-mode
+  // request" forever — even though they had already switched the toggle to
+  // Build. That literal "Build mode: ..." phrase is a dead instruction from
+  // before the toggle existed; the toggle itself is now the only signal that
+  // should matter, so a continuation like this is treated as the real thing.
+  buildContinuation = false,
 ): Promise<{ intent: IntentClass; confidence: number }> {
   const normalized = message.trim().toLowerCase();
   const explicitBuildIntent =
@@ -103,6 +113,14 @@ export async function classifyIntent(
       normalized,
     );
   if (explicitBuildIntent) return { intent: "code_generation", confidence: 0.99 };
+
+  // A short "go/proceed" reply while the Build toggle is already on and the
+  // thread has prior context: act, don't ask for the magic phrase again.
+  const proceedPhrase =
+    /^(ok(ay)?[,. ]*)?(please[, ]*)?(go ahead|go for it|do it|start( it)?( now)?|begin|proceed|continue|build it( now)?|make it|let'?s go|yes[,. ]*(go|build|proceed|do it)?|start (building|working)( now)?|please start working( now)?)[!. ]*$/i;
+  if (buildContinuation && proceedPhrase.test(normalized)) {
+    return { intent: "code_generation", confidence: 0.95 };
+  }
 
   // ---------- Speed fast paths: classify with ZERO model calls ----------
   // A full LLM classification round-trip sat in front of every reply, adding
