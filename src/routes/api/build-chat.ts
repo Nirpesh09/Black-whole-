@@ -2867,8 +2867,18 @@ export const Route = createFileRoute("/api/build-chat")({
               });
             }
           },
-          onError: (error: unknown) => describeAiError(error, modelId).message,
-          onFinish: async ({ responseMessage }: { responseMessage?: UIMessage }) => {
+          onError: (error: unknown) => {
+            const described = describeAiError(error, modelId).message;
+            streamErrorMessage = described;
+            return described;
+          },
+          onFinish: async ({
+            responseMessage,
+            finishReason,
+          }: {
+            responseMessage?: UIMessage;
+            finishReason?: string;
+          }) => {
             try {
               if (lastUser) {
                 await supabase.from("messages").insert({
@@ -2879,7 +2889,29 @@ export const Route = createFileRoute("/api/build-chat")({
                   parts: JSON.parse(JSON.stringify({ ui: lastUser.parts ?? [] })),
                 });
               }
-              if (responseMessage) {
+              const errorSummary =
+                streamErrorMessage ||
+                (finishReason === "error" ? "The run ended with an error." : null);
+              if (errorSummary) {
+                // The run failed mid-stream: responseMessage is always defined even
+                // in error scenarios, so check errorSummary first so history still
+                // shows the error summary instead of an empty/broken reply.
+                await supabase.from("messages").insert({
+                  project_id: projectId,
+                  user_id: userId,
+                  role: "assistant",
+                  content: errorSummary,
+                  parts: JSON.parse(
+                    JSON.stringify({
+                      ui: [
+                        { type: "data-run-error", data: { message: errorSummary } },
+                        { type: "text", text: errorSummary },
+                      ],
+                      intent_classification: intent,
+                    }),
+                  ),
+                });
+              } else if (responseMessage) {
                 await supabase.from("messages").insert({
                   project_id: projectId,
                   user_id: userId,
@@ -2888,24 +2920,6 @@ export const Route = createFileRoute("/api/build-chat")({
                   parts: JSON.parse(
                     JSON.stringify({
                       ui: responseMessage.parts ?? [],
-                      intent_classification: intent,
-                    }),
-                  ),
-                });
-              } else if (streamErrorMessage) {
-                // The run failed mid-stream: responseMessage is undefined, but
-                // history must still show what happened instead of nothing.
-                await supabase.from("messages").insert({
-                  project_id: projectId,
-                  user_id: userId,
-                  role: "assistant",
-                  content: streamErrorMessage,
-                  parts: JSON.parse(
-                    JSON.stringify({
-                      ui: [
-                        { type: "data-run-error", data: { message: streamErrorMessage } },
-                        { type: "text", text: streamErrorMessage },
-                      ],
                       intent_classification: intent,
                     }),
                   ),
