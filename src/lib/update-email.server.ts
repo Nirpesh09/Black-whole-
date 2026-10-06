@@ -14,8 +14,8 @@ export { emailHtml, subjectFor, tiersForAudience } from "./update-email-template
 export type { Audience, Tier } from "./update-email-template";
 
 const RESEND_GATEWAY = "https://connector-gateway.lovable.dev/resend/emails";
-const FROM = "Black Whole <onboarding@resend.dev>";
-const FROM_ADDR = "onboarding@resend.dev"; // bare address for the BCC sender line
+const FROM = "Black Whole <updates@blackwhole.online>";
+const FROM_ADDR = "updates@blackwhole.online"; // bare address for the BCC sender line
 const CHUNK = 45; // Resend accepts up to 50 recipients per message; keep headroom.
 
 export const announcementInputSchema = z.object({

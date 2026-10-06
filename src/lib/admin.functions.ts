@@ -476,7 +476,7 @@ async function sendModerationEmail(to: string, subject: string, text: string) {
       "X-Connection-Api-Key": RESEND_API_KEY,
     },
     body: JSON.stringify({
-      from: "Black Whole <onboarding@resend.dev>",
+      from: "Black Whole <updates@blackwhole.online>",
       to: [to],
       subject,
       text,
