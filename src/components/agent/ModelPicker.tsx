@@ -63,7 +63,7 @@ export function ModelPicker({
   onChange: (id: string) => void;
 }) {
   const { user } = useAuth();
-  const { isPro, isPremium } = useSubscription();
+  const { isPro, isPremium, loading: subLoading } = useSubscription();
   const { data: me } = useMe(!!user);
   const [open, setOpen] = useState(false);
   const [providersOpen, setProvidersOpen] = useState(false);
@@ -83,12 +83,24 @@ export function ModelPicker({
   });
 
   useEffect(() => {
-    if (!user || isPro || owner) return;
+    // Wait until the subscription actually resolved. It loads async and
+    // starts as `false`, so running earlier forced "Connect your own" onto
+    // Pro/Premium accounts during the gap — and because `choose` persists to
+    // localStorage, the account stayed bricked on the blocked BYOK
+    // placeholder ("before building on the free plan") forever after.
+    if (!user || subLoading) return;
+    if (isPro || owner) {
+      // Self-heal accounts the pre-fix race already wrote "connect-own" into.
+      // That placeholder can never run a build, so a Pro user stuck on it is
+      // a bug, not a choice.
+      if (value === CONNECT_OWN_MODEL_ID) onChange(DEFAULT_MODEL_ID);
+      return;
+    }
     if (value.startsWith("connection:")) return;
     const firstConnection = connections.find((connection) => ((connection.available_models as string[] | null) ?? []).length > 0);
     const firstModel = (firstConnection?.available_models as string[] | null)?.[0];
     onChange(firstConnection && firstModel ? `connection:${firstConnection.id}:${firstModel}` : CONNECT_OWN_MODEL_ID);
-  }, [connections, isPro, owner, onChange, user, value]);
+  }, [connections, isPro, owner, onChange, user, value, subLoading]);
 
   const byok = value.startsWith("connection:");
   const byokModel = byok ? value.split(":").slice(2).join(":") : null;

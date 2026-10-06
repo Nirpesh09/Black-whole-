@@ -37,7 +37,7 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
     return {
       status,
       kind: "credits",
-      message: `AI credits for this workspace are exhausted, so no model can generate right now${model}. Top up the AI credits and the build will work again — this is a billing limit, not a bug in the site builder.`,
+      message: `The model provider is out of credits right now${model}, so the run stopped before generating. If you are on your own connected provider key, top up that key's balance in your provider dashboard and retry. On a Black Whole hosted model (Power/Max/Ultra), the platform's shared provider budget needs a top-up by the site owner — your Black Whole plan itself is fine.`,
     };
   }
   if (status === 429 || /rate_limit|rate limited/i.test(raw)) {

@@ -420,7 +420,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 ``,
                 `CONVERSATION MODE: reply naturally in plain text — call no tools, create no files, show no execution steps.`,
                 `- Answer the user's message directly, in at most 2-3 short sentences unless they clearly ask for more.`,
-                `- If they ask you to build, change or research something: look at the Build/Plan toggle already in their request. If it is on "Build", tell them in one sentence that you're starting now and nothing else needs to be typed — never ask them to resend a special phrase. If it is on "Plan", tell them to switch the toggle to Build when they're ready.`,
+                `- If they ask you to build, change or research something: tell them to send it as their next message with the Build/Plan toggle on "Build" and you will build it for real. Never ask them to type any special phrase, and never claim work already started.`,
                 `- Never claim a file was created or a tool was run.`,
               ].join("\n")
             : [

@@ -114,15 +114,9 @@ export async function classifyIntent(
     );
   if (explicitBuildIntent) return { intent: "code_generation", confidence: 0.99 };
 
-  // A short "go/proceed" reply while the Build toggle is already on and the
-  // thread has prior context: act, don't ask for the magic phrase again.
-  const proceedPhrase =
-    /^(ok(ay)?[,. ]*)?(please[, ]*)?(go ahead|go for it|do it|start( it)?( now)?|begin|proceed|continue|build it( now)?|make it|let'?s go|yes[,. ]*(go|build|proceed|do it)?|start (building|working)( now)?|please start working( now)?)[!. ]*$/i;
-  if (buildContinuation && proceedPhrase.test(normalized)) {
-    return { intent: "code_generation", confidence: 0.95 };
-  }
-
   // ---------- Speed fast paths: classify with ZERO model calls ----------
+  // Chit-chat and agent questions are recognisable in pure regex and always
+  // stay conversational, even in Build mode.
   // A full LLM classification round-trip sat in front of every reply, adding
   // seconds of dead time (or a whole quota window when the key was rate
   // limited) before the first streamed word. The most common messages —
@@ -137,10 +131,25 @@ export async function classifyIntent(
   }
   if (aboutAgent.test(normalized)) return { intent: "conversation", confidence: 0.95 };
 
-  try {
-    const { text } = await generateText({
-      model: geminiModel("flash"),
-      system: `You are an intent classifier for Black Whole Agent. Read the user's latest message and
+  // The Build toggle is the user's explicit instruction to BUILD. When it is
+  // on and this thread already has turns (a brief, a plan, clarifying
+  // answers, or an earlier build), ANY non-trivial follow-up is a build
+  // continuation: a go-ahead, a design answer, a change request. Never hand
+  // it to the single-message classifier, which sees it in isolation and used
+  // to read it as idle chit-chat, looping the user back to "send it as a
+  // Build-mode request" forever. The model round trip is skipped too, so
+  // the run starts immediately.
+  if (buildContinuation) {
+    return { intent: "code_generation", confidence: 0.95 };
+  }
+
+  // The primary provider (the project's own Google key when configured)
+  // can be missing, exhausted or revoked — and when it dies every ambiguous
+  // message silently collapsed to CONVERSATION, so the agent chatted and
+  // never built even with the Build toggle on. On failure, retry once
+  // through the Lovable gateway, which is the same path the actual build
+  // model already uses and therefore known to work.
+  const system = `You are an intent classifier for Black Whole Agent. Read the user's latest message and
 classify it as EXACTLY one of these labels. Respond with ONLY "LABEL CONFIDENCE" where
 CONFIDENCE is a number 0-100.
 
@@ -153,21 +162,35 @@ CODE_GENERATION = unambiguously asks to build/create/generate/modify a website, 
 
 Rules: If it is not UNAMBIGUOUSLY code generation or a real action, choose CONVERSATION.
 When in doubt, prefer CONVERSATION. Never choose CODE_GENERATION for plain conversation.
-${hasMention ? "Note: the user @mentioned a project, so questions about that project are usually REAL_ACTION (query_project_data), and 'update/change the site' is CODE_GENERATION." : ""}`,
-      prompt: message.slice(0, 2000),
-    });
+${hasMention ? "Note: the user @mentioned a project, so questions about that project are usually REAL_ACTION (query_project_data), and 'update/change the site' is CODE_GENERATION." : ""}`;
 
-    const raw = text.trim().toUpperCase();
+  const parse = (rawText: string): { intent: IntentClass; confidence: number } => {
+    const raw = rawText.trim().toUpperCase();
     let intent: IntentClass = "conversation";
     if (raw.startsWith("CODE_GENERATION")) intent = "code_generation";
     else if (raw.startsWith("REAL_ACTION")) intent = "real_action";
     else intent = "conversation";
-
     const m = raw.match(/(\d{1,3})/);
     let confidence = m ? Math.min(100, parseInt(m[1], 10)) / 100 : 0.7;
     if (!Number.isFinite(confidence)) confidence = 0.7;
     return { intent, confidence };
-  } catch {
+  };
+
+  // getModelProvider is the same constructor the build model itself uses:
+  // own Google key first with an automatic replay on the Lovable gateway when
+  // the key is missing, exhausted or rejected. geminiModel() (used before)
+  // had no such fallback, so a dead key silently made every ambiguous
+  // message CONVERSATION.
+  try {
+    const { getModelProvider } = await import("@/lib/ai-gateway.server");
+    const { text } = await generateText({
+      model: getModelProvider("power"),
+      system,
+      prompt: message.slice(0, 2000),
+    });
+    return parse(text);
+  } catch (err) {
+    console.error("[classifyIntent] model call failed on both providers", err);
     return { intent: explicitBuildIntent ? "code_generation" : "conversation", confidence: 0.5 };
   }
 }
