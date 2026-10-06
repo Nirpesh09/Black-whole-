@@ -13,13 +13,13 @@
     "server": {
       "name": "warp-mcp",
       "version": "0.1.0",
-      "title": "Black Hole Superagent MCP"
+      "title": "Black Whole Superagent MCP"
     },
     "tools": [
       {
         "name": "list_projects",
         "title": "List projects",
-        "description": "List the signed-in user's Black Hole projects, most recently updated first.",
+        "description": "List the signed-in user's Black Whole projects, most recently updated first.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -41,7 +41,7 @@
       {
         "name": "get_project",
         "title": "Get project",
-        "description": "Fetch a single Black Hole project owned by the signed-in user, including its generated HTML.",
+        "description": "Fetch a single Black Whole project owned by the signed-in user, including its generated HTML.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -66,7 +66,7 @@
       {
         "name": "create_project",
         "title": "Create project",
-        "description": "Create a new Black Hole project for the signed-in user with a name and an optional prompt.",
+        "description": "Create a new Black Whole project for the signed-in user with a name and an optional prompt.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -96,7 +96,7 @@
       {
         "name": "update_project",
         "title": "Update project",
-        "description": "Update fields on a Black Hole project owned by the signed-in user (name, prompt, status, or published flag).",
+        "description": "Update fields on a Black Whole project owned by the signed-in user (name, prompt, status, or published flag).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
