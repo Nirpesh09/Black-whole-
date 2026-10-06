@@ -100,7 +100,7 @@ export function HeroComposer({
   const reduceMotion = useReducedMotion();
 
   const [isFocused, setIsFocused] = useState(false);
-  const [particles, setParticles] = useState<{ id: number; x: number; y: number; color: string }[]>([]);
+  const [particles, setParticles] = useState<{ id: number; x: number; y: number; color: string; rotate: number; scale: number; isStar: boolean }[]>([]);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
@@ -143,13 +143,30 @@ export function HeroComposer({
   function triggerParticleBurst() {
     if (reduceMotion) return;
     const colors = ["#6366f1", "#0284c7", "#a855f7", "#10b981", "#f59e0b"];
-    const burst = Array.from({ length: 14 }, (_, i) => ({
+    const burst = Array.from({ length: 20 }, (_, i) => ({
       id: Date.now() + i,
-      x: (Math.random() - 0.5) * 160,
-      y: -Math.random() * 80 - 20,
+      x: (Math.random() - 0.5) * 200,
+      y: -Math.random() * 120 - 20,
       color: colors[Math.floor(Math.random() * colors.length)]!,
+      rotate: Math.random() * 360,
+      scale: Math.random() * 1.5 + 0.5,
+      isStar: Math.random() > 0.6,
     }));
-    setParticles(burst);
+    
+    const ring = Array.from({ length: 8 }, (_, i) => {
+      const angle = (i / 8) * Math.PI * 2;
+      return {
+        id: Date.now() + 100 + i,
+        x: Math.cos(angle) * 80,
+        y: Math.sin(angle) * 80 - 20,
+        color: colors[i % colors.length]!,
+        rotate: 0,
+        scale: 1,
+        isStar: false,
+      };
+    });
+    
+    setParticles([...burst, ...ring]);
     setTimeout(() => setParticles([]), 900);
   }
 
@@ -208,15 +225,29 @@ export function HeroComposer({
   }
 
   return (
-    <div className="relative w-full max-w-[800px] mx-auto">
+    <motion.div 
+      className="relative w-full max-w-[800px] mx-auto"
+      animate={{
+        y: isFocused ? -4 : 0,
+        scale: isFocused ? 1.005 : 1
+      }}
+      transition={{ type: "spring", stiffness: 300, damping: 20 }}
+    >
       {/* Outer ambient glow halo that illuminates on focus */}
       <motion.div
         className="pointer-events-none absolute -inset-2 rounded-[32px] blur-xl transition-opacity duration-500"
-        animate={{
-          opacity: isFocused ? 0.7 : 0.25,
-          scale: isFocused ? 1.01 : 0.99,
+        animate={isFocused ? {
+          opacity: 0.7,
+          scale: [1, 1.02, 1],
+        } : {
+          opacity: 0.25,
+          scale: 0.99,
         }}
-        transition={{ duration: 0.4 }}
+        transition={{ 
+          duration: isFocused ? 4 : 0.4, 
+          repeat: isFocused ? Infinity : 0,
+          ease: "easeInOut" 
+        }}
         style={{
           background:
             "linear-gradient(135deg, rgba(99,102,241,0.2) 0%, rgba(14,165,233,0.18) 50%, rgba(168,85,247,0.15) 100%)",
@@ -226,185 +257,222 @@ export function HeroComposer({
 
       {/* Main Glass Shell */}
       <div
-        className={`relative rounded-[28px] bg-white/95 backdrop-blur-2xl transition-all duration-300 border ${
-          isFocused
-            ? "border-indigo-500/70 shadow-[0_20px_50px_-10px_rgba(99,102,241,0.18),0_0_0_3px_rgba(99,102,241,0.1)]"
-            : "border-slate-200/90 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.08)] hover:border-slate-300"
+        className={`relative rounded-[28px] p-[1px] transition-all duration-300 ${
+          isFocused 
+            ? "shadow-[0_20px_50px_-10px_rgba(99,102,241,0.18)]" 
+            : "shadow-[0_16px_40px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_16px_40px_-12px_rgba(15,23,42,0.12)]"
         }`}
       >
-        <div className="p-5 sm:p-6 pb-4">
-          <label htmlFor="hero-prompt-input" className="sr-only">
-            {placeholder}
-          </label>
-          <textarea
-            id="hero-prompt-input"
-            ref={handleRef}
-            value={value}
-            onChange={(e) => onChange(e.target.value.slice(0, MAX_CHARACTERS))}
-            onKeyDown={handleKeyDown}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            placeholder={placeholder}
-            rows={2}
-            className="w-full resize-none bg-transparent font-sans text-base sm:text-[18px] leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none"
-          />
-
-          {/* Action Row */}
-          <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
-            {/* Left Controls: Attach, Mode, Reasoning, Model */}
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              {/* Attach Button */}
-              <AnimatedButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                icon={<Paperclip className="h-3.5 w-3.5 text-slate-500" />}
-                className="text-slate-600 hover:text-slate-900 text-xs font-medium"
-              >
-                <span className="hidden sm:inline">Attach</span>
-              </AnimatedButton>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                className="hidden"
-                onChange={handleAttachFiles}
-                aria-hidden="true"
+        {!isFocused && <div className="absolute inset-0 rounded-[28px] border border-slate-200/90 pointer-events-none" />}
+        {isFocused && (
+          <div className="absolute inset-0 rounded-[28px] overflow-hidden">
+            <div className="absolute -inset-[100%] animate-[spin_3s_linear_infinite]" 
+                 style={{ background: 'conic-gradient(from 0deg, transparent 0%, rgba(99,102,241,0.8) 25%, transparent 50%, rgba(168,85,247,0.8) 75%, transparent 100%)' }} 
+            />
+          </div>
+        )}
+        <div className="relative rounded-[27px] bg-white/95 backdrop-blur-2xl">
+          <div className="p-5 sm:p-6 pb-4">
+            <label htmlFor="hero-prompt-input" className="sr-only">
+              {placeholder}
+            </label>
+            <div className="relative">
+              <textarea
+                id="hero-prompt-input"
+                ref={handleRef}
+                value={value}
+                onChange={(e) => onChange(e.target.value.slice(0, MAX_CHARACTERS))}
+                onKeyDown={handleKeyDown}
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => setIsFocused(false)}
+                placeholder={placeholder}
+                rows={2}
+                className="w-full resize-none bg-transparent font-sans text-base sm:text-[18px] leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none"
               />
-
-              {/* Mode Segmented Control */}
-              <div
-                className="flex items-center p-0.5 rounded-full bg-slate-100/90 border border-slate-200/70"
-                role="radiogroup"
-                aria-label="Build Mode"
-              >
-                {MODES.map((item) => {
-                  const active = mode === item.id;
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      title={item.hint}
-                      onClick={() => onModeChange(item.id)}
-                      className="relative px-3 py-1 rounded-full text-xs font-semibold transition-colors duration-200 outline-none focus-visible:ring-1 focus-visible:ring-indigo-500"
-                    >
-                      {active && (
-                        <motion.div
-                          layoutId="composer-mode-pill"
-                          className="absolute inset-0 rounded-full bg-white shadow-[0_1px_4px_rgba(15,23,42,0.12)] border border-slate-200/60"
-                          transition={{ type: "spring", stiffness: 450, damping: 30 }}
-                        />
-                      )}
-                      <span
-                        className={`relative z-10 flex items-center gap-1.5 ${
-                          active ? "text-indigo-600 font-bold" : "text-slate-500 hover:text-slate-800"
-                        }`}
-                      >
-                        <Icon className="h-3 w-3" />
-                        {item.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Reasoning Selector */}
-              <div className="relative inline-flex items-center">
-                <Brain className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                <select
-                  value={reasoning}
-                  onChange={(e) => onReasoningChange(e.target.value as ReasoningLevel)}
-                  aria-label="Reasoning level"
-                  className="h-7 pl-7 pr-6 rounded-full bg-slate-100/80 border border-slate-200/70 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-200/60 transition-colors cursor-pointer appearance-none"
-                >
-                  {REASONING_LEVELS.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2 h-3 w-3 text-slate-400" />
-              </div>
-
-              {/* Model Picker */}
-              <ModelPicker value={modelId} onChange={onModelChange} />
-
-              {/* Speech Dictation */}
-              {speechSupported && (
-                <AnimatedButton
-                  type="button"
-                  variant={listening ? "glow" : "ghost"}
-                  size="icon-sm"
-                  onClick={toggleVoice}
-                  aria-label={listening ? "Stop recording" : "Dictate prompt"}
-                  title={listening ? "Stop recording" : "Dictate prompt"}
-                  className={listening ? "ring-2 ring-red-500 text-red-600 animate-pulse" : ""}
-                >
-                  <Mic className="h-3.5 w-3.5" />
-                </AnimatedButton>
+              {isFocused && value.length === 0 && (
+                <motion.div
+                  className="absolute top-[3px] left-[1px] w-[2px] h-[22px] bg-indigo-500 pointer-events-none"
+                  animate={{ opacity: [1, 0] }}
+                  transition={{ duration: 1.1, repeat: Infinity, ease: "linear" }}
+                />
               )}
-
-              {extraControls}
             </div>
 
-            {/* Right Controls: Character counter & The Woken-Up Launch Button */}
-            <div className="relative flex items-center gap-3 ml-auto">
-              {/* Character Limit */}
-              <span
-                className={`hidden sm:inline text-[11px] tabular-nums font-medium ${
-                  overLimit ? "text-red-600 font-bold" : "text-slate-400"
-                }`}
-              >
-                {value.length}/{MAX_CHARACTERS}
-              </span>
+            {/* Action Row */}
+            <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+              {/* Left Controls: Attach, Mode, Reasoning, Model */}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                {/* Attach Button */}
+                <AnimatedButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  icon={<Paperclip className="h-3.5 w-3.5 text-slate-500" />}
+                  className="text-slate-600 hover:text-slate-900 text-xs font-medium"
+                >
+                  <span className="hidden sm:inline">Attach</span>
+                </AnimatedButton>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={handleAttachFiles}
+                  aria-hidden="true"
+                />
 
-              {/* Particle Burst Container */}
-              <AnimatePresence>
-                {particles.map((p) => (
-                  <motion.span
-                    key={p.id}
-                    initial={{ opacity: 1, scale: 0, x: 0, y: 0 }}
-                    animate={{
-                      opacity: 0,
-                      scale: Math.random() * 1.5 + 0.5,
-                      x: p.x,
-                      y: p.y,
-                    }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.8, ease: STUDIO_EASE }}
-                    className="pointer-events-none absolute left-1/2 top-1/2 h-2 w-2 rounded-full"
-                    style={{ backgroundColor: p.color }}
-                  />
-                ))}
-              </AnimatePresence>
+                {/* Mode Segmented Control */}
+                <div
+                  className="flex items-center p-0.5 rounded-full bg-slate-100/90 border border-slate-200/70"
+                  role="radiogroup"
+                  aria-label="Build Mode"
+                >
+                  {MODES.map((item) => {
+                    const active = mode === item.id;
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        title={item.hint}
+                        onClick={() => onModeChange(item.id)}
+                        className="relative px-3 py-1 rounded-full text-xs font-semibold transition-colors duration-200 outline-none focus-visible:ring-1 focus-visible:ring-indigo-500"
+                      >
+                        {active && (
+                          <motion.div
+                            layoutId="composer-mode-pill"
+                            initial={{ scale: 1 }}
+                            animate={{ scale: [1, 1.05, 1] }}
+                            className="absolute inset-0 rounded-full bg-white shadow-[0_1px_4px_rgba(15,23,42,0.12),0_0_8px_rgba(99,102,241,0.2)] border border-slate-200/60"
+                            transition={{ type: "spring", stiffness: 450, damping: 30 }}
+                          />
+                        )}
+                        <span
+                          className={`relative z-10 flex items-center gap-1.5 ${
+                            active ? "text-indigo-600 font-bold" : "text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          <Icon className="h-3 w-3" />
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-              {/* The "Waking Up" Launch Button */}
-              <AnimatedButton
-                type="button"
-                variant={ready ? "accent" : "secondary"}
-                size="md"
-                onClick={handleFormSubmit}
-                disabled={!ready || overLimit}
-                loading={creating}
-                icon={
-                  creating ? undefined : ready ? (
-                    <Rocket className="h-4 w-4" />
-                  ) : (
-                    <Sparkles className="h-4 w-4 text-slate-400" />
-                  )
-                }
-                className={`px-5 font-bold transition-all duration-300 ${
-                  ready
-                    ? "ring-2 ring-indigo-400/50 shadow-[0_4px_24px_-2px_rgba(99,102,241,0.45)] animate-[pulse_3s_ease-in-out_infinite]"
-                    : "text-slate-400 border-slate-200/80 bg-slate-50"
-                }`}
-              >
-                {creating ? "Launching…" : ready ? "Launch App" : "Ready"}
-              </AnimatedButton>
+                {/* Reasoning Selector */}
+                <div className="relative inline-flex items-center">
+                  <Brain className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <select
+                    value={reasoning}
+                    onChange={(e) => onReasoningChange(e.target.value as ReasoningLevel)}
+                    aria-label="Reasoning level"
+                    className="h-7 pl-7 pr-6 rounded-full bg-slate-100/80 border border-slate-200/70 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-200/60 transition-colors cursor-pointer appearance-none"
+                  >
+                    {REASONING_LEVELS.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2 h-3 w-3 text-slate-400" />
+                </div>
+
+                {/* Model Picker */}
+                <ModelPicker value={modelId} onChange={onModelChange} />
+
+                {/* Speech Dictation */}
+                {speechSupported && (
+                  <AnimatedButton
+                    type="button"
+                    variant={listening ? "glow" : "ghost"}
+                    size="icon-sm"
+                    onClick={toggleVoice}
+                    aria-label={listening ? "Stop recording" : "Dictate prompt"}
+                    title={listening ? "Stop recording" : "Dictate prompt"}
+                    className={listening ? "ring-2 ring-red-500 text-red-600 animate-pulse" : ""}
+                  >
+                    <Mic className="h-3.5 w-3.5" />
+                  </AnimatedButton>
+                )}
+
+                {extraControls}
+              </div>
+
+              {/* Right Controls: Character counter & The Woken-Up Launch Button */}
+              <div className="relative flex items-center gap-3 ml-auto">
+                {/* Character Limit */}
+                <span
+                  className={`hidden sm:inline text-[11px] tabular-nums font-medium ${
+                    overLimit ? "text-red-600 font-bold" : "text-slate-400"
+                  }`}
+                >
+                  {value.length}/{MAX_CHARACTERS}
+                </span>
+
+                {/* Particle Burst Container */}
+                <AnimatePresence>
+                  {particles.map((p) => (
+                    <motion.div
+                      key={p.id}
+                      initial={{ opacity: 1, scale: 0, x: 0, y: 0, rotate: 0 }}
+                      animate={{
+                        opacity: 0,
+                        scale: p.scale,
+                        x: p.x,
+                        y: p.y,
+                        rotate: p.rotate,
+                      }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.8, ease: STUDIO_EASE }}
+                      className={`pointer-events-none absolute left-1/2 top-1/2 flex items-center justify-center ${p.isStar ? "text-lg leading-none" : "h-2 w-2 rounded-full"}`}
+                      style={p.isStar ? { color: p.color } : { backgroundColor: p.color }}
+                    >
+                      {p.isStar && "★"}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+
+                {/* The "Waking Up" Launch Button */}
+                <div className="relative">
+                  {ready && (
+                    <div className="absolute -inset-1 rounded-full overflow-hidden pointer-events-none opacity-50 z-0">
+                      <div className="absolute -inset-[100%] animate-[spin_4s_linear_infinite]" 
+                           style={{ background: 'conic-gradient(from 0deg, transparent, rgba(99,102,241,0.4) 50%, transparent)' }} 
+                      />
+                    </div>
+                  )}
+                  <motion.div whileHover={ready ? { scale: 1.05 } : {}} transition={{ type: "spring", stiffness: 400, damping: 10 }} className="relative z-10">
+                    <AnimatedButton
+                      type="button"
+                      variant={ready ? "accent" : "secondary"}
+                      size="md"
+                      onClick={handleFormSubmit}
+                      disabled={!ready || overLimit}
+                      loading={creating}
+                      icon={
+                        creating ? undefined : ready ? (
+                          <motion.div animate={{ y: [0, -2, 0] }} transition={{ duration: 2, repeat: Infinity }}>
+                            <Rocket className="h-4 w-4" />
+                          </motion.div>
+                        ) : (
+                          <Sparkles className="h-4 w-4 text-slate-400" />
+                        )
+                      }
+                      className={`px-5 font-bold transition-all duration-300 ${
+                        ready
+                          ? "ring-2 ring-indigo-400/50 shadow-[0_4px_24px_-2px_rgba(99,102,241,0.45)] animate-[pulse_3s_ease-in-out_infinite]"
+                          : "text-slate-400 border-slate-200/80 bg-slate-50"
+                      }`}
+                    >
+                      {creating ? "Launching…" : ready ? "Launch App" : "Ready"}
+                    </AnimatedButton>
+                  </motion.div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -420,6 +488,6 @@ export function HeroComposer({
         <span className="text-slate-300">·</span>
         <span>Black Whole handles full stack planning, code & preview</span>
       </div>
-    </div>
+    </motion.div>
   );
 }

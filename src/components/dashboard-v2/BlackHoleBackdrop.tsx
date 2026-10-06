@@ -2,6 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, useReducedMotion } from "framer-motion";
 import { createRenderer } from "@/components/dashboard/optimized-black-hole-utils/renderer";
 
+const PARTICLES = [
+  { color: '#818cf8', x: [-150, 200, -150], y: [-100, 150, -100], dur: 22, delay: 0 },
+  { color: '#38bdf8', x: [200, -180, 200], y: [120, -140, 120], dur: 25, delay: -5 },
+  { color: '#c084fc', x: [-250, 100, -250], y: [180, -200, 180], dur: 18, delay: -10 },
+  { color: '#818cf8', x: [100, -220, 100], y: [-250, 150, -250], dur: 28, delay: -2 },
+  { color: '#38bdf8', x: [-50, 250, -50], y: [220, -100, 220], dur: 20, delay: -15 },
+  { color: '#c084fc', x: [180, -120, 180], y: [50, -280, 50], dur: 24, delay: -8 },
+  { color: '#818cf8', x: [-200, 80, -200], y: [-180, 250, -180], dur: 30, delay: -12 },
+  { color: '#38bdf8', x: [250, -250, 250], y: [-80, 100, -80], dur: 26, delay: -7 },
+];
+
 /**
  * Living Black Hole backdrop calibrated specifically for the Light Theme Studio OS.
  * Features:
@@ -57,9 +68,41 @@ export function BlackHoleBackdrop() {
   }, [reduceMotion, mouseX, mouseY]);
 
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden select-none" aria-hidden="true">
+    <motion.div 
+      initial={reduceMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.05 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 1.5, ease: "easeOut" }}
+      className="absolute inset-0 pointer-events-none overflow-hidden select-none" 
+      aria-hidden="true"
+    >
+      <style>{`
+        @keyframes aurora_shift {
+          0% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+        @keyframes lens_sweep {
+          0% { background-position: 200% 50%; }
+          100% { background-position: -200% 50%; }
+        }
+        @keyframes ring_breathe {
+          0%, 100% { stroke-opacity: 0.1; }
+          50% { stroke-opacity: 0.5; }
+        }
+      `}</style>
+
       {/* Daylight ambient background glow layers */}
       <div className="absolute inset-0 bg-radial from-transparent via-slate-50/40 to-slate-100/80" />
+
+      {/* Aurora Borealis Gradient Shift */}
+      <div 
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[1200px] h-[800px] rounded-full blur-3xl opacity-25"
+        style={{
+          background: "linear-gradient(270deg, #c7d2fe, #bae6fd, #ddd6fe)",
+          backgroundSize: "400% 400%",
+          animation: reduceMotion ? "none" : "aurora_shift 15s ease infinite",
+        }}
+      />
 
       {/* Floating subtle orbital rings */}
       <motion.div
@@ -95,6 +138,19 @@ export function BlackHoleBackdrop() {
             stroke="rgba(99, 102, 241, 0.12)"
             strokeWidth="1"
           />
+          {/* Enhanced 3rd Ring */}
+          <circle
+            cx="420"
+            cy="420"
+            r="140"
+            stroke="#a855f7"
+            strokeWidth="1"
+            strokeDasharray="2 6 8 4"
+            style={{
+              transformOrigin: '420px 420px',
+              animation: reduceMotion ? "none" : "spin 60s linear infinite, ring_breathe 8s ease-in-out infinite"
+            }}
+          />
           <defs>
             <linearGradient id="orbitGradient1" x1="0" y1="0" x2="840" y2="840" gradientUnits="userSpaceOnUse">
               <stop stopColor="#6366f1" stopOpacity="0.25" />
@@ -111,7 +167,34 @@ export function BlackHoleBackdrop() {
 
       {/* Atmospheric color halos behind the singularity */}
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[480px] blur-3xl opacity-50">
-        <div className="absolute inset-0 bg-gradient-to-tr from-indigo-300/30 via-sky-300/25 to-amber-200/20 rounded-full" />
+        <motion.div 
+          animate={reduceMotion ? undefined : { scale: [1, 1.08, 1], opacity: [0.4, 0.6, 0.4] }}
+          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute inset-0 bg-gradient-to-tr from-indigo-300/30 via-sky-300/25 to-amber-200/20 rounded-full" 
+        />
+      </div>
+
+      {/* Floating Particle Field */}
+      <div className="absolute inset-0 z-10 pointer-events-none">
+        {!reduceMotion && PARTICLES.map((p, i) => (
+          <motion.div
+            key={i}
+            className="absolute left-1/2 top-1/2 w-[3px] h-[3px] rounded-full blur-[1px]"
+            style={{ backgroundColor: p.color }}
+            animate={{
+              x: p.x,
+              y: p.y,
+              opacity: [0, 0.8, 0],
+              scale: [0.8, 1.5, 0.8]
+            }}
+            transition={{
+              duration: p.dur,
+              repeat: Infinity,
+              ease: "linear",
+              delay: p.delay
+            }}
+          />
+        ))}
       </div>
 
       {/* The Ray-Traced Black Hole Canvas with feathered elliptical aperture */}
@@ -120,7 +203,7 @@ export function BlackHoleBackdrop() {
           x: reduceMotion ? 0 : parallaxX,
           y: reduceMotion ? 0 : parallaxY,
         }}
-        className="absolute inset-0 flex items-center justify-center"
+        className="absolute inset-0 flex items-center justify-center z-20"
       >
         <div
           className="relative w-full max-w-[1200px] h-[580px] sm:h-[640px] overflow-hidden"
@@ -140,8 +223,20 @@ export function BlackHoleBackdrop() {
         </div>
       </motion.div>
 
+      {/* Gravitational Lens Distortion Line */}
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[1px] opacity-[0.06] z-30 mix-blend-overlay">
+        <div 
+          className="w-full h-full"
+          style={{
+            background: "linear-gradient(90deg, transparent 0%, #ffffff 50%, transparent 100%)",
+            backgroundSize: "200% 100%",
+            animation: reduceMotion ? "none" : "lens_sweep 8s linear infinite",
+          }}
+        />
+      </div>
+
       {/* Soft gradient bottom wipe into page content */}
-      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent via-white/60 to-white" />
-    </div>
+      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent via-white/60 to-white z-40" />
+    </motion.div>
   );
 }

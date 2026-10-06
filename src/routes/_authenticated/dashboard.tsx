@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useSpring, useMotionValue, useMotionTemplate } from "framer-motion";
 import { createProject, listProjects } from "@/lib/projects.functions";
 import { useModelChoice } from "@/components/agent/ModelPicker";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
@@ -46,6 +46,17 @@ function firstNameOf(displayName?: string | null): string {
   const trimmed = (displayName ?? "").trim();
   if (!trimmed) return "Builder";
   return trimmed.split(/\s+/)[0] ?? "Builder";
+}
+
+function FooterLink({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <motion.div variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}>
+      <Link to={to} className="group relative inline-block transition-colors hover:text-indigo-600">
+        {children}
+        <span className="absolute -bottom-1 left-0 h-[1px] w-0 bg-indigo-600 transition-all duration-300 ease-out group-hover:w-full" />
+      </Link>
+    </motion.div>
+  );
 }
 
 function Dashboard() {
@@ -119,171 +130,242 @@ function Dashboard() {
   const returning = projects.length > 0;
   const publishedCount = useMemo(() => projects.filter((p) => p.published).length, [projects]);
 
+  // Ambient Cursor Glow
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      mouseX.set(e.clientX);
+      mouseY.set(e.clientY);
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, [mouseX, mouseY]);
+
+  // Scroll Progress Indicator
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
   return (
-    <div className="studio-root relative flex min-h-[100dvh] flex-col bg-slate-50 text-slate-900 selection:bg-indigo-500 selection:text-white">
+    <div
+      className="studio-root relative flex min-h-[100dvh] flex-col bg-slate-50 text-slate-900 selection:bg-indigo-500 selection:text-white"
+      style={{ scrollBehavior: "smooth" }}
+    >
+      {/* Scroll Progress Indicator */}
+      <motion.div
+        className="fixed top-0 left-0 right-0 h-[2px] z-[100] origin-left bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500"
+        style={{ scaleX }}
+      />
+
+      {/* Ambient Cursor Glow */}
+      <motion.div
+        className="pointer-events-none fixed inset-0 z-40"
+        style={{
+          background: useMotionTemplate`radial-gradient(800px circle at ${mouseX}px ${mouseY}px, rgba(99, 102, 241, 0.03), transparent 80%)`,
+        }}
+      />
+
       {/* Cinematic one-time light sweep across the page on initial arrival */}
       {!reduce && (
-        <motion.div
-          initial={{ x: "-100%" }}
-          animate={{ x: "200%" }}
-          transition={{ duration: 1.4, ease: STUDIO_EASE }}
-          className="pointer-events-none fixed inset-0 z-50 bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-12"
-          aria-hidden="true"
-        />
+        <>
+          <motion.div
+            initial={{ x: "-100%" }}
+            animate={{ x: "200%" }}
+            transition={{ duration: 1.4, ease: STUDIO_EASE }}
+            className="pointer-events-none fixed inset-0 z-50 bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-12 w-[150%] -left-[25%]"
+            aria-hidden="true"
+          />
+          <motion.div
+            initial={{ x: "-100%" }}
+            animate={{ x: "200%" }}
+            transition={{ duration: 1.2, ease: STUDIO_EASE, delay: 0.4 }}
+            className="pointer-events-none fixed inset-0 z-50 skew-x-12 w-[40%] blur-[2px] mix-blend-overlay"
+            style={{
+              backgroundImage: "linear-gradient(90deg, transparent, rgba(236,72,153,0.1), rgba(139,92,246,0.3), rgba(56,189,248,0.1), transparent)",
+            }}
+            aria-hidden="true"
+          />
+        </>
       )}
 
-      {/* Glassmorphic Topbar */}
-      <StudioTopbar ultraRuns={ultraRuns} showUltra={isPremium} loading={meLoading} />
+      {/* Page-Level Stagger Wrapper */}
+      <motion.div
+        initial="hidden"
+        animate="show"
+        variants={{
+          hidden: {},
+          show: { transition: { staggerChildren: 0.1 } },
+        }}
+        className="flex flex-col grow relative z-10"
+      >
+        {/* Glassmorphic Topbar */}
+        <motion.div variants={{ hidden: { opacity: 0, y: -10 }, show: { opacity: 1, y: 0 } }}>
+          <StudioTopbar ultraRuns={ultraRuns} showUltra={isPremium} loading={meLoading} />
+        </motion.div>
 
-      <main className="grow">
-        {/* ── HERO SECTION: Singularity & Prompt Composer ──────────────── */}
-        <section
-          ref={heroRef}
-          className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden px-4 pb-20 pt-10 sm:px-6"
-        >
-          {/* Living Black Hole Backdrop calibrated for light theme */}
-          <BlackHoleBackdrop />
+        <main className="grow">
+          {/* ── HERO SECTION: Singularity & Prompt Composer ──────────────── */}
+          <section
+            ref={heroRef}
+            className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden px-4 pb-20 pt-10 sm:px-6"
+          >
+            {/* Living Black Hole Backdrop calibrated for light theme */}
+            <BlackHoleBackdrop />
 
-          <div className="relative z-10 mx-auto flex w-full max-w-[840px] flex-col items-center">
-            {/* Header copy with spring entrance */}
-            <motion.div
-              className="flex flex-col items-center text-center mb-8 sm:mb-9"
-              variants={stagger(0.04, 0.08)}
-              initial="hidden"
-              animate="show"
-            >
+            <div className="relative z-10 mx-auto flex w-full max-w-[840px] flex-col items-center">
+              {/* Header copy with spring entrance */}
               <motion.div
-                variants={rise}
-                className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-white/90 px-3.5 py-1 text-xs font-bold text-indigo-700 shadow-sm backdrop-blur-md mb-3"
+                className="flex flex-col items-center text-center mb-8 sm:mb-9"
+                variants={stagger(0.04, 0.08)}
+                initial="hidden"
+                animate="show"
               >
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-500 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-500" />
-                </span>
-                <span>Studio OS 2.0</span>
-                <span className="text-slate-300">·</span>
-                <span className="text-slate-500 font-medium">Kinetic Workspace</span>
+                <motion.div
+                  variants={rise}
+                  className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-white/90 px-3.5 py-1 text-xs font-bold text-indigo-700 shadow-sm backdrop-blur-md mb-3"
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-500 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-500" />
+                  </span>
+                  <span>Studio OS 2.0</span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-slate-500 font-medium">Kinetic Workspace</span>
+                </motion.div>
+
+                <motion.h1
+                  variants={heroReveal}
+                  className="max-w-[620px] font-display text-[30px] sm:text-[44px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900"
+                >
+                  {returning ? (
+                    <>
+                      What do you want to build next,{" "}
+                      <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 bg-clip-text text-transparent">
+                        {name}
+                      </span>
+                      ?
+                    </>
+                  ) : (
+                    <>
+                      Turn an idea into a{" "}
+                      <span className="bg-gradient-to-r from-indigo-600 via-sky-600 to-purple-600 bg-clip-text text-transparent">
+                        published app
+                      </span>{" "}
+                      in minutes.
+                    </>
+                  )}
+                </motion.h1>
+
+                <motion.p
+                  variants={rise}
+                  className="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-slate-600"
+                >
+                  Describe what you want to exist. Black Whole plans the full-stack architecture,
+                  writes verified production code, and provisions a live preview URL.
+                </motion.p>
               </motion.div>
 
-              <motion.h1
-                variants={heroReveal}
-                className="max-w-[620px] font-display text-[30px] sm:text-[44px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900"
+              {/* Pending Collaboration Invites Alert */}
+              <InvitesAlert />
+
+              {/* Centerpiece Hero Prompt Composer */}
+              <motion.div
+                variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: STUDIO_EASE, delay: 0.1 } } }}
+                className="w-full"
               >
-                {returning ? (
-                  <>
-                    What do you want to build next,{" "}
-                    <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 bg-clip-text text-transparent">
-                      {name}
-                    </span>
-                    ?
-                  </>
-                ) : (
-                  <>
-                    Turn an idea into a{" "}
-                    <span className="bg-gradient-to-r from-indigo-600 via-sky-600 to-purple-600 bg-clip-text text-transparent">
-                      published app
-                    </span>{" "}
-                    in minutes.
-                  </>
-                )}
-              </motion.h1>
+                <HeroComposer
+                  value={prompt}
+                  onChange={setPrompt}
+                  onSubmit={() => void startProject()}
+                  creating={creating}
+                  modelId={modelId}
+                  onModelChange={choose}
+                  mode={mode}
+                  onModeChange={setMode}
+                  reasoning={reasoning}
+                  onReasoningChange={setReasoning}
+                  textareaRef={textareaRef}
+                />
+              </motion.div>
 
-              <motion.p
-                variants={rise}
-                className="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-slate-600"
+              {/* Kinetic Starting Suggestion Chips */}
+              <motion.div
+                variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: STUDIO_EASE, delay: 0.3 } } }}
+                className="mt-8 w-full"
               >
-                Describe what you want to exist. Black Whole plans the full-stack architecture,
-                writes verified production code, and provisions a live preview URL.
-              </motion.p>
-            </motion.div>
+                <SuggestionChips onPick={applyBlueprint} disabled={creating} />
+              </motion.div>
+            </div>
+          </section>
 
-            {/* Pending Collaboration Invites Alert */}
-            <InvitesAlert />
-
-            {/* Centerpiece Hero Prompt Composer */}
-            <motion.div
-              variants={heroReveal}
-              initial="hidden"
-              animate="show"
-              className="w-full"
-            >
-              <HeroComposer
-                value={prompt}
-                onChange={setPrompt}
-                onSubmit={() => void startProject()}
-                creating={creating}
-                modelId={modelId}
-                onModelChange={choose}
-                mode={mode}
-                onModeChange={setMode}
-                reasoning={reasoning}
-                onReasoningChange={setReasoning}
-                textareaRef={textareaRef}
+          {/* ── WORKSPACE SECTION: Shelf, Activity, Stats & Assurance ────── */}
+          <motion.section
+            initial={{ opacity: 0, scale: 0.98, filter: "blur(6px)" }}
+            whileInView={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.9, ease: STUDIO_EASE }}
+            className="relative border-t border-slate-200/80 bg-white/60 px-4 py-16 sm:px-6 sm:py-24 backdrop-blur-md"
+          >
+            <div className="mx-auto flex w-full max-w-[960px] flex-col gap-16">
+              {/* Quick Metrics Overview */}
+              <StudioStatsOverview
+                balance={balance}
+                allowance={allowance}
+                plan={plan}
+                projectCount={projects.length}
+                publishedCount={publishedCount}
+                loading={meLoading || projectsQuery.isLoading}
               />
-            </motion.div>
 
-            {/* Kinetic Starting Suggestion Chips */}
-            <motion.div
-              variants={rise}
-              initial="hidden"
-              animate="show"
-              transition={{ delay: 0.2 }}
-              className="mt-8 w-full"
-            >
-              <SuggestionChips onPick={applyBlueprint} disabled={creating} />
-            </motion.div>
+              {/* App Shelf with 3D Tilt Cards */}
+              <ProjectShelf
+                projects={projects}
+                loading={projectsQuery.isLoading}
+                onNewProject={keepBuilding}
+              />
+
+              {/* Live Activity Board */}
+              <LiveActivityBoard />
+
+              {/* IP Ownership Guarantee Banner */}
+              <OwnershipBanner />
+
+              {/* Closing Kinetic Call To Action */}
+              <StudioFooterCTA onKeepBuilding={keepBuilding} />
+            </div>
+          </motion.section>
+        </main>
+
+        {/* Pristine Light Theme Studio Footer */}
+        <motion.footer
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, margin: "-50px" }}
+          variants={{
+            hidden: { opacity: 0 },
+            show: {
+              opacity: 1,
+              transition: {
+                staggerChildren: 0.08,
+              },
+            },
+          }}
+          className="border-t border-slate-200 bg-white px-4 py-8 sm:px-6"
+        >
+          <div className="mx-auto flex max-w-[960px] flex-col items-center justify-between gap-4 text-xs font-medium text-slate-500 sm:flex-row">
+            <p>Describe an idea. Watch it become a real, published website.</p>
+            <div className="flex items-center gap-6">
+              <FooterLink to="/projects">Projects</FooterLink>
+              <FooterLink to="/usage">Usage & Credits</FooterLink>
+              <FooterLink to="/pricing">Pricing Plans</FooterLink>
+            </div>
           </div>
-        </section>
-
-        {/* ── WORKSPACE SECTION: Shelf, Activity, Stats & Assurance ────── */}
-        <section className="relative border-t border-slate-200/80 bg-white/60 px-4 py-16 sm:px-6 sm:py-24 backdrop-blur-md">
-          <div className="mx-auto flex w-full max-w-[960px] flex-col gap-16">
-            {/* Quick Metrics Overview */}
-            <StudioStatsOverview
-              balance={balance}
-              allowance={allowance}
-              plan={plan}
-              projectCount={projects.length}
-              publishedCount={publishedCount}
-              loading={meLoading || projectsQuery.isLoading}
-            />
-
-            {/* App Shelf with 3D Tilt Cards */}
-            <ProjectShelf
-              projects={projects}
-              loading={projectsQuery.isLoading}
-              onNewProject={keepBuilding}
-            />
-
-            {/* Live Activity Board */}
-            <LiveActivityBoard />
-
-            {/* IP Ownership Guarantee Banner */}
-            <OwnershipBanner />
-
-            {/* Closing Kinetic Call To Action */}
-            <StudioFooterCTA onKeepBuilding={keepBuilding} />
-          </div>
-        </section>
-      </main>
-
-      {/* Pristine Light Theme Studio Footer */}
-      <footer className="border-t border-slate-200 bg-white px-4 py-8 sm:px-6">
-        <div className="mx-auto flex max-w-[960px] flex-col items-center justify-between gap-4 text-xs font-medium text-slate-500 sm:flex-row">
-          <p>Describe an idea. Watch it become a real, published website.</p>
-          <div className="flex items-center gap-6">
-            <Link to="/projects" className="transition-colors hover:text-indigo-600">
-              Projects
-            </Link>
-            <Link to="/usage" className="transition-colors hover:text-indigo-600">
-              Usage & Credits
-            </Link>
-            <Link to="/pricing" className="transition-colors hover:text-indigo-600">
-              Pricing Plans
-            </Link>
-          </div>
-        </div>
-      </footer>
+        </motion.footer>
+      </motion.div>
 
       {/* Guided First-Run Tour */}
       <StudioOnboardingLazy userId={me?.userId ?? null} onComplete={keepBuilding} />

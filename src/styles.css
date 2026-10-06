@@ -747,8 +747,267 @@
     background-position: 200% 0;
   }
 }
+
+/* ──────────────── STUDIO OS 2.0 · GOD-LEVEL ANIMATION KEYFRAMES ──────────────── */
+
+/* Aurora borealis gradient shift for BlackHoleBackdrop */
+@keyframes aurora-shift {
+  0% {
+    background-position: 0% 50%;
+    opacity: 0.15;
+  }
+  25% {
+    opacity: 0.22;
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: 0.18;
+  }
+  75% {
+    opacity: 0.25;
+  }
+  100% {
+    background-position: 0% 50%;
+    opacity: 0.15;
+  }
+}
+
+/* Gravitational lensing distortion sweep */
+@keyframes lens-sweep {
+  0% {
+    background-position: -100% 0;
+    opacity: 0.03;
+  }
+  50% {
+    opacity: 0.08;
+  }
+  100% {
+    background-position: 200% 0;
+    opacity: 0.03;
+  }
+}
+
+/* Orbital ring breathing stroke-opacity */
+@keyframes ring-breathe {
+  0%, 100% {
+    stroke-opacity: 0.08;
+  }
+  50% {
+    stroke-opacity: 0.2;
+  }
+}
+
+/* Conic gradient border rotation for focused composer */
+@keyframes conic-spin {
+  to {
+    --conic-angle: 360deg;
+  }
+}
+
+@keyframes border-rotate {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+/* Gradient text shift for CTA headlines */
+@keyframes gradient-text-shift {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+/* Sparkline bar entrance */
+@keyframes sparkline-grow {
+  from {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* Badge shine sweep */
+@keyframes badge-shine {
+  0% {
+    transform: translateX(-100%) skewX(-12deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateX(300%) skewX(-12deg);
+    opacity: 0;
+  }
+}
+
+/* Ambient glow breathing for cards */
+@keyframes glow-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+  }
+  50% {
+    box-shadow: 0 0 24px 4px rgba(99, 102, 241, 0.08);
+  }
+}
+
+/* Subtle dot twinkle for floating particles */
+@keyframes twinkle {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.2);
+  }
+}
+
+/* Progress bar fill animation */
+@keyframes progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(var(--fill-amount, 1));
+  }
+}
+
+/* Slot machine digit chrome top/bottom gradient */
+@keyframes slot-chrome {
+  0%, 100% {
+    opacity: 0.06;
+  }
+  50% {
+    opacity: 0.14;
+  }
+}
+
+/* Shimmer with blue tint for premium skeletons */
+@keyframes shimmer-blue {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Radar ping expansion */
+@keyframes radar-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+
+/* Ripple expansion for button clicks */
+@keyframes ripple-expand {
+  0% {
+    transform: scale(0);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+/* Scroll progress indicator glow */
+@keyframes progress-glow {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.4);
+  }
+}
+
+/* Ultra-smooth gradient border for focused elements */
+.animate-gradient-border {
+  background: linear-gradient(90deg, #6366f1, #0ea5e9, #a855f7, #6366f1);
+  background-size: 300% 100%;
+  animation: border-rotate 3s linear infinite;
+}
+
+/* Slot machine chrome utility */
+.slot-chrome-line {
+  animation: slot-chrome 4s ease-in-out infinite;
+}
+
+/* Radar ping utility */
+.animate-radar-ping {
+  animation: radar-ping 3s ease-out infinite;
+}
+
+/* Badge shine utility */
+.animate-badge-shine {
+  animation: badge-shine 2s ease-in-out 0.5s 1 forwards;
+}
+
+/* Twinkle utility for particles */
+.animate-twinkle {
+  animation: twinkle var(--twinkle-duration, 3s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+/* Aurora shift utility */
+.animate-aurora {
+  animation: aurora-shift 12s ease-in-out infinite;
+}
+
+/* Lens sweep utility */
+.animate-lens-sweep {
+  animation: lens-sweep 8s linear infinite;
+}
+
+/* Ring breathe utility */
+.animate-ring-breathe {
+  animation: ring-breathe 6s ease-in-out infinite;
+}
+
+/* Glow breathe for cards */
+.animate-glow-breathe {
+  animation: glow-breathe 4s ease-in-out infinite;
+}
+
+/* Gradient text animation utility */
+.animate-gradient-text {
+  background-size: 200% auto;
+  animation: gradient-text-shift 4s ease-in-out infinite alternate;
+}
+
+/* Shimmer blue for premium skeletons */
+.animate-shimmer-blue {
+  animation: shimmer-blue 2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cosmic-animated * {
+    animation: none !important;
+  }
+  .animate-gradient-border,
+  .animate-radar-ping,
+  .animate-badge-shine,
+  .animate-twinkle,
+  .animate-aurora,
+  .animate-lens-sweep,
+  .animate-ring-breathe,
+  .animate-glow-breathe,
+  .animate-gradient-text,
+  .animate-shimmer-blue {
     animation: none !important;
   }
 }

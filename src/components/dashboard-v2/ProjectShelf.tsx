@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { motion, useMotionValue, useSpring, useReducedMotion } from "framer-motion";
+import { motion, useMotionValue, useSpring, useReducedMotion, useMotionTemplate } from "framer-motion";
 import {
   ArrowUpRight,
   ExternalLink,
@@ -91,6 +91,8 @@ export function ProjectShelf({ projects, loading, onNewProject }: ProjectShelfPr
                   <motion.div
                     layoutId="project-filter-pill"
                     className="absolute inset-0 rounded-full bg-white shadow-[0_1px_4px_rgba(15,23,42,0.1)] border border-slate-200/80"
+                    initial={{ scale: 0.95 }}
+                    animate={{ scale: [0.95, 1.02, 1] }}
                     transition={{ type: "spring", stiffness: 450, damping: 30 }}
                   />
                 )}
@@ -123,13 +125,27 @@ export function ProjectShelf({ projects, loading, onNewProject }: ProjectShelfPr
         <ProjectShelfSkeletons />
       ) : filtered.length > 0 ? (
         <motion.div
-          variants={stagger(0.04, 0.08)}
+          variants={{
+            hidden: {},
+            show: {
+              transition: {
+                staggerChildren: 0.1,
+              },
+            },
+          }}
           initial="hidden"
           animate="show"
           className="grid gap-6 sm:grid-cols-2"
         >
           {filtered.map((project) => (
-            <motion.div key={project.id} variants={rise}>
+            <motion.div 
+              key={project.id} 
+              variants={{
+                hidden: { opacity: 0, y: 20, rotateX: 8 },
+                show: { opacity: 1, y: 0, rotateX: 0, transition: { duration: 0.5, ease: STUDIO_EASE } },
+              }}
+              style={{ perspective: 1000 }}
+            >
               <ProjectCard
                 project={project}
                 menuOpen={activeMenuId === project.id}
@@ -163,9 +179,6 @@ function ProjectCard({
   const liveUrl = project.slug ? `https://${project.slug}.blackwhole.online` : null;
 
   // 3D Tilt motion values
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
   const [isHovered, setIsHovered] = useState(false);
@@ -173,6 +186,9 @@ function ProjectCard({
   const springConfig = { stiffness: 350, damping: 25 };
   const rotateX = useSpring(useMotionValue(0), springConfig);
   const rotateY = useSpring(useMotionValue(0), springConfig);
+  const iframeTranslateX = useSpring(useMotionValue(0), springConfig);
+
+  const background = useMotionTemplate`radial-gradient(400px circle at ${mouseX}px ${mouseY}px, rgba(99,102,241,0.08), transparent 70%)`;
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (reduceMotion) return;
@@ -192,12 +208,17 @@ function ProjectCard({
 
     rotateX.set(rotX);
     rotateY.set(rotY);
+    
+    // Parallax logic: shift right when mouse left, shift left when mouse right
+    const parX = -((px - centerX) / centerX) * 8;
+    iframeTranslateX.set(parX);
   };
 
   const handleMouseLeave = () => {
     setIsHovered(false);
     rotateX.set(0);
     rotateY.set(0);
+    iframeTranslateX.set(0);
   };
 
   const handleMouseEnter = () => {
@@ -214,6 +235,7 @@ function ProjectCard({
         transformStyle: "preserve-3d",
       }}
       whileHover={reduceMotion ? undefined : { y: -6 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       transition={{ duration: 0.35, ease: STUDIO_EASE }}
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseEnter}
@@ -224,9 +246,7 @@ function ProjectCard({
       {!reduceMotion && isHovered && (
         <motion.div
           className="pointer-events-none absolute -inset-px rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          style={{
-            background: `radial-gradient(400px circle at ${mouseX.get()}px ${mouseY.get()}px, rgba(99,102,241,0.06), transparent 70%)`,
-          }}
+          style={{ background }}
           aria-hidden="true"
         />
       )}
@@ -238,13 +258,14 @@ function ProjectCard({
         aria-label={`Open workspace for ${title}`}
         className="block relative h-[190px] w-full overflow-hidden rounded-2xl border border-slate-100 bg-slate-900 shadow-inner"
       >
-        <iframe
+        <motion.iframe
           title={`${title} live snapshot`}
           srcDoc={safePreview(project.preview_html)}
           sandbox=""
           loading="lazy"
           tabIndex={-1}
           aria-hidden="true"
+          style={{ x: reduceMotion ? 0 : iframeTranslateX }}
           className="pointer-events-none absolute left-0 top-0 h-[400%] w-[200%] origin-top-left scale-50 border-0 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[0.53]"
         />
 
@@ -260,6 +281,11 @@ function ProjectCard({
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-950/80 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300 backdrop-blur-md shadow-sm">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <motion.span 
+                  className="absolute inline-flex h-full w-full rounded-full shadow-[0_0_12px_rgba(16,185,129,0.4)]"
+                  animate={{ opacity: [0.2, 0.6, 0.2] }}
+                  transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
               </span>
               Live
@@ -357,22 +383,34 @@ function ProjectCard({
 /** Animated Skeleton Placeholders */
 function ProjectShelfSkeletons() {
   return (
-    <div className="grid gap-6 sm:grid-cols-2">
+    <motion.div 
+      className="grid gap-6 sm:grid-cols-2"
+      initial="hidden"
+      animate="show"
+      variants={{
+        hidden: {},
+        show: { transition: { staggerChildren: 0.15 } }
+      }}
+    >
       {[1, 2, 3, 4].map((i) => (
-        <div
+        <motion.div
           key={i}
+          variants={{
+            hidden: { opacity: 0, y: 10 },
+            show: { opacity: 1, y: 0, transition: { duration: 0.4 } }
+          }}
           className="rounded-3xl border border-slate-200/70 bg-white p-2 shadow-sm"
         >
-          <div className="relative h-[190px] w-full overflow-hidden rounded-2xl bg-slate-100">
-            <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+          <div className="relative h-[190px] w-full overflow-hidden rounded-2xl bg-slate-50">
+            <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-blue-100/50 to-transparent" />
           </div>
           <div className="p-3.5 space-y-2">
             <div className="h-4 w-1/2 rounded bg-slate-100 animate-pulse" />
             <div className="h-3 w-1/4 rounded bg-slate-100 animate-pulse" />
           </div>
-        </div>
+        </motion.div>
       ))}
-    </div>
+    </motion.div>
   );
 }
 
@@ -385,6 +423,15 @@ function EmptyProjectsIllustration({
   onNewProject?: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+
+  // Tiny sparkle particles positions
+  const sparkles = [
+    { cx: 20, cy: 30, r: 1, delay: "0s" },
+    { cx: 90, cy: 20, r: 1.5, delay: "1s" },
+    { cx: 100, cy: 80, r: 1, delay: "0.5s" },
+    { cx: 30, cy: 90, r: 1.5, delay: "1.5s" },
+    { cx: 10, cy: 60, r: 1, delay: "2s" },
+  ];
 
   return (
     <motion.div
@@ -407,12 +454,13 @@ function EmptyProjectsIllustration({
               : {
                   y: [0, -6, 0],
                   rotate: [0, 1.5, -1.5, 0],
+                  scale: [1, 1.02, 1],
                 }
           }
           transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
           className="relative mb-6 h-28 w-28 flex items-center justify-center"
         >
-          <svg className="w-full h-full" viewBox="0 0 120 120" fill="none">
+          <svg className="w-full h-full overflow-visible" viewBox="0 0 120 120" fill="none">
             {/* Concentric orbital blueprint lines */}
             <circle
               cx="60"
@@ -439,17 +487,40 @@ function EmptyProjectsIllustration({
               strokeWidth="2"
             />
 
-            {/* Orbiting Satellite Dot */}
-            <circle cx="60" cy="8" r="4" fill="#6366f1">
-              <animateTransform
-                attributeName="transform"
-                type="rotate"
-                from="0 60 60"
-                to="360 60 60"
-                dur="12s"
-                repeatCount="indefinite"
+            {/* Orbiting Satellite Dot with trailing effect */}
+            {[0, 1, 2, 3].map((i) => (
+              <circle 
+                key={i} 
+                cx="60" 
+                cy="8" 
+                r={4 - i * 0.8} 
+                fill="#6366f1" 
+                opacity={1 - i * 0.25}
+              >
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  from="0 60 60"
+                  to="360 60 60"
+                  dur="12s"
+                  begin={`${-i * 0.1}s`}
+                  repeatCount="indefinite"
+                />
+              </circle>
+            ))}
+
+            {/* Tiny sparkle particles around the illustration */}
+            {!reduceMotion && sparkles.map((sparkle, idx) => (
+              <circle
+                key={`sparkle-${idx}`}
+                cx={sparkle.cx}
+                cy={sparkle.cy}
+                r={sparkle.r}
+                fill="#818cf8"
+                className="animate-pulse"
+                style={{ animationDelay: sparkle.delay, animationDuration: '3s' }}
               />
-            </circle>
+            ))}
 
             {/* Core Icon */}
             <g transform="translate(48, 48)">
