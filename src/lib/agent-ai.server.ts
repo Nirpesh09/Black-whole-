@@ -130,6 +130,11 @@ export async function classifyIntent(
     return { intent: "conversation", confidence: 0.99 };
   }
   if (aboutAgent.test(normalized)) return { intent: "conversation", confidence: 0.95 };
+  // Meta questions about the agent itself ("what model are you using?")
+  // are chit-chat even mid-build-thread; without this the Build-mode
+  // binding below would launch a build instead of answering.
+  const aboutModel =
+    /what (model|llm|engine|provider)|which (model|llm|engine|provider)|are you (still )?(using|running)|what are you running (on|right now)/i;
 
   // The Build toggle is the user's explicit instruction to BUILD. When it is
   // on and this thread already has turns (a brief, a plan, clarifying
@@ -139,7 +144,7 @@ export async function classifyIntent(
   // to read it as idle chit-chat, looping the user back to "send it as a
   // Build-mode request" forever. The model round trip is skipped too, so
   // the run starts immediately.
-  if (buildContinuation) {
+  if (buildContinuation && !aboutModel.test(normalized)) {
     return { intent: "code_generation", confidence: 0.95 };
   }
 
