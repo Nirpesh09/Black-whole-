@@ -96,6 +96,8 @@ export const PlanSchema = z.object({
     // Git
     "git_commit_push",
     "git_rollback",
+    // Self-implementing code change
+    "implement_change",
     // Catch-all
     "change_request",
   ]),
@@ -208,6 +210,11 @@ function describePlan(plan: WarpMasterPlan): {
         preview: `Hard-reset HEAD to commit ${plan.commit_hash} and force-push to main.`,
         risk: "destructive",
       };
+    case "implement_change":
+      return {
+        preview: `Implement on the website: ${(plan.spec ?? "").slice(0, 240)} — read files, write AI edits, typecheck (auto-fix once), commit and push.`,
+        risk: "destructive",
+      };
     default:
       return { preview: `Log change-spec: ${(plan.spec ?? "").slice(0, 240)}`, risk: "read" };
   }
@@ -269,6 +276,25 @@ Message: """${data.message}"""`.trim();
       liveContext = "";
     }
 
+    // Memory: last 10 Master log entries
+    let memoryText = "";
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: recent } = await supabaseAdmin
+        .from("warp_master_log")
+        .select("command, status, change_summary, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10);
+      memoryText = (recent ?? [])
+        .map((r) => {
+          const s = (r.change_summary ?? {}) as { action?: string; summary?: string; preview?: string };
+          return `- [${r.created_at}] ${r.status}: "${String(r.command).slice(0, 160)}" → ${s.action ?? "?"}: ${String(s.summary ?? s.preview ?? "").slice(0, 200)}`;
+        })
+        .join("\n");
+    } catch {
+      memoryText = "";
+    }
+
     // Generate conversational response
     const historyText = data.history
       .slice(-8)
@@ -285,6 +311,10 @@ Your personality:
 
 Recent conversation:
 ${historyText || "(fresh conversation)"}
+
+Your memory — the last actions you recorded in the Master log (newest first). Use it to report what you recently did:
+${memoryText || "(no recorded actions yet)"}
+
 
 You can also EXECUTE actions for the owner when they ask: full status reports, user lookups, credit changes,
 admin roles, suspensions, user deletion, file read/write/delete, listing files, shell commands, raw SQL,
@@ -325,6 +355,7 @@ Available actions and required fields:
 - remove_package: package_name (npm package)
 - git_commit_push: commit_message
 - git_rollback: commit_hash
+- implement_change: spec (the full natural-language change to make to the website's code — use this whenever the owner asks to change, add, fix, restyle or build anything on the site; Master reads the files, writes the edits, typechecks and pushes)
 - change_request: spec (describe the change)
 
 Return ONLY valid JSON with this exact shape (set unused fields to null):
@@ -428,6 +459,191 @@ export const planWarpMasterCommand = createServerFn({ method: "POST" })
 
     return proposal;
   });
+
+// ─── implement_change: read → AI edits → write → typecheck → fix once → push ─
+function isAuthProtectedPath(p: string) {
+  const n = p.replace(/^\.?\/+/, "");
+  return AUTH_PROTECTED_FILES.includes(n);
+}
+
+const EditSetSchema = z.object({
+  summary: z.string().default(""),
+  edits: z.array(z.object({ path: z.string().min(1), content: z.string() })).max(20),
+});
+
+function parseJsonLoose(raw: string): unknown {
+  const cleaned = raw.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  return JSON.parse(cleaned);
+}
+
+async function implementChange(request: string): Promise<WarpMasterResult> {
+  const { callGeminiDirect } = await import("./ai-gateway.server");
+  const fs = await import("fs/promises");
+  const path = await import("path");
+  const { exec } = await import("child_process");
+  const { promisify } = await import("util");
+  const run = promisify(exec);
+  const cwd = process.cwd();
+  const log: string[] = [];
+
+  const sh = async (cmd: string, timeout = 120_000) => {
+    try {
+      const r = await run(cmd, { cwd, timeout, maxBuffer: 20 * 1024 * 1024 });
+      return { ok: true, out: `${r.stdout}${r.stderr}` };
+    } catch (err: unknown) {
+      const e = err as { stdout?: string; stderr?: string; message?: string };
+      return { ok: false, out: `${e.stdout ?? ""}${e.stderr ?? e.message ?? ""}` };
+    }
+  };
+  const safePath = (p: string) => {
+    const n = path.normalize(p).replace(/^\.?\/+/, "");
+    if (!n || n.startsWith("..") || path.isAbsolute(n) || n.startsWith(".git/") || n.startsWith("node_modules/")) {
+      throw new Error(`Refused path outside the project: ${p}`);
+    }
+    return n;
+  };
+
+  // 1. Inventory of the real repository
+  const inv = await sh("git ls-files", 30_000);
+  if (!inv.ok) throw new Error(`Cannot list project files (needs a shell + git): ${inv.out.slice(0, 300)}`);
+  const files = inv.out
+    .split("\n")
+    .map((f) => f.trim())
+    .filter((f) => f && /\.(tsx?|jsx?|css|json|md|sql|html)$/i.test(f) && !f.includes("routeTree.gen"));
+
+  // 2. Let the model choose which files to read
+  const pickRaw = await callGeminiDirect({
+    jsonMode: true,
+    prompt: `You are Black Whole Master implementing a change on the Black Whole website (TanStack Start + React + Tailwind v4).
+Change request: """${request}"""
+Project files:
+${files.slice(0, 2500).join("\n")}
+
+Pick up to 8 EXISTING files you must read to implement this change. Return ONLY JSON: {"files":["path", ...]}`,
+  });
+  let picked: string[] = [];
+  try {
+    const j = parseJsonLoose(pickRaw) as { files?: unknown };
+    picked = (Array.isArray(j.files) ? j.files : [])
+      .filter((f): f is string => typeof f === "string" && files.includes(f))
+      .slice(0, 8);
+  } catch {}
+  log.push(`Read: ${picked.join(", ") || "(none)"}`);
+
+  // 3. Read them
+  const originals = new Map<string, string | null>();
+  for (const f of picked) originals.set(f, await fs.readFile(f, "utf-8").catch(() => null));
+  const fileBlock = (paths: string[]) =>
+    paths
+      .map((p) => `===== ${p} =====\n${originals.get(p) ?? "(missing)"}`)
+      .join("\n\n");
+
+  const EDIT_RULES = `Return ONLY JSON: {"summary":"one sentence","edits":[{"path":"project-relative path","content":"FULL new file content"}]}
+Rules: always give complete file contents, never partial snippets or placeholders. Only touch files needed for the request.
+NEVER edit ${AUTH_PROTECTED_FILES.join(" or ")}. Keep TypeScript strict-clean. Never edit src/routeTree.gen.ts.`;
+
+  const generate = async (prompt: string) =>
+    EditSetSchema.parse(parseJsonLoose(await callGeminiDirect({ prompt, jsonMode: true })));
+
+  const touched = new Set<string>();
+  const apply = async (edits: { path: string; content: string }[]) => {
+    for (const e of edits) {
+      const p = safePath(e.path);
+      if (isAuthProtectedPath(p)) {
+        throw new Error(`PROTECTED BOUNDARY: refused to modify ${p} (owner authentication checks).`);
+      }
+      if (!originals.has(p)) originals.set(p, await fs.readFile(p, "utf-8").catch(() => null));
+      await fs.mkdir(path.dirname(p), { recursive: true });
+      await fs.writeFile(p, e.content, "utf-8");
+      touched.add(p);
+    }
+  };
+  const revert = async () => {
+    for (const p of touched) {
+      const orig = originals.get(p);
+      if (orig == null) await fs.rm(p, { force: true });
+      else await fs.writeFile(p, orig, "utf-8");
+    }
+  };
+
+  // 4. Generate + write
+  const first = await generate(`You are Black Whole Master, a senior engineer editing the Black Whole website.
+Change request: """${request}"""
+
+Current files:
+${fileBlock(picked)}
+
+${EDIT_RULES}`);
+  if (first.edits.length === 0) {
+    return { action: "implement_change", ok: false, summary: "The model proposed no edits for this request.", output: log.join("\n") };
+  }
+  try {
+    await apply(first.edits);
+  } catch (err) {
+    await revert();
+    throw err;
+  }
+  log.push(`Wrote: ${[...touched].join(", ")}`);
+
+  // 5. Typecheck, auto-fix once
+  let tc = await sh("npx tsc --noEmit", 300_000);
+  log.push(`Typecheck #1: ${tc.ok ? "passed" : "failed"}`);
+  if (!tc.ok) {
+    const current = await Promise.all(
+      [...touched].map(async (p) => `===== ${p} =====\n${await fs.readFile(p, "utf-8").catch(() => "")}`),
+    );
+    try {
+      const fix = await generate(`You are Black Whole Master. Your edits for """${request}""" broke the typecheck.
+Typecheck errors:
+${tc.out.slice(0, 8000)}
+
+Files you changed (current content):
+${current.join("\n\n")}
+
+Fix every error. ${EDIT_RULES}`);
+      await apply(fix.edits);
+      tc = await sh("npx tsc --noEmit", 300_000);
+      log.push(`Auto-fix applied. Typecheck #2: ${tc.ok ? "passed" : "failed"}`);
+    } catch (err) {
+      log.push(`Auto-fix failed: ${err instanceof Error ? err.message : String(err)}`);
+      tc = { ok: false, out: tc.out };
+    }
+  }
+  if (!tc.ok) {
+    await revert();
+    return {
+      action: "implement_change",
+      ok: false,
+      summary: "Typecheck still failing after one auto-fix — all edits were reverted.",
+      output: `${log.join("\n")}\n\n${tc.out.slice(0, 4000)}`,
+    };
+  }
+
+  // 6. Commit + push only the touched files
+  const paths = [...touched].map((p) => JSON.stringify(p)).join(" ");
+  const msg = `Black Whole Master: ${(first.summary || request).slice(0, 120)}`;
+  const steps = [`git add -A -- ${paths}`, `git commit -m ${JSON.stringify(msg)}`, "git push origin HEAD"];
+  let gitOk = true;
+  for (const cmd of steps) {
+    const r = await sh(cmd, 90_000);
+    log.push(`$ ${cmd}\n${r.out.trim()}`);
+    if (!r.ok) {
+      gitOk = false;
+      break;
+    }
+  }
+  const hash = (await sh("git rev-parse HEAD", 10_000)).out.trim();
+
+  return {
+    action: "implement_change",
+    ok: gitOk,
+    summary: gitOk
+      ? `${first.summary || "Change implemented"} — typecheck passed, pushed ${hash.slice(0, 8)}.`
+      : "Change written and typecheck passed, but the git commit/push failed.",
+    output: log.join("\n").slice(0, 6000),
+    data: { files: [...touched], commitHash: hash },
+  };
+}
 
 // ─── Execute step (real mutations, requires explicit confirm) ─────────────
 export const executeWarpMasterPlan = createServerFn({ method: "POST" })
@@ -1003,6 +1219,12 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
             : "Git rollback failed.",
           output: output.slice(0, 6000),
         };
+        break;
+      }
+
+      // ── Self-implementing change ─────────────────────────────────────────
+      case "implement_change": {
+        result = await implementChange(plan.spec ?? data.command);
         break;
       }
 
