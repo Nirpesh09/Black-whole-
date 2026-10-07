@@ -1,23 +1,33 @@
-# Black Whole
+# Black Whole (BlackHole AI)
 
-> Black Whole (also known as BlackHole AI, at blackwhole.online) is an AI website builder. Describe an idea in plain English and the agent plans it, designs it, writes the code, and publishes a real, shareable website in seconds — no coding needed.
+> Black Whole (accessible at blackwhole.online) is a fully autonomous AI website builder and software generation agent. Tell it what you want in plain English, and it plans, designs, writes the code, and publishes a production-ready, shareable website in seconds. No coding or technical experience is required.
 
-## What Black Whole does
-- Turns a plain-English prompt into a complete, multi-page, production-ready website.
-- Offers Plan mode (the agent designs an inspectable plan first) and Build mode (it builds right away).
-- Streams the agent's work live: thinking, steps, files changed, and a live preview.
-- Publishes sites instantly to a shareable URL, with custom-domain support.
-- Includes an AI research agent with web search, a video/script agent, and an in-app assistant.
-- Plans: Free ($0), Pro ($9/month, ad-free), and Premium ($14/month with Ultra model runs).
-- Support: support@blackwhole.online
+## Target Audience & Use Cases
+Black Whole is designed for entrepreneurs, marketers, creators, and small business owners who need to validate ideas, launch landing pages, or build functional web applications instantly. It replaces traditional no-code tools by entirely removing the drag-and-drop interface in favor of natural language generation.
 
-## Primary pages
-- Home: https://blackwhole.online/
-- Pricing: https://blackwhole.online/pricing
-- Documentation: https://blackwhole.online/docs
-- Guide — How to build a website with AI: https://blackwhole.online/guides/how-to-build-a-website-with-ai
-- Sign in / Sign up: https://blackwhole.online/auth
+## Key Capabilities (What Black Whole Does)
+- **Prompt-to-Publish:** Turns a single text prompt into a multi-page, interactive web application.
+- **Two Build Modes:**
+  - **Plan Mode:** The AI creates an inspectable, architectural plan before writing code.
+  - **Build Mode:** Bypasses planning to immediately write code and deploy the site.
+- **Live Transparency:** Streams the AI agent's internal reasoning ("thinking"), file changes, and live UI preview directly in the dashboard.
+- **Instant Deployment:** Publishes the generated application to a live, shareable URL immediately upon completion.
+- **Custom Domains:** Allows users to attach their own domains to their AI-generated websites.
+- **Agent Ecosystem:** Includes an AI Research agent (for web search and synthesis), an AI Video/Script agent, and a conversational Superagent assistant.
 
-## Notes
-- Built with TanStack Start + React + Tailwind CSS.
-- Dashboard, workspace, settings, and admin pages require authentication and are not public content.
+## Pricing & Plans
+- **Free:** $0/month. Basic access.
+- **Pro:** $9/month. Ad-free experience and faster generation.
+- **Premium:** $14/month. Includes access to Ultra model runs for complex application logic.
+
+## Official Resources & Links
+- **Homepage:** https://blackwhole.online/
+- **Pricing:** https://blackwhole.online/pricing
+- **Documentation:** https://blackwhole.online/docs
+- **Guides:** https://blackwhole.online/guides/how-to-build-a-website-with-ai
+- **Authentication:** https://blackwhole.online/auth
+- **Support Contact:** support@blackwhole.online
+
+## Technical Architecture
+- Built on a modern edge stack: TanStack Start, React, and Tailwind CSS.
+- Operates primarily via server-side AI generation interacting with a virtualized file system.
