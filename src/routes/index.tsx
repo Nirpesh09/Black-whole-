@@ -98,6 +98,14 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
+const SHIP_CATEGORIES = [
+  "Landing pages",
+  "Portfolios",
+  "SaaS dashboards",
+  "Blogs",
+  "Docs",
+] as const;
+
 const NAV = [
   { href: "#pipeline", label: "How it works" },
   { href: "#modes", label: "Modes" },
@@ -543,13 +551,17 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               </motion.p>
 
               <h1
-                className="mt-7 text-center font-display text-[clamp(2.6rem,7.2vw,5.4rem)] font-bold leading-[1.0] tracking-[-0.045em] text-balance"
+                className="mt-7 text-center font-display text-[clamp(2.6rem,7.2vw,5.4rem)] font-bold leading-[1.02] tracking-[-0.045em] text-balance"
                 style={{ perspective: 800 }}
               >
                 <CharStagger text="Describe it." delay={0.15} />
                 <br />
                 <span className="home-gradient-text">
-                  <CharStagger text="Get a real website." delay={0.42} />
+                  <CharStagger text="Get a " delay={0.42} />
+                  <span className="font-accent italic font-medium">
+                    <CharStagger text="real" delay={0.58} />
+                  </span>
+                  <CharStagger text=" website." delay={0.68} />
                 </span>
               </h1>
 
@@ -562,6 +574,28 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                 Black Whole reads your brief, opens the links you paste, plans the pages, writes the
                 files and verifies its own work — then hands you a live preview you can keep editing
                 and publish in one click.
+              </motion.p>
+
+              <motion.p
+                initial={reduce ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.9, ease: EASE }}
+                className="mt-7 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-[13px] text-muted-foreground/80"
+              >
+                <span className="mr-1 font-semibold">What you can ship:</span>
+                {SHIP_CATEGORIES.map((c, i) => (
+                  <span key={c}>
+                    <span
+                      className={`rounded-full border px-3 py-1 transition-colors ${
+                        i === 0
+                          ? "border-primary/40 bg-primary/10 font-semibold text-foreground"
+                          : "border-border/70 bg-background/40 text-muted-foreground hover:border-primary/30 hover:text-foreground"
+                      }`}
+                    >
+                      {c}
+                    </span>
+                  </span>
+                ))}
               </motion.p>
 
               <div className="mt-10">
