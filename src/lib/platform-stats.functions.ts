@@ -34,3 +34,40 @@ export const platformStats = createServerFn({ method: "GET" })
       return { projects: 0, builders: 0, published: 0 } satisfies PlatformStats;
     }
   });
+
+export type BuildActivity = {
+  /** ISO timestamps of every project this user created in the last 84 days. */
+  timestamps: string[];
+  /** Total projects this user has ever created. */
+  total: number;
+};
+
+/**
+ * Timestamps of the signed-in user's own builds for the dashboard activity
+ * chart. Own rows only, straight through RLS.
+ */
+export const userBuildActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    try {
+      const since = new Date(Date.now() - 84 * 24 * 60 * 60 * 1000).toISOString();
+      const [recent, total] = await Promise.all([
+        supabase
+          .from("projects")
+          .select("created_at")
+          .eq("user_id", userId)
+          .gte("created_at", since),
+        supabase
+          .from("projects")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId),
+      ]);
+      return {
+        timestamps: (recent.data ?? []).map((r: { created_at: string }) => r.created_at),
+        total: total.count ?? 0,
+      } satisfies BuildActivity;
+    } catch {
+      return { timestamps: [], total: 0 } satisfies BuildActivity;
+    }
+  });

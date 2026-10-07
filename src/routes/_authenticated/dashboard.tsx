@@ -15,6 +15,7 @@ import { SuggestionChips } from "@/components/dashboard-v2/SuggestionChips";
 import { ProjectShelf, type StudioProject } from "@/components/dashboard-v2/ProjectShelf";
 import { StudioStatsOverview } from "@/components/dashboard-v2/StudioStatsOverview";
 import { LiveActivityBoard } from "@/components/dashboard-v2/LiveActivityBoard";
+import { BuildActivityChart } from "@/components/dashboard-v2/BuildActivityChart";
 import { OwnershipBanner } from "@/components/dashboard-v2/OwnershipBanner";
 import { StudioFooterCTA } from "@/components/dashboard-v2/StudioFooterCTA";
 import { StudioOnboardingModal } from "@/components/dashboard-v2/StudioOnboardingModal";
@@ -355,6 +356,9 @@ function Dashboard() {
                 loading={projectsQuery.isLoading}
                 onNewProject={keepBuilding}
               />
+
+              {/* Build Activity Area Chart (21st.dev charts-2 adapted) */}
+              <BuildActivityChart />
 
               {/* Live Activity Board */}
               <LiveActivityBoard />
