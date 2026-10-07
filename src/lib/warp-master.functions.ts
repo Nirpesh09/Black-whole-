@@ -72,6 +72,9 @@ export const PlanSchema = z.object({
     "chat",
     // User / platform management
     "get_stats",
+    "get_status",
+    "get_user",
+    "send_email",
     "grant_admin",
     "revoke_admin",
     "adjust_credits",
@@ -108,6 +111,9 @@ export const PlanSchema = z.object({
   commit_message: z.string().nullable(),
   commit_hash: z.string().nullable(),
   spec: z.string().nullable(),
+  email_title: z.string().nullable().default(null),
+  email_body: z.string().nullable().default(null),
+  email_audience: z.string().nullable().default(null),
 });
 export type WarpMasterPlan = z.infer<typeof PlanSchema>;
 
@@ -141,6 +147,15 @@ function describePlan(plan: WarpMasterPlan): {
       return { preview: "Conversational response — no system changes.", risk: "read" };
     case "get_stats":
       return { preview: "Read platform metrics (users, credits, generated apps). No changes.", risk: "read" };
+    case "get_status":
+      return { preview: "Full live status report: users, signups, credits, subscriptions, moderation, site health, AI mode, recent Master activity. No changes.", risk: "read" };
+    case "get_user":
+      return { preview: `Look up full account details for ${plan.target_email}. No changes.`, risk: "read" };
+    case "send_email":
+      return {
+        preview: `Send announcement email "${plan.email_title ?? "(untitled)"}" to ${plan.email_audience ?? "all"} users from updates@blackwhole.online.`,
+        risk: "reversible",
+      };
     case "grant_admin":
       return { preview: `Grant admin role to ${plan.target_email}.`, risk: "destructive" };
     case "revoke_admin":
@@ -211,7 +226,7 @@ export const warpMasterConversation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ reply: string; isCommand: boolean }> => {
     await assertOwner(context.supabase, context.userId);
 
-    const { callGeminiDirect } = await import("./ai-gateway.server");
+    const { callGeminiDirect, usingOwnProviderKey } = await import("./ai-gateway.server");
 
     // Classify: is this a command to execute, or a conversation?
     const classifyPrompt = `You are Black Whole Master, the AI brain of the Black Whole platform (owner: ${OWNER_LABEL}).
@@ -223,11 +238,35 @@ Reply with ONLY the letter A or B.
 
 Message: """${data.message}"""`.trim();
 
-    const classification = await callGeminiDirect({ prompt: classifyPrompt }).catch(() => "A");
+    const classification = await callGeminiDirect({ prompt: classifyPrompt }).catch(() => "B");
     const isCommand = !classification.trim().startsWith("B");
 
     if (isCommand) {
       return { reply: "", isCommand: true };
+    }
+
+    // Live platform snapshot so conversational replies are grounded in real data
+    let liveContext = "";
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+      const [{ count: users }, { count: newToday }, { count: apps }, { data: credits }, { data: subs }] =
+        await Promise.all([
+          supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
+          supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).gt("created_at", dayAgo),
+          supabaseAdmin.from("agent_generated_sites").select("id", { count: "exact", head: true }),
+          supabaseAdmin.from("credits").select("balance"),
+          supabaseAdmin.from("subscriptions").select("plan, status").eq("status", "active"),
+        ]);
+      const totalCredits = (credits ?? []).reduce((s, r) => s + (r.balance ?? 0), 0);
+      liveContext =
+        `\n\nLive platform state right now: ${users ?? 0} users (${newToday ?? 0} joined in the last 24h), ` +
+        `${apps ?? 0} generated apps, ${totalCredits} credits in circulation, ` +
+        `${subs?.length ?? 0} active paid subscriptions. ` +
+        `AI model runs on: ${usingOwnProviderKey() ? "the platform's own provider key" : "the Lovable gateway"}. ` +
+        `These numbers are live as of this conversation — use them when asked about status or activity.`;
+    } catch {
+      liveContext = "";
     }
 
     // Generate conversational response
@@ -247,6 +286,12 @@ Your personality:
 Recent conversation:
 ${historyText || "(fresh conversation)"}
 
+You can also EXECUTE actions for the owner when they ask: full status reports, user lookups, credit changes,
+admin roles, suspensions, user deletion, file read/write/delete, listing files, shell commands, raw SQL,
+npm packages, git commit/push/rollback, and announcement emails to all users. When they ask for one of
+these, keep your reply short and say you're preparing it — the console handles execution.
+${liveContext}
+
 Owner: ${data.message}
 
 Respond as Black Whole Master in 1-4 sentences. If relevant, mention specific files, commands, or actions you could run.`.trim();
@@ -263,6 +308,9 @@ Convert the owner's natural language instruction into a single structured JSON a
 
 Available actions and required fields:
 - get_stats: no extra fields
+- get_status: no extra fields (full live platform status report — use when the owner asks "status", "how's the site", "report")
+- get_user: target_email (full account dossier: profile, credits, subscription, projects)
+- send_email: email_title (subject), email_body (announcement text), email_audience ("users" | "admins" | "all")
 - grant_admin / revoke_admin: target_email
 - adjust_credits: target_email, credits_delta (number, negative to remove)
 - suspend_user / reinstate_user: target_email, reason (optional)
@@ -293,7 +341,10 @@ Return ONLY valid JSON with this exact shape (set unused fields to null):
   "package_name": null,
   "commit_message": null,
   "commit_hash": null,
-  "spec": null
+  "spec": null,
+  "email_title": null,
+  "email_body": null,
+  "email_audience": null
 }
 
 Owner instruction: """${command}"""
@@ -321,6 +372,9 @@ async function parseCommandToPlan(command: string): Promise<WarpMasterPlan> {
       commit_message: null,
       commit_hash: null,
       spec: command,
+      email_title: null,
+      email_body: null,
+      email_audience: null,
     };
   }
 }
@@ -412,6 +466,139 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
           ok: true,
           summary: `${users ?? 0} users · ${apps ?? 0} generated apps · ${totalCredits} credits in circulation.`,
           data: { users: users ?? 0, apps: apps ?? 0, totalCredits },
+        };
+        break;
+      }
+
+      // ── Full live status report ────────────────────────────────────────
+      case "get_status": {
+        const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+        const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+        const [
+          { count: users },
+          { count: apps },
+          { count: newDay },
+          { count: newWeek },
+          { data: credits },
+          { data: subs },
+          { count: suspended },
+          { data: recentLog },
+        ] = await Promise.all([
+          supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
+          supabaseAdmin.from("agent_generated_sites").select("id", { count: "exact", head: true }),
+          supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).gt("created_at", dayAgo),
+          supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).gt("created_at", weekAgo),
+          supabaseAdmin.from("credits").select("balance"),
+          supabaseAdmin.from("subscriptions").select("plan, status"),
+          supabaseAdmin.from("account_moderation").select("user_id", { count: "exact", head: true }).eq("status", "suspended"),
+          supabaseAdmin.from("warp_master_log").select("command, status, created_at").order("created_at", { ascending: false }).limit(5),
+        ]);
+        const totalCredits = (credits ?? []).reduce((s, r) => s + (r.balance ?? 0), 0);
+        const subCounts: Record<string, number> = {};
+        for (const s of subs ?? []) {
+          const k = `${s.plan ?? "?"}/${s.status ?? "?"}`;
+          subCounts[k] = (subCounts[k] ?? 0) + 1;
+        }
+        const subText = Object.entries(subCounts).map(([k, v]) => `${v} ${k}`).join(", ") || "none";
+
+        // Site health probe
+        let siteHealth = "unknown";
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          const res = await fetch("https://blackwhole.online/", { signal: controller.signal });
+          clearTimeout(timer);
+          siteHealth = res.ok ? `online (HTTP ${res.status})` : `degraded (HTTP ${res.status})`;
+        } catch (e) {
+          siteHealth = `unreachable (${e instanceof Error ? e.message : "error"})`;
+        }
+
+        const { usingOwnProviderKey } = await import("./ai-gateway.server");
+        const aiMode = usingOwnProviderKey() ? "own provider key" : "Lovable gateway";
+
+        const lines = [
+          `LIVE STATUS — ${new Date().toISOString()}`,
+          `Site: ${siteHealth}`,
+          `Users: ${users ?? 0} total · ${newDay ?? 0} new today · ${newWeek ?? 0} this week · ${suspended ?? 0} suspended`,
+          `Generated apps: ${apps ?? 0}`,
+          `Credits in circulation: ${totalCredits}`,
+          `Subscriptions: ${subText}`,
+          `AI provider: ${aiMode}`,
+          `Recent Master activity:`,
+          ...(recentLog ?? []).map((r) => `  [${r.status}] ${String(r.command).slice(0, 90)} (${r.created_at})`),
+        ];
+        result = {
+          action: "get_status",
+          ok: siteHealth.startsWith("online"),
+          summary: `Status: site ${siteHealth} · ${users ?? 0} users (${newDay ?? 0} today) · ${totalCredits} credits · subs: ${subText} · AI on ${aiMode}.`,
+          output: lines.join("\n"),
+          data: {
+            siteHealth, users: users ?? 0, newToday: newDay ?? 0, newWeek: newWeek ?? 0,
+            suspended: suspended ?? 0, apps: apps ?? 0, totalCredits,
+            subscriptions: subCounts, aiMode,
+          },
+        };
+        break;
+      }
+
+      // ── User dossier lookup ─────────────────────────────────────────────
+      case "get_user": {
+        if (!plan.target_email) throw new Error("Which user? Please include an email.");
+        const { data: list } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+        const u = list?.users?.find((x) => x.email?.toLowerCase() === plan.target_email!.toLowerCase());
+        if (!u) throw new Error(`No user found for ${plan.target_email}`);
+        const uid = u.id;
+        const [profile, creditRow, subRow, { count: projects }, roles, moderation] = await Promise.all([
+          supabaseAdmin.from("profiles").select("display_name, created_at, last_active_on, location, bio").eq("id", uid).maybeSingle(),
+          supabaseAdmin.from("credits").select("balance").eq("user_id", uid).maybeSingle(),
+          supabaseAdmin.from("subscriptions").select("plan, status, current_period_end").eq("user_id", uid).maybeSingle(),
+          supabaseAdmin.from("agent_generated_sites").select("id", { count: "exact", head: true }).eq("user_id", uid),
+          supabaseAdmin.from("user_roles").select("role").eq("user_id", uid),
+          supabaseAdmin.from("account_moderation").select("status, reason").eq("user_id", uid).maybeSingle(),
+        ]);
+        const lines = [
+          `USER DOSSIER — ${plan.target_email}`,
+          `ID: ${uid}`,
+          `Name: ${profile.data?.display_name ?? "(not set)"}`,
+          `Joined: ${profile.data?.created_at ?? "?"} · Last active: ${profile.data?.last_active_on ?? "?"}`,
+          `Location: ${profile.data?.location ?? "(not set)"}`,
+          `Credits: ${creditRow.data?.balance ?? 0}`,
+          `Subscription: ${subRow.data ? `${subRow.data.plan} (${subRow.data.status})` : "none"}`,
+          `Projects: ${projects ?? 0}`,
+          `Roles: ${(roles.data ?? []).map((r) => r.role).join(", ") || "user"}`,
+          `Moderation: ${moderation.data ? `${moderation.data.status} — ${moderation.data.reason ?? ""}` : "clean"}`,
+        ];
+        result = {
+          action: "get_user",
+          ok: true,
+          summary: `${plan.target_email}: ${creditRow.data?.balance ?? 0} credits, ${subRow.data ? `${subRow.data.plan}/${subRow.data.status}` : "no subscription"}, ${projects ?? 0} projects, ${moderation.data ? moderation.data.status : "clean"} record.`,
+          output: lines.join("\n"),
+          data: { userId: uid, credits: creditRow.data?.balance ?? 0, projects: projects ?? 0 },
+        };
+        break;
+      }
+
+      // ── Announcement email ────────────────────────────────────────────────
+      case "send_email": {
+        if (!plan.email_title || !plan.email_body) throw new Error("Need an email title and body to send.");
+        const { sendToAudience } = await import("./update-email.server");
+        const audience = (plan.email_audience as "users" | "admins" | "all") ?? "all";
+        const content = {
+          title: plan.email_title,
+          version: new Date().toISOString().slice(0, 10),
+          userSummary: plan.email_body,
+          bannerUrls: [],
+          audience,
+        };
+        const r = await sendToAudience(content, audience);
+        const sentTotal = Object.values(r.sent).reduce((a, b) => a + b, 0);
+        const failedTotal = Object.values(r.failed).reduce((a, b) => a + b, 0);
+        result = {
+          action: "send_email",
+          ok: failedTotal === 0,
+          summary: `Email "${plan.email_title}" sent to ${sentTotal}/${r.total} ${audience} recipients${failedTotal ? ` (${failedTotal} failed)` : ""}.`,
+          output: r.errors.length ? `Errors:\n${r.errors.slice(0, 5).join("\n")}` : undefined,
+          data: { sent: sentTotal, failed: failedTotal, total: r.total },
         };
         break;
       }
