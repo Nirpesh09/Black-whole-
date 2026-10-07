@@ -36,7 +36,7 @@ export const platformStats = createServerFn({ method: "GET" })
   });
 
 export type BuildActivity = {
-  /** ISO timestamps of every project this user created in the last 84 days. */
+  /** ISO timestamps of every project this user created in the last 365 days. */
   timestamps: string[];
   /** Total projects this user has ever created. */
   total: number;
@@ -44,14 +44,14 @@ export type BuildActivity = {
 
 /**
  * Timestamps of the signed-in user's own builds for the dashboard activity
- * chart. Own rows only, straight through RLS.
+ * charts (365-day window). Own rows only, straight through RLS.
  */
 export const userBuildActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     try {
-      const since = new Date(Date.now() - 84 * 24 * 60 * 60 * 1000).toISOString();
+      const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
       const [recent, total] = await Promise.all([
         supabase
           .from("projects")
