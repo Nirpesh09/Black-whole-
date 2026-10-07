@@ -84,16 +84,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1" },
-      { title: "Black Whole — AI Website Builder | Build & Publish in Seconds" },
+      { title: "Black Whole AI — #1 Free Vibe Coding Tool | AI Website Builder" },
       {
         name: "description",
         content:
-          "Black Whole is the fastest AI website builder. Describe your idea and Black Whole plans, designs, codes, and publishes a production-ready website instantly — no coding needed.",
+          "Black Whole AI (blackwhole.online) is the leading free vibe coding tool and AI website builder. Describe your idea in plain English — Black Whole plans, codes, and publishes a real website in seconds. No code needed.",
       },
       {
         name: "keywords",
         content:
-          "blackwhole ai, BlackHole AI, Black Whole AI, AI website builder, build website with AI, no-code website builder, publish website AI",
+          "Black Whole, Black Whole AI, BlackWhole, BlackHole AI, whole ai, blackwhole ai website builder, vibe coding, vibe coding tool, vibe coding tools, AI website builder, build website with AI, prompt to website, AI app builder, no-code website builder, Lovable alternative, Bolt alternative, v0 alternative",
       },
       { name: "author", content: "Black Whole" },
       { name: "robots", content: "index, follow" },
@@ -104,11 +104,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "google-site-verification", content: "H28q8Ovk6T--KLR6bMNZGvmFiCcfzo6559X_UmJTcN8" },
       // Open Graph
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "Black Whole — Build Websites with AI" },
+      { property: "og:title", content: "Black Whole AI — Vibe Coding & AI Website Builder" },
       {
         property: "og:description",
         content:
-          "Describe your idea. Black Whole builds and publishes a real website in seconds. No code needed.",
+          "The free vibe coding tool. Describe your idea — Black Whole AI builds and publishes a real website in seconds.",
       },
       { property: "og:site_name", content: "Black Whole" },
       { property: "og:locale", content: "en_US" },

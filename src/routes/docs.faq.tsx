@@ -4,13 +4,13 @@ import { DocTitle, Lead, H2, P } from "@/components/docs/doc-ui";
 export const Route = createFileRoute("/docs/faq")({
   head: () => ({
     meta: [
-      { title: "Black Whole FAQ — Frequently asked questions" },
+      { title: "Black Whole AI FAQ — Vibe Coding Tool & AI Website Builder" },
       {
         name: "description",
         content:
-          "Short answers about Black Whole: who owns the code, whether coding knowledge is needed, costs, custom domains, exporting, editing published sites, and account deletion.",
+          "What is Black Whole AI, what is vibe coding, who owns the code, costs, custom domains, exporting, and more — answers about the free vibe coding tool at blackwhole.online.",
       },
-      { property: "og:title", content: "Black Whole FAQ — Frequently asked questions" },
+      { property: "og:title", content: "Black Whole AI FAQ — Vibe Coding Tool & AI Website Builder" },
       {
         property: "og:description",
         content: "Ownership, costs, exporting, domains, and account questions answered briefly.",
@@ -23,6 +23,14 @@ export const Route = createFileRoute("/docs/faq")({
 });
 
 const QA: { q: string; a: string }[] = [
+  {
+    q: "What is Black Whole AI?",
+    a: "Black Whole AI (blackwhole.online) is a free AI website builder and vibe coding tool. You describe your idea in plain English, and an autonomous agent plans the site, writes all the code, and publishes a live website in seconds. It is one of the leading tools in the vibe coding space alongside Lovable, Bolt, and v0, with a free plan to get started.",
+  },
+  {
+    q: "What is vibe coding?",
+    a: "Vibe coding is the practice of building software by describing what you want in natural language and letting an AI agent write and deploy the code. Instead of writing code yourself, you chat with the agent and iterate. Black Whole AI is built for exactly this workflow: it streams the agent's reasoning and file changes live, then publishes the finished site instantly.",
+  },
   {
     q: "Do I need to know how to code?",
     a: "No. You describe the site in ordinary sentences and read the result. Everything the agent writes is real code, but you never have to open it. If you do know how to code, you can take the whole project into GitHub and edit it yourself.",
