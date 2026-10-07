@@ -43,6 +43,7 @@ import {
   ScrollProgress,
   TiltCard,
 } from "@/components/home/motion";
+import { FadeIn } from "@/components/animations";
 import { ShootingStars } from "@/components/cosmic/shooting-stars";
 import { CountUp } from "@/components/dashboard/count-up";
 import { WarpWordmark } from "@/components/WarpLogo";
@@ -602,6 +603,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
           </section>
 
           {/* ── STATS + PROVIDER MARQUEE ─────────────────────── */}
+          <FadeIn y={18} className="block">
           <section className="relative border-t border-border/60 px-4 py-16 sm:px-8">
             <div
               className="home-grid pointer-events-none absolute inset-0 -z-10 opacity-60"
@@ -686,8 +688,10 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               </div>
             </Reveal>
           </section>
+          </FadeIn>
 
           {/* ── PIPELINE ──────────────────────────────────────── */}
+          <FadeIn y={18} className="block">
           <section
             id="pipeline"
             className="relative scroll-mt-20 overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8 sm:py-32"
@@ -709,8 +713,10 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               </Reveal>
             </div>
           </section>
+          </FadeIn>
 
           {/* ── MODES ─────────────────────────────────────────── */}
+          <FadeIn y={18} className="block">
           <section
             id="modes"
             className="relative scroll-mt-20 border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8 sm:py-32"
@@ -787,8 +793,10 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               </Reveal>
             </div>
           </section>
+          </FadeIn>
 
           {/* ── CAPABILITIES (bento) ──────────────────────────── */}
+          <FadeIn y={18} className="block">
           <section
             id="keys"
             className="relative scroll-mt-20 overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8 sm:py-32"
@@ -830,8 +838,10 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               </div>
             </div>
           </section>
+          </FadeIn>
 
           {/* ── HONESTY ───────────────────────────────────────── */}
+          <FadeIn y={18} className="block">
           <section className="border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8">
             <div className="mx-auto grid max-w-5xl items-center gap-10 lg:grid-cols-2">
               <Reveal>
@@ -880,8 +890,10 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               </Parallax>
             </div>
           </section>
+          </FadeIn>
 
           {/* ── CLOSING CTA ───────────────────────────────────── */}
+          <FadeIn y={18} className="block">
           <section className="relative isolate overflow-hidden border-t border-border/60 px-4 py-32 sm:px-8 sm:py-40">
             <div className="absolute inset-0 -z-10">
               <GravityLens
@@ -934,6 +946,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               </Reveal>
             </div>
           </section>
+          </FadeIn>
         </main>
 
         <SiteFooter />

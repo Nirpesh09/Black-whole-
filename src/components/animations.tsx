@@ -1,0 +1,141 @@
+/**
+ * 21st.dev-style animation kit for Black Whole.
+ * Pure framer-motion + CSS — no external deps.
+ */
+import { motion, useInView, useMotionValue, useSpring, type Transition } from "framer-motion";
+import { useEffect, useRef, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+const EASE_OUT: Transition = { duration: 0.7, ease: [0.21, 0.47, 0.32, 0.98] };
+
+/** Scroll/mount reveal with optional stagger index. */
+export function FadeIn({
+  children,
+  delay = 0,
+  y = 24,
+  className,
+  once = true,
+}: {
+  children: ReactNode;
+  delay?: number;
+  y?: number;
+  className?: string;
+  once?: boolean;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once, margin: "-40px" }}
+      transition={{ ...EASE_OUT, delay }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** 21st.dev AnimatedGradientText — pill with a flowing gradient border + shimmer. */
+export function AnimatedGradientText({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "group relative inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/80 px-4 py-1.5 text-xs font-medium shadow-sm backdrop-blur",
+        className,
+      )}
+    >
+      <span className="bw-gradient-text absolute inset-0 rounded-full" aria-hidden />
+      <span className="relative z-10 flex items-center gap-2">{children}</span>
+    </span>
+  );
+}
+
+/** 21st.dev AnimatedShinyText — light sweep across dark text. */
+export function ShinyText({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span className={cn("bw-shiny-text inline-block", className)}>
+      <span className="bw-shiny-sweep" aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+/** 21st.dev NumberTicker — spring count-up for stats. */
+export function NumberTicker({
+  value,
+  className,
+  delay = 0,
+}: {
+  value: number;
+  className?: string;
+  delay?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: "-20px" });
+  const mv = useMotionValue(0);
+  const spring = useSpring(mv, { damping: 40, stiffness: 180 });
+
+  useEffect(() => {
+    if (inView) {
+      const t = setTimeout(() => mv.set(value), delay);
+      return () => clearTimeout(t);
+    }
+  }, [inView, mv, value, delay]);
+
+  useEffect(
+    () =>
+      spring.on("change", (latest: number) => {
+        if (ref.current) {
+          ref.current.textContent = Intl.NumberFormat("en-US").format(Math.round(latest));
+        }
+      }),
+    [spring],
+  );
+
+  return (
+    <span ref={ref} className={cn("tabular-nums", className)}>
+      0
+    </span>
+  );
+}
+
+/** 21st.dev BorderBeam — a light beam travelling around the card edge. */
+export function BorderBeam({
+  size = 80,
+  duration = 6,
+  delay = 0,
+  colorFrom = "#3b82f6",
+  colorTo = "#8b5cf6",
+}: {
+  size?: number;
+  duration?: number;
+  delay?: number;
+  colorFrom?: string;
+  colorTo?: string;
+}) {
+  return (
+    <div className="pointer-events-none absolute inset-0 rounded-[inherit] [border:1px_solid_transparent] bw-beam-mask">
+      <motion.div
+        className="absolute aspect-square bw-beam-src"
+        style={{
+          width: size,
+          background: `linear-gradient(to left, ${colorFrom}, ${colorTo}, transparent)`,
+          maskImage: "linear-gradient(to top, transparent 70%, black)",
+        }}
+        initial={{ offsetDistance: "0%" }}
+        animate={{ offsetDistance: ["0%", "100%"] }}
+        transition={{ repeat: Infinity, ease: "linear", duration, delay: -delay }}
+      />
+    </div>
+  );
+}
+
+/** Card wrapper with an entrance reveal + traveling border beam. */
+export function BeamCard({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("relative rounded-[inherit]", className)}>
+      <BorderBeam />
+      {children}
+    </div>
+  );
+}

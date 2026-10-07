@@ -19,6 +19,7 @@ import {
 import { useBuildPreferences, type ReasoningLevel } from "@/hooks/use-build-preferences";
 import { cn } from "@/lib/utils";
 import { EASE } from "./motion";
+import { BorderBeam } from "@/components/animations";
 import { AgentOrb } from "@/components/ui/ThinkingOrb";
 
 /** Briefs that show what a useful prompt actually looks like. */
@@ -271,6 +272,7 @@ export function HeroComposer({
           }}
           className="home-composer relative overflow-hidden rounded-[21px]"
         >
+          <BorderBeam duration={7} size={90} colorFrom="#3b82f6" colorTo="#8b5cf6" />
           <label htmlFor="home-prompt" className="sr-only">
             Describe the website you want
           </label>

@@ -98,6 +98,11 @@ export const PlanSchema = z.object({
     "git_rollback",
     // Self-implementing code change
     "implement_change",
+    // Platform connections (Stripe, Render)
+    "stripe_check",
+    "render_check",
+    "render_deploy",
+    "set_platform_key",
     // Catch-all
     "change_request",
   ]),
@@ -116,6 +121,9 @@ export const PlanSchema = z.object({
   email_title: z.string().nullable().default(null),
   email_body: z.string().nullable().default(null),
   email_audience: z.string().nullable().default(null),
+  email_address: z.string().nullable().default(null),
+  platform: z.string().nullable().default(null),
+  platform_key: z.string().nullable().default(null),
 });
 export type WarpMasterPlan = z.infer<typeof PlanSchema>;
 
@@ -153,11 +161,28 @@ function describePlan(plan: WarpMasterPlan): {
       return { preview: "Full live status report: users, signups, credits, subscriptions, moderation, site health, AI mode, recent Master activity. No changes.", risk: "read" };
     case "get_user":
       return { preview: `Look up full account details for ${plan.target_email}. No changes.`, risk: "read" };
-    case "send_email":
+    case "send_email": {
+      const target = plan.email_address
+        ? `exactly ${plan.email_address}`
+        : `${plan.email_audience ?? "all"} users`;
       return {
-        preview: `Send announcement email "${plan.email_title ?? "(untitled)"}" to ${plan.email_audience ?? "all"} users from updates@blackwhole.online.`,
+        preview: `Send email "${plan.email_title ?? "(untitled)"}" to ${target} from updates@blackwhole.online.`,
         risk: "reversible",
       };
+    }
+    case "stripe_check":
+      return { preview: "Check the connected Stripe account: balance, recent payments, active subscriptions.", risk: "read" };
+    case "render_check":
+      return { preview: "List all Render services with their live status.", risk: "read" };
+    case "render_deploy":
+      return { preview: `Trigger a new Render deploy for "${(plan.spec ?? "").slice(0, 80)}".`, risk: "reversible" };
+    case "set_platform_key": {
+      const k = plan.platform_key ?? "";
+      return {
+        preview: `Connect the ${plan.platform ?? "platform"} platform key (…${k.slice(-4) || "????"}) so Master can manage it.`,
+        risk: "reversible",
+      };
+    }
     case "grant_admin":
       return { preview: `Grant admin role to ${plan.target_email}.`, risk: "destructive" };
     case "revoke_admin":
@@ -340,7 +365,7 @@ Available actions and required fields:
 - get_stats: no extra fields
 - get_status: no extra fields (full live platform status report — use when the owner asks "status", "how's the site", "report")
 - get_user: target_email (full account dossier: profile, credits, subscription, projects)
-- send_email: email_title (subject), email_body (announcement text), email_audience ("users" | "admins" | "all")
+- send_email: email_title (subject), email_body (text), email_audience ("users" | "admins" | "all") — OR email_address to send to ONE specific address instead of an audience
 - grant_admin / revoke_admin: target_email
 - adjust_credits: target_email, credits_delta (number, negative to remove)
 - suspend_user / reinstate_user: target_email, reason (optional)
@@ -356,6 +381,10 @@ Available actions and required fields:
 - git_commit_push: commit_message
 - git_rollback: commit_hash
 - implement_change: spec (the full natural-language change to make to the website's code — use this whenever the owner asks to change, add, fix, restyle or build anything on the site; Master reads the files, writes the edits, typechecks and pushes)
+    - stripe_check: no extra fields (live Stripe balance, recent payments, active subscriptions)
+  - render_check: no extra fields (all Render services + their status)
+- render_deploy: spec (service name or id) — triggers a new deploy on Render
+- set_platform_key: platform ("stripe" | "render"), platform_key (the API key) — connects that platform so Master can manage it
 - change_request: spec (describe the change)
 
 Return ONLY valid JSON with this exact shape (set unused fields to null):
@@ -406,6 +435,9 @@ async function parseCommandToPlan(command: string): Promise<WarpMasterPlan> {
       email_title: null,
       email_body: null,
       email_audience: null,
+      email_address: null,
+      platform: null,
+      platform_key: null,
     };
   }
 }
@@ -645,6 +677,24 @@ Fix every error. ${EDIT_RULES}`);
   };
 }
 
+/** Master's stored platform keys (Stripe, Render) — encrypted at rest. */
+async function getStoredPlatformKey(platform: string, ownerId: string): Promise<string | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { decryptSecret } = await import("./provider-crypto.server");
+    const { data } = await supabaseAdmin
+      .from("user_provider_connections")
+      .select("encrypted_key")
+      .eq("provider", platform)
+      .eq("user_id", ownerId)
+      .eq("api_format", "master_platform")
+      .maybeSingle();
+    return data?.encrypted_key ? decryptSecret(data.encrypted_key) : null;
+  } catch {
+    return null;
+  }
+}
+
 // ─── Execute step (real mutations, requires explicit confirm) ─────────────
 export const executeWarpMasterPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -797,6 +847,31 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
       // ── Announcement email ────────────────────────────────────────────────
       case "send_email": {
         if (!plan.email_title || !plan.email_body) throw new Error("Need an email title and body to send.");
+        const { sendEmail } = await import("./update-email.server");
+
+        // ── Targeted: one specific address ──
+        if (plan.email_address) {
+          const addr = plan.email_address.trim().toLowerCase();
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) throw new Error(`"${addr}" is not a valid email address.`);
+          const html =
+            `<div style="font-family:Inter,system-ui,sans-serif;max-width:560px;margin:0 auto;padding:32px 24px">` +
+            `<div style="width:44px;height:44px;border-radius:50%;background:#000;margin-bottom:20px"></div>` +
+            `<h2 style="color:#000;font-size:22px;margin:0 0 12px">${plan.email_title}</h2>` +
+            `<div style="color:#333;font-size:15px;line-height:1.7;white-space:pre-wrap">${plan.email_body}</div>` +
+            `<p style="color:#888;font-size:12px;margin-top:28px">— Black Whole Master, on behalf of ${OWNER_LABEL}</p></div>`;
+          const r = await sendEmail({ subject: plan.email_title, html, to: [addr] });
+          result = {
+            action: "send_email",
+            ok: r.ok,
+            summary: r.ok
+              ? `Email "${plan.email_title}" delivered to ${addr}.`
+              : `Email to ${addr} failed (status ${r.status}).`,
+            output: r.body.slice(0, 2000),
+            data: { sent: r.ok ? 1 : 0, failed: r.ok ? 0 : 1, total: 1 },
+          };
+          break;
+        }
+
         const { sendToAudience } = await import("./update-email.server");
         const audience = (plan.email_audience as "users" | "admins" | "all") ?? "all";
         const content = {
@@ -815,6 +890,128 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
           summary: `Email "${plan.email_title}" sent to ${sentTotal}/${r.total} ${audience} recipients${failedTotal ? ` (${failedTotal} failed)` : ""}.`,
           output: r.errors.length ? `Errors:\n${r.errors.slice(0, 5).join("\n")}` : undefined,
           data: { sent: sentTotal, failed: failedTotal, total: r.total },
+        };
+        break;
+      }
+
+      // ── Platform connections (Stripe, Render) ─────────────────────────────
+      case "set_platform_key": {
+        const platform = (plan.platform ?? "").toLowerCase();
+        const key = (plan.platform_key ?? "").trim();
+        if (platform !== "stripe" && platform !== "render") throw new Error("platform must be \"stripe\" or \"render\".");
+        if (key.length < 10) throw new Error("That key looks too short to be real.");
+
+        // Verify the key with a real API call before storing it
+        const verify =
+          platform === "stripe"
+            ? await fetch("https://api.stripe.com/v1/balance", { headers: { Authorization: `Bearer ${key}` } })
+            : await fetch("https://api.render.com/api/v1/services", { headers: { Authorization: `Bearer ${key}` } });
+        const verifyBody = (await verify.text().catch(() => "")).slice(0, 400);
+        if (!verify.ok) throw new Error(`Key rejected by ${platform} (status ${verify.status}): ${verifyBody}`);
+
+        const { encryptSecret, keyHint } = await import("./provider-crypto.server");
+        await supabaseAdmin.from("user_provider_connections").delete().eq("provider", platform).eq("user_id", context.userId);
+        const { error: keyErr } = await supabaseAdmin.from("user_provider_connections").insert({
+          user_id: context.userId,
+          provider: platform,
+          encrypted_key: encryptSecret(key),
+          api_format: "master_platform",
+          key_hint: keyHint(key),
+          label: `${platform} (Black Whole Master)`,
+          verified_at: new Date().toISOString(),
+          last_error: null,
+        });
+        if (keyErr) throw new Error(`Could not store the key: ${keyErr.message}`);
+        result = {
+          action: "set_platform_key",
+          ok: true,
+          summary: `${platform} connected and verified (key …${key.slice(-4)}). You can now ask me to check or manage it.`,
+          output: `Verification ${verify.status}: ${verifyBody}`,
+          data: { platform },
+        };
+        break;
+      }
+
+      case "stripe_check": {
+        const key =
+          process.env.STRIPE_SECRET_KEY ??
+          (await getStoredPlatformKey("stripe", context.userId));
+        if (!key) throw new Error("Stripe is not connected. Say: connect stripe with key sk_live_… (or set STRIPE_SECRET_KEY).");
+        const h = { Authorization: `Bearer ${key}` };
+        const [bal, charges, subs] = await Promise.all([
+          fetch("https://api.stripe.com/v1/balance", { headers: h }),
+          fetch("https://api.stripe.com/v1/charges?limit=5", { headers: h }),
+          fetch("https://api.stripe.com/v1/subscriptions?limit=10&status=active", { headers: h }),
+        ]);
+        if (!bal.ok) throw new Error(`Stripe rejected the key (status ${bal.status}). Reconnect it.`);
+        const balJ = (await bal.json()) as { available?: { amount: number; currency: string }[]; pending?: { amount: number; currency: string }[] };
+        const chargesJ = (await charges.json()) as {
+          data?: { id: string; amount: number; currency: string; status: string; receipt_email: string | null; description: string | null }[];
+        };
+        const subsJ = (await subs.json()) as { data?: unknown[]; has_more?: boolean };
+        const avail = balJ.available?.[0];
+        const pend = balJ.pending?.[0];
+        const chargeLines = (chargesJ.data ?? []).map(
+          (c) => `  ${c.receipt_email ?? c.description ?? "(no email)"} — ${(c.amount / 100).toFixed(2)} ${c.currency.toUpperCase()} [${c.status}]`,
+        );
+        result = {
+          action: "stripe_check",
+          ok: true,
+          summary: `Stripe: ${(avail ? avail.amount / 100 : 0).toFixed(2)} ${(avail?.currency ?? "usd").toUpperCase()} available${pend ? `, ${(pend.amount / 100).toFixed(2)} ${pend.currency.toUpperCase()} pending` : ""}, ${subsJ.data?.length ?? 0}+ active subscriptions, ${chargesJ.data?.length ?? 0} recent payments shown.`,
+          output: `Balance available: ${avail?.amount} ${avail?.currency}\nBalance pending: ${pend?.amount} ${pend?.currency}\n\nRecent charges:\n${chargeLines.join("\n") || "  (none)"}\n\nActive subscriptions: ${subsJ.data?.length ?? 0}${subsJ.has_more ? "+" : ""}`,
+          data: { available: avail?.amount ?? 0, currency: avail?.currency ?? null, activeSubs: subsJ.data?.length ?? 0 },
+        };
+        break;
+      }
+
+      case "render_check": {
+        const key =
+          process.env.RENDER_API_KEY ??
+          (await getStoredPlatformKey("render", context.userId));
+        if (!key) throw new Error("Render is not connected. Say: connect render with key rnd_… (or set RENDER_API_KEY).");
+        const res = await fetch("https://api.render.com/api/v1/services", {
+          headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+        });
+        if (!res.ok) throw new Error(`Render rejected the key (status ${res.status}). Reconnect it.`);
+        const j = (await res.json()) as { id: string; name: string; type: string; status: string; suspended?: "suspended" | null }[];
+        const lines = j.map((s) => `  ${s.name} (${s.type}) — ${s.suspended === "suspended" ? "SUSPENDED" : (s.status ?? "unknown")}`);
+        result = {
+          action: "render_check",
+          ok: true,
+          summary: `Render: ${j.length} service(s) live.`,
+          output: lines.join("\n") || "  (no services)",
+          data: { services: j.map((s) => ({ name: s.name, status: s.status, id: s.id })) },
+        };
+        break;
+      }
+
+      case "render_deploy": {
+        const key =
+          process.env.RENDER_API_KEY ??
+          (await getStoredPlatformKey("render", context.userId));
+        if (!key) throw new Error("Render is not connected. Say: connect render with key rnd_… (or set RENDER_API_KEY).");
+        const target = (plan.spec ?? "").trim();
+        if (!target) throw new Error("Which service? Give the Render service name or id.");
+        const list = await fetch("https://api.render.com/api/v1/services", {
+          headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+        });
+        if (!list.ok) throw new Error(`Render rejected the key (status ${list.status}).`);
+        const services = (await list.json()) as { id: string; name: string }[];
+        const svc = services.find((s) => s.id === target || s.name.toLowerCase() === target.toLowerCase());
+        if (!svc) throw new Error(`No Render service named "${target}". Available: ${services.map((s) => s.name).join(", ")}`);
+        const dep = await fetch(`https://api.render.com/api/v1/services/${svc.id}/deploys`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+        });
+        const depBody = (await dep.text().catch(() => "")).slice(0, 400);
+        if (!dep.ok) throw new Error(`Deploy failed (status ${dep.status}): ${depBody}`);
+        const depJ = JSON.parse(depBody || "{}") as { id?: string; status?: string };
+        result = {
+          action: "render_deploy",
+          ok: true,
+          summary: `Deploy triggered on Render service "${svc.name}" (${depJ.id ?? "?"}) — status ${depJ.status ?? "queued"}.`,
+          output: depBody,
+          data: { service: svc.name, deployId: depJ.id ?? null },
         };
         break;
       }
