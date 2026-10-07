@@ -265,8 +265,8 @@ export function HeroComposer({
         {!isFocused && <div className="absolute inset-0 rounded-[28px] border border-slate-200/90 pointer-events-none" />}
         {isFocused && (
           <div className="absolute inset-0 rounded-[28px] overflow-hidden">
-            <div className="absolute -inset-[100%] animate-[spin_3s_linear_infinite]" 
-                 style={{ background: 'conic-gradient(from 0deg, transparent 0%, rgba(99,102,241,0.8) 25%, transparent 50%, rgba(168,85,247,0.8) 75%, transparent 100%)' }} 
+            <div className="absolute -inset-[100%] animate-[spin_12s_linear_infinite]" 
+                 style={{ background: 'conic-gradient(from 0deg, transparent 0%, rgba(99,102,241,0.55) 20%, rgba(14,165,233,0.45) 35%, transparent 50%, rgba(168,85,247,0.5) 70%, transparent 100%)' }} 
             />
           </div>
         )}

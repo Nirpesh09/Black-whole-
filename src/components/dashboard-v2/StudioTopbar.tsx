@@ -98,6 +98,7 @@ export function StudioTopbar({ ultraRuns, showUltra, loading }: StudioTopbarProp
 
   const { scrollY } = useScroll();
   const barHeight = useTransform(scrollY, [0, 80], [56, 44]);
+  const progressScale = useTransform(scrollY, [0, 2000], [0, 1]);
   const logoScale = useTransform(scrollY, [0, 80], [1, 0.86]);
   const bg = useTransform(scrollY, [0, 80], ["rgba(255, 255, 255, 0.5)", "rgba(255, 255, 255, 0.95)"]);
   const backdropFilter = useTransform(scrollY, [0, 80], ["blur(4px)", "blur(24px)"]);
@@ -303,6 +304,11 @@ export function StudioTopbar({ ultraRuns, showUltra, loading }: StudioTopbarProp
       </motion.div>
 
       <GithubDialog open={ghOpen} onOpenChange={setGhOpen} />
+      {/* Scroll progress hairline */}
+      <motion.div
+        className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-gradient-to-r from-indigo-600 via-sky-500 to-purple-500"
+        style={{ scaleX: progressScale, opacity: useTransform(scrollY, [0, 40], [0, 1]) }}
+      />
     </motion.header>
   );
 }
