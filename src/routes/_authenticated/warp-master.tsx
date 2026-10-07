@@ -110,13 +110,31 @@ function DarkBg() {
 
 function ThinkingBubble({ steps }: { steps: ThinkStep[] }) {
   return (
-    <div className="flex max-w-[520px] flex-col gap-1.5 rounded-2xl rounded-tl-sm px-5 py-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-      <div className="mb-2 flex items-center gap-2">
-        <div className="relative h-5 w-5">
-          <Zap className="h-5 w-5 text-indigo-400" />
-          <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-indigo-400 animate-pulse" />
+    <div className="relative flex max-w-[520px] flex-col gap-1.5 overflow-hidden rounded-2xl rounded-tl-sm px-5 py-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+      <div className="absolute inset-x-0 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(129,140,248,0.75), transparent)" }} />
+      <div className="mb-2.5 flex items-center gap-2.5">
+        <div className="relative flex h-7 w-7 items-center justify-center">
+          <span
+            className="absolute inset-0 rounded-full opacity-70"
+            style={{ background: "conic-gradient(from 0deg, transparent, #6366F1, #8B5CF6, transparent)", animation: "bw-orbit-spin 1.5s linear infinite" }}
+          />
+          <span className="h-3.5 w-3.5 rounded-full" style={{ background: "linear-gradient(135deg, #6366F1, #8B5CF6)", boxShadow: "0 0 12px rgba(99,102,241,0.9)" }} />
         </div>
-        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-400">Thinking</span>
+        <span
+          className="bg-gradient-to-r from-indigo-300 via-violet-300 to-indigo-300 bg-clip-text text-[11px] font-bold uppercase tracking-[0.2em] text-transparent"
+        >
+          Thinking
+        </span>
+        <span className="ml-auto flex items-center gap-1" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <motion.span
+              key={i}
+              className="h-1 w-1 rounded-full bg-indigo-400"
+              animate={{ opacity: [0.25, 1, 0.25], y: [0, -2, 0] }}
+              transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.18, ease: "easeInOut" }}
+            />
+          ))}
+        </span>
       </div>
       {steps.map((step, i) => {
         // find last not-done index without findLastIndex (ES2023)
@@ -133,7 +151,10 @@ function ThinkingBubble({ steps }: { steps: ThinkStep[] }) {
             {step.done ? (
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
             ) : i === activeIdx ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-400" />
+              <span className="relative flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+                <span className="absolute inset-0 rounded-full" style={{ background: "conic-gradient(from 0deg, transparent, #6366F1, transparent)", animation: "bw-orbit-spin 1.1s linear infinite" }} />
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
+              </span>
             ) : (
               <Circle className="h-3.5 w-3.5 shrink-0 text-white/15" />
             )}

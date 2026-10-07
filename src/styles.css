@@ -3379,3 +3379,66 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 .bw-beam-src {
   offset-path: rect(0 auto auto 0 round 9999px);
 }
+
+/* ── Global click-life (21st.dev style) ─────────────────────────────────── */
+
+/* Every button presses down slightly when clicked — site-wide tactile feel. */
+button:not(:disabled):active,
+a[href]:active,
+[role='button']:active {
+  transform: scale(0.96);
+}
+
+/* Ripple spawned by ClickFX on every button/link click. */
+.bw-click-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.35), rgba(99, 102, 241, 0.08) 60%, transparent 70%);
+  animation: bw-ripple 0.6s cubic-bezier(0.21, 0.47, 0.32, 0.98) forwards;
+  z-index: 1;
+}
+button:has(> .bw-click-ripple) {
+  overflow: hidden;
+}
+@keyframes bw-ripple {
+  from { transform: scale(0); opacity: 0.9; }
+  to { transform: scale(1); opacity: 0; }
+}
+
+/* Master thinking orb — orbiting conic ring. */
+@keyframes bw-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Sidebar recent-project rows — staggered entrance. */
+.bw-sidebar-item {
+  animation: bw-sidebar-in 0.45s cubic-bezier(0.21, 0.47, 0.32, 0.98) both;
+}
+@keyframes bw-sidebar-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Dashboard studio backdrop — slow drifting dot grid. */
+.bw-grid-drift {
+  animation: bw-grid-drift 60s linear infinite;
+}
+@keyframes bw-grid-drift {
+  from { background-position: 0 0; }
+  to { background-position: 26px 26px; }
+}
+
+/* Reduced motion: kill the decorative effects, keep the content. */
+@media (prefers-reduced-motion: reduce) {
+  .bw-click-ripple,
+  .bw-grid-drift,
+  .bw-sidebar-item {
+    animation: none !important;
+  }
+  button:not(:disabled):active,
+  a[href]:active,
+  [role='button']:active {
+    transform: none;
+  }
+}

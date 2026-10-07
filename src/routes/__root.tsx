@@ -15,6 +15,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CookieBanner, hasAdConsent } from "@/components/ads/CookieBanner";
+import { ClickFX } from "@/components/global/ClickFX";
+import { PageTransition } from "@/components/animations";
 
 function NotFoundComponent() {
   return (
@@ -256,8 +258,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
+        <ClickFX />
+        <PageTransition>
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+        </PageTransition>
         <Toaster theme="dark" position="top-center" richColors />
         {/* GDPR / CCPA cookie consent banner — shown on first visit */}
         <CookieBanner />

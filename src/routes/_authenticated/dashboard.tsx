@@ -9,7 +9,7 @@ import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { useMe } from "@/hooks/use-me";
 import { takePendingPrompt } from "@/lib/pending-prompt";
 import { userBuildActivity } from "@/lib/platform-stats.functions";
-import { BlackHoleBackdrop } from "@/components/dashboard-v2/BlackHoleBackdrop";
+import { StudioBackdrop } from "@/components/dashboard-v3/studio-backdrop";
 import { HeroComposer } from "@/components/dashboard-v2/HeroComposer";
 import { SuggestionChips } from "@/components/dashboard-v2/SuggestionChips";
 import { InvitesAlert } from "@/components/dashboard-v2/InvitesAlert";
@@ -229,12 +229,13 @@ function Dashboard() {
 
   return (
     <div className="studio-root relative flex min-h-[100dvh] flex-col bg-slate-50 text-slate-900 selection:bg-indigo-500 selection:text-white">
-      {/* Living Black Hole Backdrop calibrated for light theme */}
-      <BlackHoleBackdrop />
+      {/* Light studio backdrop — fast CSS aurora (the old canvas black hole
+          dominated paint time and read as a heavy dark blob on the page) */}
+      <StudioBackdrop />
 
       {/* Full studio app shell (sidebar + header) with the Efferd dashboard grid inside */}
       <div className="relative z-10 flex min-h-[100dvh] flex-col">
-        <AppShell onNewProject={keepBuilding}>
+        <AppShell onNewProject={keepBuilding} recentProjects={projects.slice(0, 5)}>
           <div className="mx-auto w-full max-w-[1280px]">
             {/* ── HERO: Singularity & Prompt Composer ─────────────────────── */}
             <section

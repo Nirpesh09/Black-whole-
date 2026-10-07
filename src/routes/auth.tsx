@@ -5,6 +5,7 @@ import { AuthShowcase } from "@/components/auth/AuthShowcase";
 import { AuthForm } from "@/components/auth/AuthForm";
 import { RetroGrid } from "@/components/auth/RetroGrid";
 import { WarpLogo } from "@/components/WarpLogo";
+import { FadeIn } from "@/components/animations";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -132,9 +133,10 @@ function AuthPage() {
         id="main-content"
         className="relative flex min-h-[calc(100vh-120px)] items-center justify-center px-5 py-12 sm:px-8 lg:min-h-screen"
       >
-        <div className="relative z-10 w-full max-w-[430px]">
+        <FadeIn y={22} className="relative z-10 w-full max-w-[430px]">
+          <div className="pointer-events-none absolute -inset-10 -z-10 rounded-full opacity-70" style={{ background: "radial-gradient(closest-side, rgba(56,217,245,0.14), transparent)" }} aria-hidden />
           <AuthForm redirectTo={target} />
-        </div>
+        </FadeIn>
       </main>
     </div>
   );

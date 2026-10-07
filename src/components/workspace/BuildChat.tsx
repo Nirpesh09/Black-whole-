@@ -98,6 +98,7 @@ function Bubble({
   projectId,
   onUndo,
   startedAt,
+  onStop,
 }: {
   message: UIMessage;
   streaming: boolean;
@@ -108,6 +109,7 @@ function Bubble({
   projectId: string;
   onUndo?: () => void;
   startedAt?: number;
+  onStop?: () => void;
 }) {
   // Memoised so the `?? []` fallback does not create a new array identity on every
   // render and invalidate every effect and memo below it.
@@ -162,7 +164,7 @@ function Bubble({
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
         {streaming ? (
-          <BuildRunOrb parts={parts} streaming={streaming} />
+          <BuildRunOrb parts={parts} streaming={streaming} startedAt={startedAt} onStop={onStop} />
         ) : awaiting ? (
           plainText && (
             <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
@@ -285,6 +287,34 @@ export function BuildChat({
   });
 
   const busy = status === "submitted" || status === "streaming";
+
+  // ── Stall watchdog ──────────────────────────────────────────────────────
+  // A run whose stream died (gateway 402/timeout/dead key) used to spin
+  // "Thinking/Solving" forever with no way out. Track the last real stream
+  // update; if nothing moves for 90s while busy, stop the run honestly.
+  const lastStreamSigRef = useRef("");
+  const lastStreamAtRef = useRef(Date.now());
+  useEffect(() => {
+    if (!busy) return;
+    const last = messages[messages.length - 1];
+    const sig = `${messages.length}:${(last?.parts ?? []).length}:${(last?.parts ?? []).map((p: AnyPart) => p?.type).join(",")}`;
+    if (sig !== lastStreamSigRef.current) {
+      lastStreamSigRef.current = sig;
+      lastStreamAtRef.current = Date.now();
+    }
+  }, [messages, busy]);
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => {
+      if (Date.now() - lastStreamAtRef.current > 90_000) {
+        stop();
+        toast.error("The run stalled with no progress for 90s — stopped it. Please send it again.", {
+          description: "If this keeps happening, check your AI provider connection in Settings.",
+        });
+      }
+    }, 5_000);
+    return () => clearInterval(t);
+  }, [busy, stop]);
   const activityChangeRef = useRef(onActivityChange);
   activityChangeRef.current = onActivityChange;
   const verifiedEditRef = useRef(onVerifiedEdit);
@@ -542,6 +572,7 @@ export function BuildChat({
             projectId={projectId}
             onUndo={undoFor(m.id)}
             startedAt={runStart}
+            onStop={busy ? stop : undefined}
           />
         ))}
 

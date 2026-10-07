@@ -17,7 +17,7 @@
 // Every value comes from real streamed parts — nothing is simulated.
 // ---------------------------------------------------------------------------
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, ExternalLink, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
@@ -169,6 +169,24 @@ export function LiveRun({
     return () => clearInterval(t);
   }, [streaming, startedAt]);
 
+  // Stale-activity detector: how long since the stream last moved.
+  const lastSigRef = useRef("");
+  const lastAtRef = useRef(Date.now());
+  const [staleSec, setStaleSec] = useState(0);
+  useEffect(() => {
+    if (!streaming) return;
+    const sig = `${parts.length}:${parts.map((p) => p?.type).join(",")}`;
+    if (sig !== lastSigRef.current) {
+      lastSigRef.current = sig;
+      lastAtRef.current = Date.now();
+    }
+  }, [parts, streaming]);
+  useEffect(() => {
+    if (!streaming) return;
+    const t = setInterval(() => setStaleSec(Math.round((Date.now() - lastAtRef.current) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [streaming]);
+
   if (!streaming) return null;
 
   const steps = activity.steps;
@@ -229,6 +247,9 @@ export function LiveRun({
           <Spinner frame={spinnerFrame} className="text-[#6c7086]" />
           Working ({elapsed}s)
         </span>
+        {staleSec > 45 && (
+          <span className="text-[#f9e2af]">no new activity for {staleSec}s — still on it, but you can cancel and retry</span>
+        )}
         {activity.diffs.length > 1 && <span>{activity.diffs.length} files changed</span>}
       </div>
     </TerminalBlock>

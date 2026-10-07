@@ -5,6 +5,7 @@
 import { motion, useInView, useMotionValue, useSpring, type Transition } from "framer-motion";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useLocation } from "@tanstack/react-router";
 
 const EASE_OUT: Transition = { duration: 0.7, ease: [0.21, 0.47, 0.32, 0.98] };
 
@@ -137,5 +138,21 @@ export function BeamCard({ children, className }: { children: ReactNode; classNa
       <BorderBeam />
       {children}
     </div>
+  );
+}
+
+/** Page-level transition — wraps the root Outlet; keyed by pathname so every
+ *  route change glides in (fade + rise), 21st.dev style. */
+export function PageTransition({ children }: { children: ReactNode }) {
+  const pathname = useLocation().pathname;
+  return (
+    <motion.div
+      key={pathname}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.21, 0.47, 0.32, 0.98] }}
+    >
+      {children}
+    </motion.div>
   );
 }
