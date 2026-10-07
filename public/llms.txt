@@ -28,6 +28,7 @@ Entrepreneurs, indie hackers, marketers, students, and small business owners who
 - Pricing: https://blackwhole.online/pricing
 - Documentation: https://blackwhole.online/docs
 - FAQ: https://blackwhole.online/docs/faq
+- Guide — 10 Best Vibe Coding Tools in 2026: https://blackwhole.online/guides/vibe-coding-tools
 - Guide — How to build a website with AI: https://blackwhole.online/guides/how-to-build-a-website-with-ai
 - Sign in / Sign up: https://blackwhole.online/auth
 

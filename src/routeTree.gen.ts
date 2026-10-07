@@ -54,6 +54,7 @@ import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
 import { Route as DocsSecurityRouteImport } from './routes/docs.security'
 import { Route as DocsTroubleshootingRouteImport } from './routes/docs.troubleshooting'
 import { Route as GuidesHowToBuildAWebsiteWithAiRouteImport } from './routes/guides.how-to-build-a-website-with-ai'
+import { Route as GuidesVibeCodingToolsRouteImport } from './routes/guides.vibe-coding-tools'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -298,6 +299,11 @@ const GuidesHowToBuildAWebsiteWithAiRoute =
     path: '/guides/how-to-build-a-website-with-ai',
     getParentRoute: () => rootRouteImport,
   } as any)
+const GuidesVibeCodingToolsRoute = GuidesVibeCodingToolsRouteImport.update({
+  id: '/guides/vibe-coding-tools',
+  path: '/guides/vibe-coding-tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PSlugRoute = PSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -425,6 +431,7 @@ export interface FileRoutesByFullPath {
   '/docs/security': typeof DocsSecurityRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
+  '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
@@ -484,6 +491,7 @@ export interface FileRoutesByTo {
   '/docs/security': typeof DocsSecurityRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
+  '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs': typeof DocsIndexRoute
@@ -547,6 +555,7 @@ export interface FileRoutesById {
   '/docs/security': typeof DocsSecurityRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
+  '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
@@ -610,6 +619,7 @@ export interface FileRouteTypes {
     | '/docs/security'
     | '/docs/troubleshooting'
     | '/guides/how-to-build-a-website-with-ai'
+    | '/guides/vibe-coding-tools'
     | '/p/$slug'
     | '/u/$username'
     | '/docs/'
@@ -669,6 +679,7 @@ export interface FileRouteTypes {
     | '/docs/security'
     | '/docs/troubleshooting'
     | '/guides/how-to-build-a-website-with-ai'
+    | '/guides/vibe-coding-tools'
     | '/p/$slug'
     | '/u/$username'
     | '/docs'
@@ -731,6 +742,7 @@ export interface FileRouteTypes {
     | '/docs/security'
     | '/docs/troubleshooting'
     | '/guides/how-to-build-a-website-with-ai'
+    | '/guides/vibe-coding-tools'
     | '/p/$slug'
     | '/u/$username'
     | '/docs/'
@@ -775,6 +787,7 @@ export interface RootRouteChildren {
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
   GuidesHowToBuildAWebsiteWithAiRoute: typeof GuidesHowToBuildAWebsiteWithAiRoute
+  GuidesVibeCodingToolsRoute: typeof GuidesVibeCodingToolsRoute
   PSlugRoute: typeof PSlugRoute
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -1101,6 +1114,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidesHowToBuildAWebsiteWithAiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guides/vibe-coding-tools': {
+      id: '/guides/vibe-coding-tools'
+      path: '/guides/vibe-coding-tools'
+      fullPath: '/guides/vibe-coding-tools'
+      preLoaderRoute: typeof GuidesVibeCodingToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/p/$slug': {
       id: '/p/$slug'
       path: '/p/$slug'
@@ -1318,6 +1338,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,
   GuidesHowToBuildAWebsiteWithAiRoute: GuidesHowToBuildAWebsiteWithAiRoute,
+  GuidesVibeCodingToolsRoute: GuidesVibeCodingToolsRoute,
   PSlugRoute: PSlugRoute,
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
@@ -1329,13 +1350,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
