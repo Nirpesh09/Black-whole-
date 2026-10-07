@@ -76,17 +76,17 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "Black Whole — Describe it. Get a real website." },
+      { title: "Black Whole AI — Free Vibe Coding Tool | Describe It, Get a Real Website" },
       {
         name: "description",
         content:
-          "Black Whole is an AI website builder that researches your brief, plans the pages, writes the files, verifies its own work and publishes a real website. Build free with your own provider key, or go Pro for hosted Power, Max and Ultra modes.",
+          "Black Whole AI (blackwhole.online) is the free vibe coding tool and AI website builder. Describe your idea in plain English — it researches, plans, writes, verifies and publishes a real website in seconds. Free to start.",
       },
-      { property: "og:title", content: "Black Whole — Describe it. Get a real website." },
+      { property: "og:title", content: "Black Whole AI — Free Vibe Coding Tool | AI Website Builder" },
       {
         property: "og:description",
         content:
-          "An AI builder that plans, writes, verifies and publishes a real website from a plain-English brief. Nothing in the activity panel is simulated.",
+          "The free vibe coding tool: describe your idea and Black Whole AI plans, writes, verifies and publishes a real website. Nothing in the activity panel is simulated.",
       },
       { property: "og:image", content: `${SITE}/og-image.jpg` },
       { property: "og:url", content: `${SITE}/` },
