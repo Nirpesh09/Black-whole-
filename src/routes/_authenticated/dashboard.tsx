@@ -21,6 +21,28 @@ import { StudioOnboardingModal } from "@/components/dashboard-v2/StudioOnboardin
 import { InvitesAlert } from "@/components/dashboard-v2/InvitesAlert";
 import { STUDIO_EASE, stagger, rise, heroReveal } from "@/components/dashboard-v2/motion";
 
+/** Kinetic headline: letter-spacing choreography + per-word cascade */
+const headlineReveal = {
+  hidden: { opacity: 0, letterSpacing: "0.02em", filter: "blur(10px)" },
+  show: {
+    opacity: 1,
+    letterSpacing: "-0.03em",
+    filter: "blur(0px)",
+    transition: { duration: 1.1, ease: STUDIO_EASE, staggerChildren: 0.07, delayChildren: 0.15 },
+  },
+};
+
+const headlineWord = {
+  hidden: { opacity: 0, y: 22, rotateX: -40, filter: "blur(6px)" },
+  show: {
+    opacity: 1,
+    y: 0,
+    rotateX: 0,
+    filter: "blur(0px)",
+    transition: { duration: 0.7, ease: STUDIO_EASE },
+  },
+};
+
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
@@ -238,26 +260,32 @@ function Dashboard() {
                 </motion.div>
 
                 <motion.h1
-                  variants={heroReveal}
-                  className="max-w-[620px] font-display text-[30px] sm:text-[44px] font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-900"
+                  variants={headlineReveal}
+                  className="max-w-[620px] font-display text-[30px] sm:text-[44px] font-extrabold leading-[1.14] text-slate-900"
                 >
-                  {returning ? (
-                    <>
-                      What do you want to build next,{" "}
-                      <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 bg-clip-text text-transparent">
-                        {name}
-                      </span>
-                      ?
-                    </>
-                  ) : (
-                    <>
-                      Turn an idea into a{" "}
-                      <span className="bg-gradient-to-r from-indigo-600 via-sky-600 to-purple-600 bg-clip-text text-transparent">
-                        published app
-                      </span>{" "}
-                      in minutes.
-                    </>
-                  )}
+                  {(returning
+                    ? [
+                        { t: "What" }, { t: "do" }, { t: "you" }, { t: "want" },
+                        { t: "to" }, { t: "build" }, { t: "next," },
+                        { t: name, accent: true }, { t: "?" },
+                      ]
+                    : [
+                        { t: "Turn" }, { t: "an" }, { t: "idea" }, { t: "into" },
+                        { t: "a" }, { t: "published", accent: true },
+                        { t: "app", accent: true }, { t: "in" }, { t: "minutes." },
+                      ]
+                  ).map((w, i) => (
+                    <motion.span
+                      key={i}
+                      variants={headlineWord}
+                      className={`inline-block ${w.accent
+                        ? "font-accent font-semibold bg-gradient-to-r from-indigo-600 via-sky-600 to-purple-600 bg-clip-text text-transparent"
+                        : ""}`}
+                    >
+                      {w.t}
+                      {i > 0 ? " " : ""}
+                    </motion.span>
+                  ))}
                 </motion.h1>
 
                 <motion.p

@@ -21,6 +21,54 @@ const PARTICLES = [
  * - Ethereal cosmic halo blooms tuned for daylight contrast
  * - Reduced-motion compliance
  */
+/** Cheap 2D twinkling starfield — ~70 sin-alpha dots on its own canvas layer */
+function StarfieldLayer({ reduceMotion }: { reduceMotion: boolean | null }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let raf = 0;
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const stars = Array.from({ length: 70 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.5 + Math.random() * 1.1,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.4 + Math.random() * 0.9,
+      hue: Math.random() < 0.7 ? "99, 102, 241" : "14, 165, 233",
+    }));
+
+    const draw = (t: number) => {
+      const w = (canvas.width = canvas.clientWidth * DPR);
+      const h = (canvas.height = canvas.clientHeight * DPR);
+      ctx.clearRect(0, 0, w, h);
+      for (const st of stars) {
+        const a = 0.12 + 0.5 * (0.5 + 0.5 * Math.sin(t / 1000 * st.speed + st.phase));
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(${st.hue}, ${a})`;
+        ctx.arc(st.x * w, st.y * h, st.r * DPR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [reduceMotion]);
+
+  return (
+    <canvas
+      ref={ref}
+      className="absolute inset-0 h-full w-full z-[15] pointer-events-none"
+      aria-hidden="true"
+    />
+  );
+}
+
 export function BlackHoleBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isReady, setIsReady] = useState(false);
@@ -196,6 +244,9 @@ export function BlackHoleBackdrop() {
           />
         ))}
       </div>
+
+      {/* Twinkling starfield */}
+      <StarfieldLayer reduceMotion={reduceMotion} />
 
       {/* The Ray-Traced Black Hole Canvas with feathered elliptical aperture */}
       <motion.div

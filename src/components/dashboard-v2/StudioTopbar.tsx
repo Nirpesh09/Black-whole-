@@ -97,6 +97,8 @@ export function StudioTopbar({ ultraRuns, showUltra, loading }: StudioTopbarProp
   const reduceMotion = useReducedMotion();
 
   const { scrollY } = useScroll();
+  const barHeight = useTransform(scrollY, [0, 80], [56, 44]);
+  const logoScale = useTransform(scrollY, [0, 80], [1, 0.86]);
   const bg = useTransform(scrollY, [0, 80], ["rgba(255, 255, 255, 0.5)", "rgba(255, 255, 255, 0.95)"]);
   const backdropFilter = useTransform(scrollY, [0, 80], ["blur(4px)", "blur(24px)"]);
   const borderColor = useTransform(scrollY, [0, 80], ["rgba(226, 232, 240, 0)", "rgba(226, 232, 240, 0.8)"]);
@@ -130,7 +132,7 @@ export function StudioTopbar({ ultraRuns, showUltra, loading }: StudioTopbarProp
       initial="hidden"
       animate="visible"
     >
-      <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
+      <motion.div style={{ height: barHeight }} className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
         {/* Brand Logo & Wordmark */}
         <div className="flex items-center gap-6">
           <motion.div variants={childVariants}>
@@ -139,7 +141,9 @@ export function StudioTopbar({ ultraRuns, showUltra, loading }: StudioTopbarProp
               aria-label="Black Whole Home"
               className="group flex items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
+              <motion.div style={{ scale: logoScale, originX: 0.5, originY: 0.5 }}>
               <MagneticLogo reduceMotion={reduceMotion} />
+            </motion.div>
               <span className="font-display text-[19px] font-extrabold tracking-tight text-slate-900 transition-colors group-hover:text-indigo-600">
                 BLACK WHOLE
               </span>
@@ -296,7 +300,7 @@ export function StudioTopbar({ ultraRuns, showUltra, loading }: StudioTopbarProp
             <UserMenu showCredits={false} />
           </motion.div>
         </div>
-      </div>
+      </motion.div>
 
       <GithubDialog open={ghOpen} onOpenChange={setGhOpen} />
     </motion.header>
