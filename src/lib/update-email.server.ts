@@ -14,8 +14,20 @@ export { emailHtml, subjectFor, tiersForAudience } from "./update-email-template
 export type { Audience, Tier } from "./update-email-template";
 
 const RESEND_GATEWAY = "https://connector-gateway.lovable.dev/resend/emails";
-const FROM = "Black Whole <updates@blackwhole.online>";
-const FROM_ADDR = "updates@blackwhole.online"; // bare address for the BCC sender line
+const FROM = "Black Whole <updates@mail.blackwhole.online>";
+/** Reserved/fake domains that Resend rejects; never mail them. */
+const DEAD_DOMAINS = new Set([
+  "example.com", "example.org", "example.net", "test.com", "test.com.br",
+  "fake.com", "domain.com", "email.com", "sample.com", "mailinator.com",
+  "lorem.com", "user.com", "users.com", "foo.com", "bar.com", "baz.com",
+]);
+
+function isDeliverable(email: string): boolean {
+  const domain = email.split("@")[1] ?? "";
+  return domain.includes(".") && !DEAD_DOMAINS.has(domain);
+}
+
+const FROM_ADDR = "updates@mail.blackwhole.online"; // bare address for the BCC sender line
 const CHUNK = 45; // Resend accepts up to 50 recipients per message; keep headroom.
 
 export const announcementInputSchema = z.object({
@@ -76,7 +88,9 @@ export async function collectRecipients() {
     const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
     const batch = data?.users ?? [];
     users.push(
-      ...batch.map((u) => ({ id: u.id, email: u.email ?? "" })).filter((u) => u.email),
+      ...batch
+        .map((u) => ({ id: u.id, email: (u.email ?? "").trim().toLowerCase() }))
+        .filter((u) => u.email && isDeliverable(u.email)),
     );
     if (!data || batch.length < 1000) break;
     page += 1;
