@@ -32,6 +32,10 @@ import deepseekLogo from "@lobehub/icons-static-svg/icons/deepseek-color.svg";
 import togetherLogo from "@lobehub/icons-static-svg/icons/together-color.svg";
 import bedrockLogo from "@lobehub/icons-static-svg/icons/bedrock-color.svg";
 import { GravityLens } from "@/components/home/GravityLens";
+import { SparklesText } from "@/components/magicui/sparkles-text";
+import { BorderBeam } from "@/components/magicui/border-beam";
+import { Particles } from "@/components/magicui/particles";
+import { Spotlight } from "@/components/magicui/spotlight";
 import { PromptBar } from "@/components/ui/PromptBar";
 import { PipelineOrbit, type Stage } from "@/components/home/PipelineOrbit";
 import {
@@ -525,6 +529,8 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                   : "bg-[radial-gradient(ellipse_60%_50%_at_50%_48%,color-mix(in_oklab,var(--background)_40%,transparent),transparent_70%),linear-gradient(to_bottom,color-mix(in_oklab,var(--background)_55%,transparent),transparent_22%,transparent_68%,var(--background)_100%)]"
               }`}
             />
+            {/* Cursor-following spotlight glow over the hero scene. */}
+            <Spotlight className="-z-10" size={720} opacity={0.12} />
 
             <motion.div
               style={{ y: reduce ? 0 : heroCopyY, opacity: reduce ? 1 : heroCopyOpacity }}
@@ -549,9 +555,13 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               >
                 <CharStagger text="Describe it." delay={0.15} />
                 <br />
-                <span className="home-gradient-text">
+                <SparklesText
+                  className="home-gradient-text"
+                  sparklesCount={14}
+                  colors={{ first: "#c4b5fd", second: "#f0abfc" }}
+                >
                   <CharStagger text="Get a real website." delay={0.42} />
-                </span>
+                </SparklesText>
               </h1>
 
               <motion.p
@@ -769,6 +779,13 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
 
               <Reveal delay={0.2} className="mt-4">
                 <TiltCard intensity={3} className="studio-panel overflow-hidden p-6 sm:p-8">
+                  <BorderBeam
+                    size={80}
+                    duration={8}
+                    colorFrom="var(--primary)"
+                    colorTo="#c4b5fd"
+                    borderWidth={1.5}
+                  />
                   <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
                     <div>
                       <h3 className="font-display text-xl font-semibold text-primary">
@@ -903,6 +920,12 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                 center={[0.5, 0.5]}
                 quality="medium"
                 maxScale={1.5}
+              />
+              <Particles
+                className="absolute inset-0 opacity-70"
+                quantity={70}
+                size={0.5}
+                color="#c4b5fd"
               />
               <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--background),transparent_30%,transparent_70%,var(--background))]" />
             </div>
