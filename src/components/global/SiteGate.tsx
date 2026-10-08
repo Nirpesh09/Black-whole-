@@ -49,9 +49,9 @@ export function SiteGate({ children }: { children: ReactNode }) {
       .then(({ siteKey }) => {
         if (!siteKey) return submit(""); // network check only until keys are added
         setState("challenge");
-        const mount = () =>
-          box.current &&
-          window.turnstile?.render(box.current, { sitekey: siteKey, theme: "dark", callback: submit });
+        const mount = () => {
+          if (box.current) window.turnstile?.render(box.current, { sitekey: siteKey, theme: "dark", callback: submit });
+        };
         if (window.turnstile) return mount();
         const s = document.createElement("script");
         s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
