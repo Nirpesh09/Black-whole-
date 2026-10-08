@@ -36,12 +36,14 @@ const ADSENSE_FRAMES = [
   "https://tpc.googlesyndication.com",
   "https://www.google.com",
   "https://adservice.google.com",
+  "https://challenges.cloudflare.com",
 ].join(" ");
 
 const ANALYTICS = [
   "https://app.posthog.com",
   "https://us.i.posthog.com",
   "https://eu.i.posthog.com",
+  "https://challenges.cloudflare.com",
 ];
 
 /** Strict policy for the application shell and all first-party pages. */
@@ -101,7 +103,6 @@ export const BASE_HEADERS: Record<string, string> = {
  * directive above already does exactly that. Setting BOTH would make the showcase
  * thumbnails blank in browsers that honour the older header.
  */
-
 export const APP_HEADERS: Record<string, string> = {
   ...BASE_HEADERS,
   "Content-Security-Policy": APP_CSP,
