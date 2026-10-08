@@ -49,15 +49,38 @@ export function SiteGate({ children }: { children: ReactNode }) {
       .then(({ siteKey }) => {
         if (!siteKey) return submit(""); // network check only until keys are added
         setState("challenge");
-        const mount = () => {
-          if (box.current) window.turnstile?.render(box.current, { sitekey: siteKey, theme: "dark", callback: submit });
+        let rendered = false;
+        const fail = (code: string) => {
+          setMessage(
+            code === "110200"
+              ? "Cloudflare check isn't allowed on this address yet (domain not added to the Turnstile widget)."
+              : `The Cloudflare check couldn't load (code ${code}). Reload to try again.`,
+          );
+          setState("blocked");
         };
+        const mount = () => {
+          if (rendered || !box.current || !window.turnstile) return;
+          rendered = true;
+          try {
+            window.turnstile.render(box.current, {
+              sitekey: siteKey,
+              theme: "auto",
+              callback: submit,
+              "error-callback": (code: string) => fail(String(code)),
+              "expired-callback": () => window.turnstile?.reset(),
+            } as never);
+          } catch {
+            fail("render");
+          }
+        };
+        (window as unknown as Record<string, unknown>).__bhTurnstileReady = mount;
         if (window.turnstile) return mount();
         const s = document.createElement("script");
-        s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__bhTurnstileReady";
         s.async = true;
-        s.onload = mount;
+        s.onerror = () => fail("script");
         document.head.appendChild(s);
+        setTimeout(() => !rendered && fail("timeout"), 15000);
       })
       .catch(() => submit(""));
   }, [cfg, verify]);
