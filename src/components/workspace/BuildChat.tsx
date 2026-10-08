@@ -9,6 +9,8 @@ import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { BuildRunOrb, BuildRunSummary } from "@/components/workspace/BuildRun";
+import { IntentFrame } from "@/components/workspace/IntentFrame";
+import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import { PromptScoreCard, promptScoreFromParts } from "@/components/agent/PromptScoreCard";
@@ -161,6 +163,10 @@ function Bubble({
         />
       </div>
       <div className="min-w-0 flex-1 space-y-3">
+        {/* What the agent understood, and its real reasoning stream — both
+            honest, both streamed from the server, never fabricated. */}
+        <IntentFrame parts={parts} />
+        <ThinkingStream parts={parts} streaming={streaming} />
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
         {streaming ? (

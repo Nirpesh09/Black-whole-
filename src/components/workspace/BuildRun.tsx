@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { OrbState } from "thinking-orbs";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
 import { summaryFromParts } from "@/lib/agent-run-summary";
+import { RunSummaryCard } from "./RunSummaryCard";
 import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
@@ -113,7 +114,8 @@ export function BuildRunOrb({
   );
 }
 
-/** Once the run settles: plain text — what was built, nothing else. */
+/** Once the run settles: the model's closing text plus the real end-of-run
+    report card (strict verdict, file diffs, failed commands, proven preview). */
 export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
   const summary = useMemo(() => summaryFromParts(parts), [parts]);
 
@@ -136,16 +138,7 @@ export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
         </div>
       )}
 
-      {summary?.preview?.ready && summary.preview.url && (
-        <a
-          href={summary.preview.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-[12px] font-medium text-[color:var(--run-ok-strong,#047857)] hover:underline"
-        >
-          Open the preview
-        </a>
-      )}
+      {summary && <RunSummaryCard summary={summary} />}
     </div>
   );
 }
