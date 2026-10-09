@@ -153,12 +153,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               url: "https://blackwhole.online/",
               name: "Black Whole",
               alternateName: ["BlackHole AI", "Blackwhole AI", "Black Whole AI"],
-              description: "AI website builder",
-              potentialAction: {
-                "@type": "SearchAction",
-                target: "https://blackwhole.online/showcase?q={search_term_string}",
-                "query-input": "required name=search_term_string",
-              },
+              description:
+                "Black Whole AI — the free vibe coding tool and AI website builder. Describe an idea, get a real published website.",
+              // NOTE: no SearchAction here. The old one targeted /showcase,
+              // which robots.txt disallows, so Google would never grant the
+              // sitelinks search box for it.
             },
             {
               "@type": "SoftwareApplication",
@@ -172,11 +171,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
                 { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
                 { "@type": "Offer", name: "Premium", price: "14", priceCurrency: "USD" },
               ],
-              aggregateRating: {
-                "@type": "AggregateRating",
-                ratingValue: "4.8",
-                reviewCount: "247",
-              },
+              // NOTE: no aggregateRating. The previous fabricated 4.8/247
+              // rating violates Google's structured-data guidelines
+              // (self-serving reviews are not allowed), risks a manual
+              // penalty, and can suppress ALL rich results for the site.
+              // Ratings come back only when real user reviews exist.
             },
             {
               "@type": "Organization",
