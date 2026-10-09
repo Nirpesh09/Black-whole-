@@ -23,7 +23,9 @@ import {
   classifyIntent,
   type IntentClass,
 } from "@/lib/agent-ai.server";
-import { browsePage } from "@/lib/web-browse.server";
+import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
+import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
@@ -231,11 +233,33 @@ function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
   );
 }
 
+/** Validated envelope for the POST body; unknown extra fields are ignored. */
+const chatBodySchema = z.object({
+  messages: z.array(z.unknown()).max(200).optional(),
+  projectId: z.string().min(1).max(100).optional(),
+  model: z.string().max(200).optional(),
+  powerMode: z.boolean().optional(),
+  mode: z.enum(["build", "plan"]).optional(),
+  reasoning: z.enum(["standard", "deep", "expert"]).optional(),
+});
+
 export const Route = createFileRoute("/api/build-chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const body = (await request.json()) as ChatBody;
+        sweepRateLimitBuckets();
+        const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "build-chat" });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+        // Visitors on a limited (unverified) gate session must present a valid
+        // Turnstile token per request.
+        const { assertVisitorAllowed } = await import("@/lib/site-gate.functions");
+        const visitorBlock = await assertVisitorAllowed(request);
+        if (visitorBlock) return visitorBlock;
+        const raw = await readJsonBody<unknown>(request);
+        if (!raw.ok) return raw.response;
+        const parsed = chatBodySchema.safeParse(raw.body);
+        if (!parsed.success) return err("invalid_body", "The request body failed validation.", 422);
+        const body = parsed.data as unknown as ChatBody;
         const messages = Array.isArray(body.messages) ? body.messages : [];
         const projectId = body.projectId;
         if (!projectId) return new Response("Missing projectId", { status: 400 });
@@ -330,10 +354,16 @@ export const Route = createFileRoute("/api/build-chat")({
               { status: 402 },
             );
           }
-          await supabaseAdmin
+          const { data: updated } = await supabaseAdmin
             .from("credits")
             .update({ ultra_balance: ultraBalance - 1 } as never)
-            .eq("user_id", userId);
+            .eq("user_id", userId)
+            .eq("ultra_balance", ultraBalance)
+            .select("ultra_balance")
+            .maybeSingle();
+          if (!updated) {
+            return new Response("That Ultra run was already consumed by a concurrent request. Please try again.", { status: 409 });
+          }
           await supabaseAdmin.from("credit_ledger").insert({
             user_id: userId,
             delta: 0,
@@ -1250,7 +1280,14 @@ export const Route = createFileRoute("/api/build-chat")({
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }: { url: string }) => {
               setPhase("research", `Fetching ${url}`);
-              const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+              let safe: URL;
+              try {
+                safe = safeWebsiteUrl(url);
+              } catch (e) {
+                const message = e instanceof Error ? e.message : "Blocked URL";
+                return { url, error: message, summary: `Fetch blocked: ${message}` };
+              }
+              const target = safe.toString();
               const controller = new AbortController();
               const timer = setTimeout(() => controller.abort(), 8000);
               try {
@@ -2773,6 +2810,7 @@ export const Route = createFileRoute("/api/build-chat")({
               tools,
               stopWhen: stepCountIs(60),
               providerOptions: getModelProviderOptions(modelId, body.reasoning),
+              abortSignal: AbortSignal.timeout(600_000),
               onError: ({ error }: { error: unknown }) => {
                 console.error("[build-chat] streamText error", error);
               },
