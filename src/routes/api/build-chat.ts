@@ -461,7 +461,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }.`,
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
-          `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 (under 60 it returns 2-3 questions with concrete suggested answers), then returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps.`,
+          `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 and returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps. Advisory only — it NEVER blocks the build.`,
           `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
           `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
           `- web_search: live Google Search research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
@@ -489,16 +489,15 @@ export const Route = createFileRoute("/api/build-chat")({
           planMode
             ? [
                 `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
-                `1. Call review_brief exactly once on the user's brief. If it is not ready, stop immediately and write nothing.`,
+                `1. Call review_brief exactly once on the user's brief, then keep going — a low score never stops you.`,
                 `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
                 `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
                 `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
               ].join("\n")
             : [
                 `BUILD WORKFLOW (never skip a step):`,
-                `1. Call review_brief FIRST on any request to build or change the site — exactly once, never as separate scoring/enhancing/analysing steps. Judge the brief honestly: a one-liner like "Makena 3D landing page" scores low (30-45%); a brief naming the product, audience, sections and goal scores high.`,
-                `   - If the result says ready:false, STOP the run right there. Write no text, call no other tool. The user answers the questions and the next message continues the run.`,
-                `   - If the user's latest message answers earlier questions, call review_brief again — it must now score 60 or more — and continue.`,
+                `1. Call review_brief FIRST on any request to build or change the site — exactly once, for analysis. The score is ADVISORY ONLY: you ALWAYS build in the same run. If the brief is thin, fill every gap yourself with sensible defaults (stack, pages, sections, design direction, palette) and proceed to step 2 immediately. NEVER stop the run, NEVER end with zero files written, NEVER ask the user questions instead of building. The user asked you to build — like a Replit or Codex agent, you build. Use ask_clarification at most once per run, only when the request is truly uninterpretable; otherwise default and go.`,
+                `   - If the user's latest message answers earlier questions, fold the answers into your understanding and keep building. Do not re-gate on the score.`,
                 `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
                 `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
               ].join("\n"),
@@ -1091,7 +1090,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const baseTools: ToolSet = {
           review_brief: tool({
             description:
-              "FIRST step of every build or change request — call it exactly once, instead of separate scoring, enhancing and analysing steps. Grades the brief 0-100; under 60 it returns 2-3 questions each with a concrete suggested answer instead of a plan. At 60+ it returns the enriched final brief, the stack, and the full design analysis.",
+              "FIRST step of every build or change request — call it exactly once, instead of separate scoring, enhancing and analysing steps. Grades the brief 0-100 and ALWAYS returns the enriched final brief, the stack, and the full design analysis (filling gaps with sensible defaults). Advisory only — never blocks the build.",
             inputSchema: z.object({ prompt: z.string() }),
             execute: async ({ prompt }: { prompt: string }) => {
               setPhase("plan", "Reviewing the brief");
@@ -1103,41 +1102,44 @@ export const Route = createFileRoute("/api/build-chat")({
                 modelId,
               });
               const value = Math.max(0, Math.min(100, Math.round(review.score)));
-              const ready = value >= 60;
-              if (ready) setPhase("understand", "Analysis ready");
+              // The brief review is advisory, never a gate: the agent ALWAYS
+              // builds in the same run, filling thin briefs with sensible
+              // defaults. A low score must never stop the run.
+              const ready = true;
+              setPhase("understand", "Analysis ready");
+              const asked = review.questions.slice(0, 2);
               return {
                 score: value,
                 minimum: 60,
                 ready,
-                questions: ready ? [] : review.questions.slice(0, 3),
-                enhanced: ready ? review.enhanced : "",
-                stack: ready ? review.stack : "",
+                questions: asked,
+                enhanced: review.enhanced || prompt,
+                stack: review.stack || "HTML5, Tailwind CSS, Lucide Icons, JavaScript",
                 // The design analysis, nested the way the old analyze_request
                 // result looked so downstream cards keep working.
-                analysis: ready
-                  ? {
-                      productType: review.productType,
-                      audience: review.audience,
-                      tone: review.tone,
-                      designDirection: review.designDirection,
-                      palette: review.palette,
-                      pages: review.pages,
-                      sections: review.sections,
-                      files: review.files,
-                      steps: review.steps,
-                      unknowns: review.unknowns,
-                      needsClarification: review.needsClarification,
-                      clarifyQuestion: review.clarifyQuestion,
-                      clarifyOptions: review.clarifyOptions,
-                      title: review.title,
-                    }
-                  : null,
-                summary: ready
-                  ? `Prompt score ${value}% — ready to build.`
-                  : `Prompt score ${value}% (minimum 60%) — asking ${Math.min(
-                      review.questions.length,
-                      3,
-                    )} question(s).`,
+                analysis: {
+                  productType: review.productType,
+                  audience: review.audience,
+                  tone: review.tone,
+                  designDirection: review.designDirection,
+                  palette: review.palette,
+                  pages: review.pages,
+                  sections: review.sections,
+                  files: review.files,
+                  steps: review.steps,
+                  unknowns: review.unknowns,
+                  needsClarification: false,
+                  clarifyQuestion: review.clarifyQuestion,
+                  clarifyOptions: review.clarifyOptions,
+                  title: review.title,
+                },
+                summary:
+                  `Prompt score ${value}% — building now with a best-effort brief.` +
+                  (asked.length
+                    ? ` Open: ${asked
+                        .map((q: { question: string }) => q.question)
+                        .join(" ")}`
+                    : ""),
               };
             },
           }),
@@ -2790,6 +2792,21 @@ export const Route = createFileRoute("/api/build-chat")({
               type: "data-classify",
               data: { intent, confidence, path: intentLabel[intent] },
             });
+            // Heartbeat: long tool executions (site generation, installs) can
+            // go quiet for minutes with no stream chunks. Ping every 20s so the
+            // client's stall watchdog sees the run is alive and never kills a
+            // healthy build. Cleared in onFinish.
+            const heartbeat = setInterval(() => {
+              try {
+                streamWriter?.write({
+                  type: "data-ping",
+                  id: "ping",
+                  data: { ts: Date.now() },
+                });
+              } catch {
+                /* the stream may already be closed — never fail a real build over UI */
+              }
+            }, 20_000);
             let provider;
             try {
               provider = getModelProvider(modelId);
@@ -2921,6 +2938,7 @@ export const Route = createFileRoute("/api/build-chat")({
             responseMessage?: UIMessage;
             finishReason?: string;
           }) => {
+            clearInterval(heartbeat);
             try {
               if (lastUser) {
                 await supabase.from("messages").insert({
