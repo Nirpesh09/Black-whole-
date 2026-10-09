@@ -3,7 +3,7 @@
 // Adapted for this repo: removed Next.js "use client" directive; otherwise unchanged.
 
 import { useEffect, useState, type CSSProperties, type ReactElement } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
 
@@ -61,8 +61,14 @@ export const SparklesText: React.FC<SparklesTextProps> = ({
   ...props
 }) => {
   const [sparkles, setSparkles] = useState<Sparkle[]>([]);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    // Respect prefers-reduced-motion: render the headline with no animated sparkles.
+    if (reduceMotion) {
+      setSparkles([]);
+      return;
+    }
     const generateStar = (): Sparkle => {
       const starX = `${Math.random() * 100}%`;
       const starY = `${Math.random() * 100}%`;
@@ -95,7 +101,7 @@ export const SparklesText: React.FC<SparklesTextProps> = ({
     const interval = setInterval(updateStars, 100);
 
     return () => clearInterval(interval);
-  }, [colors.first, colors.second, sparklesCount]);
+  }, [colors.first, colors.second, sparklesCount, reduceMotion]);
 
   return (
     // Root is a span (not a div) so this can sit inside headings.

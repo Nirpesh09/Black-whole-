@@ -5,7 +5,7 @@
 // `from-(--...)` syntax). Parent must be positioned (relative) — border radius
 // is inherited via `rounded-[inherit]`.
 
-import { motion, type MotionStyle, type Transition } from "motion/react";
+import { motion, useReducedMotion, type MotionStyle, type Transition } from "framer-motion";
 
 import { cn } from "@/lib/utils";
 
@@ -36,6 +36,9 @@ export const BorderBeam = ({
   initialOffset = 0,
   borderWidth = 1,
 }: BorderBeamProps) => {
+  // Under prefers-reduced-motion the beam stays parked at its initial offset
+  // instead of travelling around the border forever.
+  const reduceMotion = useReducedMotion();
   return (
     <div
       aria-hidden="true"
@@ -62,11 +65,15 @@ export const BorderBeam = ({
           } as MotionStyle
         }
         initial={{ offsetDistance: `${initialOffset}%` }}
-        animate={{
-          offsetDistance: reverse
-            ? [`${100 - initialOffset}%`, `${-initialOffset}%`]
-            : [`${initialOffset}%`, `${100 + initialOffset}%`],
-        }}
+        animate={
+          reduceMotion
+            ? undefined
+            : {
+                offsetDistance: reverse
+                  ? [`${100 - initialOffset}%`, `${-initialOffset}%`]
+                  : [`${initialOffset}%`, `${100 + initialOffset}%`],
+              }
+        }
         transition={{
           repeat: Infinity,
           ease: "linear",

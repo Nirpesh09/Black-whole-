@@ -4,7 +4,7 @@
 // Purely decorative (pointer-events-none, aria-hidden).
 
 import { useEffect, useRef } from "react";
-import { motion, useMotionValue, useSpring, useMotionTemplate } from "framer-motion";
+import { motion, useMotionValue, useReducedMotion, useSpring, useMotionTemplate } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 interface SpotlightProps {
@@ -29,10 +29,13 @@ export function Spotlight({
   const sx = useSpring(mx, { stiffness: 120, damping: 20 });
   const sy = useSpring(my, { stiffness: 120, damping: 20 });
   const background = useMotionTemplate`radial-gradient(${size}px circle at ${sx}px ${sy}px, color-mix(in oklab, ${color} ${Math.round(opacity * 100)}%, transparent), transparent 65%)`;
+  const reduceMotion = useReducedMotion();
 
   // Track on window: this layer is pointer-events-none so it never receives
-  // its own pointer events.
+  // its own pointer events. Skipped entirely under prefers-reduced-motion,
+  // where a static centered glow is rendered instead.
   useEffect(() => {
+    if (reduceMotion) return;
     function onMove(e: PointerEvent) {
       const rect = ref.current?.getBoundingClientRect();
       if (!rect) return;
@@ -41,7 +44,24 @@ export function Spotlight({
     }
     window.addEventListener("pointermove", onMove, { passive: true });
     return () => window.removeEventListener("pointermove", onMove);
-  }, [mx, my]);
+  }, [mx, my, reduceMotion]);
+
+  if (reduceMotion) {
+    return (
+      <div
+        ref={ref}
+        aria-hidden="true"
+        className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `radial-gradient(${size}px circle at 50% 40%, color-mix(in oklab, ${color} ${Math.round(opacity * 100)}%, transparent), transparent 65%)`,
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

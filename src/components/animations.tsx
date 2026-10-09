@@ -147,7 +147,7 @@ export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = useLocation().pathname;
   return (
     <motion.div
-      key={"/" + (pathname.split("/")[1] ?? "")}
+      key={pathname}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.21, 0.47, 0.32, 0.98] }}

@@ -1,1 +1,4 @@
+# ads.txt — authorized digital sellers for blackwhole.online
+# Publisher ID on file: pub-3649936420461243. If this ever changes,
+# update this file AND src/lib/adsense.ts together.
 google.com, pub-3649936420461243, DIRECT, f08c47fec0942fa0
