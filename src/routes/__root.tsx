@@ -15,7 +15,7 @@ import { Toaster } from "sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { CookieBanner, hasAdConsent } from "@/components/ads/CookieBanner";
+import { CookieBanner, hasAdConsent, hasAnalyticsConsent } from "@/components/ads/CookieBanner";
 import { ClickFX } from "@/components/global/ClickFX";
 import { SiteGate } from "@/components/global/SiteGate";
 import { PageTransition } from "@/components/animations";
@@ -84,7 +84,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Black Whole AI — #1 Free Vibe Coding Tool | AI Website Builder" },
       {
         name: "description",
@@ -130,11 +130,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "preconnect", href: "https://challenges.cloudflare.com" },
+      { rel: "preconnect", href: "https://pagead2.googlesyndication.com" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.json" },
     ],
     scripts: [
+      {
+        // Google Consent Mode v2 — everything defaults to DENIED until the
+        // visitor chooses in the cookie banner (CookieBanner pushes updates).
+        // This must run before any Google tag (AdSense) is injected.
+        children: `window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
+      },
       {
         type: "application/ld+json",
         children: JSON.stringify({
@@ -231,30 +239,40 @@ function RootComponent() {
     if (hasAdConsent()) loadAdSense();
 
     // Also load when the user accepts via the banner in this session
-    const handler = (e: Event) => {
-      const level = (e as CustomEvent).detail?.level;
-      if (level === "all") loadAdSense();
+    const handler = () => {
+      if (hasAdConsent()) loadAdSense();
     };
     window.addEventListener("warp:consent", handler);
     return () => window.removeEventListener("warp:consent", handler);
   }, []);
 
   // ─── PostHog analytics ───────────────────────────────────────────────────
+  // Only initialised after the user grants analytics consent (CookieBanner).
+  // Listens for the live "warp:consent" event so granting consent in the same
+  // session starts analytics without a page reload.
   useEffect(() => {
     const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
     if (!key) return;
-    if (document.querySelector('script[src*="posthog"]')) return;
-    const loader = document.createElement("script");
-    loader.async = true;
-    loader.src = "https://app.posthog.com/static/array.js";
-    loader.onload = () => {
-      (window as any).posthog?.init(key, {
-        api_host: "https://app.posthog.com",
-        person_profiles: "identified_only",
-        respect_dnt: true,
-      });
+    function initPostHog() {
+      if (document.querySelector('script[src*="posthog"]')) return;
+      const loader = document.createElement("script");
+      loader.async = true;
+      loader.src = "https://app.posthog.com/static/array.js";
+      loader.onload = () => {
+        (window as any).posthog?.init(key, {
+          api_host: "https://app.posthog.com",
+          person_profiles: "identified_only",
+          respect_dnt: true,
+        });
+      };
+      document.head.appendChild(loader);
+    }
+    if (hasAnalyticsConsent()) initPostHog();
+    const handler = () => {
+      if (hasAnalyticsConsent()) initPostHog();
     };
-    document.head.appendChild(loader);
+    window.addEventListener("warp:consent", handler);
+    return () => window.removeEventListener("warp:consent", handler);
   }, []);
 
   return (

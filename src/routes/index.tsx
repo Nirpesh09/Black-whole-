@@ -51,6 +51,7 @@ import { FadeIn } from "@/components/animations";
 import { ShootingStars } from "@/components/cosmic/shooting-stars";
 import { CountUp } from "@/components/dashboard/count-up";
 import { WarpWordmark } from "@/components/WarpLogo";
+import { AdBanner } from "@/components/ads/AdUnit";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -111,6 +112,12 @@ const NAV = [
   { to: "/showcase", label: "Showcase" },
   { to: "/pricing", label: "Pricing" },
 ] as const;
+
+// AdSense ad-unit IDs (numeric, from https://www.google.com/adsense).
+// "0000000000" = not configured: the slots below render nothing until real
+// IDs are pasted here. Never commit a slot ID from a different site.
+const AD_SLOT_HERO = "0000000000";
+const AD_SLOT_FOOTER = "0000000000";
 
 /** The real pipeline, in the order the agent actually runs it. */
 const PIPELINE: Stage[] = [
@@ -612,6 +619,9 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
             />
           </section>
 
+          {/* ── AD: below hero — renders only with a real AdSense ad-unit ID + ad consent ── */}
+          {AD_SLOT_HERO !== "0000000000" && <AdBanner slot={AD_SLOT_HERO} />}
+
           {/* ── STATS + PROVIDER MARQUEE ─────────────────────── */}
           <FadeIn y={18} className="block">
           <section className="relative border-t border-border/60 px-4 py-16 sm:px-8">
@@ -970,6 +980,9 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
             </div>
           </section>
           </FadeIn>
+
+          {/* ── AD: above footer — renders only with a real AdSense ad-unit ID + ad consent ── */}
+          {AD_SLOT_FOOTER !== "0000000000" && <AdBanner slot={AD_SLOT_FOOTER} />}
         </main>
 
         <SiteFooter />
@@ -1084,11 +1097,8 @@ function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link
-                to="/adsense-policy"
-                className="text-xs text-muted-foreground hover:text-foreground"
-              >
-                Ads policy
+              <Link to="/cookies" className="text-xs text-muted-foreground hover:text-foreground">
+                Cookies
               </Link>
             </li>
             <li>

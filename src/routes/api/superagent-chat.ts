@@ -17,7 +17,9 @@ import {
 } from "ai";
 import { z } from "zod";
 import { checkSiteOnline } from "@/lib/agent-ai.server";
-import { browsePage } from "@/lib/web-browse.server";
+import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
+import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel } from "@/lib/ai-models";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
@@ -64,11 +66,31 @@ function sanitize(messages: UIMessage[]): UIMessage[] {
     );
 }
 
+/** Validated envelope for the POST body; unknown extra fields are ignored. */
+const superagentBodySchema = z.object({
+  messages: z.array(z.unknown()).max(200).optional(),
+  agentId: z.string().min(1).max(100).optional(),
+  model: z.string().max(200).optional(),
+  reasoning: z.enum(["standard", "deep", "expert"]).optional(),
+});
+
 export const Route = createFileRoute("/api/superagent-chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const body = (await request.json()) as Body;
+        sweepRateLimitBuckets();
+        const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "superagent-chat" });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+        // Visitors on a limited (unverified) gate session must present a valid
+        // Turnstile token per request.
+        const { assertVisitorAllowed } = await import("@/lib/site-gate.functions");
+        const visitorBlock = await assertVisitorAllowed(request);
+        if (visitorBlock) return visitorBlock;
+        const raw = await readJsonBody<unknown>(request);
+        if (!raw.ok) return raw.response;
+        const parsed = superagentBodySchema.safeParse(raw.body);
+        if (!parsed.success) return err("invalid_body", "The request body failed validation.", 422);
+        const body = parsed.data as unknown as Body;
         const messages = Array.isArray(body.messages) ? body.messages : [];
 
         const supabase = userClientFromRequest(request);
@@ -131,7 +153,14 @@ export const Route = createFileRoute("/api/superagent-chat")({
             description: "Fetch the raw content of a URL (HTML, JSON, text). Real HTTP request.",
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }) => {
-              const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+              let safe: URL;
+              try {
+                safe = safeWebsiteUrl(url);
+              } catch (e) {
+                const message = e instanceof Error ? e.message : "Blocked URL";
+                return { url, error: message, summary: `Fetch blocked: ${message}` };
+              }
+              const target = safe.toString();
               try {
                 const res = await fetch(target, {
                   headers: { "user-agent": "Black Whole-Superagent/1.0" },
@@ -445,6 +474,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
               tools,
               stopWhen: stepCountIs(40),
               providerOptions: getModelProviderOptions(modelId, body.reasoning),
+              abortSignal: AbortSignal.timeout(600_000),
             });
             writer.merge(result.toUIMessageStream());
           },

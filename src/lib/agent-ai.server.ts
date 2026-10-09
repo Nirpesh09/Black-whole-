@@ -2,6 +2,7 @@
 // Powered by Google's Gemini via the Lovable AI Gateway (no external key needed).
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
+import { safeWebsiteUrl } from "./web-browse.server";
 
 // Gateway model ids (see ai-models-chat). "flash" = fast default, "pro" = deeper reasoning.
 export const GEMINI_FLASH = "google/gemini-3-flash-preview";
@@ -245,6 +246,16 @@ export async function checkSiteOnline(
   let target = url.trim();
   if (!/^https?:\/\//i.test(target)) target = `https://${target}`;
   try {
+    try {
+      target = safeWebsiteUrl(target).toString();
+    } catch (e) {
+      return {
+        url: target,
+        online: false,
+        status: null,
+        error: e instanceof Error ? e.message : "Blocked URL",
+      };
+    }
     const res = await fetch(target, {
       method: "GET",
       redirect: "follow",
