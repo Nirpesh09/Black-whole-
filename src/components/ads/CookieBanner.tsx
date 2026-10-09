@@ -14,24 +14,81 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Cookie, X, ChevronDown, ChevronUp, Shield, BarChart2, Megaphone } from "lucide-react";
 
-export type ConsentLevel = "all" | "essential" | "dismissed" | null;
+export type ConsentLevel = "all" | "essential" | "dismissed" | "custom" | null;
 
 const CONSENT_KEY = "warp_cookie_consent";
+const PREFS_KEY = "warp_cookie_consent_prefs";
+
+export interface ConsentPrefs {
+  analytics: boolean;
+  advertising: boolean;
+}
 
 export function getConsentLevel(): ConsentLevel {
   if (typeof window === "undefined") return null;
   return (localStorage.getItem(CONSENT_KEY) as ConsentLevel) ?? null;
 }
 
-export function hasAdConsent(): boolean {
-  return getConsentLevel() === "all";
+export function getConsentPrefs(): ConsentPrefs | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    return raw ? (JSON.parse(raw) as ConsentPrefs) : null;
+  } catch {
+    return null;
+  }
 }
 
-export function setConsentLevel(level: ConsentLevel) {
-  if (!level || typeof window === "undefined") return;
+export function hasAdConsent(): boolean {
+  const level = getConsentLevel();
+  if (level === "all") return true;
+  if (level === "custom") return getConsentPrefs()?.advertising === true;
+  return false;
+}
+
+export function hasAnalyticsConsent(): boolean {
+  const level = getConsentLevel();
+  if (level === "all") return true;
+  if (level === "custom") return getConsentPrefs()?.analytics === true;
+  return false;
+}
+
+/** Push the choice into Google Consent Mode v2. Safe no-op when gtag is absent. */
+function pushConsentMode(level: ConsentLevel) {
+  const gtag = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag;
+  if (typeof gtag !== "function") return;
+  const prefs = level === "custom" ? getConsentPrefs() : null;
+  const analytics = level === "all" || (level === "custom" && prefs?.analytics === true);
+  const advertising = level === "all" || (level === "custom" && prefs?.advertising === true);
+  try {
+    gtag("consent", "update", {
+      ad_storage: advertising ? "granted" : "denied",
+      ad_user_data: advertising ? "granted" : "denied",
+      ad_personalization: advertising ? "granted" : "denied",
+      analytics_storage: analytics ? "granted" : "denied",
+    });
+  } catch {
+    /* consent updates must never break the page */
+  }
+}
+
+export function setConsentLevel(level: Exclude<ConsentLevel, null>, prefs?: ConsentPrefs) {
+  if (typeof window === "undefined") return;
   localStorage.setItem(CONSENT_KEY, level);
+  if (level === "custom" && prefs) {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } else {
+    localStorage.removeItem(PREFS_KEY);
+  }
+  pushConsentMode(level);
   // Fire custom event so __root.tsx can react without a full re-render
   window.dispatchEvent(new CustomEvent("warp:consent", { detail: { level } }));
+}
+
+/** Re-open the banner (e.g. from the Cookie Policy page's "cookie settings" link). */
+export function openCookieSettings() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("warp:reopen-consent"));
 }
 
 // ─── Detail row ────────────────────────────────────────────────────────────
@@ -93,8 +150,9 @@ function ConsentRow({
 export function CookieBanner() {
   const [visible, setVisible] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [analytics, setAnalytics] = useState(true);
-  const [advertising, setAdvertising] = useState(true);
+  // Non-essential categories start OFF — the user must actively opt in.
+  const [analytics, setAnalytics] = useState(false);
+  const [advertising, setAdvertising] = useState(false);
 
   useEffect(() => {
     // Show banner only if no consent stored yet
@@ -105,6 +163,28 @@ export function CookieBanner() {
     }
   }, []);
 
+  // Re-opened from "cookie settings" links (Cookie Policy page / footer).
+  useEffect(() => {
+    const reopen = () => {
+      const level = getConsentLevel();
+      const prefs = getConsentPrefs();
+      if (level === "all") {
+        setAnalytics(true);
+        setAdvertising(true);
+      } else if (level === "custom" && prefs) {
+        setAnalytics(prefs.analytics);
+        setAdvertising(prefs.advertising);
+      } else {
+        setAnalytics(false);
+        setAdvertising(false);
+      }
+      setExpanded(true);
+      setVisible(true);
+    };
+    window.addEventListener("warp:reopen-consent", reopen);
+    return () => window.removeEventListener("warp:reopen-consent", reopen);
+  }, []);
+
   if (!visible) return null;
 
   function accept() {
@@ -113,7 +193,10 @@ export function CookieBanner() {
   }
 
   function savePreferences() {
-    setConsentLevel(analytics || advertising ? "all" : "essential");
+    // Honest granularity: advertising only turns on when explicitly enabled.
+    if (analytics && advertising) setConsentLevel("all");
+    else if (!analytics && !advertising) setConsentLevel("essential");
+    else setConsentLevel("custom", { analytics, advertising });
     setVisible(false);
   }
 

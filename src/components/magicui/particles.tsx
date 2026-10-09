@@ -110,7 +110,14 @@ export const Particles: React.FC<ParticlesProps> = ({
       context.current = canvasRef.current.getContext("2d")
     }
     initCanvasRef.current()
-    animateRef.current()
+    // Under prefers-reduced-motion, draw one static frame and never start
+    // the animation loop.
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (!reduceMotion) {
+      animateRef.current()
+    }
 
     const handleResize = () => {
       if (resizeTimeout.current) {

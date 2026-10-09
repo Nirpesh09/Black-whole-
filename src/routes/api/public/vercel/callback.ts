@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { assertMethod } from "@/lib/api";
 
 /**
  * Vercel integration OAuth callback.
@@ -10,6 +12,15 @@ export const Route = createFileRoute("/api/public/vercel/callback")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const methodError = assertMethod(request, "GET");
+        if (methodError) return methodError;
+
+        // Public URL: bound the rate so stolen/guessed `state` values can't be
+        // brute-forced at speed.
+        sweepRateLimitBuckets();
+        const verdict = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "vercel-callback" });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+
         const url = new URL(request.url);
         const code = url.searchParams.get("code");
         const state = url.searchParams.get("state");
@@ -40,6 +51,8 @@ export const Route = createFileRoute("/api/public/vercel/callback")({
             code,
             redirect_uri: `${url.origin}/api/public/vercel/callback`,
           }),
+          // A hung Vercel API must not hang this route forever.
+          signal: AbortSignal.timeout(30_000),
         });
         const json = (await res.json()) as {
           access_token?: string;
@@ -54,6 +67,7 @@ export const Route = createFileRoute("/api/public/vercel/callback")({
         try {
           const who = await fetch("https://api.vercel.com/v2/user", {
             headers: { Authorization: `Bearer ${json.access_token}` },
+            signal: AbortSignal.timeout(30_000),
           });
           if (who.ok) {
             const u = (await who.json()) as { user?: { username?: string; name?: string } };

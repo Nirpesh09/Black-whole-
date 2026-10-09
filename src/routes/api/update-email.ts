@@ -14,6 +14,8 @@
 //   test:false               → the real send to the chosen audience.
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
+import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { assertMethod } from "@/lib/api";
 import {
   announcementInputSchema,
   sendPreview,
@@ -34,6 +36,14 @@ export const Route = createFileRoute("/api/update-email")({
   server: {
     handlers: {
       async POST({ request }: { request: Request }) {
+      const methodError = assertMethod(request, "POST");
+      if (methodError) return methodError;
+
+      // A secret-holder could otherwise spam audience mailing lists at will.
+      sweepRateLimitBuckets();
+      const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "update-email" });
+      if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+
       const provided = request.headers.get("x-update-secret") ?? undefined;
       if (!secretOk(provided)) {
         return new Response(JSON.stringify({ error: "unauthorized" }), {

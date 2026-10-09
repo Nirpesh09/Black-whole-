@@ -10,7 +10,12 @@ export function safeWebsiteUrl(input: string): URL {
     host === "localhost" ||
     host === "0.0.0.0" ||
     host === "::1" ||
+    host === "169.254.169.254" ||
+    host === "100.100.100.200" ||
+    host === "metadata.google.internal" ||
+    host === "metadata.google" ||
     host.endsWith(".local") ||
+    host.endsWith(".internal") ||
     /^127\./.test(host) ||
     /^10\./.test(host) ||
     /^192\.168\./.test(host) ||
