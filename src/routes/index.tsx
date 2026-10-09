@@ -36,6 +36,14 @@ import { SparklesText } from "@/components/magicui/sparkles-text";
 import { BorderBeam } from "@/components/magicui/border-beam";
 import { Particles } from "@/components/magicui/particles";
 import { Spotlight } from "@/components/magicui/spotlight";
+import { MagnetizeButton } from "@/components/magicui/magnetize-button";
+import { LiquidGlassButton } from "@/components/magicui/liquid-glass-button";
+import { ParticleButton } from "@/components/magicui/particle-button";
+import { TextGenerateEffect } from "@/components/magicui/text-generate-effect";
+import { NeuralVortexBackground } from "@/components/magicui/neural-vortex";
+import { GlareCard } from "@/components/magicui/glare-card";
+import { GlowingEffect } from "@/components/magicui/glowing-effect";
+import { ZoomParallax } from "@/components/magicui/zoom-parallax";
 import { PromptBar } from "@/components/ui/PromptBar";
 import { PipelineOrbit, type Stage } from "@/components/home/PipelineOrbit";
 import {
@@ -316,10 +324,6 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
     }
   }
 
-  const authLink = authed
-    ? ({ to: "/dashboard" } as const)
-    : ({ to: "/auth", search: { redirect: "/dashboard" } } as const);
-
   return (
     <div
       data-phase={phase}
@@ -538,6 +542,8 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
             />
             {/* Cursor-following spotlight glow over the hero scene. */}
             <Spotlight className="-z-10" size={720} opacity={0.12} />
+            {/* Neural vortex canvas drifting behind the hero copy. */}
+            <NeuralVortexBackground className="-z-10 opacity-50" particleCount={110} />
 
             <motion.div
               style={{ y: reduce ? 0 : heroCopyY, opacity: reduce ? 1 : heroCopyOpacity }}
@@ -577,9 +583,10 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                 transition={{ duration: 0.7, delay: 0.75, ease: EASE }}
                 className="mx-auto mt-6 max-w-2xl text-center text-base leading-7 text-muted-foreground sm:text-lg [text-shadow:0_1px_12px_var(--background)]"
               >
-                Black Whole reads your brief, opens the links you paste, plans the pages, writes the
-                files and verifies its own work — then hands you a live preview you can keep editing
-                and publish in one click.
+                <TextGenerateEffect
+                  words="Black Whole reads your brief, opens the links you paste, plans the pages, writes the files and verifies its own work — then hands you a live preview you can keep editing and publish in one click."
+                  duration={0.055}
+                />
               </motion.p>
 
               <div className="mt-10">
@@ -735,6 +742,72 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
           </section>
           </FadeIn>
 
+          {/* ── SHOWCASE (scroll zoom) ────────────────────────── */}
+          <section aria-label="How it works" className="relative border-t border-border/60">
+            <ZoomParallax
+              height={3.2}
+              layers={[
+                {
+                  content: (
+                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
+                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(167,139,250,0.26),transparent_65%)]" />
+                      <div className="relative px-6 text-center">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                          01 · Describe
+                        </p>
+                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
+                          Start with a sentence
+                        </h2>
+                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+                          A brief, a link, a screenshot — the agent reads all of it and asks only
+                          the questions that genuinely change what gets built.
+                        </p>
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  content: (
+                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
+                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(240,171,252,0.24),transparent_65%)]" />
+                      <div className="relative px-6 text-center">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                          02 · Watch it build
+                        </p>
+                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
+                          Every step, streamed live
+                        </h2>
+                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+                          Files written, commands run, checks passed — the activity panel shows the
+                          real transcript as it happens. Nothing is claimed until a tool confirms it.
+                        </p>
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  content: (
+                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
+                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_30%,transparent),transparent_65%)]" />
+                      <div className="relative px-6 text-center">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                          03 · Publish
+                        </p>
+                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
+                          One click to a live URL
+                        </h2>
+                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+                          Real files, real checks, checkpoints at every step — then a live preview
+                          you keep editing, and a site you can host anywhere.
+                        </p>
+                      </div>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </section>
+
           {/* ── MODES ─────────────────────────────────────────── */}
           <FadeIn y={18} className="block">
           <section
@@ -753,7 +826,8 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {WARP_MODELS.map((mode, i) => (
                   <Reveal key={mode.id} delay={i * 0.08}>
-                    <TiltCard className="studio-panel h-full p-6">
+                    <GlareCard className="studio-panel h-full p-6" glareColor="#c4b5fd">
+                      <GlowingEffect spread={280} proximity={0.4} />
                       <div className="flex h-full flex-col">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="font-display text-lg font-semibold">{mode.label}</h3>
@@ -782,7 +856,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                           </Link>
                         </div>
                       </div>
-                    </TiltCard>
+                    </GlareCard>
                   </Reveal>
                 ))}
               </div>
@@ -847,7 +921,8 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                     delay={(i % 3) * 0.08}
                     className={item.wide ? "md:col-span-2" : ""}
                   >
-                    <TiltCard intensity={5} className="studio-panel h-full p-6 sm:p-7">
+                    <GlareCard className="studio-panel h-full p-6 sm:p-7" glareColor="#c4b5fd">
+                      <GlowingEffect spread={280} proximity={0.4} />
                       <div className="flex h-full gap-5">
                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary transition-all duration-500 group-hover/tilt:scale-110 group-hover/tilt:rotate-[-6deg] group-hover/tilt:shadow-[0_0_28px_color-mix(in_oklab,var(--primary)_40%,transparent)]">
                           <item.icon className="h-5 w-5" />
@@ -859,7 +934,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                           </p>
                         </div>
                       </div>
-                    </TiltCard>
+                    </GlareCard>
                   </Reveal>
                 ))}
               </div>
@@ -950,28 +1025,28 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                   rewriting the prompt.
                 </p>
                 <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                  <Magnetic>
-                    <Button
-                      asChild
-                      size="lg"
+                  <MagnetizeButton strength={0.35} radius={140}>
+                    <ParticleButton
+                      onClick={() =>
+                        authed
+                          ? navigate("/dashboard")
+                          : navigate({ to: "/auth", search: { redirect: "/dashboard" } })
+                      }
                       className="w-full shadow-[0_0_40px_color-mix(in_oklab,var(--primary)_45%,transparent)] sm:w-auto"
                     >
-                      <Link {...authLink}>
-                        {authed ? "Open the studio" : "Start building free"}
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </Button>
-                  </Magnetic>
-                  <Magnetic>
-                    <Button
-                      asChild
-                      variant="outline"
+                      {authed ? "Open the studio" : "Start building free"}
+                      <ArrowRight className="h-4 w-4" />
+                    </ParticleButton>
+                  </MagnetizeButton>
+                  <MagnetizeButton strength={0.25} radius={120}>
+                    <LiquidGlassButton
                       size="lg"
-                      className="w-full bg-background/60 backdrop-blur sm:w-auto"
+                      onClick={() => navigate({ to: "/docs/getting-started" })}
+                      className="w-full sm:w-auto"
                     >
-                      <Link to="/docs/getting-started">Read the walkthrough</Link>
-                    </Button>
-                  </Magnetic>
+                      Read the walkthrough
+                    </LiquidGlassButton>
+                  </MagnetizeButton>
                 </div>
                 <p className="mt-6 text-xs text-muted-foreground/80">
                   No card required · Connect a provider key and the builder is free
