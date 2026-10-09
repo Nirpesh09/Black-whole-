@@ -19,6 +19,7 @@ import { CookieBanner, hasAdConsent, hasAnalyticsConsent } from "@/components/ad
 import { ClickFX } from "@/components/global/ClickFX";
 import { SiteGate } from "@/components/global/SiteGate";
 import { PageTransition } from "@/components/animations";
+import { LoadingScreen } from "@/components/brand/LoadingScreen";
 
 function NotFoundComponent() {
   return (
@@ -277,6 +278,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
+        <LoadingScreen />
         <ClickFX />
         <SiteGate>
           <PageTransition>
