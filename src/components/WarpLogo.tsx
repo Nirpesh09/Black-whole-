@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/black-hole-logo.png.asset.json";
 
+
 export function WarpLogo({
   size = 40,
   animated = true,
@@ -27,12 +28,13 @@ export function WarpLogo({
   );
 }
 
+
 export function WarpWordmark({ size = 36 }: { size?: number }) {
   return (
     <div className="flex items-center gap-2.5">
       <WarpLogo size={size} animated={false} />
-      <span className="font-display text-[22px] font-extrabold tracking-tight whitespace-nowrap text-foreground">
-        BLACK WHOLE
+      <span className="font-display text-[22px] font-bold tracking-tight whitespace-nowrap text-foreground">
+        black whole
       </span>
     </div>
   );
