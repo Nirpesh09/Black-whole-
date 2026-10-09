@@ -2,26 +2,125 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenAI } from "@ai-sdk/openai";
 import { DEFAULT_MODEL_ID, gatewayModelFor } from "./ai-models";
 
+
 declare const process: { env: Record<string, string | undefined> };
+
 
 /** Legacy aliases kept so existing call sites keep working. */
 export type AIModel = "gpt-4o-mini" | "gemini-flash" | (string & {});
+
 
 const LEGACY_ALIASES: Record<string, string> = {
   "gpt-4o-mini": DEFAULT_MODEL_ID,
   "gemini-flash": DEFAULT_MODEL_ID,
 };
 
+
 // Google AI direct model IDs (OpenAI-compatible endpoint), used only as a fallback.
 const GOOGLE_FALLBACK_MODEL = "gemini-3.6-flash";
+
+
+/**
+ * Watchdog for every model HTTP call.
+ *
+ * A build request is one long-lived stream: the agent's run stays open for as
+ * long as the provider keeps sending bytes. But NOTHING in this file had a
+ * timeout, so when a provider connection stalls silently (dropped socket,
+ * half-open proxy, gateway hiccup) the awaited promise never settled — the
+ * agent kept "thinking" forever with no result and no error. That is the
+ * original "thinking but nothing builds" failure.
+ *
+ * This wrapper is idle-based, never absolute: the timer resets on every byte
+ * received, so a legitimately long generation is never cut off. Only a stream
+ * that goes completely silent for IDLE_TIMEOUT_MS is aborted — and the abort
+ * becomes a real error the UI can show, instead of an infinite spinner.
+ */
+const IDLE_TIMEOUT_MS = 180_000;
+
+function withIdleWatchdog(baseFetch: typeof fetch = fetch): typeof fetch {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const controller = new AbortController();
+    const callerSignal = (init as RequestInit | undefined)?.signal;
+    if (callerSignal) {
+      if (callerSignal.aborted) controller.abort(callerSignal.reason);
+      else callerSignal.addEventListener("abort", () => controller.abort(callerSignal.reason), {
+        once: true,
+      });
+    }
+    let timer: ReturnType<typeof setTimeout> = setTimeout(
+      () =>
+        controller.abort(
+          new Error(
+            `The model stopped responding for ${Math.round(IDLE_TIMEOUT_MS / 1000)}s — the run was stopped instead of waiting forever.`,
+          ),
+        ),
+      IDLE_TIMEOUT_MS,
+    );
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () =>
+          controller.abort(
+            new Error(
+              `The model stopped responding for ${Math.round(IDLE_TIMEOUT_MS / 1000)}s — the run was stopped instead of waiting forever.`,
+            ),
+          ),
+        IDLE_TIMEOUT_MS,
+      );
+    };
+
+    try {
+      const res = await baseFetch(input, {
+        ...init,
+        signal: controller.signal,
+      } as RequestInit);
+      if (!res.body) return res;
+
+      const reader = res.body.getReader();
+      const guarded = new ReadableStream<Uint8Array>({
+        async pull(chunk) {
+          try {
+            const { done, value } = await reader.read();
+            if (done) {
+              clearTimeout(timer);
+              chunk.close();
+              return;
+            }
+            reset();
+            chunk.enqueue(value);
+          } catch (err) {
+            clearTimeout(timer);
+            chunk.error(err);
+            reader.cancel().catch(() => undefined);
+          }
+        },
+        cancel(reason) {
+          clearTimeout(timer);
+          return reader.cancel(reason);
+        },
+      });
+      return new Response(guarded, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: res.headers,
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
+  }) as typeof fetch;
+}
+
 
 function getGatewayKey(): string | null {
   return process.env.LOVABLE_API_KEY ?? null;
 }
 
+
 function getGoogleKey(): string | null {
   return process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? process.env.GEMINI_API_KEY ?? null;
 }
+
 
 function lovableGateway() {
   const key = getGatewayKey();
@@ -32,6 +131,7 @@ function lovableGateway() {
     // Required: without this the SDK sends json_object and every structured
     // (multi-file) generation fails with "response did not match schema".
     supportsStructuredOutputs: true,
+    fetch: withIdleWatchdog(),
     headers: {
       "Lovable-API-Key": key,
       "X-Lovable-AIG-SDK": "vercel-ai-sdk",
@@ -39,18 +139,21 @@ function lovableGateway() {
   });
 }
 
+
 function lovableResponses() {
   const key = getGatewayKey();
   if (!key) throw new Error("Missing LOVABLE_API_KEY.");
   return createOpenAI({
     baseURL: "https://ai.gateway.lovable.dev/v1",
     apiKey: key,
+    fetch: withIdleWatchdog(),
     headers: {
       "Lovable-API-Key": key,
       "X-Lovable-AIG-SDK": "vercel-ai-sdk",
     },
   });
 }
+
 
 function googleDirectProvider() {
   const key = getGoogleKey();
@@ -64,6 +167,7 @@ function googleDirectProvider() {
     fetch: googleSignatureFetch(),
   });
 }
+
 
 /**
  * BYOK support — a model id of the form
@@ -79,21 +183,26 @@ function googleDirectProvider() {
  */
 const byokKeys = new Map<string, string>();
 
+
 export function byokToken(opts: { format: string; baseUrl: string; modelId: string }) {
   return `byok|${crypto.randomUUID()}|${opts.format}|${opts.baseUrl}|${opts.modelId}`;
 }
+
 
 export function registerByokKey(token: string, apiKey: string) {
   byokKeys.set(token, apiKey);
 }
 
+
 export function releaseByokKey(token: string) {
   byokKeys.delete(token);
 }
 
+
 export function isByok(model?: string | null): boolean {
   return !!model && model.startsWith("byok|");
 }
+
 
 /**
  * Gemini 3 models attach a `thought_signature` to every function call. Google
@@ -110,6 +219,7 @@ export function isByok(model?: string | null): boolean {
  * on Gemini 3+ with either the project's own key or a user's BYOK key.
  */
 const googleThoughtSignatures = new Map<string, string>();
+
 
 function collectGoogleToolSignatures(json: unknown): void {
   const j = json as {
@@ -131,13 +241,16 @@ function collectGoogleToolSignatures(json: unknown): void {
   }
 }
 
+
 type ToolCallWithSignature = {
   id?: string;
   extra_content?: { google?: { thought_signature?: string } };
 };
 
+
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 
 export function googleSignatureFetch(): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -170,7 +283,7 @@ export function googleSignatureFetch(): typeof fetch {
           // Not JSON or unexpected shape — send the body through untouched.
         }
       }
-      return fetch(input, (body !== undefined ? { ...init, body } : init) as RequestInit);
+      return withIdleWatchdog()(input, (body !== undefined ? { ...init, body } : init) as RequestInit);
     };
 
     let res = await send();
@@ -282,6 +395,7 @@ export function googleSignatureFetch(): typeof fetch {
   }) as typeof fetch;
 }
 
+
 function byokProvider(token: string) {
   const [, , format, baseUrl, ...rest] = token.split("|");
   const modelId = rest.join("|");
@@ -298,6 +412,7 @@ function byokProvider(token: string) {
       baseURL: base,
       supportsStructuredOutputs: false,
       headers: { Authorization: `Bearer ${apiKey}` },
+      fetch: withIdleWatchdog(),
     })(modelId);
   }
   if (format === "google") {
@@ -318,8 +433,10 @@ function byokProvider(token: string) {
     baseURL: base,
     supportsStructuredOutputs: true,
     headers: { Authorization: `Bearer ${apiKey}` },
+    fetch: withIdleWatchdog(),
   })(modelId);
 }
+
 
 /** Maps any incoming id (legacy alias or catalogue id) to a real gateway model id. */
 export function resolveGatewayModelId(model?: AIModel | null): string {
@@ -328,12 +445,14 @@ export function resolveGatewayModelId(model?: AIModel | null): string {
   return gatewayModelFor(aliased);
 }
 
+
 /** Google model used for a given Black Whole mode when running on the own key. */
 function googleModelFor(gatewayModelId: string): string {
   // "max" maps to the frontier gateway model; give it the deeper Google model.
   if (gatewayModelId.startsWith("openai/")) return "gemini-3.1-pro-preview";
   return GOOGLE_FALLBACK_MODEL;
 }
+
 
 /**
  * Own key first, Lovable Cloud second.
@@ -345,7 +464,7 @@ function googleModelFor(gatewayModelId: string): string {
  */
 function ownKeyFetchWithGatewayFallback(gatewayModelId: string): typeof fetch {
   return async (input, init) => {
-    const res = await fetch(input as RequestInfo, init as RequestInit);
+    const res = await withIdleWatchdog()(input as RequestInfo, init as RequestInit);
     const gatewayKey = getGatewayKey();
     if (res.ok || !gatewayKey) return res;
     // 400 included: Google's compatibility endpoint rejects some model ids and
@@ -364,7 +483,7 @@ function ownKeyFetchWithGatewayFallback(gatewayModelId: string): typeof fetch {
       `[ai] own Google key returned ${res.status} — replaying on the Lovable gateway (${gatewayModelId})`,
     );
     body.model = gatewayModelId;
-    return fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    return withIdleWatchdog()("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -373,9 +492,10 @@ function ownKeyFetchWithGatewayFallback(gatewayModelId: string): typeof fetch {
       },
       body: JSON.stringify(body),
       signal: (init as RequestInit | undefined)?.signal ?? null,
-    });
+    } as RequestInit);
   };
 }
+
 
 function googleFirstProvider(gatewayModelId: string) {
   const key = getGoogleKey()!;
@@ -388,9 +508,11 @@ function googleFirstProvider(gatewayModelId: string) {
   })(googleModelFor(gatewayModelId));
 }
 
+
 /**
  * Returns an AI SDK model provider. Uses the project's own provider key first
  * and falls back to the Lovable gateway automatically when it is exhausted.
+ *
  */
 export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
   if (isByok(model)) return byokProvider(model as string);
@@ -404,10 +526,12 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
   return googleDirectProvider()(GOOGLE_FALLBACK_MODEL);
 }
 
+
 /** True when calls currently run on the project's own provider key. */
 export function usingOwnProviderKey(): boolean {
   return !!getGoogleKey();
 }
+
 
 /** Request options required by stateless OpenAI Responses models. */
 export function getModelProviderOptions(
@@ -430,13 +554,16 @@ export function getModelProviderOptions(
   };
 }
 
+
 export function createLovableAiGatewayProvider(_lovableApiKey?: string) {
   if (getGatewayKey()) return lovableGateway();
   return googleDirectProvider();
 }
 
+
 /**
  * Call the model directly for raw text / JSON output.
+ *
  */
 export async function callGeminiDirect(opts: {
   prompt: string;
@@ -444,6 +571,7 @@ export async function callGeminiDirect(opts: {
   model?: string;
 }): Promise<string> {
   const apiKey = getGoogleKey();
+
 
   if (!getGatewayKey() && apiKey) {
     try {
@@ -459,6 +587,7 @@ export async function callGeminiDirect(opts: {
       console.error("[Gemini Direct] failed, trying AI SDK fallback:", e);
     }
   }
+
 
   const { generateText } = await import("ai");
   const { text } = await generateText({
