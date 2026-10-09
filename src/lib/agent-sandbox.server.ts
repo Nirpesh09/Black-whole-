@@ -23,6 +23,40 @@ export const COMMAND_TIMEOUT_MS = 120_000;
 export const INSTALL_TIMEOUT_MS = 600_000;
 /** Dev servers run until stopped, so they are launched detached. */
 export const DEV_SERVER_TIMEOUT_MS = 15 * 60_000;
+/**
+ * Ceiling for E2B control-plane calls (listing warm machines, connecting,
+ * creating). None of them had a timeout before, so one hung control call froze
+ * the whole run — the agent sat "thinking" forever with no error. A control
+ * call that cannot answer in 45s never will; the run fails honestly instead.
+ */
+export const CONTROL_TIMEOUT_MS = 45_000;
+
+/**
+ * Race a promise against a hard deadline. The losing timer is cleared when the
+ * promise settles; when the deadline wins, `onTimeout` decides what the caller
+ * sees (fall through to create, or an honest SandboxUnavailableError).
+ */
+function withDeadline<T>(promise: Promise<T>, onTimeout: () => T | Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => {
+      Promise.resolve()
+        .then(onTimeout)
+        .then(resolve, reject);
+    }, CONTROL_TIMEOUT_MS);
+  });
+  const wrapped = promise.then(
+    (value) => {
+      if (timer) clearTimeout(timer);
+      return value;
+    },
+    (err) => {
+      if (timer) clearTimeout(timer);
+      throw err;
+    },
+  );
+  return Promise.race([wrapped, deadline]);
+}
 
 export const WORKSPACE_HOSTS = [
   "registry.npmjs.org",
@@ -176,36 +210,60 @@ export async function acquireSandbox(opts: {
   };
 
   // 1. Reuse a warm machine. This is what makes installs and caches persist.
+  //    Every control call here is raced against a deadline: a hung list or
+  //    connect used to freeze the run forever; now it falls through to create.
   try {
-    const running = await Sandbox.list({
-      apiKey: key,
-      query: { metadata, state: ["running"] },
-    }).nextItems();
+    const running = await withDeadline(
+      Sandbox.list({
+        apiKey: key,
+        query: { metadata, state: ["running"] },
+      }).nextItems(),
+      () => [] as { sandboxId: string }[],
+    );
     const warm = running[0];
     if (warm?.sandboxId) {
-      const sandbox = await Sandbox.connect(warm.sandboxId, { apiKey: key });
+      const sandbox = await withDeadline(
+        Sandbox.connect(warm.sandboxId, { apiKey: key }),
+        () => {
+          throw new SandboxUnavailableError(
+            `Connecting to the warm machine ${warm.sandboxId} timed out after ${CONTROL_TIMEOUT_MS / 1000}s — a fresh machine will be created instead.`,
+            "create-failed",
+          );
+        },
+      );
       await sandbox.setTimeout(SANDBOX_TTL_MS).catch(() => undefined);
       return { sandbox, sandboxId: warm.sandboxId, reused: true, synced: false };
     }
-  } catch {
-    // A dead or unreachable warm machine is not an error — fall through to create.
+  } catch (err) {
+    if (err instanceof SandboxUnavailableError && err.reason === "not-configured") throw err;
+    // A dead, unreachable or timed-out warm machine is not an error — fall
+    // through to create.
   }
 
   // 2. Otherwise spin up a fresh one, network-limited to package registries.
   try {
-    const sandbox = await Sandbox.create({
-      apiKey: key,
-      timeoutMs: SANDBOX_TTL_MS,
-      metadata,
-      network: {
-        allowOut: WORKSPACE_HOSTS,
-        denyOut: ({ allTraffic }: { allTraffic: string }) => [allTraffic],
-        allowPublicTraffic: false,
+    const sandbox = await withDeadline(
+      Sandbox.create({
+        apiKey: key,
+        timeoutMs: SANDBOX_TTL_MS,
+        metadata,
+        network: {
+          allowOut: WORKSPACE_HOSTS,
+          denyOut: ({ allTraffic }: { allTraffic: string }) => [allTraffic],
+          allowPublicTraffic: false,
+        },
+      }),
+      () => {
+        throw new SandboxUnavailableError(
+          `Starting a fresh machine did not answer within ${CONTROL_TIMEOUT_MS / 1000}s — the run was stopped instead of waiting forever.`,
+          "create-failed",
+        );
       },
-    });
+    );
     await sandbox.files.makeDir(PROJECT_ROOT).catch(() => undefined);
     return { sandbox, sandboxId: sandbox.sandboxId, reused: false, synced: false };
   } catch (err) {
+    if (err instanceof SandboxUnavailableError) throw err;
     const message = err instanceof Error ? err.message : String(err);
     throw new SandboxUnavailableError(
       `Could not start an isolated machine: ${message}`,
@@ -430,15 +488,29 @@ export async function resetSandbox(opts: {
   try {
     const key = apiKey();
     const Sandbox = await loadSdk();
-    const running = await Sandbox.list({
-      apiKey: key,
-      query: {
-        metadata: { projectId: opts.projectId, userId: opts.userId },
-        state: ["running"],
+    const running = await withDeadline(
+      Sandbox.list({
+        apiKey: key,
+        query: {
+          metadata: { projectId: opts.projectId, userId: opts.userId },
+          state: ["running"],
+        },
+      }).nextItems(),
+      () => {
+        throw new Error(
+          `Listing machines did not answer within ${CONTROL_TIMEOUT_MS / 1000}s — the reset was abandoned instead of waiting forever.`,
+        );
       },
-    }).nextItems();
+    );
     if (!running[0]) return { killed: false, detail: "No machine was running for this project." };
-    const sandbox = await Sandbox.connect(running[0].sandboxId, { apiKey: key });
+    const sandbox = await withDeadline(
+      Sandbox.connect(running[0].sandboxId, { apiKey: key }),
+      () => {
+        throw new Error(
+          `Connecting to machine ${running[0].sandboxId} timed out after ${CONTROL_TIMEOUT_MS / 1000}s — the reset was abandoned.`,
+        );
+      },
+    );
     await sandbox.kill().catch(() => false);
     return {
       killed: true,
