@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useLocation } from "@tanstack/react-router";
 import { getSiteGateConfig, verifySiteVisitor } from "@/lib/site-gate.functions";
 
 const KEY = "bh.site-gate.v1";
@@ -85,10 +86,13 @@ export function SiteGate({ children }: { children: ReactNode }) {
       .catch(() => submit(""));
   }, [cfg, verify]);
 
+  const pathname = useLocation({ select: (l) => l.pathname });
+  // Published community sites (/p/...) are public content, often shown in sandboxed showcase iframes.
+  const exempt = pathname.startsWith("/p/");
   return (
     <>
       {children}
-      {state !== "open" && (
+      {!exempt && state !== "open" && (
         <div
           role="dialog"
           aria-modal="true"
