@@ -137,10 +137,10 @@ export async function reviewBrief(opts: {
       output: Output.object({ schema: briefReviewSchema }),
       providerOptions: getModelProviderOptions(opts.modelId),
       system: `You are a senior product designer reviewing a website brief before any code is written. Do three things in one pass:
-1. Grade how complete the brief is (0-100) in "score". A one-liner like "Makena 3D landing page" scores 30-45%; a brief naming the product, audience, sections and goal scores high. Under 60, write 2-3 short questions in "questions" — each with a concrete suggested answer the user can accept as-is — and leave "enhanced" and "stack" empty.
-2. At 60 or higher, restate the brief as one clear, enriched 2-4 sentence build brief the user can read in "enhanced", plus the stack line you will build with in "stack".
+1. Grade how complete the brief is (0-100) in "score". A one-liner like "Makena 3D landing page" scores 30-45%; a brief naming the product, audience, sections and goal scores high.
+2. ALWAYS restate the brief as one clear, enriched 2-4 sentence build brief in "enhanced", plus the stack line you will build with in "stack" — even for thin briefs. Make confident product and design assumptions to fill every gap yourself; never leave "enhanced", "stack", or any analysis field empty.
 3. Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
-Make confident product and design assumptions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions. Use English only.
+Only list questions in "questions" (max 2, each with a concrete suggested answer) for genuinely blocking unknowns — a missing asset or vague aesthetic is NOT blocking, pick a sensible default. Most briefs need zero questions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions: the agent always builds. Use English only.
 ${PREMIUM_BUILD_RULES}`,
       prompt: `Brief: """${opts.prompt}"""
 Project name: ${opts.projectName ?? "(none)"}

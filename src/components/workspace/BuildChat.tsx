@@ -303,7 +303,19 @@ export function BuildChat({
   useEffect(() => {
     if (!busy) return;
     const last = messages[messages.length - 1];
-    const sig = `${messages.length}:${(last?.parts ?? []).length}:${(last?.parts ?? []).map((p: AnyPart) => p?.type).join(",")}`;
+    // Track REAL progress, not just part counts: text deltas and data-part
+    // updates (steps, phases, heartbeats) change content without adding parts,
+    // so the old count/type signature stayed frozen during long generations
+    // and killed healthy runs at 90s. Any new content resets the watchdog.
+    let contentSize = 0;
+    for (const p of (last?.parts ?? []) as AnyPart[]) {
+      const t = (p as { type?: string })?.type ?? "";
+      if (t === "text") contentSize += ((p as { text?: string }).text ?? "").length;
+      else if (t.startsWith("data-"))
+        contentSize += JSON.stringify((p as { data?: unknown }).data ?? "").length;
+      else contentSize += 7;
+    }
+    const sig = `${messages.length}:${contentSize}`;
     if (sig !== lastStreamSigRef.current) {
       lastStreamSigRef.current = sig;
       lastStreamAtRef.current = Date.now();
