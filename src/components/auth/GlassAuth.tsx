@@ -7,7 +7,7 @@ import { ArrowRight, Mail, Lock, Eye, EyeOff, ArrowLeft, X, AlertCircle, PartyPo
 // Importing animation components from framer-motion
 import { AnimatePresence, motion, useInView, Variants, Transition } from "framer-motion";
 // Real auth wiring
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +15,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { signInSecure, signUpSecure } from "@/lib/security.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
+import { ANIMATION_COUNT, ANIMATION_TEMPLATES } from "@/lib/animation-templates/catalog";
 
 // --- CONFETTI LOGIC ---
 import type { ReactNode } from "react"
@@ -87,7 +88,7 @@ export function TextLoop({ children, className, interval = 2, transition = { dur
 interface BlurFadeProps { children: React.ReactNode; className?: string; variant?: { hidden: { y: number }; visible: { y: number } }; duration?: number; delay?: number; yOffset?: number; inView?: boolean; inViewMargin?: string; blur?: string; }
 function BlurFade({ children, className, variant, duration = 0.4, delay = 0, yOffset = 6, inView = true, inViewMargin = "-50px", blur = "6px" }: BlurFadeProps) {
   const ref = useRef(null);
-  const inViewResult = useInView(ref, { once: true, margin: inViewMargin as never });
+  const inViewResult = useInView(ref, { once: true, margin: inViewMargin });
   const isInView = !inView || inViewResult;
   const defaultVariants: Variants = {
     hidden: { y: yOffset, opacity: 0, filter: `blur(${blur})` },
@@ -158,6 +159,29 @@ const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => ( <svg {...props} x
 const GitHubIcon = (props: React.SVGProps<SVGSVGElement>) => ( <svg {...props} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" className="w-6 h-6"> <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/> </svg> );
 
 const TEXT_LOOP_INTERVAL = 1.5;
+
+// --- TEMPLATE TEASERS (module level so hover-replay state survives parent re-renders) ---
+const TEASER_IDS = ["fade-up", "text-shimmer", "glitch-hard", "loader-spin", "bg-aurora", "tada", "flip-in-y", "hover-lift"];
+
+function TemplateTeaser({ id }: { id: string }) {
+  const t = ANIMATION_TEMPLATES.find((x) => x.id === id);
+  const [replayKey, setReplayKey] = useState(0);
+  if (!t) return null;
+  return (
+    <div onMouseEnter={() => setReplayKey((k) => k + 1)} className="cursor-pointer">
+      <div className="flex h-28 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
+        {t.preview === "text" ? (
+          <span key={replayKey} className={cn("text-xl font-bold tracking-tight text-foreground", t.className)}>BlackWhole</span>
+        ) : t.preview === "dot" || t.preview === "ring" || t.preview === "bar" ? (
+          <span key={replayKey} className={cn("block", t.className)} aria-hidden />
+        ) : (
+          <span key={replayKey} className={cn("block h-12 w-12 rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400", t.className)} aria-hidden />
+        )}
+      </div>
+      <p className="mt-2 text-center text-xs font-medium text-foreground/70">{t.name}</p>
+    </div>
+  );
+}
 
 // --- MAIN COMPONENT ---
 type Mode = "signup" | "signin";
@@ -546,6 +570,30 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                 </BlurFade>
             </fieldset>
         </div>
+
+        <section className="relative z-10 border-t border-white/10 bg-background px-5 py-16 sm:px-8">
+            <div className="mx-auto max-w-5xl">
+                <BlurFade className="text-center">
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fuchsia-400/80">Animation templates</p>
+                    <p className="mt-2 font-serif font-light text-4xl sm:text-5xl tracking-tight text-foreground">Make it move.</p>
+                    <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">
+                        {ANIMATION_COUNT}+ ready-to-use animations — entrances, hovers, loaders, text effects and more.
+                        One class, zero JavaScript. Hover to preview.
+                    </p>
+                </BlurFade>
+                <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    {TEASER_IDS.map((id) => <TemplateTeaser key={id} id={id} />)}
+                </div>
+                <BlurFade delay={0.15} className="mt-10 flex justify-center">
+                    <Link to="/animations">
+                        <GlassButton size="sm" contentClassName="flex items-center gap-2">
+                            <span className="font-semibold text-foreground">View all {ANIMATION_COUNT} templates</span>
+                            <ArrowRight className="w-4 h-4" />
+                        </GlassButton>
+                    </Link>
+                </BlurFade>
+            </div>
+        </section>
     </div>
   );
 };
