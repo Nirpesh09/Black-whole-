@@ -119,7 +119,7 @@ function AiWebsiteGuide() {
         <div className="divide-y divide-border border-y border-border">{FAQ.map(([question, answer]) => <details key={question} className="group py-4"><summary className="cursor-pointer list-none pr-8 font-semibold text-foreground marker:content-none">{question}</summary><p className="mt-3 text-[15px] leading-7 text-muted-foreground">{answer}</p></details>)}</div>
       </Section>
 
-      <section className="border-y border-border py-8 text-center"><Globe2 className="mx-auto h-6 w-6 text-primary" /><h2 className="mt-3 text-2xl font-bold">Turn your brief into a working website</h2><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Start with the example prompt, replace its details with yours, and refine the result from the live preview.</p><Button asChild className="mt-5"><Link to="/auth" search={{ redirect: undefined }}>Build your website <ArrowRight /></Link></Button></section>
+      <section className="border-y border-border py-8 text-center"><Globe2 className="mx-auto h-6 w-6 text-primary" /><h2 className="mt-3 text-2xl font-bold">Turn your brief into a working website</h2><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Start with the example prompt, replace its details with yours, and refine the result from the live preview.</p><Button asChild className="mt-5"><Link to="/auth" search={{ redirect: undefined, verify: undefined, email: undefined }}>Build your website <ArrowRight /></Link></Button></section>
     </PageShell>
   );
 }

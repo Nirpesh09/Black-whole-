@@ -1,6 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import { WarpLogo } from "@/components/WarpLogo";
-import "./issue-diagnostics";
 
 interface Props {
   children: ReactNode;

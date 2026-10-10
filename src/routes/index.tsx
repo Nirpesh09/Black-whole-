@@ -234,10 +234,10 @@ export default function HomePage() {
   }, [navigate, user]);
 
   // Show the actual page while the session restores instead of a blocking splash.
-  return <PublicLanding authed={Boolean(user)} mood={mood} />;
+  return <PublicLanding authed={Boolean(user)} mood={mood} templateId={templateId} />;
 }
 
-function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) {
+function PublicLanding({ authed, mood, templateId }: { authed: boolean; mood?: HomePhase; templateId?: string }) {
   const navigate = useNavigate();
   const makeProject = useServerFn(createProject);
   const reduce = useReducedMotion();
@@ -308,7 +308,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
 
     if (!authed) {
       savePendingPrompt(brief);
-      navigate({ to: "/auth", search: { redirect: "/dashboard" } });
+      navigate({ to: "/auth", search: { redirect: "/dashboard", verify: undefined, email: undefined } });
       return;
     }
 
@@ -448,7 +448,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
               ) : (
                 <>
                   <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-                    <Link to="/auth" search={{ redirect: "/dashboard" }}>
+                    <Link to="/auth" search={{ redirect: "/dashboard", verify: undefined, email: undefined }}>
                       Log in
                     </Link>
                   </Button>
@@ -458,7 +458,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                       size="sm"
                       className="shadow-[0_0_24px_color-mix(in_oklab,var(--primary)_35%,transparent)]"
                     >
-                      <Link to="/auth" search={{ redirect: "/dashboard" }}>
+                      <Link to="/auth" search={{ redirect: "/dashboard", verify: undefined, email: undefined }}>
                         Start free
                       </Link>
                     </Button>
@@ -524,7 +524,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                   <li>
                     <Link
                       to="/auth"
-                      search={{ redirect: "/dashboard" }}
+                      search={{ redirect: "/dashboard", verify: undefined, email: undefined }}
                       onClick={() => setMenuOpen(false)}
                       className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-primary"
                     >
@@ -1047,7 +1047,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                       onClick={() =>
                         authed
                           ? navigate({ to: "/dashboard" })
-                          : navigate({ to: "/auth", search: { redirect: "/dashboard" } })
+                          : navigate({ to: "/auth", search: { redirect: "/dashboard", verify: undefined, email: undefined } })
                       }
                       className="w-full shadow-[0_0_40px_color-mix(in_oklab,var(--primary)_45%,transparent)] sm:w-auto"
                     >

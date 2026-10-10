@@ -9,11 +9,11 @@ import { verifyEmailSecure } from "@/lib/security.functions";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>) => ({
-    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    ...(typeof search.redirect === "string" ? { redirect: search.redirect } : {}),
     // The one-click verification link from the signup email:
     // /auth?verify=123456&email=me@example.com
-    verify: typeof search.verify === "string" ? search.verify : undefined,
-    email: typeof search.email === "string" ? search.email : undefined,
+    ...(typeof search.verify === "string" ? { verify: search.verify } : {}),
+    ...(typeof search.email === "string" ? { email: search.email } : {}),
   }),
   head: () => ({
     meta: [

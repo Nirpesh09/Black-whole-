@@ -984,6 +984,39 @@ export type Database = {
         }
         Relationships: []
       }
+      email_verifications: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       fraud_flags: {
         Row: {
           created_at: string
@@ -1065,6 +1098,42 @@ export type Database = {
           id?: string
           state?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      issue_reports: {
+        Row: {
+          auto_diagnosis: string
+          created_at: string
+          description: string
+          diagnostics: Json
+          id: string
+          notify_email_sent: boolean
+          page_url: string
+          reporter_email: string | null
+          status: string
+        }
+        Insert: {
+          auto_diagnosis?: string
+          created_at?: string
+          description: string
+          diagnostics?: Json
+          id?: string
+          notify_email_sent?: boolean
+          page_url?: string
+          reporter_email?: string | null
+          status?: string
+        }
+        Update: {
+          auto_diagnosis?: string
+          created_at?: string
+          description?: string
+          diagnostics?: Json
+          id?: string
+          notify_email_sent?: boolean
+          page_url?: string
+          reporter_email?: string | null
+          status?: string
         }
         Relationships: []
       }
@@ -1178,6 +1247,7 @@ export type Database = {
           changelog_seen_at: string | null
           created_at: string
           display_name: string | null
+          email_verified_at: string | null
           id: string
           is_public: boolean
           last_active_on: string | null
@@ -1201,6 +1271,7 @@ export type Database = {
           changelog_seen_at?: string | null
           created_at?: string
           display_name?: string | null
+          email_verified_at?: string | null
           id: string
           is_public?: boolean
           last_active_on?: string | null
@@ -1224,6 +1295,7 @@ export type Database = {
           changelog_seen_at?: string | null
           created_at?: string
           display_name?: string | null
+          email_verified_at?: string | null
           id?: string
           is_public?: boolean
           last_active_on?: string | null
@@ -1758,7 +1830,36 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      issue_reports_public: {
+        Row: {
+          auto_diagnosis: string | null
+          created_at: string | null
+          description: string | null
+          id: string | null
+          notify_email_sent: boolean | null
+          page_url: string | null
+          status: string | null
+        }
+        Insert: {
+          auto_diagnosis?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string | null
+          notify_email_sent?: boolean | null
+          page_url?: string | null
+          status?: string | null
+        }
+        Update: {
+          auto_diagnosis?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string | null
+          notify_email_sent?: boolean | null
+          page_url?: string | null
+          status?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       has_role: {
