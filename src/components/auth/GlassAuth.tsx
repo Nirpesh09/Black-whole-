@@ -15,7 +15,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { signInSecure, signUpSecure } from "@/lib/security.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
-import { ANIMATION_COUNT, ANIMATION_TEMPLATES } from "@/lib/animation-templates/catalog";
+import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 
 // --- CONFETTI LOGIC ---
 import type { ReactNode } from "react"
@@ -160,26 +160,42 @@ const GitHubIcon = (props: React.SVGProps<SVGSVGElement>) => ( <svg {...props} x
 
 const TEXT_LOOP_INTERVAL = 1.5;
 
-// --- TEMPLATE TEASERS (module level so hover-replay state survives parent re-renders) ---
-const TEASER_IDS = ["fade-up", "text-shimmer", "glitch-hard", "loader-spin", "bg-aurora", "tada", "flip-in-y", "hover-lift"];
+// --- WEBSITE TEMPLATE TEASERS (module level so they don't remount on parent re-renders) ---
+const FEATURED_IDS = ["nebula", "studio-mono", "june-park", "velvet-oak", "ember-oak", "forge", "haven-co", "codecampus"];
 
-function TemplateTeaser({ id }: { id: string }) {
-  const t = ANIMATION_TEMPLATES.find((x) => x.id === id);
-  const [replayKey, setReplayKey] = useState(0);
+function MiniBar({ w = "100%", h = 6, color }: { w?: string; h?: number; color: string }) {
+  return <span className="block" style={{ width: w, height: h, background: color, borderRadius: 3 }} />;
+}
+
+function WebsiteTeaser({ id }: { id: string }) {
+  const t = WEBSITE_TEMPLATES.find((x) => x.id === id);
   if (!t) return null;
+  const p = t.palette;
+  const ink = (a: number) => (p.dark ? `rgba(255,255,255,${a})` : `rgba(15,15,20,${a})`);
   return (
-    <div onMouseEnter={() => setReplayKey((k) => k + 1)} className="cursor-pointer">
-      <div className="flex h-28 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
-        {t.preview === "text" ? (
-          <span key={replayKey} className={cn("text-xl font-bold tracking-tight text-foreground", t.className)}>BlackWhole</span>
-        ) : t.preview === "dot" || t.preview === "ring" || t.preview === "bar" ? (
-          <span key={replayKey} className={cn("block", t.className)} aria-hidden />
-        ) : (
-          <span key={replayKey} className={cn("block h-12 w-12 rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400", t.className)} aria-hidden />
-        )}
+    <Link to="/" search={{ template: t.id }} className="group block">
+      <div className="overflow-hidden rounded-xl border border-white/10 transition-transform duration-300 group-hover:scale-[1.03]" style={{ background: p.bg }}>
+        <div className="flex items-center gap-1.5 border-b border-white/10 px-3 py-2" style={{ background: "rgba(0,0,0,0.28)" }}>
+          <span className="h-2 w-2 rounded-full bg-[#ff5f57]" />
+          <span className="h-2 w-2 rounded-full bg-[#febc2e]" />
+          <span className="h-2 w-2 rounded-full bg-[#28c840]" />
+        </div>
+        <div className="flex h-28 flex-col px-4 pt-3">
+          <span className="block h-3 w-3/4 rounded" style={{ background: p.accent }} />
+          <span className="mt-1.5 block h-3 w-1/2 rounded" style={{ background: p.accent2, opacity: 0.8 }} />
+          <div className="mt-2"><MiniBar w="60%" color={ink(0.25)} /></div>
+          <div className="mt-3 grid grid-cols-3 gap-1.5">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="rounded-md p-1.5" style={{ background: ink(0.06) }}>
+                <span className="block h-5 rounded" style={{ background: i === 1 ? p.accent2 : p.accent, opacity: 0.55 }} />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-      <p className="mt-2 text-center text-xs font-medium text-foreground/70">{t.name}</p>
-    </div>
+      <p className="mt-2 text-sm font-semibold text-foreground">{t.name}</p>
+      <p className="line-clamp-1 text-xs text-muted-foreground">{t.tagline}</p>
+    </Link>
   );
 }
 
@@ -480,7 +496,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
             <WarpLogo size={30} animated={false} />
         </div>
 
-        <div className={cn("flex w-full flex-1 h-full items-center justify-center bg-card", "relative overflow-hidden")}>
+        <div className={cn("flex w-full min-h-screen items-center justify-center bg-card", "relative overflow-hidden")}>
             <div className="absolute inset-0 z-0"><GradientBackground /></div>
             <fieldset disabled={modalStatus !== 'closed'} className="relative z-10 flex flex-col items-center gap-8 w-[280px] mx-auto p-4">
                 <AnimatePresence mode="wait">
@@ -572,22 +588,22 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         </div>
 
         <section className="relative z-10 border-t border-white/10 bg-background px-5 py-16 sm:px-8">
-            <div className="mx-auto max-w-5xl">
+            <div className="mx-auto max-w-6xl">
                 <BlurFade className="text-center">
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fuchsia-400/80">Animation templates</p>
-                    <p className="mt-2 font-serif font-light text-4xl sm:text-5xl tracking-tight text-foreground">Make it move.</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fuchsia-400/80">Ready-made websites</p>
+                    <p className="mt-2 font-serif font-light text-4xl sm:text-5xl tracking-tight text-foreground">Start from a template.</p>
                     <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground">
-                        {ANIMATION_COUNT}+ ready-to-use animations — entrances, hovers, loaders, text effects and more.
-                        One class, zero JavaScript. Hover to preview.
+                        {WEBSITE_COUNT}+ complete website designs — SaaS, portfolios, stores, restaurants and more.
+                        Sign in, pick one, and start building.
                     </p>
                 </BlurFade>
-                <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    {TEASER_IDS.map((id) => <TemplateTeaser key={id} id={id} />)}
+                <div className="mt-8 grid grid-cols-2 gap-5 lg:grid-cols-4">
+                    {FEATURED_IDS.map((id) => <WebsiteTeaser key={id} id={id} />)}
                 </div>
                 <BlurFade delay={0.15} className="mt-10 flex justify-center">
-                    <Link to="/animations">
+                    <Link to="/templates">
                         <GlassButton size="sm" contentClassName="flex items-center gap-2">
-                            <span className="font-semibold text-foreground">View all {ANIMATION_COUNT} templates</span>
+                            <span className="font-semibold text-foreground">View all {WEBSITE_COUNT} templates</span>
                             <ArrowRight className="w-4 h-4" />
                         </GlassButton>
                     </Link>
