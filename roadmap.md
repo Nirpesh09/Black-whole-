@@ -21,3 +21,6 @@
 ## Website presentation (2026-10-04)
 - [ ] Change website typography to SF-style display headings and Inter body text
 - [ ] Remove the homepage session loading screen
+
+## Open
+- [ ] Set up email infrastructure for notify.blackwhole.online (user request 10:42 UTC)
