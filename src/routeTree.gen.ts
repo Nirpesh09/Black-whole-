@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdsensePolicyRouteImport } from './routes/adsense-policy'
+import { Route as AnimationsRouteImport } from './routes/animations'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CookiesRouteImport } from './routes/cookies'
@@ -90,6 +91,11 @@ const AboutRoute = AboutRouteImport.update({
 const AdsensePolicyRoute = AdsensePolicyRouteImport.update({
   id: '/adsense-policy',
   path: '/adsense-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnimationsRoute = AnimationsRouteImport.update({
+  id: '/animations',
+  path: '/animations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
+  '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
@@ -467,6 +474,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
+  '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
@@ -531,6 +539,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/adsense-policy': typeof AdsensePolicyRoute
+  '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
@@ -597,6 +606,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/adsense-policy'
+    | '/animations'
     | '/auth'
     | '/contact'
     | '/cookies'
@@ -661,6 +671,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/adsense-policy'
+    | '/animations'
     | '/auth'
     | '/contact'
     | '/cookies'
@@ -724,6 +735,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/about'
     | '/adsense-policy'
+    | '/animations'
     | '/auth'
     | '/contact'
     | '/cookies'
@@ -790,6 +802,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
   AdsensePolicyRoute: typeof AdsensePolicyRoute
+  AnimationsRoute: typeof AnimationsRoute
   AuthRoute: typeof AuthRoute
   ContactRoute: typeof ContactRoute
   CookiesRoute: typeof CookiesRoute
@@ -851,6 +864,13 @@ declare module '@tanstack/react-router' {
       path: '/adsense-policy'
       fullPath: '/adsense-policy'
       preLoaderRoute: typeof AdsensePolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/animations': {
+      id: '/animations'
+      path: '/animations'
+      fullPath: '/animations'
+      preLoaderRoute: typeof AnimationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -1356,6 +1376,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
   AdsensePolicyRoute: AdsensePolicyRoute,
+  AnimationsRoute: AnimationsRoute,
   AuthRoute: AuthRoute,
   ContactRoute: ContactRoute,
   CookiesRoute: CookiesRoute,
