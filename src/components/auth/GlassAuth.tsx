@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 // Importing icons from lucide-react
 import { ArrowRight, Mail, Lock, Eye, EyeOff, ArrowLeft, X, AlertCircle, PartyPopper, Loader, MailCheck, ShieldCheck } from "lucide-react";
 // Importing animation components from framer-motion
-import { AnimatePresence, motion, useInView, Variants, Transition, type MarginType } from "framer-motion";
+import { AnimatePresence, motion, useInView, Variants, Transition } from "framer-motion";
 // Real auth wiring
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
