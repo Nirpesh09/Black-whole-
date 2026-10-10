@@ -335,3 +335,34 @@ export const getActionLog = createServerFn({ method: "GET" })
       .limit(50);
     return rows ?? [];
   });
+
+/** Get the user's permanent AI instructions (how they want the AI to behave). */
+export const getAiInstructions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const userId = (context as { userId: string }).userId;
+    const { data } = await supabaseAdmin
+      .from("user_ai_instructions")
+      .select("instructions")
+      .eq("user_id", userId)
+      .maybeSingle();
+    return { instructions: data?.instructions ?? "" };
+  });
+
+/** Save the user's permanent AI instructions. */
+export const saveAiInstructions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ instructions: z.string().max(5000) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const userId = (context as { userId: string }).userId;
+    const { error } = await supabaseAdmin.from("user_ai_instructions").upsert(
+      { user_id: userId, instructions: data.instructions, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error("Could not save instructions. Please try again.");
+    return { ok: true as const };
+  });
