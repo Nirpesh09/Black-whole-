@@ -15,6 +15,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdsensePolicyRouteImport } from './routes/adsense-policy'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
@@ -40,6 +41,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
@@ -98,6 +100,11 @@ const AuthRoute = AuthRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CookiesRoute = CookiesRouteImport.update({
+  id: '/cookies',
+  path: '/cookies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsRoute = DocsRouteImport.update({
@@ -226,6 +233,11 @@ const AuthenticatedWarpMasterRoute = AuthenticatedWarpMasterRouteImport.update({
 const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
   id: '/api/build-chat',
   path: '/api/build-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSuperagentChatRoute = ApiSuperagentChatRouteImport.update({
@@ -393,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
+  '/cookies': typeof CookiesRoute
   '/docs': typeof DocsRouteWithChildren
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -418,6 +431,7 @@ export interface FileRoutesByFullPath {
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
@@ -455,6 +469,7 @@ export interface FileRoutesByTo {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
+  '/cookies': typeof CookiesRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/mcp': typeof McpRoute
@@ -478,6 +493,7 @@ export interface FileRoutesByTo {
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
@@ -517,6 +533,7 @@ export interface FileRoutesById {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
+  '/cookies': typeof CookiesRoute
   '/docs': typeof DocsRouteWithChildren
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -542,6 +559,7 @@ export interface FileRoutesById {
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth_/github': typeof AuthGithubRoute
@@ -581,6 +599,7 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/auth'
     | '/contact'
+    | '/cookies'
     | '/docs'
     | '/faq'
     | '/forgot-password'
@@ -606,6 +625,7 @@ export interface FileRouteTypes {
     | '/usage'
     | '/warp-master'
     | '/api/build-chat'
+    | '/api/health'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
@@ -643,6 +663,7 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/auth'
     | '/contact'
+    | '/cookies'
     | '/faq'
     | '/forgot-password'
     | '/mcp'
@@ -666,6 +687,7 @@ export interface FileRouteTypes {
     | '/usage'
     | '/warp-master'
     | '/api/build-chat'
+    | '/api/health'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
@@ -704,6 +726,7 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/auth'
     | '/contact'
+    | '/cookies'
     | '/docs'
     | '/faq'
     | '/forgot-password'
@@ -729,6 +752,7 @@ export interface FileRouteTypes {
     | '/_authenticated/usage'
     | '/_authenticated/warp-master'
     | '/api/build-chat'
+    | '/api/health'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth_/github'
@@ -768,6 +792,7 @@ export interface RootRouteChildren {
   AdsensePolicyRoute: typeof AdsensePolicyRoute
   AuthRoute: typeof AuthRoute
   ContactRoute: typeof ContactRoute
+  CookiesRoute: typeof CookiesRoute
   DocsRoute: typeof DocsRouteWithChildren
   FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
@@ -783,6 +808,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
@@ -839,6 +865,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cookies': {
+      id: '/cookies'
+      path: '/cookies'
+      fullPath: '/cookies'
+      preLoaderRoute: typeof CookiesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs': {
@@ -1014,6 +1047,13 @@ declare module '@tanstack/react-router' {
       path: '/api/build-chat'
       fullPath: '/api/build-chat'
       preLoaderRoute: typeof ApiBuildChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/superagent-chat': {
@@ -1318,6 +1358,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdsensePolicyRoute: AdsensePolicyRoute,
   AuthRoute: AuthRoute,
   ContactRoute: ContactRoute,
+  CookiesRoute: CookiesRoute,
   DocsRoute: DocsRouteWithChildren,
   FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
@@ -1334,6 +1375,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
+  ApiHealthRoute: ApiHealthRoute,
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,

@@ -20,7 +20,8 @@ function thisMonth() {
 
 /** Adds Ultra runs to a user's balance (used for both Premium and top-ups). */
 async function addUltraCredits(
-  sb: ReturnType<typeof createClient>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  sb: any,
   userId: string,
   amount: number,
   atLeast = false,
