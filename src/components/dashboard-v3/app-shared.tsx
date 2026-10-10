@@ -58,6 +58,7 @@ export const navGroups: SidebarNavGroup[] = [
     items: [
       { title: "Docs", path: "/docs", icon: <BookOpen aria-hidden="true" /> },
       { title: "Report an issue", path: "/issue", icon: <Flag aria-hidden="true" /> },
+      { title: "Issue reports", path: "/admin/issues", icon: <Flag aria-hidden="true" /> },
     ],
   },
 ];
