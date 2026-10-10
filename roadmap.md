@@ -23,4 +23,4 @@
 - [ ] Remove the homepage session loading screen
 
 ## Open
-- [ ] Set up email infrastructure for notify.blackwhole.online (user request 10:42 UTC)
+- [x] Set up email infrastructure for notify.blackwhole.online (user request 10:42 UTC)
