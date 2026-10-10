@@ -107,7 +107,7 @@ export function SiteGate({ children }: { children: ReactNode }) {
         try {
           window.turnstile.render(box.current, {
             sitekey: siteKeyRef.current,
-            theme: "auto",
+            theme: "light",
             callback: submit,
             "error-callback": (code: string) => fail(String(code)),
             "expired-callback": () => window.turnstile?.reset(),
@@ -166,8 +166,6 @@ export function SiteGate({ children }: { children: ReactNode }) {
     }
   };
 
-  const heading =
-    state === "blocked" ? "Check didn't finish" : state === "challenge" ? "Quick security check" : "Checking your connection";
   const sub =
     state === "blocked" || retrying
       ? message
@@ -183,63 +181,76 @@ export function SiteGate({ children }: { children: ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-label="Security check"
-          className="fixed inset-0 z-[9999] overflow-y-auto bg-[#0e1525]"
+          className="fixed inset-0 z-[9999] overflow-y-auto bg-white"
         >
-          <div className="relative grid min-h-full place-items-center px-6 py-12">
-            <div className="w-full max-w-xs text-center">
-              <div className="flex justify-center">
-                <WarpLogo size={36} animated={false} />
-              </div>
+          <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-6 py-12 sm:px-10">
+            <div className="flex items-center gap-3">
+              <WarpLogo size={30} animated={false} />
+              <span className="text-[26px] font-semibold tracking-tight text-gray-900">blackwhole.online</span>
+            </div>
 
-              <h1 className="mt-6 text-lg font-semibold tracking-tight text-white">{heading}</h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-white/60">{sub}</p>
-
-              {state !== "blocked" && (
+            <h1 className="mt-10 text-[26px] font-semibold tracking-tight text-gray-900">
+              {state === "blocked" ? "Verification couldn't finish" : "Performing security verification"}
+            </h1>
+            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-gray-600">
+              {state === "blocked" || retrying ? (
+                sub
+              ) : (
                 <>
-                  {state === "checking" && (
-                    <div className="mt-6 flex justify-center" aria-hidden>
-                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-white/80" />
-                    </div>
-                  )}
-
-                  {/* Turnstile widget */}
-                  <div className="mt-6 flex justify-center">
-                    <div ref={box} className="flex min-h-[65px] min-w-[200px] items-center justify-center" />
-                  </div>
+                  This website uses a security service to protect against malicious bots.
+                  This page is displayed while the website verifies you are not a bot.
                 </>
               )}
+            </p>
 
-              {/* Blocked state */}
-              {state === "blocked" && (
-                <div className="mt-6 space-y-2">
-                  <div className="flex justify-center pb-1">
-                    <AlertTriangle className="h-5 w-5 text-amber-300/80" />
+            {state !== "blocked" && (
+              <div className="mt-8">
+                {state === "checking" && !retrying && (
+                  <div className="flex items-center gap-3" aria-hidden>
+                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-200 border-t-gray-700" />
+                    <span className="text-sm text-gray-500">Verifying…</span>
                   </div>
-                  <button
-                    onClick={() => location.reload()}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-white/90"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    Try again
-                  </button>
-                  <button
-                    onClick={continueLimited}
-                    disabled={limitedBusy}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-white/70 transition hover:border-white/30 hover:text-white disabled:opacity-50"
-                  >
-                    {limitedBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                    {limitedBusy ? "Enabling…" : "Continue with limited access"}
-                  </button>
-                  <p className="pt-1 text-[11px] leading-relaxed text-white/40">
-                    Limited access lets you browse, but AI features stay locked until the security check passes.
-                  </p>
+                )}
+                {retrying && <p className="text-sm text-gray-500">{sub}</p>}
+
+                {/* Turnstile widget */}
+                <div className={state === "checking" && !retrying ? "mt-4" : ""}>
+                  <div ref={box} className="flex min-h-[65px] min-w-[300px] items-center" />
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+
+            {/* Blocked state */}
+            {state === "blocked" && (
+              <div className="mt-8 max-w-sm space-y-3">
+                <div className="flex items-center gap-2 text-amber-600">
+                  <AlertTriangle className="h-5 w-5" />
+                  <span className="text-sm font-medium">Check didn't finish</span>
+                </div>
+                <button
+                  onClick={() => location.reload()}
+                  className="flex w-full items-center justify-center gap-2 rounded-md bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-700"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Try again
+                </button>
+                <button
+                  onClick={continueLimited}
+                  disabled={limitedBusy}
+                  className="flex w-full items-center justify-center gap-2 rounded-md border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-gray-400 hover:text-gray-900 disabled:opacity-50"
+                >
+                  {limitedBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                  {limitedBusy ? "Enabling…" : "Continue with limited access"}
+                </button>
+                <p className="text-xs leading-relaxed text-gray-500">
+                  Limited access lets you browse, but AI features stay locked until the security check passes.
+                </p>
+              </div>
+            )}
           </div>
 
-          <p className="absolute inset-x-0 bottom-5 text-center text-[11px] text-white/30">
-            Protected by Cloudflare
+          <p className="absolute inset-x-0 bottom-5 text-center text-xs text-gray-400">
+            Performance and Security by Cloudflare
           </p>
         </div>
       )}
