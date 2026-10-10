@@ -23,7 +23,10 @@ async function randomSixDigits(): Promise<string> {
  * older live codes for the address, and emails the new one. Returns false
  * when the email could not be sent; callers decide how to degrade.
  */
-async function issueEmailVerificationCode(email: string, userId: string): Promise<boolean> {
+export async function issueEmailVerificationCode(
+  email: string,
+  userId: string,
+): Promise<boolean> {
   const { sha256 } = await import("./auth-guard.server");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { sendVerificationCodeEmail } = await import("./auth-emails.server");
