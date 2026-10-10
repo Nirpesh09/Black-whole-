@@ -234,10 +234,10 @@ export default function HomePage() {
   }, [navigate, user]);
 
   // Show the actual page while the session restores instead of a blocking splash.
-  return <PublicLanding authed={Boolean(user)} mood={mood} />;
+  return <PublicLanding authed={Boolean(user)} mood={mood} templateId={templateId} />;
 }
 
-function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) {
+function PublicLanding({ authed, mood, templateId }: { authed: boolean; mood?: HomePhase; templateId?: string }) {
   const navigate = useNavigate();
   const makeProject = useServerFn(createProject);
   const reduce = useReducedMotion();
