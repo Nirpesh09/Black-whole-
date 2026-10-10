@@ -25,6 +25,16 @@ type State = "checking" | "challenge" | "blocked" | "open";
 
 const STEPS = ["Secure connection", "Human check", "Enter"];
 
+// Deterministic floating particles for the animated background (no Math.random — SSR safe).
+const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+  left: `${(i * 53 + 11) % 100}%`,
+  top: `${(i * 41 + 23) % 100}%`,
+  size: 2 + (i % 3),
+  delay: `${-((i * 5) % 10)}s`,
+  duration: `${5 + (i % 4) * 2}s`,
+  opacity: 0.25 + ((i * 13) % 40) / 100,
+}));
+
 function StepDot({ index, stage }: { index: number; stage: number }) {
   const done = index < stage;
   const active = index === stage;
@@ -215,25 +225,43 @@ export function SiteGate({ children }: { children: ReactNode }) {
         >
           <style>{`@keyframes gate-progress { from { transform: translateX(-110%); } to { transform: translateX(320%); } }`}</style>
 
-          {/* Animated aurora background */}
+          {/* Animated background: aurora + floating particles */}
           <div className="pointer-events-none fixed inset-0" aria-hidden>
-            <div className="at-bg-aurora absolute -left-32 top-[-10%] h-[55vmax] w-[55vmax] rounded-full bg-[radial-gradient(circle,rgba(124,58,237,0.28),transparent_65%)] blur-3xl" />
-            <div className="at-bg-aurora absolute bottom-[-15%] right-[-10%] h-[50vmax] w-[50vmax] rounded-full bg-[radial-gradient(circle,rgba(217,70,239,0.20),transparent_65%)] blur-3xl" style={{ animationDelay: "-5s" }} />
-            <div className="absolute left-1/2 top-1/3 h-[40vmax] w-[40vmax] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(14,165,233,0.12),transparent_65%)] blur-3xl" />
+            <div className="at-bg-aurora absolute -left-32 top-[-10%] h-[55vmax] w-[55vmax] rounded-full bg-[radial-gradient(circle,rgba(124,58,237,0.36),transparent_65%)] blur-3xl" />
+            <div className="at-bg-aurora absolute bottom-[-15%] right-[-10%] h-[50vmax] w-[50vmax] rounded-full bg-[radial-gradient(circle,rgba(217,70,239,0.28),transparent_65%)] blur-3xl" style={{ animationDelay: "-5s" }} />
+            <div className="absolute left-1/2 top-1/3 h-[40vmax] w-[40vmax] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(14,165,233,0.18),transparent_65%)] blur-3xl" />
+            {PARTICLES.map((p, i) => (
+              <span
+                key={i}
+                className="at-float-y absolute rounded-full bg-white"
+                style={{ left: p.left, top: p.top, width: p.size, height: p.size, opacity: p.opacity, animationDelay: p.delay, animationDuration: p.duration }}
+              />
+            ))}
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.55)_100%)]" />
           </div>
 
           <div className="relative grid min-h-full place-items-center px-6 py-14">
             <div className="w-full max-w-md text-center">
-              {/* Orbiting ring logo */}
-              <div className="at-fade-up relative mx-auto h-32 w-32">
+              {/* Ring logo with orbiting light ring — no backdrop disc */}
+              <div className="at-fade-up relative mx-auto h-36 w-36">
+                <div
+                  className="at-pulse-soft absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(232,121,249,0.22),transparent_70%)] blur-2xl"
+                  aria-hidden
+                />
                 <div
                   className="at-spin-slow absolute inset-0 rounded-full"
-                  style={{ background: "conic-gradient(from 0deg, transparent 10%, #e879f9 35%, #22d3ee 55%, transparent 80%)", filter: "blur(6px)", opacity: 0.85 }}
+                  aria-hidden
+                  style={{
+                    padding: 3,
+                    background:
+                      "conic-gradient(from 0deg, transparent 0%, #e879f9 12%, transparent 26%, transparent 54%, #22d3ee 68%, transparent 82%)",
+                    WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
+                    WebkitMaskComposite: "xor",
+                    maskComposite: "exclude",
+                  }}
                 />
-                <div className="absolute inset-[7px] rounded-full bg-[#05070a]" />
-                <div className="at-pulse-soft absolute inset-0 grid place-items-center">
-                  <WarpLogo size={56} animated={false} />
+                <div className="absolute inset-0 grid place-items-center">
+                  <WarpLogo size={64} animated={false} />
                 </div>
               </div>
 
