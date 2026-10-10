@@ -326,9 +326,10 @@ function PublicLanding({ authed, mood, templateId }: { authed: boolean; mood?: H
     }
   }
 
-  // "Use this template" deep-link (?template=<id>): prefill the template brief
-  // and start the build once. Unauthed visitors flow through the normal
-  // pending-prompt → auth path inside start().
+  // "Use this template" deep-link (?template=<id>): create the project with the
+  // template brief, then open the workspace where the agent asks what changes
+  // to make (no auto-build). Unauthed visitors flow through the normal
+  // pending-prompt → auth path.
   const templateStarted = useRef(false);
   useEffect(() => {
     if (!templateId || templateStarted.current) return;
@@ -336,10 +337,31 @@ function PublicLanding({ authed, mood, templateId }: { authed: boolean; mood?: H
     if (!t) return;
     templateStarted.current = true;
     setPrompt(t.prompt);
-    const h = window.setTimeout(() => void start(t.prompt), 700);
+    const h = window.setTimeout(() => {
+      if (!authed) {
+        savePendingPrompt(t.prompt);
+        navigate({ to: "/auth", search: { redirect: "/", verify: undefined, email: undefined } });
+        // After auth, the pending prompt flows back here and this effect re-runs.
+        templateStarted.current = false;
+        return;
+      }
+      void (async () => {
+        try {
+          const project = (await makeProject({ data: { prompt: t.prompt } })) as { id: string };
+          navigate({
+            to: "/workspace/$projectId",
+            params: { projectId: project.id },
+            search: { fresh: true, template: t.id },
+          });
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not start that template.");
+          templateStarted.current = false;
+        }
+      })();
+    }, 700);
     return () => window.clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [templateId]);
+  }, [templateId, authed]);
 
   return (
     <div
