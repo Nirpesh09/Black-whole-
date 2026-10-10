@@ -1,4 +1,4 @@
-import React, { Component, ReactNode } from "react";
+import React, { Component, ErrorInfo, ReactNode } from "react";
 import { WarpLogo } from "@/components/WarpLogo";
 
 interface Props {
@@ -6,21 +6,28 @@ interface Props {
 }
 interface State {
   hasError: boolean;
+  errorText: string;
 }
 
 class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorText: "" };
   }
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown): State {
+    const errorText =
+      error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : typeof error === "string"
+          ? error
+          : "Unknown error";
+    return { hasError: true, errorText };
   }
 
-  componentDidCatch(error: unknown) {
+  componentDidCatch(error: unknown, info: ErrorInfo) {
     // eslint-disable-next-line no-console
-    console.error("Black Whole ErrorBoundary caught:", error);
+    console.error("Black Whole ErrorBoundary caught:", error, info?.componentStack);
   }
 
   render() {
@@ -60,6 +67,34 @@ class ErrorBoundary extends Component<Props, State> {
           >
             Refresh Page
           </button>
+          {this.state.errorText && (
+            <details
+              style={{
+                marginTop: "1rem",
+                maxWidth: 560,
+                textAlign: "left",
+                fontSize: "0.75rem",
+                opacity: 0.75,
+              }}
+            >
+              <summary style={{ cursor: "pointer", opacity: 0.8 }}>
+                Error details
+              </summary>
+              <pre
+                style={{
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-word",
+                  background: "rgba(255,255,255,0.06)",
+                  padding: "0.75rem",
+                  borderRadius: "8px",
+                  marginTop: "0.5rem",
+                  fontFamily: "monospace",
+                }}
+              >
+                {this.state.errorText}
+              </pre>
+            </details>
+          )}
         </div>
       );
     }
