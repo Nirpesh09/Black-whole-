@@ -3,7 +3,7 @@
 // credentials are needed.
 
 const RESEND_GATEWAY = "https://connector-gateway.lovable.dev/resend/emails";
-const FROM = "Black Whole <updates@mail.blackwhole.online>";
+const FROM = "Black Whole <error@blackwhole.online>";
 const OWNER = "parulnirpesh@gmail.com";
 
 async function sendMail(to: string, subject: string, html: string): Promise<boolean> {

@@ -5,7 +5,7 @@
 
 
 const RESEND_GATEWAY = "https://connector-gateway.lovable.dev/resend/emails";
-const FROM = "Black Whole <updates@mail.blackwhole.online>";
+const FROM = "Black Whole <error@blackwhole.online>";
 
 
 /** Reserved/fake domains that Resend rejects; never mail them. */
