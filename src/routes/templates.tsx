@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowRight, LayoutTemplate, Search, Sparkles } from "lucide-react";
+import { ArrowRight, LayoutTemplate, Search, Sparkles, X, Eye } from "lucide-react";
 import {
   WEBSITE_CATEGORIES,
   WEBSITE_COUNT,
   WEBSITE_TEMPLATES,
   type WebsiteTemplate,
 } from "@/lib/website-templates/catalog";
+import { TemplatePreview } from "@/components/templates/TemplatePreview";
 import { WarpLogo } from "@/components/WarpLogo";
 import { cn } from "@/lib/utils";
 
@@ -25,143 +26,18 @@ export const Route = createFileRoute("/templates")({
   component: TemplatesPage,
 });
 
-function Bar({ w = "100%", h = 8, color, o = 1, r = 4 }: { w?: string; h?: number; color: string; o?: number; r?: number }) {
-  return <span className="block" style={{ width: w, height: h, background: color, opacity: o, borderRadius: r }} />;
-}
-
-function Mockup({ t }: { t: WebsiteTemplate }) {
-  const p = t.palette;
-  const ink = (a: number) => (p.dark ? `rgba(255,255,255,${a})` : `rgba(15,15,20,${a})`);
-  const card = (a: number) => (p.dark ? `rgba(255,255,255,${a})` : `rgba(15,15,20,${a})`);
-
-  const nav = (
-    <div className="flex items-center justify-between px-3 pt-2.5">
-      <span className="block h-2.5 w-2.5 rounded-full" style={{ background: p.accent }} />
-      <div className="flex gap-1.5">
-        <Bar w="18px" h={5} color={ink(0.25)} />
-        <Bar w="18px" h={5} color={ink(0.25)} />
-        <Bar w="18px" h={5} color={ink(0.25)} />
-      </div>
-      <span className="block h-4 w-12 rounded-full" style={{ background: p.accent }} />
-    </div>
-  );
-
-  let body: React.ReactNode = null;
-  if (t.layout === "hero-center") {
-    body = (
-      <div className="flex h-full flex-col items-center px-4 pt-3">
-        <span className="block h-3.5 w-3/4 rounded" style={{ background: p.accent }} />
-        <span className="mt-1.5 block h-3.5 w-1/2 rounded" style={{ background: p.accent2, opacity: 0.8 }} />
-        <Bar w="60%" h={5} color={ink(0.3)} />
-        <span className="mt-2 block h-5 w-20 rounded-full" style={{ background: p.accent }} />
-        <div className="mt-3 grid w-full grid-cols-3 gap-1.5">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="rounded-md p-1.5" style={{ background: card(0.06) }}>
-              <span className="block h-6 rounded" style={{ background: i === 1 ? p.accent2 : p.accent, opacity: 0.55 }} />
-              <Bar w="80%" h={4} color={ink(0.25)} />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  } else if (t.layout === "hero-split") {
-    body = (
-      <div className="flex h-full gap-2 px-3 pt-3">
-        <div className="flex flex-1 flex-col justify-center gap-1.5">
-          <span className="block h-3 w-4/5 rounded" style={{ background: p.accent }} />
-          <span className="block h-3 w-3/5 rounded" style={{ background: p.accent2, opacity: 0.8 }} />
-          <Bar w="90%" h={5} color={ink(0.3)} />
-          <span className="mt-1 block h-5 w-16 rounded-full" style={{ background: p.accent }} />
-        </div>
-        <div className="flex-1 rounded-lg" style={{ background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})`, opacity: 0.85 }} />
-      </div>
-    );
-  } else if (t.layout === "dashboard") {
-    body = (
-      <div className="flex h-full gap-1.5 px-2 pt-2">
-        <div className="w-8 rounded-md p-1.5" style={{ background: card(0.07) }}>
-          <span className="mx-auto block h-2 w-2 rounded-full" style={{ background: p.accent }} />
-          {[0, 1, 2].map((i) => (
-            <Bar key={i} w="100%" h={4} color={ink(0.2)} />
-          ))}
-        </div>
-        <div className="flex flex-1 flex-col gap-1.5">
-          <Bar w="100%" h={8} color={card(0.07)} r={6} />
-          <div className="grid flex-1 grid-cols-2 gap-1.5">
-            {[p.accent, p.accent2, p.accent2, p.accent].map((c, i) => (
-              <div key={i} className="rounded-md" style={{ background: card(0.06), borderTop: `3px solid ${c}` }} />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  } else if (t.layout === "editorial") {
-    body = (
-      <div className="flex h-full flex-col px-4 pt-3">
-        <span className="block h-4 w-full rounded" style={{ background: ink(0.75) }} />
-        <span className="mt-1 block h-4 w-2/3 rounded" style={{ background: ink(0.75) }} />
-        <div className="mt-2 flex items-center gap-2">
-          <Bar w="40px" h={5} color={p.accent} />
-          <Bar w="60px" h={5} color={ink(0.25)} />
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
-          <div className="h-14 rounded-md" style={{ background: `linear-gradient(135deg, ${p.accent}88, ${p.accent2}88)` }} />
-          <div className="flex flex-col gap-1">
-            <Bar w="100%" h={5} color={ink(0.3)} />
-            <Bar w="100%" h={5} color={ink(0.3)} />
-            <Bar w="70%" h={5} color={ink(0.3)} />
-          </div>
-        </div>
-      </div>
-    );
-  } else if (t.layout === "cards") {
-    body = (
-      <div className="grid h-full grid-cols-3 gap-1.5 px-3 pt-3">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="overflow-hidden rounded-md" style={{ background: card(0.06) }}>
-            <div className="h-7" style={{ background: i % 2 ? p.accent2 : p.accent, opacity: 0.7 }} />
-            <div className="p-1">
-              <Bar w="90%" h={4} color={ink(0.3)} />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  } else {
-    body = (
-      <div className="relative h-full overflow-hidden rounded-b-lg" style={{ background: `linear-gradient(160deg, ${p.accent}, ${p.accent2})` }}>
-        <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.45), transparent 60%)" }} />
-        <div className="absolute inset-x-0 bottom-2 flex flex-col items-center gap-1 px-4">
-          <span className="block h-3.5 w-2/3 rounded bg-white/90" />
-          <span className="block h-5 w-20 rounded-full bg-white/90" />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="overflow-hidden rounded-xl border border-white/10 transition-transform duration-300 group-hover:scale-[1.02]" style={{ background: p.bg }}>
-      <div className="flex items-center gap-1.5 border-b border-white/10 px-3 py-2" style={{ background: "rgba(0,0,0,0.28)" }}>
-        <span className="h-2 w-2 rounded-full bg-[#ff5f57]" />
-        <span className="h-2 w-2 rounded-full bg-[#febc2e]" />
-        <span className="h-2 w-2 rounded-full bg-[#28c840]" />
-        <span className="ml-2 h-4 flex-1 rounded-full" style={{ background: p.dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }} />
-      </div>
-      <div className="h-44">
-        {nav}
-        <div className="h-[calc(100%-30px)]">{body}</div>
-      </div>
-    </div>
-  );
-}
-
-function TemplateCard({ t }: { t: WebsiteTemplate }) {
+function TemplateCard({ t, onPreview }: { t: WebsiteTemplate; onPreview: (t: WebsiteTemplate) => void }) {
   const catName = WEBSITE_CATEGORIES.find((c) => c.id === t.category)?.name ?? t.category;
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors hover:border-fuchsia-400/40">
-      <div className="p-3 pb-0">
-        <Mockup t={t} />
-      </div>
+      <button type="button" onClick={() => onPreview(t)} className="relative block p-3 pb-0 text-left cursor-pointer">
+        <TemplatePreview t={t} />
+        <span className="absolute inset-3 bottom-0 flex items-center justify-center rounded-xl bg-black/0 opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
+          <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-black">
+            <Eye className="h-3.5 w-3.5" /> Preview
+          </span>
+        </span>
+      </button>
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-300">{catName}</span>
@@ -183,9 +59,59 @@ function TemplateCard({ t }: { t: WebsiteTemplate }) {
   );
 }
 
+function PreviewModal({ t, onClose }: { t: WebsiteTemplate; onClose: () => void }) {
+  const catName = WEBSITE_CATEGORIES.find((c) => c.id === t.category)?.name ?? t.category;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#121218] p-5 sm:p-6">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-full bg-white/10 p-1.5 text-white/70 transition hover:bg-white/20 hover:text-white"
+          aria-label="Close preview"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <div className="mb-4 pr-10">
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-300">{catName}</span>
+            <span className="text-[11px] capitalize text-muted-foreground">{t.layout.replace("-", " ")} layout</span>
+          </div>
+          <h2 className="mt-2 text-xl font-bold text-white">{t.name}</h2>
+          <p className="mt-1 text-sm text-white/60">{t.tagline}</p>
+        </div>
+        <TemplatePreview t={t} large />
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+          <Link
+            to="/"
+            search={{ template: t.id }}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-6 py-3 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(217,70,239,0.3)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <Sparkles className="h-4 w-4" />
+            Start with this template
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-white/15 px-6 py-3 text-sm font-medium text-white/70 transition hover:border-white/30 hover:text-white"
+          >
+            Keep browsing
+          </button>
+        </div>
+        <p className="mt-3 text-center text-xs text-white/40">
+          The agent will load “{t.name}” and ask what changes you’d like to make.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function TemplatesPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
+  const [preview, setPreview] = useState<WebsiteTemplate | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -264,12 +190,13 @@ function TemplatesPage() {
             <p className="mb-4 text-xs text-muted-foreground">Showing {filtered.length} of {WEBSITE_COUNT} templates</p>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((t) => (
-                <TemplateCard key={t.id} t={t} />
+                <TemplateCard key={t.id} t={t} onPreview={setPreview} />
               ))}
             </div>
           </>
         )}
       </main>
+      {preview && <PreviewModal t={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }
