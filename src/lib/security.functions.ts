@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { validatePasswordPolicy } from "./password-policy";
+import { issueEmailVerificationCode } from "./email-verification.functions";
 
 
 // supabase-js reports network-level failures (dead/unreachable Supabase
@@ -21,8 +22,6 @@ function readableAuthError(error: unknown): string | null {
   }
   return cleaned;
 }
-
-
 
 
 const credentials = z.object({
