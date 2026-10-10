@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getSiteGateConfig, verifySiteVisitor, grantLimitedAccess } from "@/lib/site-gate.functions";
+import { WarpLogo } from "@/components/WarpLogo";
+import { AlertTriangle, ArrowRight, Check, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const KEY = "bh.site-gate.v1";
 const UNVERIFIED_KEY = "bh.site-gate.unverified.v1";
@@ -20,8 +23,33 @@ declare global {
 
 type State = "checking" | "challenge" | "blocked" | "open";
 
+const STEPS = ["Secure connection", "Human check", "Enter"];
+
+function StepDot({ index, stage }: { index: number; stage: number }) {
+  const done = index < stage;
+  const active = index === stage;
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <span
+        className={cn(
+          "grid h-8 w-8 place-items-center rounded-full border text-xs font-semibold transition-all duration-500",
+          done && "border-emerald-400/60 bg-emerald-400/15 text-emerald-300",
+          active && "border-fuchsia-400/70 bg-fuchsia-400/15 text-fuchsia-200 shadow-[0_0_18px_rgba(232,121,249,0.35)]",
+          !done && !active && "border-white/10 bg-white/5 text-white/30",
+        )}
+      >
+        {done ? <Check className="h-4 w-4" /> : active ? <Loader2 className="h-4 w-4 animate-spin" /> : index + 1}
+      </span>
+      <span className={cn("text-[11px] font-medium", active ? "text-foreground" : done ? "text-emerald-300/80" : "text-white/30")}>
+        {STEPS[index]}
+      </span>
+    </div>
+  );
+}
+
 export function SiteGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>("checking");
+  const [stage, setStage] = useState(0);
   const [message, setMessage] = useState("");
   const [retrying, setRetrying] = useState(false);
   const [limitedBusy, setLimitedBusy] = useState(false);
@@ -57,6 +85,7 @@ export function SiteGate({ children }: { children: ReactNode }) {
     const submit = async (token: string) => {
       settled.current = true;
       setRetrying(false);
+      setStage(2);
       setState("checking");
       const r = await verify({ data: { token } }).catch(() => ({
         ok: false as const,
@@ -138,6 +167,7 @@ export function SiteGate({ children }: { children: ReactNode }) {
         if (settled.current) return;
         if (!siteKey) return submit(""); // network check only until keys are added
         siteKeyRef.current = siteKey;
+        setStage(1);
         setState("challenge");
         mount();
       })
@@ -164,6 +194,15 @@ export function SiteGate({ children }: { children: ReactNode }) {
     }
   };
 
+  const heading =
+    state === "blocked" ? "Check didn't finish" : state === "challenge" ? "One quick check" : "Checking your connection";
+  const sub =
+    state === "blocked" || retrying
+      ? message
+      : state === "challenge"
+        ? "Confirm you're human to enter Black Whole."
+        : "Black Whole verifies every visitor to keep the site safe. This takes a moment.";
+
   return (
     <>
       {children}
@@ -172,44 +211,103 @@ export function SiteGate({ children }: { children: ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-label="Security check"
-          className="fixed inset-0 z-[9999] grid place-items-center bg-background/95 px-6 backdrop-blur-xl"
+          className="fixed inset-0 z-[9999] overflow-y-auto bg-[#05070a]"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 text-center shadow-2xl">
-            <h1 className="font-display text-xl font-semibold text-foreground">
-              {state === "blocked" ? "Check didn't finish" : "Checking your connection"}
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {state === "blocked"
-                ? message
-                : retrying
-                  ? message
-                  : "Black Hole verifies every visitor to keep the site safe. This takes a moment."}
-            </p>
-            <div ref={box} className="mt-6 flex min-h-[65px] justify-center" />
-            {(state === "checking" || retrying) && (
-              <div className="mx-auto mt-2 h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-primary" />
-            )}
-            {state === "blocked" && (
-              <div className="mt-4 space-y-2">
-                <button
-                  onClick={() => location.reload()}
-                  className="w-full rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground"
-                >
-                  Try again
-                </button>
-                <button
-                  onClick={continueLimited}
-                  disabled={limitedBusy}
-                  className="w-full rounded-full border border-border px-5 py-2 text-sm font-medium text-muted-foreground transition hover:text-foreground disabled:opacity-50"
-                >
-                  {limitedBusy ? "Enabling…" : "Continue with limited access"}
-                </button>
-                <p className="pt-1 text-[11px] leading-relaxed text-muted-foreground/70">
-                  Limited access lets you browse, but AI features stay locked until the
-                  security check passes.
-                </p>
+          <style>{`@keyframes gate-progress { from { transform: translateX(-110%); } to { transform: translateX(320%); } }`}</style>
+
+          {/* Animated aurora background */}
+          <div className="pointer-events-none fixed inset-0" aria-hidden>
+            <div className="at-bg-aurora absolute -left-32 top-[-10%] h-[55vmax] w-[55vmax] rounded-full bg-[radial-gradient(circle,rgba(124,58,237,0.28),transparent_65%)] blur-3xl" />
+            <div className="at-bg-aurora absolute bottom-[-15%] right-[-10%] h-[50vmax] w-[50vmax] rounded-full bg-[radial-gradient(circle,rgba(217,70,239,0.20),transparent_65%)] blur-3xl" style={{ animationDelay: "-5s" }} />
+            <div className="absolute left-1/2 top-1/3 h-[40vmax] w-[40vmax] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(14,165,233,0.12),transparent_65%)] blur-3xl" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.55)_100%)]" />
+          </div>
+
+          <div className="relative grid min-h-full place-items-center px-6 py-14">
+            <div className="w-full max-w-md text-center">
+              {/* Orbiting ring logo */}
+              <div className="at-fade-up relative mx-auto h-32 w-32">
+                <div
+                  className="at-spin-slow absolute inset-0 rounded-full"
+                  style={{ background: "conic-gradient(from 0deg, transparent 10%, #e879f9 35%, #22d3ee 55%, transparent 80%)", filter: "blur(6px)", opacity: 0.85 }}
+                />
+                <div className="absolute inset-[7px] rounded-full bg-[#05070a]" />
+                <div className="at-pulse-soft absolute inset-0 grid place-items-center">
+                  <WarpLogo size={56} animated={false} />
+                </div>
               </div>
-            )}
+
+              <h1 className="at-fade-up mt-8 font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl" style={{ animationDelay: "0.1s" }}>
+                {heading}
+              </h1>
+              <p className="at-fade-up mx-auto mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground" style={{ animationDelay: "0.2s" }}>
+                {sub}
+              </p>
+
+              {/* Step indicator */}
+              {state !== "blocked" && (
+                <div key={stage} className="at-fade-up mt-8 flex items-start justify-center gap-6 sm:gap-8" style={{ animationDelay: "0.25s" }}>
+                  <StepDot index={0} stage={stage} />
+                  <div className={cn("mt-4 h-px w-10 sm:w-14 transition-colors duration-500", stage > 0 ? "bg-emerald-400/50" : "bg-white/10")} />
+                  <StepDot index={1} stage={stage} />
+                  <div className={cn("mt-4 h-px w-10 sm:w-14 transition-colors duration-500", stage > 1 ? "bg-emerald-400/50" : "bg-white/10")} />
+                  <StepDot index={2} stage={stage} />
+                </div>
+              )}
+
+              {/* Indeterminate shimmer progress */}
+              {state !== "blocked" && (
+                <div className="mx-auto mt-8 h-1 w-56 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full w-1/3 rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-400 to-cyan-400"
+                    style={{ animation: "gate-progress 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite" }}
+                  />
+                </div>
+              )}
+
+              {/* Turnstile widget in a glass pill */}
+              {state !== "blocked" && (
+                <div className="at-fade-up mx-auto mt-8 w-fit" style={{ animationDelay: "0.3s" }}>
+                  <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3 shadow-[0_0_40px_rgba(232,121,249,0.08)] backdrop-blur-xl">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-fuchsia-300/80" />
+                    <div ref={box} className="flex min-h-[65px] min-w-[200px] items-center justify-center" />
+                  </div>
+                  <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-white/35">
+                    <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    Protected by Cloudflare
+                  </p>
+                </div>
+              )}
+
+              {/* Blocked state */}
+              {state === "blocked" && (
+                <div className="at-fade-up mx-auto mt-8 w-full max-w-xs space-y-2.5" style={{ animationDelay: "0.2s" }}>
+                  <div className="mb-4 flex justify-center">
+                    <span className="grid h-12 w-12 place-items-center rounded-full border border-amber-400/30 bg-amber-400/10">
+                      <AlertTriangle className="h-5 w-5 text-amber-300" />
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => location.reload()}
+                    className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_30px_rgba(217,70,239,0.35)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Try again
+                  </button>
+                  <button
+                    onClick={continueLimited}
+                    disabled={limitedBusy}
+                    className="flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-medium text-white/70 backdrop-blur transition hover:border-white/30 hover:text-white disabled:opacity-50"
+                  >
+                    {limitedBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                    {limitedBusy ? "Enabling…" : "Continue with limited access"}
+                  </button>
+                  <p className="pt-1 text-[11px] leading-relaxed text-white/40">
+                    Limited access lets you browse, but AI features stay locked until the security check passes.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
