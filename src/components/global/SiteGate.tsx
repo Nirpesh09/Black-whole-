@@ -2,20 +2,23 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getSiteGateConfig, verifySiteVisitor, grantLimitedAccess } from "@/lib/site-gate.functions";
 import { WarpLogo } from "@/components/WarpLogo";
-import { AlertTriangle, ArrowRight, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowRight, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
 
 const KEY = "bh.site-gate.v1";
 const UNVERIFIED_KEY = "bh.site-gate.unverified.v1";
 const TTL = 12 * 60 * 60 * 1000;
 const BOT = /bot|crawl|spider|slurp|lighthouse|facebookexternalhit|preview/i;
 const MAX_ATTEMPTS = 3;
-const WIDGET_TIMEOUT_MS = 15000;
+const WIDGET_TIMEOUT_MS = 60000;
+const MANUAL_PROMPT_MS = 8000;
 
 declare global {
   interface Window {
     turnstile?: {
-      render: (el: HTMLElement, opts: { sitekey: string; callback: (t: string) => void; theme?: string }) => string;
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
       reset: (id?: string) => void;
+      execute: (id?: string) => void;
+      remove: (id?: string) => void;
     };
   }
 }
@@ -41,18 +44,18 @@ export function SiteGate({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState("");
   const [retrying, setRetrying] = useState(false);
   const [limitedBusy, setLimitedBusy] = useState(false);
+  const [showManual, setShowManual] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const attempts = useRef(0);
   const settled = useRef(false);
   const timers = useRef<number[]>([]);
+  const widgetId = useRef<string | null>(null);
   const cfg = useServerFn(getSiteGateConfig);
   const verify = useServerFn(verifySiteVisitor);
   const grantLimited = useServerFn(grantLimitedAccess);
 
   useEffect(() => {
-    // Already verified via the synchronous initial-state check — nothing to do.
-    // (state is captured from the first render; the gate only re-runs the
-    // check when it wasn't already open.)
     if (state === "open") return;
     if (BOT.test(navigator.userAgent)) {
       setState("open");
@@ -63,7 +66,6 @@ export function SiteGate({ children }: { children: ReactNode }) {
       setState("open");
       return;
     }
-    // A previous "continue with limited access" choice is honoured for the TTL.
     const limited = Number(localStorage.getItem(UNVERIFIED_KEY) ?? 0);
     if (limited && Date.now() - limited < TTL) {
       setState("open");
@@ -77,26 +79,29 @@ export function SiteGate({ children }: { children: ReactNode }) {
     const submit = async (token: string) => {
       settled.current = true;
       setRetrying(false);
+      setShowManual(false);
+      setVerifying(false);
       setState("checking");
-      const r = await verify({ data: { token } }).catch(() => ({
-        ok: false as const,
-        reason: "challenge" as const,
-        message: "Could not verify right now. Reload to try again.",
-      }));
-      if (r.ok) {
-        localStorage.setItem(KEY, String(Date.now()));
-        setState("open");
-      } else {
-        setMessage(r.message);
-        setState("blocked");
+      
+      try {
+        const result = await verify({ data: { token } });
+        if (result.ok) {
+          try {
+            localStorage.setItem(KEY, String(Date.now()));
+          } catch { /* ignore */ }
+          setState("open");
+          return;
+        }
+        throw new Error(result.error || "verification failed");
+      } catch (err) {
+        fail(err instanceof Error ? err.message : "verify");
       }
     };
 
     const fail = (code: string) => {
-      if (settled.current) return;
+      if (settled.current && state === "open") return;
       attempts.current += 1;
       if (attempts.current < MAX_ATTEMPTS) {
-        // Auto-retry with backoff (1.5s, 3s) instead of hard-blocking immediately.
         setRetrying(true);
         setMessage(
           `The security check is taking longer than usual — retrying (${attempts.current}/${MAX_ATTEMPTS - 1})…`,
@@ -113,6 +118,8 @@ export function SiteGate({ children }: { children: ReactNode }) {
       }
       settled.current = true;
       setRetrying(false);
+      setShowManual(false);
+      setVerifying(false);
       setMessage(
         code === "110200"
           ? "Cloudflare check isn't allowed on this address yet (domain not added to the Turnstile widget)."
@@ -125,16 +132,26 @@ export function SiteGate({ children }: { children: ReactNode }) {
       if (settled.current || !box.current || !window.turnstile) return;
       settled.current = false;
       try {
-        window.turnstile.render(box.current, {
+        if (widgetId.current) {
+          try { window.turnstile.remove(widgetId.current); } catch { /* ignore */ }
+          widgetId.current = null;
+        }
+        widgetId.current = window.turnstile.render(box.current, {
           sitekey: siteKeyRef.current,
           theme: "light",
+          appearance: "always",
           callback: submit,
           "error-callback": (code: string) => fail(String(code)),
-          "expired-callback": () => window.turnstile?.reset(),
-        } as never);
+          "expired-callback": () => window.turnstile?.reset(widgetId.current ?? undefined),
+        });
       } catch {
         fail("render");
       }
+      later(() => {
+        if (!settled.current) {
+          setShowManual(true);
+        }
+      }, MANUAL_PROMPT_MS);
       later(() => {
         if (!settled.current) fail("timeout");
       }, WIDGET_TIMEOUT_MS);
@@ -151,8 +168,6 @@ export function SiteGate({ children }: { children: ReactNode }) {
       }
     };
 
-    // Start loading the Turnstile script immediately, in parallel with config.
-    // Also used by the retry path to reload the script if it failed.
     const preloadScript = (onReady?: () => void) => {
       if (window.turnstile) {
         scriptReady = true;
@@ -178,8 +193,9 @@ export function SiteGate({ children }: { children: ReactNode }) {
     cfg()
       .then(({ siteKey }) => {
         if (settled.current) return;
-        if (!siteKey) return submit(""); // network check only until keys are added
+        if (!siteKey) return submit("");
         siteKeyRef.current = siteKey;
+        (window as unknown as { __bhSiteKey?: string }).__bhSiteKey = siteKey;
         configReady = true;
         tryMount();
       })
@@ -192,6 +208,34 @@ export function SiteGate({ children }: { children: ReactNode }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const manualVerify = () => {
+    setVerifying(true);
+    setShowManual(false);
+    settled.current = false;
+    attempts.current = 0;
+    try {
+      if (window.turnstile && widgetId.current) {
+        window.turnstile.execute(widgetId.current);
+      } else if (box.current && window.turnstile) {
+        widgetId.current = window.turnstile.render(box.current, {
+          sitekey: (window as unknown as { __bhSiteKey?: string }).__bhSiteKey ?? "",
+          theme: "light",
+          appearance: "always",
+        });
+        if (widgetId.current) window.turnstile.execute(widgetId.current);
+      }
+    } catch {
+      setVerifying(false);
+      setShowManual(true);
+    }
+    window.setTimeout(() => {
+      if (!settled.current) {
+        setVerifying(false);
+        setShowManual(true);
+      }
+    }, 15000);
+  };
 
   const continueLimited = async () => {
     setLimitedBusy(true);
@@ -238,14 +282,14 @@ export function SiteGate({ children }: { children: ReactNode }) {
               ) : (
                 <>
                   This website uses a security service to protect against malicious bots.
-                  This page is displayed while the website verifies you are not a bot.
+                  Click the button below to verify you are human.
                 </>
               )}
             </p>
 
             {state !== "blocked" && (
               <div className="mt-8">
-                {state === "checking" && !retrying && (
+                {state === "checking" && !retrying && !showManual && (
                   <div className="flex items-center gap-3" aria-hidden>
                     <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-200 border-t-gray-700" />
                     <span className="text-sm text-gray-500">Verifying…</span>
@@ -253,14 +297,32 @@ export function SiteGate({ children }: { children: ReactNode }) {
                 )}
                 {retrying && <p className="text-sm text-gray-500">{sub}</p>}
 
-                {/* Turnstile widget */}
                 <div className={state === "checking" && !retrying ? "mt-4" : ""}>
                   <div ref={box} className="flex min-h-[65px] min-w-[300px] items-center" />
                 </div>
+
+                {(showManual || state === "challenge") && (
+                  <button
+                    onClick={manualVerify}
+                    disabled={verifying}
+                    className="mt-6 flex w-full max-w-sm items-center justify-center gap-2 rounded-md bg-gray-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:opacity-50"
+                  >
+                    {verifying ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Verifying…
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="h-4 w-4" />
+                        Verify you are human
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             )}
 
-            {/* Blocked state */}
             {state === "blocked" && (
               <div className="mt-8 max-w-sm space-y-3">
                 <div className="flex items-center gap-2 text-amber-600">
