@@ -1,15 +1,17 @@
 // Server function: receive a user-submitted issue report.
 //
-// Flow: the report page first runs the website's live self-diagnosis in the
-// browser (page errors, failed requests, API health) and sends it along.
-// Here we validate, rate-limit, store the report in Supabase, and instantly
-// email the owner. The 24/7 monitor picks up new reports and hands them to
-// the AI agent for root-cause investigation and fixing.
+// Full flow:
+// 1. User must be signed in (requireSupabaseAuth).
+// 2. Per-user rate limit: max 3 reports per hour (time limit per user).
+// 3. Report stored in Supabase with ai_verdict='pending'.
+// 4. AI checks the submission: is it a REAL issue or spam/nonsense?
+// 5. If verified: owner gets an instant Resend email AND the reporter gets
+//    a "your report is real, thanks" confirmation email.
+// 6. If rejected: stored with ai_verdict='rejected', no emails.
 
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { checkRateLimit } from "./rate-limit";
 
 const DiagEventSchema = z.object({
   t: z.number(),
@@ -31,28 +33,73 @@ const DiagnosticsSchema = z.object({
 const ReportSchema = z.object({
   description: z.string().min(10).max(2000),
   pageUrl: z.string().max(500),
-  email: z.string().email().max(200).optional(),
   diagnostics: DiagnosticsSchema,
 });
 
+// Max 3 reports per user per hour.
+const MAX_PER_HOUR = 3;
+
+async function aiVerifyReport(input: {
+  description: string;
+  pageUrl: string;
+  diagnosis: string;
+  recentErrors: string[];
+}): Promise<{ verdict: "verified" | "rejected"; reason: string }> {
+  const { callGeminiDirect } = await import("./ai-gateway.server");
+  const prompt = `You are a triage assistant for Black Whole (blackwhole.online), an AI website builder.
+A signed-in user submitted a bug report. Decide if it describes a REAL, actionable website issue.
+
+Report:
+- Description: ${JSON.stringify(input.description)}
+- Page: ${JSON.stringify(input.pageUrl)}
+- Site self-diagnosis: ${JSON.stringify(input.diagnosis)}
+- Recent browser errors: ${JSON.stringify(input.recentErrors.slice(0, 8))}
+
+Rules:
+- "verified" = describes a specific problem with the website (bug, error, broken feature, confusing behavior). Even short descriptions count if they point at something real.
+- "rejected" = spam, gibberish, meaningless text, pure test messages ("test", "hello", "asdf"), or requests unrelated to the website.
+- When in doubt, choose "verified" — better to forward a weak report than drop a real one.
+
+Respond with JSON only: {"verdict": "verified" | "rejected", "reason": "one short sentence"}`;
+
+  const raw = await callGeminiDirect({ prompt, jsonMode: true });
+  try {
+    const parsed = JSON.parse(raw);
+    const verdict = parsed.verdict === "rejected" ? "rejected" : "verified";
+    const reason =
+      typeof parsed.reason === "string" ? parsed.reason.slice(0, 300) : "";
+    return { verdict, reason };
+  } catch {
+    // If the AI response is unparseable, fail open — don't lose a real report.
+    return { verdict: "verified", reason: "AI check inconclusive — passed through." };
+  }
+}
+
 export const submitIssueReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => ReportSchema.parse(data))
-  .handler(async ({ data }) => {
-    // Rate-limit: max 5 reports per 10 minutes per IP (spam protection).
-    try {
-      const req = getRequest();
-      const verdict = checkRateLimit(req as Request, {
-        limit: 5,
-        windowMs: 10 * 60_000,
-        scope: "report-issue",
-      });
-      if (!verdict.ok) throw new Error("Too many reports — please wait a few minutes and try again.");
-    } catch (e) {
-      if (e instanceof Error && e.message.startsWith("Too many")) throw e;
-      // If rate-limit plumbing fails, continue (fail-open for bug reports).
-    }
+  .handler(async ({ data, context }) => {
+    const userId = (context as { userId?: string }).userId;
+    const claims = (context as { claims?: Record<string, unknown> }).claims;
+    if (!userId) throw new Error("Please sign in to report an issue.");
+    const userEmail =
+      typeof claims?.email === "string" ? (claims.email as string) : null;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Per-user time limit: max 3 reports per hour.
+    const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+    const { count, error: countErr } = await supabaseAdmin
+      .from("issue_reports")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", hourAgo);
+    if (countErr) throw new Error("Could not check your report limit. Please try again.");
+    if ((count ?? 0) >= MAX_PER_HOUR) {
+      throw new Error(
+        `You've reached the limit of ${MAX_PER_HOUR} reports per hour. Please wait a bit and try again.`
+      );
+    }
 
     const pageUrl =
       data.pageUrl.startsWith("http") || data.pageUrl.startsWith("/")
@@ -64,41 +111,88 @@ export const submitIssueReport = createServerFn({ method: "POST" })
       .insert({
         description: data.description,
         page_url: pageUrl,
-        reporter_email: data.email ?? null,
+        reporter_email: userEmail,
+        user_id: userId,
         diagnostics: data.diagnostics,
         auto_diagnosis: data.diagnostics.summary,
         status: "new",
+        ai_verdict: "pending",
       })
       .select("id")
       .single();
 
     if (error || !row) throw new Error("Could not save the report. Please try again.");
 
-    // Instant owner email with the live diagnosis. If it fails, the 24/7
-    // monitor will email as a backup when it picks up the new report.
-    let emailSent = false;
+    // AI verification: real issue or spam?
+    let verdict: "verified" | "rejected" = "verified";
+    let reason = "";
     try {
-      const { sendIssueReportEmail } = await import("./issue-report-mail.server");
-      emailSent = await sendIssueReportEmail({
-        id: row.id,
+      const ai = await aiVerifyReport({
         description: data.description,
         pageUrl,
-        reporterEmail: data.email,
-        autoDiagnosis: data.diagnostics.summary,
+        diagnosis: data.diagnostics.summary,
         recentErrors: [
           ...data.diagnostics.recentErrors.map((e) => `[${e.kind}] ${e.message}`),
           ...data.diagnostics.failedRequests.map((e) => `[${e.kind}] ${e.message}`),
         ],
       });
+      verdict = ai.verdict;
+      reason = ai.reason;
     } catch {
-      emailSent = false;
+      // AI down: fail open so real reports aren't lost.
+      verdict = "verified";
+      reason = "AI check unavailable — passed through.";
     }
 
-    if (!emailSent) {
-      await supabaseAdmin.from("issue_reports").update({ notify_email_sent: false }).eq("id", row.id);
-    } else {
-      await supabaseAdmin.from("issue_reports").update({ notify_email_sent: true }).eq("id", row.id);
+    await supabaseAdmin
+      .from("issue_reports")
+      .update({ ai_verdict: verdict, ai_reason: reason })
+      .eq("id", row.id);
+
+    let ownerEmailed = false;
+    let userEmailed = false;
+
+    if (verdict === "verified") {
+      try {
+        const {
+          sendIssueReportEmail,
+          sendReportConfirmedEmail,
+        } = await import("./issue-report-mail.server");
+        const recentErrors = [
+          ...data.diagnostics.recentErrors.map((e) => `[${e.kind}] ${e.message}`),
+          ...data.diagnostics.failedRequests.map((e) => `[${e.kind}] ${e.message}`),
+        ];
+        ownerEmailed = await sendIssueReportEmail({
+          id: row.id,
+          description: data.description,
+          pageUrl,
+          reporterEmail: userEmail ?? undefined,
+          autoDiagnosis: data.diagnostics.summary,
+          recentErrors,
+          aiReason: reason,
+        });
+        if (userEmail) {
+          userEmailed = await sendReportConfirmedEmail({
+            to: userEmail,
+            reportId: row.id,
+            description: data.description,
+          });
+        }
+      } catch {
+        ownerEmailed = false;
+        userEmailed = false;
+      }
+      await supabaseAdmin
+        .from("issue_reports")
+        .update({ notify_email_sent: ownerEmailed })
+        .eq("id", row.id);
     }
 
-    return { ok: true as const, id: row.id as string, emailSent };
+    return {
+      ok: true as const,
+      id: row.id as string,
+      aiVerdict: verdict,
+      ownerEmailed,
+      userEmailed,
+    };
   });

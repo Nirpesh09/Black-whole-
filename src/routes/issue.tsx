@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PageShell, Section, P } from "@/components/site/PageShell";
 import { submitIssueReport } from "@/lib/issue-reports.functions";
+import { supabase } from "@/integrations/supabase/client";
 import {
   runLiveSelfCheck,
   type LiveDiagnosis,
@@ -43,11 +44,26 @@ function ReportIssuePage() {
     from === "error" && msg ? `I saw the "Something went wrong" screen.\n\nError shown: ${msg}\n\nWhat I was doing: ` : "",
   );
   const [pageUrl, setPageUrl] = useState(url || "");
-  const [email, setEmail] = useState("");
   const [diag, setDiag] = useState<LiveDiagnosis | null>(null);
   const [sending, setSending] = useState(false);
   const [doneId, setDoneId] = useState<string | null>(null);
+  const [aiVerdict, setAiVerdict] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  // Sign-in is required to report an issue.
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!alive) return;
+      if (!data.session) {
+        navigate({ to: "/auth", search: { redirect: "/issue" } });
+        return;
+      }
+      setCheckingAuth(false);
+    });
+    return () => { alive = false; };
+  }, [navigate]);
 
   // The website analyses itself live, before the user submits anything.
   useEffect(() => {
@@ -83,7 +99,6 @@ function ReportIssuePage() {
         data: {
           description: brief.slice(0, 2000),
           pageUrl: (pageUrl || d.pageUrl).slice(0, 500),
-          email: email.trim() ? email.trim().slice(0, 200) : undefined,
           diagnostics: {
             summary: d.summary,
             pageUrl: d.pageUrl,
@@ -97,6 +112,7 @@ function ReportIssuePage() {
         },
       });
       setDoneId(res.id);
+      setAiVerdict(res.aiVerdict ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the report. Please try again.");
     } finally {
@@ -106,12 +122,16 @@ function ReportIssuePage() {
 
   if (doneId) {
     return (
-      <PageShell eyebrow="Issue reported" title="Thanks — we've got it." intro="Your report and the site's live diagnosis are on their way to the team.">
+      <PageShell eyebrow="Issue reported" title="Thanks — we've got it." intro="Your report and the site's live diagnosis were reviewed by our AI.">
         <Section title="What happens next">
           <p style={{ color: P.muted, lineHeight: 1.7 }}>
             Reference <strong style={{ color: P.text }}>{doneId.slice(0, 8)}</strong>. The site's
-            self-diagnosis was attached automatically, and the team has been notified. If you left
-            an email address, we'll follow up there once it's fixed.
+            self-diagnosis was attached automatically.
+            {aiVerdict === "verified" ? (
+              <> Our AI confirmed this as a real issue — the team has been notified and you'll get a confirmation email shortly.</>
+            ) : (
+              <> Our AI couldn't confirm this as a website issue, so it was logged but the team wasn't notified. If you believe this is a mistake, please add more detail and submit again.</>
+            )}
           </p>
           <button
             onClick={() => navigate({ to: "/" })}
@@ -127,11 +147,19 @@ function ReportIssuePage() {
     );
   }
 
+  if (checkingAuth) {
+    return (
+      <PageShell eyebrow="Report an issue" title="Checking sign-in…" intro="">
+        <p style={{ color: P.muted }}>Please wait…</p>
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell
       eyebrow="Report an issue"
       title="Something broken? Tell us."
-      intro="Describe what happened below. Before you send, this page runs a live self-diagnosis — page errors, failed requests, API health — and attaches it to your report automatically."
+      intro="Describe what happened below. This page runs a live self-diagnosis first, then our AI reviews your report — if it's confirmed as a real issue, the team is notified instantly and you'll get a confirmation email. Sign-in is required · max 3 reports per hour."
     >
       <Section title="Live self-diagnosis">
         {!diag ? (
@@ -185,19 +213,6 @@ function ReportIssuePage() {
             <input
               value={pageUrl}
               onChange={(e) => setPageUrl(e.target.value)}
-              style={{
-                padding: "0.75rem", borderRadius: 10, border: `1px solid ${P.border}`,
-                background: P.card, color: P.text, fontSize: "0.95rem", fontWeight: 400,
-              }}
-            />
-          </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: "0.9rem", fontWeight: 600 }}>
-            Your email <span style={{ fontWeight: 400, color: P.muted }}>(optional — for a follow-up)</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
               style={{
                 padding: "0.75rem", borderRadius: 10, border: `1px solid ${P.border}`,
                 background: P.card, color: P.text, fontSize: "0.95rem", fontWeight: 400,
