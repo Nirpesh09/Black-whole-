@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import { WarpLogo } from "@/components/WarpLogo";
+import "./issue-diagnostics";
 
 interface Props {
   children: ReactNode;
@@ -32,6 +33,10 @@ class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      const reportHref =
+        `/report-issue?from=error` +
+        `&msg=${encodeURIComponent(this.state.errorText.slice(0, 300))}` +
+        `&url=${encodeURIComponent(typeof window !== "undefined" ? window.location.href : "")}`;
       return (
         <div
           style={{
@@ -52,21 +57,40 @@ class ErrorBoundary extends Component<Props, State> {
           <p style={{ opacity: 0.6, maxWidth: 420 }}>
             An unexpected error occurred. Please refresh to continue.
           </p>
-          <button
-            onClick={() => window.location.reload()}
-            style={{
-              marginTop: "0.5rem",
-              padding: "0.75rem 2rem",
-              background: "#6366f1",
-              color: "#fff",
-              border: "none",
-              borderRadius: "8px",
-              cursor: "pointer",
-              fontWeight: 600,
-            }}
-          >
-            Refresh Page
-          </button>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", justifyContent: "center" }}>
+            <button
+              onClick={() => window.location.reload()}
+              style={{
+                marginTop: "0.5rem",
+                padding: "0.75rem 2rem",
+                background: "#6366f1",
+                color: "#fff",
+                border: "none",
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontWeight: 600,
+              }}
+            >
+              Refresh Page
+            </button>
+            <a
+              href={reportHref}
+              style={{
+                marginTop: "0.5rem",
+                padding: "0.75rem 2rem",
+                background: "transparent",
+                color: "#e2e8f0",
+                border: "1px solid rgba(255,255,255,0.25)",
+                borderRadius: "8px",
+                cursor: "pointer",
+                fontWeight: 600,
+                textDecoration: "none",
+                display: "inline-block",
+              }}
+            >
+              Report this issue
+            </a>
+          </div>
           {this.state.errorText && (
             <details
               style={{
