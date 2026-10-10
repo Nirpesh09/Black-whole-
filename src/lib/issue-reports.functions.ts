@@ -36,7 +36,7 @@ const ReportSchema = z.object({
 });
 
 export const submitIssueReport = createServerFn({ method: "POST" })
-  .validator((data: unknown) => ReportSchema.parse(data))
+  .inputValidator((data: unknown) => ReportSchema.parse(data))
   .handler(async ({ data }) => {
     // Rate-limit: max 5 reports per 10 minutes per IP (spam protection).
     try {
