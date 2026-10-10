@@ -60,8 +60,9 @@ import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
-  validateSearch: (s: Record<string, unknown>): { fresh?: boolean } => ({
+  validateSearch: (s: Record<string, unknown>): { fresh?: boolean; template?: string } => ({
     fresh: s.fresh === true || s.fresh === "true",
+    template: typeof s.template === "string" ? s.template : undefined,
   }),
   head: () => ({
     meta: [
@@ -78,7 +79,7 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
 
 function Workspace() {
   const { projectId } = Route.useParams();
-  const { fresh } = Route.useSearch();
+  const { fresh, template: templateId } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -143,11 +144,12 @@ function Workspace() {
     };
   }, [projectId, html]);
 
-  // A brand-new project auto-starts from its brief. Derived, not stored in an
-  // effect: a discarded first mount used to swallow the brief and leave the
-  // agent silent on the very first prompt.
+  // A brand-new project auto-starts from its brief — unless it was created from
+  // a template, in which case the agent asks what changes to make first.
+  // Derived, not stored in an effect: a discarded first mount used to swallow
+  // the brief and leave the agent silent on the very first prompt.
   const seedPrompt =
-    fresh && projectQ.data?.prompt && !projectQ.data?.preview_html
+    fresh && !templateId && projectQ.data?.prompt && !projectQ.data?.preview_html
       ? projectQ.data.prompt
       : null;
 
@@ -337,6 +339,7 @@ function Workspace() {
           <BuildChat
             projectId={projectId}
             initialPrompt={seedPrompt}
+            templateId={templateId}
             xrayRequest={xrayRequest}
             onSite={onSite}
             activityOpen={view === "activity"}
