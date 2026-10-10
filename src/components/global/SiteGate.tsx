@@ -22,8 +22,22 @@ declare global {
 
 type State = "checking" | "challenge" | "blocked" | "open";
 
+function initialGateState(): State {
+  try {
+    if (typeof window === "undefined" || typeof localStorage === "undefined") return "checking";
+    if (BOT.test(navigator.userAgent)) return "open";
+    const passed = Number(localStorage.getItem(KEY) ?? 0);
+    if (passed && Date.now() - passed < TTL) return "open";
+    const limited = Number(localStorage.getItem(UNVERIFIED_KEY) ?? 0);
+    if (limited && Date.now() - limited < TTL) return "open";
+  } catch {
+    /* storage unavailable — fall through to checking */
+  }
+  return "checking";
+}
+
 export function SiteGate({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>("checking");
+  const [state, setState] = useState<State>(initialGateState);
   const [message, setMessage] = useState("");
   const [retrying, setRetrying] = useState(false);
   const [limitedBusy, setLimitedBusy] = useState(false);
@@ -36,6 +50,10 @@ export function SiteGate({ children }: { children: ReactNode }) {
   const grantLimited = useServerFn(grantLimitedAccess);
 
   useEffect(() => {
+    // Already verified via the synchronous initial-state check — nothing to do.
+    // (state is captured from the first render; the gate only re-runs the
+    // check when it wasn't already open.)
+    if (state === "open") return;
     if (BOT.test(navigator.userAgent)) {
       setState("open");
       return;

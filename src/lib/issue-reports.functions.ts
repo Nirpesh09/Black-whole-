@@ -104,18 +104,25 @@ export const submitIssueReport = createServerFn({ method: "POST" })
     }
 
     // Per-user time limit: max 3 reports per hour (when the column exists).
+    // Fail-open: a limit check must never block a genuine report.
     if (hasNewColumns) {
-      const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
-      const { count, error: countErr } = await supabaseAdmin
-        .from("issue_reports")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId)
-        .gte("created_at", hourAgo);
-      if (countErr) throw new Error("Could not check your report limit. Please try again.");
-      if ((count ?? 0) >= MAX_PER_HOUR) {
-        throw new Error(
-          `You've reached the limit of ${MAX_PER_HOUR} reports per hour. Please wait a bit and try again.`
-        );
+      try {
+        const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+        const { count, error: countErr } = await supabaseAdmin
+          .from("issue_reports")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .gte("created_at", hourAgo);
+        if (countErr) {
+          console.warn("[issue-reports] rate-limit check failed, allowing submission:", countErr.message);
+        } else if ((count ?? 0) >= MAX_PER_HOUR) {
+          throw new Error(
+            `You've reached the limit of ${MAX_PER_HOUR} reports per hour. Please wait a bit and try again.`
+          );
+        }
+      } catch (e) {
+        if (e instanceof Error && e.message.includes("reached the limit")) throw e;
+        console.warn("[issue-reports] rate-limit check threw, allowing submission:", e);
       }
     }
 
