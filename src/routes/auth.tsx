@@ -1,11 +1,19 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { GlassAuth } from "@/components/auth/GlassAuth";
+import { verifyEmailSecure } from "@/lib/security.functions";
+
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>) => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    // The one-click verification link from the signup email:
+    // /auth?verify=123456&email=me@example.com
+    verify: typeof search.verify === "string" ? search.verify : undefined,
+    email: typeof search.email === "string" ? search.email : undefined,
   }),
   head: () => ({
     meta: [
@@ -26,6 +34,7 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+
 /** Sanitize redirect to a same-origin path only. */
 function safeRedirect(raw?: string): string {
   if (!raw) return "/dashboard";
@@ -33,10 +42,38 @@ function safeRedirect(raw?: string): string {
   return raw;
 }
 
+
 function AuthPage() {
   const navigate = useNavigate();
-  const { redirect: redirectParam } = Route.useSearch();
+  const { redirect: redirectParam, verify, email } = Route.useSearch();
   const target = safeRedirect(redirectParam);
+  const runVerifyEmail = useServerFn(verifyEmailSecure);
+
+
+  // Someone clicked "Verify my email" in their inbox: confirm the code,
+  // then let them sign in. The params are stripped right away so a page
+  // refresh never re-runs the check or leaks the code into history.
+  useEffect(() => {
+    if (!verify || !email) return;
+    let active = true;
+    runVerifyEmail({ data: { email, code: verify } })
+      .then((result) => {
+        if (!active) return;
+        if (result.ok) {
+          toast.success("Email verified! Sign in with your email and password to continue.");
+        } else {
+          toast.error(result.error || "That verification link didn't work. Request a new one by signing in again.");
+        }
+      })
+      .catch(() => {
+        if (active) toast.error("Verification failed. Open the link from your email again.");
+      });
+    navigate({ to: "/auth", search: { redirect: redirectParam || undefined }, replace: true });
+    return () => {
+      active = false;
+    };
+  }, [verify, email]);
+
 
   // Someone who already has a session should never sit on the sign-in screen.
   useEffect(() => {
@@ -52,7 +89,9 @@ function AuthPage() {
     };
   }, [navigate, target]);
 
+
   return <GlassAuth redirectTo={target} />;
 }
+
 
 export { redirect };
