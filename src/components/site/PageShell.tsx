@@ -32,7 +32,7 @@ const FOOTER: { label: string; to: string }[] = [
   { label: "Privacy Policy", to: "/privacy" },
   { label: "Terms of Service", to: "/terms" },
   { label: "Advertising policy", to: "/adsense-policy" },
-  { label: "Report an issue", to: "/report-issue" },
+  { label: "Report an issue", to: "/issue" },
 ];
 
 /** Shared chrome for the public, content-heavy marketing and policy pages. */

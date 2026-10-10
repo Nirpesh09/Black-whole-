@@ -33,7 +33,7 @@ class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       const reportHref =
-        `/report-issue?from=error` +
+        `/issue?from=error` +
         `&msg=${encodeURIComponent(this.state.errorText.slice(0, 300))}` +
         `&url=${encodeURIComponent(typeof window !== "undefined" ? window.location.href : "")}`;
       return (

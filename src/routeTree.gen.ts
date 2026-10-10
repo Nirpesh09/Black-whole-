@@ -24,7 +24,7 @@ import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as ReportIssueRouteImport } from './routes/report-issue'
+import { Route as IssueRouteImport } from './routes/issue'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ShowcaseRouteImport } from './routes/showcase'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -150,9 +150,9 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ReportIssueRoute = ReportIssueRouteImport.update({
-  id: '/report-issue',
-  path: '/report-issue',
+const IssueRoute = IssueRouteImport.update({
+  id: '/issue',
+  path: '/issue',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -432,7 +432,7 @@ export interface FileRoutesByFullPath {
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
-  '/report-issue': typeof ReportIssueRoute
+  '/issue': typeof IssueRoute
   '/reset-password': typeof ResetPasswordRoute
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -498,7 +498,7 @@ export interface FileRoutesByTo {
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
-  '/report-issue': typeof ReportIssueRoute
+  '/issue': typeof IssueRoute
   '/reset-password': typeof ResetPasswordRoute
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -566,7 +566,7 @@ export interface FileRoutesById {
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
-  '/report-issue': typeof ReportIssueRoute
+  '/issue': typeof IssueRoute
   '/reset-password': typeof ResetPasswordRoute
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -635,7 +635,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/pricing'
     | '/privacy'
-    | '/report-issue'
+    | '/issue'
     | '/reset-password'
     | '/showcase'
     | '/sitemap.xml'
@@ -701,7 +701,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/pricing'
     | '/privacy'
-    | '/report-issue'
+    | '/issue'
     | '/reset-password'
     | '/showcase'
     | '/sitemap.xml'
@@ -768,7 +768,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/pricing'
     | '/privacy'
-    | '/report-issue'
+    | '/issue'
     | '/reset-password'
     | '/showcase'
     | '/sitemap.xml'
@@ -837,7 +837,7 @@ export interface RootRouteChildren {
   PeopleRoute: typeof PeopleRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
-  ReportIssueRoute: typeof ReportIssueRoute
+  IssueRoute: typeof IssueRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ShowcaseRoute: typeof ShowcaseRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -969,11 +969,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/report-issue': {
-      id: '/report-issue'
-      path: '/report-issue'
-      fullPath: '/report-issue'
-      preLoaderRoute: typeof ReportIssueRouteImport
+    '/issue': {
+      id: '/issue'
+      path: '/issue'
+      fullPath: '/issue'
+      preLoaderRoute: typeof IssueRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -1427,7 +1427,7 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleRoute: PeopleRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
-  ReportIssueRoute: ReportIssueRoute,
+  IssueRoute: IssueRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ShowcaseRoute: ShowcaseRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
