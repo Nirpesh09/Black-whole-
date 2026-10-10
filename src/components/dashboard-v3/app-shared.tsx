@@ -10,6 +10,8 @@ import {
   Settings,
   User,
   Brain,
+  BookOpen,
+  Flag,
 } from "lucide-react";
 
 export type NavItem = {
@@ -49,6 +51,13 @@ export const navGroups: SidebarNavGroup[] = [
       { title: "Usage", path: "/usage", icon: <Gauge aria-hidden="true" /> },
       { title: "Profile", path: "/profile", icon: <User aria-hidden="true" /> },
       { title: "Settings", path: "/settings", icon: <Settings aria-hidden="true" /> },
+    ],
+  },
+  {
+    label: "Resources",
+    items: [
+      { title: "Docs", path: "/docs", icon: <BookOpen aria-hidden="true" /> },
+      { title: "Report an issue", path: "/issue", icon: <Flag aria-hidden="true" /> },
     ],
   },
 ];
