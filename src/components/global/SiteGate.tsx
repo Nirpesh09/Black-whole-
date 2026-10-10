@@ -103,7 +103,11 @@ export function SiteGate({ children }: { children: ReactNode }) {
         );
         later(() => {
           setRetrying(false);
-          mount();
+          if (!window.turnstile) {
+            preloadScript(() => mount());
+          } else {
+            mount();
+          }
         }, attempts.current * 1500);
         return;
       }
@@ -118,28 +122,49 @@ export function SiteGate({ children }: { children: ReactNode }) {
     };
 
     const mount = () => {
-      if (settled.current || !box.current) return;
+      if (settled.current || !box.current || !window.turnstile) return;
       settled.current = false;
-      const run = () => {
-        if (settled.current || !box.current || !window.turnstile) return;
-        try {
-          window.turnstile.render(box.current, {
-            sitekey: siteKeyRef.current,
-            theme: "light",
-            callback: submit,
-            "error-callback": (code: string) => fail(String(code)),
-            "expired-callback": () => window.turnstile?.reset(),
-          } as never);
-        } catch {
-          fail("render");
-        }
-      };
-      (window as unknown as Record<string, unknown>).__bhTurnstileReady = run;
+      try {
+        window.turnstile.render(box.current, {
+          sitekey: siteKeyRef.current,
+          theme: "light",
+          callback: submit,
+          "error-callback": (code: string) => fail(String(code)),
+          "expired-callback": () => window.turnstile?.reset(),
+        } as never);
+      } catch {
+        fail("render");
+      }
+      later(() => {
+        if (!settled.current) fail("timeout");
+      }, WIDGET_TIMEOUT_MS);
+    };
+
+    const siteKeyRef = { current: "" };
+    let scriptReady = false;
+    let configReady = false;
+
+    const tryMount = () => {
+      if (scriptReady && configReady && siteKeyRef.current) {
+        setState("challenge");
+        mount();
+      }
+    };
+
+    // Start loading the Turnstile script immediately, in parallel with config.
+    // Also used by the retry path to reload the script if it failed.
+    const preloadScript = (onReady?: () => void) => {
       if (window.turnstile) {
-        run();
+        scriptReady = true;
+        if (onReady) onReady();
+        else tryMount();
         return;
       }
-      // Drop a previously failed script tag so the retry fetches it fresh.
+      (window as unknown as Record<string, unknown>).__bhTurnstileReady = () => {
+        scriptReady = true;
+        if (onReady) onReady();
+        else tryMount();
+      };
       document.querySelectorAll("script[data-bh-turnstile]").forEach((s) => s.remove());
       const s = document.createElement("script");
       s.dataset.bhTurnstile = "1";
@@ -147,19 +172,16 @@ export function SiteGate({ children }: { children: ReactNode }) {
       s.async = true;
       s.onerror = () => fail("script");
       document.head.appendChild(s);
-      later(() => {
-        if (!settled.current) fail("timeout");
-      }, WIDGET_TIMEOUT_MS);
     };
+    preloadScript();
 
-    const siteKeyRef = { current: "" };
     cfg()
       .then(({ siteKey }) => {
         if (settled.current) return;
         if (!siteKey) return submit(""); // network check only until keys are added
         siteKeyRef.current = siteKey;
-        setState("challenge");
-        mount();
+        configReady = true;
+        tryMount();
       })
       .catch(() => submit(""));
 

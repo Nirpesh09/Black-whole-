@@ -144,13 +144,23 @@ export const submitIssueReport = createServerFn({ method: "POST" })
       insertPayload.ai_verdict = "pending";
     }
 
-    const { data: row, error } = await supabaseAdmin
-      .from("issue_reports")
-      .insert(insertPayload)
-      .select("id")
-      .single();
-
-    if (error || !row) throw new Error("Could not save the report. Please try again.");
+    let row: { id: string } | null = null;
+    try {
+      const { data, error } = await supabaseAdmin
+        .from("issue_reports")
+        .insert(insertPayload)
+        .select("id")
+        .single();
+      if (error) {
+        console.warn("[issue-reports] insert failed, will email directly:", error.message);
+      } else {
+        row = data;
+      }
+    } catch (e) {
+      console.warn("[issue-reports] insert threw, will email directly:", e);
+    }
+    // Fallback ID when the DB is unreachable — the report still goes out by email.
+    const reportId = row?.id ?? `direct-${Date.now().toString(36)}`;
 
     // AI verification: real issue or spam?
     let verdict: "verified" | "rejected" = "verified";
@@ -173,11 +183,11 @@ export const submitIssueReport = createServerFn({ method: "POST" })
       reason = "AI check unavailable — passed through.";
     }
 
-    if (hasNewColumns) {
+    if (hasNewColumns && row) {
       await supabaseAdmin
         .from("issue_reports")
         .update({ ai_verdict: verdict, ai_reason: reason })
-        .eq("id", row.id);
+        .eq("id", reportId);
     }
 
     let ownerEmailed = false;
@@ -194,7 +204,7 @@ export const submitIssueReport = createServerFn({ method: "POST" })
           ...data.diagnostics.failedRequests.map((e) => `[${e.kind}] ${e.message}`),
         ];
         ownerEmailed = await sendIssueReportEmail({
-          id: row.id,
+          id: reportId,
           description: data.description,
           pageUrl,
           reporterEmail: userEmail ?? undefined,
@@ -213,15 +223,17 @@ export const submitIssueReport = createServerFn({ method: "POST" })
         ownerEmailed = false;
         userEmailed = false;
       }
-      await supabaseAdmin
-        .from("issue_reports")
-        .update({ notify_email_sent: ownerEmailed })
-        .eq("id", row.id);
+      if (row) {
+        await supabaseAdmin
+          .from("issue_reports")
+          .update({ notify_email_sent: ownerEmailed })
+          .eq("id", reportId);
+      }
     }
 
     return {
       ok: true as const,
-      id: row.id as string,
+      id: reportId,
       aiVerdict: verdict,
       ownerEmailed,
       userEmailed,
