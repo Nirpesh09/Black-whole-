@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
+import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { Globe, Paperclip, X } from "lucide-react";
 import { AgentOrb } from "@/components/ui/ThinkingOrb";
@@ -219,6 +220,7 @@ function Bubble({
 export function BuildChat({
   projectId,
   initialPrompt,
+  templateId,
   xrayRequest,
   onSite,
   onOpenActivity,
@@ -230,6 +232,8 @@ export function BuildChat({
   projectId: string;
   /** Sent automatically once for a brand-new project. */
   initialPrompt?: string | null;
+  /** Template ID — when set, the agent greets and asks for changes instead of auto-building. */
+  templateId?: string | null;
   /** X-Ray edit: prompt sent whenever the user points at an element on the preview. */
   xrayRequest?: { text: string; nonce: number } | null;
   onSite: (site: BuiltSite) => void;
@@ -559,11 +563,26 @@ export function BuildChat({
               type={heroAvatar.type}
               seed={heroAvatar.seed}
             />
-            <h3 className="mt-4 font-display text-base font-semibold">Your workspace is ready</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Ask it to build or change your site, research something live, or paste a website URL —
-              it will open the page, screenshot it, read your files and write real code.
-            </p>
+            {templateId ? (
+              <>
+                <h3 className="mt-4 font-display text-base font-semibold">
+                  {WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "Template"} is loaded
+                </h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  I’ve set up the “{WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "template"}” template
+                  as your starting point. Tell me what you’d like to change — colors, sections, content,
+                  layout — or just say “build it” and I’ll create the full site.
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 className="mt-4 font-display text-base font-semibold">Your workspace is ready</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Ask it to build or change your site, research something live, or paste a website URL —
+                  it will open the page, screenshot it, read your files and write real code.
+                </p>
+              </>
+            )}
           </div>
         )}
 
