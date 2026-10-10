@@ -65,6 +65,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
+import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import { WARP_MODELS } from "@/lib/ai-models";
 import { PROVIDERS } from "@/lib/providers.catalog";
 import {
@@ -84,8 +85,9 @@ export const Route = createFileRoute("/")({
   // so the UTC night mode is previewable and reviewable at any hour, and it is read
   // during SSR (search params are available server-side), so the pinned mood is what
   // gets server-rendered — no hydration fight.
-  validateSearch: (search: Record<string, unknown>): { mood?: HomePhase } => ({
+  validateSearch: (search: Record<string, unknown>): { mood?: HomePhase; template?: string } => ({
     mood: search.mood === "day" || search.mood === "night" ? search.mood : undefined,
+    template: typeof search.template === "string" ? search.template : undefined,
   }),
   head: () => ({
     meta: [
@@ -223,7 +225,7 @@ function useUtcClock(intervalMs = 30_000) {
 export default function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { mood } = Route.useSearch();
+  const { mood, template: templateId } = Route.useSearch();
 
   // Signed-in users go to the studio. The redirect happens after mount so the
   // landing is always server-rendered.
@@ -323,6 +325,21 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
       setStarting(false);
     }
   }
+
+  // "Use this template" deep-link (?template=<id>): prefill the template brief
+  // and start the build once. Unauthed visitors flow through the normal
+  // pending-prompt → auth path inside start().
+  const templateStarted = useRef(false);
+  useEffect(() => {
+    if (!templateId || templateStarted.current) return;
+    const t = WEBSITE_TEMPLATES.find((x) => x.id === templateId);
+    if (!t) return;
+    templateStarted.current = true;
+    setPrompt(t.prompt);
+    const h = window.setTimeout(() => void start(t.prompt), 700);
+    return () => window.clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateId]);
 
   return (
     <div
