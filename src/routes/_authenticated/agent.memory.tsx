@@ -18,6 +18,8 @@ import {
   deleteSavedFact,
   getSessionActivity,
   getDaySummary,
+  getAiInstructions,
+  saveAiInstructions,
 } from "@/lib/agent-workspace.functions";
 import { useAgentContext } from "@/components/agent/agent-context";
 
@@ -50,8 +52,125 @@ function MemoryRoute() {
   const { agentId } = useAgentContext();
   return (
     <div className="space-y-5">
+      <AiInstructions />
       <SavedFacts agentId={agentId} />
       <DailySessions agentId={agentId} />
+    </div>
+  );
+}
+
+/* ---------------- AI Instructions: how the AI should behave, remembered forever ---------------- */
+function AiInstructions() {
+  const getFn = useServerFn(getAiInstructions);
+  const saveFn = useServerFn(saveAiInstructions);
+  const [instructions, setInstructions] = useState("");
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = (await getFn()) as { instructions: string };
+        if (alive) {
+          setInstructions(res.instructions);
+          setDraft(res.instructions);
+        }
+      } catch {
+        /* ignore */
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [getFn]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await saveFn({ data: { instructions: draft.trim() } });
+      setInstructions(draft.trim());
+      setEditing(false);
+      toast.success("AI instructions saved — the agent will remember these forever");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save instructions");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="rounded-2xl border p-6" style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold" style={{ color: "#1A1A1A" }}>
+            How the AI should work
+          </h2>
+          <p className="mt-0.5 text-sm" style={{ color: "#6B6B6B" }}>
+            Tell the agent how to behave — tone, rules, preferences. It remembers these forever, across all chats.
+          </p>
+        </div>
+        {!editing && !loading && (
+          <button
+            onClick={() => setEditing(true)}
+            className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-white transition hover:opacity-90"
+            style={{ background: "#6366F1" }}
+          >
+            {instructions ? "Edit" : "Add"}
+          </button>
+        )}
+      </div>
+      <div className="mt-4">
+        {loading ? (
+          <div className="flex justify-center py-6">
+            <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#6366F1" }} />
+          </div>
+        ) : editing ? (
+          <>
+            <textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              rows={5}
+              maxLength={5000}
+              placeholder="e.g. Always explain code briefly before making changes."
+              className="w-full rounded-xl border p-3 text-sm focus:outline-none focus:ring-2"
+              style={{ borderColor: "#E5E5E0", color: "#1A1A1A" }}
+            />
+            <div className="mt-2 flex gap-2">
+              <button
+                onClick={() => void save()}
+                disabled={saving}
+                className="rounded-lg px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+                style={{ background: "#6366F1" }}
+              >
+                {saving ? "Saving…" : "Save instructions"}
+              </button>
+              <button
+                onClick={() => {
+                  setDraft(instructions);
+                  setEditing(false);
+                }}
+                className="rounded-lg border px-4 py-2 text-sm font-medium transition"
+                style={{ borderColor: "#E5E5E0", color: "#6B6B6B" }}
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : instructions ? (
+          <div className="rounded-xl p-4 text-sm whitespace-pre-wrap" style={{ background: "#F7F7F5", color: "#1A1A1A" }}>
+            {instructions}
+          </div>
+        ) : (
+          <p className="text-sm" style={{ color: "#9A9A94" }}>
+            No instructions set yet. Click Add to tell the agent how you want it to work.
+          </p>
+        )}
+      </div>
     </div>
   );
 }
