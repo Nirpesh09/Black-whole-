@@ -1,325 +1,212 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { validatePasswordPolicy } from "./password-policy";
 
 
-/** Enforces the policy when a signed-in user changes their password. */
-export const changePasswordSecure = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ password: z.string().max(200) }).parse(data))
-  .handler(async ({ data, context }) => {
+// supabase-js reports network-level failures (dead/unreachable Supabase
+// project) as errors whose `message` is the JSON of a bodyless object, which
+// renders to users as a bare "{}". Map anything unreadable to a clear message.
+function readableAuthError(error: unknown): string | null {
+  const raw =
+    typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message?: unknown }).message ?? "")
+      : "";
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned === "{}" || cleaned === "[object Object]") {
+    return "The login service is unreachable right now. Please try again in a moment.";
+  }
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(cleaned)) {
+    return "The login service is unreachable right now. Please try again in a moment.";
+  }
+  return cleaned;
+}
+
+
+
+
+const credentials = z.object({
+  // Normalised server-side so "  Me@Example.COM " and "me@example.com" are the
+  // same account for lockout counting as well as for the provider.
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(5)
+    .max(255)
+    .email("Enter a valid email address."),
+  password: z.string().min(1).max(200),
+  displayName: z.string().trim().min(2).max(80).optional(),
+});
+
+
+const TOO_MANY =
+  "Too many attempts from this network. Wait a few minutes and try again.";
+
+
+/** The single, unlisted entry point administrators must use. */
+export const ADMIN_SIGN_IN_PATH = "/auth?admin=1";
+
+
+export type AuthResult =
+  | { ok: true; accessToken: string; refreshToken: string; needsEmailConfirm?: false }
+  | { ok: true; needsEmailConfirm: true }
+  | { ok: false; error: string; adminPortal?: boolean };
+
+
+/**
+ * Server-side sign-up. New accounts must prove ownership of their email
+ * with a 6-digit code before they get a session. If the provider already
+ * sends its own confirmation email, that flow is used unchanged;
+ * otherwise black whole issues and emails its own code.
+ */
+export const signUpSecure = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => credentials.parse(data))
+  .handler(async ({ data }): Promise<AuthResult> => {
     const policyError = validatePasswordPolicy(data.password);
-    if (policyError) return { ok: false as const, error: policyError };
-    const { error } = await context.supabase.auth.updateUser({ password: data.password });
-    if (error) return { ok: false as const, error: error.message };
-    return { ok: true as const };
-  });
+    if (policyError) return { ok: false, error: policyError };
 
+    const { createPublicAuthClient, ipRateLimited, recordLoginAttempt, clientIp } = await import(
+      "./auth-guard.server"
+    );
 
-/* ------------------------------------------------------------------ */
-/* Onboarding                                                          */
-/* ------------------------------------------------------------------ */
+    // Sign-up is rate limited per network so one machine cannot mint accounts.
+    const ip = clientIp(getRequest().headers);
+    if (await ipRateLimited(ip, 10, 60)) return { ok: false, error: TOO_MANY };
+    await recordLoginAttempt(data.email, ip, false);
 
+    const supabase = createPublicAuthClient();
+    const { data: result, error } = await supabase.auth.signUp({
+      email: data.email,
+      password: data.password,
+      options: {
+        data: {
+          display_name: data.displayName?.trim() || data.email.split("@")[0],
+          full_name: data.displayName?.trim() || undefined,
+        },
+      },
+    });
 
-export const USER_ROLES = [
-  "Founder / entrepreneur",
-  "Developer / engineer",
-  "Designer",
-  "Marketer",
-  "Student / learning",
-] as const;
+    if (error) return { ok: false, error: error.message };
+    await recordLoginAttempt(data.email, ip, true);
 
+    if (!result.session || !result.user) return { ok: true, needsEmailConfirm: true };
 
-export const REFERRAL_SOURCES = [
-  "Google search",
-  "YouTube",
-  "X / Twitter",
-  "Friend or colleague",
-  "TikTok / Instagram",
-  "Other",
-] as const;
-
-
-export const getOnboardingStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data } = await context.supabase
-      .from("profiles")
-      .select("display_name, user_role, referral_source, onboarding_completed_at")
-      .eq("id", context.userId)
-      .maybeSingle();
+    // The provider auto-confirmed the address and handed back a session, but
+    // the account still has to prove it owns the mailbox: issue a 6-digit
+    // code and gate the session behind it.
+    try {
+      const issued = await issueEmailVerificationCode(data.email, result.user.id);
+      if (issued) return { ok: true, needsEmailConfirm: true };
+    } catch (err) {
+      console.error("Verification code issue failed:", err);
+    }
+    // Never dead-end sign-up: if the code could not be issued or emailed
+    // (table missing, connector down), fall back to the old behaviour.
     return {
-      completed: !!data?.onboarding_completed_at,
-      displayName: data?.display_name ?? null,
+      ok: true,
+      accessToken: result.session.access_token,
+      refreshToken: result.session.refresh_token,
     };
   });
 
 
-export const completeOnboarding = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
-    z
-      .object({
-        displayName: z.string().trim().min(2).max(60),
-        userRole: z.enum(USER_ROLES),
-        referralSource: z.enum(REFERRAL_SOURCES),
-        referralSourceOther: z.string().trim().max(120).optional(),
-      })
-      .parse(data),
-  )
-  .handler(async ({ data, context }) => {
-    if (data.referralSource === "Other" && !data.referralSourceOther) {
-      return { ok: false as const, error: "Tell us where you heard about Black Whole." };
-    }
-    const { error } = await context.supabase
-      .from("profiles")
-      .update({
-        display_name: data.displayName,
-        user_role: data.userRole,
-        referral_source: data.referralSource,
-        referral_source_other: data.referralSourceOther ?? null,
-        onboarding_completed_at: new Date().toISOString(),
-      })
-      .eq("id", context.userId);
-    if (error) return { ok: false as const, error: error.message };
-    return { ok: true as const };
-  });
-
-
-/* ------------------------------------------------------------------ */
-/* Two-factor recovery codes                                           */
-/* ------------------------------------------------------------------ */
-
-
-/** Generates 10 fresh single-use codes, replacing any unused ones. */
-export const generateRecoveryCodes = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { sha256, randomCode } = await import("./auth-guard.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-
-    await supabaseAdmin.from("mfa_recovery_codes").delete().eq("user_id", context.userId).is("used_at", null);
-
-
-    const codes = Array.from({ length: 10 }, () => randomCode());
-    const { error } = await supabaseAdmin.from("mfa_recovery_codes").insert(
-      codes.map((code) => ({ user_id: context.userId, code_hash: sha256(code) })),
-    );
-    if (error) return { ok: false as const, error: error.message, codes: [] as string[] };
-    return { ok: true as const, codes };
-  });
-
-
-export const countRecoveryCodes = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { count } = await context.supabase
-      .from("mfa_recovery_codes")
-      .select("id", { count: "exact", head: true })
-      .is("used_at", null);
-    return { remaining: count ?? 0 };
-  });
-
-
-/** Consumes one recovery code. Returns true only when a live code matched. */
-export const useRecoveryCode = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ code: z.string().max(40) }).parse(data))
-  .handler(async ({ data, context }) => {
-    const { sha256 } = await import("./auth-guard.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const hash = sha256(data.code.trim().toUpperCase());
-    const { data: row } = await supabaseAdmin
-      .from("mfa_recovery_codes")
-      .select("id")
-      .eq("user_id", context.userId)
-      .eq("code_hash", hash)
-      .is("used_at", null)
-      .maybeSingle();
-    if (!row) return { ok: false as const };
-    await supabaseAdmin
-      .from("mfa_recovery_codes")
-      .update({ used_at: new Date().toISOString() })
-      .eq("id", row.id);
-    return { ok: true as const };
-  });
-
-
-/* ------------------------------------------------------------------ */
-/* Email verification codes                                            */
-/* ------------------------------------------------------------------ */
-
-
-/** Six random digits, uniform over the whole 000000-999999 range. */
-async function randomSixDigits(): Promise<string> {
-  const { randomInt } = await import("node:crypto");
-  return String(randomInt(0, 1000000)).padStart(6, "0");
-}
-
-
 /**
- * Creates a fresh 6-digit verification code for the account, invalidates any
- * older live codes for the address, and emails the new one. Returns false
- * when the email could not be sent; callers decide how to degrade.
+ * Server-side sign-in with real account lockout. An account whose email was
+ * never verified gets no session: a fresh code is emailed and the client
+ * shows the code entry step.
  */
-async function issueEmailVerificationCode(email: string, userId: string): Promise<boolean> {
-  const { sha256 } = await import("./auth-guard.server");
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { sendVerificationCodeEmail } = await import("./auth-emails.server");
-
-
-  const code = await randomSixDigits();
-  const now = new Date().toISOString();
-
-
-  // Consume older live codes so only the newest one is valid.
-  await supabaseAdmin
-    .from("email_verifications")
-    .update({ consumed_at: now })
-    .eq("email", email)
-    .is("consumed_at", null);
-
-
-  const { error } = await supabaseAdmin.from("email_verifications").insert({
-    user_id: userId,
-    email,
-    code_hash: sha256(code),
-    expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-  });
-  if (error) throw new Error(error.message);
-
-
-  return sendVerificationCodeEmail(email, code);
-}
-
-
-/** Marks the profile verified and sends the welcome email exactly once. */
-async function markVerifiedAndWelcome(userId: string, email: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { sendWelcomeEmail } = await import("./auth-emails.server");
-
-
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("email_verified_at")
-    .eq("id", userId)
-    .maybeSingle();
-  if (profile && profile.email_verified_at) return; // already verified once
-
-
-  await supabaseAdmin
-    .from("profiles")
-    .update({ email_verified_at: new Date().toISOString() })
-    .eq("id", userId);
-
-
-  void sendWelcomeEmail(email).catch(() => undefined);
-}
-
-
-/** Verifies the 6-digit code and marks the account verified. */
-export const verifyEmailSecure = createServerFn({ method: "POST" })
+export const signInSecure = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z
-      .object({
-        email: z.string().trim().toLowerCase().email("Enter a valid email address."),
-        code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from your email."),
-      })
+    credentials
+      .omit({ displayName: true })
+      .extend({ adminPortal: z.boolean().optional() })
       .parse(data),
   )
-  .handler(async ({ data }): Promise<{ ok: boolean; error?: string }> => {
-    const { sha256, ipRateLimited, clientIp, createPublicAuthClient } = await import(
-      "./auth-guard.server"
-    );
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
+  .handler(async ({ data }): Promise<AuthResult> => {
+    const {
+      createPublicAuthClient,
+      lockoutMinutesRemaining,
+      recordLoginAttempt,
+      clientIp,
+      ipRateLimited,
+    } = await import("./auth-guard.server");
 
     const ip = clientIp(getRequest().headers);
-    if (await ipRateLimited(ip, 20, 15)) return { ok: false, error: TOO_MANY };
-
-
-    const { data: row } = await supabaseAdmin
-      .from("email_verifications")
-      .select("*")
-      .eq("email", data.email)
-      .is("consumed_at", null)
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-
-    if (row) {
-      if (row.attempts >= 5) return { ok: false, error: "Too many incorrect codes. Send yourself a new one." };
-      if (row.code_hash !== sha256(data.code)) {
-        await supabaseAdmin
-          .from("email_verifications")
-          .update({ attempts: row.attempts + 1 })
-          .eq("id", row.id);
-        return { ok: false, error: "That code didn't match. Check your email and try again." };
-      }
-      await supabaseAdmin
-        .from("email_verifications")
-        .update({ consumed_at: new Date().toISOString() })
-        .eq("id", row.id);
-      await markVerifiedAndWelcome(row.user_id, data.email);
-      return { ok: true };
+    if (await ipRateLimited(ip)) return { ok: false, error: TOO_MANY };
+    const locked = await lockoutMinutesRemaining(data.email);
+    if (locked > 0) {
+      return {
+        ok: false,
+        error: `Too many failed attempts. This account is locked for ${locked} more minute${locked === 1 ? "" : "s"}.`,
+      };
     }
 
-
-    // No live code of ours on file: fall back to the provider's own OTP
-    // (covers projects where Supabase's confirmation email is enabled).
     const supabase = createPublicAuthClient();
-    const { data: otp, error: otpError } = await supabase.auth.verifyOtp({
+    const { data: result, error } = await supabase.auth.signInWithPassword({
       email: data.email,
-      token: data.code,
-      type: "email",
+      password: data.password,
     });
-    if (!otpError && otp.user) {
-      await markVerifiedAndWelcome(otp.user.id, data.email);
-      return { ok: true };
+
+    if (error || !result.session) {
+      await recordLoginAttempt(data.email, ip, false);
+      const remaining = await lockoutMinutesRemaining(data.email);
+      return {
+        ok: false,
+        error:
+          remaining > 0
+            ? `Too many failed attempts. This account is locked for ${remaining} minutes.`
+            : (readableAuthError(error) ?? "Invalid email or password."),
+      };
     }
-    return { ok: false, error: "That code didn't match. Check your email and try again." };
-  });
 
+    await recordLoginAttempt(data.email, ip, true);
 
-/** Sends a fresh verification code to an address that has one on file. */
-export const resendEmailCode = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) =>
-    z
-      .object({ email: z.string().trim().toLowerCase().email("Enter a valid email address.") })
-      .parse(data),
-  )
-  .handler(async ({ data }): Promise<{ ok: boolean }> => {
-    const { ipRateLimited, clientIp, createPublicAuthClient } = await import(
-      "./auth-guard.server"
-    );
+    // Administrators may not sign in through the normal form. The check runs
+    // server-side against the real role table, after the password is verified.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-
-    const ip = clientIp(getRequest().headers);
-    if (await ipRateLimited(ip, 6, 15)) return { ok: true }; // silent throttle
-
-
-    const { data: row } = await supabaseAdmin
-      .from("email_verifications")
-      .select("user_id")
-      .eq("email", data.email)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-
-    if (row?.user_id) {
-      try {
-        await issueEmailVerificationCode(data.email, row.user_id);
-      } catch (err) {
-        console.error("Verification code resend failed:", err);
-      }
-      return { ok: true };
+    const { data: staffRole } = await supabaseAdmin.rpc("staff_role", {
+      _user_id: result.user.id,
+    });
+    const isAdmin = !!staffRole;
+    if (!isAdmin && data.adminPortal) {
+      return { ok: false, error: "This sign-in is for Black Whole staff only." };
+    }
+    if (isAdmin && !data.adminPortal) {
+      return {
+        ok: false,
+        adminPortal: true,
+        error:
+          "This is an administrator account. Don't sign in here — use the secure admin entry point.",
+      };
     }
 
+    // The password is right, but this address was never verified with a code.
+    // Email a fresh code and gate the session behind it.
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("email_verified_at")
+      .eq("id", result.user.id)
+      .maybeSingle();
+    if (profile && !profile.email_verified_at) {
+      try {
+        const issued = await issueEmailVerificationCode(data.email, result.user.id);
+        if (issued) return { ok: true, needsEmailConfirm: true };
+      } catch (err) {
+        console.error("Verification code issue failed:", err);
+      }
+    }
 
-    // Never mailed one of our codes: maybe the provider's own email applies.
-    const supabase = createPublicAuthClient();
-    await supabase.auth.resend({ email: data.email, type: "signup" }).catch(() => undefined);
-    return { ok: true };
+    return {
+      ok: true,
+      accessToken: result.session.access_token,
+      refreshToken: result.session.refresh_token,
+    };
   });
+
+
+// The account and verification functions this module has always exported
+// live next door now; re-exported so every existing import of
+// "@/lib/security.functions" keeps working unchanged.
+export * from "./account.functions";
+export * from "./email-verification.functions";
