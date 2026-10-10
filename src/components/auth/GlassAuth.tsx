@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 // Importing icons from lucide-react
 import { ArrowRight, Mail, Lock, Eye, EyeOff, ArrowLeft, X, AlertCircle, PartyPopper, Loader, MailCheck, ShieldCheck } from "lucide-react";
 // Importing animation components from framer-motion
-import { AnimatePresence, motion, useInView, Variants, Transition } from "framer-motion";
+import { AnimatePresence, motion, useInView, Variants, Transition, type MarginType } from "framer-motion";
 // Real auth wiring
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -84,7 +84,7 @@ export function TextLoop({ children, className, interval = 2, transition = { dur
 }
 
 // --- BUILT-IN BLUR FADE ANIMATION COMPONENT ---
-interface BlurFadeProps { children: React.ReactNode; className?: string; variant?: { hidden: { y: number }; visible: { y: number } }; duration?: number; delay?: number; yOffset?: number; inView?: boolean; inViewMargin?: string; blur?: string; }
+interface BlurFadeProps { children: React.ReactNode; className?: string; variant?: { hidden: { y: number }; visible: { y: number } }; duration?: number; delay?: number; yOffset?: number; inView?: boolean; inViewMargin?: MarginType; blur?: string; }
 function BlurFade({ children, className, variant, duration = 0.4, delay = 0, yOffset = 6, inView = true, inViewMargin = "-50px", blur = "6px" }: BlurFadeProps) {
   const ref = useRef(null);
   const inViewResult = useInView(ref, { once: true, margin: inViewMargin });

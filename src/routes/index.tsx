@@ -1029,7 +1029,7 @@ function PublicLanding({ authed, mood }: { authed: boolean; mood?: HomePhase }) 
                     <ParticleButton
                       onClick={() =>
                         authed
-                          ? navigate("/dashboard")
+                          ? navigate({ to: "/dashboard" })
                           : navigate({ to: "/auth", search: { redirect: "/dashboard" } })
                       }
                       className="w-full shadow-[0_0_40px_color-mix(in_oklab,var(--primary)_45%,transparent)] sm:w-auto"

@@ -87,9 +87,13 @@ function signLimited(): string {
 
 /** Grant the caller a signed limited-access session cookie. */
 export const grantLimitedAccess = createServerFn({ method: "POST" }).handler(async () => {
-  setCookie(
-    `${LIMITED_COOKIE}=${LIMITED_VALUE}.${signLimited()}; Path=/; Max-Age=${LIMITED_MAX_AGE}; HttpOnly; SameSite=Lax; Secure`,
-  );
+  setCookie(LIMITED_COOKIE, `${LIMITED_VALUE}.${signLimited()}`, {
+    path: "/",
+    maxAge: LIMITED_MAX_AGE,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: true,
+  });
   return { ok: true as const };
 });
 
