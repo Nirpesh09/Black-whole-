@@ -9,7 +9,7 @@ import { EmailChangeEmail } from '@/lib/email-templates/email-change'
 import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
 // Configuration
-const SITE_NAME = "Warp ai"
+const SITE_NAME = "Black Hole"
 const SENDER_DOMAIN = "notify.blackwhole.online"
 const ROOT_DOMAIN = "blackwhole.online"
 const FROM_DOMAIN = "notify.blackwhole.online"
