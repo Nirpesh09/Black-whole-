@@ -87,18 +87,36 @@ export const submitIssueReport = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Per-user time limit: max 3 reports per hour.
-    const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
-    const { count, error: countErr } = await supabaseAdmin
-      .from("issue_reports")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .gte("created_at", hourAgo);
-    if (countErr) throw new Error("Could not check your report limit. Please try again.");
-    if ((count ?? 0) >= MAX_PER_HOUR) {
-      throw new Error(
-        `You've reached the limit of ${MAX_PER_HOUR} reports per hour. Please wait a bit and try again.`
-      );
+    // Detect whether the AI-verdict migration (user_id, ai_verdict columns)
+    // has been applied yet. If not, run in compatibility mode: auth still
+    // required, AI check + emails still run, per-user limit is skipped until
+    // the columns exist.
+    let hasNewColumns = true;
+    {
+      const { error: probeErr } = await supabaseAdmin
+        .from("issue_reports")
+        .select("user_id", { head: true })
+        .limit(0);
+      if (probeErr && /user_id/i.test(probeErr.message || "")) {
+        hasNewColumns = false;
+        console.warn("[issue-reports] user_id column missing — running in compatibility mode until the migration applies.");
+      }
+    }
+
+    // Per-user time limit: max 3 reports per hour (when the column exists).
+    if (hasNewColumns) {
+      const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+      const { count, error: countErr } = await supabaseAdmin
+        .from("issue_reports")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .gte("created_at", hourAgo);
+      if (countErr) throw new Error("Could not check your report limit. Please try again.");
+      if ((count ?? 0) >= MAX_PER_HOUR) {
+        throw new Error(
+          `You've reached the limit of ${MAX_PER_HOUR} reports per hour. Please wait a bit and try again.`
+        );
+      }
     }
 
     const pageUrl =
@@ -106,18 +124,22 @@ export const submitIssueReport = createServerFn({ method: "POST" })
         ? data.pageUrl
         : `https://blackwhole.online${data.pageUrl.startsWith("/") ? "" : "/"}${data.pageUrl}`;
 
+    const insertPayload: Record<string, unknown> = {
+      description: data.description,
+      page_url: pageUrl,
+      reporter_email: userEmail,
+      diagnostics: data.diagnostics,
+      auto_diagnosis: data.diagnostics.summary,
+      status: "new",
+    };
+    if (hasNewColumns) {
+      insertPayload.user_id = userId;
+      insertPayload.ai_verdict = "pending";
+    }
+
     const { data: row, error } = await supabaseAdmin
       .from("issue_reports")
-      .insert({
-        description: data.description,
-        page_url: pageUrl,
-        reporter_email: userEmail,
-        user_id: userId,
-        diagnostics: data.diagnostics,
-        auto_diagnosis: data.diagnostics.summary,
-        status: "new",
-        ai_verdict: "pending",
-      })
+      .insert(insertPayload)
       .select("id")
       .single();
 
@@ -144,10 +166,12 @@ export const submitIssueReport = createServerFn({ method: "POST" })
       reason = "AI check unavailable — passed through.";
     }
 
-    await supabaseAdmin
-      .from("issue_reports")
-      .update({ ai_verdict: verdict, ai_reason: reason })
-      .eq("id", row.id);
+    if (hasNewColumns) {
+      await supabaseAdmin
+        .from("issue_reports")
+        .update({ ai_verdict: verdict, ai_reason: reason })
+        .eq("id", row.id);
+    }
 
     let ownerEmailed = false;
     let userEmailed = false;
