@@ -568,6 +568,7 @@ export const Route = createFileRoute("/api/build-chat")({
           phase?: AgentPhase;
         };
         let streamWriter: { write: (part: unknown) => void } | null = null;
+        let heartbeat: ReturnType<typeof setInterval> | undefined;
         const emitStep = (step: Omit<StepData, "ts">) => {
           try {
             (streamWriter as unknown as { write: (p: unknown) => void } | null)?.write({
@@ -2796,7 +2797,7 @@ export const Route = createFileRoute("/api/build-chat")({
             // go quiet for minutes with no stream chunks. Ping every 20s so the
             // client's stall watchdog sees the run is alive and never kills a
             // healthy build. Cleared in onFinish.
-            const heartbeat = setInterval(() => {
+            heartbeat = setInterval(() => {
               try {
                 streamWriter?.write({
                   type: "data-ping",
