@@ -31,6 +31,7 @@ import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import { describeAiError } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
+import { createProjectTools } from "@/lib/agent-project-tools";
 // Type-only: erased at compile time, so the E2B SDK itself is still loaded
 // dynamically at runtime and never reaches the client bundle.
 import type { SandboxSession, CommandResult } from "@/lib/agent-sandbox.server";
@@ -485,6 +486,11 @@ export const Route = createFileRoute("/api/build-chat")({
           `- project_map / search_code / find_references: understand the existing project — structure, dependencies, and every place a symbol is used — before changing it.`,
           `- apply_patch: targeted edits (exact find/replace) for changes to an existing project. Prefer this over build_website for edits so unrelated code is never lost. Checks run automatically after it.`,
           `- update_tasks: the run's visible task list. Record every task and keep statuses current.`,
+          `- manage_secret: project secrets (API keys) — list key names, add (encrypted), delete. Never read values.`,
+          `- manage_config: non-sensitive env configurations — list, add, delete. Never for passwords or API keys.`,
+          `- check_database: database status, known tables, and per-project counts.`,
+          `- check_monitoring: live health status and database latency.`,
+          `- run_security_scan: the security checklist with live RLS verification.`,
           ``,
           planMode
             ? [
@@ -1089,6 +1095,7 @@ export const Route = createFileRoute("/api/build-chat")({
         }
 
         const baseTools: ToolSet = {
+          ...createProjectTools({ supabase, pid, uid, emitStep }),
           review_brief: tool({
             description:
               "FIRST step of every build or change request — call it exactly once, instead of separate scoring, enhancing and analysing steps. Grades the brief 0-100 and ALWAYS returns the enriched final brief, the stack, and the full design analysis (filling gaps with sensible defaults). Advisory only — never blocks the build.",
