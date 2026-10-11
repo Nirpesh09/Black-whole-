@@ -13,6 +13,7 @@ import { BuildRunOrb, BuildRunSummary } from "@/components/workspace/BuildRun";
 import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
+import { reportWatcherError } from "@/lib/watcher.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import { PromptScoreCard, promptScoreFromParts } from "@/components/agent/PromptScoreCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -315,42 +316,101 @@ export function BuildChat({
   // ── Stall watchdog ──────────────────────────────────────────────────────
   // A run whose stream died (gateway 402/timeout/dead key) used to spin
   // "Thinking/Solving" forever with no way out. Track the last real stream
-  // update; if nothing moves for 90s while busy, stop the run honestly.
+  // update; if the stream goes truly silent for 90s, retry once, then stop.
+  //
+  // ROOT-CAUSE FIX (Oct 2026): the old signature hashed only CONTENT LENGTHS.
+  // The server's data-ping heartbeat ({ts: Date.now()}, every 20s) serializes
+  // to the SAME length every time (all 13-digit timestamps), so pings never
+  // changed the signature and healthy long runs were killed at 90s. The
+  // signature now hashes actual content values, so every ping proves the
+  // stream is alive and resets the watchdog.
   const lastStreamSigRef = useRef("");
   const lastStreamAtRef = useRef(Date.now());
+  const lastPingAtRef = useRef(Date.now());
+  const stallRetriedRef = useRef(false);
+  const wasBusyRef = useRef(false);
+
+  // Reset stall tracking whenever a new run starts.
+  useEffect(() => {
+    if (busy && !wasBusyRef.current) {
+      stallRetriedRef.current = false;
+      lastStreamAtRef.current = Date.now();
+      lastPingAtRef.current = Date.now();
+      lastStreamSigRef.current = "";
+    }
+    wasBusyRef.current = busy;
+  }, [busy]);
+
+  // Tiny string hash for the progress signature — cheap, no crypto needed.
+  const hashStr = (s: string): string => {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0;
+    return h.toString(36);
+  };
+
   useEffect(() => {
     if (!busy) return;
     const last = messages[messages.length - 1];
-    // Track REAL progress, not just part counts: text deltas and data-part
-    // updates (steps, phases, heartbeats) change content without adding parts,
-    // so the old count/type signature stayed frozen during long generations
-    // and killed healthy runs at 90s. Any new content resets the watchdog.
-    let contentSize = 0;
+    // Track REAL progress: hash actual content values, not just lengths.
+    // data-ping heartbeats carry a fresh timestamp each time — the hash
+    // changes, proving the stream is alive even during long silent tool runs.
+    let sig = `${messages.length}|`;
+    let sawPing = false;
     for (const p of (last?.parts ?? []) as AnyPart[]) {
       const t = (p as { type?: string })?.type ?? "";
-      if (t === "text") contentSize += ((p as { text?: string }).text ?? "").length;
-      else if (t.startsWith("data-"))
-        contentSize += JSON.stringify((p as { data?: unknown }).data ?? "").length;
-      else contentSize += 7;
+      if (t === "text") sig += `t${hashStr((p as { text?: string }).text ?? "")};`;
+      else if (t.startsWith("data-")) {
+        sig += `${t}${hashStr(JSON.stringify((p as { data?: unknown }).data ?? ""))};`;
+        if (t === "data-ping") sawPing = true;
+      } else sig += `${t};`;
     }
-    const sig = `${messages.length}:${contentSize}`;
     if (sig !== lastStreamSigRef.current) {
       lastStreamSigRef.current = sig;
       lastStreamAtRef.current = Date.now();
     }
+    if (sawPing) lastPingAtRef.current = Date.now();
   }, [messages, busy]);
   useEffect(() => {
     if (!busy) return;
     const t = setInterval(() => {
-      if (Date.now() - lastStreamAtRef.current > 90_000) {
+      const now = Date.now();
+      // Truly dead only when BOTH content and heartbeats stop for 90s.
+      // Pings arriving = server alive during a long tool run — never kill those.
+      if (now - lastStreamAtRef.current <= 90_000 || now - lastPingAtRef.current <= 90_000) return;
+
+      // Report to the Watcher so Nirpesh and the agent both see it and it
+      // gets queued for investigation — stalls are server-side, the browser
+      // error hooks would never catch them.
+      void reportWatcherError({
+        errorType: "agent_stall",
+        message: `Agent run stalled: no stream activity or heartbeat for 90s (model: ${modelId}, project: ${projectId})`,
+        url: typeof window !== "undefined" ? window.location.href : "",
+      }).catch(() => {
+        /* watcher reporting must never break chat */
+      });
+
+      if (!stallRetriedRef.current) {
+        // First stall: one automatic retry instead of giving up on the user.
+        stallRetriedRef.current = true;
+        lastStreamAtRef.current = Date.now();
+        lastPingAtRef.current = Date.now();
+        toast.info("The run went quiet — retrying automatically…");
+        try {
+          void regenerate();
+        } catch {
+          /* regenerate threw; the next tick will stop the run honestly */
+        }
+      } else {
+        // The retry stalled too — the stream is genuinely dead.
         stop();
-        toast.error("The run stalled with no progress for 90s — stopped it. Please send it again.", {
-          description: "If this keeps happening, check your AI provider connection in Settings.",
+        toast.error("The run stalled with no response after a retry — stopped it.", {
+          description: "Your prompt is saved. Please send it again, or check your AI provider connection in Settings.",
         });
       }
     }, 5_000);
     return () => clearInterval(t);
-  }, [busy, stop]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, stop, regenerate, projectId]);
   const activityChangeRef = useRef(onActivityChange);
   activityChangeRef.current = onActivityChange;
   const verifiedEditRef = useRef(onVerifiedEdit);

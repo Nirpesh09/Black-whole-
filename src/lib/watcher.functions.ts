@@ -149,7 +149,7 @@ export const checkBanStatus = createServerFn({ method: "GET" })
 // ─── Public: report an error ────────────────────────────────────────────────
 
 const errorInput = z.object({
-  errorType: z.enum(["js_error", "api_error", "crash", "preview_fail", "auth_error", "other"]),
+  errorType: z.enum(["js_error", "api_error", "crash", "preview_fail", "auth_error", "agent_stall", "agent_failure", "other"]),
   message: z.string().min(1).max(1000),
   stack: z.string().max(4000).optional(),
   url: z.string().max(500).optional(),
@@ -179,6 +179,12 @@ function attemptAutoFix(errorType: string, message: string): string | null {
   }
   if (/Failed to fetch|NetworkError|Load failed/i.test(message)) {
     return "Network-level failure (visitor offline or navigated away). Not an app bug.";
+  }
+  if (errorType === "agent_stall") {
+    return "Agent stream went silent for 90s; client attempted one automatic retry. Check AI provider latency and gateway timeouts.";
+  }
+  if (errorType === "agent_failure") {
+    return "Agent run failed; flagged for root-cause investigation. Check build-chat logs.";
   }
   return null;
 }
