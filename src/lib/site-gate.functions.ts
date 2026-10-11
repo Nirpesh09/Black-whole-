@@ -8,10 +8,45 @@ export const getSiteGateConfig = createServerFn({ method: "GET" }).handler(async
   siteKey: process.env["TURNSTILE_SITE_KEY"] ?? "",
 }));
 
+// ─── Circuit breaker ────────────────────────────────────────────────────────
+// Slow or failing external dependencies must not cascade: if the Turnstile API
+// or the IP-intel provider fails repeatedly, short-circuit fast instead of
+// burning a timeout on every request. Half-open probing lets one request
+// through after the cooldown to detect recovery.
+
+type BreakerState = { failures: number; openedAt: number | null };
+const breakers = new Map<string, BreakerState>();
+const BREAKER_THRESHOLD = 5; // consecutive failures before the circuit opens
+const BREAKER_COOLDOWN_MS = 60_000; // how long the circuit stays open
+
+function breakerAllows(key: string): boolean {
+  const b = breakers.get(key);
+  if (!b || b.openedAt === null) return true;
+  if (Date.now() - b.openedAt > BREAKER_COOLDOWN_MS) {
+    // Half-open: reset and let one probe through.
+    breakers.set(key, { failures: 0, openedAt: null });
+    return true;
+  }
+  return false;
+}
+
+function breakerOk(key: string) {
+  breakers.set(key, { failures: 0, openedAt: null });
+}
+
+function breakerFail(key: string) {
+  const b = breakers.get(key) ?? { failures: 0, openedAt: null };
+  b.failures += 1;
+  if (b.failures >= BREAKER_THRESHOLD) b.openedAt = Date.now();
+  breakers.set(key, b);
+}
+
 /**
  * Verify a Cloudflare Turnstile token server-side.
  * Returns true when Turnstile is not configured (nothing to verify against),
  * so the site keeps working in network-check-only mode.
+ * Protected by a circuit breaker: repeated Turnstile API failures short-circuit
+ * fast (fail-closed) instead of timing out on every request.
  */
 export async function verifyTurnstileToken(
   token: string,
@@ -20,17 +55,27 @@ export async function verifyTurnstileToken(
   const secret = process.env["TURNSTILE_SECRET_KEY"];
   if (!secret) return true;
   if (!token) return false;
-  const body = new FormData();
-  body.append("secret", secret);
-  body.append("response", token);
-  if (remoteIp) body.append("remoteip", remoteIp);
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body,
-    signal: AbortSignal.timeout(10_000),
-  });
-  const json = (await res.json().catch(() => ({}))) as { success?: boolean };
-  return json.success === true;
+  // Circuit open → fail fast (closed) instead of timing out again and again.
+  if (!breakerAllows("turnstile")) return false;
+  try {
+    const body = new FormData();
+    body.append("secret", secret);
+    body.append("response", token);
+    if (remoteIp) body.append("remoteip", remoteIp);
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body,
+      signal: AbortSignal.timeout(10_000),
+    });
+    const json = (await res.json().catch(() => ({}))) as { success?: boolean };
+    const ok = json.success === true;
+    if (ok) breakerOk("turnstile");
+    else breakerFail("turnstile");
+    return ok;
+  } catch {
+    breakerFail("turnstile");
+    return false;
+  }
 }
 
 // ─── Verified session cookie ────────────────────────────────────────────────
@@ -106,11 +151,34 @@ export const verifySiteVisitor = createServerFn({ method: "POST" })
     const ip = req?.headers ? clientIp(req.headers) : null;
 
     if (ip) {
-      // Timeout the IP intel check — never let it hang verification
-      const intel = await Promise.race([
-        ipIntel(ip),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
-      ]);
+      // Circuit breaker + timeout: a down/slow IP-intel provider must never
+      // cascade into hung verifications. When the circuit is open the check is
+      // skipped (fail-open on intel — the Turnstile challenge still applies).
+      let intel: { vpn?: boolean; proxy?: boolean; tor?: boolean } | null = null;
+      if (breakerAllows("ipintel")) {
+        try {
+          intel = await Promise.race([
+            ipIntel(ip).then(
+              (r) => {
+                breakerOk("ipintel");
+                return r as { vpn?: boolean; proxy?: boolean; tor?: boolean };
+              },
+              (e) => {
+                breakerFail("ipintel");
+                throw e;
+              },
+            ),
+            new Promise<null>((resolve) =>
+              setTimeout(() => {
+                breakerFail("ipintel");
+                resolve(null);
+              }, 5000),
+            ),
+          ]);
+        } catch {
+          intel = null; // breakerFail already recorded in the rejection handler
+        }
+      }
       if (intel && (intel.vpn || intel.proxy || intel.tor)) {
         const kind = [intel.vpn && "VPN", intel.proxy && "proxy", intel.tor && "Tor"]
           .filter(Boolean)

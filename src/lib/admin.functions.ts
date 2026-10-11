@@ -425,18 +425,29 @@ export const runFraudScan = createServerFn({ method: "POST" })
     });
 
     // Insert only rules not already pending for that user.
+    // Batched: one query for all existing pending flags, one batch insert
+    // (was 2 sequential queries per candidate).
+    const candidateUserIds = [...new Set(candidates.map((c) => c.user_id))];
+    const { data: existingFlags } = await supabaseAdmin
+      .from("fraud_flags")
+      .select("user_id, rule")
+      .eq("status", "pending")
+      .in("user_id", candidateUserIds);
+    const seenKeys = new Set(
+      ((existingFlags ?? []) as { user_id: string; rule: string }[]).map(
+        (f) => `${f.user_id}:${f.rule}`,
+      ),
+    );
+    const fresh = candidates.filter((c) => {
+      const key = `${c.user_id}:${c.rule}`;
+      if (seenKeys.has(key)) return false;
+      seenKeys.add(key); // dedupe within this batch too
+      return true;
+    });
     let created = 0;
-    for (const c of candidates) {
-      const { data: existing } = await supabaseAdmin
-        .from("fraud_flags")
-        .select("id")
-        .eq("user_id", c.user_id)
-        .eq("rule", c.rule)
-        .eq("status", "pending")
-        .maybeSingle();
-      if (existing) continue;
-      await supabaseAdmin.from("fraud_flags").insert(c as never);
-      created += 1;
+    if (fresh.length > 0) {
+      const { error: insErr } = await supabaseAdmin.from("fraud_flags").insert(fresh as never);
+      if (!insErr) created = fresh.length;
     }
     await writeAudit(context.userId, "fraud_scan", null, { created, scanned: candidates.length });
     return { ok: true, created, flagged: candidates.length };

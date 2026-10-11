@@ -232,28 +232,38 @@ export const redeemReferral = createServerFn({ method: "POST" })
     if (refErr) return { ok: false, reason: "already_redeemed" as const };
 
     // Referral rewards are Ultra runs now — standard builds are not metered.
-    for (const uid of [referrer.id, userId]) {
-      const { data: c } = await supabaseAdmin
-        .from("credits")
-        .select("ultra_balance")
-        .eq("user_id", uid)
-        .maybeSingle();
-      const base = (c as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
-      await supabaseAdmin
-        .from("credits")
-        .upsert(
-          { user_id: uid, ultra_balance: base + REFERRAL_BONUS_ULTRA_RUNS } as never,
-          { onConflict: "user_id" },
-        );
-      await supabaseAdmin.from("credit_ledger").insert({
+    // Batched: one read + one upsert + one ledger insert for both users
+    // (was 2 sequential select/upsert/insert round-trips per user).
+    const bonusUids = [referrer.id, userId];
+    const { data: balances } = await supabaseAdmin
+      .from("credits")
+      .select("user_id, ultra_balance")
+      .in("user_id", bonusUids);
+    const balanceByUser = new Map(
+      ((balances ?? []) as { user_id: string; ultra_balance?: number }[]).map((b) => [
+        b.user_id,
+        b.ultra_balance ?? 0,
+      ]),
+    );
+    await supabaseAdmin
+      .from("credits")
+      .upsert(
+        bonusUids.map((uid) => ({
+          user_id: uid,
+          ultra_balance: (balanceByUser.get(uid) ?? 0) + REFERRAL_BONUS_ULTRA_RUNS,
+        })) as never,
+        { onConflict: "user_id" },
+      );
+    await supabaseAdmin.from("credit_ledger").insert(
+      bonusUids.map((uid) => ({
         user_id: uid,
         delta: 0,
         reason:
           uid === userId
             ? `Referral bonus (+${REFERRAL_BONUS_ULTRA_RUNS} Ultra run)`
             : `Referral bonus — invited a friend (+${REFERRAL_BONUS_ULTRA_RUNS} Ultra run)`,
-      });
-    }
+      })) as never,
+    );
 
     return { ok: true, bonus: REFERRAL_BONUS_ULTRA_RUNS };
   });

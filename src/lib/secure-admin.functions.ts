@@ -325,10 +325,13 @@ export const listAdminDevices = createServerFn({ method: "GET" })
       .limit(100);
     const ids = [...new Set((data ?? []).map((d) => d.user_id))];
     const emails: Record<string, string> = {};
-    for (const id of ids) {
-      const { data: u } = await supabaseAdmin.auth.admin.getUserById(id);
-      if (u?.user?.email) emails[id] = u.user.email;
-    }
+    // Parallel lookup instead of N sequential admin API round-trips.
+    await Promise.all(
+      ids.map(async (id) => {
+        const { data: u } = await supabaseAdmin.auth.admin.getUserById(id);
+        if (u?.user?.email) emails[id] = u.user.email;
+      }),
+    );
     return { rows: (data ?? []).map((d) => ({ ...d, email: emails[d.user_id] ?? null })) };
   });
 
