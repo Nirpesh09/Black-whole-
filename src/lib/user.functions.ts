@@ -71,6 +71,9 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
     // Credits (writes go through service role)
     await reconcileCredits(userId);
 
+    const { welcomeAfterSignIn } = await import('./welcome-email.server');
+    await welcomeAfterSignIn(userId);
+
     const [{ data: profile }, { data: credits }, { data: isAdmin }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).single(),
       supabase.from("credits").select("*").eq("user_id", userId).single(),
@@ -91,6 +94,8 @@ export const getMe = createServerFn({ method: "GET" })
       .maybeSingle();
     // Reconcile first so the row (and its Ultra-run balance) is current.
     await reconcileCredits(userId);
+    const { welcomeAfterSignIn } = await import('./welcome-email.server');
+    await welcomeAfterSignIn(userId);
     const [{ data: profile }, { data: credits }, { data: isAdmin }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
       supabase.from("credits").select("*").eq("user_id", userId).maybeSingle(),
