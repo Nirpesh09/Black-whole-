@@ -129,7 +129,11 @@ function Bubble({
         {/* What the agent understood, and its real reasoning stream — both
             honest, both streamed from the server, never fabricated. */}
         <IntentFrame parts={parts} />
-        <ThinkingStream parts={parts} streaming={streaming} />
+        <ThinkingStream
+          parts={parts}
+          streaming={streaming}
+          hasActions={liveActivity.steps.length > 0}
+        />
         {/* Inline file diffs, rendered from the real streamed parts. */}
         <InlineDiffs parts={parts} />
         {/* The card-free flow: a breathing glowing live stream while the agent

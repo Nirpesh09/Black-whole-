@@ -1,7 +1,10 @@
 // ---------------------------------------------------------------------------
 // ThinkingStream — the agent's real reasoning, shown honestly.
 //
-// While the run streams: live reasoning text with a caret, auto-scrolling.
+// While the agent thinks: auto-expanded pull-down with live reasoning text
+// and a caret, auto-scrolling. The moment the live action stream starts
+// (first tool call), the pull-down auto-collapses ("pulls up") so the
+// activity feed takes focus.
 // When the run settles: collapsed to a quiet "Thinking" row — the user's
 // explicit expand/collapse choice is never overridden.
 //
@@ -27,19 +30,24 @@ function reasoningText(parts: AnyPart[]): string {
 export function ThinkingStream({
   parts,
   streaming,
+  hasActions = false,
 }: {
   parts: AnyPart[];
   streaming: boolean;
+  /** True once the agent's live action stream has started (first tool call). */
+  hasActions?: boolean;
 }) {
   const text = reasoningText(parts);
   const [open, setOpen] = useState(streaming);
   const [userToggled, setUserToggled] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Auto-open while streaming unless the user explicitly collapsed it.
+  // Auto-open while the agent is thinking; auto-collapse ("pull up") the
+  // moment the live action stream starts — unless the user explicitly
+  // expanded/collapsed it themselves, which is never overridden.
   useEffect(() => {
-    if (!userToggled) setOpen(streaming);
-  }, [streaming, userToggled]);
+    if (!userToggled) setOpen(streaming && !hasActions);
+  }, [streaming, hasActions, userToggled]);
 
   // Keep the live text pinned to the bottom while it streams.
   useEffect(() => {
