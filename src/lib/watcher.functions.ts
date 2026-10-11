@@ -491,3 +491,16 @@ export const analyzeVisitor = createServerFn({ method: "POST" })
 
     return { riskScore: score, signals, autoBanned };
   });
+
+// ─── Public: check if current user is admin (for admin UI gating) ────────────
+
+export const amIAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try {
+      await assertAdmin(context.supabase, context.userId);
+      return { isAdmin: true };
+    } catch {
+      return { isAdmin: false };
+    }
+  });
