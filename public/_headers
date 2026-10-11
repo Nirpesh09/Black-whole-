@@ -33,6 +33,9 @@
 # Cache static assets aggressively
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+# Template thumbnails (static JPGs, content-stable filenames)
+/templates/thumbs/*
+  Cache-Control: public, max-age=31536000, immutable
 /favicon.svg
   Cache-Control: public, max-age=31536000, immutable
 /favicon.png

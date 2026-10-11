@@ -121,3 +121,17 @@ export const securityRouteRules = {
   "/p/**": { headers: PUBLISHED_SITE_HEADERS },
   "/**": { headers: APP_HEADERS },
 } as const;
+
+/** Long-lived cache for immutable static assets (hashed bundles, thumbnails). */
+export const CACHE_HEADERS: Record<string, string> = {
+  "Cache-Control": "public, max-age=31536000, immutable",
+};
+
+/**
+ * Nitro `routeRules` fragment for cacheable static assets. Merged with
+ * `securityRouteRules` in `vite.config.ts`.
+ */
+export const cacheRouteRules = {
+  "/assets/**": { headers: CACHE_HEADERS },
+  "/templates/thumbs/**": { headers: CACHE_HEADERS },
+} as const;

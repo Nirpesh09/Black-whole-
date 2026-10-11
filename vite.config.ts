@@ -8,7 +8,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { disableDevtoolsSourcePlugin } from "./.vite-plugins/disable-devtools-source.js";
 import { securityHeadersPlugin } from "./.vite-plugins/security-headers-plugin.js";
-import { securityRouteRules } from "./.vite-plugins/security-headers.js";
+import { securityRouteRules, cacheRouteRules } from "./.vite-plugins/security-headers.js";
 import { loadEnv } from "vite";
 import path from "node:path";
 import fs from "node:fs";
@@ -103,7 +103,7 @@ export default defineConfig({
     // whether to emit a route manifest), but the wrapper's TypeScript surface is
     // deliberately narrow — "Nitro v3 is still pre-RC, so we only expose stable
     // build-time knobs". The cast is scoped to that one key.
-    ...({ routeRules: securityRouteRules } as object),
+    ...({ routeRules: { ...securityRouteRules, ...cacheRouteRules } } as object),
   } as { preset: string },
   plugins: [disableDevtoolsSourcePlugin(), securityHeadersPlugin(), mcpPlugin()],
   tanstackStart: {
