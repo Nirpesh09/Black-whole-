@@ -19,6 +19,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { CookieBanner, hasAdConsent, hasAnalyticsConsent } from "@/components/ads/CookieBanner";
 import { ClickFX } from "@/components/global/ClickFX";
 import { SiteGate } from "@/components/global/SiteGate";
+import { VisitorTracker } from "@/components/watcher/VisitorTracker";
 import { PageTransition } from "@/components/animations";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
 
@@ -285,6 +286,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
+        <VisitorTracker />
         <LoadingScreen />
         <ClickFX />
         <SiteGate>
