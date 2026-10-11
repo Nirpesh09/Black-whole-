@@ -270,5 +270,91 @@ export function createProjectTools({ supabase, pid, uid, emitStep }: Ctx) {
         }
       },
     }),
+
+    check_watcher_queue: tool({
+      description:
+        "Check the Watcher error queue: site errors reported by visitors that need AI investigation and fixing. Returns pending errors (and optionally investigating ones) with their summaries, pages, and timestamps. Use proactively to find and fix site issues without being asked.",
+      inputSchema: z.object({
+        status: z
+          .enum(["pending", "investigating", "all"])
+          .optional()
+          .default("pending")
+          .describe("Which queue items to fetch"),
+        limit: z.number().int().min(1).max(50).optional().default(10).describe("Max items"),
+      }),
+      execute: async ({ status, limit }: { status?: "pending" | "investigating" | "all"; limit?: number }) => {
+        const id = `wq-${crypto.randomUUID().slice(0, 8)}`;
+        emitStep({ id, label: "Checking Watcher error queue", status: "running", phase: "command" });
+        try {
+          const { watcherDb } = await import("@/lib/watcher.server");
+          const db = watcherDb();
+          let q = db
+            .from("watcher_agent_queue")
+            .select("id, error_id, error_summary, url, status, agent_notes, created_at")
+            .order("created_at", { ascending: false })
+            .limit(limit ?? 10);
+          if (status !== "all") q = q.eq("status", status);
+          const { data, error } = await q;
+          if (error) throw new Error(error.message);
+          const items = (data ?? []) as {
+            id: string;
+            error_id: string;
+            error_summary: string;
+            url: string | null;
+            status: string;
+            agent_notes: string | null;
+            created_at: string;
+          }[];
+          emitStep({ id, label: `Watcher queue: ${items.length} item(s)`, status: "done", phase: "command" });
+          return {
+            items,
+            summary: items.length
+              ? `Watcher queue (${items.length}):\n${items.map((i) => `• [${i.status}] ${i.error_summary} (${i.url || "unknown page"}, ${i.created_at})\n  id: ${i.id}`).join("\n")}`
+              : "Watcher queue is empty — no pending errors. The site is clean.",
+          };
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          emitStep({ id, label: "Watcher queue check failed", status: "error", error: message, phase: "command" });
+          return { error: message, summary: message };
+        }
+      },
+    }),
+
+    resolve_watcher_error: tool({
+      description:
+        "Resolve a Watcher queue item after investigating/fixing the underlying error. Statuses: investigating (looking into it), fixed (resolved — describe the fix in notes), wont_fix (not a real bug — explain why). Always include agent_notes describing what was done or found.",
+      inputSchema: z.object({
+        queueId: z.string().uuid().describe("The watcher_agent_queue item id"),
+        status: z.enum(["investigating", "fixed", "wont_fix"]).describe("New status"),
+        notes: z.string().min(1).max(2000).describe("What was investigated, fixed, or why it won't be fixed"),
+      }),
+      execute: async ({
+        queueId,
+        status,
+        notes,
+      }: {
+        queueId: string;
+        status: "investigating" | "fixed" | "wont_fix";
+        notes: string;
+      }) => {
+        const id = `wr-${crypto.randomUUID().slice(0, 8)}`;
+        emitStep({ id, label: `Resolving watcher error → ${status}`, status: "running", phase: "command" });
+        try {
+          const { watcherDb } = await import("@/lib/watcher.server");
+          const db = watcherDb();
+          const { error } = await db
+            .from("watcher_agent_queue")
+            .update({ status, agent_notes: notes })
+            .eq("id", queueId);
+          if (error) throw new Error(error.message);
+          emitStep({ id, label: `Watcher error marked ${status}`, status: "done", phase: "command" });
+          return { ok: true, summary: `Watcher queue item marked as "${status}". Notes: ${notes.slice(0, 200)}` };
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          emitStep({ id, label: "Watcher resolve failed", status: "error", error: message, phase: "command" });
+          return { error: message, summary: message };
+        }
+      },
+    }),
   };
 }

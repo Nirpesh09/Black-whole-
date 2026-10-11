@@ -41,9 +41,15 @@ function WatcherAdminPage() {
   const [errors, setErrors] = useState<any[]>([]);
   const [bans, setBans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [banTarget, setBanTarget] = useState<{ ipHash: string; ipDisplay: string } | null>(null);
+  const [banTarget, setBanTarget] = useState<{
+    ipHash: string;
+    ip: string;
+    userId: string | null;
+    signedIn: boolean;
+  } | null>(null);
   const [banReason, setBanReason] = useState("");
   const [banExpiry, setBanExpiry] = useState("permanent");
+  const [banAccount, setBanAccount] = useState(false);
   const [analyzing, setAnalyzing] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
@@ -79,19 +85,26 @@ function WatcherAdminPage() {
         banExpiry === "permanent"
           ? undefined
           : new Date(Date.now() + parseInt(banExpiry, 10) * 3600 * 1000).toISOString();
-      await banVisitor({ ipHash: banTarget.ipHash, reason: banReason.trim(), expiresAt });
-      setActionMsg(`Banned ${banTarget.ipDisplay}`);
+      await banVisitor({
+        ipHash: banTarget.ipHash,
+        reason: banReason.trim(),
+        expiresAt,
+        userId: banTarget.userId || undefined,
+        banAccount: banAccount && !!banTarget.userId,
+      });
+      setActionMsg(`Banned ${banTarget.ip}${banAccount && banTarget.userId ? " (+ account)" : ""}`);
       setBanTarget(null);
       setBanReason("");
+      setBanAccount(false);
       await load();
     } catch (err) {
       setActionMsg(`Ban failed: ${err instanceof Error ? err.message : "unknown"}`);
     }
   };
 
-  const doUnban = async (ipHash: string) => {
+  const doUnban = async (ipHash: string, userId?: string | null) => {
     try {
-      await unbanVisitor({ ipHash });
+      await unbanVisitor({ ipHash, userId: userId || undefined });
       setActionMsg("Ban removed");
       await load();
     } catch (err) {
@@ -176,7 +189,8 @@ function WatcherAdminPage() {
           <table style={tableStyle}>
             <thead>
               <tr>
-                <th style={thStyle}>IP</th>
+                <th style={thStyle}>IP address</th>
+                <th style={thStyle}>User</th>
                 <th style={thStyle}>Browser / OS</th>
                 <th style={thStyle}>Device</th>
                 <th style={thStyle}>Views</th>
@@ -189,10 +203,23 @@ function WatcherAdminPage() {
               {visitors.map((v) => (
                 <tr key={v.id} style={{ borderTop: "1px solid #22222c" }}>
                   <td style={tdStyle}>
-                    <span style={{ fontFamily: "monospace" }}>{v.ip_display || "—"}</span>
+                    <span style={{ fontFamily: "monospace" }} title={v.user_agent || ""}>
+                      {v.ip || "—"}
+                    </span>
                     {v.banned && <span style={{ ...badgeStyle, background: "#3a1518", color: "#ff8888" }}>banned</span>}
                   </td>
                   <td style={tdStyle}>
+                    {v.signedIn ? (
+                      <span style={{ ...badgeStyle, background: "#152a1a", color: "#66dd99", marginLeft: 0 }}>
+                        👤 Signed in
+                      </span>
+                    ) : (
+                      <span style={{ ...badgeStyle, background: "#1e1e28", color: "#888", marginLeft: 0 }}>
+                        Anonymous
+                      </span>
+                    )}
+                  </td>
+                  <td style={tdStyle} title={v.user_agent || ""}>
                     {v.browser || "—"} / {v.os || "—"}
                   </td>
                   <td style={tdStyle}>{v.device || "—"}</td>
@@ -213,14 +240,22 @@ function WatcherAdminPage() {
                       </button>
                       {v.banned ? (
                         <button
-                          onClick={() => v.ipHash && doUnban(v.ipHash)}
+                          onClick={() => v.ip_hash && doUnban(v.ip_hash, v.user_id)}
                           style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}
                         >
                           Unban
                         </button>
                       ) : (
                         <button
-                          onClick={() => v.ipHash && setBanTarget({ ipHash: v.ipHash, ipDisplay: v.ip_display || "?" })}
+                          onClick={() =>
+                            v.ip_hash &&
+                            setBanTarget({
+                              ipHash: v.ip_hash,
+                              ip: v.ip || "?",
+                              userId: v.user_id || null,
+                              signedIn: !!v.signedIn,
+                            })
+                          }
                           style={{ ...btnStyle, padding: "4px 10px", fontSize: 12, background: "#3a1518", color: "#ff8888" }}
                         >
                           Ban
@@ -232,7 +267,7 @@ function WatcherAdminPage() {
               ))}
               {visitors.length === 0 && (
                 <tr>
-                  <td colSpan={7} style={{ ...tdStyle, textAlign: "center", color: "#666" }}>
+                  <td colSpan={8} style={{ ...tdStyle, textAlign: "center", color: "#666" }}>
                     No visitors tracked yet.
                   </td>
                 </tr>
@@ -329,7 +364,14 @@ function WatcherAdminPage() {
       {banTarget && (
         <div style={modalOverlay} onClick={() => setBanTarget(null)}>
           <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: "0 0 12px", color: "#fff" }}>Ban {banTarget.ipDisplay}?</h3>
+            <h3 style={{ margin: "0 0 12px", color: "#fff" }}>Ban {banTarget.ip}?</h3>
+            {banTarget.signedIn && (
+              <div style={{ color: "#888", fontSize: 13, marginBottom: 4 }}>
+                <span style={{ ...badgeStyle, background: "#152a1a", color: "#66dd99", marginLeft: 0 }}>
+                  👤 Signed-in user
+                </span>
+              </div>
+            )}
             <label style={labelStyle}>Reason (shown to the visitor + emailed)</label>
             <textarea
               value={banReason}
@@ -337,6 +379,17 @@ function WatcherAdminPage() {
               placeholder="e.g. Spamming the build API"
               style={{ ...inputStyle, minHeight: 70 }}
             />
+            {banTarget.signedIn && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: "#ddd", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={banAccount}
+                  onChange={(e) => setBanAccount(e.target.checked)}
+                  style={{ width: 16, height: 16, accentColor: "#a02020" }}
+                />
+                Also ban their account (blocks them even if their IP changes)
+              </label>
+            )}
             <label style={labelStyle}>Duration</label>
             <select value={banExpiry} onChange={(e) => setBanExpiry(e.target.value)} style={inputStyle}>
               <option value="permanent">Permanent</option>
@@ -346,7 +399,7 @@ function WatcherAdminPage() {
               <option value="720">30 days</option>
             </select>
             <div style={{ display: "flex", gap: 8, marginTop: 16, justifyContent: "flex-end" }}>
-              <button onClick={() => setBanTarget(null)} style={btnStyle}>
+              <button onClick={() => { setBanTarget(null); setBanAccount(false); }} style={btnStyle}>
                 Cancel
               </button>
               <button
@@ -354,7 +407,7 @@ function WatcherAdminPage() {
                 disabled={!banReason.trim()}
                 style={{ ...btnStyle, background: "#a02020", color: "#fff", opacity: banReason.trim() ? 1 : 0.5 }}
               >
-                Ban visitor
+                Ban visitor{banAccount && banTarget.signedIn ? " + account" : ""}
               </button>
             </div>
           </div>

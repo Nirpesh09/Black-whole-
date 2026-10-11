@@ -62,6 +62,7 @@ export const trackVisitor = createServerFn({ method: "POST" })
           page_views: (existing.page_views || 1) + 1,
           user_agent: ua || undefined,
           user_id: data.userId || undefined,
+          ip_raw: ip, // backfill for sessions created before ip_raw existed
         })
         .eq("id", sessionId);
     } else {
@@ -70,6 +71,7 @@ export const trackVisitor = createServerFn({ method: "POST" })
         .insert({
           ip_hash: ipHash,
           ip_display: maskIp(ip),
+          ip_raw: ip,
           user_agent: ua,
           browser: parsed.browser,
           os: parsed.os,
@@ -82,39 +84,67 @@ export const trackVisitor = createServerFn({ method: "POST" })
       sessionId = created.id;
     }
 
-    // Ban check (also done separately, but piggyback here to save a round-trip).
-    const { data: ban } = await db
+    // Ban check by IP hash AND by user account (signed-in users).
+    // Piggybacked here to save a round-trip.
+    const { data: ipBan } = await db
       .from("watcher_bans")
       .select("reason, expires_at")
       .eq("ip_hash", ipHash)
       .maybeSingle();
 
-    let banned = false;
-    let banReason: string | null = null;
-    if (ban && (!ban.expires_at || new Date(ban.expires_at) > new Date())) {
-      banned = true;
-      banReason = ban.reason;
+    let accountBan: { reason: string; expires_at: string | null } | null = null;
+    if (data.userId) {
+      const { data: ab } = await db
+        .from("watcher_bans")
+        .select("reason, expires_at")
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      accountBan = ab;
     }
 
-    return { sessionId, banned, banReason };
+    const isActive = (b: { expires_at: string | null } | null) =>
+      !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
+    const activeBan = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
+
+    return { sessionId, banned: !!activeBan, banReason: activeBan?.reason || null };
   });
 
 // ─── Public: check ban status ───────────────────────────────────────────────
 
-export const checkBanStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const req = getRequest();
-  const ipHash = hashIp(getClientIp(req));
-  const db = watcherDb();
-  const { data: ban } = await db
-    .from("watcher_bans")
-    .select("reason, expires_at, banned_by")
-    .eq("ip_hash", ipHash)
-    .maybeSingle();
-  if (ban && (!ban.expires_at || new Date(ban.expires_at) > new Date())) {
-    return { banned: true, reason: ban.reason, expiresAt: ban.expires_at };
-  }
-  return { banned: false, reason: null, expiresAt: null };
+const banCheckInput = z.object({
+  userId: z.string().uuid().optional(),
 });
+
+export const checkBanStatus = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => banCheckInput.parse(d || {}))
+  .handler(async ({ data }) => {
+    const req = getRequest();
+    const ipHash = hashIp(getClientIp(req));
+    const db = watcherDb();
+    const { data: ipBan } = await db
+      .from("watcher_bans")
+      .select("reason, expires_at, banned_by")
+      .eq("ip_hash", ipHash)
+      .maybeSingle();
+
+    let accountBan: { reason: string; expires_at: string | null; banned_by: string } | null = null;
+    if (data.userId) {
+      const { data: ab } = await db
+        .from("watcher_bans")
+        .select("reason, expires_at, banned_by")
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      accountBan = ab;
+    }
+
+    const isActive = (b: { expires_at: string | null } | null) =>
+      !!b && (!b.expires_at || new Date(b.expires_at) > new Date());
+    const active = isActive(ipBan) ? ipBan : isActive(accountBan) ? accountBan : null;
+    if (active) {
+      return { banned: true, reason: active.reason, expiresAt: active.expires_at };
+    }
+    return { banned: false, reason: null, expiresAt: null };
+  });
 
 // ─── Public: report an error ────────────────────────────────────────────────
 
@@ -183,28 +213,44 @@ export const reportWatcherError = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
-    // Alert the owner for crashes and preview failures (de-duplicated: only if
-    // no admin notification went out for the same error type in the last hour).
-    const critical = data.errorType === "crash" || data.errorType === "preview_fail";
-    if (critical) {
-      const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-      const { count } = await db
-        .from("watcher_errors")
-        .select("id", { count: "exact", head: true })
-        .eq("error_type", data.errorType)
-        .eq("notified_admin", true)
-        .gte("created_at", hourAgo);
-      if (!count) {
-        const page = clip(data.url, 200) || "unknown page";
-        await sendWatcherAlert(
-          `🚨 Watcher: ${data.errorType} on Black Whole`,
-          `<p><strong>Type:</strong> ${data.errorType}</p>
-           <p><strong>Page:</strong> ${page}</p>
-           <p><strong>Message:</strong> ${message.slice(0, 300)}</p>
-           ${autoFix ? `<p><strong>Auto-fix:</strong> ${autoFix}</p>` : ""}`,
-        );
-        await db.from("watcher_errors").update({ notified_admin: true }).eq("id", row.id);
-      }
+    // Queue for the AI agent: every error gets investigated/fixed without
+    // waiting for Nirpesh. Status starts as 'pending'.
+    try {
+      await db.from("watcher_agent_queue").insert({
+        error_id: row.id,
+        error_summary: `[${data.errorType}] ${message.slice(0, 300)}`,
+        url: clip(data.url, 500) || null,
+        status: "pending",
+      });
+    } catch (qErr) {
+      console.warn("Watcher: agent queue insert failed:", qErr);
+    }
+
+    // Notify the owner about EVERY error (not just critical ones).
+    // De-duplicated: max 1 email per error signature per hour to avoid spam.
+    const signature = `${data.errorType}:${message.slice(0, 200)}`;
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { data: recentNotified } = await db
+      .from("watcher_errors")
+      .select("message")
+      .eq("error_type", data.errorType)
+      .eq("notified_admin", true)
+      .gte("created_at", hourAgo)
+      .limit(25);
+    const alreadySent = (recentNotified || []).some(
+      (r: { message: string }) => `${data.errorType}:${(r.message || "").slice(0, 200)}` === signature,
+    );
+    if (!alreadySent) {
+      const page = clip(data.url, 200) || "unknown page";
+      await sendWatcherAlert(
+        `👁️ Watcher: ${data.errorType} on Black Whole`,
+        `<p><strong>Type:</strong> ${data.errorType}</p>
+         <p><strong>Page:</strong> ${page}</p>
+         <p><strong>Message:</strong> ${message.slice(0, 300)}</p>
+         ${autoFix ? `<p><strong>Auto-fix:</strong> ${autoFix}</p>` : ""}
+         <p style="color:#888;font-size:12px;">Queued for AI agent investigation.</p>`,
+      );
+      await db.from("watcher_errors").update({ notified_admin: true }).eq("id", row.id);
     }
 
     return { logged: true, autoFix };
@@ -220,31 +266,34 @@ export const listVisitors = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
+    // Admin sees FULL details: raw IP, full user agent, account linkage.
     const { data: rows, error, count } = await db
       .from("visitor_sessions")
-      .select("id, ip_display, browser, os, device, country, city, first_seen, last_seen, page_views, risk_score, user_id", { count: "exact" })
+      .select(
+        "id, ip_hash, ip_raw, ip_display, user_agent, browser, os, device, country, city, first_seen, last_seen, page_views, risk_score, user_id",
+        { count: "exact" },
+      )
       .order("last_seen", { ascending: false })
       .range(data.offset, data.offset + data.limit - 1);
     if (error) throw new Error(error.message);
 
-    // Attach ban status per visitor.
-    const { data: bans } = await db.from("watcher_bans").select("ip_hash");
+    // Attach ban status per visitor (by IP hash or by account).
+    const { data: bans } = await db.from("watcher_bans").select("ip_hash, user_id");
     const bannedHashes = new Set((bans || []).map((b: { ip_hash: string }) => b.ip_hash));
-
-    // We only store ip_hash server-side; fetch hashes for ban matching.
-    const { data: withHashes } = await db
-      .from("visitor_sessions")
-      .select("id, ip_hash")
-      .in("id", (rows || []).map((r: { id: string }) => r.id));
-
-    const hashById = new Map((withHashes || []).map((r: { id: string; ip_hash: string }) => [r.id, r.ip_hash]));
+    const bannedUserIds = new Set(
+      (bans || []).map((b: { user_id: string | null }) => b.user_id).filter(Boolean),
+    );
 
     return {
       total: count || 0,
       visitors: (rows || []).map((r: Record<string, unknown>) => ({
         ...r,
-        ipHash: hashById.get(r.id as string) || null,
-        banned: bannedHashes.has(hashById.get(r.id as string) || ""),
+        // Full IP for admin (falls back to masked display for old rows).
+        ip: (r.ip_raw as string) || (r.ip_display as string) || "—",
+        signedIn: !!r.user_id,
+        banned:
+          bannedHashes.has((r.ip_hash as string) || "") ||
+          (r.user_id ? bannedUserIds.has(r.user_id as string) : false),
       })),
     };
   });
@@ -296,6 +345,8 @@ const banInput = z.object({
   reason: z.string().min(1).max(500),
   expiresAt: z.string().datetime().optional(),
   userEmail: z.string().email().max(200).optional(),
+  userId: z.string().uuid().optional(),
+  banAccount: z.boolean().optional().default(false),
 });
 
 export const banVisitor = createServerFn({ method: "POST" })
@@ -305,14 +356,16 @@ export const banVisitor = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
 
-    // Look up the masked IP display for this hash.
+    // Look up the visitor for display info.
     const { data: session } = await db
       .from("visitor_sessions")
-      .select("ip_display")
+      .select("ip_display, ip_raw, user_id")
       .eq("ip_hash", data.ipHash)
       .order("last_seen", { ascending: false })
       .limit(1)
       .maybeSingle();
+
+    const targetUserId = data.banAccount ? data.userId || session?.user_id || null : null;
 
     const { error } = await db.from("watcher_bans").upsert(
       {
@@ -321,6 +374,7 @@ export const banVisitor = createServerFn({ method: "POST" })
         reason: data.reason,
         banned_by: "admin",
         banned_by_user_id: context.userId,
+        user_id: targetUserId,
         user_email: data.userEmail || null,
         expires_at: data.expiresAt || null,
       },
@@ -335,22 +389,29 @@ export const banVisitor = createServerFn({ method: "POST" })
 
     await sendWatcherAlert(
       `🔨 Watcher: visitor banned by admin`,
-      `<p><strong>IP:</strong> ${session?.ip_display || data.ipHash.slice(0, 12) + "…"}</p>
+      `<p><strong>IP:</strong> ${session?.ip_raw || session?.ip_display || data.ipHash.slice(0, 12) + "…"}</p>
+       ${targetUserId ? `<p><strong>Account:</strong> also banned (user_id)</p>` : ""}
        <p><strong>Reason:</strong> ${data.reason}</p>
        <p><strong>Expires:</strong> ${data.expiresAt || "permanent"}</p>`,
     );
 
-    return { ok: true };
+    return { ok: true, bannedAccount: !!targetUserId };
   });
 
 export const unbanVisitor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ ipHash: z.string().min(10).max(128) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ ipHash: z.string().min(10).max(128), userId: z.string().uuid().optional() }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
     const { error } = await db.from("watcher_bans").delete().eq("ip_hash", data.ipHash);
     if (error) throw new Error(error.message);
+    // Also clear any account-level ban for this user.
+    if (data.userId) {
+      await db.from("watcher_bans").delete().eq("user_id", data.userId);
+    }
     return { ok: true };
   });
 
@@ -421,7 +482,7 @@ export const analyzeVisitor = createServerFn({ method: "POST" })
         autoBanned = true;
         await sendWatcherAlert(
           `🤖 Watcher AI auto-banned a visitor`,
-          `<p><strong>IP:</strong> ${visitor.ip_display || "unknown"}</p>
+          `<p><strong>IP:</strong> ${visitor.ip_raw || visitor.ip_display || "unknown"}</p>
            <p><strong>Risk score:</strong> ${score}/100</p>
            <p><strong>Signals:</strong> ${signals.join("; ")}</p>`,
         );
