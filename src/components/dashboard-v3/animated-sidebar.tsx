@@ -1,243 +1,381 @@
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Link, useLocation } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
-import { ChevronDown, Plus, Search } from "lucide-react";
+import { useState } from "react";
+import {
+  ChevronDown,
+  ChevronsLeft,
+  Plus,
+  Search,
+  Check,
+  Settings,
+} from "lucide-react";
 import { WarpLogo } from "@/components/WarpLogo";
-import { navGroups, type NavItem, type SidebarNavGroup } from "./app-shared";
+import { navGroups, findActiveNavItem, type NavItem } from "./app-shared";
+import { openCommandPalette } from "./command-palette";
+import { ShimmerButton } from "@/components/ui/animated-button";
 import { cn } from "@/lib/utils";
 
-const itemVariants = {
-  hidden: { opacity: 0, x: -16 },
-  show: (i: number) => ({
-    opacity: 1,
-    x: 0,
-    transition: { delay: i * 0.04, type: "spring" as const, stiffness: 400, damping: 30 },
-  }),
-};
+const RAIL_W = 78;
+const FULL_W = 268;
 
-const groupVariants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.04, delayChildren: 0.08 },
-  },
-};
-
-function NavLink({ item, index }: { item: NavItem; index: number }) {
-  const { pathname } = useLocation();
+/* ---------------- Nav row ---------------- */
+function NavRow({
+  item,
+  expanded,
+  isActive,
+  badge,
+  index,
+}: {
+  item: NavItem;
+  expanded: boolean;
+  isActive: boolean;
+  badge?: number;
+  index: number;
+}) {
   const reduceMotion = useReducedMotion();
-  const isActive =
-    pathname === item.path || pathname.startsWith(`${item.path}/`);
-
   return (
-    <motion.li
-      variants={itemVariants}
-      custom={index}
-      className="relative list-none"
+    <Link
+      to={item.path}
+      className="relative block rounded-xl focus-visible:outline-2 focus-visible:outline-indigo-400 focus-visible:outline-offset-2"
+      aria-current={isActive ? "page" : undefined}
     >
-      <Link to={item.path} className="block">
-        <motion.span
-          className={cn(
-            "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium",
-            "transition-colors duration-200 cursor-pointer",
-            isActive
-              ? "text-white"
-              : "text-zinc-400 hover:text-zinc-100",
-          )}
-          whileHover={reduceMotion ? undefined : { x: 4 }}
-          whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-          transition={{ type: "spring", stiffness: 500, damping: 30 }}
-        >
-          {/* Sliding active indicator */}
-          {isActive && (
-            <motion.span
-              layoutId="bw-nav-active"
-              className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-500/25 to-indigo-500/10 border border-indigo-500/30"
-              transition={{ type: "spring", stiffness: 400, damping: 32 }}
-            />
-          )}
-          {/* Hover glow */}
-          {!isActive && (
-            <motion.span
-              className="absolute inset-0 rounded-xl bg-white/[0.04] opacity-0"
-              whileHover={{ opacity: 1 }}
-            />
-          )}
+      <motion.span
+        className="relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm"
+        whileHover={
+          reduceMotion
+            ? undefined
+            : {
+                scale: 1.02,
+                x: 2,
+                transition: { type: "spring", stiffness: 500, damping: 28 },
+              }
+        }
+        whileTap={
+          reduceMotion ? undefined : { scale: 0.98, transition: { duration: 0.1 } }
+        }
+      >
+        {isActive && (
           <motion.span
-            className={cn(
-              "relative z-10 grid place-items-center size-5 shrink-0",
-              isActive ? "text-indigo-300" : "text-zinc-500"
-            )}
-            whileHover={reduceMotion ? undefined : { scale: 1.15, rotate: 6 }}
-            transition={{ type: "spring", stiffness: 500, damping: 18 }}
-          >
-            {item.icon}
-          </motion.span>
-          <span className="relative z-10 truncate">{item.title}</span>
-          {isActive && (
-            <motion.span
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              className="relative z-10 ml-auto size-1.5 rounded-full bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.8)]"
-            />
+            layoutId="bw-nav-active"
+            className="absolute inset-0 rounded-xl border border-indigo-500/30 bg-indigo-500/[0.14]"
+            transition={{ type: "spring", stiffness: 480, damping: 38 }}
+          />
+        )}
+        <span
+          className={cn(
+            "relative z-10 grid size-8 shrink-0 place-items-center [&>svg]:size-[18px]",
+            isActive ? "text-indigo-300" : "text-zinc-400",
           )}
-        </motion.span>
-      </Link>
-    </motion.li>
+        >
+          {item.icon}
+        </span>
+        {expanded && (
+          <>
+            <motion.span
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.06 + index * 0.025, duration: 0.18 }}
+              className={cn(
+                "relative z-10 flex-1 truncate font-medium",
+                isActive ? "text-white" : "text-zinc-300",
+              )}
+            >
+              {item.title}
+            </motion.span>
+            {badge != null && badge > 0 && (
+              <motion.span
+                initial={{ opacity: 0, scale: 0.7 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.1 + index * 0.025 }}
+                className="relative z-10 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-300"
+              >
+                {badge}
+              </motion.span>
+            )}
+          </>
+        )}
+      </motion.span>
+    </Link>
   );
 }
 
-function CollapsibleGroup({
-  group,
-  defaultOpen = true,
+/* ---------------- Collapsible group ---------------- */
+function NavGroupBlock({
+  label,
+  items,
+  expanded,
+  pathname,
+  badges,
+  defaultOpen,
 }: {
-  group: SidebarNavGroup;
-  defaultOpen?: boolean;
+  label?: string;
+  items: NavItem[];
+  expanded: boolean;
+  pathname: string;
+  badges: Record<string, number>;
+  defaultOpen: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
   const reduceMotion = useReducedMotion();
+  const [open, setOpen] = useState(defaultOpen);
+  const active = findActiveNavItem(pathname);
+  const containsActive = items.some((i) => i.path === active?.path);
 
   return (
-    <motion.div variants={groupVariants} className="mb-1">
-      {group.label && (
-        <motion.button
-          onClick={() => setOpen((o) => !o)}
-          className="flex w-full items-center justify-between px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500 hover:text-zinc-300 transition-colors"
-          whileHover={reduceMotion ? undefined : { x: 2 }}
-          whileTap={{ scale: 0.98 }}
-        >
-          <span>{group.label}</span>
+    <div>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-indigo-400"
+      >
+        {expanded ? (
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+            {label}
+          </span>
+        ) : (
+          <span className="mx-auto h-px w-6 bg-white/10" aria-hidden />
+        )}
+        {expanded && (
           <motion.span
             animate={{ rotate: open ? 0 : -90 }}
-            transition={{ type: "spring", stiffness: 400, damping: 25 }}
+            transition={{ type: "spring", stiffness: 500, damping: 30 }}
+            className="text-zinc-600"
           >
             <ChevronDown className="size-3.5" />
           </motion.span>
-        </motion.button>
-      )}
+        )}
+      </button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.ul
+          <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 350, damping: 32 }}
-            className="overflow-hidden space-y-0.5"
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 380, damping: 34 }
+            }
+            className="overflow-hidden"
           >
-            {group.items.map((item, i) => (
-              <NavLink key={item.title} item={item} index={i} />
-            ))}
-          </motion.ul>
+            <div className="space-y-1 px-1 pb-2 pt-1">
+              {items.map((item, i) => (
+                <NavRow
+                  key={item.title}
+                  item={item}
+                  expanded={expanded}
+                  index={i}
+                  badge={badges[item.path]}
+                  isActive={
+                    containsActive
+                      ? item.path === active?.path
+                      : pathname === item.path ||
+                        pathname.startsWith(`${item.path}/`)
+                  }
+                />
+              ))}
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 }
 
-export function AnimatedSidebar() {
+/* ---------------- Sidebar ---------------- */
+export function AnimatedSidebar({ projectCount }: { projectCount?: number }) {
+  const { pathname } = useLocation();
   const reduceMotion = useReducedMotion();
+  const [expanded, setExpanded] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [wsOpen, setWsOpen] = useState(false);
+  const open = expanded || pinned;
+
+  const active = findActiveNavItem(pathname);
+  const mainGroups = navGroups.filter((g) => g.label !== "Account");
+  const bottomGroups = navGroups.filter((g) => g.label === "Account");
+  const badges: Record<string, number> =
+    projectCount != null ? { "/projects": projectCount } : {};
 
   return (
     <motion.aside
-      initial={{ x: -280, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className="flex h-full w-[280px] shrink-0 flex-col border-r border-white/10 bg-[#0C0C0E]"
+      initial={false}
+      animate={{ width: open ? FULL_W : RAIL_W }}
+      transition={
+        reduceMotion
+          ? { duration: 0 }
+          : { type: "spring", stiffness: 320, damping: 34 }
+      }
+      onHoverStart={() => setExpanded(true)}
+      onHoverEnd={() => {
+        setExpanded(false);
+        setWsOpen(false);
+      }}
+      className="sticky top-0 z-30 flex h-screen shrink-0 flex-col overflow-hidden border-r border-white/10 bg-[#0C0C0E] px-3 py-4"
     >
-      {/* Logo */}
-      <motion.div
-        className="flex items-center gap-3 px-5 pt-6 pb-4"
-        initial={{ opacity: 0, y: -12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
-        <motion.div
-          whileHover={reduceMotion ? undefined : { rotate: 180, scale: 1.1 }}
-          transition={{ type: "spring", stiffness: 260, damping: 18 }}
-        >
-          <WarpLogo size={32} animated={false} />
-        </motion.div>
-        <div>
-          <div className="text-sm font-bold text-white tracking-tight">Black Whole</div>
-          <div className="text-[11px] text-zinc-500">AI Studio</div>
-        </div>
-      </motion.div>
-
-      {/* Search */}
-      <div className="px-4 pb-3">
+      {/* Workspace switcher */}
+      <div className="relative">
         <motion.button
-          className="flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm text-zinc-500 hover:text-zinc-300 hover:border-white/20 hover:bg-white/[0.06] transition-colors"
-          whileHover={reduceMotion ? undefined : { scale: 1.01 }}
-          whileTap={{ scale: 0.98 }}
+          onClick={() => setWsOpen((v) => !v)}
+          whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+          className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-indigo-400"
+          aria-expanded={wsOpen}
+          aria-label="Workspace switcher"
         >
-          <Search className="size-4" />
-          <span className="flex-1 text-left">Search…</span>
-          <kbd className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-zinc-500">⌘K</kbd>
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.06]">
+            <WarpLogo size={20} animated={false} />
+          </span>
+          {open && (
+            <motion.span
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.06, duration: 0.18 }}
+              className="min-w-0 flex-1"
+            >
+              <span className="block truncate text-sm font-semibold text-white">
+                Black Whole
+              </span>
+              <span className="block truncate text-[11px] text-zinc-500">
+                Personal workspace
+              </span>
+            </motion.span>
+          )}
+          {open && (
+            <ChevronDown
+              className={cn(
+                "size-4 shrink-0 text-zinc-500 transition-transform duration-200",
+                wsOpen && "rotate-180",
+              )}
+            />
+          )}
         </motion.button>
+        <AnimatePresence>
+          {wsOpen && open && (
+            <>
+              <div
+                className="fixed inset-0 z-40 cursor-default"
+                onClick={() => setWsOpen(false)}
+                aria-hidden
+              />
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                transition={{ type: "spring", stiffness: 500, damping: 32 }}
+                className="absolute left-0 right-0 top-full z-50 mt-2 rounded-xl border border-white/10 bg-[#141416] p-1.5 shadow-2xl shadow-black/60"
+              >
+                <div className="flex items-center gap-2 rounded-lg bg-indigo-500/10 px-3 py-2.5">
+                  <Check className="size-4 shrink-0 text-indigo-300" />
+                  <span className="flex-1 truncate text-sm font-medium text-white">
+                    Personal
+                  </span>
+                  <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+                    Free
+                  </span>
+                </div>
+                <Link
+                  to="/settings"
+                  onClick={() => setWsOpen(false)}
+                  className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-400 hover:bg-white/5 hover:text-white"
+                >
+                  <Settings className="size-4" />
+                  Workspace settings
+                </Link>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* New project */}
-      <div className="px-4 pb-4">
-        <Link to="/dashboard">
-          <motion.span
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.35)] cursor-pointer"
-            whileHover={reduceMotion ? undefined : { scale: 1.02, y: -1, boxShadow: "0 0 28px rgba(99,102,241,0.5)" }}
-            whileTap={{ scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 400, damping: 22 }}
+      {/* Search + New project */}
+      <div className="mt-4 space-y-2">
+        {open ? (
+          <motion.button
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            onClick={openCommandPalette}
+            whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-zinc-500 transition-colors hover:border-white/20 hover:text-zinc-300 focus-visible:outline-2 focus-visible:outline-indigo-400"
           >
-            <Plus className="size-4" />
-            New project
-          </motion.span>
+            <Search className="size-4 shrink-0" />
+            <span className="flex-1 text-left">Search…</span>
+            <kbd className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+              ⌘K
+            </kbd>
+          </motion.button>
+        ) : (
+          <motion.button
+            onClick={openCommandPalette}
+            whileHover={reduceMotion ? undefined : { scale: 1.1 }}
+            whileTap={reduceMotion ? undefined : { scale: 0.9 }}
+            aria-label="Search (⌘K)"
+            title="Search (⌘K)"
+            className="mx-auto grid size-10 cursor-pointer place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-zinc-400 hover:border-white/20 hover:text-white"
+          >
+            <Search className="size-4" />
+          </motion.button>
+        )}
+        <Link to="/agent" className="block" aria-label="New project">
+          {open ? (
+            <ShimmerButton icon={<Plus className="size-4" />} className="w-full">
+              New project
+            </ShimmerButton>
+          ) : (
+            <motion.span
+              whileHover={reduceMotion ? undefined : { scale: 1.1 }}
+              whileTap={reduceMotion ? undefined : { scale: 0.9 }}
+              className="mx-auto grid size-10 place-items-center rounded-xl bg-indigo-500 text-white shadow-[0_0_20px_rgba(99,102,241,0.4)]"
+            >
+              <Plus className="size-5" />
+            </motion.span>
+          )}
         </Link>
       </div>
 
       {/* Nav groups */}
-      <motion.nav
-        className="flex-1 overflow-y-auto px-3 pb-4"
-        variants={groupVariants}
-        initial="hidden"
-        animate="show"
-      >
-        {navGroups.map((group) => (
-          <CollapsibleGroup key={group.label ?? "main"} group={group} />
+      <nav className="mt-5 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {mainGroups.map((g) => (
+          <NavGroupBlock
+            key={g.label}
+            label={g.label}
+            items={g.items}
+            expanded={open}
+            pathname={pathname}
+            badges={badges}
+            defaultOpen
+          />
         ))}
-      </motion.nav>
+      </nav>
 
-      {/* Footer */}
-      <motion.div
-        className="border-t border-white/10 p-4"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.4 }}
-      >
-        <div className="flex items-center gap-3">
-          <motion.div
-            className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-sm font-bold text-white"
-            whileHover={reduceMotion ? undefined : { scale: 1.1, rotate: 10 }}
-          >
-            <WarpLogo size={18} animated={false} />
-          </motion.div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium text-white">Workspace</div>
-            <div className="text-[11px] text-zinc-500">Free plan</div>
-          </div>
-        </div>
-      </motion.div>
+      {/* Pinned bottom: Account */}
+      <div className="mt-2 border-t border-white/10 pt-3">
+        {bottomGroups.map((g) => (
+          <NavGroupBlock
+            key={g.label}
+            label={g.label}
+            items={g.items}
+            expanded={open}
+            pathname={pathname}
+            badges={badges}
+            defaultOpen
+          />
+        ))}
+        <motion.button
+          onClick={() => setPinned((v) => !v)}
+          whileHover={reduceMotion ? undefined : { scale: 1.05 }}
+          whileTap={reduceMotion ? undefined : { scale: 0.95 }}
+          aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
+          title={pinned ? "Unpin sidebar" : "Pin sidebar open"}
+          className={cn(
+            "mt-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-[11px] font-medium text-zinc-600 hover:bg-white/5 hover:text-zinc-400",
+            !open && "justify-center px-0",
+          )}
+        >
+          <ChevronsLeft
+            className={cn("size-4 transition-transform", pinned && "rotate-180")}
+          />
+          {open && <span>{pinned ? "Unpin" : "Pin open"}</span>}
+        </motion.button>
+      </div>
     </motion.aside>
-  );
-}
-
-export function AnimatedSidebarSkeleton() {
-  return (
-    <div className="flex h-full w-[280px] shrink-0 flex-col border-r border-white/10 bg-[#0C0C0E] p-4 space-y-3">
-      {[1, 2, 3, 4, 5, 6].map((i) => (
-        <motion.div
-          key={i}
-          className="h-10 rounded-xl bg-white/5"
-          animate={{ opacity: [0.4, 0.8, 0.4] }}
-          transition={{ repeat: Infinity, duration: 1.6, delay: i * 0.12 }}
-        />
-      ))}
-    </div>
   );
 }

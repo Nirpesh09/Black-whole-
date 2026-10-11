@@ -5,8 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Plus, Search, ArrowUpRight, X, LayoutGrid, List } from "lucide-react";
 import { listProjects } from "@/lib/projects.functions";
-import { AnimatedButton, AnimatedIconButton } from "@/components/ui/animated-button";
+import { AnimatedButton, AnimatedIconButton, ShimmerButton } from "@/components/ui/animated-button";
 import { AnimatedSidebar } from "@/components/dashboard-v3/animated-sidebar";
+import { CommandPalette, openCommandPalette } from "@/components/dashboard-v3/command-palette";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/projects")({
@@ -61,7 +62,8 @@ function ProjectsPage() {
 
   return (
     <div className="flex min-h-screen bg-[#0A0A0B] text-white">
-      <AnimatedSidebar />
+      <AnimatedSidebar projectCount={projects.length} />
+      <CommandPalette />
       <motion.main
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -76,16 +78,35 @@ function ProjectsPage() {
             className="flex flex-wrap items-center justify-between gap-4"
           >
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
-              <p className="mt-1 text-zinc-500">
+              <motion.h1
+                className="text-3xl font-bold tracking-tight"
+                initial={{ opacity: 0, filter: "blur(8px)" }}
+                animate={{ opacity: 1, filter: "blur(0px)" }}
+                transition={{ duration: 0.55 }}
+              >
+                Projects
+              </motion.h1>
+              <p className="mt-1 text-sm text-zinc-500">
                 {projects.length} {projects.length === 1 ? "project" : "projects"}
               </p>
             </div>
-            <Link to="/agent">
-              <AnimatedButton variant="primary" icon={<Plus className="size-4" />} glow>
-                New project
+            <div className="flex items-center gap-2.5">
+              <AnimatedButton
+                variant="secondary"
+                icon={<Search className="size-4" />}
+                onClick={openCommandPalette}
+              >
+                Search
+                <kbd className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400">
+                  ⌘K
+                </kbd>
               </AnimatedButton>
-            </Link>
+              <Link to="/agent">
+                <ShimmerButton icon={<Plus className="size-4" />}>
+                  New project
+                </ShimmerButton>
+              </Link>
+            </div>
           </motion.div>
 
           {/* Toolbar */}
@@ -180,6 +201,15 @@ function ProjectsPage() {
                 <p className="mt-1 text-sm text-zinc-500">
                   {search ? "Try a different search." : "Describe an idea and watch it become a website."}
                 </p>
+                {!search && (
+                  <div className="mt-5">
+                    <Link to="/agent">
+                      <ShimmerButton icon={<Plus className="size-4" />}>
+                        Start building
+                      </ShimmerButton>
+                    </Link>
+                  </div>
+                )}
               </motion.div>
             ) : (
               <motion.div
