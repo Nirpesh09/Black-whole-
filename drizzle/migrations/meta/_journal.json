@@ -64,6 +64,13 @@
       "when": 1791686902259,
       "tag": "0008_issue_reports_admin_status",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791686939024,
+      "tag": "0009_restore_user_ai_instructions_access",
+      "breakpoints": true
     }
   ]
 }
