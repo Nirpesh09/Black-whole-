@@ -11,13 +11,18 @@ import {
   banVisitor,
   unbanVisitor,
   analyzeVisitor,
+  getOverviewStats,
+  getTopPages,
+  getErrorRate,
+  getSlowPages,
+  listRecentActions,
 } from "@/lib/watcher.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/watcher")({
   component: WatcherAdminPage,
 });
 
-type Tab = "visitors" | "errors" | "bans";
+type Tab = "overview" | "visitors" | "errors" | "bans";
 
 function timeAgo(iso: string | null): string {
   if (!iso) return "—";
@@ -36,7 +41,7 @@ function riskColor(score: number): string {
 
 function WatcherAdminPage() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [tab, setTab] = useState<Tab>("visitors");
+  const [tab, setTab] = useState<Tab>("overview");
   const [visitors, setVisitors] = useState<any[]>([]);
   const [errors, setErrors] = useState<any[]>([]);
   const [bans, setBans] = useState<any[]>([]);
@@ -51,6 +56,11 @@ function WatcherAdminPage() {
   const [banExpiry, setBanExpiry] = useState("permanent");
   const [banAccount, setBanAccount] = useState(false);
   const [analyzing, setAnalyzing] = useState<string | null>(null);
+  const [stats, setStats] = useState<any>(null);
+  const [topPages, setTopPages] = useState<any[]>([]);
+  const [errorDays, setErrorDays] = useState<any[]>([]);
+  const [slowPages, setSlowPages] = useState<any[]>([]);
+  const [recentActions, setRecentActions] = useState<any[]>([]);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -59,14 +69,24 @@ function WatcherAdminPage() {
       const admin = await amIAdmin();
       setIsAdmin(admin.isAdmin);
       if (!admin.isAdmin) return;
-      const [v, e, b] = await Promise.all([
+      const [v, e, b, s, tp, er, sp, ra] = await Promise.all([
         listVisitors({ limit: 100, offset: 0 }),
         listWatcherErrors({ limit: 100 }),
         listBans(),
+        getOverviewStats(),
+        getTopPages({ limit: 10, days: 7 }),
+        getErrorRate({ days: 7 }),
+        getSlowPages({ limit: 10, days: 7 }),
+        listRecentActions({ limit: 30 }),
       ]);
       setVisitors(v.visitors);
       setErrors(e.errors);
       setBans(b.bans);
+      setStats(s);
+      setTopPages(tp.pages);
+      setErrorDays(er.days);
+      setSlowPages(sp.pages);
+      setRecentActions(ra.actions);
     } catch (err) {
       setActionMsg(`Load failed: ${err instanceof Error ? err.message : "unknown"}`);
     } finally {
@@ -168,7 +188,7 @@ function WatcherAdminPage() {
       )}
 
       <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-        {(["visitors", "errors", "bans"] as Tab[]).map((t) => (
+        {(["overview", "visitors", "errors", "bans"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -179,10 +199,121 @@ function WatcherAdminPage() {
               textTransform: "capitalize",
             }}
           >
-            {t} {t === "visitors" ? `(${visitors.length})` : t === "errors" ? `(${errors.length})` : `(${bans.filter((b) => b.active).length})`}
+            {t} {t === "visitors" ? `(${visitors.length})` : t === "errors" ? `(${errors.length})` : t === "bans" ? `(${bans.filter((b: any) => b.active).length})` : ""}
           </button>
         ))}
       </div>
+
+      {tab === "overview" && (
+        <div>
+          {/* Stat cards */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 20 }}>
+            {[
+              { label: "Visitors today", value: stats?.visitorsToday ?? "—", color: "#7c6cf0" },
+              { label: "Visitors this week", value: stats?.visitorsWeek ?? "—", color: "#7c6cf0" },
+              { label: "Page views today", value: stats?.pageViewsToday ?? "—", color: "#44aaff" },
+              { label: "Errors today", value: stats?.errorsToday ?? "—", color: (stats?.errorsToday || 0) > 0 ? "#ff6666" : "#44dd77" },
+              { label: "Active bans", value: stats?.activeBans ?? "—", color: "#ffaa00" },
+              { label: "Agent queue pending", value: stats?.queuePending ?? "—", color: "#cc88ff" },
+              { label: "Actions today", value: stats?.actionsToday ?? "—", color: "#44dd77" },
+            ].map((s) => (
+              <div key={s.label} style={{ ...cardStyle, padding: "14px 16px" }}>
+                <div style={{ fontSize: 26, fontWeight: 700, color: s.color }}>{s.value}</div>
+                <div style={{ fontSize: 12, color: "#888", marginTop: 4 }}>{s.label}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+            {/* Top pages */}
+            <div style={cardStyle}>
+              <h3 style={h3Style}>Top pages (7 days)</h3>
+              {topPages.length === 0 ? (
+                <p style={{ color: "#666", fontSize: 13 }}>No page views yet.</p>
+              ) : (
+                <table style={tableStyle}>
+                  <tbody>
+                    {topPages.map((p: any) => (
+                      <tr key={p.path} style={{ borderTop: "1px solid #22222c" }}>
+                        <td style={{ ...tdStyle, fontFamily: "monospace", fontSize: 12 }}>{p.path}</td>
+                        <td style={{ ...tdStyle, textAlign: "right", fontWeight: 600 }}>{p.views}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {/* Error rate */}
+            <div style={cardStyle}>
+              <h3 style={h3Style}>Errors per day (7 days)</h3>
+              {errorDays.length === 0 ? (
+                <p style={{ color: "#666", fontSize: 13 }}>No errors recorded. 🎉</p>
+              ) : (
+                <table style={tableStyle}>
+                  <tbody>
+                    {errorDays.map((d: any) => (
+                      <tr key={d.day} style={{ borderTop: "1px solid #22222c" }}>
+                        <td style={{ ...tdStyle, fontFamily: "monospace", fontSize: 12 }}>{d.day}</td>
+                        <td style={{ ...tdStyle, textAlign: "right" }}>
+                          <span style={{ color: d.total > 0 ? "#ff6666" : "#44dd77", fontWeight: 600 }}>{d.total}</span>
+                        </td>
+                        <td style={{ ...tdStyle, fontSize: 11, color: "#888" }}>
+                          {Object.entries(d.byType || {}).map(([k, v]) => `${k}: ${v}`).join(", ")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {/* Slow pages */}
+            <div style={cardStyle}>
+              <h3 style={h3Style}>Slowest pages (avg load)</h3>
+              {slowPages.length === 0 ? (
+                <p style={{ color: "#666", fontSize: 13 }}>Not enough data yet.</p>
+              ) : (
+                <table style={tableStyle}>
+                  <tbody>
+                    {slowPages.map((p: any) => (
+                      <tr key={p.path} style={{ borderTop: "1px solid #22222c" }}>
+                        <td style={{ ...tdStyle, fontFamily: "monospace", fontSize: 12 }}>{p.path}</td>
+                        <td style={{ ...tdStyle, textAlign: "right", color: p.avgMs > 3000 ? "#ff6666" : p.avgMs > 1500 ? "#ffaa00" : "#44dd77", fontWeight: 600 }}>
+                          {p.avgMs}ms
+                        </td>
+                        <td style={{ ...tdStyle, fontSize: 11, color: "#888" }}>n={p.samples}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {/* Recent actions */}
+            <div style={cardStyle}>
+              <h3 style={h3Style}>Recent user actions</h3>
+              {recentActions.length === 0 ? (
+                <p style={{ color: "#666", fontSize: 13 }}>No actions tracked yet.</p>
+              ) : (
+                <table style={tableStyle}>
+                  <tbody>
+                    {recentActions.slice(0, 15).map((a: any) => (
+                      <tr key={a.id} style={{ borderTop: "1px solid #22222c" }}>
+                        <td style={{ ...tdStyle, fontSize: 12 }}>
+                          <span style={{ ...badgeStyle, marginLeft: 0, background: "#1a2a3a", color: "#66bbff" }}>{a.action}</span>
+                        </td>
+                        <td style={{ ...tdStyle, fontFamily: "monospace", fontSize: 11, color: "#888" }}>{a.path || "—"}</td>
+                        <td style={{ ...tdStyle, fontSize: 11, color: "#666" }}>{timeAgo(a.created_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {tab === "visitors" && (
         <div style={cardStyle}>
@@ -431,6 +562,13 @@ const cardStyle: React.CSSProperties = {
   borderRadius: 12,
   overflow: "hidden",
   overflowX: "auto",
+};
+
+const h3Style: React.CSSProperties = {
+  margin: "0 0 12px",
+  color: "#fff",
+  fontSize: 15,
+  fontWeight: 600,
 };
 
 const tableStyle: React.CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: 13 };

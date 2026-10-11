@@ -510,3 +510,232 @@ export const amIAdmin = createServerFn({ method: "GET" })
       return { isAdmin: false };
     }
   });
+
+// ─── Public: track page view (no auth required) ──────────────────────────────
+
+const pageViewInput = z.object({
+  sessionId: z.string().uuid(),
+  path: z.string().max(300),
+  referrer: z.string().max(500).optional(),
+  loadTimeMs: z.number().int().min(0).max(600000).optional(),
+  durationMs: z.number().int().min(0).max(86400000).optional(),
+});
+
+export const trackPageView = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => pageViewInput.parse(d))
+  .handler(async ({ data }) => {
+    sweepRateLimitBuckets();
+    const req = getRequest();
+    const verdict = checkRateLimit(req, { limit: 120, windowMs: 60_000, scope: "watcher-pv" });
+    if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+
+    const db = watcherDb();
+    const { error } = await db.from("watcher_page_views").insert({
+      visitor_id: data.sessionId,
+      path: data.path,
+      referrer: data.referrer || null,
+      load_time_ms: data.loadTimeMs ?? null,
+      duration_ms: data.durationMs ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ─── Public: track key user action (no auth required) ────────────────────────
+
+const actionInput = z.object({
+  sessionId: z.string().uuid(),
+  action: z.string().max(100),
+  path: z.string().max(300).optional(),
+  meta: z.string().max(2000).optional(),
+});
+
+export const trackAction = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => actionInput.parse(d))
+  .handler(async ({ data }) => {
+    sweepRateLimitBuckets();
+    const req = getRequest();
+    const verdict = checkRateLimit(req, { limit: 120, windowMs: 60_000, scope: "watcher-action" });
+    if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+
+    const db = watcherDb();
+    let metaJson: Record<string, unknown> | null = null;
+    if (data.meta) {
+      try {
+        metaJson = JSON.parse(data.meta) as Record<string, unknown>;
+      } catch {
+        metaJson = null;
+      }
+    }
+    const { error } = await db.from("watcher_actions").insert({
+      visitor_id: data.sessionId,
+      action: data.action,
+      path: data.path || null,
+      meta: metaJson,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ─── Admin: overview stats ───────────────────────────────────────────────────
+
+export const getOverviewStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const db = watcherDb();
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    const [
+      { count: visitorsToday },
+      { count: visitorsWeek },
+      { count: pageViewsToday },
+      { count: errorsToday },
+      { count: activeBans },
+      { count: queuePending },
+      { count: actionsToday },
+    ] = await Promise.all([
+      db.from("visitor_sessions").select("id", { count: "exact", head: true }).gte("first_seen", dayAgo),
+      db.from("visitor_sessions").select("id", { count: "exact", head: true }).gte("first_seen", weekAgo),
+      db.from("watcher_page_views").select("id", { count: "exact", head: true }).gte("created_at", dayAgo),
+      db.from("watcher_errors").select("id", { count: "exact", head: true }).gte("created_at", dayAgo),
+      db.from("watcher_bans").select("id", { count: "exact", head: true }),
+      db.from("watcher_agent_queue").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      db.from("watcher_actions").select("id", { count: "exact", head: true }).gte("created_at", dayAgo),
+    ]);
+
+    return {
+      visitorsToday: visitorsToday || 0,
+      visitorsWeek: visitorsWeek || 0,
+      pageViewsToday: pageViewsToday || 0,
+      errorsToday: errorsToday || 0,
+      activeBans: activeBans || 0,
+      queuePending: queuePending || 0,
+      actionsToday: actionsToday || 0,
+    };
+  });
+
+// ─── Admin: top pages ────────────────────────────────────────────────────────
+
+export const getTopPages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { limit?: number; days?: number }) =>
+    z.object({ limit: z.number().int().min(1).max(50).default(10), days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const db = watcherDb();
+    const since = new Date(Date.now() - data.days * 24 * 60 * 60 * 1000).toISOString();
+    // Aggregate in JS (portable across PostgREST versions).
+    const { data: rows, error } = await db
+      .from("watcher_page_views")
+      .select("path")
+      .gte("created_at", since)
+      .limit(10000);
+    if (error) throw new Error(error.message);
+    const counts = new Map<string, number>();
+    for (const r of rows || []) {
+      const p = ((r as { path: string }).path || "/").split("?")[0] || "/";
+      counts.set(p, (counts.get(p) || 0) + 1);
+    }
+    const pages = [...counts.entries()]
+      .map(([path, views]) => ({ path, views }))
+      .sort((a, b) => b.views - a.views)
+      .slice(0, data.limit);
+    return { pages };
+  });
+
+// ─── Admin: error rate over time (per day) ────────────────────────────────────
+
+export const getErrorRate = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { days?: number }) =>
+    z.object({ days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const db = watcherDb();
+    const since = new Date(Date.now() - data.days * 24 * 60 * 60 * 1000).toISOString();
+    const { data: rows, error } = await db
+      .from("watcher_errors")
+      .select("created_at, error_type")
+      .gte("created_at", since)
+      .limit(10000);
+    if (error) throw new Error(error.message);
+    const byDay = new Map<string, { total: number; byType: Record<string, number> }>();
+    for (const r of rows || []) {
+      const row = r as { created_at: string; error_type: string };
+      const day = (row.created_at || "").slice(0, 10);
+      if (!day) continue;
+      let entry = byDay.get(day);
+      if (!entry) {
+        entry = { total: 0, byType: {} };
+        byDay.set(day, entry);
+      }
+      entry.total++;
+      entry.byType[row.error_type] = (entry.byType[row.error_type] || 0) + 1;
+    }
+    const days = [...byDay.entries()]
+      .map(([day, v]) => ({ day, total: v.total, byType: v.byType }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+    return { days };
+  });
+
+// ─── Admin: slow pages (avg load time) ───────────────────────────────────────
+
+export const getSlowPages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { limit?: number; days?: number }) =>
+    z.object({ limit: z.number().int().min(1).max(50).default(10), days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const db = watcherDb();
+    const since = new Date(Date.now() - data.days * 24 * 60 * 60 * 1000).toISOString();
+    const { data: rows, error } = await db
+      .from("watcher_page_views")
+      .select("path, load_time_ms")
+      .gte("created_at", since)
+      .not("load_time_ms", "is", null)
+      .limit(10000);
+    if (error) throw new Error(error.message);
+    const agg = new Map<string, { sum: number; n: number; max: number }>();
+    for (const r of rows || []) {
+      const row = r as { path: string; load_time_ms: number };
+      const p = (row.path || "/").split("?")[0] || "/";
+      let e = agg.get(p);
+      if (!e) {
+        e = { sum: 0, n: 0, max: 0 };
+        agg.set(p, e);
+      }
+      e.sum += row.load_time_ms;
+      e.n++;
+      if (row.load_time_ms > e.max) e.max = row.load_time_ms;
+    }
+    const pages = [...agg.entries()]
+      .map(([path, e]) => ({ path, avgMs: Math.round(e.sum / e.n), maxMs: e.max, samples: e.n }))
+      .filter((p) => p.samples >= 2)
+      .sort((a, b) => b.avgMs - a.avgMs)
+      .slice(0, data.limit);
+    return { pages };
+  });
+
+// ─── Admin: recent key actions ───────────────────────────────────────────────
+
+export const listRecentActions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { limit?: number }) =>
+    z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d || {}),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const db = watcherDb();
+    const { data: rows, error } = await db
+      .from("watcher_actions")
+      .select("id, action, path, meta, created_at, visitor_id")
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (error) throw new Error(error.message);
+    return { actions: rows || [] };
+  });
