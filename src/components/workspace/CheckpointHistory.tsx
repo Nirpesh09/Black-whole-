@@ -82,11 +82,14 @@ export function CheckpointHistory({
   }
 
   async function handleDelete(row: CheckpointRow) {
+    // Optimistic: remove the row immediately, restore it if the server fails.
+    const prev = rows;
+    setRows((p) => p.filter((r) => r.id !== row.id));
     try {
       await delFn({ data: { checkpointId: row.id } });
-      setRows((prev) => prev.filter((r) => r.id !== row.id));
       toast.success("Checkpoint deleted");
     } catch (e) {
+      setRows(prev);
       toast.error(e instanceof Error ? e.message : "Delete failed");
     }
   }

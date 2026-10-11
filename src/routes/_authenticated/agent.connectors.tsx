@@ -141,14 +141,17 @@ function ConnectorsTab() {
   async function toggleOAuth(c: Connector) {
     const connected = statuses[c.key] === "connected";
     const next = connected ? "disconnected" : "connected";
+    const prev = statuses[c.key];
+    // Optimistic: update UI immediately, roll back on failure.
+    setStatuses((s) => ({ ...s, [c.key]: next }));
     setBusy(c.key);
     try {
       await setFn({
         data: { agentId, connectorName: c.key, connectorType: "oauth", status: next },
       });
-      setStatuses((prev) => ({ ...prev, [c.key]: next }));
       toast.success(next === "connected" ? `${c.name} connected` : `${c.name} disconnected`);
     } catch (e) {
+      setStatuses((s) => ({ ...s, [c.key]: prev }));
       toast.error(e instanceof Error ? e.message : "Could not update connector");
     } finally {
       setBusy(null);
@@ -157,18 +160,23 @@ function ConnectorsTab() {
 
   async function handleApiKeyConnect() {
     if (!dialog || !apiKey.trim()) return;
+    const target = dialog;
+    const key = apiKey.trim();
+    const prevConnected = !!keyStatus[target.key];
+    // Optimistic: show connected immediately, roll back on failure.
     setConnecting(true);
+    setKeyStatus((prev) => ({ ...prev, [target.key]: true }));
+    setDialog(null);
+    setApiKey("");
     try {
-      const result = await connectFn({
-        data: { connector: dialog.key, key: apiKey.trim() },
-      });
-      setKeyStatus((prev) => ({ ...prev, [dialog.key]: true }));
-      setDialog(null);
-      setApiKey("");
+      const result = await connectFn({ data: { connector: target.key, key } });
       toast.success(
-        `${dialog.name} connected${result.username ? ` as ${result.username}` : ""}`,
+        `${target.name} connected${result.username ? ` as ${result.username}` : ""}`,
       );
     } catch (e) {
+      setKeyStatus((prev) => ({ ...prev, [target.key]: prevConnected }));
+      setDialog(target);
+      setApiKey(key);
       toast.error(e instanceof Error ? e.message : "Could not connect");
     } finally {
       setConnecting(false);
@@ -176,12 +184,15 @@ function ConnectorsTab() {
   }
 
   async function handleApiKeyDisconnect(c: Connector) {
+    const prev = !!keyStatus[c.key];
+    // Optimistic: show disconnected immediately, roll back on failure.
+    setKeyStatus((p) => ({ ...p, [c.key]: false }));
     setBusy(c.key);
     try {
       await disconnectFn({ data: { connector: c.key } });
-      setKeyStatus((prev) => ({ ...prev, [c.key]: false }));
       toast.success(`${c.name} disconnected`);
     } catch (e) {
+      setKeyStatus((p) => ({ ...p, [c.key]: prev }));
       toast.error(e instanceof Error ? e.message : "Could not disconnect");
     } finally {
       setBusy(null);
