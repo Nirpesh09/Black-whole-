@@ -4,12 +4,29 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function tokenFor(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // Check legacy github_connections table first
   const { data } = await supabaseAdmin
     .from("github_connections")
     .select("access_token, username, avatar_url")
     .eq("user_id", userId)
     .maybeSingle();
-  return data as { access_token: string; username: string | null; avatar_url: string | null } | null;
+  if (data) {
+    return data as { access_token: string; username: string | null; avatar_url: string | null };
+  }
+  // Fall back to the new one-click connector storage (user_connector_keys)
+  const { data: keys } = await supabaseAdmin
+    .from("user_connector_keys")
+    .select("github_token, github_username")
+    .eq("user_id", userId)
+    .maybeSingle() as { data: { github_token: string | null; github_username: string | null } | null };
+  if (keys?.github_token) {
+    return {
+      access_token: keys.github_token,
+      username: keys.github_username,
+      avatar_url: null,
+    };
+  }
+  return null;
 }
 
 export const githubStatus = createServerFn({ method: "GET" })
