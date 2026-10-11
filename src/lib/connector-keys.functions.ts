@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { encryptConnectorKey } from "./connector-crypto.server";
 
 type ConnectorId = "github" | "stripe" | "notion" | "linear";
 
@@ -99,7 +100,8 @@ export const connectConnector = createServerFn({ method: "POST" })
     const c = cols[connector];
     const upsert: Record<string, unknown> = {
       user_id: userId,
-      [c.token]: key.trim(),
+      // Encrypt at rest — never store plaintext API keys
+      [c.token]: encryptConnectorKey(key.trim()),
       [c.time]: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

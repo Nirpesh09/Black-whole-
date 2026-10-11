@@ -64,16 +64,32 @@ export async function browsePage(url: string) {
   let error: string | undefined;
   try {
     target = safeWebsiteUrl(url).toString();
-    const res = await fetch(target, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0; +https://blackwhole.online)",
-        Accept: "text/html,application/xhtml+xml",
-        "Accept-Language": "en-US,en;q=0.9",
-        DNT: "1",
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(12_000),
-    });
+    // Manual redirect handling: each hop is validated by safeWebsiteUrl so a
+    // redirect to a private/internal address cannot bypass the SSRF check.
+    let current = target;
+    let res: Response | null = null;
+    for (let hop = 0; hop < 5; hop++) {
+      const r = await fetch(current, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0; +https://blackwhole.online)",
+          Accept: "text/html,application/xhtml+xml",
+          "Accept-Language": "en-US,en;q=0.9",
+          DNT: "1",
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(12_000),
+      });
+      const location = r.headers.get("location");
+      if (r.status >= 300 && r.status < 400 && location) {
+        await r.arrayBuffer().catch(() => null); // drain
+        current = safeWebsiteUrl(new URL(location, current).toString()).toString();
+        target = current;
+        continue;
+      }
+      res = r;
+      break;
+    }
+    if (!res) throw new Error("Too many redirects");
     status = res.status;
     if (!res.ok) throw new Error(`Website returned HTTP ${res.status}`);
     const contentType = res.headers.get("content-type") ?? "";

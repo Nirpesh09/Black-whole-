@@ -13,11 +13,22 @@ const stripe = new Stripe(STRIPE_SECRET, {
   apiVersion: "2024-04-10",
 });
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+// CORS restricted to known app origins — never "*".
+const ALLOWED_ORIGINS = [
+  "https://blackwhole.online",
+  "https://www.blackwhole.online",
+  "https://warpai.lovable.app",
+];
+
+function corsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") ?? "";
+  const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Vary": "Origin",
+  };
+}
 
 // Prices are defined here so the three tiers stay in sync with the app.
 const PREMIUM_AMOUNT = 1400; // $14 / month
@@ -52,7 +63,7 @@ async function resolveProPriceId(bodyPriceId?: string): Promise<string> {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   try {
     if (!STRIPE_SECRET) throw new Error("Stripe secret key is not configured");
@@ -173,12 +184,12 @@ Deno.serve(async (req) => {
     }
 
     return new Response(JSON.stringify({ url: session.url }), {
-      headers: { ...cors, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (err) {
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
-      { status: 400, headers: { ...cors, "Content-Type": "application/json" } },
+      { status: 400, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
     );
   }
 });

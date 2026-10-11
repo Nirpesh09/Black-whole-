@@ -20,8 +20,12 @@ async function tokenFor(userId: string) {
     .eq("user_id", userId)
     .maybeSingle() as { data: { github_token: string | null; github_username: string | null } | null };
   if (keys?.github_token) {
+    // Decrypt connector key (handles legacy plaintext transparently)
+    const { decryptConnectorKey } = await import("./connector-crypto.server");
+    const token = decryptConnectorKey(keys.github_token);
+    if (!token) return null;
     return {
-      access_token: keys.github_token,
+      access_token: token,
       username: keys.github_username,
       avatar_url: null,
     };
