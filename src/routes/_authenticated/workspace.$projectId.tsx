@@ -39,6 +39,7 @@ import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { VercelPublish } from "@/components/workspace/VercelPublish";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
+import { ToolsPanel } from "@/components/workspace/ToolsPanel";
 import { ConsolePanel } from "@/components/agent/run/ConsolePanel";
 import { AgentCore } from "@/components/agent/AgentCore";
 import { BusyCanvas } from "@/components/agent/run/BusyCanvas";
@@ -320,6 +321,7 @@ function Workspace() {
           >
             <Rocket className="h-4 w-4" /> <span className="hidden sm:inline">Publish</span>
           </Button>
+          <ToolsPanel projectId={projectId} projectName={projectQ.data?.name} />
           <UserMenu />
         </div>
       </header>
