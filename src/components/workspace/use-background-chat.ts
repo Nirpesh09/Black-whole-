@@ -1,1 +1,386 @@
-__HOOK__
+// Background-first chat hook: replaces useChat's SSE transport.
+//
+// The agent runs server-side (/api/agent-background drains /api/build-chat in
+// a detached promise), so closing the tab never kills a run. This hook:
+//   - sends prompts to /api/agent-background and polls the run record
+//   - shows live progress as a synthetic assistant message
+//   - reloads the persisted history when the run completes
+//   - resumes watching on mount if a run is still going (user came back)
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { UIMessage } from "ai";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { reportWatcherError } from "@/lib/watcher.functions";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyPart = any;
+
+type HistoryRow = {
+  id: string;
+  role: string;
+  content: string | null;
+  parts: unknown;
+};
+
+/**
+ * A run that was interrupted leaves a tool call with no result behind. Sending
+ * that back to the model fails every later message, so unfinished tool calls
+ * are dropped before the conversation is reused.
+ */
+export function withoutDanglingToolCalls(messages: UIMessage[]): UIMessage[] {
+  return (
+    messages
+      .map((message) => ({
+        ...message,
+        parts: (message.parts ?? []).filter((part) => {
+          if (!part.type?.startsWith("tool-")) return true;
+          const state = (part as { state?: string }).state;
+          return state === "output-available" || state === "output-error";
+        }),
+      }))
+      // A turn with no text or tool result (activity events only) is rejected.
+      .filter((message) =>
+        (message.parts ?? []).some(
+          (part) =>
+            (part.type === "text" && part.text.trim().length > 0) ||
+            part.type === "reasoning" ||
+            part.type === "file" ||
+            part.type.startsWith("tool-"),
+        ),
+      )
+  );
+}
+
+export function toUIMessages(rows: HistoryRow[]): UIMessage[] {
+  return rows.map((r) => {
+    const p = (r.parts ?? {}) as { ui?: AnyPart[] };
+    const parts =
+      Array.isArray(p.ui) && p.ui.length ? p.ui : [{ type: "text", text: r.content ?? "" }];
+    return { id: r.id, role: r.role === "user" ? "user" : "assistant", parts } as UIMessage;
+  });
+}
+
+export type BgRunView = {
+  runId: string;
+  prompt: string;
+  currentStep: string;
+  startedAt: number;
+};
+
+export type BgStatus = "submitted" | "streaming" | "ready" | "error";
+
+// Token holder lives outside React state so the poll loop always has it.
+const tokenRef = { current: "" };
+
+const POLL_MS = 2000;
+const STALL_AFTER_MS = 90_000; // server heartbeats every ~5s; 90s silence = dead
+const BG_MSG_ID = "__bg_run_progress__";
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function useBackgroundChat(opts: {
+  projectId: string;
+  /** Build the POST body for /api/agent-background from the message list. */
+  getBody: (messages: UIMessage[]) => Record<string, unknown>;
+}) {
+  const { projectId, getBody } = opts;
+  const [messages, setMessages] = useState<UIMessage[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [run, setRun] = useState<BgRunView | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const runRef = useRef(run);
+  runRef.current = run;
+  const pollTimer = useRef<number | null>(null);
+  const lastServerUpdateRef = useRef(0);
+  const stallReportedRef = useRef(false);
+  const getBodyRef = useRef(getBody);
+  getBodyRef.current = getBody;
+
+  const status: BgStatus = error ? "error" : run ? "streaming" : "ready";
+  const busy = run !== null;
+
+  const authHeaders = useCallback(
+    () => ({
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${tokenRef.current}`,
+    }),
+    [],
+  );
+
+  const loadHistory = useCallback(async () => {
+    const { data: rows } = await supabase
+      .from("messages")
+      .select("id, role, content, parts")
+      .eq("project_id", projectId)
+      .in("role", ["user", "assistant"])
+      .order("created_at", { ascending: true });
+    const history = toUIMessages((rows as HistoryRow[]) ?? []);
+    setMessages(history);
+    setHistoryLoaded(true);
+    return history;
+  }, [projectId]);
+
+  const stopPolling = useCallback(() => {
+    if (pollTimer.current !== null) {
+      window.clearInterval(pollTimer.current);
+      pollTimer.current = null;
+    }
+  }, []);
+
+  /** Render the run's live timeline as a synthetic assistant message. */
+  const renderProgress = useCallback((timeline: string[]) => {
+    const text = timeline.join("\n");
+    setMessages((prev) => {
+      const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
+      const msg = {
+        id: BG_MSG_ID,
+        role: "assistant",
+        parts: [{ type: "text", text }],
+      } as UIMessage;
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = msg;
+        return next;
+      }
+      return [...prev, msg];
+    });
+  }, []);
+
+  const clearProgressMessage = useCallback(() => {
+    setMessages((prev) => prev.filter((m) => m.id !== BG_MSG_ID));
+  }, []);
+
+  const finishRun = useCallback(
+    async (finalStatus: string, serverError?: string | null) => {
+      stopPolling();
+      setRun(null);
+      clearProgressMessage();
+      if (finalStatus === "failed") {
+        const msg = serverError || "The run failed.";
+        setError(new Error(msg));
+        void reportWatcherError({
+          errorType: "agent_failure",
+          message: `Background agent run failed: ${msg} (project: ${projectId})`,
+          url: typeof window !== "undefined" ? window.location.href : "",
+        }).catch(() => {
+          /* watcher reporting must never break chat */
+        });
+      } else {
+        setError(null);
+      }
+      // The server persisted the real messages; reload (with a retry in case
+      // onFinish's inserts land a beat after the stream closed).
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const history = await loadHistory();
+        const hasAssistant = history.some((m) => m.role === "assistant");
+        if (hasAssistant || attempt === 2) break;
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    },
+    [projectId, loadHistory, stopPolling, clearProgressMessage],
+  );
+
+  const pollOnce = useCallback(async () => {
+    const r = runRef.current;
+    if (!r) return;
+    let json: { run?: AnyPart };
+    try {
+      const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
+        headers: { Authorization: `Bearer ${tokenRef.current}` },
+      });
+      if (!res.ok) return; // transient; try again next tick
+      json = await res.json();
+    } catch {
+      return; // network blip; keep polling
+    }
+    const s = json.run;
+    if (!s) return;
+    lastServerUpdateRef.current = Date.now();
+    const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
+    setRun((prev) =>
+      prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
+    );
+    renderProgress(timeline);
+
+    if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
+      await finishRun(s.status, s.error ?? null);
+    }
+  }, [renderProgress, finishRun]);
+
+  const startPolling = useCallback(
+    (init: { runId: string; prompt: string; startedAt: number }) => {
+      stallReportedRef.current = false;
+      lastServerUpdateRef.current = Date.now();
+      setRun({ ...init, currentStep: "Starting…" });
+      renderProgress(["▶ Agent started — working in background"]);
+      stopPolling();
+      pollTimer.current = window.setInterval(() => {
+        void pollOnce();
+      }, POLL_MS);
+      void pollOnce();
+    },
+    [pollOnce, renderProgress, stopPolling],
+  );
+
+  // Stall watchdog: the server heartbeats the run record every ~5s while the
+  // drain is alive. 90s of silence means the server-side run died.
+  useEffect(() => {
+    if (!run) return;
+    const t = window.setInterval(() => {
+      if (!runRef.current) return;
+      if (Date.now() - lastServerUpdateRef.current <= STALL_AFTER_MS) return;
+      if (!stallReportedRef.current) {
+        stallReportedRef.current = true;
+        void reportWatcherError({
+          errorType: "agent_stall",
+          message: `Background agent run went quiet: no server progress for 90s (project: ${projectId})`,
+          url: typeof window !== "undefined" ? window.location.href : "",
+        }).catch(() => {});
+        toast.error("The run went quiet — the server may have stopped it.", {
+          description: "Your prompt is saved. Please send it again.",
+        });
+      }
+      stopPolling();
+      setRun(null);
+      clearProgressMessage();
+      setError(new Error("The run went quiet with no server progress for 90s."));
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [run, projectId, stopPolling, clearProgressMessage]);
+
+  const sendMessage = useCallback(
+    async ({ text, files }: { text: string; files?: FileList }) => {
+      if (runRef.current) return; // one run at a time; UI disables input while busy
+      setError(null);
+
+      const parts: AnyPart[] = [{ type: "text", text }];
+      if (files && files.length > 0) {
+        for (const f of Array.from(files)) {
+          try {
+            parts.push({
+              type: "file",
+              mediaType: f.type || "application/octet-stream",
+              filename: f.name,
+              url: await fileToDataUrl(f),
+            });
+          } catch {
+            /* skip unreadable file */
+          }
+        }
+      }
+      const userMsg = { id: `user-${Date.now()}`, role: "user", parts } as UIMessage;
+      const next = [...messagesRef.current.filter((m) => m.id !== BG_MSG_ID), userMsg];
+      setMessages(next);
+
+      let runId: string;
+      try {
+        const res = await fetch("/api/agent-background", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next))),
+        });
+        if (!res.ok) {
+          const t = await res.text().catch(() => "");
+          throw new Error(t.slice(0, 200) || `Could not start the run (${res.status}).`);
+        }
+        const data = (await res.json()) as { runId?: string; resumed?: boolean };
+        if (!data.runId) throw new Error("The server did not return a run id.");
+        runId = data.runId;
+        if (data.resumed) toast.info("The agent is already working — watching the live run.");
+      } catch (e) {
+        setError(e instanceof Error ? e : new Error("Could not start the run."));
+        return;
+      }
+      startPolling({ runId, prompt: text, startedAt: Date.now() });
+    },
+    [authHeaders, startPolling],
+  );
+
+  const stop = useCallback(async () => {
+    const r = runRef.current;
+    stopPolling();
+    setRun(null);
+    clearProgressMessage();
+    if (r) {
+      try {
+        await fetch(`/api/agent-background?runId=${r.runId}`, {
+          method: "PATCH",
+          headers: authHeaders(),
+          body: JSON.stringify({ status: "stopped" }),
+        });
+      } catch {
+        /* noop */
+      }
+      await loadHistory();
+    }
+  }, [authHeaders, loadHistory, stopPolling, clearProgressMessage]);
+
+  const regenerate = useCallback(() => {
+    if (runRef.current) return;
+    const lastUser = [...messagesRef.current]
+      .reverse()
+      .find((m) => m.role === "user" && m.id !== BG_MSG_ID);
+    const text =
+      (lastUser?.parts ?? []).find((p: AnyPart) => p?.type === "text")?.text?.trim() ?? "";
+    if (text) void sendMessage({ text });
+  }, [sendMessage]);
+
+  // Mount: token + history + resume any live run (user came back to the tab).
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!alive) return;
+      tokenRef.current = data.session?.access_token ?? "";
+      await loadHistory();
+      if (!alive) return;
+      try {
+        const res = await fetch(
+          `/api/agent-background?projectId=${projectId}&status=running`,
+          { headers: { Authorization: `Bearer ${tokenRef.current}` } },
+        );
+        const data2 = (await res.json()) as { runs?: AnyPart[] };
+        const active = (data2.runs ?? [])[0];
+        if (active && alive) {
+          startPolling({
+            runId: String(active.id),
+            prompt: String(active.prompt ?? ""),
+            startedAt: new Date(active.created_at).getTime(),
+          });
+          toast.info("The agent kept working while you were away — watching it live.");
+        }
+      } catch {
+        /* resume is best-effort */
+      }
+    })();
+    return () => {
+      alive = false;
+      stopPolling();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
+
+  return {
+    messages,
+    setMessages,
+    sendMessage,
+    regenerate,
+    stop,
+    status,
+    error,
+    activeRun: run,
+    historyLoaded,
+    loadHistory,
+    busy,
+  };
+}
