@@ -25,14 +25,32 @@ declare global {
 
 type State = "checking" | "challenge" | "blocked" | "open";
 
+function getVerifiedCookieTimestamp(): number {
+  try {
+    const match = document.cookie.match(/(?:^|;\s*)bh_verified=([^;]+)/);
+    const raw = match?.[1];
+    if (!raw) return 0;
+    const ts = Number(raw.split(".")[0]);
+    return Number.isFinite(ts) ? ts : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function initialGateState(): State {
   try {
-    if (typeof window === "undefined" || typeof localStorage === "undefined") return "checking";
+    if (typeof window === "undefined") return "checking";
     if (BOT.test(navigator.userAgent)) return "open";
-    const passed = Number(localStorage.getItem(KEY) ?? 0);
-    if (passed && Date.now() - passed < TTL) return "open";
-    const limited = Number(localStorage.getItem(UNVERIFIED_KEY) ?? 0);
-    if (limited && Date.now() - limited < TTL) return "open";
+    // 1. Domain-wide signed cookie (works across www/apex, survives localStorage clears)
+    const cookieTs = getVerifiedCookieTimestamp();
+    if (cookieTs && Date.now() - cookieTs < TTL) return "open";
+    // 2. localStorage fallback (fast path)
+    if (typeof localStorage !== "undefined") {
+      const passed = Number(localStorage.getItem(KEY) ?? 0);
+      if (passed && Date.now() - passed < TTL) return "open";
+      const limited = Number(localStorage.getItem(UNVERIFIED_KEY) ?? 0);
+      if (limited && Date.now() - limited < TTL) return "open";
+    }
   } catch {
     /* storage unavailable — fall through to checking */
   }

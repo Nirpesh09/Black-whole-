@@ -27,12 +27,71 @@ export async function verifyTurnstileToken(
   const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
     body,
-    // A hung Cloudflare API must never hang the verification forever.
     signal: AbortSignal.timeout(10_000),
   });
   const json = (await res.json().catch(() => ({}))) as { success?: boolean };
   return json.success === true;
 }
+
+// ─── Verified session cookie ────────────────────────────────────────────────
+// On successful verification the server sets a signed cookie (domain-wide, 12h)
+// so the gate is remembered across www/apex, page reloads, and browser restarts.
+// The cookie is readable by JS (not httpOnly) so the client gate can check it
+// synchronously on load; the signature prevents forgery.
+
+const VERIFIED_COOKIE = "bh_verified";
+const VERIFIED_MAX_AGE = 12 * 60 * 60; // 12h
+
+function gateSecret(): string {
+  return (
+    process.env["SITE_GATE_SECRET"] ??
+    process.env["TURNSTILE_SECRET_KEY"] ??
+    "dev-only-insecure-secret"
+  );
+}
+
+function signVerified(timestamp: string): string {
+  return createHmac("sha256", gateSecret()).update(`verified.${timestamp}`).digest("hex");
+}
+
+/** Set the signed verified cookie after a successful challenge. */
+function setVerifiedCookie() {
+  const ts = String(Date.now());
+  const sig = signVerified(ts);
+  // domain=.blackwhole.online covers apex + www + all subdomains
+  const isProd = (process.env["NODE_ENV"] ?? "development") === "production";
+  setCookie(VERIFIED_COOKIE, `${ts}.${sig}`, {
+    path: "/",
+    maxAge: VERIFIED_MAX_AGE,
+    sameSite: "lax",
+    secure: isProd,
+    ...(isProd ? { domain: ".blackwhole.online" } : {}),
+  });
+}
+
+/** True when the value is a validly-signed verified cookie within TTL. */
+export function isVerifiedCookieValid(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  const [ts, sig] = raw.split(".");
+  if (!ts || !sig) return false;
+  const age = Date.now() - Number(ts);
+  if (!Number.isFinite(age) || age < 0 || age > VERIFIED_MAX_AGE * 1000) return false;
+  const expected = signVerified(ts);
+  if (sig.length !== expected.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(sig, "utf8"), Buffer.from(expected, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+/** Server function: check if the request has a valid verified cookie. */
+export const hasVerifiedSession = createServerFn({ method: "GET" }).handler(async () => {
+  const req = getRequest();
+  const cookieHeader = req?.headers.get("cookie") ?? "";
+  const match = cookieHeader.match(/(?:^|;\s*)bh_verified=([^;]+)/);
+  return { verified: isVerifiedCookieValid(match?.[1]) };
+});
 
 /**
  * Visitor gate: blocks VPN / proxy / Tor networks and verifies the
@@ -60,25 +119,18 @@ export const verifySiteVisitor = createServerFn({ method: "POST" })
     if (!verified) {
       return { ok: false as const, reason: "challenge" as const, message: "Verification failed. Please try again." };
     }
+    // Remember the verification domain-wide via signed cookie (12h)
+    setVerifiedCookie();
     return { ok: true as const };
   });
 
 // ─── Limited (unverified) access ────────────────────────────────────────────
-// When the Turnstile widget cannot load (CSP/ad-blocker/network), the visitor
-// may continue with limited access. The server sets a signed, httpOnly cookie;
-// sensitive API routes then require a valid Turnstile token per request
-// (see assertVisitorAllowed) until the visitor completes the normal gate.
-
 const LIMITED_COOKIE = "bh_limited";
 const LIMITED_VALUE = "limited-v1";
-const LIMITED_MAX_AGE = 12 * 60 * 60; // 12h, matches the gate TTL
+const LIMITED_MAX_AGE = 12 * 60 * 60;
 
 function limitedSecret(): string {
-  return (
-    process.env["SITE_GATE_SECRET"] ??
-    process.env["TURNSTILE_SECRET_KEY"] ??
-    "dev-only-insecure-secret"
-  );
+  return gateSecret();
 }
 
 function signLimited(): string {
@@ -87,12 +139,14 @@ function signLimited(): string {
 
 /** Grant the caller a signed limited-access session cookie. */
 export const grantLimitedAccess = createServerFn({ method: "POST" }).handler(async () => {
+  const isProd = (process.env["NODE_ENV"] ?? "development") === "production";
   setCookie(LIMITED_COOKIE, `${LIMITED_VALUE}.${signLimited()}`, {
     path: "/",
     maxAge: LIMITED_MAX_AGE,
     httpOnly: true,
     sameSite: "lax",
-    secure: true,
+    secure: isProd,
+    ...(isProd ? { domain: ".blackwhole.online" } : {}),
   });
   return { ok: true as const };
 });
@@ -115,10 +169,8 @@ export function isLimitedSession(req: Request): boolean {
 }
 
 /**
- * For sensitive API routes (build-chat, superagent-chat): visitors on a
- * limited (unverified) session must present a valid Turnstile token with each
- * request via the `x-turnstile-token` header. Returns null when the request is
- * allowed, otherwise a 403 Response.
+ * For sensitive API routes: visitors on a limited session must present a valid
+ * Turnstile token per request. Returns null when allowed, else 403 Response.
  */
 export async function assertVisitorAllowed(req: Request): Promise<Response | null> {
   if (!isLimitedSession(req)) return null;
