@@ -33,7 +33,6 @@ import {
 import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
-  ActionGroupPill,
   CopyMessageButton,
   InlineDiffs,
   LiveStatusLine,
@@ -175,9 +174,7 @@ function Bubble({
             honest, both streamed from the server, never fabricated. */}
         <IntentFrame parts={parts} />
         <ThinkingStream parts={parts} streaming={streaming} />
-        {/* Replit-style: grouped tool actions + inline file diffs, rendered
-            from the real streamed parts — during the run and after it. */}
-        <ActionGroupPill parts={parts} streaming={streaming} />
+        {/* Inline file diffs, rendered from the real streamed parts. */}
         <InlineDiffs parts={parts} />
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}

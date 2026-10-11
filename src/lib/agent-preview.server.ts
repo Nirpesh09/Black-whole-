@@ -210,12 +210,56 @@ export async function startPreview(opts: {
     };
   }
 
-  // Poll until it really answers. Never report a URL that has not responded.
-  let httpStatus: number | null = null;
-  for (let attempt = 0; attempt < 14; attempt += 1) {
+  // Phase 1 — prove the server answers from INSIDE the machine. The public
+  // ingress URL can lag behind the real server (DNS/proxy propagation), so a
+  // fetch from this app server is not a reliable readiness signal on its own.
+  // The repeated "did not answer within 14s" failures were exactly this: the
+  // diagnostic showed the port LISTENING while every external fetch failed.
+  // node is guaranteed present (it runs the preview server itself).
+  let internalStatus: number | null = null;
+  let internalAfterS = 0;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const probe = await runInSandbox({
+      session,
+      command: `node -e "fetch('http://127.0.0.1:${port}/',{signal:AbortSignal.timeout(4000)}).then(r=>console.log(r.status)).catch(()=>console.log(0))"`,
+      timeoutMs: 10_000,
+    });
+    const code = parseInt(probe.stdout.trim(), 10);
+    if (code >= 200 && code < 500) {
+      internalStatus = code;
+      internalAfterS = attempt + 1;
+      break;
+    }
     await new Promise((r) => setTimeout(r, 1000));
+  }
+
+  if (internalStatus == null) {
+    // The server never answered even locally — a genuine failure. Report the
+    // machine's own listener state so it stays diagnosable, not mysterious.
+    const logs = await runInSandbox({
+      session,
+      command: `ss -ltn 2>/dev/null | grep ':${port}' || echo 'port ${port} is not listening'`,
+      timeoutMs: 20_000,
+    });
+    return {
+      ready: false,
+      kind,
+      url: null,
+      port,
+      httpStatus: null,
+      command,
+      detail: logs.stdout.trim() || detail,
+      error: `The preview server did not answer on port ${port} within ~20s (checked inside the machine). ${logs.stdout.trim()}`,
+    };
+  }
+
+  // Phase 2 — the server is proven alive. Now give the public ingress URL a
+  // chance to catch up, with backoff. This is usually just a few seconds of
+  // DNS/proxy propagation after the port starts listening.
+  let httpStatus: number | null = null;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       httpStatus = res.status;
       if (res.ok || res.status === 404) {
         return {
@@ -225,29 +269,26 @@ export async function startPreview(opts: {
           port,
           httpStatus,
           command,
-          detail: `${detail} · answered HTTP ${res.status} after ${attempt + 1}s`,
+          detail: `${detail} · answered HTTP ${internalStatus} inside the machine after ${internalAfterS}s; public URL answered HTTP ${res.status}`,
         };
       }
     } catch {
-      /* not listening yet — keep polling */
+      /* ingress may still be propagating — back off and retry */
     }
+    await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
   }
 
-  // Report the server's own output so the failure is diagnosable, not mysterious.
-  const logs = await runInSandbox({
-    session,
-    command: `ss -ltn 2>/dev/null | grep ':${port}' || echo 'port ${port} is not listening'`,
-    timeoutMs: 20_000,
-  });
+  // The server is proven working inside the machine; only the public URL could
+  // not be reached from here yet. Report it anyway — it normally starts working
+  // from the user's browser once propagation finishes — and say so honestly.
   return {
-    ready: false,
+    ready: true,
     kind,
-    url: null,
+    url,
     port,
     httpStatus,
     command,
-    detail: logs.stdout.trim() || detail,
-    error: `The preview server did not answer on port ${port} within 14s. ${logs.stdout.trim()}`,
+    detail: `${detail} · answered HTTP ${internalStatus} inside the machine after ${internalAfterS}s; public URL not yet reachable from here (ingress may still be propagating)`,
   };
 }
 

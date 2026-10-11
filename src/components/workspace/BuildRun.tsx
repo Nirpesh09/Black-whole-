@@ -14,8 +14,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { OrbState } from "thinking-orbs";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
-import { summaryFromParts } from "@/lib/agent-run-summary";
-import { RunSummaryCard } from "./RunSummaryCard";
 import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
@@ -114,11 +112,9 @@ export function BuildRunOrb({
   );
 }
 
-/** Once the run settles: the model's closing text plus the real end-of-run
-    report card (strict verdict, file diffs, failed commands, proven preview). */
+/** Once the run settles: the model's closing text as a plain chat message.
+    No status card, no stat boxes — the workspace reads like a clean AI chat. */
 export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
-  const summary = useMemo(() => summaryFromParts(parts), [parts]);
-
   // The model's closing text is the summary body — take the last text chunk
   // (the first one is the pre-build intent sentence).
   const body = useMemo(() => {
@@ -128,17 +124,11 @@ export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
     return texts.at(-1) ?? "";
   }, [parts]);
 
-  if (!body && !summary) return null;
+  if (!body) return null;
 
   return (
-    <div className="min-w-0 space-y-2">
-      {body && (
-        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
-          {body}
-        </div>
-      )}
-
-      {summary && <RunSummaryCard summary={summary} />}
+    <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
+      {body}
     </div>
   );
 }
