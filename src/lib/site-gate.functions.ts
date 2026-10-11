@@ -106,8 +106,12 @@ export const verifySiteVisitor = createServerFn({ method: "POST" })
     const ip = req?.headers ? clientIp(req.headers) : null;
 
     if (ip) {
-      const intel = await ipIntel(ip);
-      if (intel.vpn || intel.proxy || intel.tor) {
+      // Timeout the IP intel check — never let it hang verification
+      const intel = await Promise.race([
+        ipIntel(ip),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+      ]);
+      if (intel && (intel.vpn || intel.proxy || intel.tor)) {
         const kind = [intel.vpn && "VPN", intel.proxy && "proxy", intel.tor && "Tor"]
           .filter(Boolean)
           .join(" / ");

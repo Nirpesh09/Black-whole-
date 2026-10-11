@@ -11,6 +11,8 @@ const BOT = /bot|crawl|spider|slurp|lighthouse|facebookexternalhit|preview/i;
 const MAX_ATTEMPTS = 3;
 const WIDGET_TIMEOUT_MS = 60000;
 const MANUAL_PROMPT_MS = 8000;
+const MOUNT_TIMEOUT_MS = 12000;
+const VERIFY_TIMEOUT_MS = 15000;
 
 declare global {
   interface Window {
@@ -100,9 +102,15 @@ export function SiteGate({ children }: { children: ReactNode }) {
       setShowManual(false);
       setVerifying(false);
       setState("checking");
-      
+
       try {
-        const result = await verify({ data: { token } });
+        // Client-side timeout: never hang forever on the server call
+        const result = await Promise.race([
+          verify({ data: { token } }),
+          new Promise<never>((_, reject) =>
+            window.setTimeout(() => reject(new Error("verify-timeout")), VERIFY_TIMEOUT_MS)
+          ),
+        ]);
         if (result.ok) {
           try {
             localStorage.setItem(KEY, String(Date.now()));
@@ -149,6 +157,10 @@ export function SiteGate({ children }: { children: ReactNode }) {
             ? braveMsg
             : code === "widget-blocked"
               ? blockedMsg
+              : code === "script-timeout" || code === "script"
+              ? "The security script couldn't load (network or content blocker). Check your connection, disable blockers for this site, then retry."
+              : code === "config-timeout" || code === "verify-timeout"
+              ? "The verification server is taking too long. Check your connection and retry."
               : "The Cloudflare check couldn't load. You can retry, or continue with limited access.",
       );
       setState("blocked");
@@ -204,6 +216,16 @@ export function SiteGate({ children }: { children: ReactNode }) {
       }
     };
 
+    // If script + config aren't both ready in time, don't hang on spinner forever
+    later(() => {
+      if (!settled.current && !scriptReady) {
+        fail("script-timeout");
+      } else if (!settled.current && !configReady) {
+        // Config failed but script is ready — try server-only verification
+        fail("config-timeout");
+      }
+    }, MOUNT_TIMEOUT_MS);
+
     const preloadScript = (onReady?: () => void) => {
       if (window.turnstile) {
         scriptReady = true;
@@ -254,10 +276,15 @@ export function SiteGate({ children }: { children: ReactNode }) {
       if (window.turnstile && widgetId.current) {
         window.turnstile.execute(widgetId.current);
       } else if (box.current && window.turnstile) {
+        // Re-render WITH callbacks — without them verification can never complete
+        try { if (widgetId.current) window.turnstile.remove(widgetId.current); } catch { /* ignore */ }
         widgetId.current = window.turnstile.render(box.current, {
           sitekey: (window as unknown as { __bhSiteKey?: string }).__bhSiteKey ?? "",
           theme: "light",
           appearance: "always",
+          callback: (token: string) => submit(token),
+          "error-callback": (code: string) => fail(String(code)),
+          "expired-callback": () => window.turnstile?.reset(widgetId.current ?? undefined),
         });
         if (widgetId.current) window.turnstile.execute(widgetId.current);
       }
