@@ -531,11 +531,11 @@ function DashboardHome() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="relative -mx-6 mt-0 min-h-screen border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-24 sm:py-32"
+          className="relative -mx-6 mt-0 border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-16 sm:py-20"
         >
           {/* Top glow divider */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent" />
-          <div className="mb-6 flex items-center justify-between">
+          <div className="mb-8 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <LayoutTemplate className="h-5 w-5 text-indigo-300" />
               <h2 className="text-xl font-semibold tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
@@ -551,7 +551,7 @@ function DashboardHome() {
             </Link>
           </div>
 
-          <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {FEATURED_TEMPLATES.map((t) => (
               <TemplateCard key={t.id} template={t} onUse={useTemplate} />
             ))}
@@ -564,7 +564,7 @@ function DashboardHome() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.7, ease: "easeOut" }}
-          className="relative -mx-6 flex min-h-screen flex-col items-center justify-center border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-24 text-center"
+          className="relative -mx-6 flex flex-col items-center justify-center border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-20 sm:py-28 text-center"
         >
           <motion.h2
             initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
