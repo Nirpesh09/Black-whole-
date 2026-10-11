@@ -30,10 +30,12 @@ export function SilkBackground() {
     const noiseIntensity = 0.8;
 
     const resizeCanvas = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // No DPR scaling: putImageData() ignores the canvas transform, so a
+      // DPR-scaled backing store shows the pattern on only part of the screen.
+      // The soft silk texture upscales cleanly at 1x.
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     };
 
     resizeCanvas();
