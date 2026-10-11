@@ -34,6 +34,7 @@ import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
   CopyMessageButton,
   InlineDiffs,
+  LiveActivityFeed,
   LiveStatusLine,
   RunDuration,
 } from "@/components/workspace/AgentUx";
@@ -134,7 +135,12 @@ function Bubble({
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
         {streaming ? (
-          <BuildRunOrb parts={parts} streaming={streaming} startedAt={startedAt} onStop={onStop} />
+          <>
+            <BuildRunOrb parts={parts} streaming={streaming} startedAt={startedAt} onStop={onStop} />
+            {/* Live step-by-step feed — every file write, command, and tool
+                call appears here the moment it happens. */}
+            <LiveActivityFeed parts={parts} streaming={streaming} />
+          </>
         ) : awaiting ? (
           plainText && (
             <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">

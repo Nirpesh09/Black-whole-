@@ -7,20 +7,24 @@
 //  - CopyMessageButton: copy the agent's message text.
 //  - LiveStatusLine: streaming status text pinned above the composer while
 //    the agent works ("Working — Editing files…").
+//  - LiveActivityFeed: live scrolling feed of every agent step as it happens
+//    ("Writing src/App.tsx..." → "Wrote src/App.tsx") — clean inline text.
 //  - RunDuration: "Worked for N minutes" summary after a run completes.
 //
 // Everything renders from the real streamed parts via collectActivity —
 // nothing is fabricated.
 // ---------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Brain,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
+  Loader2,
   SquareTerminal,
+  X,
 } from "lucide-react";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
@@ -205,5 +209,67 @@ export function RunDuration({ startedAt }: { startedAt?: number }) {
     <span className="text-[11px] tabular-nums text-slate-400">
       Worked for {formatDuration(endedAt - startedAt)}
     </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LiveActivityFeed — live scrolling feed of every agent step.
+//
+// While the agent works, every step (file writes, commands, tool calls) is
+// rendered as a clean inline text line the moment it arrives. No cards,
+// no boxes — just the honest live stream of what the agent is doing:
+//
+//   ✎ Writing src/components/Hero.tsx...
+//   ✓ Wrote src/components/Hero.tsx
+//   ⚙ Running npm run build...
+//   ✓ Build passed in 4.2s
+// ---------------------------------------------------------------------------
+
+function stepIcon(status: "running" | "done" | "error") {
+  if (status === "running")
+    return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-indigo-500" />;
+  if (status === "done")
+    return <Check className="h-3 w-3 shrink-0 text-emerald-500" />;
+  return <X className="h-3 w-3 shrink-0 text-red-500" />;
+}
+
+export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
+  const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stepCount = activity.steps.length;
+
+  // Auto-scroll to the latest step as new ones arrive.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [stepCount]);
+
+  if (!streaming || !activity.steps.length) return null;
+
+  return (
+    <div
+      ref={scrollRef}
+      className="max-h-44 space-y-1 overflow-y-auto py-1 pr-1"
+      aria-live="polite"
+      aria-label="Live agent activity"
+    >
+      {activity.steps.map((step) => (
+        <div key={step.key} className="flex items-start gap-2 text-[12px] leading-5">
+          <span className="mt-1">{stepIcon(step.status)}</span>
+          <span className="min-w-0">
+            <span className={step.status === "error" ? "text-red-600" : "text-slate-600"}>
+              {step.label}
+            </span>
+            {step.detail && (
+              <span className="ml-1 truncate text-slate-400">{step.detail}</span>
+            )}
+            {step.status === "running" && <span className="animate-pulse text-slate-400">…</span>}
+            {step.status === "error" && step.error && (
+              <span className="ml-1 text-red-500">{step.error.slice(0, 120)}</span>
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
