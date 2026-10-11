@@ -313,6 +313,7 @@ const NAV_LINKS = [
   { label: "Projects", to: "/projects" },
   { label: "Templates", to: "/templates" },
   { label: "Connectors", to: "/agent/connectors" },
+  { label: "Docs", to: "/docs" },
 ] as const;
 
 function TopBar({ projects }: { projects: Project[] }) {
