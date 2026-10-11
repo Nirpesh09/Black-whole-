@@ -59,6 +59,44 @@ const SUGGESTIONS = [
   { icon: LayoutDashboard, label: "AI dashboard", prompt: "Build an analytics dashboard with stat cards, charts, data tables, and a sidebar navigation. Dark theme." },
 ];
 
+/* ── Rotating hero phrases ─────────────────────────────────────────────── */
+
+const HERO_PHRASES = [
+  "What do you want to build?",
+  "It's 100% free, start building",
+  "Ship your idea tonight",
+];
+
+function RotatingHeadline() {
+  const reduceMotion = useReducedMotion();
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const id = window.setInterval(() => {
+      setIndex((i) => (i + 1) % HERO_PHRASES.length);
+    }, 3500);
+    return () => window.clearInterval(id);
+  }, [reduceMotion]);
+
+  return (
+    <h1 className="flex min-h-[3.2em] items-center justify-center text-center text-4xl font-semibold tracking-tight text-white drop-shadow-[0_2px_20px_rgba(0,0,0,0.6)] sm:text-5xl md:text-6xl">
+      <AnimatePresence mode="wait">
+        <motion.span
+          key={index}
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -24 }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+          className="block"
+        >
+          {HERO_PHRASES[index]}
+        </motion.span>
+      </AnimatePresence>
+    </h1>
+  );
+}
+
 /* ── Featured templates ───────────────────────────────────────────────── */
 
 const FEATURED_TEMPLATES: WebsiteTemplate[] = (() => {
@@ -455,12 +493,7 @@ function DashboardHome() {
           transition={{ duration: 0.5, ease: "easeOut" }}
           className="mx-auto max-w-3xl pt-16 text-center sm:pt-24"
         >
-          <h1 className="text-4xl font-semibold tracking-tight drop-shadow-[0_2px_20px_rgba(0,0,0,0.6)] sm:text-5xl">
-            What do you want to{" "}
-            <span className="bg-gradient-to-r from-indigo-300 via-violet-300 to-fuchsia-300 bg-clip-text text-transparent">
-              build?
-            </span>
-          </h1>
+          <RotatingHeadline />
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-zinc-300 drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
             Describe your idea and Black Whole turns it into a real, working web app — design,
             code, and deployment handled.
@@ -529,6 +562,63 @@ function DashboardHome() {
               <TemplateCard key={t.id} template={t} onUse={useTemplate} />
             ))}
           </div>
+        </motion.section>
+
+        {/* ── Brand section ── */}
+        <motion.section
+          initial={reduceMotion ? false : { opacity: 0, y: 40 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-80px" }}
+          transition={{ duration: 0.7, ease: "easeOut" }}
+          className="mt-32 text-center sm:mt-44"
+        >
+          <motion.h2
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+            className="bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-6xl font-bold tracking-tight text-transparent drop-shadow-[0_4px_30px_rgba(0,0,0,0.5)] sm:text-8xl"
+          >
+            Black Whole
+          </motion.h2>
+          <p className="mx-auto mt-6 max-w-2xl text-lg text-zinc-300 drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
+            The AI that builds your ideas into real websites.
+          </p>
+
+          <div className="mx-auto mt-10 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
+            {[
+              { icon: Zap, title: "Prompt to website", desc: "Describe it in words. Get a live site in minutes." },
+              { icon: Rocket, title: "Publish instantly", desc: "One click and your site is live for the world." },
+              { icon: LayoutTemplate, title: "100% free to start", desc: "No card required. Build your first apps free." },
+            ].map((f, i) => (
+              <motion.div
+                key={f.title}
+                initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: i * 0.12, ease: "easeOut" }}
+                className="rounded-2xl border border-white/10 bg-black/60 p-5 backdrop-blur-md"
+              >
+                <f.icon className="h-6 w-6 text-indigo-300" />
+                <h3 className="mt-3 font-semibold text-white">{f.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{f.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          <motion.button
+            whileHover={reduceMotion ? undefined : { scale: 1.04 }}
+            whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 400, damping: 22 }}
+            onClick={() => {
+              window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+              promptRef.current?.focus();
+            }}
+            className="mt-10 inline-flex items-center gap-2 rounded-full bg-white px-8 py-3.5 text-sm font-semibold text-black shadow-[0_8px_40px_-8px_rgba(255,255,255,0.4)] transition-shadow hover:shadow-[0_8px_50px_-4px_rgba(255,255,255,0.5)]"
+          >
+            Start building free
+            <ArrowRight className="h-4 w-4" />
+          </motion.button>
         </motion.section>
       </main>
     </div>
