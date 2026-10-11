@@ -92,14 +92,14 @@ export function SiteGate({ children }: { children: ReactNode }) {
           setState("open");
           return;
         }
-        throw new Error(result.error || "verification failed");
+        throw new Error(result.message || "verification failed");
       } catch (err) {
         fail(err instanceof Error ? err.message : "verify");
       }
     };
 
     const fail = (code: string) => {
-      if (settled.current && state === "open") return;
+      if (localStorage.getItem(KEY) && settled.current) return;
       attempts.current += 1;
       if (attempts.current < MAX_ATTEMPTS) {
         setRetrying(true);

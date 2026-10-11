@@ -9,7 +9,7 @@ import { EmailChangeEmail } from '@/lib/email-templates/email-change'
 import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
 // Configuration
-const SITE_NAME = "Black Hole"
+const SITE_NAME = "Black Whole"
 const SENDER_DOMAIN = "notify.blackwhole.online"
 const ROOT_DOMAIN = "blackwhole.online"
 const FROM_DOMAIN = "notify.blackwhole.online"
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           apiKey: process.env['LOVABLE_API_KEY']!,
           from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
           senderDomain: SENDER_DOMAIN,
+          replyTo: 'support@blackwhole.online',
           sendUrl: process.env['LOVABLE_SEND_URL'],
           emails: {
             signup: {

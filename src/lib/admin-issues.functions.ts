@@ -26,8 +26,8 @@ export type AdminIssueReport = {
 
 async function requireAdmin(context: unknown) {
   const ctx = context as { userId?: string; supabase?: any };
-  if (!ctx.userId) throw new Error("Please sign in.");
-  await assertAdmin(ctx.userId);
+  if (!ctx.userId || !ctx.supabase) throw new Error("Please sign in.");
+  await assertAdmin(ctx.supabase, ctx.userId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return { supabaseAdmin, adminId: ctx.userId };
 }

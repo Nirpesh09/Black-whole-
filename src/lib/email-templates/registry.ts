@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { template as adminBrowserAlert } from './admin-browser-alert'
+import { template as welcome } from './welcome'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -20,4 +21,5 @@ export interface TemplateEntry {
  */
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'admin-browser-alert': adminBrowserAlert,
+  'welcome': welcome,
 }

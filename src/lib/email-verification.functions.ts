@@ -53,10 +53,9 @@ export async function issueEmailVerificationCode(
 }
 
 
-/** Marks the profile verified and sends the welcome email exactly once. */
+/** Marks verification complete; welcome is sent after successful sign-in. */
 async function markVerifiedAndWelcome(userId: string, email: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { sendWelcomeEmail } = await import("./auth-emails.server");
 
   const { data: profile } = await supabaseAdmin
     .from("profiles")
@@ -70,7 +69,6 @@ async function markVerifiedAndWelcome(userId: string, email: string) {
     .update({ email_verified_at: new Date().toISOString() })
     .eq("id", userId);
 
-  void sendWelcomeEmail(email).catch(() => undefined);
 }
 
 
