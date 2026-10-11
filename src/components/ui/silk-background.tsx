@@ -1,11 +1,24 @@
 'use client';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
+/**
+ * Full-screen silk background, rendered via portal to document.body.
+ * The portal escapes every transformed ancestor (e.g. framer-motion page
+ * transitions), which would otherwise become the containing block for
+ * `position: fixed` and clip the canvas with a hard edge.
+ */
 export function SilkBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number>();
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -20,8 +33,6 @@ export function SilkBackground() {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = window.innerWidth * dpr;
       canvas.height = window.innerHeight * dpr;
-      canvas.style.width = window.innerWidth + 'px';
-      canvas.style.height = window.innerHeight + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
@@ -123,14 +134,25 @@ export function SilkBackground() {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, []);
+  }, [mounted]);
 
-  return (
+  if (!mounted || typeof document === 'undefined') return null;
+
+  return createPortal(
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 h-full w-full"
-      style={{ zIndex: 0 }}
       aria-hidden
-    />
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        width: '100vw',
+        height: '100vh',
+        zIndex: 0,
+        pointerEvents: 'none',
+      }}
+    />,
+    document.body,
   );
 }

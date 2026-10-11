@@ -381,28 +381,20 @@ function TemplateCard({
       whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       transition={{ type: "spring", stiffness: 300, damping: 24 }}
       onClick={() => onUse(template)}
-      className="group w-64 shrink-0 snap-start overflow-hidden rounded-2xl border border-white/[0.08] bg-black/60 text-left backdrop-blur-md transition-colors hover:border-white/[0.16]"
+      className="group w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
     >
-      {/* Mini browser mockup in template palette */}
-      <div className="relative h-32 p-3" style={{ backgroundColor: template.palette.bg }}>
-        <div className="flex h-full flex-col overflow-hidden rounded-lg border border-black/10 bg-white/[0.04]">
-          <div className="flex items-center gap-1 border-b border-black/10 px-2 py-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-black/20" />
-            <span className="h-1.5 w-1.5 rounded-full bg-black/20" />
-            <span className="h-1.5 w-1.5 rounded-full bg-black/20" />
-          </div>
-          <div className="flex flex-1 flex-col items-start justify-center gap-1.5 p-3">
-            <div
-              className="h-2.5 w-3/4 rounded-full"
-              style={{ backgroundColor: template.palette.accent }}
-            />
-            <div className="h-1.5 w-1/2 rounded-full bg-black/15" />
-            <div
-              className="mt-1 h-5 w-16 rounded-full"
-              style={{ backgroundColor: template.palette.accent2 }}
-            />
-          </div>
-        </div>
+      {/* Real generated preview thumbnail (graceful gradient fallback until JPGs are uploaded) */}
+      <div className="relative h-36 overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-700 to-purple-900">
+        <img
+          src={`/templates/thumbs/${template.category}.jpg`}
+          alt={`${template.name} preview`}
+          loading="lazy"
+          onError={(e) => {
+            (e.target as HTMLImageElement).style.display = "none";
+          }}
+          className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
           <span className="rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-black">
             Use template
@@ -485,13 +477,13 @@ function DashboardHome() {
       <TopBar projects={projectList} />
       <CommandPalette />
 
-      <main className="relative z-10 mx-auto max-w-6xl px-6 pb-24">
+      <main className="relative z-10 mx-auto max-w-6xl px-6">
         {/* ── Hero: prompt-first ── */}
         <motion.section
           initial={reduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="mx-auto max-w-3xl pt-16 text-center sm:pt-24"
+          className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center"
         >
           <RotatingHeadline />
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-zinc-300 drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
@@ -539,8 +531,10 @@ function DashboardHome() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="mt-24 sm:mt-32"
+          className="relative -mx-6 mt-0 min-h-screen border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-24 sm:py-32"
         >
+          {/* Top glow divider */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent" />
           <div className="mb-6 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <LayoutTemplate className="h-5 w-5 text-indigo-300" />
@@ -570,7 +564,7 @@ function DashboardHome() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.7, ease: "easeOut" }}
-          className="mt-32 text-center sm:mt-44"
+          className="relative -mx-6 flex min-h-screen flex-col items-center justify-center border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-24 text-center"
         >
           <motion.h2
             initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
