@@ -1,70 +1,256 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { ArrowLeft, Plus, Search } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { Plus, Search, ArrowUpRight, X, LayoutGrid, List } from "lucide-react";
 import { listProjects } from "@/lib/projects.functions";
-import { projectTitle, safePreview } from "@/lib/safe-preview";
-import { WarpWordmark } from "@/components/WarpLogo";
-import { UserMenu } from "@/components/cosmic/user-menu";
-import { Button } from "@/components/ui/button";
+import { AnimatedButton, AnimatedIconButton } from "@/components/ui/animated-button";
+import { AnimatedSidebar } from "@/components/dashboard-v3/animated-sidebar";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/projects")({
-  head: () => ({ meta: [
-    { title: "Projects — Black Whole" },
-    { name: "description", content: "Browse and continue your Black Whole projects." },
-    { property: "og:title", content: "Projects — Black Whole" },
-    { property: "og:description", content: "Browse and continue your Black Whole projects." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary" },
-    { name: "robots", content: "noindex" },
-  ] }),
+  head: () => ({
+    meta: [
+      { title: "Projects — Black Whole" },
+      { name: "description", content: "Browse and continue your Black Whole projects." },
+      { property: "og:title", content: "Projects — Black Whole" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   component: ProjectsPage,
 });
 
-type Project = { id: string; name: string | null; status: string | null; published: boolean | null; updated_at: string | null; prompt: string | null; preview_html: string | null };
+const gridVariants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.06 } },
+};
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 28, scale: 0.97 },
+  show: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { type: "spring" as const, stiffness: 300, damping: 26 },
+  },
+  exit: { opacity: 0, scale: 0.94, transition: { duration: 0.18 } },
+};
 
 function ProjectsPage() {
   const fetchProjects = useServerFn(listProjects);
+  const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState("");
-  const query = useQuery({ queryKey: ["dashboard-projects"], queryFn: async () => await fetchProjects() as Project[], staleTime: 20_000 });
-  const visible = useMemo(() => (query.data ?? []).filter((project) => {
-    const needle = search.trim().toLowerCase();
-    return !needle || projectTitle(project).toLowerCase().includes(needle) || project.prompt?.toLowerCase().includes(needle);
-  }), [query.data, search]);
+  const [view, setView] = useState<"grid" | "list">("grid");
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["projects-page"],
+    queryFn: async () => await fetchProjects(),
+  });
+
+  const projects = useMemo(() => {
+    const list = ((data as any[]) ?? []);
+    if (!search.trim()) return list;
+    const q = search.toLowerCase();
+    return list.filter(
+      (p) =>
+        (p.name ?? "").toLowerCase().includes(q) ||
+        (p.prompt ?? "").toLowerCase().includes(q),
+    );
+  }, [data, search]);
 
   return (
-    <div className="workspace-root min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-background/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-8">
-          <Link to="/" aria-label="Black Whole home"><WarpWordmark /></Link>
-          <div className="ml-auto"><UserMenu showCredits={false} /></div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <Button asChild variant="ghost" size="sm" className="mb-5 -ml-3 text-muted-foreground"><Link to="/dashboard"><ArrowLeft /> Studio</Link></Button>
-            <p className="text-xs font-semibold uppercase text-primary">Your work</p>
-            <h1 className="mt-2 font-display text-4xl font-bold">Projects</h1>
-          </div>
-          <Button asChild><Link to="/dashboard"><Plus /> New project</Link></Button>
-        </div>
-        <div className="relative mt-8 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects" className="h-11 w-full rounded-md border border-input bg-card pl-10 pr-3 text-sm outline-none focus:border-primary" />
-        </div>
-        {query.isLoading ? (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0,1,2].map((n) => <div key={n} className="h-64 animate-pulse rounded-md bg-card" />)}</div>
-        ) : visible.length ? (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visible.map((project) => (
-            <Link key={project.id} to="/workspace/$projectId" params={{ projectId: project.id }} className="studio-panel group overflow-hidden rounded-md transition hover:-translate-y-1 hover:border-primary/40">
-              <div className="h-40 overflow-hidden border-b border-border bg-background"><iframe title={`${projectTitle(project)} preview`} srcDoc={safePreview(project.preview_html)} sandbox="" className="pointer-events-none h-[320px] w-[200%] origin-top-left scale-50 bg-card" /></div>
-              <div className="p-4"><div className="flex items-center justify-between gap-3"><h2 className="truncate font-display font-semibold">{projectTitle(project)}</h2>{project.published && <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-bold uppercase text-primary">Live</span>}</div><p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{project.prompt || "Start building this project"}</p><p className="mt-4 text-[10px] uppercase text-muted-foreground">{project.updated_at ? new Date(project.updated_at).toLocaleDateString() : "Draft"}</p></div>
+    <div className="flex min-h-screen bg-[#0A0A0B] text-white">
+      <AnimatedSidebar />
+      <motion.main
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.35 }}
+        className="flex-1 overflow-y-auto"
+      >
+        <div className="mx-auto max-w-6xl px-8 py-10">
+          {/* Header */}
+          <motion.div
+            initial={{ opacity: 0, y: -14 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex flex-wrap items-center justify-between gap-4"
+          >
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
+              <p className="mt-1 text-zinc-500">
+                {projects.length} {projects.length === 1 ? "project" : "projects"}
+              </p>
+            </div>
+            <Link to="/agent">
+              <AnimatedButton variant="primary" icon={<Plus className="size-4" />} glow>
+                New project
+              </AnimatedButton>
             </Link>
-          ))}</div>
-        ) : <div className="studio-panel mt-8 rounded-md py-20 text-center"><p className="font-display text-lg font-semibold">No matching projects</p><p className="mt-2 text-sm text-muted-foreground">Start a new project or clear your search.</p></div>}
-      </main>
+          </motion.div>
+
+          {/* Toolbar */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="mt-6 flex items-center gap-3"
+          >
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-zinc-500" />
+              <motion.input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search projects…"
+                whileFocus={reduceMotion ? undefined : { scale: 1.01 }}
+                className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-2.5 pl-10 pr-10 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-indigo-500/60 focus:bg-white/[0.06] transition-colors"
+              />
+              {search && (
+                <motion.button
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  onClick={() => setSearch("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
+                  whileHover={{ scale: 1.2, rotate: 90 }}
+                  whileTap={{ scale: 0.9 }}
+                >
+                  <X className="size-4" />
+                </motion.button>
+              )}
+            </div>
+            <div className="flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
+              {(
+                [
+                  { v: "grid", icon: LayoutGrid, label: "Grid view" },
+                  { v: "list", icon: List, label: "List view" },
+                ] as const
+              ).map((t) => (
+                <motion.button
+                  key={t.v}
+                  onClick={() => setView(t.v)}
+                  aria-label={t.label}
+                  className={cn(
+                    "relative grid size-9 place-items-center rounded-lg transition-colors",
+                    view === t.v ? "text-white" : "text-zinc-500 hover:text-zinc-300",
+                  )}
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.92 }}
+                >
+                  {view === t.v && (
+                    <motion.span
+                      layoutId="bw-view-toggle"
+                      className="absolute inset-0 rounded-lg bg-indigo-500/25 border border-indigo-500/40"
+                      transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                    />
+                  )}
+                  <t.icon className="relative z-10 size-4" />
+                </motion.button>
+              ))}
+            </div>
+          </motion.div>
+
+          {/* Content */}
+          <div className="mt-6">
+            {isLoading ? (
+              <div className={view === "grid" ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "space-y-3"}>
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <motion.div
+                    key={i}
+                    className="h-44 rounded-2xl bg-white/[0.04]"
+                    animate={{ opacity: [0.35, 0.65, 0.35] }}
+                    transition={{ repeat: Infinity, duration: 1.6, delay: i * 0.12 }}
+                  />
+                ))}
+              </div>
+            ) : projects.length === 0 ? (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-16 text-center"
+              >
+                <motion.div
+                  animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
+                  transition={{ repeat: Infinity, duration: 3 }}
+                  className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-indigo-500/15"
+                >
+                  <Plus className="size-6 text-indigo-300" />
+                </motion.div>
+                <h3 className="text-lg font-semibold">
+                  {search ? "No matches" : "No projects yet"}
+                </h3>
+                <p className="mt-1 text-sm text-zinc-500">
+                  {search ? "Try a different search." : "Describe an idea and watch it become a website."}
+                </p>
+              </motion.div>
+            ) : (
+              <motion.div
+                variants={gridVariants}
+                initial="hidden"
+                animate="show"
+                className={view === "grid" ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "space-y-3"}
+              >
+                <AnimatePresence mode="popLayout">
+                  {projects.map((p: any) => (
+                    <motion.div
+                      key={p.id}
+                      variants={cardVariants}
+                      exit="exit"
+                      layout
+                    >
+                      <Link to="/workspace/$projectId" params={{ projectId: p.id }}>
+                        <motion.div
+                          whileHover={reduceMotion ? undefined : { y: -6, scale: 1.015 }}
+                          whileTap={{ scale: 0.98 }}
+                          transition={{ type: "spring", stiffness: 350, damping: 24 }}
+                          className={cn(
+                            "group relative overflow-hidden rounded-2xl border border-white/10 bg-[#141416] p-5 cursor-pointer",
+                            view === "list" && "flex items-center gap-4",
+                          )}
+                        >
+                          <motion.div
+                            className="pointer-events-none absolute inset-0 bg-gradient-to-br from-indigo-500/[0.09] via-transparent to-purple-500/[0.07] opacity-0"
+                            whileHover={{ opacity: 1 }}
+                          />
+                          <div className={view === "list" ? "min-w-0 flex-1" : ""}>
+                            <div className="flex items-start justify-between gap-3">
+                              <h3 className="truncate text-base font-semibold text-white group-hover:text-indigo-200 transition-colors">
+                                {p.name || "Untitled project"}
+                              </h3>
+                              <motion.span
+                                className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/5 text-zinc-500 group-hover:bg-indigo-500 group-hover:text-white transition-colors"
+                                whileHover={reduceMotion ? undefined : { rotate: 45, scale: 1.1 }}
+                              >
+                                <ArrowUpRight className="size-4" />
+                              </motion.span>
+                            </div>
+                            {view === "grid" && (
+                              <p className="mt-1.5 line-clamp-2 text-sm text-zinc-500">
+                                {p.prompt || "No description"}
+                              </p>
+                            )}
+                            <div className="mt-3 flex items-center gap-2 text-[12px] text-zinc-500">
+                              <motion.span
+                                className={cn(
+                                  "size-1.5 rounded-full",
+                                  p.published ? "bg-emerald-400" : "bg-amber-400",
+                                )}
+                                animate={p.published ? { opacity: [1, 0.5, 1] } : undefined}
+                                transition={{ repeat: Infinity, duration: 2 }}
+                              />
+                              {p.published ? "Published" : "Draft"}
+                              <span className="text-zinc-700">•</span>
+                              {p.updated_at ? new Date(p.updated_at).toLocaleDateString() : "Recently"}
+                            </div>
+                          </div>
+                        </motion.div>
+                      </Link>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </motion.div>
+            )}
+          </div>
+        </div>
+      </motion.main>
     </div>
   );
 }
