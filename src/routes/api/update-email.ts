@@ -35,10 +35,17 @@ function secretOk(provided: string | undefined): boolean {
 export const Route = createFileRoute("/api/update-email")({
   server: {
     handlers: {
+      async GET() {
+        return new Response(JSON.stringify({ error: "method_not_allowed", message: "Method GET is not allowed for this endpoint." }), {
+          status: 405,
+          headers: { "Content-Type": "application/json", Allow: "POST" },
+        });
+      },
       async POST({ request }: { request: Request }) {
       const methodError = assertMethod(request, "POST");
       if (methodError) return methodError;
 
+      try {
       // A secret-holder could otherwise spam audience mailing lists at will.
       sweepRateLimitBuckets();
       const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "update-email" });
@@ -123,6 +130,13 @@ export const Route = createFileRoute("/api/update-email")({
         status: anySent ? 200 : 502,
         headers: { "Content-Type": "application/json" },
       });
+      } catch (err) {
+        console.error("[update-email] unhandled error:", err);
+        return new Response(JSON.stringify({ error: "internal_error", message: "An unexpected error occurred." }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
     },
     },
   },
