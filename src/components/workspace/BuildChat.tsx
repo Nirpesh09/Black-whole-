@@ -32,6 +32,13 @@ import {
 } from "@/components/agent/ModelPicker";
 import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { collectActivity, type Activity } from "@/components/agent/activity";
+import {
+  ActionGroupPill,
+  CopyMessageButton,
+  InlineDiffs,
+  LiveStatusLine,
+  RunDuration,
+} from "@/components/workspace/AgentUx";
 import { PHASE_HUE } from "@/lib/agent-phase";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import {
@@ -168,6 +175,10 @@ function Bubble({
             honest, both streamed from the server, never fabricated. */}
         <IntentFrame parts={parts} />
         <ThinkingStream parts={parts} streaming={streaming} />
+        {/* Replit-style: grouped tool actions + inline file diffs, rendered
+            from the real streamed parts — during the run and after it. */}
+        <ActionGroupPill parts={parts} streaming={streaming} />
+        <InlineDiffs parts={parts} />
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
         {streaming ? (
@@ -179,7 +190,13 @@ function Bubble({
             </div>
           )
         ) : (
-          <BuildRunSummary parts={parts} />
+          <>
+            <BuildRunSummary parts={parts} />
+            <div className="flex items-center gap-1.5 pt-0.5">
+              <CopyMessageButton text={plainText} />
+              <RunDuration startedAt={startedAt} />
+            </div>
+          </>
         )}
 
         {promptScore && !promptScore.score.ready && (
@@ -548,6 +565,12 @@ export function BuildChat({
     } as React.CSSProperties;
   }, [messages, busy]);
 
+  /** Parts for the live status line pinned above the composer. */
+  const liveParts = useMemo(() => {
+    const last = messages[messages.length - 1];
+    return last?.role === "assistant" ? ((last.parts ?? []) as AnyPart[]) : [];
+  }, [messages]);
+
   return (
     <>
       <div
@@ -608,7 +631,11 @@ export function BuildChat({
             activityOpen={!!activityOpen}
             projectId={projectId}
             onUndo={undoFor(m.id)}
-            startedAt={runStart}
+            // Only the latest run gets a "Worked for …" duration — older
+            // messages keep no stale timer.
+            startedAt={
+              m.id === messages[messages.length - 1]?.id ? runStart : undefined
+            }
             onStop={busy ? stop : undefined}
           />
         ))}
@@ -642,6 +669,8 @@ export function BuildChat({
       </div>
 
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
+        {/* Replit-style live status above the composer while the agent works. */}
+        <LiveStatusLine parts={liveParts} busy={busy} />
         {detectedUrls.length > 0 && (
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             {detectedUrls.map((u) => (
