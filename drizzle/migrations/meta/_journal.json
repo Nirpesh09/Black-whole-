@@ -50,6 +50,20 @@
       "when": 1790334324184,
       "tag": "0006_staff_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791686888149,
+      "tag": "0007_issue_reports_ai_verdict",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791686902259,
+      "tag": "0008_issue_reports_admin_status",
+      "breakpoints": true
     }
   ]
 }

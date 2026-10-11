@@ -1103,6 +1103,12 @@ export type Database = {
       }
       issue_reports: {
         Row: {
+          admin_action_at: string | null
+          admin_action_by: string | null
+          admin_notes: string
+          admin_status: string
+          ai_reason: string
+          ai_verdict: string
           auto_diagnosis: string
           created_at: string
           description: string
@@ -1112,8 +1118,15 @@ export type Database = {
           page_url: string
           reporter_email: string | null
           status: string
+          user_id: string | null
         }
         Insert: {
+          admin_action_at?: string | null
+          admin_action_by?: string | null
+          admin_notes?: string
+          admin_status?: string
+          ai_reason?: string
+          ai_verdict?: string
           auto_diagnosis?: string
           created_at?: string
           description: string
@@ -1123,8 +1136,15 @@ export type Database = {
           page_url?: string
           reporter_email?: string | null
           status?: string
+          user_id?: string | null
         }
         Update: {
+          admin_action_at?: string | null
+          admin_action_by?: string | null
+          admin_notes?: string
+          admin_status?: string
+          ai_reason?: string
+          ai_verdict?: string
           auto_diagnosis?: string
           created_at?: string
           description?: string
@@ -1134,6 +1154,7 @@ export type Database = {
           page_url?: string
           reporter_email?: string | null
           status?: string
+          user_id?: string | null
         }
         Relationships: []
       }
