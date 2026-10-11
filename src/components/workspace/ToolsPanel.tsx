@@ -86,7 +86,7 @@ export function ToolsPanel({ projectId, projectName }: { projectId: string; proj
                 <div className="min-w-0 flex-1 overflow-y-auto p-5">
                   {section === "secrets" && <SecretsSection projectId={projectId} />}
                   {section === "configs" && <ConfigsSection projectId={projectId} />}
-                  {section === "database" && <DatabaseSection />}
+                  {section === "database" && <DatabaseSection projectId={projectId} />}
                   {section === "monitoring" && <MonitoringSection />}
                   {section === "security" && <SecuritySection />}
                   {section === "publishing" && <PublishingSection />}
@@ -262,7 +262,41 @@ function ConfigsSection({ projectId }: { projectId: string }) {
 
 // ─── Database ───────────────────────────────────────────────────────────────
 
-function DatabaseSection() {
+function DatabaseSection({ projectId }: { projectId: string }) {
+  const listSecretsFn = useServerFn(listSecrets);
+  const addSecretFn = useServerFn(addSecret);
+  const delSecretFn = useServerFn(deleteSecret);
+  const listConfigsFn = useServerFn(listConfigs);
+  const upsertConfigFn = useServerFn(upsertConfig);
+  const delConfigFn = useServerFn(deleteConfig);
+  const qc = useQueryClient();
+
+  const [showDialog, setShowDialog] = useState(false);
+  const [sbUrl, setSbUrl] = useState("");
+  const [sbAnon, setSbAnon] = useState("");
+  const [sbService, setSbService] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const { data: secretsData } = useQuery({
+    queryKey: ["project-secrets", projectId],
+    queryFn: () => listSecretsFn({ data: { projectId } }),
+  });
+  const { data: configsData } = useQuery({
+    queryKey: ["project-configs", projectId],
+    queryFn: () => listConfigsFn({ data: { projectId } }),
+  });
+
+  const secretKeys = new Set((secretsData?.secrets ?? []).map((s: { key: string }) => s.key));
+  const configMap = new Map((configsData?.configs ?? []).map((c: { key: string; value: string; id: string }) => [c.key, c]));
+  const connectedUrl = (configMap.get("SUPABASE_URL") as { value: string } | undefined)?.value ?? null;
+  const isConnected = !!connectedUrl && secretKeys.has("SUPABASE_ANON_KEY");
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["project-secrets", projectId] });
+    qc.invalidateQueries({ queryKey: ["project-configs", projectId] });
+  };
+
   const tables = [
     { name: "projects", desc: "User projects and site data" },
     { name: "project_secrets", desc: "Encrypted per-project secrets" },
@@ -272,10 +306,133 @@ function DatabaseSection() {
     { name: "issue_reports", desc: "User-submitted issue reports" },
     { name: "user_ai_instructions", desc: "Custom AI instructions" },
   ];
+
+  const testConnection = async (url: string, anonKey: string): Promise<boolean> => {
+    const clean = url.trim().replace(/\/+$/, "");
+    try {
+      const res = await fetch(`${clean}/rest/v1/`, {
+        headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+      });
+      // 200 = valid key; 401 = reachable but key invalid; anything else = check failed
+      return res.status === 200;
+    } catch {
+      return false;
+    }
+  };
+
+  const doConnect = async () => {
+    const url = sbUrl.trim().replace(/\/+$/, "");
+    if (!url || !sbAnon.trim()) return toast.error("Enter the Supabase URL and anon key");
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) && !/^https?:\/\//i.test(url)) {
+      return toast.error("Enter a valid https URL");
+    }
+    setTesting(true);
+    const ok = await testConnection(url, sbAnon.trim());
+    setTesting(false);
+    if (!ok) return toast.error("Connection failed — check the URL and anon key");
+    setSaving(true);
+    try {
+      await upsertConfigFn({ data: { projectId, key: "SUPABASE_URL", value: url } });
+      await addSecretFn({ data: { projectId, key: "SUPABASE_ANON_KEY", value: sbAnon.trim() } });
+      if (sbService.trim()) {
+        await addSecretFn({ data: { projectId, key: "SUPABASE_SERVICE_KEY", value: sbService.trim() } });
+      }
+      invalidate();
+      setShowDialog(false);
+      setSbUrl(""); setSbAnon(""); setSbService("");
+      toast.success("Supabase connected");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to save connection");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const doDisconnect = async () => {
+    if (!confirm("Disconnect Supabase? Stored keys will be removed.")) return;
+    try {
+      const secrets = (secretsData?.secrets ?? []) as { id: string; key: string }[];
+      const configs = (configsData?.configs ?? []) as { id: string; key: string }[];
+      for (const k of ["SUPABASE_ANON_KEY", "SUPABASE_SERVICE_KEY"]) {
+        const s = secrets.find((x) => x.key === k);
+        if (s) await delSecretFn({ data: { id: s.id } });
+      }
+      const c = configs.find((x) => x.key === "SUPABASE_URL");
+      if (c) await delConfigFn({ data: { id: c.id } });
+      invalidate();
+      toast.success("Supabase disconnected");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to disconnect");
+    }
+  };
+
   return (
     <div>
       <h3 className="text-sm font-semibold text-white">Database</h3>
-      <p className="mt-1 text-xs text-zinc-500">Supabase Postgres — managed for you.</p>
+      <p className="mt-1 text-xs text-zinc-500">Supabase Postgres — managed for you, or connect your own project.</p>
+
+      {/* Supabase connection card */}
+      <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Database className="h-4 w-4 text-emerald-300" />
+            <span className="text-xs font-semibold text-white">Supabase</span>
+          </div>
+          {isConnected ? (
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" /> Connected
+            </span>
+          ) : (
+            <span className="text-[11px] text-zinc-500">Not connected</span>
+          )}
+        </div>
+        {isConnected && connectedUrl && (
+          <p className="mt-2 truncate font-mono text-[11px] text-zinc-400">{connectedUrl}</p>
+        )}
+        <div className="mt-3 flex gap-2">
+          {isConnected ? (
+            <Button size="sm" variant="outline" onClick={doDisconnect}>
+              Disconnect
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => setShowDialog(true)}>
+              <Plug className="h-3.5 w-3.5" /> Connect Supabase
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Connect dialog */}
+      {showDialog && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" onClick={() => setShowDialog(false)}>
+          <div className="w-full max-w-sm rounded-xl border border-white/10 bg-[#141417] p-5" onClick={(e) => e.stopPropagation()}>
+            <h4 className="text-sm font-semibold text-white">Connect Supabase</h4>
+            <p className="mt-1 text-[11px] text-zinc-500">Find these in your Supabase project → Settings → API.</p>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-[11px] font-medium text-zinc-300">Project URL</label>
+                <Input value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} placeholder="https://xyz.supabase.co" className="mt-1 bg-white/5 font-mono text-xs" />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-zinc-300">Anon key</label>
+                <Input value={sbAnon} onChange={(e) => setSbAnon(e.target.value)} placeholder="eyJhbGciOi…" type="password" className="mt-1 bg-white/5 font-mono text-xs" />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-zinc-300">Service role key <span className="text-zinc-600">(optional)</span></label>
+                <Input value={sbService} onChange={(e) => setSbService(e.target.value)} placeholder="eyJhbGciOi…" type="password" className="mt-1 bg-white/5 font-mono text-xs" />
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setShowDialog(false)} disabled={testing || saving}>Cancel</Button>
+              <Button size="sm" onClick={doConnect} disabled={testing || saving}>
+                {(testing || saving) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {testing ? "Testing…" : saving ? "Saving…" : "Connect"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3">
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
@@ -284,12 +441,12 @@ function DatabaseSection() {
         <span className="text-xs font-medium text-emerald-200">Database connected</span>
       </div>
       <div className="mt-4 space-y-1.5">
-        {tables.map((t) => (
-          <div key={t.name} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
+        {tables.map((tb) => (
+          <div key={tb.name} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
             <Database className="h-4 w-4 shrink-0 text-indigo-300" />
             <div className="min-w-0">
-              <p className="font-mono text-xs text-zinc-200">{t.name}</p>
-              <p className="truncate text-[11px] text-zinc-500">{t.desc}</p>
+              <p className="font-mono text-xs text-zinc-200">{tb.name}</p>
+              <p className="truncate text-[11px] text-zinc-500">{tb.desc}</p>
             </div>
           </div>
         ))}
