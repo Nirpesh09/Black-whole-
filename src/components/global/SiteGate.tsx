@@ -138,10 +138,18 @@ export function SiteGate({ children }: { children: ReactNode }) {
       setRetrying(false);
       setShowManual(false);
       setVerifying(false);
+      const braveMsg =
+        "Brave Shields is blocking the security check. Tap the Brave lion icon → turn Shields OFF for this site → reload.";
+      const blockedMsg =
+        "The security widget was blocked (ad-blocker or browser shields). Turn off blocking for this site and retry.";
       setMessage(
         code === "110200"
           ? "Cloudflare check isn't allowed on this address yet (domain not added to the Turnstile widget)."
-          : "The Cloudflare check couldn't load. You can retry, or continue with limited access.",
+          : code === "brave-shields"
+            ? braveMsg
+            : code === "widget-blocked"
+              ? blockedMsg
+              : "The Cloudflare check couldn't load. You can retry, or continue with limited access.",
       );
       setState("blocked");
     };
@@ -165,11 +173,21 @@ export function SiteGate({ children }: { children: ReactNode }) {
       } catch {
         fail("render");
       }
+      // Zombie-widget detection: if the Turnstile iframe renders empty/broken
+      // (blocked by Brave Shields, ad-blocker, etc.), neither callback nor
+      // error-callback fires — detect the dead iframe and fail fast.
       later(() => {
-        if (!settled.current) {
-          setShowManual(true);
+        if (settled.current || !box.current) return;
+        const iframe = box.current.querySelector("iframe");
+        const rect = iframe?.getBoundingClientRect();
+        const isDead = !iframe || (rect && (rect.width < 10 || rect.height < 10));
+        if (isDead) {
+          const isBrave = /brave/i.test(navigator.userAgent) || (navigator as unknown as { brave?: unknown }).brave !== undefined;
+          fail(isBrave ? "brave-shields" : "widget-blocked");
+          return;
         }
-      }, MANUAL_PROMPT_MS);
+        setShowManual(true);
+      }, 5000);
       later(() => {
         if (!settled.current) fail("timeout");
       }, WIDGET_TIMEOUT_MS);
