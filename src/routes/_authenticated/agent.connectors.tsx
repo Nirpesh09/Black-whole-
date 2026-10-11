@@ -2,9 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, Loader2, Plug, Blocks, Server, Search, Sparkles, BarChart3, RefreshCw, CircleAlert } from "lucide-react";
+import { Check, Loader2, Plug, Blocks, Sparkles, BarChart3, RefreshCw, CircleAlert, X, KeyRound, ExternalLink } from "lucide-react";
 import { checkIntegrationHealth, listConnectors, setConnectorStatus } from "@/lib/agent-settings.functions";
 import { getEnabledSkills, setSkillEnabled } from "@/lib/agent-workspace.functions";
+import { connectConnector, disconnectConnector, getConnectorStatus } from "@/lib/connector-keys.functions";
 import { useAgentContext } from "@/components/agent/agent-context";
 
 export const Route = createFileRoute("/_authenticated/agent/connectors")({
@@ -50,25 +51,28 @@ function PluginsRoute() {
   );
 }
 
-/* ---------------- Connectors (unchanged behaviour) ---------------- */
+/* ---------------- Connectors ---------------- */
+type ConnectorKey = "google" | "slack" | "github" | "notion" | "stripe" | "linear" | "gmail" | "discord";
+
 type Connector = {
-  key: string;
+  key: ConnectorKey;
   name: string;
-  type: string;
   desc: string;
   emoji: string;
-  available: boolean;
+  kind: "oauth" | "api_key" | "soon";
+  keyUrl?: string;
+  keyHint?: string;
 };
 
 const CONNECTORS: Connector[] = [
-  { key: "google", name: "Google", type: "oauth", emoji: "🔗", desc: "Search Console, Sheets & Drive access.", available: true },
-  { key: "slack", name: "Slack", type: "oauth", emoji: "💬", desc: "Send alerts & reports to your channels.", available: true },
-  { key: "github", name: "GitHub", type: "oauth", emoji: "🐙", desc: "Repos, issues & deploy signals.", available: false },
-  { key: "notion", name: "Notion", type: "oauth", emoji: "📝", desc: "Read & write pages and databases.", available: false },
-  { key: "stripe", name: "Stripe", type: "api_key", emoji: "💳", desc: "Revenue, customers & payment events.", available: false },
-  { key: "linear", name: "Linear", type: "oauth", emoji: "📐", desc: "Create & track issues from chat.", available: false },
-  { key: "gmail", name: "Gmail", type: "oauth", emoji: "✉️", desc: "Draft & send emails on your behalf.", available: false },
-  { key: "discord", name: "Discord", type: "oauth", emoji: "🎮", desc: "Post updates to your servers.", available: false },
+  { key: "github", name: "GitHub", emoji: "🐙", desc: "Repos, issues & deploy signals.", kind: "api_key", keyUrl: "https://github.com/settings/tokens/new", keyHint: "Create a Personal Access Token with repo scope" },
+  { key: "stripe", name: "Stripe", emoji: "💳", desc: "Revenue, customers & payment events.", kind: "api_key", keyUrl: "https://dashboard.stripe.com/apikeys", keyHint: "Use your Secret key (starts with sk_)" },
+  { key: "notion", name: "Notion", emoji: "📝", desc: "Read & write pages and databases.", kind: "api_key", keyUrl: "https://www.notion.so/my-account/integrations", keyHint: "Create an integration and copy the Internal Integration Secret" },
+  { key: "linear", name: "Linear", emoji: "📐", desc: "Create & track issues from chat.", kind: "api_key", keyUrl: "https://linear.app/settings/api", keyHint: "Create a Personal API key" },
+  { key: "google", name: "Google", emoji: "🔗", desc: "Search Console, Sheets & Drive access.", kind: "oauth" },
+  { key: "slack", name: "Slack", emoji: "💬", desc: "Send alerts & reports to your channels.", kind: "oauth" },
+  { key: "gmail", name: "Gmail", emoji: "✉️", desc: "Draft & send emails on your behalf.", kind: "soon" },
+  { key: "discord", name: "Discord", emoji: "🎮", desc: "Post updates to your servers.", kind: "soon" },
 ];
 
 function ConnectorsTab() {
@@ -76,11 +80,19 @@ function ConnectorsTab() {
   const listFn = useServerFn(listConnectors);
   const setFn = useServerFn(setConnectorStatus);
   const healthFn = useServerFn(checkIntegrationHealth);
+  const statusFn = useServerFn(getConnectorStatus);
+  const connectFn = useServerFn(connectConnector);
+  const disconnectFn = useServerFn(disconnectConnector);
+
   const [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [healthLoading, setHealthLoading] = useState(true);
   const [health, setHealth] = useState<{ key: string; name: string; status: string; detail: string }[]>([]);
+  const [dialog, setDialog] = useState<Connector | null>(null);
+  const [apiKey, setApiKey] = useState("");
+  const [connecting, setConnecting] = useState(false);
 
   async function refreshHealth() {
     setHealthLoading(true);
@@ -94,6 +106,18 @@ function ConnectorsTab() {
     }
   }
 
+  async function refreshKeyStatus() {
+    try {
+      const s = await statusFn();
+      setKeyStatus({
+        github: s.github,
+        stripe: s.stripe,
+        notion: s.notion,
+        linear: s.linear,
+      });
+    } catch { /* ignore */ }
+  }
+
   useEffect(() => {
     (async () => {
       try {
@@ -104,11 +128,9 @@ function ConnectorsTab() {
         const map: Record<string, string> = {};
         rows.forEach((r) => (map[r.connector_name] = r.status ?? "disconnected"));
         setStatuses(map);
-      } catch {
-        /* ignore */
-      } finally {
-        setLoading(false);
-      }
+      } catch { /* ignore */ }
+      await refreshKeyStatus();
+      setLoading(false);
     })();
   }, [agentId, listFn]);
 
@@ -116,14 +138,13 @@ function ConnectorsTab() {
     void refreshHealth();
   }, [healthFn]);
 
-  async function toggle(c: Connector) {
-    if (!c.available) return;
+  async function toggleOAuth(c: Connector) {
     const connected = statuses[c.key] === "connected";
     const next = connected ? "disconnected" : "connected";
     setBusy(c.key);
     try {
       await setFn({
-        data: { agentId, connectorName: c.key, connectorType: c.type, status: next },
+        data: { agentId, connectorName: c.key, connectorType: "oauth", status: next },
       });
       setStatuses((prev) => ({ ...prev, [c.key]: next }));
       toast.success(next === "connected" ? `${c.name} connected` : `${c.name} disconnected`);
@@ -133,6 +154,42 @@ function ConnectorsTab() {
       setBusy(null);
     }
   }
+
+  async function handleApiKeyConnect() {
+    if (!dialog || !apiKey.trim()) return;
+    setConnecting(true);
+    try {
+      const result = await connectFn({
+        data: { connector: dialog.key, key: apiKey.trim() },
+      });
+      setKeyStatus((prev) => ({ ...prev, [dialog.key]: true }));
+      setDialog(null);
+      setApiKey("");
+      toast.success(
+        `${dialog.name} connected${result.username ? ` as ${result.username}` : ""}`,
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not connect");
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  async function handleApiKeyDisconnect(c: Connector) {
+    setBusy(c.key);
+    try {
+      await disconnectFn({ data: { connector: c.key } });
+      setKeyStatus((prev) => ({ ...prev, [c.key]: false }));
+      toast.success(`${c.name} disconnected`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not disconnect");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const isConnected = (c: Connector) =>
+    c.kind === "api_key" ? !!keyStatus[c.key] : statuses[c.key] === "connected";
 
   return (
     <>
@@ -161,8 +218,8 @@ function ConnectorsTab() {
         </div>
       </div>
       <p className="mb-5 text-sm" style={{ color: "#6B6B6B" }}>
-        Give your agent access to the tools you already use. More providers unlock as their
-        credentials are added.
+        Give your agent access to the tools you already use. Click Connect, paste your API key,
+        and it's live — the key is tested instantly.
       </p>
       {loading ? (
         <div className="flex justify-center py-12">
@@ -171,7 +228,7 @@ function ConnectorsTab() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {CONNECTORS.map((c) => {
-            const connected = statuses[c.key] === "connected";
+            const connected = isConnected(c);
             return (
               <div
                 key={c.key}
@@ -194,9 +251,28 @@ function ConnectorsTab() {
                     {c.desc}
                   </p>
                 </div>
-                {c.available ? (
+                {c.kind === "api_key" ? (
+                  connected ? (
+                    <button
+                      onClick={() => handleApiKeyDisconnect(c)}
+                      disabled={busy === c.key}
+                      className="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60"
+                      style={{ borderColor: "#E5E5E0", color: "#6B6B6B", background: "#FFFFFF" }}
+                    >
+                      {busy === c.key ? "…" : "Disconnect"}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => { setDialog(c); setApiKey(""); }}
+                      className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition"
+                      style={{ background: "#6366F1" }}
+                    >
+                      Connect
+                    </button>
+                  )
+                ) : c.kind === "oauth" ? (
                   <button
-                    onClick={() => toggle(c)}
+                    onClick={() => toggleOAuth(c)}
                     disabled={busy === c.key}
                     className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60"
                     style={
@@ -217,6 +293,76 @@ function ConnectorsTab() {
           })}
         </div>
       )}
+
+      {/* API key dialog */}
+      {dialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDialog(null)}>
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl">{dialog.emoji}</span>
+                <h3 className="text-lg font-bold" style={{ color: "#1A1A1A" }}>
+                  Connect {dialog.name}
+                </h3>
+              </div>
+              <button onClick={() => setDialog(null)} className="rounded-lg p-1 hover:bg-gray-100" aria-label="Close">
+                <X className="h-5 w-5" style={{ color: "#6B6B6B" }} />
+              </button>
+            </div>
+            <p className="mb-3 text-sm" style={{ color: "#6B6B6B" }}>
+              {dialog.keyHint}
+            </p>
+            {dialog.keyUrl && (
+              <a
+                href={dialog.keyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mb-4 inline-flex items-center gap-1 text-sm font-medium"
+                style={{ color: "#6366F1" }}
+              >
+                Get your API key <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            <div className="relative">
+              <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "#9A9A94" }} />
+              <input
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") void handleApiKeyConnect(); }}
+                placeholder={`Paste your ${dialog.name} API key`}
+                className="w-full rounded-lg border py-2.5 pl-10 pr-3 text-sm outline-none focus:ring-2"
+                style={{ borderColor: "#E5E5E0", ["--tw-ring-color" as string]: "rgba(99,102,241,0.3)" }}
+                autoFocus
+              />
+            </div>
+            <p className="mt-2 text-xs" style={{ color: "#9A9A94" }}>
+              Your key is tested instantly and stored securely. Only you can access it.
+            </p>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => setDialog(null)}
+                className="flex-1 rounded-lg border px-4 py-2.5 text-sm font-semibold"
+                style={{ borderColor: "#E5E5E0", color: "#6B6B6B" }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void handleApiKeyConnect()}
+                disabled={!apiKey.trim() || connecting}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                style={{ background: "#6366F1" }}
+              >
+                {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                {connecting ? "Testing…" : "Connect"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -230,8 +376,8 @@ type Skill = {
 };
 
 const SKILLS: Skill[] = [
-  { key: "backend_functions", name: "Backend Functions", desc: "Create and run scheduled automations & background tasks.", icon: Server },
-  { key: "web_search", name: "Web Research", desc: "Live web search grounded in real results (Tavily).", icon: Search },
+  { key: "backend_functions", name: "Backend Functions", desc: "Create and run scheduled automations & background tasks.", icon: Sparkles },
+  { key: "web_search", name: "Web Research", desc: "Live web search grounded in real results (Tavily).", icon: Sparkles },
   { key: "generate_app", name: "Code Generation", desc: "Generate & preview complete websites instantly.", icon: Sparkles },
   { key: "data_analysis", name: "Data Analysis", desc: "Inspect and answer questions about your project data.", icon: BarChart3 },
 ];
