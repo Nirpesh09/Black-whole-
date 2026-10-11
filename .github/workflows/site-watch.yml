@@ -1,0 +1,37 @@
+name: site-watch
+
+# 24/7 watcher for blackwhole.online. Runs on GitHub's servers, so it keeps going
+# regardless of any AI assistant, credits, or whether anyone has the project open.
+# Crawls every page in the sitemap and emails parulnirpesh@gmail.com via Resend if
+# anything is down, erroring, empty, or slow.
+
+on:
+  schedule:
+    # Every 10 minutes. (GitHub may delay scheduled runs by a few minutes under load.)
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}   # lets you press "Run workflow" to test it on demand
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Crawl every page
+        env:
+          SITE_URL: https://blackwhole.online
+          WATCH_SECRET: ${{ secrets.WATCH_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: node scripts/site-watch.mjs

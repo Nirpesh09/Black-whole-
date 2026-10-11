@@ -14,6 +14,7 @@ import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { installUserErrorReporter, reportCrash } from "../lib/user-error-reporter";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CookieBanner, hasAdConsent, hasAnalyticsConsent } from "@/components/ads/CookieBanner";
 import { ClickFX } from "@/components/global/ClickFX";
@@ -48,6 +49,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    reportCrash(error);
   }, [error]);
 
   return (
@@ -219,6 +221,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  // 24/7 watcher: report real-user errors to the owner (de-duplicated server-side).
+  useEffect(() => {
+    installUserErrorReporter();
+  }, []);
 
   // ─── Google AdSense ───────────────────────────────────────────────────────
   // Only injected after hydration and only when the user has granted ad consent.

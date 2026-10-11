@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import { WarpLogo } from "@/components/WarpLogo";
+import { reportCrash } from "@/lib/user-error-reporter";
 
 interface Props {
   children: ReactNode;
@@ -28,6 +29,8 @@ class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown, info: ErrorInfo) {
     // eslint-disable-next-line no-console
     console.error("Black Whole ErrorBoundary caught:", error, info?.componentStack);
+    // 24/7 watcher: tell the owner a real visitor just saw the crash screen.
+    reportCrash(error);
   }
 
   render() {
