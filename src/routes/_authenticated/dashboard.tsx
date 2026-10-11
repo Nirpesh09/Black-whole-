@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
@@ -420,6 +420,20 @@ function DashboardHome() {
 
   const makeProject = useServerFn(createProject);
   const listFn = useServerFn(listProjects);
+  const queryClient = useQueryClient();
+
+  // Prime the project list caches with the newly created project so the
+  // dashboard, profile dropdown and projects page show it instantly without
+  // waiting for a refetch.
+  const primeProjectCaches = (project: { id: string }) => {
+    for (const key of [["projects"], ["projects-page"]]) {
+      queryClient.setQueryData(key, (old: unknown) => {
+        const list = Array.isArray(old) ? old : [];
+        if (list.some((p) => (p as { id?: string })?.id === project.id)) return old;
+        return [project, ...list];
+      });
+    }
+  };
 
   const { data: projects = [] } = useQuery({
     queryKey: ["projects"],
@@ -443,6 +457,7 @@ function DashboardHome() {
     setStarting(true);
     try {
       const project = (await makeProject({ data: { prompt: brief } })) as { id: string };
+      primeProjectCaches(project);
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
@@ -458,6 +473,7 @@ function DashboardHome() {
     setStarting(true);
     try {
       const project = (await makeProject({ data: { prompt: t.prompt } })) as { id: string };
+      primeProjectCaches(project);
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
