@@ -4,9 +4,13 @@
 // response (the request context is the only thing that keeps the drain
 // alive — Lovable kills void-ed work once a handler returns). This hook:
 //   - sends prompts to /api/agent-background and polls the run record
-//   - shows live progress as a synthetic assistant message
+//   - shows live progress as a synthetic assistant message (timeline text +
+//     the model's real reasoning, so the thinking pull-down renders live)
 //   - reloads the persisted history when the run completes
-//   - resumes watching on mount if a run is still going (user came back)
+//   - on mount, resumes a stalled run by attaching a FRESH drain to the SAME
+//     run record (drain lease) — the agent continues where it stopped, the
+//     work is never restarted from scratch
+//   - surfaces the latest failed run's error honestly instead of hiding it
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
@@ -215,14 +219,19 @@ export function useBackgroundChat(opts: {
   }, []);
 
   /** Render the run's live timeline as a synthetic assistant message. */
-  const renderProgress = useCallback((timeline: string[]) => {
+  const renderProgress = useCallback((timeline: string[], reasoning?: string) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
+      // The model's real thinking rides along as a reasoning part so the
+      // thinking pull-down renders it live (and after a tab-close resume).
+      const parts: AnyPart[] = [];
+      if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
+      parts.push({ type: "text", text });
       const msg = {
         id: BG_MSG_ID,
         role: "assistant",
-        parts: [{ type: "text", text }],
+        parts,
       } as UIMessage;
       if (idx >= 0) {
         const next = [...prev];
@@ -284,10 +293,13 @@ export function useBackgroundChat(opts: {
     if (!s) return;
     lastServerUpdateRef.current = Date.now();
     const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
+    // The drain accumulates the model's real thinking on progress.reasoning.
+    const progress = (s.progress ?? {}) as Record<string, unknown>;
+    const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
     setRun((prev) =>
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
-    renderProgress(timeline);
+    renderProgress(timeline, reasoning);
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(s.status, s.error ?? null);
@@ -428,6 +440,52 @@ export function useBackgroundChat(opts: {
     if (text) void sendMessage({ text });
   }, [sendMessage]);
 
+  const DRAIN_LEASE_CLIENT_MS = 90_000; // must match the server's DRAIN_LEASE_MS
+
+  /**
+   * Reattach to a stalled run: ask the server for a fresh drain on the SAME
+   * run record so the agent continues where it stopped — never restarts.
+   */
+  const resumeRun = useCallback(
+    async (active: AnyPart) => {
+      setError(null);
+      try {
+        const history = messagesRef.current.filter((m) => m.id !== BG_MSG_ID);
+        const res = await fetch("/api/agent-background", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            ...getBodyRef.current(withoutDanglingToolCalls(history)),
+            resumeRunId: String(active.id),
+          }),
+        });
+        if (!res.ok) {
+          const t = await res.text().catch(() => "");
+          throw new Error(extractErrorMessage(t, res.status));
+        }
+        // The envelope arrives immediately; the server attached a fresh drain
+        // to the existing run. Polling renders progress from the run record.
+        await consumeRunStream(res, () => {
+          startPolling({
+            runId: String(active.id),
+            prompt: String(active.prompt ?? ""),
+            startedAt: new Date(active.created_at).getTime(),
+          });
+        });
+        toast.info("The run paused while you were away — resuming where it left off.");
+      } catch {
+        // Resume didn't take (another drain may hold the lease): fall back to
+        // watching. The stall watchdog surfaces a quiet run honestly.
+        startPolling({
+          runId: String(active.id),
+          prompt: String(active.prompt ?? ""),
+          startedAt: new Date(active.created_at).getTime(),
+        });
+      }
+    },
+    [authHeaders, startPolling],
+  );
+
   // Mount: token + history + resume any live run (user came back to the tab).
   useEffect(() => {
     let alive = true;
@@ -438,19 +496,35 @@ export function useBackgroundChat(opts: {
       await loadHistory();
       if (!alive) return;
       try {
-        const res = await fetch(
-          `/api/agent-background?projectId=${projectId}&status=running`,
-          { headers: { Authorization: `Bearer ${tokenRef.current}` } },
-        );
+        const res = await fetch(`/api/agent-background?projectId=${projectId}`, {
+          headers: { Authorization: `Bearer ${tokenRef.current}` },
+        });
         const data2 = (await res.json()) as { runs?: AnyPart[] };
-        const active = (data2.runs ?? [])[0];
-        if (active && alive) {
+        const runs = (data2.runs ?? []) as AnyPart[];
+        const latest = runs[0];
+        if (!latest || !alive) return;
+        if (latest.status === "failed" && latest.error) {
+          // Honest: the run died while away. Show the error; the next send
+          // starts fresh (history and files persist).
+          setError(new Error(cleanErrorMessage(String(latest.error), "The run failed.")));
+          return;
+        }
+        if (latest.status !== "running") return;
+        const claimedAt = Number(
+          ((latest.progress ?? {}) as Record<string, unknown>).drainClaimedAt ?? 0,
+        );
+        const drainAlive = claimedAt > 0 && Date.now() - claimedAt < DRAIN_LEASE_CLIENT_MS;
+        if (drainAlive) {
           startPolling({
-            runId: String(active.id),
-            prompt: String(active.prompt ?? ""),
-            startedAt: new Date(active.created_at).getTime(),
+            runId: String(latest.id),
+            prompt: String(latest.prompt ?? ""),
+            startedAt: new Date(latest.created_at).getTime(),
           });
           toast.info("The agent kept working while you were away — watching it live.");
+        } else {
+          // The drain died while the tab was closed (or the request was cut).
+          // Reattach to the SAME run and continue — never restart from scratch.
+          await resumeRun(latest);
         }
       } catch {
         /* resume is best-effort */

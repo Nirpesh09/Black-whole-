@@ -1,22 +1,30 @@
-// Background agent runs: the agent keeps working server-side even after the
-// client disconnects (tab closed, app backgrounded).
+// Background agent runs: the agent works server-side while the client polls.
 //
 // How it works:
-//   POST /api/agent-background  -> creates an agent_runs record, then returns
-//      an SSE stream whose first line carries { runId }. The stream stays
-//      open for the whole run and the drain runs INSIDE the POST request:
-//      Lovable kills work that is merely void-ed after the handler returns
-//      (found live 2026-10-12: the detached drain never made its fetch, so
-//      every run froze at "Starting..."). Progress is flushed to agent_runs;
-//      the poll path renders from agent_runs alone.
+//   POST /api/agent-background  -> creates an agent_runs record (or resumes a
+//      stalled one), then returns an SSE stream whose first line carries
+//      { runId }. The stream stays open for the whole run and the drain runs
+//      INSIDE the POST request: Lovable kills work that is merely void-ed
+//      after the handler returns, so the open response is what keeps the
+//      server-side drain alive. Progress is flushed to agent_runs; the poll
+//      path renders from agent_runs alone.
 //   GET  /api/agent-background?runId=...        -> run status + timeline
 //   GET  /api/agent-background?projectId=...   -> recent runs (for resume)
 //   PATCH /api/agent-background?runId=...      -> { status: "stopped" }
 //
-// The client polls GET. Closing the tab closes the SSE mirror, but the drain
-// keeps writing progress to agent_runs for as long as the server request
-// context lives; on failure or silence the client and the stale-run sweeper
-// surface a real error instead of an infinite spinner.
+// Resuming (the important part): the drain holds a lease
+// (progress.drainId, refreshed every few seconds). If the tab closes and the
+// platform tears the request down, the lease goes stale but the run stays
+// "running" — paused, not failed. The next request (the user returning, or a
+// new prompt) attaches a FRESH drain to the SAME run record, and the agent
+// continues from the persisted timeline instead of starting over. A run stops
+// only when the agent finishes it (completed), errors (failed), or the user
+// stops it.
+//
+// Honest limit: while NO request is attached (tab closed and nobody resumed
+// yet), the run cannot make progress — it waits, paused, for the next drain.
+// True fire-and-forget background execution would need a job runner outside
+// the request lifecycle; this design is the closest the platform allows.
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
@@ -32,13 +40,76 @@ import {
 } from "@/lib/agent-runs.server";
 
 const bgBodySchema = z.object({
-  messages: z.array(z.unknown()).min(1),
+  messages: z.array(z.unknown()).optional(),
   projectId: z.string().min(1).max(100),
   model: z.string().max(200).optional(),
   powerMode: z.boolean().optional(),
   mode: z.enum(["build", "plan"]).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
+  /** Resume a stalled run instead of starting a new one. */
+  resumeRunId: z.string().uuid().optional(),
 });
+
+/**
+ * Drain lease: only one drain may work a run at a time. A live drain
+ * heartbeats the run record (progress.drainClaimedAt) at least every ~20s
+ * (build-chat's data-ping keeps the SSE moving); a claim older than this
+ * means the drain is gone and the run may be resumed by a fresh drain.
+ */
+const DRAIN_LEASE_MS = 90_000;
+/** Cap for the accumulated reasoning text kept on the run record. */
+const MAX_REASONING_CHARS = 24_000;
+
+/**
+ * Try to claim the drain lease for a run. Returns the drain id when this
+ * caller won the lease, null when another drain holds it (or the run is not
+ * running). With verify=true the claim is re-checked after a short delay so
+ * two simultaneous resumers cannot both start draining.
+ */
+async function tryClaimDrain(runId: string, verify: boolean): Promise<string | null> {
+  const drainId = crypto.randomUUID();
+  const run = await getAgentRun(runId).catch(() => null);
+  if (!run || run.status !== "running") return null;
+  const prev = (run.progress ?? {}) as Record<string, unknown>;
+  const claimedAt = typeof prev.drainClaimedAt === "number" ? prev.drainClaimedAt : 0;
+  if (prev.drainId && Date.now() - claimedAt < DRAIN_LEASE_MS) return null;
+  await updateAgentRun(runId, {
+    progress: { ...prev, drainId, drainClaimedAt: Date.now() },
+    current_step: run.current_step ?? "Starting…",
+  }).catch(() => null);
+  if (verify) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const recheck = await getAgentRun(runId).catch(() => null);
+    const rp = (recheck?.progress ?? {}) as Record<string, unknown>;
+    if (recheck?.status !== "running" || rp.drainId !== drainId) return null;
+  }
+  return drainId;
+}
+
+/** True when the run's drain lease is currently held by a live drain. */
+function drainLeaseAlive(run: { progress?: unknown } | null): boolean {
+  const p = (run?.progress ?? {}) as Record<string, unknown>;
+  const claimedAt = typeof p.drainClaimedAt === "number" ? p.drainClaimedAt : 0;
+  return !!p.drainId && Date.now() - claimedAt < DRAIN_LEASE_MS;
+}
+
+/**
+ * Build the "continue, don't restart" preamble from a stalled run's timeline.
+ * The agent sees what was already accomplished and picks up where it stopped.
+ */
+function resumePreamble(timeline: string[]): string {
+  const bullets = timeline
+    .filter((l) => l && !l.startsWith("▶ Resumed"))
+    .slice(-30)
+    .map((l) => `• ${l.slice(0, 200)}`)
+    .join("\n");
+  return (
+    `[Continuing an interrupted run — do not start over and do not redo completed steps. ` +
+    `What had already been accomplished:\n${bullets}\n` +
+    `First verify the current state of the project files, then continue the work from where it stopped. ` +
+    `If the latest user message gives a new instruction, follow it in the context of what is already built.]`
+  );
+}
 
 function getOrigin(request: Request): string {
   const proto = request.headers.get("x-forwarded-proto") ?? "https";
@@ -131,22 +202,50 @@ type DrainOpts = {
   origin: string;
   /** Live mirror of timeline lines into the SSE response (optional). */
   onLine?: (line: string) => void;
+  /** Resume: previous timeline, used for the continue preamble and seeding. */
+  resumeTimeline?: string[];
+  /** Fresh runs have no lease contender — skip the re-verify delay. */
+  skipLeaseVerify?: boolean;
 };
 
 /**
  * Open the real agent stream server-to-server and drain it, writing progress
- * to agent_runs. Runs detached from the client's request: closing the tab
- * does not stop this.
+ * to agent_runs. The drain holds a lease (progress.drainId): if the tab
+ * closes and the request dies with it, the lease goes stale and a later
+ * request resumes the SAME run — the work continues, never restarts.
  */
 async function drainAgentStream(opts: DrainOpts): Promise<void> {
-  const { runId, body, origin } = opts;
+  const { runId, origin } = opts;
+
+  // Claim the drain lease first. If another drain holds it (two tabs
+  // resuming at once), exit quietly — the run record is the source of truth.
+  const drainId = await tryClaimDrain(runId, !opts.skipLeaseVerify);
+  if (!drainId) return;
+
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (opts.cookie) headers["cookie"] = opts.cookie;
   if (opts.authorization) headers["authorization"] = opts.authorization;
 
-  const timeline: string[] = ["▶ Agent started — working in background"];
-  let currentStep = "Starting…";
+  const progress: Record<string, unknown> = { drainId, drainClaimedAt: Date.now() };
+  // On resume, keep the previous run's progress fields (e.g. reasoning so far).
+  try {
+    const existing = await getAgentRun(runId);
+    Object.assign(progress, (existing?.progress ?? {}) as Record<string, unknown>);
+    progress.drainId = drainId;
+    progress.drainClaimedAt = Date.now();
+  } catch {
+    /* best-effort */
+  }
+
+  const timeline: string[] = opts.resumeTimeline?.length
+    ? [...opts.resumeTimeline.slice(-80), "▶ Resumed — continuing where it left off"]
+    : ["▶ Agent started — working in background"];
+  let reasoningText =
+    typeof progress.reasoning === "string" ? (progress.reasoning as string) : "";
+  let currentStep = opts.resumeTimeline?.length ? "Resuming…" : "Starting…";
   let lastFlush = 0;
+  let sawSummary = false;
+  let runError: string | null = null;
 
   const pushLine = (line: string) => {
     const t = line.trim();
@@ -159,8 +258,14 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   const flush = async (force = false) => {
     if (!force && Date.now() - lastFlush < 5000) return;
     lastFlush = Date.now();
+    progress.drainClaimedAt = Date.now();
+    if (reasoningText) progress.reasoning = reasoningText;
     try {
-      await updateAgentRun(runId, { current_step: currentStep, timeline: [...timeline] });
+      await updateAgentRun(runId, {
+        current_step: currentStep,
+        timeline: [...timeline],
+        progress: { ...progress },
+      });
     } catch {
       /* progress writes must never kill a real build */
     }
@@ -168,12 +273,25 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
 
   await flush(true);
 
+  // Build the build-chat body. On resume, append a "continue, don't restart"
+  // preamble so the agent picks up where the stalled run stopped.
+  let outBody: unknown = opts.body;
+  if (opts.resumeTimeline?.length) {
+    const b = (opts.body ?? {}) as Record<string, unknown>;
+    const messages = Array.isArray(b.messages) ? [...(b.messages as unknown[])] : [];
+    messages.push({
+      role: "user",
+      parts: [{ type: "text", text: resumePreamble(opts.resumeTimeline) }],
+    });
+    outBody = { ...b, messages };
+  }
+
   let res: Response;
   try {
     res = await fetch(`${origin}/api/build-chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      body: JSON.stringify(outBody),
       // build-chat itself caps at 600s (AbortSignal.timeout(600_000)); a
       // 620s ceiling here means a wedged inner request can never freeze the
       // run record forever.
@@ -202,11 +320,21 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         if (!line.startsWith("data:")) continue;
         const payload = line.slice(5).trim();
         if (!payload || payload === "[DONE]") continue;
-        let evt: { type?: string; data?: unknown; toolName?: string; input?: unknown };
+        let evt: { type?: string; data?: unknown; toolName?: string; input?: unknown; delta?: unknown };
         try {
           evt = JSON.parse(payload);
         } catch {
           continue;
+        }
+        // The model's real thinking: accumulate reasoning deltas so the
+        // thinking pull-down can render them live (and after resume).
+        if (evt?.type === "reasoning-delta" && typeof evt.delta === "string") {
+          reasoningText = (reasoningText + evt.delta).slice(-MAX_REASONING_CHARS);
+        }
+        if (evt?.type === "data-summary") sawSummary = true;
+        if (evt?.type === "data-run-error") {
+          const d = (evt.data ?? {}) as { message?: string };
+          runError = String(d.message ?? "The run hit an error").slice(0, 500);
         }
         const mapped = mapStreamEvent(evt);
         if (mapped) pushLine(mapped);
@@ -216,6 +344,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       // so the client (and stale-sweeper) know the drain is alive.
       await flush();
     }
+  } catch {
+    // The stream dropped mid-run (network blip, timeout): do NOT mark the run
+    // failed — leave it running so a later resume continues the same run.
+    pushLine("⏸ Connection to the agent dropped — the run can resume where it stopped");
   } finally {
     try {
       reader.releaseLock();
@@ -226,13 +358,40 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
 
   // build-chat's onFinish persists the messages; give it a moment.
   await new Promise((r) => setTimeout(r, 2500));
-  pushLine("✓ Run complete");
-  await updateAgentRun(runId, {
-    status: "completed",
-    current_step: "Done",
-    timeline: [...timeline],
-    completed_at: new Date().toISOString(),
-  });
+  progress.drainClaimedAt = Date.now();
+  if (reasoningText) progress.reasoning = reasoningText;
+  if (sawSummary) {
+    pushLine("✓ Run complete");
+    await updateAgentRun(runId, {
+      status: "completed",
+      current_step: "Done",
+      timeline: [...timeline],
+      completed_at: new Date().toISOString(),
+      progress: { ...progress },
+    }).catch(() => null);
+  } else if (runError) {
+    pushLine(`✕ ${runError}`);
+    await updateAgentRun(runId, {
+      status: "failed",
+      error: runError,
+      current_step: "Failed",
+      timeline: [...timeline],
+      completed_at: new Date().toISOString(),
+      progress: { ...progress },
+    }).catch(() => null);
+  } else {
+    // Cut off before the agent finished (timeout, tab closed, platform killed
+    // the request): leave the run "running" — paused, not failed — so the
+    // next resume continues the SAME run instead of starting over.
+    if (!timeline[timeline.length - 1]?.startsWith("⏸")) {
+      pushLine("⏸ Paused — the run will continue where it left off");
+    }
+    await updateAgentRun(runId, {
+      current_step: "Paused",
+      timeline: [...timeline],
+      progress: { ...progress },
+    }).catch(() => null);
+  }
 }
 
 const SSE_HEADERS = {
@@ -314,6 +473,10 @@ export const Route = createFileRoute("/api/agent-background")({
         const parsed = bgBodySchema.safeParse(raw.body);
         if (!parsed.success) return err("invalid_body", "The request body failed validation.", 422);
         const body = parsed.data;
+        // Resume posts carry the history for context; fresh posts need a prompt.
+        if (!body.resumeRunId && (!body.messages || body.messages.length < 1)) {
+          return err("invalid_body", "The request body failed validation.", 422);
+        }
 
         const { data: project } = await supabase
           .from("projects")
@@ -322,6 +485,36 @@ export const Route = createFileRoute("/api/agent-background")({
           .eq("user_id", user.id)
           .maybeSingle();
         if (!project) return new Response("Project not found", { status: 404 });
+
+        const drainOptsBase = {
+          cookie: request.headers.get("cookie"),
+          authorization: request.headers.get("authorization"),
+          origin: getOrigin(request),
+        };
+        const { resumeRunId: _omitResumeId, ...drainBody } = body as Record<string, unknown>;
+
+        // Explicit resume: the client came back to a stalled run and asked to
+        // continue it. Attach a fresh drain to the SAME run record — the work
+        // continues where it stopped instead of starting over.
+        if (body.resumeRunId) {
+          const existing = await getAgentRun(body.resumeRunId).catch(() => null);
+          if (!existing || existing.user_id !== user.id || existing.project_id !== body.projectId) {
+            return new Response("Not found", { status: 404 });
+          }
+          if (existing.status !== "running") {
+            return err("run_not_running", "That run already finished.", 409);
+          }
+          if (drainLeaseAlive(existing)) {
+            // Another drain is alive (second tab) — just watch it.
+            return sseRunResponse({ runId: existing.id, resumed: true }, null, null);
+          }
+          const timeline = Array.isArray(existing.timeline) ? (existing.timeline as string[]) : [];
+          return sseRunResponse(
+            { runId: existing.id, resumed: true, drain: "resuming" },
+            existing.id,
+            drainAgentStream({ runId: existing.id, body: drainBody, ...drainOptsBase, resumeTimeline: timeline }),
+          );
+        }
 
         // Sweep dead runs, then enforce max 1 live run per project.
         try {
@@ -336,7 +529,35 @@ export const Route = createFileRoute("/api/agent-background")({
           /* non-fatal: a DB blip here must not fail the whole request */
         }
         if (active) {
-          return sseRunResponse({ runId: active.id, resumed: true }, null, null);
+          if (drainLeaseAlive(active)) {
+            return sseRunResponse({ runId: active.id, resumed: true }, null, null);
+          }
+          // The run is live in the record but its drain is gone (tab closed,
+          // timeout). Reattach a fresh drain to the SAME run and continue —
+          // never start over.
+          const timeline = Array.isArray(active.timeline) ? (active.timeline as string[]) : [];
+          return sseRunResponse(
+            { runId: active.id, resumed: true, drain: "resuming" },
+            active.id,
+            drainAgentStream({ runId: active.id, body: drainBody, ...drainOptsBase, resumeTimeline: timeline }),
+          );
+        }
+        // No recently-active run — but a stalled one (drain died a while ago)
+        // may still be resumable. Continue it rather than starting over.
+        let stalled = null;
+        try {
+          const recent = await listProjectRuns(body.projectId, user.id, 10);
+          stalled = recent.find((r) => r.status === "running") ?? null;
+        } catch {
+          /* non-fatal */
+        }
+        if (stalled && !drainLeaseAlive(stalled)) {
+          const timeline = Array.isArray(stalled.timeline) ? (stalled.timeline as string[]) : [];
+          return sseRunResponse(
+            { runId: stalled.id, resumed: true, drain: "resuming" },
+            stalled.id,
+            drainAgentStream({ runId: stalled.id, body: drainBody, ...drainOptsBase, resumeTimeline: timeline }),
+          );
         }
 
         const prompt = extractPromptText(body.messages as unknown[]);
@@ -357,15 +578,19 @@ export const Route = createFileRoute("/api/agent-background")({
         // the whole run (that is what keeps the server-side drain alive).
         // The client reads the envelope and starts polling; the run record
         // carries all progress, so the SSE body itself stays quiet.
+        //
+        // Honest limit: the drain lives only as long as this request does. If
+        // the tab closes and the platform tears the request down, the run is
+        // left "running" (paused) — the next request resumes the SAME run via
+        // the drain lease above instead of starting over.
           return sseRunResponse(
             { runId: run.id, resumed: false },
             run.id,
             drainAgentStream({
               runId: run.id,
-              body,
-              cookie: request.headers.get("cookie"),
-              authorization: request.headers.get("authorization"),
-              origin: getOrigin(request),
+              body: drainBody,
+              ...drainOptsBase,
+              skipLeaseVerify: true,
             }),
           );
         } catch (e) {

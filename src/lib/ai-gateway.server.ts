@@ -533,15 +533,31 @@ export function usingOwnProviderKey(): boolean {
 }
 
 
-/** Request options required by stateless OpenAI Responses models. */
+/** Request options that make the model stream its real reasoning. */
 export function getModelProviderOptions(
   model?: AIModel | null,
   reasoning: "standard" | "deep" | "expert" = "standard",
 ) {
   if (isByok(model)) return undefined;
   const modelId = resolveGatewayModelId(model);
-  // Own-key runs go to Google, which takes none of these Responses options.
-  if (getGoogleKey()) return undefined;
+  if (getGoogleKey()) {
+    // Own-key runs go to Google's OpenAI-compatible endpoint. Gemini only
+    // returns its thoughts when asked, so without this the stream carries no
+    // `reasoning` parts and the thinking pull-down stays empty. The AI SDK
+    // spreads these provider options into the chat-completions request body,
+    // keyed by the `name` given to createOpenAICompatible (config.provider is
+    // "<name>.chat"); Google reads thinking config from
+    // extra_body.google.thinking_config (Gemini OpenAI-compatibility docs).
+    const thinkingBudget = reasoning === "expert" ? 8192 : reasoning === "deep" ? 4096 : 1024;
+    const googleThinking = {
+      extra_body: {
+        google: {
+          thinking_config: { include_thoughts: true, thinking_budget: thinkingBudget },
+        },
+      },
+    };
+    return { "google-own-key": googleThinking, "google-direct": googleThinking };
+  }
   if (!getGatewayKey() || !modelId.startsWith("openai/")) return undefined;
   return {
     openai: {
