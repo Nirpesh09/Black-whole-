@@ -644,36 +644,66 @@ export type Database = {
       }
       agent_runs: {
         Row: {
-          agent_id: string
+          agent_id: string | null
           automation_id: string | null
+          completed_at: string | null
           created_at: string
+          current_step: string | null
           duration_ms: number | null
+          error: string | null
           id: string
+          model: string | null
           output: string | null
+          progress: Json
+          project_id: string | null
+          prompt: string | null
+          result_summary: string | null
           status: string
           summary: string | null
+          timeline: Json
+          updated_at: string
           user_id: string
         }
         Insert: {
-          agent_id: string
+          agent_id?: string | null
           automation_id?: string | null
+          completed_at?: string | null
           created_at?: string
+          current_step?: string | null
           duration_ms?: number | null
+          error?: string | null
           id?: string
+          model?: string | null
           output?: string | null
+          progress?: Json
+          project_id?: string | null
+          prompt?: string | null
+          result_summary?: string | null
           status?: string
           summary?: string | null
+          timeline?: Json
+          updated_at?: string
           user_id: string
         }
         Update: {
-          agent_id?: string
+          agent_id?: string | null
           automation_id?: string | null
+          completed_at?: string | null
           created_at?: string
+          current_step?: string | null
           duration_ms?: number | null
+          error?: string | null
           id?: string
+          model?: string | null
           output?: string | null
+          progress?: Json
+          project_id?: string | null
+          prompt?: string | null
+          result_summary?: string | null
           status?: string
           summary?: string | null
+          timeline?: Json
+          updated_at?: string
           user_id?: string
         }
         Relationships: [
@@ -1506,6 +1536,78 @@ export type Database = {
         }
         Relationships: []
       }
+      site_error_events: {
+        Row: {
+          fingerprint: string
+          first_seen: string
+          kind: string
+          last_emailed: string | null
+          last_seen: string
+          message: string
+          occurrences: number
+          page_url: string | null
+          recent: Json
+          stack: string | null
+          user_agent: string | null
+          user_email: string | null
+          viewport: string | null
+        }
+        Insert: {
+          fingerprint: string
+          first_seen?: string
+          kind: string
+          last_emailed?: string | null
+          last_seen?: string
+          message: string
+          occurrences?: number
+          page_url?: string | null
+          recent?: Json
+          stack?: string | null
+          user_agent?: string | null
+          user_email?: string | null
+          viewport?: string | null
+        }
+        Update: {
+          fingerprint?: string
+          first_seen?: string
+          kind?: string
+          last_emailed?: string | null
+          last_seen?: string
+          message?: string
+          occurrences?: number
+          page_url?: string | null
+          recent?: Json
+          stack?: string | null
+          user_agent?: string | null
+          user_email?: string | null
+          viewport?: string | null
+        }
+        Relationships: []
+      }
+      site_watch_state: {
+        Row: {
+          fingerprint: string
+          kind: string
+          last_emailed: string | null
+          unhealthy: boolean
+          updated_at: string
+        }
+        Insert: {
+          fingerprint?: string
+          kind: string
+          last_emailed?: string | null
+          unhealthy?: boolean
+          updated_at?: string
+        }
+        Update: {
+          fingerprint?: string
+          kind?: string
+          last_emailed?: string | null
+          unhealthy?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           created_at: string
@@ -1615,6 +1717,51 @@ export type Database = {
           id?: string
           metadata?: Json
           project_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_connector_keys: {
+        Row: {
+          created_at: string
+          github_connected_at: string | null
+          github_token: string | null
+          github_username: string | null
+          linear_connected_at: string | null
+          linear_key: string | null
+          notion_connected_at: string | null
+          notion_token: string | null
+          stripe_connected_at: string | null
+          stripe_key: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          github_connected_at?: string | null
+          github_token?: string | null
+          github_username?: string | null
+          linear_connected_at?: string | null
+          linear_key?: string | null
+          notion_connected_at?: string | null
+          notion_token?: string | null
+          stripe_connected_at?: string | null
+          stripe_key?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          github_connected_at?: string | null
+          github_token?: string | null
+          github_username?: string | null
+          linear_connected_at?: string | null
+          linear_key?: string | null
+          notion_connected_at?: string | null
+          notion_token?: string | null
+          stripe_connected_at?: string | null
+          stripe_key?: string | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []

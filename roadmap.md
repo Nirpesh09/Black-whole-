@@ -26,6 +26,9 @@
 - [x] Set up email infrastructure for notify.blackwhole.online (user request 10:42 UTC)
 
 ## Welcome emails (2026-10-11)
-- [ ] Send a one-time welcome after a new user's successful sign-in, including Google
-- [ ] Add professional branded email layouts, logo animation, and support footer
-- [ ] Verify rendered emails and sending configuration
+- [x] Send a one-time welcome after a new user's successful sign-in, including Google
+- [x] Add professional branded email layouts, logo animation, and support footer
+- [x] Verify rendered emails and sending configuration
+
+## Agent background (2026-10-12)
+- [ ] Clarify the requested agent-background change
