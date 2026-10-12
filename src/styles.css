@@ -297,8 +297,8 @@
 }
 
 @keyframes agent-grid-path {
-  0%, 100% { opacity: 0.16; transform: scaleX(0.72); }
-  50% { opacity: 0.78; transform: scaleX(1); }
+  0%, 100% { opacity: 0.16; filter: brightness(0.8); }
+  50% { opacity: 0.78; filter: brightness(1.35); }
 }
 
 @keyframes agent-grid-node {
