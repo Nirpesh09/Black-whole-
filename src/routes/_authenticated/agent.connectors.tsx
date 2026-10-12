@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Check, Loader2, Plug, Blocks, Sparkles, BarChart3, RefreshCw, CircleAlert, X, KeyRound, ExternalLink } from "lucide-react";
-import { checkIntegrationHealth, listConnectors, setConnectorStatus } from "@/lib/agent-settings.functions";
+import { checkIntegrationHealth } from "@/lib/agent-settings.functions";
+import { beginGithubOAuth, disconnectGithub, githubStatus } from "@/lib/github.functions";
 import { getEnabledSkills, setSkillEnabled } from "@/lib/agent-workspace.functions";
 import { connectConnector, disconnectConnector, getConnectorStatus } from "@/lib/connector-keys.functions";
 import { useAgentContext } from "@/components/agent/agent-context";
@@ -59,32 +60,31 @@ type Connector = {
   name: string;
   desc: string;
   emoji: string;
-  kind: "oauth" | "api_key" | "soon";
+  kind: "oauth" | "api_key" | "oauth_live" | "soon";
   keyUrl?: string;
   keyHint?: string;
 };
 
 const CONNECTORS: Connector[] = [
-  { key: "github", name: "GitHub", emoji: "🐙", desc: "Repos, issues & deploy signals.", kind: "api_key", keyUrl: "https://github.com/settings/tokens/new", keyHint: "Create a Personal Access Token with repo scope" },
+  { key: "github", name: "GitHub", emoji: "🐙", desc: "Repos, issues & deploy signals.", kind: "oauth_live", keyUrl: "https://github.com/settings/tokens/new", keyHint: "Prefer one-click connect. Or create a Personal Access Token with repo scope" },
   { key: "stripe", name: "Stripe", emoji: "💳", desc: "Revenue, customers & payment events.", kind: "api_key", keyUrl: "https://dashboard.stripe.com/apikeys", keyHint: "Use your Secret key (starts with sk_)" },
   { key: "notion", name: "Notion", emoji: "📝", desc: "Read & write pages and databases.", kind: "api_key", keyUrl: "https://www.notion.so/my-account/integrations", keyHint: "Create an integration and copy the Internal Integration Secret" },
   { key: "linear", name: "Linear", emoji: "📐", desc: "Create & track issues from chat.", kind: "api_key", keyUrl: "https://linear.app/settings/api", keyHint: "Create a Personal API key" },
-  { key: "google", name: "Google", emoji: "🔗", desc: "Search Console, Sheets & Drive access.", kind: "oauth" },
-  { key: "slack", name: "Slack", emoji: "💬", desc: "Send alerts & reports to your channels.", kind: "oauth" },
+  { key: "google", name: "Google", emoji: "🔗", desc: "Search Console, Sheets & Drive access.", kind: "soon" },
+  { key: "slack", name: "Slack", emoji: "💬", desc: "Send alerts & reports to your channels.", kind: "soon" },
   { key: "gmail", name: "Gmail", emoji: "✉️", desc: "Draft & send emails on your behalf.", kind: "soon" },
   { key: "discord", name: "Discord", emoji: "🎮", desc: "Post updates to your servers.", kind: "soon" },
 ];
 
 function ConnectorsTab() {
-  const { agentId } = useAgentContext();
-  const listFn = useServerFn(listConnectors);
-  const setFn = useServerFn(setConnectorStatus);
   const healthFn = useServerFn(checkIntegrationHealth);
   const statusFn = useServerFn(getConnectorStatus);
   const connectFn = useServerFn(connectConnector);
   const disconnectFn = useServerFn(disconnectConnector);
+  const ghStatusFn = useServerFn(githubStatus);
+  const beginOauth = useServerFn(beginGithubOAuth);
+  const ghDisconnectFn = useServerFn(disconnectGithub);
 
-  const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -93,6 +93,11 @@ function ConnectorsTab() {
   const [dialog, setDialog] = useState<Connector | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [connecting, setConnecting] = useState(false);
+  const [ghStatus, setGhStatus] = useState<{ connected: boolean; username: string | null }>({
+    connected: false,
+    username: null,
+  });
+  const [oauthBusy, setOauthBusy] = useState(false);
 
   async function refreshHealth() {
     setHealthLoading(true);
@@ -115,48 +120,24 @@ function ConnectorsTab() {
         notion: s.notion,
         linear: s.linear,
       });
+      try {
+        const g = await ghStatusFn();
+        setGhStatus({ connected: !!g.connected, username: g.username ?? null });
+      } catch { /* ignore */ }
     } catch { /* ignore */ }
   }
 
   useEffect(() => {
     (async () => {
-      try {
-        const rows = (await listFn({ data: { agentId } })) as {
-          connector_name: string;
-          status: string | null;
-        }[];
-        const map: Record<string, string> = {};
-        rows.forEach((r) => (map[r.connector_name] = r.status ?? "disconnected"));
-        setStatuses(map);
-      } catch { /* ignore */ }
       await refreshKeyStatus();
       setLoading(false);
     })();
-  }, [agentId, listFn]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     void refreshHealth();
   }, [healthFn]);
-
-  async function toggleOAuth(c: Connector) {
-    const connected = statuses[c.key] === "connected";
-    const next = connected ? "disconnected" : "connected";
-    const prev = statuses[c.key];
-    // Optimistic: update UI immediately, roll back on failure.
-    setStatuses((s) => ({ ...s, [c.key]: next }));
-    setBusy(c.key);
-    try {
-      await setFn({
-        data: { agentId, connectorName: c.key, connectorType: "oauth", status: next },
-      });
-      toast.success(next === "connected" ? `${c.name} connected` : `${c.name} disconnected`);
-    } catch (e) {
-      setStatuses((s) => ({ ...s, [c.key]: prev }));
-      toast.error(e instanceof Error ? e.message : "Could not update connector");
-    } finally {
-      setBusy(null);
-    }
-  }
 
   async function handleApiKeyConnect() {
     if (!dialog || !apiKey.trim()) return;
@@ -199,8 +180,45 @@ function ConnectorsTab() {
     }
   }
 
+  async function handleGithubOAuthConnect() {
+    setOauthBusy(true);
+    try {
+      const res = await beginOauth();
+      if (res?.url) {
+        window.location.href = res.url;
+        return; // full-page redirect to github.com
+      }
+      toast.error("GitHub connect is not configured yet — try a token instead.");
+      setOauthBusy(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not start GitHub connect");
+      setOauthBusy(false);
+    }
+  }
+
+  async function handleGithubDisconnect() {
+    const prev = { ...ghStatus };
+    setGhStatus({ connected: false, username: null });
+    setBusy("github");
+    try {
+      await ghDisconnectFn();
+      await disconnectFn({ data: { connector: "github" } }).catch(() => {});
+      toast.success("GitHub disconnected");
+      await refreshKeyStatus();
+    } catch (e) {
+      setGhStatus(prev);
+      toast.error(e instanceof Error ? e.message : "Could not disconnect");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const isConnected = (c: Connector) =>
-    c.kind === "api_key" ? !!keyStatus[c.key] : statuses[c.key] === "connected";
+    c.key === "github"
+      ? ghStatus.connected || !!keyStatus.github
+      : c.kind === "api_key"
+        ? !!keyStatus[c.key]
+        : false;
 
   return (
     <>
@@ -229,8 +247,8 @@ function ConnectorsTab() {
         </div>
       </div>
       <p className="mb-5 text-sm" style={{ color: "#6B6B6B" }}>
-        Give your agent access to the tools you already use. Click Connect, paste your API key,
-        and it's live — the key is tested instantly.
+        Give your agent access to the tools you already use. GitHub connects in one click;
+        other services need an API key, tested instantly.
       </p>
       {loading ? (
         <div className="flex justify-center py-12">
@@ -255,6 +273,7 @@ function ConnectorsTab() {
                     {connected && (
                       <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: "rgba(22,163,74,0.12)", color: "#16A34A" }}>
                         <Check className="h-3 w-3" /> Connected
+                        {c.key === "github" && ghStatus.username ? ` as @${ghStatus.username}` : ""}
                       </span>
                     )}
                   </div>
@@ -262,7 +281,36 @@ function ConnectorsTab() {
                     {c.desc}
                   </p>
                 </div>
-                {c.kind === "api_key" ? (
+                {c.kind === "oauth_live" ? (
+                  connected ? (
+                    <button
+                      onClick={() => void handleGithubDisconnect()}
+                      disabled={busy === "github"}
+                      className="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60"
+                      style={{ borderColor: "#E5E5E0", color: "#6B6B6B", background: "#FFFFFF" }}
+                    >
+                      {busy === "github" ? "…" : "Disconnect"}
+                    </button>
+                  ) : (
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <button
+                        onClick={() => void handleGithubOAuthConnect()}
+                        disabled={oauthBusy}
+                        className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition disabled:opacity-60"
+                        style={{ background: "#6366F1" }}
+                      >
+                        {oauthBusy ? "…" : "Connect"}
+                      </button>
+                      <button
+                        onClick={() => { setDialog(c); setApiKey(""); }}
+                        className="text-[10.5px] underline"
+                        style={{ color: "#9A9A94" }}
+                      >
+                        use a token instead
+                      </button>
+                    </div>
+                  )
+                ) : c.kind === "api_key" ? (
                   connected ? (
                     <button
                       onClick={() => handleApiKeyDisconnect(c)}
@@ -281,19 +329,6 @@ function ConnectorsTab() {
                       Connect
                     </button>
                   )
-                ) : c.kind === "oauth" ? (
-                  <button
-                    onClick={() => toggleOAuth(c)}
-                    disabled={busy === c.key}
-                    className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60"
-                    style={
-                      connected
-                        ? { border: "1px solid #E5E5E0", color: "#6B6B6B", background: "#FFFFFF" }
-                        : { background: "#6366F1", color: "#FFFFFF" }
-                    }
-                  >
-                    {busy === c.key ? "…" : connected ? "Disconnect" : "Connect"}
-                  </button>
                 ) : (
                   <span className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium" style={{ background: "#F3F3F1", color: "#9A9A94" }}>
                     Coming soon

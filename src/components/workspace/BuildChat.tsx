@@ -9,6 +9,7 @@ import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { BuildRunOrb, BuildRunSummary } from "@/components/workspace/BuildRun";
+import { ConnectorSuggestionCard } from "@/components/agent/run/ConnectorSuggestionCard";
 import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
@@ -64,8 +65,10 @@ function Bubble({
   onUndo,
   startedAt,
   onStop,
+  isLatest,
 }: {
   message: UIMessage;
+  isLatest?: boolean;
   streaming: boolean;
   onSend: (text: string) => void;
   onApprovePlan: (plan: import("@/components/agent/PlanCard").AgentPlan) => void;
@@ -154,6 +157,10 @@ function Bubble({
         ) : (
           <>
             <BuildRunSummary parts={parts} />
+            {/* Suggest connecting a service this run needed but the
+                user has not connected yet — latest run only, never
+                spammed under older messages. */}
+            {isLatest && <ConnectorSuggestionCard parts={parts} />}
             <div className="flex items-center gap-1.5 pt-0.5">
               <CopyMessageButton text={plainText} />
               <RunDuration startedAt={startedAt} />
@@ -531,6 +538,7 @@ export function BuildChat({
             startedAt={
               m.id === messages[messages.length - 1]?.id ? runStart : undefined
             }
+            isLatest={m.id === messages[messages.length - 1]?.id}
             onStop={busy ? stop : undefined}
           />
         ))}

@@ -443,6 +443,19 @@ export const Route = createFileRoute("/api/build-chat")({
         // (Free on the user's own key, Pro hosted). Ultra models are the only
         // metered resource, gated on the Ultra-run allowance earlier above.
 
+        // Agent awareness: what the user has actually connected. One query,
+        // injected into the system prompt so the agent knows its real tools.
+        const { getConnectionSnapshot } = await import("@/lib/agent-connections.server");
+        const connections = await getConnectionSnapshot(uid).catch(() => null);
+        const connRule = connections
+          ? `- USER CONNECTIONS: ${[
+              `GitHub: ${connections.github.connected ? `connected${connections.github.username ? ` as @${connections.github.username}` : ""}` : "not connected"}`,
+              `Stripe: ${connections.stripe ? "connected" : "not connected"}`,
+              `Notion: ${connections.notion ? "connected" : "not connected"}`,
+              `Linear: ${connections.linear ? "connected" : "not connected"}`,
+            ].join("; ")}. If this request needs a service that is not connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors (e.g. "Connect GitHub \u2192 /agent/connectors to sync this to a repo."). If a service IS connected, you may offer to use it. Never claim a connection that is not listed.`
+          : "";
+
         const system =
           intent === "conversation"
             ? [
@@ -460,6 +473,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `Current files in this project: ${
             existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
           }.`,
+          ...(connections ? [connRule] : []),
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
           `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 and returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps. Advisory only — it NEVER blocks the build.`,

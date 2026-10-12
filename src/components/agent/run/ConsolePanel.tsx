@@ -11,6 +11,7 @@ import { Activity, buildTree, asText } from "@/components/agent/activity";
 import { terminalFromParts, formatDuration } from "@/lib/agent-terminal";
 import { Check, ChevronDown, ChevronRight, Clock, FileCode2, Globe, Search, Terminal as TerminalIcon, X, Zap } from "lucide-react";
 import { LiveDot, ProgressRail, StepChip, Duration, Ellipsis } from "./bits";
+import { ConnectorSuggestionCard } from "./ConnectorSuggestionCard";
 import { CARD, INK, PHASE_ACCENT, PHASE_TINT, TERMINAL } from "./tokens";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
@@ -168,6 +169,9 @@ export function ConsolePanel({
 
       {/* body */}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3">
+        {/* Connector suggestion — appears only when this run needs a
+            service the user has not connected yet. */}
+        <ConnectorSuggestionCard parts={parts ?? []} />
         {groups.length === 0 && (
           <p className="px-2 py-8 text-center text-[12px] text-slate-400">No steps yet — the agent is just starting.</p>
         )}
