@@ -43,13 +43,19 @@ import { Route as AuthenticatedSecureAdminAccessRouteImport } from './routes/_au
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
+import { Route as ApiAgentBackgroundRouteImport } from './routes/api/agent-background'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
+import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
+import { Route as DocsAgentCommandsRouteImport } from './routes/docs.agent-commands'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
+import { Route as DocsCheckpointsRouteImport } from './routes/docs.checkpoints'
+import { Route as DocsConnectorsRouteImport } from './routes/docs.connectors'
 import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
 import { Route as DocsEditingRouteImport } from './routes/docs.editing'
 import { Route as DocsFaqRouteImport } from './routes/docs.faq'
@@ -57,7 +63,9 @@ import { Route as DocsGettingStartedRouteImport } from './routes/docs.getting-st
 import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
 import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
 import { Route as DocsSecurityRouteImport } from './routes/docs.security'
+import { Route as DocsToolsRouteImport } from './routes/docs.tools'
 import { Route as DocsTroubleshootingRouteImport } from './routes/docs.troubleshooting'
+import { Route as DocsWatcherRouteImport } from './routes/docs.watcher'
 import { Route as GuidesHowToBuildAWebsiteWithAiRouteImport } from './routes/guides.how-to-build-a-website-with-ai'
 import { Route as GuidesVibeCodingToolsRouteImport } from './routes/guides.vibe-coding-tools'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
@@ -65,6 +73,8 @@ import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedAdminIssuesRouteImport } from './routes/_authenticated/admin.issues'
+import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
+import { Route as AuthenticatedAdminWatcherRouteImport } from './routes/_authenticated/admin/watcher'
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
 import { Route as AuthenticatedAgentChatRouteImport } from './routes/_authenticated/agent.chat'
 import { Route as AuthenticatedAgentCommandsRouteImport } from './routes/_authenticated/agent.commands'
@@ -251,6 +261,11 @@ const AuthenticatedWarpMasterRoute = AuthenticatedWarpMasterRouteImport.update({
   path: '/warp-master',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiAgentBackgroundRoute = ApiAgentBackgroundRouteImport.update({
+  id: '/api/agent-background',
+  path: '/api/agent-background',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
   id: '/api/build-chat',
   path: '/api/build-chat',
@@ -259,6 +274,16 @@ const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportErrorRoute = ApiReportErrorRouteImport.update({
+  id: '/api/report-error',
+  path: '/api/report-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSiteAlertRoute = ApiSiteAlertRouteImport.update({
+  id: '/api/site-alert',
+  path: '/api/site-alert',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSuperagentChatRoute = ApiSuperagentChatRouteImport.update({
@@ -281,9 +306,24 @@ const DocsIndexRoute = DocsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsAgentCommandsRoute = DocsAgentCommandsRouteImport.update({
+  id: '/agent-commands',
+  path: '/agent-commands',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsApiKeysRoute = DocsApiKeysRouteImport.update({
   id: '/api-keys',
   path: '/api-keys',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsCheckpointsRoute = DocsCheckpointsRouteImport.update({
+  id: '/checkpoints',
+  path: '/checkpoints',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsConnectorsRoute = DocsConnectorsRouteImport.update({
+  id: '/connectors',
+  path: '/connectors',
   getParentRoute: () => DocsRoute,
 } as any)
 const DocsCreditsRoute = DocsCreditsRouteImport.update({
@@ -321,9 +361,19 @@ const DocsSecurityRoute = DocsSecurityRouteImport.update({
   path: '/security',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsToolsRoute = DocsToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsTroubleshootingRoute = DocsTroubleshootingRouteImport.update({
   id: '/troubleshooting',
   path: '/troubleshooting',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsWatcherRoute = DocsWatcherRouteImport.update({
+  id: '/watcher',
+  path: '/watcher',
   getParentRoute: () => DocsRoute,
 } as any)
 const GuidesHowToBuildAWebsiteWithAiRoute =
@@ -362,6 +412,17 @@ const AuthenticatedAdminIssuesRoute =
   AuthenticatedAdminIssuesRouteImport.update({
     id: '/admin/issues',
     path: '/admin/issues',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
+  id: '/admin/users',
+  path: '/admin/users',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminWatcherRoute =
+  AuthenticatedAdminWatcherRouteImport.update({
+    id: '/admin/watcher',
+    path: '/admin/watcher',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAgentIndexRoute = AuthenticatedAgentIndexRouteImport.update({
@@ -470,12 +531,18 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
+  '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/report-error': typeof ApiReportErrorRoute
+  '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
+  '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/checkpoints': typeof DocsCheckpointsRoute
+  '/docs/connectors': typeof DocsConnectorsRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
@@ -483,7 +550,9 @@ export interface FileRoutesByFullPath {
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
@@ -492,6 +561,8 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/issues': typeof AuthenticatedAdminIssuesRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/admin/watcher': typeof AuthenticatedAdminWatcherRoute
   '/agent/chat': typeof AuthenticatedAgentChatRoute
   '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -538,12 +609,18 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
+  '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/report-error': typeof ApiReportErrorRoute
+  '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
+  '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/checkpoints': typeof DocsCheckpointsRoute
+  '/docs/connectors': typeof DocsConnectorsRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
@@ -551,7 +628,9 @@ export interface FileRoutesByTo {
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
@@ -560,6 +639,8 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/issues': typeof AuthenticatedAdminIssuesRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/admin/watcher': typeof AuthenticatedAdminWatcherRoute
   '/agent/chat': typeof AuthenticatedAgentChatRoute
   '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -610,12 +691,18 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
+  '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/report-error': typeof ApiReportErrorRoute
+  '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth_/github': typeof AuthGithubRoute
+  '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/checkpoints': typeof DocsCheckpointsRoute
+  '/docs/connectors': typeof DocsConnectorsRoute
   '/docs/credits': typeof DocsCreditsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
@@ -623,7 +710,9 @@ export interface FileRoutesById {
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
@@ -632,6 +721,8 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/issues': typeof AuthenticatedAdminIssuesRoute
+  '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/admin/watcher': typeof AuthenticatedAdminWatcherRoute
   '/_authenticated/agent/chat': typeof AuthenticatedAgentChatRoute
   '/_authenticated/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
@@ -682,12 +773,18 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/warp-master'
+    | '/api/agent-background'
     | '/api/build-chat'
     | '/api/health'
+    | '/api/report-error'
+    | '/api/site-alert'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
+    | '/docs/agent-commands'
     | '/docs/api-keys'
+    | '/docs/checkpoints'
+    | '/docs/connectors'
     | '/docs/credits'
     | '/docs/editing'
     | '/docs/faq'
@@ -695,7 +792,9 @@ export interface FileRouteTypes {
     | '/docs/prompting'
     | '/docs/publishing'
     | '/docs/security'
+    | '/docs/tools'
     | '/docs/troubleshooting'
+    | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
     | '/p/$slug'
@@ -704,6 +803,8 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/issues'
+    | '/admin/users'
+    | '/admin/watcher'
     | '/agent/chat'
     | '/agent/commands'
     | '/agent/connectors'
@@ -750,12 +851,18 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/warp-master'
+    | '/api/agent-background'
     | '/api/build-chat'
     | '/api/health'
+    | '/api/report-error'
+    | '/api/site-alert'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
+    | '/docs/agent-commands'
     | '/docs/api-keys'
+    | '/docs/checkpoints'
+    | '/docs/connectors'
     | '/docs/credits'
     | '/docs/editing'
     | '/docs/faq'
@@ -763,7 +870,9 @@ export interface FileRouteTypes {
     | '/docs/prompting'
     | '/docs/publishing'
     | '/docs/security'
+    | '/docs/tools'
     | '/docs/troubleshooting'
+    | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
     | '/p/$slug'
@@ -772,6 +881,8 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/issues'
+    | '/admin/users'
+    | '/admin/watcher'
     | '/agent/chat'
     | '/agent/commands'
     | '/agent/connectors'
@@ -821,12 +932,18 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/usage'
     | '/_authenticated/warp-master'
+    | '/api/agent-background'
     | '/api/build-chat'
     | '/api/health'
+    | '/api/report-error'
+    | '/api/site-alert'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth_/github'
+    | '/docs/agent-commands'
     | '/docs/api-keys'
+    | '/docs/checkpoints'
+    | '/docs/connectors'
     | '/docs/credits'
     | '/docs/editing'
     | '/docs/faq'
@@ -834,7 +951,9 @@ export interface FileRouteTypes {
     | '/docs/prompting'
     | '/docs/publishing'
     | '/docs/security'
+    | '/docs/tools'
     | '/docs/troubleshooting'
+    | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
     | '/p/$slug'
@@ -843,6 +962,8 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/issues'
+    | '/_authenticated/admin/users'
+    | '/_authenticated/admin/watcher'
     | '/_authenticated/agent/chat'
     | '/_authenticated/agent/commands'
     | '/_authenticated/agent/connectors'
@@ -883,8 +1004,11 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  ApiAgentBackgroundRoute: typeof ApiAgentBackgroundRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiReportErrorRoute: typeof ApiReportErrorRoute
+  ApiSiteAlertRoute: typeof ApiSiteAlertRoute
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
@@ -1141,6 +1265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWarpMasterRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/agent-background': {
+      id: '/api/agent-background'
+      path: '/api/agent-background'
+      fullPath: '/api/agent-background'
+      preLoaderRoute: typeof ApiAgentBackgroundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/build-chat': {
       id: '/api/build-chat'
       path: '/api/build-chat'
@@ -1153,6 +1284,20 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/report-error': {
+      id: '/api/report-error'
+      path: '/api/report-error'
+      fullPath: '/api/report-error'
+      preLoaderRoute: typeof ApiReportErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/site-alert': {
+      id: '/api/site-alert'
+      path: '/api/site-alert'
+      fullPath: '/api/site-alert'
+      preLoaderRoute: typeof ApiSiteAlertRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/superagent-chat': {
@@ -1183,11 +1328,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsIndexRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/agent-commands': {
+      id: '/docs/agent-commands'
+      path: '/agent-commands'
+      fullPath: '/docs/agent-commands'
+      preLoaderRoute: typeof DocsAgentCommandsRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/api-keys': {
       id: '/docs/api-keys'
       path: '/api-keys'
       fullPath: '/docs/api-keys'
       preLoaderRoute: typeof DocsApiKeysRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/checkpoints': {
+      id: '/docs/checkpoints'
+      path: '/checkpoints'
+      fullPath: '/docs/checkpoints'
+      preLoaderRoute: typeof DocsCheckpointsRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/connectors': {
+      id: '/docs/connectors'
+      path: '/connectors'
+      fullPath: '/docs/connectors'
+      preLoaderRoute: typeof DocsConnectorsRouteImport
       parentRoute: typeof DocsRoute
     }
     '/docs/credits': {
@@ -1239,11 +1405,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsSecurityRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/tools': {
+      id: '/docs/tools'
+      path: '/tools'
+      fullPath: '/docs/tools'
+      preLoaderRoute: typeof DocsToolsRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/troubleshooting': {
       id: '/docs/troubleshooting'
       path: '/troubleshooting'
       fullPath: '/docs/troubleshooting'
       preLoaderRoute: typeof DocsTroubleshootingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/watcher': {
+      id: '/docs/watcher'
+      path: '/watcher'
+      fullPath: '/docs/watcher'
+      preLoaderRoute: typeof DocsWatcherRouteImport
       parentRoute: typeof DocsRoute
     }
     '/guides/how-to-build-a-website-with-ai': {
@@ -1293,6 +1473,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/issues'
       fullPath: '/admin/issues'
       preLoaderRoute: typeof AuthenticatedAdminIssuesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/users': {
+      id: '/_authenticated/admin/users'
+      path: '/admin/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/watcher': {
+      id: '/_authenticated/admin/watcher'
+      path: '/admin/watcher'
+      fullPath: '/admin/watcher'
+      preLoaderRoute: typeof AuthenticatedAdminWatcherRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/agent/': {
@@ -1424,6 +1618,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedWarpMasterRoute: typeof AuthenticatedWarpMasterRoute
   AuthenticatedAdminIssuesRoute: typeof AuthenticatedAdminIssuesRoute
+  AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+  AuthenticatedAdminWatcherRoute: typeof AuthenticatedAdminWatcherRoute
   AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRoute
 }
 
@@ -1439,6 +1635,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedWarpMasterRoute: AuthenticatedWarpMasterRoute,
   AuthenticatedAdminIssuesRoute: AuthenticatedAdminIssuesRoute,
+  AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+  AuthenticatedAdminWatcherRoute: AuthenticatedAdminWatcherRoute,
   AuthenticatedWorkspaceProjectIdRoute: AuthenticatedWorkspaceProjectIdRoute,
 }
 
@@ -1446,7 +1644,10 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface DocsRouteChildren {
+  DocsAgentCommandsRoute: typeof DocsAgentCommandsRoute
   DocsApiKeysRoute: typeof DocsApiKeysRoute
+  DocsCheckpointsRoute: typeof DocsCheckpointsRoute
+  DocsConnectorsRoute: typeof DocsConnectorsRoute
   DocsCreditsRoute: typeof DocsCreditsRoute
   DocsEditingRoute: typeof DocsEditingRoute
   DocsFaqRoute: typeof DocsFaqRoute
@@ -1454,12 +1655,17 @@ interface DocsRouteChildren {
   DocsPromptingRoute: typeof DocsPromptingRoute
   DocsPublishingRoute: typeof DocsPublishingRoute
   DocsSecurityRoute: typeof DocsSecurityRoute
+  DocsToolsRoute: typeof DocsToolsRoute
   DocsTroubleshootingRoute: typeof DocsTroubleshootingRoute
+  DocsWatcherRoute: typeof DocsWatcherRoute
   DocsIndexRoute: typeof DocsIndexRoute
 }
 
 const DocsRouteChildren: DocsRouteChildren = {
+  DocsAgentCommandsRoute: DocsAgentCommandsRoute,
   DocsApiKeysRoute: DocsApiKeysRoute,
+  DocsCheckpointsRoute: DocsCheckpointsRoute,
+  DocsConnectorsRoute: DocsConnectorsRoute,
   DocsCreditsRoute: DocsCreditsRoute,
   DocsEditingRoute: DocsEditingRoute,
   DocsFaqRoute: DocsFaqRoute,
@@ -1467,7 +1673,9 @@ const DocsRouteChildren: DocsRouteChildren = {
   DocsPromptingRoute: DocsPromptingRoute,
   DocsPublishingRoute: DocsPublishingRoute,
   DocsSecurityRoute: DocsSecurityRoute,
+  DocsToolsRoute: DocsToolsRoute,
   DocsTroubleshootingRoute: DocsTroubleshootingRoute,
+  DocsWatcherRoute: DocsWatcherRoute,
   DocsIndexRoute: DocsIndexRoute,
 }
 
@@ -1499,8 +1707,11 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  ApiAgentBackgroundRoute: ApiAgentBackgroundRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiReportErrorRoute: ApiReportErrorRoute,
+  ApiSiteAlertRoute: ApiSiteAlertRoute,
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,
