@@ -1,1 +1,357 @@
-Ly8gQmFja2dyb3VuZCBhZ2VudCBydW5zOiB0aGUgYWdlbnQga2VlcHMgd29ya2luZyBzZXJ2ZXItc2lkZSBldmVuIGFmdGVyIHRoZQovLyBjbGllbnQgZGlzY29ubmVjdHMgKHRhYiBjbG9zZWQsIGFwcCBiYWNrZ3JvdW5kZWQpLgovLwovLyBIb3cgaXQgd29ya3M6Ci8vICAgUE9TVCAvYXBpL2FnZW50LWJhY2tncm91bmQgIC0+IGNyZWF0ZXMgYW4gYWdlbnRfcnVucyByZWNvcmQsIHJldHVybnMKLy8gICAgICB7IHJ1bklkIH0gSU1NRURJQVRFTFksIHRoZW4gKGRldGFjaGVkLCBub3QgYXdhaXRlZCkgb3BlbnMgYQovLyAgICAgIHNlcnZlci10by1zZXJ2ZXIgc3RyZWFtIGFnYWluc3QgL2FwaS9idWlsZC1jaGF0IHdpdGggdGhlIHNhbWUgYm9keSwKLy8gICAgICBkcmFpbnMgaXQsIGFuZCB3cml0ZXMgcHJvZ3Jlc3MgaW50byBhZ2VudF9ydW5zLgovLyAgIEdFVCAgL2FwaS9hZ2VudC1iYWNrZ3JvdW5kP3J1bklkPS4uLiAgICAgICAgLT4gcnVuIHN0YXR1cyArIHRpbWVsaW5lCi8vICAgR0VUICAvYXBpL2FnZW50LWJhY2tncm91bmQ/cHJvamVjdElkPS4uLiAgIC0+IHJlY2VudCBydW5zIChmb3IgcmVzdW1lKQovLyAgIFBBVENIIC9hcGkvYWdlbnQtYmFja2dyb3VuZD9ydW5JZD0uLi4gICAgICAtPiB7IHN0YXR1czogInN0b3BwZWQiIH0KLy8KLy8gVGhlIGNsaWVudCBwb2xscyBHRVQ7IHdoZW4gdGhlIHVzZXIgY2xvc2VzIHRoZSB0YWIgdGhlIGRyYWluIGtlZXBzIGdvaW5nCi8vIGJlY2F1c2UgaXQgbGl2ZXMgaW4gdGhlIHNlcnZlciBwcm9jZXNzLCBub3QgdGhlIGNsaWVudCdzIEhUVFAgY29ubmVjdGlvbi4KaW1wb3J0IHsgY3JlYXRlRmlsZVJvdXRlIH0gZnJvbSAiQHRhbnN0YWNrL3JlYWN0LXJvdXRlciI7CmltcG9ydCB7IHogfSBmcm9tICJ6b2QiOwppbXBvcnQgeyB1c2VyQ2xpZW50RnJvbVJlcXVlc3QgfSBmcm9tICJAL2xpYi9hZ2VudC1hdXRoLnNlcnZlciI7CmltcG9ydCB7IGNoZWNrUmF0ZUxpbWl0LCByYXRlTGltaXRlZCwgc3dlZXBSYXRlTGltaXRCdWNrZXRzIH0gZnJvbSAiQC9saWIvcmF0ZS1saW1pdCI7CmltcG9ydCB7IGVyciwgcmVhZEpzb25Cb2R5IH0gZnJvbSAiQC9saWIvYXBpIjsKaW1wb3J0IHsKICBjcmVhdGVBZ2VudFJ1biwKICB1cGRhdGVBZ2VudFJ1biwKICBnZXRBZ2VudFJ1biwKICBnZXRBY3RpdmVSdW4sCiAgbGlzdFByb2plY3RSdW5zLAogIG1hcmtTdGFsZVJ1bnNGYWlsZWQsCn0gZnJvbSAiQC9saWIvYWdlbnQtcnVucy5zZXJ2ZXIiOwoKY29uc3QgYmdCb2R5U2NoZW1hID0gei5vYmplY3QoewogIG1lc3NhZ2VzOiB6LmFycmF5KHoudW5rbm93bigpKS5taW4oMSksCiAgcHJvamVjdElkOiB6LnN0cmluZygpLm1pbigxKS5tYXgoMTAwKSwKICBtb2RlbDogei5zdHJpbmcoKS5tYXgoMjAwKS5vcHRpb25hbCgpLAogIHBvd2VyTW9kZTogei5ib29sZWFuKCkub3B0aW9uYWwoKSwKICBtb2RlOiB6LmVudW0oWyJidWlsZCIsICJwbGFuIl0pLm9wdGlvbmFsKCksCiAgcmVhc29uaW5nOiB6LmVudW0oWyJzdGFuZGFyZCIsICJkZWVwIiwgImV4cGVydCJdKS5vcHRpb25hbCgpLAp9KTsKCmZ1bmN0aW9uIGdldE9yaWdpbihyZXF1ZXN0OiBSZXF1ZXN0KTogc3RyaW5nIHsKICBjb25zdCBwcm90byA9IHJlcXVlc3QuaGVhZGVycy5nZXQoIngtZm9yd2FyZGVkLXByb3RvIikgPz8gImh0dHBzIjsKICBjb25zdCBob3N0ID0KICAgIHJlcXVlc3QuaGVhZGVycy5nZXQoIngtZm9yd2FyZGVkLWhvc3QiKSA/PyByZXF1ZXN0LmhlYWRlcnMuZ2V0KCJob3N0IikgPz8gImxvY2FsaG9zdCI7CiAgcmV0dXJuIGAke3Byb3RvfTovLyR7aG9zdH1gOwp9CgpmdW5jdGlvbiBleHRyYWN0UHJvbXB0VGV4dChtZXNzYWdlczogdW5rbm93bltdKTogc3RyaW5nIHsKICBmb3IgKGxldCBpID0gbWVzc2FnZXMubGVuZ3RoIC0gMTsgaSA+PSAwOyBpLS0pIHsKICAgIGNvbnN0IG0gPSBtZXNzYWdlc1tpXSBhcyB7IHJvbGU/OiBzdHJpbmc7IHBhcnRzPzogQXJyYXk8eyB0eXBlPzogc3RyaW5nOyB0ZXh0Pzogc3RyaW5nIH0+IH07CiAgICBpZiAobT8ucm9sZSAhPT0gInVzZXIiKSBjb250aW51ZTsKICAgIGNvbnN0IHQgPSAobS5wYXJ0cyA/PyBbXSkuZmluZCgocCkgPT4gcD8udHlwZSA9PT0gInRleHQiICYmIHAudGV4dD8udHJpbSgpKTsKICAgIGlmICh0Py50ZXh0KSByZXR1cm4gdC50ZXh0OwogIH0KICByZXR1cm4gIihlbXB0eSBwcm9tcHQpIjsKfQoKLyoqIE1hcCBhIFVJTWVzc2FnZVN0cmVhbSBTU0UgZXZlbnQgdG8gYSBodW1hbi1yZWFkYWJsZSB0aW1lbGluZSBsaW5lLiAqLwpmdW5jdGlvbiBtYXBTdHJlYW1FdmVudChldnQ6IHsgdHlwZT86IHN0cmluZzsgZGF0YT86IHVua25vd247IHRvb2xOYW1lPzogc3RyaW5nOyBpbnB1dD86IHVua25vd24gfSk6IHN0cmluZyB8IG51bGwgewogIGNvbnN0IHQgPSBldnQ/LnR5cGU7CiAgaWYgKCF0KSByZXR1cm4gbnVsbDsKICBjb25zdCBkID0gKGV2dC5kYXRhID8/IHt9KSBhcyBSZWNvcmQ8c3RyaW5nLCB1bmtub3duPjsKICBzd2l0Y2ggKHQpIHsKICAgIGNhc2UgImRhdGEtY2xhc3NpZnkiOgogICAgICByZXR1cm4gYOKckyBVbmRlcnN0b29kOiAke1N0cmluZyhkLmxhYmVsID8/IGQuaW50ZW50ID8/ICJ3b3JraW5nIil9YDsKICAgIGNhc2UgImRhdGEtc3VtbWFyeSI6IHsKICAgICAgY29uc3QgZmlsZXMgPSBOdW1iZXIoZC5hZGRlZCA/PyAwKSArIE51bWJlcihkLm1vZGlmaWVkID8/IDApICsgTnVtYmVyKGQucmVtb3ZlZCA/PyAwKTsKICAgICAgY29uc3QgY21kcyA9IE51bWJlcihkLmNvbW1hbmRzUnVuID8/IDApOwogICAgICByZXR1cm4gYOKckyBGaW5pc2hlZCDigJQgJHtmaWxlc30gZmlsZSR7ZmlsZXMgPT09IDEgPyAiIiA6ICJzIn0gY2hhbmdlZCDCtyAke2NtZHN9IGNvbW1hbmQke2NtZHMgPT09IDEgPyAiIiA6ICJzIn1gOwogICAgfQogICAgY2FzZSAiZGF0YS1tYWNoaW5lIjogewogICAgICBjb25zdCBjbWRzID0gKChkLmNvbW1hbmRzIGFzIHVua25vd25bXSkgPz8gW10pLmxlbmd0aDsKICAgICAgcmV0dXJuIGNtZHMgPiAwID8gYOKckyBSYW4gJHtjbWRzfSBjb21tYW5kJHtjbWRzID09PSAxID8gIiIgOiAicyJ9IG9uIHRoZSBwcm9qZWN0IG1hY2hpbmVgIDogbnVsbDsKICAgIH0KICAgIGNhc2UgImRhdGEtcGluZyI6CiAgICAgIHJldHVybiBudWxsOyAvLyBoZWFydGJlYXQgb25seQogICAgY2FzZSAiZGF0YS1ydW4tZXJyb3IiOgogICAgICByZXR1cm4gYOKaoCAke1N0cmluZygoZCBhcyB7IG1lc3NhZ2U/OiBzdHJpbmcgfSkubWVzc2FnZSA/PyAiVGhlIHJ1biBoaXQgYW4gZXJyb3IiKS5zbGljZSgwLCAxNjApfWA7CiAgICBjYXNlICJ0b29sLWlucHV0LWF2YWlsYWJsZSI6CiAgICAgIHJldHVybiBg4oaSICR7Zm9ybWF0VG9vbChTdHJpbmcoZXZ0LnRvb2xOYW1lID8/ICJ0b29sIiksIGV2dC5pbnB1dCl9YDsKICAgIGRlZmF1bHQ6CiAgICAgIHJldHVybiBudWxsOwogIH0KfQoKZnVuY3Rpb24gZm9ybWF0VG9vbChuYW1lOiBzdHJpbmcsIGlucHV0OiB1bmtub3duKTogc3RyaW5nIHsKICBjb25zdCBpbnAgPSAoaW5wdXQgPz8ge30pIGFzIFJlY29yZDxzdHJpbmcsIHVua25vd24+OwogIGNvbnN0IHBhdGggPSB0eXBlb2YgaW5wLnBhdGggPT09ICJzdHJpbmciID8gaW5wLnBhdGggOiBudWxsOwogIHN3aXRjaCAobmFtZSkgewogICAgY2FzZSAiYnVpbGRfd2Vic2l0ZSI6CiAgICAgIHJldHVybiAiQnVpbGRpbmcgdGhlIHNpdGXigKYiOwogICAgY2FzZSAiYXBwbHlfcGF0Y2giOgogICAgICByZXR1cm4gcGF0aCA/IGBFZGl0aW5nICR7cGF0aH3igKZgIDogIkFwcGx5aW5nIGVkaXRz4oCmIjsKICAgIGNhc2UgIndyaXRlX2ZpbGUiOgogICAgICByZXR1cm4gcGF0aCA/IGBXcml0aW5nICR7cGF0aH3igKZgIDogIldyaXRpbmcgZmlsZXPigKYiOwogICAgY2FzZSAicmVhZF9maWxlIjoKICAgIGNhc2UgInByb2plY3RfbWFwIjoKICAgICAgcmV0dXJuICJSZWFkaW5nIHByb2plY3QgZmlsZXPigKYiOwogICAgY2FzZSAic2VhcmNoX2NvZGUiOgogICAgY2FzZSAiZmluZF9yZWZlcmVuY2VzIjoKICAgICAgcmV0dXJuICJTZWFyY2hpbmcgdGhlIGNvZGViYXNl4oCmIjsKICAgIGNhc2UgInVwZGF0ZV90YXNrcyI6CiAgICAgIHJldHVybiAiVXBkYXRpbmcgdGhlIHRhc2sgbGlzdOKApiI7CiAgICBjYXNlICJyZXZpZXdfYnJpZWYiOgogICAgICByZXR1cm4gIlJldmlld2luZyB0aGUgYnJpZWbigKYiOwogICAgY2FzZSAidGF2aWx5X3NlYXJjaCI6CiAgICBjYXNlICJ3ZWJfc2VhcmNoIjoKICAgICAgcmV0dXJuICJSZXNlYXJjaGluZ+KApiI7CiAgICBjYXNlICJicm93c2VfcGFnZSI6CiAgICAgIHJldHVybiAiUmVhZGluZyBhIHdlYiBwYWdl4oCmIjsKICAgIGNhc2UgIm1hbmFnZV9zZWNyZXQiOgogICAgICByZXR1cm4gIk1hbmFnaW5nIHNlY3JldHPigKYiOwogICAgY2FzZSAibWFuYWdlX2NvbmZpZyI6CiAgICAgIHJldHVybiAiTWFuYWdpbmcgY29uZmlndXJhdGlvbuKApiI7CiAgICBjYXNlICJjaGVja19kYXRhYmFzZSI6CiAgICAgIHJldHVybiAiQ2hlY2tpbmcgdGhlIGRhdGFiYXNl4oCmIjsKICAgIGNhc2UgInJ1bl9zZWN1cml0eV9zY2FuIjoKICAgICAgcmV0dXJuICJSdW5uaW5nIGEgc2VjdXJpdHkgc2NhbuKApiI7CiAgICBkZWZhdWx0OgogICAgICByZXR1cm4gYFJ1bm5pbmcgJHtuYW1lfeKApmA7CiAgfQp9Cgp0eXBlIERyYWluT3B0cyA9IHsKICBydW5JZDogc3RyaW5nOwogIGJvZHk6IHVua25vd247CiAgY29va2llOiBzdHJpbmcgfCBudWxsOwogIGF1dGhvcml6YXRpb246IHN0cmluZyB8IG51bGw7CiAgb3JpZ2luOiBzdHJpbmc7Cn07CgovKioKICogT3BlbiB0aGUgcmVhbCBhZ2VudCBzdHJlYW0gc2VydmVyLXRvLXNlcnZlciBhbmQgZHJhaW4gaXQsIHdyaXRpbmcgcHJvZ3Jlc3MKICogdG8gYWdlbnRfcnVucy4gUnVucyBkZXRhY2hlZCBmcm9tIHRoZSBjbGllbnQncyByZXF1ZXN0OiBjbG9zaW5nIHRoZSB0YWIKICogZG9lcyBub3Qgc3RvcCB0aGlzLgogKi8KYXN5bmMgZnVuY3Rpb24gZHJhaW5BZ2VudFN0cmVhbShvcHRzOiBEcmFpbk9wdHMpOiBQcm9taXNlPHZvaWQ+IHsKICBjb25zdCB7IHJ1bklkLCBib2R5LCBvcmlnaW4gfSA9IG9wdHM7CiAgY29uc3QgaGVhZGVyczogUmVjb3JkPHN0cmluZywgc3RyaW5nPiA9IHsgIkNvbnRlbnQtVHlwZSI6ICJhcHBsaWNhdGlvbi9qc29uIiB9OwogIGlmIChvcHRzLmNvb2tpZSkgaGVhZGVyc1siY29va2llIl0gPSBvcHRzLmNvb2tpZTsKICBpZiAob3B0cy5hdXRob3JpemF0aW9uKSBoZWFkZXJzWyJhdXRob3JpemF0aW9uIl0gPSBvcHRzLmF1dGhvcml6YXRpb247CgogIGNvbnN0IHRpbWVsaW5lOiBzdHJpbmdbXSA9IFsi4pa2IEFnZW50IHN0YXJ0ZWQg4oCUIHdvcmtpbmcgaW4gYmFja2dyb3VuZCJdOwogIGxldCBjdXJyZW50U3RlcCA9ICJTdGFydGluZ+KApiI7CiAgbGV0IGxhc3RGbHVzaCA9IDA7CgogIGNvbnN0IHB1c2hMaW5lID0gKGxpbmU6IHN0cmluZykgPT4gewogICAgY29uc3QgdCA9IGxpbmUudHJpbSgpOwogICAgaWYgKCF0IHx8IHRpbWVsaW5lW3RpbWVsaW5lLmxlbmd0aCAtIDFdID09PSB0KSByZXR1cm47CiAgICB0aW1lbGluZS5wdXNoKHQpOwogICAgaWYgKHRpbWVsaW5lLmxlbmd0aCA+IDEyMCkgdGltZWxpbmUuc3BsaWNlKDAsIHRpbWVsaW5lLmxlbmd0aCAtIDEyMCk7CiAgICBjdXJyZW50U3RlcCA9IHQ7CiAgfTsKICBjb25zdCBmbHVzaCA9IGFzeW5jIChmb3JjZSA9IGZhbHNlKSA9PiB7CiAgICBpZiAoIWZvcmNlICYmIERhdGUubm93KCkgLSBsYXN0Rmx1c2ggPCA1MDAwKSByZXR1cm47CiAgICBsYXN0Rmx1c2ggPSBEYXRlLm5vdygpOwogICAgdHJ5IHsKICAgICAgYXdhaXQgdXBkYXRlQWdlbnRSdW4ocnVuSWQsIHsgY3VycmVudF9zdGVwOiBjdXJyZW50U3RlcCwgdGltZWxpbmU6IFsuLi50aW1lbGluZV0gfSk7CiAgICB9IGNhdGNoIHsKICAgICAgLyogcHJvZ3Jlc3Mgd3JpdGVzIG11c3QgbmV2ZXIga2lsbCBhIHJlYWwgYnVpbGQgKi8KICAgIH0KICB9OwoKICBhd2FpdCBmbHVzaCh0cnVlKTsKCiAgbGV0IHJlczogUmVzcG9uc2U7CiAgdHJ5IHsKICAgIHJlcyA9IGF3YWl0IGZldGNoKGAke29yaWdpbn0vYXBpL2J1aWxkLWNoYXRgLCB7CiAgICAgIG1ldGhvZDogIlBPU1QiLAogICAgICBoZWFkZXJzLAogICAgICBib2R5OiBKU09OLnN0cmluZ2lmeShib2R5KSwKICAgIH0pOwogIH0gY2F0Y2ggKGUpIHsKICAgIHRocm93IG5ldyBFcnJvcihgQ291bGQgbm90IHJlYWNoIHRoZSBhZ2VudDogJHtTdHJpbmcoKGUgYXMgRXJyb3IpPy5tZXNzYWdlID8/IGUpLnNsaWNlKDAsIDIwMCl9YCk7CiAgfQogIGlmICghcmVzLm9rIHx8ICFyZXMuYm9keSkgewogICAgY29uc3QgdGV4dCA9IGF3YWl0IHJlcy50ZXh0KCkuY2F0Y2goKCkgPT4gIiIpOwogICAgdGhyb3cgbmV3IEVycm9yKGBBZ2VudCByZXF1ZXN0IGZhaWxlZCAoJHtyZXMuc3RhdHVzfSk6ICR7dGV4dC5zbGljZSgwLCAzMDApfWApOwogIH0KCiAgY29uc3QgcmVhZGVyID0gcmVzLmJvZHkuZ2V0UmVhZGVyKCk7CiAgY29uc3QgZGVjb2RlciA9IG5ldyBUZXh0RGVjb2RlcigpOwogIGxldCBidWYgPSAiIjsKICB0cnkgewogICAgZm9yICg7OykgewogICAgICBjb25zdCB7IGRvbmUsIHZhbHVlIH0gPSBhd2FpdCByZWFkZXIucmVhZCgpOwogICAgICBpZiAoZG9uZSkgYnJlYWs7CiAgICAgIGJ1ZiArPSBkZWNvZGVyLmRlY29kZSh2YWx1ZSwgeyBzdHJlYW06IHRydWUgfSk7CiAgICAgIGxldCBpZHg6IG51bWJlcjsKICAgICAgd2hpbGUgKChpZHggPSBidWYuaW5kZXhPZigiXG4iKSkgPj0gMCkgewogICAgICAgIGNvbnN0IGxpbmUgPSBidWYuc2xpY2UoMCwgaWR4KS50cmltKCk7CiAgICAgICAgYnVmID0gYnVmLnNsaWNlKGlkeCArIDEpOwogICAgICAgIGlmICghbGluZS5zdGFydHNXaXRoKCJkYXRhOiIpKSBjb250aW51ZTsKICAgICAgICBjb25zdCBwYXlsb2FkID0gbGluZS5zbGljZSg1KS50cmltKCk7CiAgICAgICAgaWYgKCFwYXlsb2FkIHx8IHBheWxvYWQgPT09ICJbRE9ORV0iKSBjb250aW51ZTsKICAgICAgICBsZXQgZXZ0OiB7IHR5cGU/OiBzdHJpbmc7IGRhdGE/OiB1bmtub3duOyB0b29sTmFtZT86IHN0cmluZzsgaW5wdXQ/OiB1bmtub3duIH07CiAgICAgICAgdHJ5IHsKICAgICAgICAgIGV2dCA9IEpTT04ucGFyc2UocGF5bG9hZCk7CiAgICAgICAgfSBjYXRjaCB7CiAgICAgICAgICBjb250aW51ZTsKICAgICAgICB9CiAgICAgICAgY29uc3QgbWFwcGVkID0gbWFwU3RyZWFtRXZlbnQoZXZ0KTsKICAgICAgICBpZiAobWFwcGVkKSBwdXNoTGluZShtYXBwZWQpOwogICAgICAgIGF3YWl0IGZsdXNoKCk7CiAgICAgIH0KICAgICAgLy8gSGVhcnRiZWF0IHRoZSBydW4gcmVjb3JkIGV2ZW4gd2hlbiB0aGUgYWdlbnQgaXMgc2lsZW50bHkgdGhpbmtpbmcsCiAgICAgIC8vIHNvIHRoZSBjbGllbnQgKGFuZCBzdGFsZS1zd2VlcGVyKSBrbm93IHRoZSBkcmFpbiBpcyBhbGl2ZS4KICAgICAgYXdhaXQgZmx1c2goKTsKICAgIH0KICB9IGZpbmFsbHkgewogICAgdHJ5IHsKICAgICAgcmVhZGVyLnJlbGVhc2VMb2NrKCk7CiAgICB9IGNhdGNoIHsKICAgICAgLyogbm9vcCAqLwogICAgfQogIH0KCiAgLy8gYnVpbGQtY2hhdCdzIG9uRmluaXNoIHBlcnNpc3RzIHRoZSBtZXNzYWdlczsgZ2l2ZSBpdCBhIG1vbWVudC4KICBhd2FpdCBuZXcgUHJvbWlzZSgocikgPT4gc2V0VGltZW91dChyLCAyNTAwKSk7CiAgcHVzaExpbmUoIuKckyBSdW4gY29tcGxldGUiKTsKICBhd2FpdCB1cGRhdGVBZ2VudFJ1bihydW5JZCwgewogICAgc3RhdHVzOiAiY29tcGxldGVkIiwKICAgIGN1cnJlbnRfc3RlcDogIkRvbmUiLAogICAgdGltZWxpbmU6IFsuLi50aW1lbGluZV0sCiAgICBjb21wbGV0ZWRfYXQ6IG5ldyBEYXRlKCkudG9JU09TdHJpbmcoKSwKICB9KTsKfQoKZXhwb3J0IGNvbnN0IFJvdXRlID0gY3JlYXRlRmlsZVJvdXRlKCIvYXBpL2FnZW50LWJhY2tncm91bmQiKSh7CiAgc2VydmVyOiB7CiAgICBoYW5kbGVyczogewogICAgICBQT1NUOiBhc3luYyAoeyByZXF1ZXN0IH0pID0+IHsKICAgICAgICBzd2VlcFJhdGVMaW1pdEJ1Y2tldHMoKTsKICAgICAgICBjb25zdCB2ZXJkaWN0ID0gY2hlY2tSYXRlTGltaXQocmVxdWVzdCwgeyBsaW1pdDogMTAsIHdpbmRvd01zOiA2MF8wMDAsIHNjb3BlOiAiYWdlbnQtYmFja2dyb3VuZCIgfSk7CiAgICAgICAgaWYgKCF2ZXJkaWN0Lm9rKSByZXR1cm4gcmF0ZUxpbWl0ZWQodmVyZGljdC5yZXRyeUFmdGVyTXMpOwoKICAgICAgICAvLyBFdmVyeSBmYWlsdXJlIGJlbG93IG11c3QgYW5zd2VyIEpTT04uIEFuIHVuaGFuZGxlZCB0aHJvdyBidWJibGVzIHRvCiAgICAgICAgLy8gdGhlIGZyYW1ld29yaydzIGdlbmVyaWMgSFRNTCA1MDAgcGFnZSAoIlRoaXMgcGFnZSBkaWRuJ3QgbG9hZCIpLCBhbmQKICAgICAgICAvLyB0aGUgY2hhdCBjbGllbnQgc3VyZmFjZXMgdGhlIHJlc3BvbnNlIGJvZHkg4oCUIHJhdyBtYXJrdXAgYXMgY2hhdCB0ZXh0LgogICAgICAgIHRyeSB7CiAgICAgICAgICBjb25zdCBzdXBhYmFzZSA9IHVzZXJDbGllbnRGcm9tUmVxdWVzdChyZXF1ZXN0KTsKICAgICAgICAgIGNvbnN0IHsKICAgICAgICAgICAgZGF0YTogeyB1c2VyIH0sCiAgICAgICAgICB9ID0gYXdhaXQgc3VwYWJhc2UuYXV0aC5nZXRVc2VyKCk7CiAgICAgICAgICBpZiAoIXVzZXIpIHJldHVybiBuZXcgUmVzcG9uc2UoIlVuYXV0aG9yaXplZCIsIHsgc3RhdHVzOiA0MDEgfSk7CgogICAgICAgICAgY29uc3QgcmF3ID0gYXdhaXQgcmVhZEpzb25Cb2R5PHVua25vd24+KHJlcXVlc3QpOwogICAgICAgICAgaWYgKCFyYXcub2spIHJldHVybiByYXcucmVzcG9uc2U7CiAgICAgICAgICBjb25zdCBwYXJzZWQgPSBiZ0JvZHlTY2hlbWEuc2FmZVBhcnNlKHJhdy5ib2R5KTsKICAgICAgICAgIGlmICghcGFyc2VkLnN1Y2Nlc3MpIHJldHVybiBlcnIoImludmFsaWRfYm9keSIsICJUaGUgcmVxdWVzdCBib2R5IGZhaWxlZCB2YWxpZGF0aW9uLiIsIDQyMik7CiAgICAgICAgICBjb25zdCBib2R5ID0gcGFyc2VkLmRhdGE7CgogICAgICAgICAgY29uc3QgeyBkYXRhOiBwcm9qZWN0IH0gPSBhd2FpdCBzdXBhYmFzZQogICAgICAgICAgICAuZnJvbSgicHJvamVjdHMiKQogICAgICAgICAgICAuc2VsZWN0KCJpZCIpCiAgICAgICAgICAgIC5lcSgiaWQiLCBib2R5LnByb2plY3RJZCkKICAgICAgICAgICAgLmVxKCJ1c2VyX2lkIiwgdXNlci5pZCkKICAgICAgICAgICAgLm1heWJlU2luZ2xlKCk7CiAgICAgICAgICBpZiAoIXByb2plY3QpIHJldHVybiBuZXcgUmVzcG9uc2UoIlByb2plY3Qgbm90IGZvdW5kIiwgeyBzdGF0dXM6IDQwNCB9KTsKCiAgICAgICAgICAvLyBTd2VlcCBkZWFkIHJ1bnMsIHRoZW4gZW5mb3JjZSBtYXggMSBsaXZlIHJ1biBwZXIgcHJvamVjdC4KICAgICAgICAgIHRyeSB7CiAgICAgICAgICAgIGF3YWl0IG1hcmtTdGFsZVJ1bnNGYWlsZWQoKTsKICAgICAgICAgIH0gY2F0Y2ggewogICAgICAgICAgICAvKiBub24tZmF0YWwgKi8KICAgICAgICAgIH0KICAgICAgICAgIGxldCBhY3RpdmUgPSBudWxsOwogICAgICAgICAgdHJ5IHsKICAgICAgICAgICAgYWN0aXZlID0gYXdhaXQgZ2V0QWN0aXZlUnVuKGJvZHkucHJvamVjdElkLCB1c2VyLmlkKTsKICAgICAgICAgIH0gY2F0Y2ggewogICAgICAgICAgICAvKiBub24tZmF0YWw6IGEgREIgYmxpcCBoZXJlIG11c3Qgbm90IGZhaWwgdGhlIHdob2xlIHJlcXVlc3QgKi8KICAgICAgICAgIH0KICAgICAgICAgIGlmIChhY3RpdmUpIHsKICAgICAgICAgICAgcmV0dXJuIFJlc3BvbnNlLmpzb24oeyBydW5JZDogYWN0aXZlLmlkLCByZXN1bWVkOiB0cnVlIH0pOwogICAgICAgICAgfQoKICAgICAgICAgIGNvbnN0IHByb21wdCA9IGV4dHJhY3RQcm9tcHRUZXh0KGJvZHkubWVzc2FnZXMgYXMgdW5rbm93bltdKTsKICAgICAgICAgIGxldCBydW47CiAgICAgICAgICB0cnkgewogICAgICAgICAgICBydW4gPSBhd2FpdCBjcmVhdGVBZ2VudFJ1bih7CiAgICAgICAgICAgICAgcHJvamVjdElkOiBib2R5LnByb2plY3RJZCwKICAgICAgICAgICAgICB1c2VySWQ6IHVzZXIuaWQsCiAgICAgICAgICAgICAgcHJvbXB0LAogICAgICAgICAgICAgIG1vZGVsOiBib2R5Lm1vZGVsLAogICAgICAgICAgICB9KTsKICAgICAgICAgIH0gY2F0Y2ggKGUpIHsKICAgICAgICAgICAgcmV0dXJuIGVycigicnVuX2NyZWF0ZV9mYWlsZWQiLCAiQ291bGQgbm90IHN0YXJ0IHRoZSBiYWNrZ3JvdW5kIHJ1bi4iLCA1MDApOwogICAgICAgICAgfQoKICAgICAgICAgIC8vIERldGFjaGVkOiB0aGUgY2xpZW50IGdldHMgcnVuSWQgbm93OyB0aGUgZHJhaW4ga2VlcHMgZ29pbmcgZXZlbiBpZgogICAgICAgICAgLy8gdGhlIHRhYiBjbG9zZXMuIEZhaWx1cmVzIGFyZSByZWNvcmRlZCBvbiB0aGUgcnVuIHJlY29yZC4KICAgICAgICAgIHZvaWQgZHJhaW5BZ2VudFN0cmVhbSh7CiAgICAgICAgICAgIHJ1bklkOiBydW4uaWQsCiAgICAgICAgICAgIGJvZHksCiAgICAgICAgICAgIGNvb2tpZTogcmVxdWVzdC5oZWFkZXJzLmdldCgiY29va2llIiksCiAgICAgICAgICAgIGF1dGhvcml6YXRpb246IHJlcXVlc3QuaGVhZGVycy5nZXQoImF1dGhvcml6YXRpb24iKSwKICAgICAgICAgICAgb3JpZ2luOiBnZXRPcmlnaW4ocmVxdWVzdCksCiAgICAgICAgICB9KS5jYXRjaChhc3luYyAoZTogdW5rbm93bikgPT4gewogICAgICAgICAgICBjb25zb2xlLmVycm9yKCJbYWdlbnQtYmFja2dyb3VuZF0gZHJhaW4gZmFpbGVkIiwgZSk7CiAgICAgICAgICAgIHRyeSB7CiAgICAgICAgICAgICAgYXdhaXQgdXBkYXRlQWdlbnRSdW4ocnVuLmlkLCB7CiAgICAgICAgICAgICAgICBzdGF0dXM6ICJmYWlsZWQiLAogICAgICAgICAgICAgICAgZXJyb3I6IFN0cmluZygoZSBhcyBFcnJvcik/Lm1lc3NhZ2UgPz8gZSkuc2xpY2UoMCwgNTAwKSwKICAgICAgICAgICAgICAgIGNvbXBsZXRlZF9hdDogbmV3IERhdGUoKS50b0lTT1N0cmluZygpLAogICAgICAgICAgICAgIH0pOwogICAgICAgICAgICB9IGNhdGNoIHsKICAgICAgICAgICAgICAvKiBub29wICovCiAgICAgICAgICAgIH0KICAgICAgICAgIH0pOwoKICAgICAgICAgIHJldHVybiBSZXNwb25zZS5qc29uKHsgcnVuSWQ6IHJ1bi5pZCwgcmVzdW1lZDogZmFsc2UgfSk7CiAgICAgICAgfSBjYXRjaCAoZSkgewogICAgICAgICAgY29uc29sZS5lcnJvcigiW2FnZW50LWJhY2tncm91bmRdIFBPU1QgZmFpbGVkOiIsIGUpOwogICAgICAgICAgcmV0dXJuIGVycigic2VydmVyX2Vycm9yIiwgIkNvdWxkIG5vdCBzdGFydCB0aGUgYmFja2dyb3VuZCBydW4uIFBsZWFzZSB0cnkgYWdhaW4uIiwgNTAwKTsKICAgICAgICB9CiAgICAgIH0sCgogICAgICBHRVQ6IGFzeW5jICh7IHJlcXVlc3QgfSkgPT4gewogICAgICAgIGNvbnN0IHN1cGFiYXNlID0gdXNlckNsaWVudEZyb21SZXF1ZXN0KHJlcXVlc3QpOwogICAgICAgIGNvbnN0IHsKICAgICAgICAgIGRhdGE6IHsgdXNlciB9LAogICAgICAgIH0gPSBhd2FpdCBzdXBhYmFzZS5hdXRoLmdldFVzZXIoKTsKICAgICAgICBpZiAoIXVzZXIpIHJldHVybiBuZXcgUmVzcG9uc2UoIlVuYXV0aG9yaXplZCIsIHsgc3RhdHVzOiA0MDEgfSk7CiAgICAgICAgY29uc3QgdXJsID0gbmV3IFVSTChyZXF1ZXN0LnVybCk7CiAgICAgICAgY29uc3QgcnVuSWQgPSB1cmwuc2VhcmNoUGFyYW1zLmdldCgicnVuSWQiKTsKICAgICAgICBjb25zdCBwcm9qZWN0SWQgPSB1cmwuc2VhcmNoUGFyYW1zLmdldCgicHJvamVjdElkIik7CiAgICAgICAgaWYgKHJ1bklkKSB7CiAgICAgICAgICBjb25zdCBydW4gPSBhd2FpdCBnZXRBZ2VudFJ1bihydW5JZCk7CiAgICAgICAgICBpZiAoIXJ1biB8fCBydW4udXNlcl9pZCAhPT0gdXNlci5pZCkgcmV0dXJuIG5ldyBSZXNwb25zZSgiTm90IGZvdW5kIiwgeyBzdGF0dXM6IDQwNCB9KTsKICAgICAgICAgIHJldHVybiBSZXNwb25zZS5qc29uKHsgcnVuIH0pOwogICAgICAgIH0KICAgICAgICBpZiAocHJvamVjdElkKSB7CiAgICAgICAgICBjb25zdCBvbmx5UnVubmluZyA9IHVybC5zZWFyY2hQYXJhbXMuZ2V0KCJzdGF0dXMiKSA9PT0gInJ1bm5pbmciOwogICAgICAgICAgY29uc3QgcnVucyA9IGF3YWl0IGxpc3RQcm9qZWN0UnVucyhwcm9qZWN0SWQsIHVzZXIuaWQsIDEwKTsKICAgICAgICAgIHJldHVybiBSZXNwb25zZS5qc29uKHsgcnVuczogb25seVJ1bm5pbmcgPyBydW5zLmZpbHRlcigocikgPT4gci5zdGF0dXMgPT09ICJydW5uaW5nIikgOiBydW5zIH0pOwogICAgICAgIH0KICAgICAgICByZXR1cm4gZXJyKCJpbnZhbGlkX3JlcXVlc3QiLCAiUHJvdmlkZSBydW5JZCBvciBwcm9qZWN0SWQuIiwgNDAwKTsKICAgICAgfSwKCiAgICAgIFBBVENIOiBhc3luYyAoeyByZXF1ZXN0IH0pID0+IHsKICAgICAgICBjb25zdCBzdXBhYmFzZSA9IHVzZXJDbGllbnRGcm9tUmVxdWVzdChyZXF1ZXN0KTsKICAgICAgICBjb25zdCB7CiAgICAgICAgICBkYXRhOiB7IHVzZXIgfSwKICAgICAgICB9ID0gYXdhaXQgc3VwYWJhc2UuYXV0aC5nZXRVc2VyKCk7CiAgICAgICAgaWYgKCF1c2VyKSByZXR1cm4gbmV3IFJlc3BvbnNlKCJVbmF1dGhvcml6ZWQiLCB7IHN0YXR1czogNDAxIH0pOwogICAgICAgIGNvbnN0IHVybCA9IG5ldyBVUkwocmVxdWVzdC51cmwpOwogICAgICAgIGNvbnN0IHJ1bklkID0gdXJsLnNlYXJjaFBhcmFtcy5nZXQoInJ1bklkIik7CiAgICAgICAgaWYgKCFydW5JZCkgcmV0dXJuIGVycigiaW52YWxpZF9yZXF1ZXN0IiwgIk1pc3NpbmcgcnVuSWQuIiwgNDAwKTsKICAgICAgICBjb25zdCBydW4gPSBhd2FpdCBnZXRBZ2VudFJ1bihydW5JZCk7CiAgICAgICAgaWYgKCFydW4gfHwgcnVuLnVzZXJfaWQgIT09IHVzZXIuaWQpIHJldHVybiBuZXcgUmVzcG9uc2UoIk5vdCBmb3VuZCIsIHsgc3RhdHVzOiA0MDQgfSk7CiAgICAgICAgY29uc3QgcmF3ID0gYXdhaXQgcmVhZEpzb25Cb2R5PHsgc3RhdHVzPzogc3RyaW5nIH0+KHJlcXVlc3QpOwogICAgICAgIGlmICghcmF3Lm9rKSByZXR1cm4gcmF3LnJlc3BvbnNlOwogICAgICAgIGlmIChyYXcuYm9keT8uc3RhdHVzID09PSAic3RvcHBlZCIgJiYgcnVuLnN0YXR1cyA9PT0gInJ1bm5pbmciKSB7CiAgICAgICAgICBhd2FpdCB1cGRhdGVBZ2VudFJ1bihydW5JZCwgeyBzdGF0dXM6ICJzdG9wcGVkIiwgY29tcGxldGVkX2F0OiBuZXcgRGF0ZSgpLnRvSVNPU3RyaW5nKCkgfSk7CiAgICAgICAgfQogICAgICAgIHJldHVybiBSZXNwb25zZS5qc29uKHsgb2s6IHRydWUgfSk7CiAgICAgIH0sCiAgICB9LAogIH0sCn0pOwoK
+// Background agent runs: the agent keeps working server-side even after the
+// client disconnects (tab closed, app backgrounded).
+//
+// How it works:
+//   POST /api/agent-background  -> creates an agent_runs record, returns
+//      { runId } IMMEDIATELY, then (detached, not awaited) opens a
+//      server-to-server stream against /api/build-chat with the same body,
+//      drains it, and writes progress into agent_runs.
+//   GET  /api/agent-background?runId=...        -> run status + timeline
+//   GET  /api/agent-background?projectId=...   -> recent runs (for resume)
+//   PATCH /api/agent-background?runId=...      -> { status: "stopped" }
+//
+// The client polls GET; when the user closes the tab the drain keeps going
+// because it lives in the server process, not the client's HTTP connection.
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { err, readJsonBody } from "@/lib/api";
+import {
+  createAgentRun,
+  updateAgentRun,
+  getAgentRun,
+  getActiveRun,
+  listProjectRuns,
+  markStaleRunsFailed,
+} from "@/lib/agent-runs.server";
+
+const bgBodySchema = z.object({
+  messages: z.array(z.unknown()).min(1),
+  projectId: z.string().min(1).max(100),
+  model: z.string().max(200).optional(),
+  powerMode: z.boolean().optional(),
+  mode: z.enum(["build", "plan"]).optional(),
+  reasoning: z.enum(["standard", "deep", "expert"]).optional(),
+});
+
+function getOrigin(request: Request): string {
+  const proto = request.headers.get("x-forwarded-proto") ?? "https";
+  const host =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "localhost";
+  return `${proto}://${host}`;
+}
+
+function extractPromptText(messages: unknown[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i] as { role?: string; parts?: Array<{ type?: string; text?: string }> };
+    if (m?.role !== "user") continue;
+    const t = (m.parts ?? []).find((p) => p?.type === "text" && p.text?.trim());
+    if (t?.text) return t.text;
+  }
+  return "(empty prompt)";
+}
+
+/** Map a UIMessageStream SSE event to a human-readable timeline line. */
+function mapStreamEvent(evt: { type?: string; data?: unknown; toolName?: string; input?: unknown }): string | null {
+  const t = evt?.type;
+  if (!t) return null;
+  const d = (evt.data ?? {}) as Record<string, unknown>;
+  switch (t) {
+    case "data-classify":
+      return `✓ Understood: ${String(d.label ?? d.intent ?? "working")}`;
+    case "data-summary": {
+      const files = Number(d.added ?? 0) + Number(d.modified ?? 0) + Number(d.removed ?? 0);
+      const cmds = Number(d.commandsRun ?? 0);
+      return `✓ Finished — ${files} file${files === 1 ? "" : "s"} changed · ${cmds} command${cmds === 1 ? "" : "s"}`;
+    }
+    case "data-machine": {
+      const cmds = ((d.commands as unknown[]) ?? []).length;
+      return cmds > 0 ? `✓ Ran ${cmds} command${cmds === 1 ? "" : "s"} on the project machine` : null;
+    }
+    case "data-ping":
+      return null; // heartbeat only
+    case "data-run-error":
+      return `⚠ ${String((d as { message?: string }).message ?? "The run hit an error").slice(0, 160)}`;
+    case "tool-input-available":
+      return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
+    default:
+      return null;
+  }
+}
+
+function formatTool(name: string, input: unknown): string {
+  const inp = (input ?? {}) as Record<string, unknown>;
+  const path = typeof inp.path === "string" ? inp.path : null;
+  switch (name) {
+    case "build_website":
+      return "Building the site…";
+    case "apply_patch":
+      return path ? `Editing ${path}…` : "Applying edits…";
+    case "write_file":
+      return path ? `Writing ${path}…` : "Writing files…";
+    case "read_file":
+    case "project_map":
+      return "Reading project files…";
+    case "search_code":
+    case "find_references":
+      return "Searching the codebase…";
+    case "update_tasks":
+      return "Updating the task list…";
+    case "review_brief":
+      return "Reviewing the brief…";
+    case "tavily_search":
+    case "web_search":
+      return "Researching…";
+    case "browse_page":
+      return "Reading a web page…";
+    case "manage_secret":
+      return "Managing secrets…";
+    case "manage_config":
+      return "Managing configuration…";
+    case "check_database":
+      return "Checking the database…";
+    case "run_security_scan":
+      return "Running a security scan…";
+    default:
+      return `Running ${name}…`;
+  }
+}
+
+type DrainOpts = {
+  runId: string;
+  body: unknown;
+  cookie: string | null;
+  authorization: string | null;
+  origin: string;
+};
+
+/**
+ * Open the real agent stream server-to-server and drain it, writing progress
+ * to agent_runs. Runs detached from the client's request: closing the tab
+ * does not stop this.
+ */
+async function drainAgentStream(opts: DrainOpts): Promise<void> {
+  const { runId, body, origin } = opts;
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (opts.cookie) headers["cookie"] = opts.cookie;
+  if (opts.authorization) headers["authorization"] = opts.authorization;
+
+  const timeline: string[] = ["▶ Agent started — working in background"];
+  let currentStep = "Starting…";
+  let lastFlush = 0;
+
+  const pushLine = (line: string) => {
+    const t = line.trim();
+    if (!t || timeline[timeline.length - 1] === t) return;
+    timeline.push(t);
+    if (timeline.length > 120) timeline.splice(0, timeline.length - 120);
+    currentStep = t;
+  };
+  const flush = async (force = false) => {
+    if (!force && Date.now() - lastFlush < 5000) return;
+    lastFlush = Date.now();
+    try {
+      await updateAgentRun(runId, { current_step: currentStep, timeline: [...timeline] });
+    } catch {
+      /* progress writes must never kill a real build */
+    }
+  };
+
+  await flush(true);
+
+  let res: Response;
+  try {
+    res = await fetch(`${origin}/api/build-chat`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    throw new Error(`Could not reach the agent: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+  }
+  if (!res.ok || !res.body) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Agent request failed (${res.status}): ${text.slice(0, 300)}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx: number;
+      while ((idx = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        let evt: { type?: string; data?: unknown; toolName?: string; input?: unknown };
+        try {
+          evt = JSON.parse(payload);
+        } catch {
+          continue;
+        }
+        const mapped = mapStreamEvent(evt);
+        if (mapped) pushLine(mapped);
+        await flush();
+      }
+      // Heartbeat the run record even when the agent is silently thinking,
+      // so the client (and stale-sweeper) know the drain is alive.
+      await flush();
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      /* noop */
+    }
+  }
+
+  // build-chat's onFinish persists the messages; give it a moment.
+  await new Promise((r) => setTimeout(r, 2500));
+  pushLine("✓ Run complete");
+  await updateAgentRun(runId, {
+    status: "completed",
+    current_step: "Done",
+    timeline: [...timeline],
+    completed_at: new Date().toISOString(),
+  });
+}
+
+export const Route = createFileRoute("/api/agent-background")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        sweepRateLimitBuckets();
+        const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "agent-background" });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+
+        // Every failure below must answer JSON. An unhandled throw bubbles to
+        // the framework's generic HTML 500 page ("This page didn't load"), and
+        // the chat client surfaces the response body — raw markup as chat text.
+        try {
+          const supabase = userClientFromRequest(request);
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return new Response("Unauthorized", { status: 401 });
+
+        const raw = await readJsonBody<unknown>(request);
+        if (!raw.ok) return raw.response;
+        const parsed = bgBodySchema.safeParse(raw.body);
+        if (!parsed.success) return err("invalid_body", "The request body failed validation.", 422);
+        const body = parsed.data;
+
+        const { data: project } = await supabase
+          .from("projects")
+          .select("id")
+          .eq("id", body.projectId)
+          .eq("user_id", user.id)
+          .maybeSingle();
+        if (!project) return new Response("Project not found", { status: 404 });
+
+        // Sweep dead runs, then enforce max 1 live run per project.
+        try {
+          await markStaleRunsFailed();
+        } catch {
+          /* non-fatal */
+        }
+        let active = null;
+        try {
+          active = await getActiveRun(body.projectId, user.id);
+        } catch {
+          /* non-fatal: a DB blip here must not fail the whole request */
+        }
+        if (active) {
+          return Response.json({ runId: active.id, resumed: true });
+        }
+
+        const prompt = extractPromptText(body.messages as unknown[]);
+        let run;
+        try {
+          run = await createAgentRun({
+            projectId: body.projectId,
+            userId: user.id,
+            prompt,
+            model: body.model,
+          });
+        } catch (e) {
+          return err("run_create_failed", "Could not start the background run.", 500);
+        }
+
+        // Detached: the client gets runId now; the drain keeps going even if
+        // the tab closes. Failures are recorded on the run record.
+        void drainAgentStream({
+          runId: run.id,
+          body,
+          cookie: request.headers.get("cookie"),
+          authorization: request.headers.get("authorization"),
+          origin: getOrigin(request),
+        }).catch(async (e: unknown) => {
+          console.error("[agent-background] drain failed", e);
+          try {
+            await updateAgentRun(run.id, {
+              status: "failed",
+              error: String((e as Error)?.message ?? e).slice(0, 500),
+              completed_at: new Date().toISOString(),
+            });
+          } catch {
+            /* noop */
+          }
+        });
+
+          return Response.json({ runId: run.id, resumed: false });
+        } catch (e) {
+          console.error("[agent-background] POST failed:", e);
+          return err("server_error", "Could not start the background run. Please try again.", 500);
+        }
+      },
+
+      GET: async ({ request }) => {
+        const supabase = userClientFromRequest(request);
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return new Response("Unauthorized", { status: 401 });
+        const url = new URL(request.url);
+        const runId = url.searchParams.get("runId");
+        const projectId = url.searchParams.get("projectId");
+        if (runId) {
+          const run = await getAgentRun(runId);
+          if (!run || run.user_id !== user.id) return new Response("Not found", { status: 404 });
+          return Response.json({ run });
+        }
+        if (projectId) {
+          const onlyRunning = url.searchParams.get("status") === "running";
+          const runs = await listProjectRuns(projectId, user.id, 10);
+          return Response.json({ runs: onlyRunning ? runs.filter((r) => r.status === "running") : runs });
+        }
+        return err("invalid_request", "Provide runId or projectId.", 400);
+      },
+
+      PATCH: async ({ request }) => {
+        const supabase = userClientFromRequest(request);
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return new Response("Unauthorized", { status: 401 });
+        const url = new URL(request.url);
+        const runId = url.searchParams.get("runId");
+        if (!runId) return err("invalid_request", "Missing runId.", 400);
+        const run = await getAgentRun(runId);
+        if (!run || run.user_id !== user.id) return new Response("Not found", { status: 404 });
+        const raw = await readJsonBody<{ status?: string }>(request);
+        if (!raw.ok) return raw.response;
+        if (raw.body?.status === "stopped" && run.status === "running") {
+          await updateAgentRun(runId, { status: "stopped", completed_at: new Date().toISOString() });
+        }
+        return Response.json({ ok: true });
+      },
+    },
+  },
+});
