@@ -1,0 +1,181 @@
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
+import { PageShell, Section, P } from "@/components/site/PageShell";
+import { getPost, getAdjacent } from "@/lib/blog-posts";
+
+export const Route = createFileRoute("/blog/$slug")({
+  loader: ({ params }) => {
+    const post = getPost(params.slug);
+    if (!post) throw notFound();
+    return post;
+  },
+  head: ({ loaderData }) => {
+    const url = `https://blackwhole.online/blog/${loaderData.slug}`;
+    return {
+      meta: [
+        { title: `${loaderData.title} — Black Whole Blog` },
+        { name: "description", content: loaderData.description },
+        { property: "og:title", content: loaderData.title },
+        { property: "og:description", content: loaderData.description },
+        { property: "og:type", content: "article" },
+        { property: "og:url", content: url },
+        { property: "article:published_time", content: loaderData.datePublished },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: loaderData.title },
+        { name: "twitter:description", content: loaderData.description },
+        { name: "robots", content: "index, follow" },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
+  notFoundComponent: PostNotFound,
+  component: BlogPostPage,
+});
+
+function PostNotFound() {
+  return (
+    <PageShell
+      eyebrow="Blog"
+      title="Article not found"
+      intro="The article you are looking for does not exist or has moved."
+    >
+      <Link
+        to="/blog"
+        className="inline-flex items-center gap-2 font-semibold underline"
+        style={{ color: P.orange }}
+      >
+        <ArrowLeft className="h-4 w-4" /> Back to the blog
+      </Link>
+    </PageShell>
+  );
+}
+
+function BlogPostPage() {
+  const post = Route.useLoaderData();
+  const { prev, next } = getAdjacent(post.slug);
+  const url = `https://blackwhole.online/blog/${post.slug}`;
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: post.description,
+    url,
+    datePublished: post.datePublished,
+    dateModified: post.datePublished,
+    author: { "@type": "Organization", name: "Black Whole", url: "https://blackwhole.online" },
+    publisher: { "@type": "Organization", name: "Black Whole", url: "https://blackwhole.online" },
+  };
+
+  return (
+    <PageShell
+      eyebrow="Blog"
+      title={post.title}
+      intro={post.description}
+      updated={post.date}
+    >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
+      <div className="flex flex-wrap items-center gap-2 border-b pb-6" style={{ borderColor: P.border }}>
+        {post.tags.map((t) => (
+          <span
+            key={t}
+            className="rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
+            style={{ background: "rgba(242,83,42,0.10)", color: P.orange }}
+          >
+            {t}
+          </span>
+        ))}
+        <span className="ml-auto inline-flex items-center gap-1.5 text-[12.5px]" style={{ color: P.muted }}>
+          <Clock className="h-3.5 w-3.5" /> {post.readingMinutes} min read
+        </span>
+      </div>
+
+      <div className="space-y-2">
+        {post.intro.map((para, i) => (
+          <p key={i} className="text-[16.5px] leading-[1.8]" style={{ color: P.text }}>
+            {para}
+          </p>
+        ))}
+      </div>
+
+      {post.sections.map((s) => (
+        <Section key={s.heading} title={s.heading}>
+          {s.paragraphs.map((para, i) => (
+            <p key={i}>{para}</p>
+          ))}
+          {s.bullets && (
+            <ul className="ml-5 list-disc space-y-2">
+              {s.bullets.map((b, i) => (
+                <li key={i}>{b}</li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      ))}
+
+      <Section title="Frequently asked questions">
+        <div className="divide-y border-y" style={{ borderColor: P.border }}>
+          {post.faq.map((f) => (
+            <details key={f.question} className="group py-4">
+              <summary className="cursor-pointer list-none pr-8 font-semibold marker:content-none" style={{ color: P.text }}>
+                {f.question}
+              </summary>
+              <p className="mt-3 text-[15px] leading-7" style={{ color: P.muted }}>
+                {f.answer}
+              </p>
+            </details>
+          ))}
+        </div>
+      </Section>
+
+      <nav
+        className="grid gap-3 border-t pt-8 sm:grid-cols-2"
+        style={{ borderColor: P.border }}
+        aria-label="More articles"
+      >
+        {prev ? (
+          <Link
+            to="/blog/$slug"
+            params={{ slug: prev.slug }}
+            className="rounded-2xl p-5 no-underline"
+            style={{ background: P.card, border: `1px solid ${P.border}` }}
+          >
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: P.muted }}>
+              <ArrowLeft className="h-3.5 w-3.5" /> Previous
+            </span>
+            <span className="mt-2 block text-[15px] font-bold leading-snug" style={{ color: P.text }}>
+              {prev.title}
+            </span>
+          </Link>
+        ) : (
+          <span />
+        )}
+        {next && (
+          <Link
+            to="/blog/$slug"
+            params={{ slug: next.slug }}
+            className="rounded-2xl p-5 no-underline sm:text-right"
+            style={{ background: P.card, border: `1px solid ${P.border}` }}
+          >
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: P.muted }}>
+              Next <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+            <span className="mt-2 block text-[15px] font-bold leading-snug" style={{ color: P.text }}>
+              {next.title}
+            </span>
+          </Link>
+        )}
+      </nav>
+
+      <Link
+        to="/blog"
+        className="inline-flex items-center gap-2 text-[14px] font-semibold underline"
+        style={{ color: P.orange }}
+      >
+        <ArrowLeft className="h-4 w-4" /> All articles
+      </Link>
+    </PageShell>
+  );
+}
