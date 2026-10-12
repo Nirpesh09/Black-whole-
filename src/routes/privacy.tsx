@@ -71,6 +71,42 @@ function PrivacyPage() {
         <p>We do not sell your personal data to anyone.</p>
       </Section>
 
+      <Section title="Advertising and Google AdSense">
+        <p>
+          We use Google AdSense to display advertisements on some of our public pages. Google
+          uses cookies — including the DoubleClick advertising cookie — to serve ads based on
+          your visits to this and other sites. This means Google and its partners may show you
+          personalized advertising based on your browsing activity.
+        </p>
+        <p>
+          Advertising cookies are only set after you accept them in our cookie consent banner,
+          in line with Google's EU User Consent Policy. You can withdraw that consent at any
+          time via the cookie settings link in our footer, which stops personalized advertising
+          on this site going forward.
+        </p>
+        <p>
+          You can also opt out of personalized advertising directly through{" "}
+          <a
+            href="https://www.google.com/settings/ads"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-zinc-700 underline-offset-2"
+          >
+            Google's Ads Settings
+          </a>
+          , and learn how Google uses data from partner sites in{" "}
+          <a
+            href="https://policies.google.com/technologies/partner-sites"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-zinc-700 underline-offset-2"
+          >
+            Google's Partner Sites policy
+          </a>
+          .
+        </p>
+      </Section>
+
       <Section title="Security">
         <p>
           We use HTTPS everywhere, encrypt sensitive credentials at rest, scope database

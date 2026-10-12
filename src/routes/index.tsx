@@ -1033,6 +1033,124 @@ function PublicLanding({ authed, mood, templateId }: { authed: boolean; mood?: H
           </section>
           </FadeIn>
 
+          {/* ── WHO IT'S FOR ──────────────────────────────────── */}
+          <FadeIn y={18} className="block">
+          <section className="border-t border-border/60 px-4 py-24 sm:px-8">
+            <div className="mx-auto max-w-6xl">
+              <Reveal>
+                <SectionHead
+                  kicker="Who it's for"
+                  title="Built for people with something to launch"
+                  lead="Black Whole works best when you know what the site needs to do and want it live this week — not when you want to fiddle with a page builder for a month."
+                />
+              </Reveal>
+              <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  {
+                    icon: Rocket,
+                    title: "Founders validating ideas",
+                    body: "Test a landing page before you commit months to the product. Describe the offer, publish the page, and measure real signups — then iterate daily as the idea sharpens. The cost of changing your mind is a sentence, not a sprint.",
+                  },
+                  {
+                    icon: Globe,
+                    title: "Small businesses",
+                    body: "Restaurants, clinics, studios, and shops that need a credible presence with real hours, real prices, and a working contact path. No agency timeline, no template that looks like everyone else's — a site that answers the customer's questions.",
+                  },
+                  {
+                    icon: ScrollText,
+                    title: "Freelancers and portfolios",
+                    body: "Show the work, tell the story, and make hiring you the obvious next step. Portfolios, case studies, and personal sites are where AI builders shine: the content is yours, the presentation just needed doing.",
+                  },
+                  {
+                    icon: Zap,
+                    title: "Builders and side projects",
+                    body: "Ship the marketing site for your app, the docs for your API, or the weekend experiment you've been postponing. Connect your own model key and iterate as fast as you can describe the next change.",
+                  },
+                ].map((c) => (
+                  <Reveal key={c.title} delay={0.05}>
+                    <div className="h-full rounded-2xl border border-border/60 bg-card/40 p-6">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <c.icon className="h-5 w-5" />
+                      </span>
+                      <h3 className="mt-4 text-base font-bold">{c.title}</h3>
+                      <p className="mt-2 text-sm leading-6 text-muted-foreground">{c.body}</p>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+          </FadeIn>
+
+          {/* ── FAQ ───────────────────────────────────────────── */}
+          <FadeIn y={18} className="block">
+          <section className="border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8">
+            <div className="mx-auto max-w-3xl">
+              <Reveal>
+                <SectionHead
+                  kicker="Questions"
+                  title="Asked before you asked"
+                  lead="The honest answers to the questions every visitor has before trusting an AI with their website."
+                />
+              </Reveal>
+              <div className="mt-12 divide-y divide-border/60 border-y border-border/60">
+                {[
+                  {
+                    q: "Do I need to know how to code?",
+                    a: "No. You describe what you want in plain language and revise by asking for changes. If you do know code, you can inspect and export everything the agent produces — but it is never required.",
+                  },
+                  {
+                    q: "Who owns the website that gets built?",
+                    a: "You do. The generated site, its files, and its content are yours to keep, publish, and move. You can export the code and host it anywhere — Black Whole never holds your live site hostage.",
+                  },
+                  {
+                    q: "How much does it cost?",
+                    a: "You can start building free. Paid plans unlock more generations, custom domains, and publishing features — and you can connect your own AI provider key, which makes heavy building dramatically cheaper since you pay raw model rates.",
+                  },
+                  {
+                    q: "Will my site work properly on phones?",
+                    a: "Yes — every build is generated responsive and you can preview it at phone sizes before publishing. The pre-publish checklist specifically covers mobile layout, tap targets, and menus, because most of your visitors will arrive on a phone.",
+                  },
+                  {
+                    q: "Can I use my own domain name?",
+                    a: "Yes. Connect a custom domain on a paid plan and the site serves over HTTPS automatically. Your published address stays stable across republishes.",
+                  },
+                  {
+                    q: "What happens to my site if I cancel?",
+                    a: "Your projects and exported code remain yours. We believe a builder should earn your subscription, not enforce it — export everything before you go and the site keeps working wherever you host it.",
+                  },
+                  {
+                    q: "Can Google find and rank an AI-built site?",
+                    a: "Google ranks content, not tools. A site with original, accurate, useful content ranks normally; our guides cover titles, headings, speed, and the SEO basics that actually move the needle for AI-generated sites.",
+                  },
+                  {
+                    q: "What if the AI gets something wrong?",
+                    a: "It will, occasionally — which is why every build shows its work and nothing publishes without your review. The builder is fast at structure and drafting; you remain the authority on your prices, facts, and claims. Our prompting guide shows how to brief it so mistakes are rare and cheap to fix.",
+                  },
+                ].map((f) => (
+                  <details key={f.q} className="group py-5">
+                    <summary className="cursor-pointer list-none pr-8 text-[15.5px] font-semibold marker:content-none">
+                      {f.q}
+                    </summary>
+                    <p className="mt-3 text-[14.5px] leading-7 text-muted-foreground">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+              <p className="mt-8 text-center text-sm text-muted-foreground">
+                Still curious? The{" "}
+                <Link to="/blog" className="font-semibold text-primary underline">
+                  blog
+                </Link>{" "}
+                goes deep on briefing, costs, SEO, and maintenance — or read the{" "}
+                <Link to="/docs" className="font-semibold text-primary underline">
+                  documentation
+                </Link>
+                .
+              </p>
+            </div>
+          </section>
+          </FadeIn>
+
           {/* ── CLOSING CTA ───────────────────────────────────── */}
           <FadeIn y={18} className="block">
           <section className="relative isolate overflow-hidden border-t border-border/60 px-4 py-32 sm:px-8 sm:py-40">
@@ -1137,6 +1255,7 @@ const FOOTER: { heading: string; links: { label: string; to: string }[] }[] = [
       { label: "Getting started", to: "/docs/getting-started" },
       { label: "Writing good prompts", to: "/docs/prompting" },
       { label: "Build a website with AI", to: "/guides/how-to-build-a-website-with-ai" },
+      { label: "Blog", to: "/blog" },
     ],
   },
   {
