@@ -29,3 +29,6 @@
 - [ ] Send a one-time welcome after a new user's successful sign-in, including Google
 - [ ] Add professional branded email layouts, logo animation, and support footer
 - [ ] Verify rendered emails and sending configuration
+
+## Agent background (2026-10-12)
+- [ ] Clarify the requested agent-background change
