@@ -112,19 +112,21 @@ function ConnectorsTab() {
   }
 
   async function refreshKeyStatus() {
-    try {
-      const s = await statusFn();
-      setKeyStatus({
-        github: s.github,
-        stripe: s.stripe,
-        notion: s.notion,
-        linear: s.linear,
-      });
-      try {
-        const g = await ghStatusFn();
+    // Independent fetches: a failure in one (e.g. BYOK table not created yet)
+    // must never hide the real state of the other.
+    await Promise.allSettled([
+      statusFn().then((s) => {
+        setKeyStatus({
+          github: s.github,
+          stripe: s.stripe,
+          notion: s.notion,
+          linear: s.linear,
+        });
+      }),
+      ghStatusFn().then((g) => {
         setGhStatus({ connected: !!g.connected, username: g.username ?? null });
-      } catch { /* ignore */ }
-    } catch { /* ignore */ }
+      }),
+    ]);
   }
 
   useEffect(() => {
