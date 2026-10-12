@@ -2,16 +2,21 @@
 // client disconnects (tab closed, app backgrounded).
 //
 // How it works:
-//   POST /api/agent-background  -> creates an agent_runs record, returns
-//      { runId } IMMEDIATELY, then (detached, not awaited) opens a
-//      server-to-server stream against /api/build-chat with the same body,
-//      drains it, and writes progress into agent_runs.
+//   POST /api/agent-background  -> creates an agent_runs record, then returns
+//      an SSE stream whose first line carries { runId }. The stream stays
+//      open for the whole run and the drain runs INSIDE the POST request:
+//      Lovable kills work that is merely void-ed after the handler returns
+//      (found live 2026-10-12: the detached drain never made its fetch, so
+//      every run froze at "Starting..."). Progress is flushed to agent_runs;
+//      the poll path renders from agent_runs alone.
 //   GET  /api/agent-background?runId=...        -> run status + timeline
 //   GET  /api/agent-background?projectId=...   -> recent runs (for resume)
 //   PATCH /api/agent-background?runId=...      -> { status: "stopped" }
 //
-// The client polls GET; when the user closes the tab the drain keeps going
-// because it lives in the server process, not the client's HTTP connection.
+// The client polls GET. Closing the tab closes the SSE mirror, but the drain
+// keeps writing progress to agent_runs for as long as the server request
+// context lives; on failure or silence the client and the stale-run sweeper
+// surface a real error instead of an infinite spinner.
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
@@ -124,6 +129,8 @@ type DrainOpts = {
   cookie: string | null;
   authorization: string | null;
   origin: string;
+  /** Live mirror of timeline lines into the SSE response (optional). */
+  onLine?: (line: string) => void;
 };
 
 /**
@@ -147,6 +154,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     timeline.push(t);
     if (timeline.length > 120) timeline.splice(0, timeline.length - 120);
     currentStep = t;
+    opts.onLine?.(t);
   };
   const flush = async (force = false) => {
     if (!force && Date.now() - lastFlush < 5000) return;
@@ -166,6 +174,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      // build-chat itself caps at 600s (AbortSignal.timeout(600_000)); a
+      // 620s ceiling here means a wedged inner request can never freeze the
+      // run record forever.
+      signal: AbortSignal.timeout(620_000),
     });
   } catch (e) {
     throw new Error(`Could not reach the agent: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
@@ -223,6 +235,62 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   });
 }
 
+const SSE_HEADERS = {
+  "Content-Type": "text/event-stream",
+  "Cache-Control": "no-cache, no-transform",
+  "X-Accel-Buffering": "no",
+} as Record<string, string>;
+
+/**
+ * SSE response whose first data: line is the run envelope ({ runId, resumed }).
+ * When a drain promise is given, the stream stays open and the drain runs
+ * INSIDE this request (the only execution context Lovable keeps alive);
+ * its timeline lines are mirrored to the client, and its outcome is
+ * recorded on the run record either way.
+ */
+function sseRunResponse(
+  envelope: Record<string, unknown>,
+  runId: string | null,
+  drain: Promise<void> | null,
+): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (obj: unknown) => {
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+        } catch {
+          /* client already gone; the run record carries the state */
+        }
+      };
+      send(envelope);
+      if (drain && runId) {
+        try {
+          await drain;
+        } catch (e) {
+          console.error("[agent-background] drain failed", e);
+          try {
+            await updateAgentRun(runId, {
+              status: "failed",
+              error: String((e as Error)?.message ?? e).slice(0, 500),
+              completed_at: new Date().toISOString(),
+            });
+          } catch {
+            /* noop */
+          }
+          send({ error: "The run failed on the server." });
+        }
+      }
+      try {
+        controller.close();
+      } catch {
+        /* noop */
+      }
+    },
+  });
+  return new Response(stream, { headers: SSE_HEADERS });
+}
+
 export const Route = createFileRoute("/api/agent-background")({
   server: {
     handlers: {
@@ -259,7 +327,7 @@ export const Route = createFileRoute("/api/agent-background")({
         }
         const active = await getActiveRun(body.projectId, user.id);
         if (active) {
-          return Response.json({ runId: active.id, resumed: true });
+          return sseRunResponse({ runId: active.id, resumed: true }, null, null);
         }
 
         const prompt = extractPromptText(body.messages as unknown[]);
@@ -275,28 +343,22 @@ export const Route = createFileRoute("/api/agent-background")({
           return err("run_create_failed", "Could not start the background run.", 500);
         }
 
-        // Detached: the client gets runId now; the drain keeps going even if
-        // the tab closes. Failures are recorded on the run record.
-        void drainAgentStream({
-          runId: run.id,
-          body,
-          cookie: request.headers.get("cookie"),
-          authorization: request.headers.get("authorization"),
-          origin: getOrigin(request),
-        }).catch(async (e: unknown) => {
-          console.error("[agent-background] drain failed", e);
-          try {
-            await updateAgentRun(run.id, {
-              status: "failed",
-              error: String((e as Error)?.message ?? e).slice(0, 500),
-              completed_at: new Date().toISOString(),
-            });
-          } catch {
-            /* noop */
-          }
-        });
-
-        return Response.json({ runId: run.id, resumed: false });
+        // The drain runs INSIDE this request: Lovable kills void-ed work
+        // once the handler returns, so the SSE response below stays open for
+        // the whole run (that is what keeps the server-side drain alive).
+        // The client reads the envelope and starts polling; the run record
+        // carries all progress, so the SSE body itself stays quiet.
+        return sseRunResponse(
+          { runId: run.id, resumed: false },
+          run.id,
+          drainAgentStream({
+            runId: run.id,
+            body,
+            cookie: request.headers.get("cookie"),
+            authorization: request.headers.get("authorization"),
+            origin: getOrigin(request),
+          }),
+        );
       },
 
       GET: async ({ request }) => {

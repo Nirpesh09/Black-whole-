@@ -1,7 +1,8 @@
 // Background-first chat hook: replaces useChat's SSE transport.
 //
-// The agent runs server-side (/api/agent-background drains /api/build-chat in
-// a detached promise), so closing the tab never kills a run. This hook:
+// The agent runs server-side inside the POST /api/agent-background SSE
+// response (the request context is the only thing that keeps the drain
+// alive — Lovable kills void-ed work once a handler returns). This hook:
 //   - sends prompts to /api/agent-background and polls the run record
 //   - shows live progress as a synthetic assistant message
 //   - reloads the persisted history when the run completes
@@ -83,6 +84,53 @@ function fileToDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error("Could not read file"));
     reader.readAsDataURL(file);
   });
+}
+
+/**
+ * Consume the POST /api/agent-background SSE response. The first data: line
+ * is the run envelope ({ runId, resumed }); the stream then stays open for
+ * the whole server-side run (that open response is what keeps the drain
+ * alive server-side). onEnvelope fires once, as soon as the run id is known,
+ * so polling starts immediately; afterwards we just keep the stream warm
+ * until the server closes it.
+ */
+async function consumeRunStream(
+  res: Response,
+  onEnvelope: (envelope: { runId: string; resumed: boolean }) => void,
+): Promise<void> {
+  if (!res.body) throw new Error("The server did not return a run id.");
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let envelopeSeen = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx: number;
+      while ((idx = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line.startsWith("data:")) continue;
+        try {
+          const evt = JSON.parse(line.slice(5).trim()) as Record<string, unknown>;
+          if (!envelopeSeen && typeof evt.runId === "string") {
+            envelopeSeen = true;
+            onEnvelope({ runId: evt.runId, resumed: evt.resumed === true });
+          }
+          // Later events are ignored: the poll loop renders progress from the
+          // run record, which is also what survives a tab close.
+        } catch {
+          /* ignore malformed lines */
+        }
+      }
+    }
+  } catch {
+    // After the envelope, a dropped SSE connection must NOT read as a
+    // failed start: the poll loop owns the state from there.
+    if (!envelopeSeen) throw new Error("The server did not return a run id.");
+  }
 }
 
 export function useBackgroundChat(opts: {
@@ -282,7 +330,6 @@ export function useBackgroundChat(opts: {
       const next = [...messagesRef.current.filter((m) => m.id !== BG_MSG_ID), userMsg];
       setMessages(next);
 
-      let runId: string;
       try {
         const res = await fetch("/api/agent-background", {
           method: "POST",
@@ -293,15 +340,17 @@ export function useBackgroundChat(opts: {
           const t = await res.text().catch(() => "");
           throw new Error(t.slice(0, 200) || `Could not start the run (${res.status}).`);
         }
-        const data = (await res.json()) as { runId?: string; resumed?: boolean };
-        if (!data.runId) throw new Error("The server did not return a run id.");
-        runId = data.runId;
-        if (data.resumed) toast.info("The agent is already working — watching the live run.");
+        // SSE: the envelope arrives immediately, polling starts right away,
+        // and the response stays open (keeping the server-side drain alive)
+        // until the run finishes. Network hiccups after the envelope are
+        // ignored: the poll loop and its stall watchdog own the state.
+        await consumeRunStream(res, (envelope) => {
+          if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
+          startPolling({ runId: envelope.runId, prompt: text, startedAt: Date.now() });
+        });
       } catch (e) {
         setError(e instanceof Error ? e : new Error("Could not start the run."));
-        return;
       }
-      startPolling({ runId, prompt: text, startedAt: Date.now() });
     },
     [authHeaders, startPolling],
   );
