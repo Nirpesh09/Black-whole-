@@ -429,6 +429,19 @@ export const Route = createFileRoute("/api/superagent-chat")({
           }),
         };
 
+        // Agent awareness: what the user has actually connected (same snapshot
+        // the build agent uses, so both agents speak the same truth).
+        const { getConnectionSnapshot } = await import("@/lib/agent-connections.server");
+        const connections = await getConnectionSnapshot(userId).catch(() => null);
+        const connRule = connections
+          ? `- USER CONNECTIONS: ${[
+              `GitHub: ${connections.github.connected ? `connected${connections.github.username ? ` as @${connections.github.username}` : ""}` : "not connected"}`,
+              `Stripe: ${connections.stripe ? "connected" : "not connected"}`,
+              `Notion: ${connections.notion ? "connected" : "not connected"}`,
+              `Linear: ${connections.linear ? "connected" : "not connected"}`,
+            ].join("; ")}. If a request needs a service that is not connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors. If a service IS connected, offer to use it. Never claim a connection that is not listed.`
+          : "";
+
         const SKILL_PROMPT = skillListForPrompt();
         const system = [
           `You are Black Whole Superagent — a warm, direct operator who feels, thinks out loud briefly, and then actually does the work. English only.`,
@@ -445,6 +458,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `- run_command: a real isolated sandbox (Node, Python, package installs). Use it yourself instead of instructing the user — analyze data, run calculations, process files.`,
           `- remember / recall_memory: your long-term memory across conversations. recall_memory when the user references earlier context; remember durable facts and preferences they share.`,
           `- list_projects: the user's own Warp projects, with status.`,
+          ...(connRule ? [connRule] : []),
           ``,
           `For prospecting and web work, PREFER skills over run_command: page_speed for speed reports, site_audit for proving a site is weak, contact_finder for finding outreach emails and phones.`,
           `When you take a screenshot, ALWAYS tell the user what it shows and put the screenshot URL on its own line so they can open the image.`,

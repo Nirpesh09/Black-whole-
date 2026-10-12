@@ -32,6 +32,13 @@ import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.serv
 import { describeAiError } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { createProjectTools } from "@/lib/agent-project-tools";
+// The Superagent's real browser and skills, in the build agent too.
+import {
+  browserAct,
+  BrowserUnavailableError,
+  runSkillScript,
+} from "@/lib/superagent-browser.server";
+import { SKILLS, getSkill, skillListForPrompt } from "@/lib/superagent-skills.server";
 // Type-only: erased at compile time, so the E2B SDK itself is still loaded
 // dynamically at runtime and never reaches the client bundle.
 import type { SandboxSession, CommandResult } from "@/lib/agent-sandbox.server";
@@ -505,6 +512,12 @@ export const Route = createFileRoute("/api/build-chat")({
           `- check_database: database status, known tables, and per-project counts.`,
           `- check_monitoring: live health status and database latency.`,
           `- run_security_scan: the security checklist with live RLS verification.`,
+          `- browser_open / browser_click / browser_type / browser_press_key / browser_scroll / browser_back / browser_extract: the REAL interactive browser — a headless Chromium on an isolated machine that you DRIVE. Open a URL, click elements by their index, type into inputs, scroll, go back, extract the full text. The first boot takes 1-3 minutes; later actions are quick. Use it whenever a task needs clicking, forms, menus or pagination — e.g. testing the user's own deployed site like a visitor. If the browser fails to boot, fall back to browse_website and say so.`,
+          `- take_screenshot: screenshot any public URL in the real browser and hand the image to the user — write the raw screenshot URL on its own line so it renders in chat. Use it whenever the user wants to SEE a page, especially their own published site.`,
+          `- remember / recall_memory: durable long-term memory shared with your Superagent. Save durable facts, preferences and decisions with remember; recall_memory when the user references earlier context.`,
+          `- run_skill: run one of your prebuilt skills (ready-made Python scripts on your cloud machine). Available skills:\n` +
+            skillListForPrompt(),
+          `- list_projects: list the user's other Black Whole projects.`,
           ``,
           planMode
             ? [
@@ -2771,6 +2784,239 @@ export const Route = createFileRoute("/api/build-chat")({
                     ? ` Self-review fixed: ${built.issues.slice(0, 4).join("; ")}.`
                     : " Self-review passed."
                 }`,
+              };
+            },
+          }),
+
+          // ---- The real interactive browser (the Superagent's browser) ----
+          browser_open: tool({
+            description:
+              "Open a URL in the REAL interactive browser (a headless Chromium on an isolated machine). The first call per session boots the browser machine and can take 1-3 minutes; every action after that is fast. Returns the page text plus a numbered list of every link, button and input on the page, and a live screenshot. Use this instead of browse_website whenever you need to click, fill forms, paginate or log in.",
+            inputSchema: z.object({ url: z.string() }),
+            execute: async ({ url }) => {
+              try {
+                const result = await browserAct(uid, "open", { url });
+                return {
+                  ...result,
+                  instructions: result.ok
+                    ? "To act on this page, use browser_click / browser_type with the element index from `elements`. Chain several actions to complete flows."
+                    : "The real browser could not start on the machine. Fall back to browse_website or fetch_url for this page and tell the user honestly that the interactive browser is unavailable.",
+                };
+              } catch (err) {
+                if (err instanceof BrowserUnavailableError) {
+                  return {
+                    ok: false,
+                    error: err.message,
+                    summary: "The real browser machine is not configured on the server.",
+                  };
+                }
+                const message = err instanceof Error ? err.message : String(err);
+                return { ok: false, error: message, summary: `Browser failed: ${message}` };
+              }
+            },
+          }),
+          browser_click: tool({
+            description:
+              "Click an element in the real browser by its index from the last browser_open/browser_click/browser_type result (or a CSS selector). Returns the new page state, elements and screenshot.",
+            inputSchema: z.object({
+              element: z
+                .union([z.number().int(), z.string()])
+                .describe(
+                  "The numbered element index from the latest browser result, or a CSS selector.",
+                ),
+            }),
+            execute: async ({ element }) => browserAct(uid, "click", { element }),
+          }),
+          browser_type: tool({
+            description:
+              "Type text into an input in the real browser, identified by element index from the latest browser result (or CSS selector). Set press_enter to submit a search box or form.",
+            inputSchema: z.object({
+              element: z.union([z.number().int(), z.string()]),
+              text: z.string().max(2000),
+              press_enter: z.boolean().optional(),
+            }),
+            execute: async ({ element, text, press_enter }) =>
+              browserAct(uid, "type", { element, text, press_enter: !!press_enter }),
+          }),
+          browser_press_key: tool({
+            description:
+              "Press a key in the real browser (Enter, Escape, Tab, arrows, PageDown, PageUp, Backspace).",
+            inputSchema: z.object({ key: z.string() }),
+            execute: async ({ key }) => browserAct(uid, "press", { key }),
+          }),
+          browser_scroll: tool({
+            description: "Scroll the current page in the real browser and take a new screenshot.",
+            inputSchema: z.object({
+              direction: z.enum(["down", "up"]).optional().default("down"),
+              times: z.number().int().min(1).max(5).optional().default(1),
+            }),
+            execute: async ({ direction, times }) =>
+              browserAct(uid, "scroll", { direction: direction ?? "down", times: times ?? 1 }),
+          }),
+          browser_back: tool({
+            description: "Go back one page in the real browser history.",
+            inputSchema: z.object({}),
+            execute: async () => browserAct(uid, "back", {}),
+          }),
+          browser_extract: tool({
+            description:
+              "Read the FULL text of the page the real browser is currently on (up to 25,000 characters) plus every link on it. Use after navigating somewhere with browser_open/browser_click when you need more than the short summary.",
+            inputSchema: z.object({}),
+            execute: async () => browserAct(uid, "extract", {}),
+          }),
+
+          // ---- Screenshots handed to the user ----
+          take_screenshot: tool({
+            description:
+              "Screenshot any public URL in the real browser and hand the image to the user — it renders directly in the chat. Always use this when the user asks for a screenshot or wants to SEE a page (e.g. their published site).",
+            inputSchema: z.object({
+              url: z.string(),
+              full_page: z.boolean().optional(),
+            }),
+            execute: async ({ url, full_page }) => {
+              const result = await browserAct(uid, "screenshot", { url, full_page: !!full_page });
+              if (!result.ok || !result.screenshot) {
+                return {
+                  ...result,
+                  instructions:
+                    "The screenshot failed. Tell the user what went wrong; if the browser machine could not start, fall back to browse_website.",
+                };
+              }
+              // Store the image durably so old chat screenshots survive the
+              // warm machine shutting down.
+              let durable = false;
+              try {
+                const res = await fetch(result.screenshot, { signal: AbortSignal.timeout(15_000) });
+                if (res.ok) {
+                  const bytes = new Uint8Array(await res.arrayBuffer());
+                  const path = `agent/${uid}/${Date.now()}.png`;
+                  const { error } = await supabase.storage
+                    .from("screenshots")
+                    .upload(path, bytes, { contentType: "image/png" });
+                  if (!error) {
+                    const { data } = supabase.storage.from("screenshots").getPublicUrl(path);
+                    if (data?.publicUrl) {
+                      result.screenshot = data.publicUrl;
+                      durable = true;
+                    }
+                  }
+                }
+              } catch {
+                // keep the live machine URL
+              }
+              return {
+                ...result,
+                durable,
+                instructions:
+                  "Screenshot captured. Include it in your answer: write the raw screenshot URL on its own line so the user can open it.",
+              };
+            },
+          }),
+
+          // ---- Persistent memory (shared with the Superagent) ----
+          remember: tool({
+            description:
+              "Save a durable fact, preference or decision to long-term memory (shared with the Superagent's Memory page) for use in future conversations. Only save things that will still matter later, never one-off task details.",
+            inputSchema: z.object({
+              content: z.string().max(500),
+              kind: z.enum(["fact", "preference", "instruction", "note"]).optional(),
+            }),
+            execute: async ({ content, kind }) => {
+              const { data: agentRow } = await supabase
+                .from("agents")
+                .select("id")
+                .eq("user_id", uid)
+                .limit(1)
+                .maybeSingle();
+              if (!agentRow?.id) {
+                return {
+                  ok: false,
+                  summary: "No agent profile found, so memory could not be saved.",
+                };
+              }
+              const { error } = await supabase.from("agent_memory").insert({
+                agent_id: agentRow.id,
+                user_id: uid,
+                kind: kind ?? "note",
+                content,
+                importance: 1,
+              });
+              return error
+                ? { ok: false, error: error.message, summary: "Could not save to memory." }
+                : { ok: true, summary: `Remembered: ${content.slice(0, 80)}` };
+            },
+          }),
+          recall_memory: tool({
+            description:
+              "Read saved long-term memories for this user, most recent first. Use when the user references something earlier or when prior context would help.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const { data, error } = await supabase
+                .from("agent_memory")
+                .select("kind, content, created_at")
+                .order("created_at", { ascending: false })
+                .limit(20);
+              if (error)
+                return { memories: [], error: error.message, summary: "Could not read memory." };
+              return {
+                memories: data ?? [],
+                summary: `Recalled ${data?.length ?? 0} memories.`,
+              };
+            },
+          }),
+
+          // ---- Skills ----
+          run_skill: tool({
+            description:
+              "Run one of your prebuilt skills — ready-made Python scripts that run on your cloud machine. Pass args as a JSON object.",
+            inputSchema: z.object({
+              skill: z.string(),
+              args: z.record(z.string(), z.unknown()).optional(),
+            }),
+            execute: async ({ skill, args }) => {
+              const found = getSkill(skill);
+              if (!found) {
+                return {
+                  ok: false,
+                  error: `Unknown skill "${skill}".`,
+                  available: SKILLS.map((sk) => sk.name),
+                  summary: `Skill "${skill}" does not exist.`,
+                };
+              }
+              const result = await runSkillScript(
+                uid,
+                found.name,
+                found.script,
+                JSON.stringify(args ?? {}),
+              );
+              return {
+                ...result,
+                skill: found.name,
+                summary: result.ok
+                  ? `Skill ${found.name} finished in ${Math.round(result.durationMs / 1000)}s.`
+                  : `Skill ${found.name} failed.`,
+                instructions:
+                  "Read the output and interpret it for the user in plain language. Quote the key numbers.",
+              };
+            },
+          }),
+
+          // ---- The user's own projects ----
+          list_projects: tool({
+            description:
+              "List the user's other Black Whole projects (websites they built or are building) with name, status and whether they are published.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const { data, error } = await supabase
+                .from("projects")
+                .select("id, name, status, published, updated_at")
+                .order("updated_at", { ascending: false })
+                .limit(30);
+              if (error)
+                return { projects: [], error: error.message, summary: "Could not list projects." };
+              return {
+                projects: data ?? [],
+                summary: `The user has ${data?.length ?? 0} projects.`,
               };
             },
           }),
