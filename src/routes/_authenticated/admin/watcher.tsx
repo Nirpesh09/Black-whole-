@@ -173,9 +173,14 @@ function WatcherAdminPage() {
             Every visitor tracked · errors auto-reported · AI auto-bans threats
           </p>
         </div>
-        <button onClick={load} style={btnStyle}>
-          Refresh
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <a href="/admin/users" style={{ ...btnStyle, textDecoration: "none", display: "inline-block" }}>
+            👥 Users
+          </a>
+          <button onClick={load} style={btnStyle}>
+            Refresh
+          </button>
+        </div>
       </div>
 
       {actionMsg && (

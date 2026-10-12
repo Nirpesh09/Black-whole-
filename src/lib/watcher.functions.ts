@@ -26,6 +26,8 @@ const trackInput = z.object({
   userAgent: z.string().max(500).optional().default(""),
   url: z.string().max(500).optional().default(""),
   userId: z.string().uuid().optional(),
+  displayName: z.string().max(200).optional(),
+  userEmail: z.string().max(200).optional(),
 });
 
 export const trackVisitor = createServerFn({ method: "POST" })
@@ -62,6 +64,8 @@ export const trackVisitor = createServerFn({ method: "POST" })
           page_views: (existing.page_views || 1) + 1,
           user_agent: ua || undefined,
           user_id: data.userId || undefined,
+          display_name: clip(data.displayName, 200) || undefined,
+          user_email: clip(data.userEmail, 200) || undefined,
           ip_raw: ip, // backfill for sessions created before ip_raw existed
         })
         .eq("id", sessionId);
@@ -77,6 +81,8 @@ export const trackVisitor = createServerFn({ method: "POST" })
           os: parsed.os,
           device: parsed.device,
           user_id: data.userId || null,
+          display_name: clip(data.displayName, 200) || null,
+          user_email: clip(data.userEmail, 200) || null,
         })
         .select("id")
         .single();
@@ -738,4 +744,142 @@ export const listRecentActions = createServerFn({ method: "GET" })
       .limit(data.limit);
     if (error) throw new Error(error.message);
     return { actions: rows || [] };
+  });
+
+// ─── Admin: list all users (visitors with identity resolution) ─────────────
+// Every visitor appears here — signed-in accounts AND anonymous sessions.
+// Names resolve from (1) stored identity hints, (2) auth.users via service role,
+// (3) "previously signed in as" via matching IP hash, (4) "Visitor #xxxx" fallback.
+// Browsers never expose real names, so anonymous visitors without any account
+// history are shown as Visitor #<short id>.
+
+function browserVersion(ua: string): string {
+  const u = ua || "";
+  let m: RegExpMatchArray | null = null;
+  if (/edg/i.test(u)) m = u.match(/edg\/([\d.]+)/i);
+  else if (/opr\/|opera/i.test(u)) m = u.match(/(?:opr\/|opera\/)([\d.]+)/i);
+  else if (/chrome|chromium|crios/i.test(u)) m = u.match(/(?:chrome|chromium|crios)\/([\d.]+)/i);
+  else if (/firefox|fxios/i.test(u)) m = u.match(/(?:firefox|fxios)\/([\d.]+)/i);
+  else if (/safari/i.test(u) && !/chrome/i.test(u)) m = u.match(/version\/([\d.]+)/i);
+  return (m?.[1] || "").split(".").slice(0, 2).join(".");
+}
+
+const listUsersInput = z.object({
+  limit: z.number().int().min(1).max(200).default(50),
+  offset: z.number().int().min(0).default(0),
+  search: z.string().max(100).optional().default(""),
+  status: z.enum(["all", "active", "banned", "signed_in", "anonymous"]).default("all"),
+});
+
+export const listAllUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => listUsersInput.parse(d || {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const db = watcherDb();
+
+    let q = db
+      .from("visitor_sessions")
+      .select(
+        "id, ip_hash, ip_raw, ip_display, user_agent, browser, os, device, country, city, first_seen, last_seen, page_views, risk_score, user_id, display_name, user_email",
+        { count: "exact" },
+      )
+      .order("last_seen", { ascending: false });
+
+    const s = (data.search || "").trim().replace(/[%_,().]/g, "");
+    if (s) {
+      q = q.or(
+        `ip_raw.ilike.%${s}%,ip_display.ilike.%${s}%,display_name.ilike.%${s}%,user_email.ilike.%${s}%,browser.ilike.%${s}%`,
+      );
+    }
+    if (data.status === "signed_in") q = q.not("user_id", "is", null);
+    if (data.status === "anonymous") q = q.is("user_id", null);
+
+    const { data: rows, error, count } = await q.range(data.offset, data.offset + data.limit - 1);
+    if (error) throw new Error(error.message);
+
+    // Ban status by IP hash or by account.
+    const { data: bans } = await db.from("watcher_bans").select("ip_hash, user_id");
+    const bannedHashes = new Set((bans || []).map((b: { ip_hash: string }) => b.ip_hash));
+    const bannedUserIds = new Set(
+      (bans || []).map((b: { user_id: string | null }) => b.user_id).filter(Boolean),
+    );
+    const isBanned = (r: { ip_hash: string; user_id: string | null }) =>
+      bannedHashes.has(r.ip_hash || "") || (r.user_id ? bannedUserIds.has(r.user_id) : false);
+
+    let filtered = rows || [];
+    if (data.status === "banned") filtered = filtered.filter((r: any) => isBanned(r));
+    if (data.status === "active") filtered = filtered.filter((r: any) => !isBanned(r));
+
+    // Resolve display identities in parallel (bounded by page size).
+    const users = await Promise.all(
+      filtered.map(async (r: any) => {
+        let name: string | null = r.display_name || null;
+        let email: string | null = r.user_email || null;
+        // Fall back to the auth record for signed-in users missing stored hints.
+        if ((!name || !email) && r.user_id) {
+          try {
+            const { data: ud } = await db.auth.admin.getUserById(r.user_id);
+            const u = (ud as unknown as { user?: { email?: string; user_metadata?: Record<string, unknown> } })?.user;
+            if (u) {
+              email = email || u.email || null;
+              const md = u.user_metadata || {};
+              name =
+                name ||
+                (md.display_name as string) ||
+                (md.full_name as string) ||
+                (md.name as string) ||
+                null;
+            }
+          } catch {
+            /* ignore — fall through to fallbacks */
+          }
+        }
+        // Anonymous session: did this IP ever sign in? (best-effort hint)
+        let knownAs: string | null = null;
+        if (!r.user_id && !name) {
+          try {
+            const { data: known } = await db
+              .from("visitor_sessions")
+              .select("display_name, user_email")
+              .eq("ip_hash", r.ip_hash)
+              .not("user_id", "is", null)
+              .order("last_seen", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            const k = known as unknown as { display_name?: string; user_email?: string } | null;
+            if (k) knownAs = k.display_name || k.user_email || "a signed-in account";
+          } catch {
+            /* ignore */
+          }
+        }
+        if (!name && email) name = email.split("@")[0];
+        if (!name) name = `Visitor #${(r.ip_hash || "000000").slice(0, 6)}`;
+
+        return {
+          id: r.id,
+          ipHash: r.ip_hash,
+          ip: r.ip_raw || r.ip_display || "—",
+          userAgent: r.user_agent || "",
+          browser: r.browser || "—",
+          browserVersion: browserVersion(r.user_agent || ""),
+          os: r.os || "—",
+          device: r.device || "—",
+          country: r.country || null,
+          city: r.city || null,
+          firstSeen: r.first_seen,
+          lastSeen: r.last_seen,
+          pageViews: r.page_views || 0,
+          riskScore: r.risk_score || 0,
+          userId: r.user_id || null,
+          name,
+          email,
+          knownAs,
+          signedIn: !!r.user_id,
+          banned: isBanned(r),
+        };
+      }),
+    );
+
+    return { total: count || 0, users };
   });

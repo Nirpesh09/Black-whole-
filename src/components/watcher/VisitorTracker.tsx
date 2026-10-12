@@ -9,20 +9,28 @@ import { useEffect, useRef, useState } from "react";
 import { trackVisitor, trackPageView, reportWatcherError } from "@/lib/watcher.functions";
 import { BannedScreen } from "./BannedScreen";
 
-function currentUserId(): string | undefined {
+function currentIdentity(): { userId?: string; email?: string; displayName?: string } {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (k && /^sb-.*-auth-token$/.test(k)) {
         const v = JSON.parse(localStorage.getItem(k) || "null");
-        const id = v?.user?.id ?? v?.currentSession?.user?.id;
-        if (typeof id === "string") return id;
+        const user = v?.user ?? v?.currentSession?.user;
+        if (user && typeof user.id === "string") {
+          const md = user.user_metadata || {};
+          return {
+            userId: user.id,
+            email: typeof user.email === "string" ? user.email : undefined,
+            displayName:
+              md.display_name || md.full_name || md.name || undefined,
+          };
+        }
       }
     }
   } catch {
     /* ignore */
   }
-  return undefined;
+  return {};
 }
 
 const seenErrors = new Set<string>();
@@ -126,11 +134,14 @@ export function VisitorTracker() {
     if (installed.current) return;
     installed.current = true;
 
-    // 1. Track this visit.
+    // 1. Track this visit (identity hints help the admin Users page show names).
+    const ident = currentIdentity();
     trackVisitor({
       userAgent: navigator.userAgent,
       url: location.href,
-      userId: currentUserId(),
+      userId: ident.userId,
+      displayName: ident.displayName,
+      userEmail: ident.email,
     })
       .then((res: unknown) => {
         const r = res as { sessionId?: string; banned?: boolean; banReason?: string | null; expiresAt?: string | null };
