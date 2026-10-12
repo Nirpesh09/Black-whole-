@@ -211,6 +211,107 @@
   background-size: 48px 48px;
 }
 
+/* Agentic grid — a quiet system map at rest; paths wake only for real agent work. */
+.agentic-grid-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 34%, color-mix(in oklab, var(--primary) 9%, transparent), transparent 34%),
+    linear-gradient(color-mix(in oklab, var(--primary) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--primary) 5%, transparent) 1px, transparent 1px),
+    var(--background);
+  background-size: auto, 44px 44px, 44px 44px, auto;
+}
+
+.agentic-grid-backdrop::before,
+.agentic-grid-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.agentic-grid-backdrop::before {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--primary) 32%, transparent) 1px, transparent 1.5px);
+  background-size: 132px 132px;
+  background-position: 22px 22px;
+  opacity: 0.3;
+}
+
+.agentic-grid-backdrop::after {
+  background: linear-gradient(90deg, var(--background), transparent 18% 82%, var(--background));
+}
+
+.agentic-grid-scan {
+  position: absolute;
+  inset-inline: 0;
+  top: -15%;
+  height: 12%;
+  opacity: 0;
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--primary) 10%, transparent), transparent);
+}
+
+.agentic-grid-path {
+  position: absolute;
+  height: 1px;
+  width: 34%;
+  opacity: 0.14;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  box-shadow: 0 0 16px color-mix(in oklab, var(--primary) 36%, transparent);
+}
+
+.agentic-grid-path-a { left: 7%; top: 27%; }
+.agentic-grid-path-b { right: 4%; bottom: 23%; transform: rotate(-90deg); transform-origin: right center; }
+
+.agentic-grid-node {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--primary);
+  border-radius: 50%;
+  opacity: 0.38;
+  box-shadow: 0 0 12px color-mix(in oklab, var(--primary) 40%, transparent);
+}
+
+.agentic-grid-node-a { left: 22%; top: 27%; }
+.agentic-grid-node-b { right: 24%; bottom: 23%; }
+
+.agentic-grid-backdrop[data-active="true"] .agentic-grid-scan {
+  animation: agent-grid-scan 3.2s linear infinite;
+}
+
+.agentic-grid-backdrop[data-active="true"] .agentic-grid-path {
+  animation: agent-grid-path 1.8s ease-in-out infinite;
+}
+
+.agentic-grid-backdrop[data-active="true"] .agentic-grid-path-b { animation-delay: 0.45s; }
+.agentic-grid-backdrop[data-active="true"] .agentic-grid-node { animation: agent-grid-node 1.5s ease-in-out infinite; }
+.agentic-grid-backdrop[data-active="true"] .agentic-grid-node-b { animation-delay: 0.3s; }
+
+@keyframes agent-grid-scan {
+  0% { opacity: 0; transform: translateY(0); }
+  15%, 78% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateY(950%); }
+}
+
+@keyframes agent-grid-path {
+  0%, 100% { opacity: 0.16; filter: brightness(0.8); }
+  50% { opacity: 0.78; filter: brightness(1.35); }
+}
+
+@keyframes agent-grid-node {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agentic-grid-backdrop[data-active="true"] .agentic-grid-scan,
+  .agentic-grid-backdrop[data-active="true"] .agentic-grid-path,
+  .agentic-grid-backdrop[data-active="true"] .agentic-grid-node { animation: none; }
+}
+
 .model-cost-row {
   display: grid;
   grid-template-columns: minmax(8rem, 12rem) 1fr;

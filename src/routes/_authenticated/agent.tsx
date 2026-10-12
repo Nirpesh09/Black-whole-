@@ -75,6 +75,24 @@ function HeaderPresence() {
   );
 }
 
+function AgenticGridBackdrop() {
+  const { orbState, activeSteps } = useAgentContext();
+  const active = orbState !== "idle" || activeSteps.length > 0;
+  return (
+    <div
+      aria-hidden="true"
+      className="agentic-grid-backdrop"
+      data-active={active ? "true" : "false"}
+    >
+      <span className="agentic-grid-scan" />
+      <span className="agentic-grid-path agentic-grid-path-a" />
+      <span className="agentic-grid-path agentic-grid-path-b" />
+      <span className="agentic-grid-node agentic-grid-node-a" />
+      <span className="agentic-grid-node agentic-grid-node-b" />
+    </div>
+  );
+}
+
 function AgentShell() {
   const ensure = useServerFn(ensureAgent);
   const [agentId, setAgentId] = useState<string | null>(null);
@@ -110,9 +128,10 @@ function AgentShell() {
     <AgentProvider agentId={agentId}>
       <main
         id="main-content"
-        className="workspace-root studio-grid min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
+        className="workspace-root agent-workspace relative isolate min-h-screen overflow-hidden bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
       >
-         <header className="studio-panel mx-auto mb-5 flex max-w-7xl items-center justify-between rounded-2xl px-4 py-3">
+        <AgenticGridBackdrop />
+         <header className="studio-panel relative z-10 mx-auto mb-5 flex max-w-7xl items-center justify-between rounded-2xl px-4 py-3">
           <Link to="/">
             <WarpWordmark />
           </Link>
@@ -128,7 +147,7 @@ function AgentShell() {
           </div>
         </header>
 
-         <div className="mx-auto flex max-w-7xl gap-4">
+         <div className="relative z-10 mx-auto flex max-w-7xl gap-4">
           <div className="hidden md:block">
             <AgentSidebar />
           </div>
