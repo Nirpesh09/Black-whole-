@@ -31,4 +31,5 @@
 - [x] Verify rendered emails and sending configuration
 
 ## Agent background (2026-10-12)
-- [ ] Clarify the requested agent-background change
+- [x] Clarify the requested agent-background change
+- [x] Add an agentic grid background that reacts only to real agent activity

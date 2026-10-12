@@ -326,7 +326,7 @@ function SuperagentChat() {
             className={
               busy
                 ? "border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.14)]"
-                : "border-border bg-black/30"
+                : "border-border bg-background/30"
             }
           >
             <PromptInputTextarea
