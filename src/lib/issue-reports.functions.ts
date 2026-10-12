@@ -11,7 +11,10 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 import { z } from "zod";
+
+type IssueReportInsert = Database["public"]["Tables"]["issue_reports"]["Insert"];
 
 const DiagEventSchema = z.object({
   t: z.number(),
@@ -131,7 +134,7 @@ export const submitIssueReport = createServerFn({ method: "POST" })
         ? data.pageUrl
         : `https://blackwhole.online${data.pageUrl.startsWith("/") ? "" : "/"}${data.pageUrl}`;
 
-    const insertPayload: Record<string, unknown> = {
+    const insertPayload: IssueReportInsert = {
       description: data.description,
       page_url: pageUrl,
       reporter_email: userEmail,
@@ -215,7 +218,7 @@ export const submitIssueReport = createServerFn({ method: "POST" })
         if (userEmail) {
           userEmailed = await sendReportConfirmedEmail({
             to: userEmail,
-            reportId: row.id,
+            reportId,
             description: data.description,
           });
         }
