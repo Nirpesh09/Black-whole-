@@ -87,6 +87,35 @@ function fileToDataUrl(file: File): Promise<string> {
 }
 
 /**
+ * Server 500s return the generic HTML error page ("This page didn't load").
+ * The chat used to stuff that raw markup into Error.message, rendering HTML
+ * source as chat text. Never let markup reach the user.
+ */
+function cleanErrorMessage(raw: string, fallback: string): string {
+  const t = (raw || "").trim();
+  if (!t) return fallback;
+  if (t.startsWith("<") || /<html[\s>]/i.test(t)) return fallback;
+  return t.replace(/<[^>]*>/g, "").trim() || fallback;
+}
+
+/** Pull a human message out of an error response body (JSON envelope or plain text). */
+function extractErrorMessage(bodyText: string, status: number): string {
+  const fallback = `Could not start the run (${status}). Please try again.`;
+  const t = (bodyText || "").trim();
+  if (!t) return fallback;
+  if (t.startsWith("{")) {
+    try {
+      const j = JSON.parse(t) as { error?: { message?: string }; message?: string };
+      const msg = j.error?.message || j.message;
+      if (typeof msg === "string" && msg.trim()) return cleanErrorMessage(msg, fallback);
+    } catch {
+      /* not JSON — fall through to plain-text handling */
+    }
+  }
+  return cleanErrorMessage(t, fallback);
+}
+
+/**
  * Consume the POST /api/agent-background SSE response. The first data: line
  * is the run envelope ({ runId, resumed }); the stream then stays open for
  * the whole server-side run (that open response is what keeps the drain
@@ -214,7 +243,7 @@ export function useBackgroundChat(opts: {
       setRun(null);
       clearProgressMessage();
       if (finalStatus === "failed") {
-        const msg = serverError || "The run failed.";
+        const msg = cleanErrorMessage(serverError || "The run failed.", "The run failed.");
         setError(new Error(msg));
         void reportWatcherError({
           errorType: "agent_failure",
@@ -338,7 +367,7 @@ export function useBackgroundChat(opts: {
         });
         if (!res.ok) {
           const t = await res.text().catch(() => "");
-          throw new Error(t.slice(0, 200) || `Could not start the run (${res.status}).`);
+          throw new Error(extractErrorMessage(t, res.status));
         }
         // SSE: the envelope arrives immediately, polling starts right away,
         // and the response stays open (keeping the server-side drain alive)
@@ -348,8 +377,23 @@ export function useBackgroundChat(opts: {
           if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
           startPolling({ runId: envelope.runId, prompt: text, startedAt: Date.now() });
         });
+        return; // polling owns the UI from here
       } catch (e) {
-        setError(e instanceof Error ? e : new Error("Could not start the run."));
+        const msg = cleanErrorMessage(
+          e instanceof Error ? e.message : "Could not start the run.",
+          "Could not start the run. Please try again.",
+        );
+        setError(new Error(msg));
+        // A failed run-start never throws a window-level error, so Watcher
+        // would never see it. Report explicitly.
+        void reportWatcherError({
+          errorType: "agent_failure",
+          message: `Could not start background agent run (project: ${projectId}): ${msg}`,
+          url: typeof window !== "undefined" ? window.location.href : "",
+        }).catch(() => {
+          /* watcher reporting must never break chat */
+        });
+        return;
       }
     },
     [authHeaders, startPolling],

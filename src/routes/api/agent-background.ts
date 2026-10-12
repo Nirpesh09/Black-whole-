@@ -245,8 +245,7 @@ const SSE_HEADERS = {
  * SSE response whose first data: line is the run envelope ({ runId, resumed }).
  * When a drain promise is given, the stream stays open and the drain runs
  * INSIDE this request (the only execution context Lovable keeps alive);
- * its timeline lines are mirrored to the client, and its outcome is
- * recorded on the run record either way.
+ * its outcome is recorded on the run record either way.
  */
 function sseRunResponse(
   envelope: Record<string, unknown>,
@@ -299,7 +298,12 @@ export const Route = createFileRoute("/api/agent-background")({
         const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "agent-background" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
-        const supabase = userClientFromRequest(request);
+        // Every FAILURE below must answer JSON. An unhandled throw bubbles to
+        // the framework's generic HTML 500 page ("This page didn't load"), and
+        // the chat client surfaces the response body — raw markup as chat text.
+        // (The success path answers SSE — the drain runs inside that request.)
+        try {
+          const supabase = userClientFromRequest(request);
         const {
           data: { user },
         } = await supabase.auth.getUser();
@@ -325,7 +329,12 @@ export const Route = createFileRoute("/api/agent-background")({
         } catch {
           /* non-fatal */
         }
-        const active = await getActiveRun(body.projectId, user.id);
+        let active = null;
+        try {
+          active = await getActiveRun(body.projectId, user.id);
+        } catch {
+          /* non-fatal: a DB blip here must not fail the whole request */
+        }
         if (active) {
           return sseRunResponse({ runId: active.id, resumed: true }, null, null);
         }
@@ -348,17 +357,21 @@ export const Route = createFileRoute("/api/agent-background")({
         // the whole run (that is what keeps the server-side drain alive).
         // The client reads the envelope and starts polling; the run record
         // carries all progress, so the SSE body itself stays quiet.
-        return sseRunResponse(
-          { runId: run.id, resumed: false },
-          run.id,
-          drainAgentStream({
-            runId: run.id,
-            body,
-            cookie: request.headers.get("cookie"),
-            authorization: request.headers.get("authorization"),
-            origin: getOrigin(request),
-          }),
-        );
+          return sseRunResponse(
+            { runId: run.id, resumed: false },
+            run.id,
+            drainAgentStream({
+              runId: run.id,
+              body,
+              cookie: request.headers.get("cookie"),
+              authorization: request.headers.get("authorization"),
+              origin: getOrigin(request),
+            }),
+          );
+        } catch (e) {
+          console.error("[agent-background] POST failed:", e);
+          return err("server_error", "Could not start the background run. Please try again.", 500);
+        }
       },
 
       GET: async ({ request }) => {

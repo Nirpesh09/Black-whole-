@@ -55,6 +55,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { getProject } from "@/lib/projects.functions";
 import { getPreviewUrl } from "@/lib/preview.functions";
+import { reportWatcherError } from "@/lib/watcher.functions";
 import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
@@ -138,7 +139,15 @@ function Workspace() {
         if (!cancelled) setPreviewUrl(u);
       })
       .catch(() => {
-        // Falls back to the inline srcDoc preview below.
+        // Falls back to the inline srcDoc preview below. Report it: a failed
+        // preview-URL mint is otherwise invisible to Watcher.
+        void reportWatcherError({
+          errorType: "preview_fail",
+          message: `Could not mint signed preview URL for project ${projectId}; fell back to inline srcDoc preview.`,
+          url: typeof window !== "undefined" ? window.location.href : "",
+        }).catch(() => {
+          /* watcher reporting must never break the workspace */
+        });
       });
     return () => {
       cancelled = true;
