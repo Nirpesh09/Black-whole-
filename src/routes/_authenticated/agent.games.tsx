@@ -16,6 +16,8 @@ import {
   Trophy,
 } from "lucide-react";
 import { createGameProject, listGames, type GameRow } from "@/lib/games.functions";
+import { GamePlanWizard, type PlanAnswers } from "@/components/agent/GamePlanWizard";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/agent/games")({
   head: () => ({
@@ -191,6 +193,9 @@ function GameBuilderPage() {
   const [exampleIdx, setExampleIdx] = useState(0);
   const [trendTab, setTrendTab] = useState("New & Trending");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [wizard, setWizard] = useState<{ prompt: string; genre: string } | null>(null);
+  const { user } = useAuth();
+  const firstName = (user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || "there").split(/[\s@.]/)[0];
 
   useEffect(() => {
     listFn()
@@ -217,14 +222,34 @@ function GameBuilderPage() {
   const example = EXAMPLE_PROMPTS[exampleIdx % EXAMPLE_PROMPTS.length];
   const exampleThree = [0, 1, 2].map((i) => EXAMPLE_PROMPTS[(exampleIdx + i) % EXAMPLE_PROMPTS.length]);
 
-  const startGame = async (text?: string) => {
+  /** Launch a game: opens the plan wizard first (skip → straight to build). */
+  const startGame = (text?: string) => {
     const brief = (text ?? prompt).trim();
     if (!brief || starting) return;
+    setWizard({ prompt: brief, genre: genreChoice });
+  };
+
+  /** Wizard finished (or skipped): fold the answers into the build brief. */
+  const finishPlan = async (a: PlanAnswers) => {
+    if (starting) return;
     setStarting(true);
     try {
-      const project = (await makeGame({ data: { prompt: brief, genre: genreChoice } })) as {
+      const enriched = [
+        `Build a game: ${a.prompt}`,
+        `Genre: ${a.genre}.`,
+        a.art && a.art !== "You decide" ? `Art style: ${a.art}.` : "",
+        a.world && a.world !== "You decide" ? `World/setting: ${a.world}.` : "",
+        a.progression && a.progression !== "You decide" ? `Progression: ${a.progression}.` : "",
+        a.feel && a.feel !== "You decide" ? `Overall feel: ${a.feel}.` : "",
+        a.mode && a.mode !== "You decide" ? `Mode: ${a.mode}.` : "",
+        "Requirements: single self-contained HTML file (inline CSS/JS, canvas or DOM based), runs instantly in the browser with no build step. Include a start screen with the game title, smooth 60fps gameplay, working controls (keyboard + touch), score or progress tracking, a win/lose state with restart, at least 3 distinct levels or escalating stages, and polished game-feel (screen shake, easing, particles). Make it genuinely fun for a few minutes.",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const project = (await makeGame({ data: { prompt: enriched, genre: a.genre } })) as {
         id: string;
       };
+      setWizard(null);
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
@@ -280,6 +305,16 @@ function GameBuilderPage() {
         </div>
       </header>
 
+      {wizard && (
+        <GamePlanWizard
+          prompt={wizard.prompt}
+          genre={wizard.genre}
+          userName={firstName}
+          onCancel={() => setWizard(null)}
+          onFinish={finishPlan}
+        />
+      )}
+
       <main className="mx-auto max-w-6xl px-6">
         {/* ── Create hero: full-bleed art + white prompt box ── */}
         <motion.section
@@ -324,7 +359,7 @@ function GameBuilderPage() {
                   {genreChoice} · runs in the browser
                 </span>
                 <button
-                  onClick={() => void startGame()}
+                  onClick={() => startGame()}
                   disabled={starting || !prompt.trim()}
                   className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-black text-white transition hover:bg-zinc-800 disabled:opacity-40"
                   aria-label="Create game"
@@ -626,7 +661,7 @@ function GameBuilderPage() {
                   Try: <button onClick={() => setPrompt(`Build me a ${example.toLowerCase()} game`)} className="font-medium text-violet-300 underline">{example}</button>
                 </p>
                 <button
-                  onClick={() => void startGame()}
+                  onClick={() => startGame()}
                   disabled={starting || !prompt.trim()}
                   className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-50"
                 >
