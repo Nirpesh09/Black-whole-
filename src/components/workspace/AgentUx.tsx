@@ -438,3 +438,195 @@ function TimelineIcon({ status }: { status: TimelineEntryStatus }) {
   if (status === "start") return <Brain className="h-3.5 w-3.5 shrink-0 text-indigo-400" />;
   return <Check className="h-3.5 w-3.5 shrink-0 text-slate-300" />;
 }
+
+// ---------------------------------------------------------------------------
+// FloatingTasksCard — the agent's real task list, floating above the prompt
+// bar as a transparent glass card.
+//
+// Data is the REAL agent state: the `update_tasks` tool writes a data-tasks
+// part ({ tasks: [{ title, status, note }] }) on every change, and this
+// component renders the latest one. As the agent closes each task, the title
+// gets cut with a smooth animated strikethrough; running tasks breathe.
+//
+// The card collapses into a thin strip (a single glassy line above the
+// prompt bar) with buttons both ways — collapse up on the card, expand
+// down on the strip. State persists across reloads per project.
+// ---------------------------------------------------------------------------
+
+export type AgentTaskStatus = "pending" | "running" | "done" | "failed" | "skipped";
+export type AgentTask = { title: string; status: AgentTaskStatus; note?: string | null };
+
+const TASKS_COLLAPSE_KEY = (projectId: string) => `bw-taskbar-collapsed:${projectId}`;
+
+function TaskStatusIcon({ status }: { status: AgentTaskStatus }) {
+  switch (status) {
+    case "running":
+      return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-500" />;
+    case "done":
+      return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />;
+    case "failed":
+      return <X className="h-3.5 w-3.5 shrink-0 text-red-500" />;
+    case "skipped":
+      return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-slate-400" />;
+    default:
+      return <span className="h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px] border-slate-300" />;
+  }
+}
+
+/** One task row with the smooth animated strikethrough on completion. */
+function TaskRow({ task }: { task: AgentTask }) {
+  const cut = task.status === "done" || task.status === "skipped";
+  const running = task.status === "running";
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, x: -6 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
+      className={
+        "flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] leading-5 transition-colors " +
+        (running ? "bg-indigo-50/80" : "")
+      }
+    >
+      <TaskStatusIcon status={task.status} />
+      <span className="relative min-w-0 flex-1">
+        <span
+          className={
+            "transition-colors duration-500 " +
+            (cut ? "text-slate-400" : running ? "font-medium text-slate-700" : "text-slate-600")
+          }
+        >
+          {task.title}
+        </span>
+        {/* The smooth cut: a line that draws itself left→right when done. */}
+        <span
+          aria-hidden
+          className={
+            "absolute left-0 top-1/2 h-[1.5px] w-full origin-left bg-slate-400 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] " +
+            (cut ? "scale-x-100" : "scale-x-0")
+          }
+        />
+        {task.note && (
+          <span className="ml-1.5 truncate text-[11px] text-slate-400">{task.note}</span>
+        )}
+      </span>
+    </motion.li>
+  );
+}
+
+export function FloatingTasksCard({
+  tasks,
+  busy,
+  projectId,
+}: {
+  tasks: AgentTask[];
+  busy: boolean;
+  projectId: string;
+}) {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(TASKS_COLLAPSE_KEY(projectId)) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const toggle = (next: boolean) => {
+    setCollapsed(next);
+    try {
+      localStorage.setItem(TASKS_COLLAPSE_KEY(projectId), next ? "1" : "0");
+    } catch {
+      /* storage unavailable — session-only collapse is fine */
+    }
+  };
+
+  const doneCount = tasks.filter((t) => t.status === "done").length;
+  const closedCount = tasks.filter((t) => t.status !== "pending" && t.status !== "running").length;
+  const pct = tasks.length ? Math.round((closedCount / tasks.length) * 100) : 0;
+  const runningTask = tasks.find((t) => t.status === "running");
+
+  // Hide once the run has settled and everything is genuinely closed.
+  if (!tasks.length) return null;
+
+  const progressLabel = `${doneCount}/${tasks.length} done`;
+
+  return (
+    <AnimatePresence initial={false}>
+      {collapsed ? (
+        <motion.div
+          key="strip"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          className="flex items-center justify-center"
+        >
+          <div className="task-glass flex max-w-full items-center gap-2 rounded-full border border-slate-200/70 bg-white/60 px-3 py-1 shadow-sm shadow-slate-900/5 backdrop-blur-xl">
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+              {busy && runningTask ? (
+                <Loader2 className="h-3 w-3 animate-spin text-indigo-500" />
+              ) : (
+                <Check className="h-3 w-3 text-emerald-500" />
+              )}
+            </span>
+            <span className="truncate text-[11.5px] font-medium text-slate-600">
+              {runningTask ? runningTask.title : `${closedCount}/${tasks.length} tasks closed`}
+              <span className="ml-1.5 font-normal text-slate-400">({progressLabel})</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => toggle(false)}
+              aria-label="Expand task list"
+              title="Show the task list"
+              className="ml-1 shrink-0 rounded-full p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            >
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="card"
+          initial={{ opacity: 0, y: 14, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 8, scale: 0.98 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto w-full max-w-2xl"
+        >
+          <div className="task-glass rounded-2xl border border-slate-200/70 bg-white/55 p-2.5 shadow-lg shadow-slate-900/5 backdrop-blur-xl">
+            <div className="mb-1.5 flex items-center gap-2 px-1.5">
+              <Brain className="h-3.5 w-3.5 text-indigo-400" />
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Agent tasks
+              </span>
+              <span className="text-[11px] font-medium tabular-nums text-slate-400">
+                {progressLabel} · {pct}%
+              </span>
+              {/* Tiny progress track under the header */}
+              <span className="ml-auto h-1 w-14 overflow-hidden rounded-full bg-slate-200/80">
+                <span
+                  className="block h-full rounded-full bg-gradient-to-r from-indigo-400 to-emerald-400 transition-all duration-700"
+                  style={{ width: `${pct}%` }}
+                />
+              </span>
+              <button
+                type="button"
+                onClick={() => toggle(true)}
+                aria-label="Collapse task list"
+                title="Collapse to a strip"
+                className="shrink-0 rounded-full p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              >
+                <ChevronDown className="h-3.5 w-3.5 rotate-180" />
+              </button>
+            </div>
+            <ul className="max-h-40 space-y-0.5 overflow-y-auto pr-0.5">
+              {tasks.map((t, i) => (
+                <TaskRow key={`${i}-${t.title}`} task={t} />
+              ))}
+            </ul>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

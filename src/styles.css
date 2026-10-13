@@ -3701,3 +3701,35 @@ input[type="button"][data-no-gloss]::after {
   }
 }
 
+
+/* ============ Floating agent task card (glass with sheen sweep) =========== */
+/* A transparent glass card above the prompt bar carrying the agent's real
+   task list. The ::before layer is a slow diagonal sheen that sweeps across
+   the surface — the "glassery" motion. */
+
+.task-glass {
+  position: relative;
+  overflow: hidden;
+}
+.task-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.5) 50%,
+    transparent 62%
+  );
+  transform: translateX(-130%);
+  animation: task-sheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes task-sheen {
+  0%, 55% { transform: translateX(-130%); }
+  85%, 100% { transform: translateX(130%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-glass::before { animation: none; display: none; }
+}

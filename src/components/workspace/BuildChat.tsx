@@ -39,6 +39,8 @@ import {
   LiveStatusLine,
   RunDuration,
   LiveRunCards,
+  FloatingTasksCard,
+  type AgentTask,
 } from "@/components/workspace/AgentUx";
 import { PHASE_HUE } from "@/lib/agent-phase";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
@@ -283,6 +285,26 @@ export function BuildChat({
     activeRun,
     busy,
   } = useBackgroundChat({ projectId, getBody });
+
+  // The agent's REAL task list: the latest data-tasks part across all
+  // assistant messages (live synthetic message during a background run,
+  // persisted messages after it). Drives the floating card above the bar.
+  const latestTasks = useMemo<AgentTask[]>(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.role !== "assistant") continue;
+      const part = (m.parts ?? []).find(
+        (p) => p?.type === "data-tasks" && Array.isArray((p as AnyPart).data?.tasks),
+      ) as AnyPart | undefined;
+      if (part?.data?.tasks?.length) return part.data.tasks as AgentTask[];
+    }
+    return [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages]);
+  const hasOpenTasks = latestTasks.some((t) => t.status === "pending" || t.status === "running");
+  // Show while the run works, or while something is still open; hide once
+  // everything is genuinely closed and the run has settled.
+  const showTasks = latestTasks.length > 0 && (busy || hasOpenTasks);
 
   const activityChangeRef = useRef(onActivityChange);
   activityChangeRef.current = onActivityChange;
@@ -614,6 +636,11 @@ export function BuildChat({
                 </button>
               </span>
             ))}
+          </div>
+        )}
+        {showTasks && (
+          <div className="mb-2">
+            <FloatingTasksCard tasks={latestTasks} busy={busy} projectId={projectId} />
           </div>
         )}
         <div className="prompt-bar-glow rounded-[24px] p-[2px]">

@@ -422,6 +422,13 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             reasoningText = (reasoningText + evt.delta).slice(-MAX_REASONING_CHARS);
           }
           if (evt?.type === "data-summary") sawSummary = true;
+          // The agent's real task list (update_tasks): keep it on the run
+          // record so the floating task card above the prompt bar renders
+          // the live state, not a text approximation.
+          if (evt?.type === "data-tasks" && Array.isArray((evt.data as { tasks?: unknown })?.tasks)) {
+            progress.tasks = (evt.data as { tasks: unknown }).tasks;
+            pushLine("→ Task list updated");
+          }
           if (evt?.type === "data-run-error") {
             const d = (evt.data ?? {}) as { message?: string };
             runError = String(d.message ?? "The run hit an error").slice(0, 500);

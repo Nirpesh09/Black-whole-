@@ -220,17 +220,22 @@ export function useBackgroundChat(opts: {
   }, []);
 
   /** Render the run's live timeline as a synthetic assistant message. */
-  const renderProgress = useCallback((timeline: string[], reasoning?: string) => {
+  const renderProgress = useCallback(
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
       // The model's real thinking rides along as a reasoning part so the
       // thinking pull-down renders it live (and after a tab-close resume).
       // The structured timeline rides along as a data part so the live
-      // activity cards render every step as it happens.
+      // activity cards render every step as it happens, and the agent's real
+      // task list rides along as a data-tasks part so the floating task
+      // card above the prompt bar is always the live agent state.
       const parts: AnyPart[] = [];
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
       parts.push({ type: "data-timeline", entries: [...timeline] });
+      if (Array.isArray(tasks) && tasks.length)
+        parts.push({ type: "data-tasks", data: { tasks } });
       parts.push({ type: "text", text });
       const msg = {
         id: BG_MSG_ID,
@@ -300,10 +305,11 @@ export function useBackgroundChat(opts: {
     // The drain accumulates the model's real thinking on progress.reasoning.
     const progress = (s.progress ?? {}) as Record<string, unknown>;
     const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
+    const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
     setRun((prev) =>
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
-    renderProgress(timeline, reasoning);
+    renderProgress(timeline, reasoning, runTasks);
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(s.status, s.error ?? null);
