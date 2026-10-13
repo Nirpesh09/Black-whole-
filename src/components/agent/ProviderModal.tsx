@@ -3,40 +3,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Check, ExternalLink, Gift, Loader2, Plus, Trash2, X } from "lucide-react";
-import openaiLogo from "@lobehub/icons-static-svg/icons/openai.svg";
-import anthropicLogo from "@lobehub/icons-static-svg/icons/anthropic.svg";
-import geminiLogo from "@lobehub/icons-static-svg/icons/gemini-color.svg";
-import mistralLogo from "@lobehub/icons-static-svg/icons/mistral-color.svg";
-import openrouterLogo from "@lobehub/icons-static-svg/icons/openrouter-color.svg";
-import deepseekLogo from "@lobehub/icons-static-svg/icons/deepseek-color.svg";
-import togetherLogo from "@lobehub/icons-static-svg/icons/together-color.svg";
-import bedrockLogo from "@lobehub/icons-static-svg/icons/bedrock-color.svg";
 import {
   listProviderConnections,
   connectProvider,
   disconnectProvider,
   refreshProviderUsage,
+  refreshProviderModels,
 } from "@/lib/provider-connections.functions";
+import { PROVIDER_LOGOS, providerLogo } from "@/lib/provider-logos";
 import { startCodexLogin } from "@/lib/codex-login.functions";
 import { PROVIDERS, providerDef } from "@/lib/providers.catalog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /** The 3 shortcuts surfaced by the "Free API" quick picker, in this order. */
 const FREE_API_QUICK_IDS = ["google", "openrouter", "custom"] as const;
-
-/** Official brand marks for the provider grid — bundled SVGs (LobeHub's
- *  dedicated LLM-provider icon set), not a third-party CDN, since several
- *  brand marks (OpenAI, Together, AWS) are missing from generic icon CDNs. */
-const PROVIDER_LOGOS: Record<string, string> = {
-  openai: openaiLogo,
-  anthropic: anthropicLogo,
-  google: geminiLogo,
-  mistral: mistralLogo,
-  openrouter: openrouterLogo,
-  deepseek: deepseekLogo,
-  together: togetherLogo,
-  bedrock: bedrockLogo,
-};
 
 /**
  * Provider popup — connect your own API keys.
@@ -50,6 +30,7 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
   const connect = useServerFn(connectProvider);
   const remove = useServerFn(disconnectProvider);
   const usage = useServerFn(refreshProviderUsage);
+  const syncModels = useServerFn(refreshProviderModels);
   const codex = useServerFn(startCodexLogin);
 
   const [providerId, setProviderId] = useState("openai");
@@ -178,7 +159,14 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
                 key={c.id}
                 className="flex items-center gap-3 rounded-xl border border-border bg-background p-3"
               >
-                <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+                {(() => {
+                  const logo = providerLogo(c.provider);
+                  return logo ? (
+                    <img src={logo} alt="" className="h-5 w-5 shrink-0 object-contain" />
+                  ) : (
+                    <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+                  );
+                })()}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
                     {providerDef(c.provider)?.name ?? c.provider}
@@ -191,6 +179,28 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
                       : ""}
                   </p>
                 </div>
+                <button
+                  className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted"
+                  onClick={async () => {
+                    try {
+                      const res = (await syncModels({ data: { id: c.id } })) as {
+                        ok: boolean;
+                        models?: number;
+                        error?: string;
+                      };
+                      if (res.ok) {
+                        toast.success(`Model list refreshed — ${res.models} available`);
+                      } else {
+                        toast.error(res.error ?? "Couldn't refresh models");
+                      }
+                      qc.invalidateQueries({ queryKey: ["provider-connections"] });
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Couldn't refresh models");
+                    }
+                  }}
+                >
+                  Sync
+                </button>
                 <button
                   className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted"
                   onClick={async () => {

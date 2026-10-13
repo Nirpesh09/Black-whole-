@@ -65,6 +65,51 @@ function sigv4Headers(opts: {
   };
 }
 
+
+/**
+ * Google's ListModels endpoint returns everything it hosts — TTS, image,
+ * music, video, robotics, computer-use and embedding models included. Black
+ * Whole builds websites through generateContent (chat) calls only, so keep
+ * the models that actually declare "generateContent" support and drop the
+ * non-build families. Recommended "-latest" aliases float to the top so the
+ * first (default) choice is always a current, servable chat model.
+ */
+const GOOGLE_NON_CHAT =
+  /(-tts|-transcribe|-realtime|-image|image-|nano-banana|lyria|^imagen|^veo|robotics|computer-use|antigravity|embedding|learnlm|-aqa|^aqa)/i;
+
+function googleModelRank(id: string): number {
+  if (/flash-latest$/.test(id)) return 0;
+  if (/(pro|flash)-latest$/.test(id)) return 1;
+  if (/flash/.test(id) && !/lite|thinking/.test(id)) return 2;
+  if (/pro/.test(id)) return 3;
+  return 4;
+}
+
+function filterGoogleChatModels(
+  models: { name: string; supportedGenerationMethods?: string[] }[],
+): string[] {
+  const seen = new Set<string>();
+  const ranked: { id: string; rank: number; preview: boolean }[] = [];
+  for (const m of models) {
+    const id = m.name.replace(/^models\//, "");
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const methods = m.supportedGenerationMethods ?? [];
+    if (!methods.includes("generateContent")) continue;
+    if (GOOGLE_NON_CHAT.test(id)) continue;
+    ranked.push({
+      id,
+      rank: googleModelRank(id),
+      preview: /preview|exp/.test(id) && !/-latest$/.test(id),
+    });
+  }
+  ranked.sort(
+    (a, b) =>
+      a.rank - b.rank || Number(a.preview) - Number(b.preview) || b.id.localeCompare(a.id),
+  );
+  return ranked.map((r) => r.id);
+}
+
 /** Makes a REAL authenticated call and returns the provider's own model list. */
 export async function verifyProvider(opts: {
   provider: string;
@@ -109,13 +154,16 @@ export async function verifyProvider(opts: {
     }
 
     if (format === "google") {
-      const res = await fetch(`${base}/models?key=${encodeURIComponent(opts.apiKey)}`);
+      const res = await fetch(
+        `${base}/models?pageSize=1000&key=${encodeURIComponent(opts.apiKey)}`,
+      );
       if (!res.ok) return { ok: false, error: await readError(res) };
-      const json = (await res.json()) as { models?: { name: string }[] };
-      return {
-        ok: true,
-        models: (json.models ?? []).map((m) => m.name.replace(/^models\//, "")),
+      const json = (await res.json()) as {
+        models?: { name: string; supportedGenerationMethods?: string[] }[];
       };
+      // Only keep models the API itself says can run a chat build — Google's
+      // ListModels returns TTS, image, music, robotics and embedding entries too.
+      return { ok: true, models: filterGoogleChatModels(json.models ?? []) };
     }
 
     // OpenAI-compatible (also used for "custom" endpoints).
