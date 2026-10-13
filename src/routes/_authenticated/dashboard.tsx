@@ -17,6 +17,7 @@ import {
   Briefcase,
   ShoppingBag,
   LayoutDashboard,
+  Gamepad2,
 } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
 import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
@@ -349,6 +350,13 @@ function TopBar({ projects }: { projects: Project[] }) {
         </button>
 
         <div className="ml-auto flex items-center gap-3 sm:ml-0">
+          <Link
+            to="/agent/games"
+            className="flex items-center gap-1.5 rounded-full border border-violet-400/25 bg-violet-500/[0.12] px-3 py-1.5 text-xs font-semibold text-violet-200 transition-colors hover:bg-violet-500/20"
+          >
+            <Gamepad2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Game Builder</span>
+          </Link>
           <Link
             to="/docs/credits"
             className="flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/[0.08] px-3 py-1.5 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-400/[0.14]"
