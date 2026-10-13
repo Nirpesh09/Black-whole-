@@ -151,6 +151,8 @@ function mapStreamEvent(evt: { type?: string; data?: unknown; toolName?: string;
       return `⚠ ${String((d as { message?: string }).message ?? "The run hit an error").slice(0, 160)}`;
     case "tool-input-available":
       return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
+    case "tool-output-available":
+      return formatToolDone(String(evt.toolName ?? "tool"));
     default:
       return null;
   }
@@ -191,6 +193,43 @@ function formatTool(name: string, input: unknown): string {
       return "Running a security scan…";
     default:
       return `Running ${name}…`;
+  }
+}
+
+/** Past-tense completion line per tool — the "done" side of formatTool. */
+function formatToolDone(name: string): string {
+  switch (name) {
+    case "build_website":
+      return "✓ Site built — files ready";
+    case "apply_patch":
+      return "✓ Edits applied";
+    case "write_file":
+      return "✓ Files written";
+    case "read_file":
+    case "project_map":
+      return "✓ Project files read";
+    case "search_code":
+    case "find_references":
+      return "✓ Codebase searched";
+    case "update_tasks":
+      return "✓ Task list updated";
+    case "review_brief":
+      return "✓ Brief reviewed";
+    case "tavily_search":
+    case "web_search":
+      return "✓ Research done";
+    case "browse_page":
+      return "✓ Page read";
+    case "manage_secret":
+      return "✓ Secrets updated";
+    case "manage_config":
+      return "✓ Config updated";
+    case "check_database":
+      return "✓ Database checked";
+    case "run_security_scan":
+      return "✓ Security scan done";
+    default:
+      return `✓ ${String(name || "tool").replace(/_/g, " ")} done`;
   }
 }
 
@@ -256,7 +295,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     opts.onLine?.(t);
   };
   const flush = async (force = false) => {
-    if (!force && Date.now() - lastFlush < 5000) return;
+    if (!force && Date.now() - lastFlush < 1500) return;
     lastFlush = Date.now();
     progress.drainClaimedAt = Date.now();
     if (reasoningText) progress.reasoning = reasoningText;

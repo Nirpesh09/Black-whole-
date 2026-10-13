@@ -26,6 +26,7 @@ import {
   SquareTerminal,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
@@ -272,4 +273,168 @@ export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; strea
       ))}
     </div>
   );
+}
+
+// ---------------------------------------------------------------------------
+// LiveRunCards — the background run's timeline, rendered as live cards.
+//
+// While the agent works in the background, the poll loop mirrors the run's
+// real timeline into a "data-timeline" part on the synthetic streaming
+// message. Every server-side step ("Writing index.html…", "Edits applied",
+// "Run complete") becomes a compact card in the chat the moment it happens:
+//
+//   [✎] Writing src/index.html…          <- breathing glow, spinner
+//   [✓] Understood: landing page          <- settled, emerald check
+//
+// The newest card glows while it is the live step; settled cards fade to
+// quiet. Collapsed to the last few steps with a "Show all" expander so long
+// runs never bury the live step.
+// ---------------------------------------------------------------------------
+
+type TimelineEntryStatus = "start" | "running" | "done" | "error" | "paused" | "info";
+
+type TimelineEntry = { text: string; status: TimelineEntryStatus; isLast: boolean };
+
+function classifyTimelineLine(line: string): TimelineEntryStatus {
+  const t = (line || "").trim();
+  if (!t) return "info";
+  if (t.startsWith("✓")) return "done";
+  if (t.startsWith("✕") || t.startsWith("⚠")) return "error";
+  if (t.startsWith("⏸")) return "paused";
+  if (t.startsWith("▶")) return "start";
+  if (t.startsWith("→")) return "running";
+  return "info";
+}
+
+/** Strip the status prefix so the card shows a clean human label. */
+function timelineLabel(line: string): string {
+  return (line || "").trim().replace(/^[✓✕⚠⏸▶→]\s*/, "");
+}
+
+const CARD_COLLAPSED = 5;
+
+export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
+  const timelinePart = (parts ?? []).find((p) => p?.type === "data-timeline");
+  const entries: string[] = timelinePart
+    ? (Array.isArray(timelinePart.entries) ? timelinePart.entries : [])
+    : [];
+  const [expanded, setExpanded] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const lastCountRef = useRef(entries.length);
+
+  // The newest "running" line is the live step; everything settled before it.
+  const parsed: TimelineEntry[] = entries.map((text, i) => ({
+    text,
+    status: classifyTimelineLine(text),
+    isLast: i === entries.length - 1,
+  }));
+
+  // Auto-scroll to the newest card as it arrives.
+  useEffect(() => {
+    if (entries.length !== lastCountRef.current) {
+      lastCountRef.current = entries.length;
+      const el = scrollRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    }
+  }, [entries.length]);
+
+  if (!entries.length) return null;
+
+  const visible = expanded ? parsed : parsed.slice(-CARD_COLLAPSED);
+  const hidden = parsed.length - visible.length;
+  const liveStep = parsed[parsed.length - 1];
+
+  return (
+    <div className="space-y-1.5 py-0.5" aria-live="polite" aria-label="Live agent activity">
+      {hidden > 0 && !expanded && (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="ml-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-slate-600"
+        >
+          Show {hidden} earlier step{hidden === 1 ? "" : "s"}
+        </button>
+      )}
+      <div
+        ref={scrollRef}
+        className={
+          expanded
+            ? "max-h-72 space-y-1.5 overflow-y-auto pr-1"
+            : "space-y-1.5"
+        }
+      >
+        <AnimatePresence initial={false}>
+          {visible.map((e, i) => {
+            const isLive = streaming && e.isLast && (e.status === "running" || e.status === "start" || e.status === "info");
+            const settled = e.status === "done" || e.status === "error" || e.status === "paused";
+            return (
+              <motion.div
+                key={`${i}-${e.text}`}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
+                className={
+                  "flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[12.5px] leading-5 " +
+                  (isLive
+                    ? "border-indigo-400/50 bg-indigo-50/60 shadow-[0_0_0_1px_rgba(99,102,241,0.15),0_1px_10px_rgba(99,102,241,0.12)] run-card-live"
+                    : settled
+                      ? "border-slate-200 bg-white text-slate-500 opacity-75"
+                      : "border-slate-200 bg-white text-slate-600")
+                }
+              >
+                {/* A "running" line that is no longer the live step has
+                    settled — render it done instead of a stale spinner. */}
+                <TimelineIcon
+                  status={
+                    isLive
+                      ? "running"
+                      : e.isLast
+                        ? e.status
+                        : e.status === "running"
+                          ? "done"
+                          : e.status
+                  }
+                />
+                <span className="min-w-0 flex-1">
+                  <span className={e.status === "error" ? "text-red-600" : isLive ? "text-slate-700 font-medium" : ""}>
+                    {timelineLabel(e.text)}
+                  </span>
+                  {isLive && (
+                    <span className="ml-0.5 inline-block animate-pulse text-slate-400">…</span>
+                  )}
+                </span>
+                {isLive && (
+                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-indigo-400">
+                    Live
+                  </span>
+                )}
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </div>
+      {expanded && (
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          className="ml-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-slate-600"
+        >
+          Show less
+        </button>
+      )}
+      {/* Screen-reader + no-JS-friendly honest fallback: the full timeline. */}
+      <span className="sr-only">{entries.join("\\n")}</span>
+    </div>
+  );
+}
+
+function TimelineIcon({ status }: { status: TimelineEntryStatus }) {
+  if (status === "running")
+    return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-500" />;
+  if (status === "done")
+    return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />;
+  if (status === "error") return <X className="h-3.5 w-3.5 shrink-0 text-red-500" />;
+  if (status === "paused") return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-amber-500" />;
+  if (status === "start") return <Brain className="h-3.5 w-3.5 shrink-0 text-indigo-400" />;
+  return <Check className="h-3.5 w-3.5 shrink-0 text-slate-300" />;
 }

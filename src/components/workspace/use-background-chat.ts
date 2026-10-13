@@ -225,8 +225,11 @@ export function useBackgroundChat(opts: {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
       // The model's real thinking rides along as a reasoning part so the
       // thinking pull-down renders it live (and after a tab-close resume).
+      // The structured timeline rides along as a data part so the live
+      // activity cards render every step as it happens.
       const parts: AnyPart[] = [];
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
+      parts.push({ type: "data-timeline", entries: [...timeline] });
       parts.push({ type: "text", text });
       const msg = {
         id: BG_MSG_ID,

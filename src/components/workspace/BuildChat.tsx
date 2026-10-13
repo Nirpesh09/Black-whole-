@@ -38,6 +38,7 @@ import {
   LiveActivityFeed,
   LiveStatusLine,
   RunDuration,
+  LiveRunCards,
 } from "@/components/workspace/AgentUx";
 import { PHASE_HUE } from "@/lib/agent-phase";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
@@ -144,6 +145,10 @@ function Bubble({
         {streaming ? (
           <>
             <BuildRunOrb parts={parts} streaming={streaming} startedAt={startedAt} onStop={onStop} />
+            {/* Live step-by-step cards for background runs — every real
+                server-side step becomes a card in the chat the moment it
+                happens (data-timeline part on the synthetic run message). */}
+            <LiveRunCards parts={parts} streaming={streaming} />
             {/* Live step-by-step feed — every file write, command, and tool
                 call appears here the moment it happens. */}
             <LiveActivityFeed parts={parts} streaming={streaming} />
