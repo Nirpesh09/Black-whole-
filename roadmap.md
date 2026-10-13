@@ -35,5 +35,6 @@
 - [x] Add an agentic grid background that reacts only to real agent activity
 
 ## Preview recovery (2026-10-13)
-- [ ] Sync external commit 35e7dc6 while preserving all its changes exactly
-- [ ] Repair build failures, verify route generation and imports, and obtain a passing preview build
+- [x] Sync external commit 35e7dc6 while preserving all its changes exactly
+- [x] Confirm hosted preview build for 35e7dc6 succeeded and route imports exist
+- [x] Repair local CSS placeholder parsing, site-gate browser crypto leak, and numeric agent activity check
