@@ -7,6 +7,7 @@ import { ArrowLeft, ExternalLink, Loader2, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { getMyPublicProfile, updateMyPublicProfile } from "@/lib/profiles.functions";
 import { uploadProfileImage } from "@/lib/profile-image.functions";
+import { IntegrationGrid } from "@/components/agent/IntegrationGrid";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -193,6 +194,22 @@ function ProfileEditor() {
           >
             {saving ? "Saving…" : "Save profile"}
           </button>
+        </div>
+
+        <div className="mt-10">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold tracking-tight text-foreground">Connections</h2>
+            <Link to="/agent/connectors" className="text-sm font-medium text-primary hover:underline">
+              See all
+            </Link>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            One-click connect the services the agent can use in your builds — payments, email,
+            design, CMS, analytics and more.
+          </p>
+          <div className="mt-4">
+            <IntegrationGrid variant="compact" />
+          </div>
         </div>
       </div>
     </div>

@@ -454,13 +454,20 @@ export const Route = createFileRoute("/api/build-chat")({
         // injected into the system prompt so the agent knows its real tools.
         const { getConnectionSnapshot } = await import("@/lib/agent-connections.server");
         const connections = await getConnectionSnapshot(uid).catch(() => null);
+        const extraConnected = Object.entries(connections.integrations ?? {})
+          .filter(([, v]) => v)
+          .map(([k]) => k)
+          .filter((k) => !["stripe", "notion", "linear"].includes(k));
         const connRule = connections
           ? `- USER CONNECTIONS: ${[
               `GitHub: ${connections.github.connected ? `connected${connections.github.username ? ` as @${connections.github.username}` : ""}` : "not connected"}`,
-              `Stripe: ${connections.stripe ? "connected" : "not connected"}`,
-              `Notion: ${connections.notion ? "connected" : "not connected"}`,
-              `Linear: ${connections.linear ? "connected" : "not connected"}`,
-            ].join("; ")}. If this request needs a service that is not connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors (e.g. "Connect GitHub \u2192 /agent/connectors to sync this to a repo."). If a service IS connected, you may offer to use it. Never claim a connection that is not listed.`
+              `Stripe: ${connections.stripe || !!connections.integrations?.stripe ? "connected" : "not connected"}`,
+              `Notion: ${connections.notion || !!connections.integrations?.notion ? "connected" : "not connected"}`,
+              `Linear: ${connections.linear || !!connections.integrations?.linear ? "connected" : "not connected"}`,
+              extraConnected.length ? `Also connected: ${extraConnected.join(", ")}` : "",
+            ]
+              .filter(Boolean)
+              .join("; ")}. Black Whole supports one-click connections for: GitHub, Figma, GitLab, Notion, Airtable, Sanity, Contentful, Stripe, PayPal, Resend, Brevo, Mailgun, Mailchimp, SendGrid, MailerLite, Klaviyo, Cal.com, Slack, X (Twitter), Discord, Google Maps, Cloudinary, Bannerbear, ScreenshotOne, Mixpanel, PostHog, Amplitude, Supabase, Clerk, Linear. If this request needs one of these services and it is NOT connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors (e.g. "Connect Resend \u2192 /agent/connectors and I can wire real email sending."). If a service IS connected, you may offer to use it. Never claim a connection that is not listed.`
           : "";
 
         const system =
