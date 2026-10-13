@@ -260,7 +260,7 @@ export const Route = createFileRoute("/api/build-chat")({
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
         // Visitors on a limited (unverified) gate session must present a valid
         // Turnstile token per request.
-        const { assertVisitorAllowed } = await import("@/lib/site-gate.functions");
+        const { assertVisitorAllowed } = await import("@/lib/site-gate.server");
         const visitorBlock = await assertVisitorAllowed(request);
         if (visitorBlock) return visitorBlock;
         const raw = await readJsonBody<unknown>(request);
