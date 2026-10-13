@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, Loader2, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { getMyPublicProfile, updateMyPublicProfile } from "@/lib/profiles.functions";
+import { uploadProfileImage } from "@/lib/profile-image.functions";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   head: () => ({
@@ -146,20 +147,18 @@ function ProfileEditor() {
               placeholder="Tell people what you build."
             />
           </Field>
-          <Field label="Banner image URL">
-            <Input
-              value={form.banner_url}
-              onChange={(e) => set("banner_url", e.target.value)}
-              placeholder="https://…"
-            />
-          </Field>
-          <Field label="Avatar image URL">
-            <Input
-              value={form.avatar_url}
-              onChange={(e) => set("avatar_url", e.target.value)}
-              placeholder="https://…"
-            />
-          </Field>
+          <ImageField
+            label="Banner image"
+            kind="banner"
+            value={form.banner_url}
+            onChange={(v) => set("banner_url", v)}
+          />
+          <ImageField
+            label="Profile picture"
+            kind="avatar"
+            value={form.avatar_url}
+            onChange={(v) => set("avatar_url", v)}
+          />
           <Field label="Location">
             <Input
               value={form.location}
@@ -197,6 +196,102 @@ function ProfileEditor() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Shrinks a picked image in the browser so uploads stay small. */
+async function downscaleToBase64(file: File, max: number): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
+  return canvas.toDataURL("image/png").split(",")[1] ?? "";
+}
+
+/** Image picker: upload a real file (stored in our avatars bucket) or paste a URL. */
+function ImageField({
+  label,
+  kind,
+  value,
+  onChange,
+}: {
+  label: string;
+  kind: "avatar" | "banner";
+  value: string;
+  onChange: (url: string) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const upload = useServerFn(uploadProfileImage);
+  const [busy, setBusy] = useState(false);
+
+  async function pick(file: File) {
+    setBusy(true);
+    try {
+      const base64 = await downscaleToBase64(file, kind === "avatar" ? 512 : 1600);
+      const res = await upload({ data: { base64, contentType: "image/png", kind } });
+      onChange(res.url);
+      toast.success("Image uploaded");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const previewClass =
+    kind === "avatar"
+      ? "h-16 w-16 rounded-full border border-border object-cover"
+      : "h-16 w-28 rounded-lg border border-border object-cover";
+
+  return (
+    <Field label={label} hint="PNG, JPG, WebP or GIF — max 2 MB">
+      <div className="flex items-center gap-3">
+        {value ? (
+          <img src={value} alt="" className={previewClass} />
+        ) : (
+          <div
+            className={`${previewClass} grid place-items-center bg-muted text-[10px] text-muted-foreground`}
+          >
+            none
+          </div>
+        )}
+        <div className="flex-1 space-y-1.5">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void pick(f);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-60"
+          >
+            {busy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" />
+            )}
+            {busy ? "Uploading…" : "Upload image"}
+          </button>
+          <Input
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="…or paste an image URL"
+          />
+        </div>
+      </div>
+    </Field>
   );
 }
 

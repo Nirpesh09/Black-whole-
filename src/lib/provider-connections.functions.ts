@@ -142,3 +142,54 @@ export const refreshProviderUsage = createServerFn({ method: "POST" })
       .eq("user_id", userId);
     return usage;
   });
+
+/** Re-runs the provider's real model listing and replaces the stored list. */
+export const refreshProviderModels = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: row } = await supabase
+      .from("user_provider_connections")
+      .select("id, provider, base_url, api_format, encrypted_key")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!row) throw new Error("Connection not found");
+
+    const { decryptSecret } = await import("./provider-crypto.server");
+    const { verifyProvider } = await import("./providers.server");
+    const rawFormat = row.api_format as
+      | "openai"
+      | "anthropic"
+      | "google"
+      | "bedrock"
+      | "custom"
+      | null;
+    const result = await verifyProvider({
+      provider: row.provider,
+      apiKey: decryptSecret(row.encrypted_key),
+      baseUrl: row.base_url ?? undefined,
+      format: rawFormat === "custom" ? "openai" : (rawFormat ?? undefined),
+    });
+    if (!result.ok) {
+      await supabase
+        .from("user_provider_connections")
+        .update({ last_error: result.error, updated_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .eq("user_id", userId);
+      return { ok: false as const, error: result.error };
+    }
+    const { error } = await supabase
+      .from("user_provider_connections")
+      .update({
+        available_models: result.models.slice(0, 400),
+        verified_at: new Date().toISOString(),
+        last_error: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", row.id)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true as const, models: result.models.length };
+  });

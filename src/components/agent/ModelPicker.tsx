@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Crown, Lock, Plug, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Crown, Lock, Plug, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
@@ -9,6 +9,7 @@ import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel } from "@/lib/ai-
 import { listProviderConnections } from "@/lib/provider-connections.functions";
 import { getPremiumStatus } from "@/lib/premium.functions";
 import { providerDef } from "@/lib/providers.catalog";
+import { providerLogo } from "@/lib/provider-logos";
 import { ProviderModal } from "./ProviderModal";
 import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -104,6 +105,8 @@ export function ModelPicker({
 
   const byok = value.startsWith("connection:");
   const byokModel = byok ? value.split(":").slice(2).join(":") : null;
+  const activeConnection = byok ? connections.find((c) => c.id === value.split(":")[1]) : null;
+  const activeLogo = providerLogo(activeConnection?.provider ?? "");
   const activeLabel = value === CONNECT_OWN_MODEL_ID ? "Connect your own" : byok ? byokModel : findModel(value).label;
 
   return (
@@ -116,6 +119,8 @@ export function ModelPicker({
           >
             {value === CONNECT_OWN_MODEL_ID ? (
               <Plug className="h-3.5 w-3.5 text-primary" />
+            ) : activeLogo ? (
+              <img src={activeLogo} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" />
             ) : value.startsWith("ultra") ? (
               <Crown className="h-3.5 w-3.5 text-primary" />
             ) : (
@@ -199,13 +204,18 @@ export function ModelPicker({
           {connections.map((c) => {
             const models = ((c.available_models as string[] | null) ?? []).slice(0, 40);
             if (!models.length) return null;
+            const logo = providerLogo(c.provider);
             return (
               <div key={c.id}>
-                <p className="mt-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <p className="mt-1 flex items-center gap-1.5 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {logo && (
+                    <img src={logo} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" />
+                  )}
                   {providerDef(c.provider)?.name ?? c.provider} · your key
                 </p>
                 {models.map((m) => {
                   const id = `connection:${c.id}:${m}`;
+                  const selected = value === id;
                   return (
                     <button
                       key={id}
@@ -214,11 +224,15 @@ export function ModelPicker({
                         onChange(id);
                         setOpen(false);
                       }}
-                      className={`block w-full truncate rounded-lg px-2 py-1.5 text-left font-mono text-[11px] transition ${
-                        value === id ? "bg-primary/10" : "hover:bg-muted"
+                      className={`flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left transition ${
+                        selected ? "bg-primary/10" : "hover:bg-muted"
                       }`}
                     >
-                      {m}
+                      {logo && (
+                        <img src={logo} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate font-mono text-[11px]">{m}</span>
+                      {selected && <Check className="h-3 w-3 shrink-0 text-primary" />}
                     </button>
                   );
                 })}
