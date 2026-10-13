@@ -302,13 +302,13 @@ function classifyTimelineLine(line: string): TimelineEntryStatus {
   if (t.startsWith("✕") || t.startsWith("⚠")) return "error";
   if (t.startsWith("⏸")) return "paused";
   if (t.startsWith("▶")) return "start";
-  if (t.startsWith("→")) return "running";
+  if (t.startsWith("→") || t.startsWith("↻")) return "running";
   return "info";
 }
 
 /** Strip the status prefix so the card shows a clean human label. */
 function timelineLabel(line: string): string {
-  return (line || "").trim().replace(/^[✓✕⚠⏸▶→]\s*/, "");
+  return (line || "").trim().replace(/^[✓✕⚠⏸▶→↻]\s*/, "");
 }
 
 const CARD_COLLAPSED = 5;
