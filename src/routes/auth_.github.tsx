@@ -6,12 +6,15 @@ import { CheckCircle2, Github, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { WarpLogo } from "@/components/WarpLogo";
 import { completeGithubOAuth } from "@/lib/github.functions";
+import {
+  completeGithubLogin,
+  isGithubLoginState,
+} from "@/lib/github-login.functions";
 
 export const Route = createFileRoute("/auth_/github")({
   head: () => ({
     meta: [
-      { title: "Connecting GitHub — Black Whole" },
-      { name: "robots", content: "noindex" },
+      { title: "Connecting GitHub — Black Whole", name: "robots", content: "noindex" },
     ],
   }),
   validateSearch: (s: Record<string, string>) => ({
@@ -28,9 +31,11 @@ function GithubCallbackPage() {
   const { code, state, error, error_description } = Route.useSearch();
   const navigate = useNavigate();
   const complete = useServerFn(completeGithubOAuth);
+  const completeLogin = useServerFn(completeGithubLogin);
   const [status, setStatus] = useState<"working" | "done" | "failed">("working");
   const [message, setMessage] = useState<string | null>(null);
   const ran = useRef(false);
+  const isLogin = isGithubLoginState(state || "");
 
   useEffect(() => {
     if (ran.current) return;
@@ -47,6 +52,25 @@ function GithubCallbackPage() {
       return;
     }
 
+    if (isLogin) {
+      // GitHub sign-in: exchange the code and jump to the one-time session link.
+      setStatus("working");
+      completeLogin({ data: { code, state } })
+        .then((res) => {
+          setStatus("done");
+          setMessage(`Signed in as ${res.username}`);
+          toast.success(`Signed in as ${res.username}`);
+          window.setTimeout(() => {
+            window.location.href = res.actionLink;
+          }, 400);
+        })
+        .catch((e) => {
+          setStatus("failed");
+          setMessage(e instanceof Error ? e.message : "GitHub sign-in failed.");
+        });
+      return;
+    }
+
     complete({ data: { code, state } })
       .then((res) => {
         setStatus("done");
@@ -58,7 +82,7 @@ function GithubCallbackPage() {
         setStatus("failed");
         setMessage(e instanceof Error ? e.message : "Could not connect GitHub.");
       });
-  }, [code, state, error, error_description, complete, navigate]);
+  }, [code, state, error, error_description, complete, completeLogin, isLogin, navigate]);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-6">
@@ -72,7 +96,9 @@ function GithubCallbackPage() {
           {status === "working" && (
             <>
               <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
-              <h1 className="text-lg font-semibold">Connecting GitHub…</h1>
+              <h1 className="text-lg font-semibold">
+                {isLogin ? "Signing you in…" : "Connecting GitHub…"}
+              </h1>
               <p className="text-sm text-muted-foreground">
                 Finishing the handshake. This only takes a second.
               </p>
@@ -81,21 +107,27 @@ function GithubCallbackPage() {
           {status === "done" && (
             <>
               <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-400" />
-              <h1 className="text-lg font-semibold">GitHub connected</h1>
+              <h1 className="text-lg font-semibold">
+                {isLogin ? "GitHub signed in" : "GitHub connected"}
+              </h1>
               <p className="text-sm text-muted-foreground">{message}</p>
-              <p className="text-xs text-muted-foreground">Taking you to your studio…</p>
+              <p className="text-xs text-muted-foreground">
+                {isLogin ? "Opening your studio…" : "Taking you to your studio…"}
+              </p>
             </>
           )}
           {status === "failed" && (
             <>
               <XCircle className="mx-auto h-8 w-8 text-red-400" />
-              <h1 className="text-lg font-semibold">Could not connect GitHub</h1>
+              <h1 className="text-lg font-semibold">
+                {isLogin ? "GitHub sign-in failed" : "Could not connect GitHub"}
+              </h1>
               <p className="break-words text-sm text-muted-foreground">{message}</p>
               <button
-                onClick={() => navigate({ to: "/dashboard", replace: true })}
+                onClick={() => navigate({ to: isLogin ? "/auth" : "/dashboard", replace: true })}
                 className="mx-auto flex items-center gap-2 rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90"
               >
-                <Github className="h-4 w-4" /> Back to the studio
+                <Github className="h-4 w-4" /> {isLogin ? "Back to sign in" : "Back to the studio"}
               </button>
             </>
           )}

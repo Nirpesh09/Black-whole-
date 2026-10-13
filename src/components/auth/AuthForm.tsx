@@ -8,6 +8,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { signInSecure, signUpSecure } from "@/lib/security.functions";
+import { beginGithubLogin } from "@/lib/github-login.functions";
 
 type Mode = "signin" | "signup";
 
@@ -100,6 +101,7 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
   const [mfaCode, setMfaCode] = useState("");
   const runSignIn = useServerFn(signInSecure);
   const runSignUp = useServerFn(signUpSecure);
+  const beginGitHubLogin = useServerFn(beginGithubLogin);
   const renderKey = useRef(0);
 
   // Password managers and fast typers fill the fields before React hydrates.
@@ -300,7 +302,15 @@ export function AuthForm({ redirectTo = "/dashboard" }: { redirectTo?: string })
   }
 
   function handleGithub() {
-    toast.info("GitHub sign-in is coming soon — use Google or email for now.");
+    sessionStorage.setItem("warp_auth_redirect", redirectTo);
+    beginGitHubLogin()
+      .then((result) => {
+        window.location.href = result.url;
+      })
+      .catch(() => {
+        toast.error("GitHub sign-in failed.");
+        setGoogleLoading(false);
+      });
   }
 
   return (

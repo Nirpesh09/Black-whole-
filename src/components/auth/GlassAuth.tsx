@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { signInSecure, signUpSecure } from "@/lib/security.functions";
+import { beginGithubLogin } from "@/lib/github-login.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -207,6 +208,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const navigate = useNavigate();
   const runSignUp = useServerFn(signUpSecure);
   const runSignIn = useServerFn(signInSecure);
+  const beginGitHubLogin = useServerFn(beginGithubLogin);
 
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
@@ -360,11 +362,9 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     setOauthLoading("github");
     try {
       sessionStorage.setItem("warp_auth_redirect", redirectTo);
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "github",
-        options: { redirectTo: `${window.location.origin}/auth` },
-      });
-      if (error) throw error;
+      const result = await beginGitHubLogin();
+      // Full-page navigation to GitHub's authorize screen.
+      window.location.href = result.url;
     } catch {
       toast.error("GitHub sign-in failed.");
       setOauthLoading(null);
