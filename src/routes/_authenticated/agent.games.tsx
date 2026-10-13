@@ -1,8 +1,20 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { motion, useReducedMotion, useInView } from "framer-motion";
-import { ArrowUpRight, Gamepad2, Loader2, Play, Search, TrendingUp, Trophy } from "lucide-react";
+import { motion, useReducedMotion, useInView, AnimatePresence } from "framer-motion";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronDown,
+  Gamepad2,
+  Loader2,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  TrendingUp,
+  Trophy,
+} from "lucide-react";
 import { createGameProject, listGames, type GameRow } from "@/lib/games.functions";
 
 export const Route = createFileRoute("/_authenticated/agent/games")({
@@ -22,18 +34,63 @@ export const Route = createFileRoute("/_authenticated/agent/games")({
 const HERO_ART =
   "https://media.base44.com/images/public/6acbaa108bc5bade5c800e8c/3f6f328a1_generated_image.png";
 
-const GENRES = [
-  "All",
-  "Arcade",
-  "Adventure",
-  "Shooter",
-  "Racing",
-  "Cozy",
-  "Strategy",
-  "Roguelike",
-  "Survival",
-  "Sports",
-  "RPG",
+const EXAMPLE_PROMPTS = [
+  "Retro civilization",
+  "Desert survival",
+  "Medieval kingdom sim",
+  "Neon drift racing",
+  "Cozy island farm",
+  "Vampire roguelike",
+  "Space station horror",
+  "Physics golf",
+];
+
+const BROWSE_CATEGORIES = [
+  { label: "Arcade", emoji: "🕹️" },
+  { label: "Adventure", emoji: "🧭" },
+  { label: "RPG", emoji: "⚔️" },
+  { label: "Platformer", emoji: "🏃" },
+  { label: "Racing", emoji: "🏎️" },
+  { label: "Action", emoji: "💥" },
+  { label: "Shooter", emoji: "🎯" },
+  { label: "Strategy", emoji: "♟️" },
+];
+
+const HOW_IT_WORKS = [
+  {
+    n: "01",
+    title: "Start with a vision",
+    text: "Describe the game you want to create, or try an example prompt to see the AI in action.",
+  },
+  {
+    n: "02",
+    title: "Iterate with AI",
+    text: "Watch your vision transform into a full game in real time and iterate with feedback in chat.",
+  },
+  {
+    n: "03",
+    title: "Release your game",
+    text: "Play it instantly in the browser, share the link with anyone, and show it off in the gallery.",
+  },
+];
+
+const FAQS = [
+  {
+    q: "Who owns the game I build?",
+    a: "You do. Everything the AI generates in your project is yours — play it, share it, remix it.",
+  },
+  {
+    q: "Do I need to know how to code?",
+    a: "No. Describe your game in plain words. The agent writes all the code and you watch it build live.",
+  },
+  {
+    q: "Where do games run?",
+    a: "In the browser. Every game is a self-contained page that runs instantly — no installs, no downloads.",
+  },
+  {
+    q: "Can I keep improving my game?",
+    a: "Yes. Your game is a normal Black Whole project — keep chatting with the agent to add levels, enemies, power-ups and polish.",
+  },
 ];
 
 const DEMO_GAMES: GameRow[] = [
@@ -41,13 +98,19 @@ const DEMO_GAMES: GameRow[] = [
   { id: "d2", creator: "blackwhole", title: "Crystal Caverns", genre: "Adventure", emoji: "💎", gradient: "from-teal-500 to-cyan-500", plays: 0, featured: true, created_at: "" },
   { id: "d3", creator: "blackwhole", title: "Shadow Protocol", genre: "Shooter", emoji: "🎯", gradient: "from-rose-500 to-red-700", plays: 0, featured: true, created_at: "" },
   { id: "d4", creator: "blackwhole", title: "Neon Highway", genre: "Racing", emoji: "🏎️", gradient: "from-fuchsia-500 to-pink-600", plays: 0, featured: true, created_at: "" },
-  { id: "d5", creator: "blackwhole", title: "Pixel Farm", genre: "Cozy", emoji: "🌻", gradient: "from-lime-500 to-green-600", plays: 0, featured: false, created_at: "" },
-  { id: "d6", creator: "blackwhole", title: "Deep Siege", genre: "Strategy", emoji: "♟️", gradient: "from-sky-500 to-blue-700", plays: 0, featured: false, created_at: "" },
-  { id: "d7", creator: "blackwhole", title: "Rogue Light", genre: "Roguelike", emoji: "🕯️", gradient: "from-amber-500 to-orange-600", plays: 0, featured: false, created_at: "" },
-  { id: "d8", creator: "blackwhole", title: "Star Salvage", genre: "Survival", emoji: "🚀", gradient: "from-indigo-500 to-violet-700", plays: 0, featured: false, created_at: "" },
+  { id: "d5", creator: "blackwhole", title: "Pixel Farm", genre: "Cozy", emoji: "🌻", gradient: "from-lime-500 to-green-600", plays: 0, featured: true, created_at: "" },
+  { id: "d6", creator: "blackwhole", title: "Deep Siege", genre: "Strategy", emoji: "♟️", gradient: "from-sky-500 to-blue-700", plays: 0, featured: true, created_at: "" },
+  { id: "d7", creator: "blackwhole", title: "Rogue Light", genre: "Roguelike", emoji: "🕯️", gradient: "from-amber-500 to-orange-600", plays: 0, featured: true, created_at: "" },
+  { id: "d8", creator: "blackwhole", title: "Star Salvage", genre: "Survival", emoji: "🚀", gradient: "from-indigo-500 to-violet-700", plays: 0, featured: true, created_at: "" },
   { id: "d9", creator: "blackwhole", title: "Orbit Kicker", genre: "Sports", emoji: "⚽", gradient: "from-emerald-500 to-teal-600", plays: 0, featured: false, created_at: "" },
   { id: "d10", creator: "blackwhole", title: "Dungeon of Echoes", genre: "RPG", emoji: "⚔️", gradient: "from-purple-500 to-indigo-700", plays: 0, featured: false, created_at: "" },
 ];
+
+const marqueeCss = `
+@keyframes bw-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.bw-marquee { animation: bw-marquee 28s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .bw-marquee { animation: none; } }
+`;
 
 /* ── Count-up stat ─────────────────────────────────────────────────────── */
 function Stat({ label, value }: { label: string; value: number }) {
@@ -69,32 +132,34 @@ function Stat({ label, value }: { label: string; value: number }) {
   }, [inView, value]);
   return (
     <div ref={ref} className="text-center">
-      <p className="text-2xl font-bold tabular-nums text-white sm:text-3xl">
-        {n.toLocaleString()}
-      </p>
-      <p className="mt-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-        {label}
-      </p>
+      <p className="text-2xl font-bold tabular-nums text-white sm:text-3xl">{n.toLocaleString()}</p>
+      <p className="mt-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">{label}</p>
     </div>
   );
 }
 
 /* ── Game card ─────────────────────────────────────────────────────────── */
-function GameCard({ g }: { g: GameRow }) {
+function GameCard({ g, online }: { g: GameRow; online?: boolean }) {
   return (
-    <div className="group cursor-pointer overflow-hidden rounded-xl border border-white/[0.07] bg-[#181818] transition hover:border-white/20">
-      <div
-        className={`relative flex aspect-[16/10] items-center justify-center bg-gradient-to-br ${g.gradient}`}
-      >
+    <motion.div
+      whileHover={{ y: -4 }}
+      transition={{ type: "spring", stiffness: 300, damping: 22 }}
+      className="group cursor-pointer overflow-hidden rounded-xl border border-white/[0.07] bg-[#181818] transition hover:border-white/20"
+    >
+      <div className={`relative flex aspect-[16/10] items-center justify-center bg-gradient-to-br ${g.gradient}`}>
         <span className="text-5xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">
           {g.emoji}
         </span>
-        {g.plays > 0 && (
+        {online && (
+          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> online
+          </span>
+        )}
+        {g.plays > 0 ? (
           <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur">
             {g.plays.toLocaleString()} players
           </span>
-        )}
-        {g.plays === 0 && (
+        ) : (
           <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur">
             New
           </span>
@@ -106,7 +171,7 @@ function GameCard({ g }: { g: GameRow }) {
           @{g.creator} · {g.genre}
         </p>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -123,6 +188,9 @@ function GameBuilderPage() {
   const [prompt, setPrompt] = useState("");
   const [genreChoice, setGenreChoice] = useState("Arcade");
   const [starting, setStarting] = useState(false);
+  const [exampleIdx, setExampleIdx] = useState(0);
+  const [trendTab, setTrendTab] = useState("New & Trending");
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
     listFn()
@@ -143,17 +211,20 @@ function GameBuilderPage() {
     [games, genre],
   );
   const featured = filtered.slice(0, 8);
-  const trending = [...filtered].slice(0, 6);
-  const top = [...filtered].slice(0, 10);
+  const staffPicks = filtered.slice(0, 6);
+  const trending = [...filtered].reverse().slice(0, 14);
 
-  const startGame = async () => {
-    const brief = prompt.trim();
+  const example = EXAMPLE_PROMPTS[exampleIdx % EXAMPLE_PROMPTS.length];
+  const exampleThree = [0, 1, 2].map((i) => EXAMPLE_PROMPTS[(exampleIdx + i) % EXAMPLE_PROMPTS.length]);
+
+  const startGame = async (text?: string) => {
+    const brief = (text ?? prompt).trim();
     if (!brief || starting) return;
     setStarting(true);
     try {
-      const project = (await makeGame({
-        data: { prompt: brief, genre: genreChoice },
-      })) as { id: string };
+      const project = (await makeGame({ data: { prompt: brief, genre: genreChoice } })) as {
+        id: string;
+      };
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
@@ -167,8 +238,20 @@ function GameBuilderPage() {
   const scrollTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const enterProps: any = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 24 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, margin: "-60px" },
+        transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+      };
+
   return (
     <div className="min-h-screen bg-[#111111] text-white">
+      <style>{marqueeCss}</style>
+
       {/* ── Header ── */}
       <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#111111]/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-6">
@@ -179,9 +262,8 @@ function GameBuilderPage() {
           <nav className="mx-auto flex items-center gap-1 rounded-full border border-white/[0.07] bg-[#1a1a1a] px-1.5 py-1">
             <button
               onClick={() => scrollTo("play")}
-              className={`rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
-                true ? "bg-white text-black" : "text-zinc-400 hover:text-white"
-              }`}
+              className="rounded-full px-4 py-1.5 text-[13px] font-medium transition hover:text-white"
+              style={{ background: "#fff", color: "#000" }}
             >
               Play
             </button>
@@ -192,61 +274,139 @@ function GameBuilderPage() {
               Create
             </button>
           </nav>
-          <Link
-            to="/dashboard"
-            className="shrink-0 text-[13px] text-zinc-400 transition hover:text-white"
-          >
+          <Link to="/dashboard" className="shrink-0 text-[13px] text-zinc-400 transition hover:text-white">
             Dashboard
           </Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-6">
-        {/* ── Hero banner card ── */}
+        {/* ── Create hero: full-bleed art + white prompt box ── */}
         <motion.section
-          initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6 }}
           className="relative mt-6 overflow-hidden rounded-3xl border border-white/[0.08]"
         >
           <img
             src={HERO_ART}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover"
             aria-hidden
+            className="absolute inset-0 h-full w-full scale-105 object-cover blur-[2px]"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/60 to-[#111111]/20" />
-          <div className="relative flex flex-col items-center px-6 py-16 text-center sm:py-20">
-            <p className="text-sm font-bold uppercase tracking-[0.25em] text-white/90">
-              Black Whole AI
-            </p>
-            <h1 className="mt-3 max-w-2xl text-2xl font-bold leading-tight sm:text-4xl">
-              The world's most powerful AI to build and publish AI games
+          <div className="absolute inset-0 bg-gradient-to-b from-[#111111]/55 via-[#111111]/70 to-[#111111]" />
+          <div className="relative flex flex-col items-center px-6 py-20 text-center">
+            <h1 className="max-w-xl text-3xl font-bold leading-tight sm:text-4xl">
+              Create incredible games with AI
             </h1>
-            <button
-              onClick={() => scrollTo("create")}
-              className="mt-6 inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
-            >
-              Build with Black Whole AI <ArrowUpRight className="h-4 w-4" />
-            </button>
+            <p className="mt-2 text-sm text-zinc-300">Turn ideas into games with AI</p>
+
+            {/* White prompt box */}
+            <div className="mt-8 w-full max-w-2xl rounded-2xl bg-white p-3 text-left shadow-2xl">
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    void startGame();
+                  }
+                }}
+                rows={2}
+                placeholder="Ask Black Whole to make a racing game with neon cars drifting…"
+                className="w-full resize-none rounded-xl px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 outline-none"
+              />
+              <div className="mt-1.5 flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500">
+                  <Plus className="h-4 w-4" />
+                </span>
+                <span className="text-[11px] text-zinc-400">
+                  {genreChoice} · runs in the browser
+                </span>
+                <button
+                  onClick={() => void startGame()}
+                  disabled={starting || !prompt.trim()}
+                  className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-black text-white transition hover:bg-zinc-800 disabled:opacity-40"
+                  aria-label="Create game"
+                >
+                  {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Example prompts */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={() => setExampleIdx((i) => i + 1)}
+                className="inline-flex items-center gap-1 text-[12px] text-zinc-400 transition hover:text-white"
+              >
+                Try an example prompt <RefreshCw className="h-3 w-3" />
+              </button>
+              {exampleThree.map((ex) => (
+                <button
+                  key={ex}
+                  onClick={() => {
+                    setPrompt(`Build me a ${ex.toLowerCase()} game`);
+                    scrollTo("create");
+                  }}
+                  className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[12px] font-medium text-zinc-200 transition hover:border-white/40 hover:bg-white/10"
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
+              {["Arcade", "Shooter", "Racing", "RPG", "Strategy", "Sports"].map((gn) => (
+                <button
+                  key={gn}
+                  onClick={() => setGenreChoice(gn)}
+                  className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                    genreChoice === gn
+                      ? "bg-white text-black"
+                      : "border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {gn}
+                </button>
+              ))}
+            </div>
           </div>
         </motion.section>
 
-        {/* ── Headline ── */}
-        <section id="play" className="mt-12 text-center">
-          <h2 className="text-2xl font-bold sm:text-3xl">Play free games & create with AI</h2>
-          <p className="mt-2 text-sm text-zinc-500">
-            Free browser games · Unlimited AI games · Create games with AI
+        {/* ── Stats marquee ticker ── */}
+        <section className="mt-8 overflow-hidden rounded-full border border-white/[0.07] bg-[#161616] py-2.5">
+          <p className="mb-1.5 pl-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-600">
+            Built on Black Whole today
           </p>
+          <div className="flex w-max bw-marquee gap-8 pl-4">
+            {[0, 1].map((dup) => (
+              <div key={dup} className="flex shrink-0 gap-8">
+                {[
+                  ["Games shipped", stats.gamesBuilt || games.length],
+                  ["Assets generated", (stats.gamesBuilt || games.length) * 12],
+                  ["New builders", stats.creators || 1],
+                  ["Code generated", (stats.promptsSent || games.length) * 64],
+                  ["Minutes played", stats.minutesPlayed],
+                  ["Worlds created", stats.gamesBuilt || games.length],
+                  ["Prompts sent", stats.promptsSent || games.length],
+                ].map(([label, value]) => (
+                  <span key={`${dup}-${label}`} className="flex items-center gap-2 text-[12px]">
+                    <span className="text-zinc-500">{label}:</span>
+                    <span className="font-semibold tabular-nums text-white">
+                      {Number(value).toLocaleString()}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </section>
 
-        {/* ── Featured grid ── */}
-        <section className="mt-8">
+        {/* ── Play: featured this week ── */}
+        <section id="play" className="mt-12 scroll-mt-20">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Play className="h-4 w-4 text-zinc-500" />
-              <h3 className="text-sm font-semibold text-zinc-300">Featured games</h3>
-            </div>
+            <h2 className="text-lg font-bold sm:text-xl">Featured games this week</h2>
             <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[12px] text-zinc-500">
               <Search className="h-3 w-3" /> Search games
             </div>
@@ -258,86 +418,192 @@ function GameBuilderPage() {
           </div>
         </section>
 
-        {/* ── Stats strip ── */}
-        <section className="mt-12 grid grid-cols-2 gap-6 rounded-2xl border border-white/[0.07] bg-[#161616] px-6 py-7 sm:grid-cols-4">
-          <Stat label="Games built" value={Math.max(stats.gamesBuilt, games.length)} />
-          <Stat label="Creators" value={Math.max(stats.creators, 1)} />
-          <Stat label="Minutes played" value={stats.minutesPlayed} />
-          <Stat label="Prompts sent" value={Math.max(stats.promptsSent, games.length)} />
-        </section>
-
-        {/* ── Trending ── */}
-        <section className="mt-12">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-zinc-500" />
-            <h3 className="text-sm font-semibold text-zinc-300">Trending this week</h3>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {trending.map((g) => (
-              <GameCard key={`t-${g.id}`} g={g} />
+        {/* ── Browse by category ── */}
+        <section className="mt-10">
+          <h3 className="text-sm font-semibold text-zinc-300">Browse by category</h3>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {BROWSE_CATEGORIES.map((c) => (
+              <button
+                key={c.label}
+                onClick={() => setGenre(genre === c.label ? "All" : c.label)}
+                className={`flex items-center gap-3 rounded-2xl border p-4 transition ${
+                  genre === c.label
+                    ? "border-violet-400/50 bg-violet-500/10"
+                    : "border-white/[0.08] bg-[#181818] hover:border-white/25"
+                }`}
+              >
+                <span className="text-2xl">{c.emoji}</span>
+                <span className="text-[13px] font-semibold uppercase tracking-wide text-zinc-200">
+                  {c.label}
+                </span>
+              </button>
             ))}
           </div>
         </section>
 
-        {/* ── Top games list ── */}
+        {/* ── Staff picks + top list ── */}
         <section className="mt-12 grid gap-6 lg:grid-cols-2">
           <div>
             <div className="flex items-center gap-2">
+              <Play className="h-4 w-4 text-zinc-500" />
+              <h3 className="text-sm font-semibold text-zinc-300">Staff picks</h3>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {staffPicks.map((g) => (
+                <GameCard key={`p-${g.id}`} g={g} />
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-amber-400" />
-              <h3 className="text-sm font-semibold text-zinc-300">Explore top games</h3>
+              <h3 className="text-sm font-semibold text-zinc-300">Top games</h3>
             </div>
             <ol className="mt-4 divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#161616]">
-              {top.map((g, i) => (
-                <li key={`top-${g.id}`} className="flex items-center gap-3 px-4 py-3">
-                  <span className="w-5 shrink-0 text-[12px] font-semibold tabular-nums text-zinc-500">
-                    {i + 1}
-                  </span>
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-lg ${g.gradient}`}
-                  >
-                    {g.emoji}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-white">
-                      {g.title}
+              {[...filtered]
+                .slice(0, 8)
+                .map((g, i) => (
+                  <li key={`top-${g.id}`} className="flex items-center gap-3 px-4 py-3">
+                    <span className="w-5 shrink-0 text-[12px] font-semibold tabular-nums text-zinc-500">
+                      {i + 1}
                     </span>
-                    <span className="block truncate text-[11px] text-zinc-500">
-                      @{g.creator} · {g.genre}
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-lg ${g.gradient}`}>
+                      {g.emoji}
                     </span>
-                  </span>
-                </li>
-              ))}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-white">{g.title}</span>
+                      <span className="block truncate text-[11px] text-zinc-500">
+                        @{g.creator} · {g.genre}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] text-zinc-500">
+                      {g.plays > 0 ? `${g.plays.toLocaleString()} players` : "New"}
+                    </span>
+                  </li>
+                ))}
             </ol>
-          </div>
-
-          {/* ── Genres ── */}
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-300">Amazing games in all genres.</h3>
-            <p className="mt-1 text-[13px] text-zinc-500">
-              FPS, Adventure, Strategy, Roguelike & more.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {GENRES.map((gn) => (
-                <button
-                  key={gn}
-                  onClick={() => setGenre(gn)}
-                  className={`rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition ${
-                    genre === gn
-                      ? "border-white bg-white text-black"
-                      : "border-white/10 bg-white/[0.04] text-zinc-400 hover:border-white/25 hover:text-white"
-                  }`}
-                >
-                  {gn}
-                </button>
-              ))}
-            </div>
-            <p className="mt-4 text-[12px] text-zinc-600">
-              {filtered.length} game{filtered.length === 1 ? "" : "s"} in {genre === "All" ? "the gallery" : genre}
-            </p>
           </div>
         </section>
 
-        {/* ── Create ── */}
+        {/* ── New & trending with tabs ── */}
+        <section className="mt-12">
+          <div className="flex flex-wrap items-center gap-2">
+            {["New & Trending", "Top Games", "Top Rated", "New Releases"].map((t) => (
+              <button
+                key={t}
+                onClick={() => setTrendTab(t)}
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
+                  trendTab === t
+                    ? "bg-white text-black"
+                    : "border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white"
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {trending.map((g) => (
+              <div
+                key={`tr-${g.id}`}
+                className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/[0.07] bg-[#181818] p-3 transition hover:border-white/20"
+              >
+                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-2xl ${g.gradient}`}>
+                  {g.emoji}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold text-white">{g.title}</span>
+                  <span className="mt-0.5 flex flex-wrap gap-1">
+                    <span className="rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+                      Trending
+                    </span>
+                    <span className="truncate text-[10.5px] text-zinc-500">
+                      @{g.creator} · {g.genre}
+                    </span>
+                  </span>
+                </span>
+                <span className="shrink-0 text-[10.5px] text-zinc-500">Free</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── CTA banner ── */}
+        <motion.section {...enterProps} className="mt-12">
+          <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-violet-400/20 bg-gradient-to-r from-violet-500/[0.14] to-fuchsia-500/[0.10] px-6 py-5 sm:flex-row">
+            <p className="text-center text-[14px] font-medium text-zinc-100 sm:text-left">
+              Sign up to create your own games — build by chatting with AI and publish straight to
+              the gallery.
+            </p>
+            <button
+              onClick={() => scrollTo("create")}
+              className="shrink-0 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+            >
+              Create a game
+            </button>
+          </div>
+        </motion.section>
+
+        {/* ── Journey: prompt → assets → game ── */}
+        <motion.section {...enterProps} className="mt-14">
+          <div className="text-center">
+            <h2 className="text-xl font-bold sm:text-2xl">From your first idea to published game.</h2>
+            <p className="mt-1 text-sm text-zinc-500">Black Whole takes you the whole way.</p>
+          </div>
+          <div className="mt-8 grid gap-3 sm:grid-cols-4">
+            {[
+              { tag: "Your prompt", label: "Starting idea", text: "Build me a top-down survival game where a lost tribe finds its way through a night that never ends" },
+              { tag: "Your assets", label: "Characters & items", text: "The agent designs sprites, worlds and mechanics to match your brief" },
+              { tag: "Your vision", label: "Watch it build", text: "Live activity cards show every step as the game comes together" },
+              { tag: "Your game", label: "Play & publish", text: "Runs instantly in the browser and lands in the gallery" },
+            ].map((s) => (
+              <div key={s.tag} className="rounded-2xl border border-white/[0.07] bg-[#161616] p-5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+                  {s.tag}
+                </p>
+                <p className="mt-2 text-[14px] font-semibold text-white">{s.label}</p>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-400">{s.text}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6 flex flex-col items-center gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+              Available platforms
+            </p>
+            <div className="flex gap-2">
+              {["Browser", "Web", "Black Whole"].map((p) => (
+                <span
+                  key={p}
+                  className="rounded-full border border-white/15 bg-white/[0.05] px-4 py-1.5 text-[12px] font-medium text-zinc-200"
+                >
+                  {p}
+                </span>
+              ))}
+            </div>
+            <button
+              onClick={() => scrollTo("create")}
+              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+            >
+              Start building <ArrowUpRight className="h-4 w-4" />
+            </button>
+          </div>
+        </motion.section>
+
+        {/* ── How it works ── */}
+        <motion.section {...enterProps} className="mt-14">
+          <h2 className="text-center text-xl font-bold sm:text-2xl">How Black Whole works</h2>
+          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            {HOW_IT_WORKS.map((s) => (
+              <div key={s.n} className="rounded-2xl border border-white/[0.07] bg-[#161616] p-6">
+                <p className="text-[11px] font-bold tabular-nums text-zinc-600">{s.n}</p>
+                <p className="mt-2 text-[15px] font-semibold text-white">{s.title}</p>
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-zinc-400">{s.text}</p>
+              </div>
+            ))}
+          </div>
+        </motion.section>
+
+        {/* ── Create section (full form) ── */}
         <section id="create" className="mt-14 scroll-mt-20">
           <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#1a1a22] to-[#141418] p-6 sm:p-10">
             <div className="mx-auto max-w-2xl text-center">
@@ -356,19 +622,9 @@ function GameBuilderPage() {
                 className="w-full resize-none rounded-2xl border border-white/10 bg-[#111111] px-4 py-3.5 text-sm text-white placeholder-zinc-600 outline-none transition focus:border-violet-400/60"
               />
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {["Arcade", "Shooter", "Racing", "RPG", "Strategy", "Sports"].map((gn) => (
-                  <button
-                    key={gn}
-                    onClick={() => setGenreChoice(gn)}
-                    className={`rounded-full border px-3 py-1.5 text-[12px] font-medium transition ${
-                      genreChoice === gn
-                        ? "border-violet-400 bg-violet-500/20 text-violet-200"
-                        : "border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    {gn}
-                  </button>
-                ))}
+                <p className="w-full text-[12px] text-zinc-500">
+                  Try: <button onClick={() => setPrompt(`Build me a ${example.toLowerCase()} game`)} className="font-medium text-violet-300 underline">{example}</button>
+                </p>
                 <button
                   onClick={() => void startGame()}
                   disabled={starting || !prompt.trim()}
@@ -392,6 +648,61 @@ function GameBuilderPage() {
             </div>
           </div>
         </section>
+
+        {/* ── FAQ ── */}
+        <motion.section {...enterProps} className="mx-auto mt-14 max-w-2xl">
+          <h2 className="text-center text-xl font-bold sm:text-2xl">Frequently asked questions</h2>
+          <div className="mt-6 space-y-2">
+            {FAQS.map((f, i) => (
+              <div key={f.q} className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#161616]">
+                <button
+                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                  className="flex w-full items-center gap-3 px-5 py-4 text-left"
+                >
+                  <span className="flex-1 text-[14px] font-medium text-white">{f.q}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-300 ${
+                      openFaq === i ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {openFaq === i && (
+                    <motion.div
+                      initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <p className="px-5 pb-4 text-[13px] leading-relaxed text-zinc-400">{f.a}</p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ))}
+          </div>
+        </motion.section>
+
+        {/* ── Big footer stats ── */}
+        <motion.section {...enterProps} className="mt-14 rounded-3xl border border-white/[0.07] bg-[#161616] px-6 py-10 text-center">
+          <p className="text-lg font-bold">Black Whole is where the world builds and plays AI games.</p>
+          <div className="mx-auto mt-6 grid max-w-2xl grid-cols-2 gap-6 sm:grid-cols-4">
+            <Stat label="Games built" value={Math.max(stats.gamesBuilt, games.length)} />
+            <Stat label="Creators" value={Math.max(stats.creators, 1)} />
+            <Stat label="Minutes played" value={stats.minutesPlayed} />
+            <Stat label="Countries" value={1} />
+          </div>
+          <div className="mx-auto mt-8 grid max-w-2xl gap-4 text-left sm:grid-cols-2">
+            <p className="text-[12.5px] leading-relaxed text-zinc-400">
+              For players, Black Whole is home to games you can play instantly in your browser —
+              with new ones arriving every day.
+            </p>
+            <p className="text-[12.5px] leading-relaxed text-zinc-400">
+              For creators, Black Whole is the place to make your own game. Describe it, watch the
+              AI build it live, then publish it to the gallery.
+            </p>
+          </div>
+        </motion.section>
 
         {/* ── Footer ── */}
         <footer className="mt-14 border-t border-white/[0.06] py-10 text-center">
