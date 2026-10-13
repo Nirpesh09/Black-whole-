@@ -1,8 +1,8 @@
 // BorderBeam — an animated beam of light travelling around an element's border.
 // Source: Magic UI (https://magicui.design/docs/components/border-beam), MIT licensed.
 // Adapted for this repo: removed Next.js "use client" directive; otherwise unchanged.
-// Requires Tailwind CSS v4 (uses v4-only `border-(length:...)`, `bg-linear-to-l`,
-// `from-(--...)` syntax). Parent must be positioned (relative) — border radius
+// Requires Tailwind CSS v4 border-length and CSS-variable gradient utilities.
+// Parent must be positioned (relative) — border radius
 // is inherited via `rounded-[inherit]`.
 
 import { motion, useReducedMotion, type MotionStyle, type Transition } from "framer-motion";
