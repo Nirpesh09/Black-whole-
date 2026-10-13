@@ -33,3 +33,7 @@
 ## Agent background (2026-10-12)
 - [x] Clarify the requested agent-background change
 - [x] Add an agentic grid background that reacts only to real agent activity
+
+## Preview recovery (2026-10-13)
+- [ ] Sync external commit 35e7dc6 while preserving all its changes exactly
+- [ ] Repair build failures, verify route generation and imports, and obtain a passing preview build
