@@ -138,7 +138,9 @@ export function SiteGate({ children }: { children: ReactNode }) {
 
         const widgetId = window.turnstile.render(box.current, {
           sitekey: siteKey,
-          size: "invisible",
+          size: "normal",
+          execution: "execute",
+          appearance: "interaction-only",
           callback: async (token: string) => {
             try {
               const result = await Promise.race([

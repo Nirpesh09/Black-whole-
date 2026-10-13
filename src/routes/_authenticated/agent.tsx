@@ -77,7 +77,7 @@ function HeaderPresence() {
 
 function AgenticGridBackdrop() {
   const { orbState, activeSteps } = useAgentContext();
-  const active = orbState !== "idle" || activeSteps.length > 0;
+  const active = orbState !== "idle" || activeSteps > 0;
   return (
     <div
       aria-hidden="true"
