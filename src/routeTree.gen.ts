@@ -15,6 +15,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdsensePolicyRouteImport } from './routes/adsense-policy'
 import { Route as AnimationsRouteImport } from './routes/animations'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BlogRouteImport } from './routes/blog'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DocsRouteImport } from './routes/docs'
@@ -51,6 +52,7 @@ import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsAgentCommandsRouteImport } from './routes/docs.agent-commands'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
@@ -116,6 +118,11 @@ const AnimationsRoute = AnimationsRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogRoute = BlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -300,6 +307,11 @@ const AuthGithubRoute = AuthGithubRouteImport.update({
   id: '/auth_/github',
   path: '/auth/github',
   getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => BlogRoute,
 } as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/',
@@ -503,6 +515,7 @@ export interface FileRoutesByFullPath {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
+  '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
   '/docs': typeof DocsRouteWithChildren
@@ -539,6 +552,7 @@ export interface FileRoutesByFullPath {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
@@ -583,6 +597,7 @@ export interface FileRoutesByTo {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
+  '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
   '/faq': typeof FaqRoute
@@ -617,6 +632,7 @@ export interface FileRoutesByTo {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
@@ -663,6 +679,7 @@ export interface FileRoutesById {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
+  '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
   '/docs': typeof DocsRouteWithChildren
@@ -699,6 +716,7 @@ export interface FileRoutesById {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth_/github': typeof AuthGithubRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
@@ -745,6 +763,7 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/animations'
     | '/auth'
+    | '/blog'
     | '/contact'
     | '/cookies'
     | '/docs'
@@ -781,6 +800,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
+    | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
     | '/docs/checkpoints'
@@ -825,6 +845,7 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/animations'
     | '/auth'
+    | '/blog'
     | '/contact'
     | '/cookies'
     | '/faq'
@@ -859,6 +880,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
+    | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
     | '/docs/checkpoints'
@@ -904,6 +926,7 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/animations'
     | '/auth'
+    | '/blog'
     | '/contact'
     | '/cookies'
     | '/docs'
@@ -940,6 +963,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth_/github'
+    | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
     | '/docs/checkpoints'
@@ -986,6 +1010,7 @@ export interface RootRouteChildren {
   AdsensePolicyRoute: typeof AdsensePolicyRoute
   AnimationsRoute: typeof AnimationsRoute
   AuthRoute: typeof AuthRoute
+  BlogRoute: typeof BlogRouteWithChildren
   ContactRoute: typeof ContactRoute
   CookiesRoute: typeof CookiesRoute
   DocsRoute: typeof DocsRouteWithChildren
@@ -1067,6 +1092,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog': {
+      id: '/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof BlogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -1320,6 +1352,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth/github'
       preLoaderRoute: typeof AuthGithubRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof BlogRoute
     }
     '/docs/': {
       id: '/docs/'
@@ -1643,6 +1682,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface BlogRouteChildren {
+  BlogSlugRoute: typeof BlogSlugRoute
+}
+
+const BlogRouteChildren: BlogRouteChildren = {
+  BlogSlugRoute: BlogSlugRoute,
+}
+
+const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
+
 interface DocsRouteChildren {
   DocsAgentCommandsRoute: typeof DocsAgentCommandsRoute
   DocsApiKeysRoute: typeof DocsApiKeysRoute
@@ -1688,6 +1737,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdsensePolicyRoute: AdsensePolicyRoute,
   AnimationsRoute: AnimationsRoute,
   AuthRoute: AuthRoute,
+  BlogRoute: BlogRouteWithChildren,
   ContactRoute: ContactRoute,
   CookiesRoute: CookiesRoute,
   DocsRoute: DocsRouteWithChildren,
