@@ -30,7 +30,22 @@ export async function getConnectionSnapshot(userId: string): Promise<ConnectionS
     /* table may not exist yet — fall through to BYOK */
   }
 
+  // The expanded integration catalog (user_integration_keys, encrypted).
+  const integrations: Record<string, boolean> = {};
+  try {
+    const { data: rows } = await supabaseAdmin
+      .from("user_integration_keys")
+      .select("provider")
+      .eq("user_id", userId);
+    for (const r of (rows ?? []) as { provider: string }[]) integrations[r.provider] = true;
+  } catch {
+    /* table may not exist yet */
+  }
+
   // BYOK personal access tokens (user_connector_keys).
+  let stripe = false;
+  let notion = false;
+  let linear = false;
   try {
     const { data: keys } = await supabaseAdmin
       .from("user_connector_keys")
@@ -41,13 +56,14 @@ export async function getConnectionSnapshot(userId: string): Promise<ConnectionS
       connected = true;
       username = keys?.github_username ?? username;
     }
-    return {
-      github: { connected, username },
-      stripe: present(keys?.stripe_key),
-      notion: present(keys?.notion_token),
-      linear: present(keys?.linear_key),
-    };
+    stripe = present(keys?.stripe_key) || !!integrations.stripe;
+    notion = present(keys?.notion_token) || !!integrations.notion;
+    linear = present(keys?.linear_key) || !!integrations.linear;
   } catch {
-    return { github: { connected, username }, stripe: false, notion: false, linear: false };
+    /* fall back to the catalog flags below */
+    stripe = !!integrations.stripe;
+    notion = !!integrations.notion;
+    linear = !!integrations.linear;
   }
+  return { github: { connected, username }, stripe, notion, linear, integrations };
 }

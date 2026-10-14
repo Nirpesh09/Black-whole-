@@ -37,6 +37,7 @@ import {
   getActiveRun,
   listProjectRuns,
   markStaleRunsFailed,
+  agentRunsDb,
 } from "@/lib/agent-runs.server";
 
 const bgBodySchema = z.object({
@@ -151,6 +152,8 @@ function mapStreamEvent(evt: { type?: string; data?: unknown; toolName?: string;
       return `⚠ ${String((d as { message?: string }).message ?? "The run hit an error").slice(0, 160)}`;
     case "tool-input-available":
       return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
+    case "tool-output-available":
+      return formatToolDone(String(evt.toolName ?? "tool"));
     default:
       return null;
   }
@@ -194,6 +197,43 @@ function formatTool(name: string, input: unknown): string {
   }
 }
 
+/** Past-tense completion line per tool — the "done" side of formatTool. */
+function formatToolDone(name: string): string {
+  switch (name) {
+    case "build_website":
+      return "✓ Site built — files ready";
+    case "apply_patch":
+      return "✓ Edits applied";
+    case "write_file":
+      return "✓ Files written";
+    case "read_file":
+    case "project_map":
+      return "✓ Project files read";
+    case "search_code":
+    case "find_references":
+      return "✓ Codebase searched";
+    case "update_tasks":
+      return "✓ Task list updated";
+    case "review_brief":
+      return "✓ Brief reviewed";
+    case "tavily_search":
+    case "web_search":
+      return "✓ Research done";
+    case "browse_page":
+      return "✓ Page read";
+    case "manage_secret":
+      return "✓ Secrets updated";
+    case "manage_config":
+      return "✓ Config updated";
+    case "check_database":
+      return "✓ Database checked";
+    case "run_security_scan":
+      return "✓ Security scan done";
+    default:
+      return `✓ ${String(name || "tool").replace(/_/g, " ")} done`;
+  }
+}
+
 type DrainOpts = {
   runId: string;
   body: unknown;
@@ -207,6 +247,38 @@ type DrainOpts = {
   /** Fresh runs have no lease contender — skip the re-verify delay. */
   skipLeaseVerify?: boolean;
 };
+
+/** Max extra agent turns the drain sends when the task is still unfinished. */
+const MAX_CONTINUATION_ROUNDS = 2;
+
+/**
+ * The nudge that keeps a run going until the task is REALLY done: when the
+ * agent stops without completing (e.g. it analyses but never builds), the
+ * drain sends one more turn with this preamble and the freshly persisted
+ * conversation — the agent continues its own work instead of the user
+ * having to re-prompt (the Lovable/Replit behaviour).
+ */
+const CONTINUE_PREAMBLE = `Continue the task you were given. You stopped before completing it — pick up exactly where you left off in the conversation above and finish everything: act on your analysis, complete the build, verify it, and summarize what you did. Do not restart from scratch and do not repeat work that is already done. If everything requested is genuinely already complete, say so plainly.`;
+
+/** Load the freshly persisted conversation from the messages table. */
+async function loadFreshHistory(projectId: string, userId: string): Promise<unknown[]> {
+  const { data, error } = await agentRunsDb()
+    .from("messages")
+    .select("id, role, content, parts")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .in("role", ["user", "assistant"])
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (error) throw new Error(`loadFreshHistory: ${error.message}`);
+  const rows = (data ?? []) as { id: string; role: string; content: string | null; parts: unknown }[];
+  return rows.map((r) => {
+    const p = (r.parts ?? {}) as { ui?: unknown[] };
+    const parts =
+      Array.isArray(p.ui) && p.ui.length ? p.ui : [{ type: "text", text: r.content ?? "" }];
+    return { id: r.id, role: r.role === "user" ? "user" : "assistant", parts };
+  });
+}
 
 /**
  * Open the real agent stream server-to-server and drain it, writing progress
@@ -256,7 +328,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     opts.onLine?.(t);
   };
   const flush = async (force = false) => {
-    if (!force && Date.now() - lastFlush < 5000) return;
+    if (!force && Date.now() - lastFlush < 1500) return;
     lastFlush = Date.now();
     progress.drainClaimedAt = Date.now();
     if (reasoningText) progress.reasoning = reasoningText;
@@ -286,80 +358,138 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     outBody = { ...b, messages };
   }
 
-  let res: Response;
+  // Auto-continue: when the agent stops without finishing the task, send it
+  // one more turn with the freshly persisted conversation — up to
+  // MAX_CONTINUATION_ROUNDS extra turns inside this same drain. The run only
+  // ends "paused" when the nudges are exhausted; a summary or error always
+  // ends it immediately.
+  let continuationRounds = 0;
+  let runProjectId: string | null = null;
+  let runUserId: string | null = null;
   try {
-    res = await fetch(`${origin}/api/build-chat`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(outBody),
-      // build-chat itself caps at 600s (AbortSignal.timeout(600_000)); a
-      // 620s ceiling here means a wedged inner request can never freeze the
-      // run record forever.
-      signal: AbortSignal.timeout(620_000),
-    });
-  } catch (e) {
-    throw new Error(`Could not reach the agent: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
-  }
-  if (!res.ok || !res.body) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Agent request failed (${res.status}): ${text.slice(0, 300)}`);
+    const existing = await getAgentRun(runId);
+    runProjectId = existing?.project_id ?? null;
+    runUserId = existing?.user_id ?? null;
+  } catch {
+    /* continuation needs the ids; without them fall back to pause */
   }
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      let idx: number;
-      while ((idx = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, idx).trim();
-        buf = buf.slice(idx + 1);
-        if (!line.startsWith("data:")) continue;
-        const payload = line.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        let evt: { type?: string; data?: unknown; toolName?: string; input?: unknown; delta?: unknown };
-        try {
-          evt = JSON.parse(payload);
-        } catch {
-          continue;
+  for (;;) {
+    let res: Response;
+    try {
+      res = await fetch(`${origin}/api/build-chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(outBody),
+        // build-chat itself caps at 600s (AbortSignal.timeout(600_000)); a
+        // 620s ceiling here means a wedged inner request can never freeze the
+        // run record forever.
+        signal: AbortSignal.timeout(620_000),
+      });
+    } catch (e) {
+      throw new Error(`Could not reach the agent: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    }
+    if (!res.ok || !res.body) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Agent request failed (${res.status}): ${text.slice(0, 300)}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    let streamDropped = false;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let idx: number;
+        while ((idx = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+          let evt: { type?: string; data?: unknown; toolName?: string; input?: unknown; delta?: unknown };
+          try {
+            evt = JSON.parse(payload);
+          } catch {
+            continue;
+          }
+          // The model's real thinking: accumulate reasoning deltas so the
+          // thinking pull-down can render them live (and after resume).
+          if (evt?.type === "reasoning-delta" && typeof evt.delta === "string") {
+            reasoningText = (reasoningText + evt.delta).slice(-MAX_REASONING_CHARS);
+          }
+          if (evt?.type === "data-summary") sawSummary = true;
+          // The agent's real task list (update_tasks): keep it on the run
+          // record so the floating task card above the prompt bar renders
+          // the live state, not a text approximation.
+          if (evt?.type === "data-tasks" && Array.isArray((evt.data as { tasks?: unknown })?.tasks)) {
+            progress.tasks = (evt.data as { tasks: unknown }).tasks;
+            pushLine("→ Task list updated");
+          }
+          if (evt?.type === "data-run-error") {
+            const d = (evt.data ?? {}) as { message?: string };
+            runError = String(d.message ?? "The run hit an error").slice(0, 500);
+          }
+          const mapped = mapStreamEvent(evt);
+          if (mapped) pushLine(mapped);
+          await flush();
         }
-        // The model's real thinking: accumulate reasoning deltas so the
-        // thinking pull-down can render them live (and after resume).
-        if (evt?.type === "reasoning-delta" && typeof evt.delta === "string") {
-          reasoningText = (reasoningText + evt.delta).slice(-MAX_REASONING_CHARS);
-        }
-        if (evt?.type === "data-summary") sawSummary = true;
-        if (evt?.type === "data-run-error") {
-          const d = (evt.data ?? {}) as { message?: string };
-          runError = String(d.message ?? "The run hit an error").slice(0, 500);
-        }
-        const mapped = mapStreamEvent(evt);
-        if (mapped) pushLine(mapped);
+        // Heartbeat the run record even when the agent is silently thinking,
+        // so the client (and stale-sweeper) know the drain is alive.
         await flush();
       }
-      // Heartbeat the run record even when the agent is silently thinking,
-      // so the client (and stale-sweeper) know the drain is alive.
-      await flush();
-    }
-  } catch {
-    // The stream dropped mid-run (network blip, timeout): do NOT mark the run
-    // failed — leave it running so a later resume continues the same run.
-    pushLine("⏸ Connection to the agent dropped — the run can resume where it stopped");
-  } finally {
-    try {
-      reader.releaseLock();
     } catch {
-      /* noop */
+      // The stream dropped mid-round (network blip, timeout): do NOT mark
+      // the run failed — a continuation round or a later resume continues it.
+      streamDropped = true;
+      pushLine("⏸ Connection to the agent dropped — the run can resume where it stopped");
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        /* noop */
+      }
     }
+
+    // build-chat's onFinish persists the messages; give it a moment.
+    await new Promise((r) => setTimeout(r, 2500));
+    progress.drainClaimedAt = Date.now();
+    if (reasoningText) progress.reasoning = reasoningText;
+
+    const terminal =
+      sawSummary || runError || streamDropped
+        ? true
+        : // A stream that ended cleanly but with no summary and no error means
+          // the agent stopped mid-task — nudge it to finish (Lovable/Replit
+          // behaviour: the task keeps going until it is really done).
+          continuationRounds >= MAX_CONTINUATION_ROUNDS || !runProjectId || !runUserId;
+    if (terminal) break;
+
+    continuationRounds++;
+    sawSummary = false;
+    runError = null;
+    pushLine(`↻ Continuing — the task is not finished yet (round ${continuationRounds + 1})`);
+    await flush(true);
+    let continued = false;
+    try {
+      const history = await loadFreshHistory(runProjectId as string, runUserId as string);
+      if (Array.isArray(history) && history.length) {
+        const b = (opts.body ?? {}) as Record<string, unknown>;
+        outBody = {
+          ...b,
+          messages: [...history, { role: "user", parts: [{ type: "text", text: CONTINUE_PREAMBLE }] }],
+        };
+        continued = true;
+      }
+    } catch {
+      /* fall through to pause */
+    }
+    if (!continued) break;
   }
 
-  // build-chat's onFinish persists the messages; give it a moment.
-  await new Promise((r) => setTimeout(r, 2500));
-  progress.drainClaimedAt = Date.now();
-  if (reasoningText) progress.reasoning = reasoningText;
   if (sawSummary) {
     pushLine("✓ Run complete");
     await updateAgentRun(runId, {
@@ -381,8 +511,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     }).catch(() => null);
   } else {
     // Cut off before the agent finished (timeout, tab closed, platform killed
-    // the request): leave the run "running" — paused, not failed — so the
-    // next resume continues the SAME run instead of starting over.
+    // the request, or continuation nudges exhausted): leave the run
+    // "running" — paused, not failed — so the next resume continues the
+    // SAME run instead of starting over.
     if (!timeline[timeline.length - 1]?.startsWith("⏸")) {
       pushLine("⏸ Paused — the run will continue where it left off");
     }

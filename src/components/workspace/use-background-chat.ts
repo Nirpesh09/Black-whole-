@@ -184,6 +184,7 @@ export function useBackgroundChat(opts: {
   const pollTimer = useRef<number | null>(null);
   const lastServerUpdateRef = useRef(0);
   const stallReportedRef = useRef(false);
+  const stallResumeAttemptsRef = useRef(0);
   const getBodyRef = useRef(getBody);
   getBodyRef.current = getBody;
 
@@ -219,14 +220,22 @@ export function useBackgroundChat(opts: {
   }, []);
 
   /** Render the run's live timeline as a synthetic assistant message. */
-  const renderProgress = useCallback((timeline: string[], reasoning?: string) => {
+  const renderProgress = useCallback(
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
       // The model's real thinking rides along as a reasoning part so the
       // thinking pull-down renders it live (and after a tab-close resume).
+      // The structured timeline rides along as a data part so the live
+      // activity cards render every step as it happens, and the agent's real
+      // task list rides along as a data-tasks part so the floating task
+      // card above the prompt bar is always the live agent state.
       const parts: AnyPart[] = [];
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
+      parts.push({ type: "data-timeline", entries: [...timeline] });
+      if (Array.isArray(tasks) && tasks.length)
+        parts.push({ type: "data-tasks", data: { tasks } });
       parts.push({ type: "text", text });
       const msg = {
         id: BG_MSG_ID,
@@ -296,10 +305,11 @@ export function useBackgroundChat(opts: {
     // The drain accumulates the model's real thinking on progress.reasoning.
     const progress = (s.progress ?? {}) as Record<string, unknown>;
     const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
+    const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
     setRun((prev) =>
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
-    renderProgress(timeline, reasoning);
+    renderProgress(timeline, reasoning, runTasks);
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(s.status, s.error ?? null);
@@ -309,6 +319,7 @@ export function useBackgroundChat(opts: {
   const startPolling = useCallback(
     (init: { runId: string; prompt: string; startedAt: number }) => {
       stallReportedRef.current = false;
+      stallResumeAttemptsRef.current = 0;
       lastServerUpdateRef.current = Date.now();
       setRun({ ...init, currentStep: "Starting…" });
       renderProgress(["▶ Agent started — working in background"]);
@@ -330,19 +341,29 @@ export function useBackgroundChat(opts: {
       if (Date.now() - lastServerUpdateRef.current <= STALL_AFTER_MS) return;
       if (!stallReportedRef.current) {
         stallReportedRef.current = true;
-        void reportWatcherError({
-          errorType: "agent_stall",
-          message: `Background agent run went quiet: no server progress for 90s (project: ${projectId})`,
-          url: typeof window !== "undefined" ? window.location.href : "",
-        }).catch(() => {});
-        toast.error("The run went quiet — the server may have stopped it.", {
-          description: "Your prompt is saved. Please send it again.",
-        });
+        // Self-heal first: a quiet-but-running record gets a fresh drain and
+        // the agent continues where it stopped. Only a truly dead run (or a
+        // second silence after self-healing) surfaces as an error.
+        void (async () => {
+          const healed = await selfHealQuietRun();
+          if (healed) {
+            toast.info("The run hiccuped — reattached and continuing where it left off.");
+            return;
+          }
+          void reportWatcherError({
+            errorType: "agent_stall",
+            message: `Background agent run went quiet: no server progress for 90s (project: ${projectId})`,
+            url: typeof window !== "undefined" ? window.location.href : "",
+          }).catch(() => {});
+          toast.error("The run went quiet — the server may have stopped it.", {
+            description: "Your prompt is saved. Send it again to continue the same run.",
+          });
+          stopPolling();
+          setRun(null);
+          clearProgressMessage();
+          setError(new Error("The run went quiet with no server progress for 90s."));
+        })();
       }
-      stopPolling();
-      setRun(null);
-      clearProgressMessage();
-      setError(new Error("The run went quiet with no server progress for 90s."));
     }, 5000);
     return () => window.clearInterval(t);
   }, [run, projectId, stopPolling, clearProgressMessage]);
@@ -486,7 +507,43 @@ export function useBackgroundChat(opts: {
     [authHeaders, startPolling],
   );
 
-  // Mount: token + history + resume any live run (user came back to the tab).
+  /**
+   * Self-heal a quiet run: the server-side drain died (platform killed the
+   * request) but the run record is still "running". Re-fetch the record and
+   * reattach a fresh drain — the agent continues where it stopped, like
+   * Lovable/Replit. Returns true when a resume was attempted.
+   */
+  const selfHealQuietRun = useCallback(async (): Promise<boolean> => {
+    const r = runRef.current;
+    if (!r) return false;
+    if (stallResumeAttemptsRef.current >= 2) return false; // never loop forever
+    stallResumeAttemptsRef.current += 1;
+    try {
+      const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
+        headers: { Authorization: `Bearer ${tokenRef.current}` },
+      });
+      if (!res.ok) return false;
+      const json = (await res.json()) as { run?: AnyPart };
+      const run = json.run;
+      if (run?.status !== "running") return false;
+      // Keep watching the SAME run while the fresh drain is attempted.
+      const claimedAt = Number(
+        ((run.progress ?? {}) as Record<string, unknown>).drainClaimedAt ?? 0,
+      );
+      const drainAlive = claimedAt > 0 && Date.now() - claimedAt < DRAIN_LEASE_CLIENT_MS;
+      if (!drainAlive) {
+        await resumeRun(run);
+        lastServerUpdateRef.current = Date.now();
+        stallReportedRef.current = false;
+        return true;
+      }
+    } catch {
+      /* fall through: honest stall error below */
+    }
+    return false;
+  }, [resumeRun]);
+
+    // Mount: token + history + resume any live run (user came back to the tab).
   useEffect(() => {
     let alive = true;
     (async () => {

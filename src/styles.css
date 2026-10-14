@@ -3701,3 +3701,73 @@ input[type="button"][data-no-gloss]::after {
   }
 }
 
+
+/* ============ Floating agent task card (glass with sheen sweep) =========== */
+/* A transparent glass card above the prompt bar carrying the agent's real
+   task list. The ::before layer is a slow diagonal sheen that sweeps across
+   the surface — the "glassery" motion. */
+
+.task-glass {
+  position: relative;
+  overflow: hidden;
+}
+.task-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.5) 50%,
+    transparent 62%
+  );
+  transform: translateX(-130%);
+  animation: task-sheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes task-sheen {
+  0%, 55% { transform: translateX(-130%); }
+  85%, 100% { transform: translateX(130%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-glass::before { animation: none; display: none; }
+}
+
+/* ── Tesana-exact thinking indicator (extracted pixel-by-pixel from tesana.com, Oct 14 2026) ── */
+/* 3x3 dots grid, diagonal stagger sweep + shimmering text */
+
+@keyframes bw-activity-cell-working {
+  0%, to { opacity: 0.12; }
+  50% { opacity: 1; }
+}
+@keyframes bw-activity-cell-idle {
+  0%, to { opacity: 0.06; }
+  50% { opacity: 0.42; }
+}
+@keyframes bw-text-shimmer {
+  0% { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.bw-text-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    #71717a 35%,
+    #ffffff 50%,
+    #71717a 65%
+  );
+  color: transparent;
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: 2.08s linear infinite bw-text-shimmer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-text-shimmer {
+    color: #a1a1aa;
+    background-image: none;
+    animation: none;
+  }
+}

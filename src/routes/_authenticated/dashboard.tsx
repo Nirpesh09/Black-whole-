@@ -17,8 +17,12 @@ import {
   Briefcase,
   ShoppingBag,
   LayoutDashboard,
+  Gamepad2,
+  Lock,
 } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
+import { GameBuilderPage } from "./agent.games";
+import { useSubscription } from "@/hooks/useSubscription";
 import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
 import { PromptBar } from "@/components/ui/PromptBar";
 import { SilkBackground } from "@/components/ui/silk-background";
@@ -316,7 +320,17 @@ const NAV_LINKS = [
   { label: "Docs", to: "/docs" },
 ] as const;
 
-function TopBar({ projects }: { projects: Project[] }) {
+function TopBar({
+  projects,
+  mode,
+  onModeChange,
+  gameLocked,
+}: {
+  projects: Project[];
+  mode: "normal" | "game";
+  onModeChange: (m: "normal" | "game") => void;
+  gameLocked: boolean;
+}) {
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/40 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-6">
@@ -349,6 +363,41 @@ function TopBar({ projects }: { projects: Project[] }) {
         </button>
 
         <div className="ml-auto flex items-center gap-3 sm:ml-0">
+          {/* ── Normal / Game mode slider ── */}
+          <div className="flex items-center rounded-full border border-white/10 bg-white/[0.05] p-1">
+            {(["normal", "game"] as const).map((m) => {
+              const active = mode === m;
+              return (
+                <button
+                  key={m}
+                  onClick={() => onModeChange(m)}
+                  className="relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
+                  aria-pressed={active}
+                  title={m === "game" && gameLocked ? "Game Builder — Pro feature" : m === "normal" ? "Normal mode" : "Game Builder"}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="dashboard-mode-thumb"
+                      className="absolute inset-0 rounded-full bg-white"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      "relative z-10 flex items-center gap-1.5 transition-colors",
+                      active ? "text-black" : "text-zinc-400 hover:text-white",
+                    )}
+                  >
+                    {m === "game" && <Gamepad2 className="h-3.5 w-3.5" />}
+                    {m === "game" ? "Game" : "Normal"}
+                    {m === "game" && gameLocked && (
+                      <Lock className="h-3 w-3 text-amber-500" aria-label="Pro feature" />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           <Link
             to="/docs/credits"
             className="flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/[0.08] px-3 py-1.5 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-400/[0.14]"
@@ -487,13 +536,27 @@ function DashboardHome() {
 
   const projectList = projects as Project[];
 
+  // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
+  const [mode, setMode] = useState<"normal" | "game">("normal");
+  const { isPro, loading: subLoading } = useSubscription();
+
   return (
     <div className="min-h-screen text-white">
       {/* Full-screen silk background */}
       <SilkBackground />
-      <TopBar projects={projectList} />
+      <TopBar
+        projects={projectList}
+        mode={mode}
+        onModeChange={setMode}
+        gameLocked={!subLoading && !isPro}
+      />
       <CommandPalette />
 
+      {mode === "game" ? (
+        <div className="relative z-10">
+          <GameBuilderPage />
+        </div>
+      ) : (
       <main className="relative z-10 mx-auto max-w-6xl px-6">
         {/* ── Hero: prompt-first ── */}
         <motion.section
@@ -632,6 +695,7 @@ function DashboardHome() {
           </motion.button>
         </motion.section>
       </main>
+      )}
     </div>
   );
 }

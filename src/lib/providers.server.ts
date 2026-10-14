@@ -71,42 +71,68 @@ function sigv4Headers(opts: {
  * music, video, robotics, computer-use and embedding models included. Black
  * Whole builds websites through generateContent (chat) calls only, so keep
  * the models that actually declare "generateContent" support and drop the
- * non-build families. Recommended "-latest" aliases float to the top so the
- * first (default) choice is always a current, servable chat model.
+ * non-build families.
+ *
+ * RETIRED / LIMITED FAMILIES ARE ALSO DROPPED (checked against Google's
+ * deprecations page, ai.google.dev/gemini-api/docs/deprecations, Oct 2026):
+ *   - gemini-2.* : 2.0 models shut down 2026-06-01; 2.5 GA models are
+ *     limited to legacy users who actively used them, so a normal API key
+ *     gets a 404 ("model not available on the gateway"). The default BYOK
+ *     selection was gemini-2.5-flash, which broke every build.
+ *   - gemini-3-pro-preview (shut down 2026-03-09) and
+ *     gemini-3.1-flash-lite-preview (shut down 2026-05-25) are dead.
+ * Google recommends 3.5 Flash-Lite / 3.8 Flash for new projects, so the
+ * newest stable concrete flash ranks FIRST — the default selection is always
+ * a current, servable chat model (gemini-3.8-flash today).
  */
-const GOOGLE_NON_CHAT =
-  /(-tts|-transcribe|-realtime|-image|image-|nano-banana|lyria|^imagen|^veo|robotics|computer-use|antigravity|embedding|learnlm|-aqa|^aqa)/i;
+const GOOGLE_UNUSABLE =
+  /(-tts|-transcribe|-realtime|-image|image-|nano-banana|lyria|^imagen|^veo|robotics|computer-use|antigravity|embedding|learnlm|-aqa|^aqa|^gemini-2\.|^gemini-3-pro-preview$|^gemini-3\.1-flash-lite-preview$)/i;
+
+/** Major/minor version of "gemini-3.8-flash"-style ids; null when absent. */
+function geminiFlashVersion(id: string): [number, number] | null {
+  const m = /^gemini-(\d+)(?:\.(\d+))?-(?:flash)(?!-lite)(?!-image)(?!-tts)/.exec(id);
+  if (!m) return null;
+  return [parseInt(m[1], 10), m[2] ? parseInt(m[2], 10) : 0];
+}
 
 function googleModelRank(id: string): number {
-  if (/flash-latest$/.test(id)) return 0;
-  if (/(pro|flash)-latest$/.test(id)) return 1;
-  if (/flash/.test(id) && !/lite|thinking/.test(id)) return 2;
-  if (/pro/.test(id)) return 3;
-  return 4;
+  // Newest concrete stable flash first (it becomes the default selection).
+  if (geminiFlashVersion(id)) return 0;
+  if (/^gemini-flash-latest$/.test(id)) return 1;
+  if (/(pro|flash)-latest$/.test(id)) return 2;
+  if (/flash/.test(id) && !/lite|thinking/.test(id)) return 3;
+  if (/pro/.test(id)) return 4;
+  return 5;
 }
 
 function filterGoogleChatModels(
   models: { name: string; supportedGenerationMethods?: string[] }[],
 ): string[] {
   const seen = new Set<string>();
-  const ranked: { id: string; rank: number; preview: boolean }[] = [];
+  const ranked: { id: string; rank: number; ver: [number, number] | null; preview: boolean }[] =
+    [];
   for (const m of models) {
     const id = m.name.replace(/^models\//, "");
     if (seen.has(id)) continue;
     seen.add(id);
     const methods = m.supportedGenerationMethods ?? [];
     if (!methods.includes("generateContent")) continue;
-    if (GOOGLE_NON_CHAT.test(id)) continue;
+    if (GOOGLE_UNUSABLE.test(id)) continue;
     ranked.push({
       id,
       rank: googleModelRank(id),
+      ver: geminiFlashVersion(id),
       preview: /preview|exp/.test(id) && !/-latest$/.test(id),
     });
   }
-  ranked.sort(
-    (a, b) =>
-      a.rank - b.rank || Number(a.preview) - Number(b.preview) || b.id.localeCompare(a.id),
-  );
+  ranked.sort((a, b) => {
+    if (a.rank !== b.rank) return a.rank - b.rank;
+    // Within the concrete-flash tier, higher version first (3.8 before 3.5).
+    if (a.ver && b.ver) return b.ver[0] - a.ver[0] || b.ver[1] - a.ver[1];
+    if (a.ver) return -1;
+    if (b.ver) return 1;
+    return Number(a.preview) - Number(b.preview) || b.id.localeCompare(a.id);
+  });
   return ranked.map((r) => r.id);
 }
 
