@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS public.project_secrets (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE, user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, key text NOT NULL, encrypted_value text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(project_id,key));
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.project_secrets TO authenticated;
+GRANT ALL ON public.project_secrets TO service_role;
+ALTER TABLE public.project_secrets ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users manage own project secrets" ON public.project_secrets FOR ALL TO authenticated USING(auth.uid()=user_id) WITH CHECK(auth.uid()=user_id AND public.is_project_owner(project_id,auth.uid()));
+CREATE TABLE IF NOT EXISTS public.project_configs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE, user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, key text NOT NULL, value text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(project_id,key));
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.project_configs TO authenticated;
+GRANT ALL ON public.project_configs TO service_role;
+ALTER TABLE public.project_configs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users manage own project configs" ON public.project_configs FOR ALL TO authenticated USING(auth.uid()=user_id) WITH CHECK(auth.uid()=user_id AND public.is_project_owner(project_id,auth.uid()));
+CREATE INDEX IF NOT EXISTS idx_project_secrets_project ON public.project_secrets(project_id);
+CREATE INDEX IF NOT EXISTS idx_project_configs_project ON public.project_configs(project_id);
