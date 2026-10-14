@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowUp, Pencil, Plus, Sparkles } from "lucide-react";
+import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
 import {
   createGamePlan,
   finalizeGamePlan,
@@ -321,8 +322,8 @@ export function GamePlanWizard({
             ),
           )}
           {thinking && (
-            <div className="flex items-center gap-2 px-1 text-[13px] text-zinc-500">
-              <Sparkles className="h-3.5 w-3.5 animate-pulse" /> Thinking…
+            <div className="px-1">
+              <ThinkingIndicator />
             </div>
           )}
         </div>
