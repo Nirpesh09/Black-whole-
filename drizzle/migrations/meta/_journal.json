@@ -78,6 +78,13 @@
       "when": 1791971336781,
       "tag": "0010_google_model_cleanup_avatars_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791971358376,
+      "tag": "0011_user_integration_keys",
+      "breakpoints": true
     }
   ]
 }

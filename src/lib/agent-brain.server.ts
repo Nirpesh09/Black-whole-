@@ -90,7 +90,7 @@ export async function analyseBrief(opts: {
     const result = streamText({
       model: getModelProvider(opts.modelId),
       output: Output.object({ schema: analysisSchema }),
-      providerOptions: getModelProviderOptions(opts.modelId),
+      providerOptions: getModelProviderOptions(opts.modelId) as any,
       system: `You are a senior product designer analysing a website brief before any code is written.
 Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
 Make confident product and design assumptions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions. Use English only.
@@ -135,7 +135,7 @@ export async function reviewBrief(opts: {
     const result = streamText({
       model: getModelProvider(opts.modelId),
       output: Output.object({ schema: briefReviewSchema }),
-      providerOptions: getModelProviderOptions(opts.modelId),
+      providerOptions: getModelProviderOptions(opts.modelId) as any,
       system: `You are a senior product designer reviewing a website brief before any code is written. Do three things in one pass:
 1. Grade how complete the brief is (0-100) in "score". A one-liner like "Makena 3D landing page" scores 30-45%; a brief naming the product, audience, sections and goal scores high.
 2. ALWAYS restate the brief as one clear, enriched 2-4 sentence build brief in "enhanced", plus the stack line you will build with in "stack" — even for thin briefs. Make confident product and design assumptions to fill every gap yourself; never leave "enhanced", "stack", or any analysis field empty.
@@ -283,7 +283,7 @@ ${brief}${previous}`;
       model: provider,
       maxOutputTokens: 32768,
       output: Output.object({ schema: filesSchema }),
-      providerOptions: getModelProviderOptions(opts.modelId),
+      providerOptions: getModelProviderOptions(opts.modelId) as any,
       system,
       prompt,
     });
@@ -308,7 +308,7 @@ ${brief}${previous}`;
       const reviewResult = streamText({
         model: provider,
         output: Output.object({ schema: reviewSchema }),
-        providerOptions: getModelProviderOptions(opts.modelId),
+        providerOptions: getModelProviderOptions(opts.modelId) as any,
         system: `You are a strict design/QA reviewer. Audit the project against this contract and list only real problems you can see in the code.
 ${PREMIUM_BUILD_RULES}
 Check for: placeholder or lorem copy, missing design tokens, low contrast, empty or duplicated sections, broken relative links between pages, missing meta/OG tags, missing alt text, mobile overflow, dead buttons.
