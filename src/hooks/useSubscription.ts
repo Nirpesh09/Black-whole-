@@ -33,7 +33,18 @@ export function useSubscription() {
       .maybeSingle();
     setSubscription(data ?? null);
     setIsPremium(data?.plan === "premium");
-    setIsPro(data?.status === "pro" || data?.plan === "pro" || data?.plan === "premium");
+    let pro = data?.status === "pro" || data?.plan === "pro" || data?.plan === "premium";
+    // Fallback: the admin console ("Make Pro") writes profiles.plan directly,
+    // which may not be mirrored into subscriptions yet.
+    if (!pro) {
+      const { data: profile } = await (supabase as any)
+        .from("profiles")
+        .select("plan")
+        .eq("id", user.id)
+        .maybeSingle();
+      pro = profile?.plan === "pro" || profile?.plan === "premium";
+    }
+    setIsPro(pro);
     setLoading(false);
   }, []);
 

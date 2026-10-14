@@ -510,6 +510,20 @@ export const setUserPlan = createServerFn({ method: "POST" })
       .eq("id", data.userId);
     if (error) throw new Error(error.message);
 
+    // Mirror the plan into subscriptions so every plan check (Game Builder
+    // gate, premium status, published-site badge) sees it consistently.
+    const { error: subErr } = await supabaseAdmin
+      .from("subscriptions")
+      .upsert(
+        {
+          user_id: data.userId,
+          plan: data.plan === "pro" ? "pro" : "free",
+          status: data.plan === "pro" ? "active" : "canceled",
+        },
+        { onConflict: "user_id" },
+      );
+    if (subErr) throw new Error(subErr.message);
+
     // Pro accounts get their monthly allowance immediately so the change is
     // visible right away rather than at the next month rollover.
     if (data.plan === "pro") {

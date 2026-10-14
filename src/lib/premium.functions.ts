@@ -48,7 +48,8 @@ async function readPlan(
     .maybeSingle();
   const status = (data as { status?: string } | null)?.status ?? "free";
   const plan = (data as { plan?: string } | null)?.plan ?? "free";
-  return { plan, isPro: status === "pro" };
+  const isPro = status === "pro" || plan === "pro" || plan === "premium";
+  return { plan, isPro };
 }
 
 /** Current plan + the real number of Ultra runs left this month. */

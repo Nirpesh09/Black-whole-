@@ -131,7 +131,16 @@ export const createGameProject = createServerFn({ method: "POST" })
         .select("plan, status")
         .eq("user_id", userId)
         .maybeSingle();
-      const paid = sub?.plan === "pro" || sub?.plan === "premium" || sub?.status === "pro";
+      let paid = sub?.plan === "pro" || sub?.plan === "premium" || sub?.status === "pro";
+      // Fallback: the admin console ("Make Pro") writes profiles.plan directly.
+      if (!paid) {
+        const { data: profile } = await supabaseAdmin
+          .from("profiles")
+          .select("plan")
+          .eq("id", userId)
+          .maybeSingle();
+        paid = profile?.plan === "pro" || profile?.plan === "premium";
+      }
       if (!paid) throw new Error("PRO_REQUIRED");
     }
 
