@@ -82,6 +82,7 @@ import { Route as AuthenticatedAgentChatRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAgentCommandsRouteImport } from './routes/_authenticated/agent.commands'
 import { Route as AuthenticatedAgentConnectorsRouteImport } from './routes/_authenticated/agent.connectors'
 import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authenticated/agent.files'
+import { Route as AuthenticatedAgentGamesRouteImport } from './routes/_authenticated/agent.games'
 import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenticated/agent.memory'
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
@@ -464,6 +465,11 @@ const AuthenticatedAgentFilesRoute = AuthenticatedAgentFilesRouteImport.update({
   path: '/files',
   getParentRoute: () => AuthenticatedAgentRoute,
 } as any)
+const AuthenticatedAgentGamesRoute = AuthenticatedAgentGamesRouteImport.update({
+  id: '/games',
+  path: '/games',
+  getParentRoute: () => AuthenticatedAgentRoute,
+} as any)
 const AuthenticatedAgentMemoryRoute =
   AuthenticatedAgentMemoryRouteImport.update({
     id: '/memory',
@@ -581,6 +587,7 @@ export interface FileRoutesByFullPath {
   '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
+  '/agent/games': typeof AuthenticatedAgentGamesRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -661,6 +668,7 @@ export interface FileRoutesByTo {
   '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
+  '/agent/games': typeof AuthenticatedAgentGamesRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -745,6 +753,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/_authenticated/agent/files': typeof AuthenticatedAgentFilesRoute
+  '/_authenticated/agent/games': typeof AuthenticatedAgentGamesRoute
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -829,6 +838,7 @@ export interface FileRouteTypes {
     | '/agent/commands'
     | '/agent/connectors'
     | '/agent/files'
+    | '/agent/games'
     | '/agent/memory'
     | '/agent/settings'
     | '/workspace/$projectId'
@@ -909,6 +919,7 @@ export interface FileRouteTypes {
     | '/agent/commands'
     | '/agent/connectors'
     | '/agent/files'
+    | '/agent/games'
     | '/agent/memory'
     | '/agent/settings'
     | '/workspace/$projectId'
@@ -992,6 +1003,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/commands'
     | '/_authenticated/agent/connectors'
     | '/_authenticated/agent/files'
+    | '/_authenticated/agent/games'
     | '/_authenticated/agent/memory'
     | '/_authenticated/agent/settings'
     | '/_authenticated/workspace/$projectId'
@@ -1563,6 +1575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentFilesRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
     }
+    '/_authenticated/agent/games': {
+      id: '/_authenticated/agent/games'
+      path: '/games'
+      fullPath: '/agent/games'
+      preLoaderRoute: typeof AuthenticatedAgentGamesRouteImport
+      parentRoute: typeof AuthenticatedAgentRoute
+    }
     '/_authenticated/agent/memory': {
       id: '/_authenticated/agent/memory'
       path: '/memory'
@@ -1627,6 +1646,7 @@ interface AuthenticatedAgentRouteChildren {
   AuthenticatedAgentCommandsRoute: typeof AuthenticatedAgentCommandsRoute
   AuthenticatedAgentConnectorsRoute: typeof AuthenticatedAgentConnectorsRoute
   AuthenticatedAgentFilesRoute: typeof AuthenticatedAgentFilesRoute
+  AuthenticatedAgentGamesRoute: typeof AuthenticatedAgentGamesRoute
   AuthenticatedAgentMemoryRoute: typeof AuthenticatedAgentMemoryRoute
   AuthenticatedAgentSettingsRoute: typeof AuthenticatedAgentSettingsRoute
   AuthenticatedAgentIndexRoute: typeof AuthenticatedAgentIndexRoute
@@ -1637,6 +1657,7 @@ const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
   AuthenticatedAgentCommandsRoute: AuthenticatedAgentCommandsRoute,
   AuthenticatedAgentConnectorsRoute: AuthenticatedAgentConnectorsRoute,
   AuthenticatedAgentFilesRoute: AuthenticatedAgentFilesRoute,
+  AuthenticatedAgentGamesRoute: AuthenticatedAgentGamesRoute,
   AuthenticatedAgentMemoryRoute: AuthenticatedAgentMemoryRoute,
   AuthenticatedAgentSettingsRoute: AuthenticatedAgentSettingsRoute,
   AuthenticatedAgentIndexRoute: AuthenticatedAgentIndexRoute,

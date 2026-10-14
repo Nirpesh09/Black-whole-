@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion, useInView, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
+  Lock,
   ArrowUpRight,
   ChevronDown,
   Gamepad2,
@@ -16,6 +17,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { createGameProject, listGames, type GameRow } from "@/lib/games.functions";
+import { useSubscription } from "@/hooks/useSubscription";
 import { GamePlanWizard, type PlanAnswers } from "@/components/agent/GamePlanWizard";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -178,7 +180,7 @@ function GameCard({ g, online }: { g: GameRow; online?: boolean }) {
 }
 
 /* ── Page ──────────────────────────────────────────────────────────────── */
-function GameBuilderPage() {
+export function GameBuilderPage() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const listFn = useServerFn(listGames);
@@ -272,6 +274,18 @@ function GameBuilderPage() {
         viewport: { once: true, margin: "-60px" },
         transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
       };
+
+  // Pro gate: the Game Builder is a Pro/Premium feature. Normal (free)
+  // users get a lock screen with an upgrade CTA instead of the portal.
+  const { isPro, loading: subLoading } = useSubscription();
+  if (subLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify bg-[#111111]">
+        <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
+      </div>
+    );
+  }
+  if (!isPro) return <GameLockedScreen />;
 
   return (
     <div className="min-h-screen bg-[#111111] text-white">
@@ -749,6 +763,51 @@ function GameBuilderPage() {
           </p>
         </footer>
       </main>
+    </div>
+  );
+}
+
+
+/* ── Pro lock screen for free users ─────────────────────────────────────── */
+function GameLockedScreen() {
+  return (
+    <div className="relative flex min-h-[70vh] items-center justify-center overflow-hidden bg-[#111111] px-6">
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <img
+          src={HERO_ART}
+          alt=""
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-md"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#111111]/60 to-[#111111]" />
+      </div>
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="relative z-10 mx-auto max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center backdrop-blur-xl"
+      >
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-amber-300/30 bg-amber-400/10">
+          <Lock className="h-7 w-7 text-amber-300" />
+        </div>
+        <h2 className="mt-5 text-xl font-bold">Game Builder is a Pro feature</h2>
+        <p className="mt-2 text-[13px] leading-relaxed text-zinc-400">
+          Build and publish AI games with the Game Builder. Upgrade to{" "}
+          <span className="font-semibold text-white">Pro ($9/mo)</span> or{" "}
+          <span className="font-semibold text-white">Premium ($14/mo)</span> to
+          unlock it — the plan wizard, live building and the game gallery.
+        </p>
+        <Link
+          to="/pricing"
+          className="mt-6 inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+        >
+          <ArrowRight className="h-4 w-4" /> Upgrade to unlock
+        </Link>
+        <div className="mt-3">
+          <Link to="/dashboard" className="text-[12px] text-zinc-500 underline underline-offset-4 hover:text-zinc-300">
+            Back to dashboard
+          </Link>
+        </div>
+      </motion.div>
     </div>
   );
 }
