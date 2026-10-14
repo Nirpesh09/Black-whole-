@@ -31,7 +31,7 @@ const trackInput = z.object({
 });
 
 export const trackVisitor = createServerFn({ method: "POST" })
-  .inputValidator((d: any) => trackInput.parse(d || {}))
+  .inputValidator(trackInput)
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     // Rate-limit by nothing yet (no IP until we read it) — use a loose global bucket.
@@ -122,7 +122,7 @@ const banCheckInput = z.object({
 });
 
 export const checkBanStatus = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => banCheckInput.parse(d || {}))
+  .inputValidator(banCheckInput)
   .handler(async ({ data }) => {
     const req = getRequest();
     const ipHash = hashIp(getClientIp(req));
@@ -196,7 +196,7 @@ function attemptAutoFix(errorType: string, message: string): string | null {
 }
 
 export const reportWatcherError = createServerFn({ method: "POST" })
-  .inputValidator((d: any) => errorInput.parse(d || {}))
+  .inputValidator(errorInput)
   .handler(async ({ data }) => {
     const req = getRequest();
     sweepRateLimitBuckets();
@@ -273,7 +273,7 @@ export const reportWatcherError = createServerFn({ method: "POST" })
 export const listVisitors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({ limit: z.number().optional().default(50),.int().min(1).max(200).default(50), offset: z.number().optional().default(0).int().min(0).default(0) }).parse(d),
+    z.object({ limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -315,7 +315,7 @@ export const listVisitors = createServerFn({ method: "GET" })
 export const listWatcherErrors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({ limit: z.number().optional().default(50),.int().min(1).max(200).default(50) }).parse(d),
+    z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -363,7 +363,7 @@ const banInput = z.object({
 
 export const banVisitor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) => banInput.parse(d || {}))
+  .inputValidator(banInput)
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
@@ -528,7 +528,7 @@ const pageViewInput = z.object({
 });
 
 export const trackPageView = createServerFn({ method: "POST" })
-  .inputValidator((d: any) => pageViewInput.parse(d || {}))
+  .inputValidator(pageViewInput)
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     const req = getRequest();
@@ -557,7 +557,7 @@ const actionInput = z.object({
 });
 
 export const trackAction = createServerFn({ method: "POST" })
-  .inputValidator((d: any) => actionInput.parse(d || {}))
+  .inputValidator(actionInput)
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     const req = getRequest();
@@ -627,7 +627,7 @@ export const getOverviewStats = createServerFn({ method: "GET" })
 export const getTopPages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number; days?: number }) =>
-    z.object({ limit: z.number().optional().default(50),.int().min(1).max(50).default(10), days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
+    z.object({ limit: z.number().int().min(1).max(50).default(10), days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -693,7 +693,7 @@ export const getErrorRate = createServerFn({ method: "GET" })
 export const getSlowPages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number; days?: number }) =>
-    z.object({ limit: z.number().optional().default(50),.int().min(1).max(50).default(10), days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
+    z.object({ limit: z.number().int().min(1).max(50).default(10), days: z.number().int().min(1).max(30).default(7) }).parse(d || {}),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -732,7 +732,7 @@ export const getSlowPages = createServerFn({ method: "GET" })
 export const listRecentActions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({ limit: z.number().optional().default(50),.int().min(1).max(200).default(50) }).parse(d || {}),
+    z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d || {}),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -766,14 +766,14 @@ function browserVersion(ua: string): string {
 
 const listUsersInput = z.object({
   limit: z.number().int().min(1).max(200).default(50),
-  offset: z.number().optional().default(0).int().min(0).default(0),
+  offset: z.number().int().min(0).default(0),
   search: z.string().max(100).optional().default(""),
   status: z.enum(["all", "active", "banned", "signed_in", "anonymous"]).default("all"),
 });
 
 export const listAllUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => listUsersInput.parse(d || {}))
+  .inputValidator(listUsersInput)
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();

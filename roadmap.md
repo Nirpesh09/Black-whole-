@@ -38,3 +38,8 @@
 - [x] Sync external commit 35e7dc6 while preserving all its changes exactly
 - [x] Confirm hosted preview build for 35e7dc6 succeeded and route imports exist
 - [x] Repair local CSS placeholder parsing, site-gate browser crypto leak, and numeric agent activity check
+
+## Latest GitHub recovery (2026-10-14)
+- [x] Sync GitHub main through 28e8204 without reverting features
+- [x] Apply four requested database changes in order
+- [ ] Verify current preview compilation and repair remaining errors
