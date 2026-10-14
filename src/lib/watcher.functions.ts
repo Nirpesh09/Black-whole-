@@ -31,7 +31,7 @@ const trackInput = z.object({
 });
 
 export const trackVisitor = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => trackInput.parse(d))
+  .inputValidator((d: any) => trackInput.parse(d || {}))
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     // Rate-limit by nothing yet (no IP until we read it) — use a loose global bucket.
@@ -196,7 +196,7 @@ function attemptAutoFix(errorType: string, message: string): string | null {
 }
 
 export const reportWatcherError = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => errorInput.parse(d))
+  .inputValidator((d: any) => errorInput.parse(d || {}))
   .handler(async ({ data }) => {
     const req = getRequest();
     sweepRateLimitBuckets();
@@ -363,7 +363,7 @@ const banInput = z.object({
 
 export const banVisitor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => banInput.parse(d))
+  .inputValidator((d: any) => banInput.parse(d || {}))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
@@ -528,7 +528,7 @@ const pageViewInput = z.object({
 });
 
 export const trackPageView = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => pageViewInput.parse(d))
+  .inputValidator((d: any) => pageViewInput.parse(d || {}))
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     const req = getRequest();
@@ -557,7 +557,7 @@ const actionInput = z.object({
 });
 
 export const trackAction = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => actionInput.parse(d))
+  .inputValidator((d: any) => actionInput.parse(d || {}))
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     const req = getRequest();

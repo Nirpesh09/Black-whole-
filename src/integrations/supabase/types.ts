@@ -1083,6 +1083,62 @@ export type Database = {
         }
         Relationships: []
       }
+      games: {
+        Row: {
+          created_at: string
+          creator: string
+          emoji: string
+          featured: boolean
+          genre: string
+          gradient: string
+          id: string
+          plays: number
+          project_id: string | null
+          prompt: string | null
+          title: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          creator?: string
+          emoji?: string
+          featured?: boolean
+          genre: string
+          gradient?: string
+          id?: string
+          plays?: number
+          project_id?: string | null
+          prompt?: string | null
+          title: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          creator?: string
+          emoji?: string
+          featured?: boolean
+          genre?: string
+          gradient?: string
+          id?: string
+          plays?: number
+          project_id?: string | null
+          prompt?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "games_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       github_connections: {
         Row: {
           access_token: string
