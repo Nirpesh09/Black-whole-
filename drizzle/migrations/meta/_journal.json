@@ -71,6 +71,13 @@
       "when": 1791686939024,
       "tag": "0009_restore_user_ai_instructions_access",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791971336781,
+      "tag": "0010_google_model_cleanup_avatars_policies",
+      "breakpoints": true
     }
   ]
 }
