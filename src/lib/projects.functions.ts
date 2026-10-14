@@ -63,7 +63,22 @@ export const listProjects = createServerFn({ method: "GET" })
       .select("id, name, slug, status, published, updated_at, prompt, preview_html")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false });
-    return data ?? [];
+    // Game builds live in the Game Builder ("Your games"), not the site list.
+    let gameProjectIds: string[] = [];
+    try {
+      const { data: linked } = await supabase
+        .from("games")
+        .select("project_id")
+        .eq("user_id", userId)
+        .not("project_id", "is", null);
+      gameProjectIds = (linked ?? []).map((g) => g.project_id as string);
+    } catch {
+      /* games table missing — show everything */
+    }
+    const filtered = gameProjectIds.length
+      ? (data ?? []).filter((pr) => !gameProjectIds.includes(pr.id))
+      : (data ?? []);
+    return filtered;
   });
 
 export const getMessages = createServerFn({ method: "GET" })

@@ -612,3 +612,130 @@ export async function callGeminiDirect(opts: {
   });
   return text;
 }
+
+
+/* ────────────────────────────────────────────────────────────────────────
+ * NVIDIA NIM (build.nvidia.com) direct helpers.
+ * The Game Builder uses the platform NVIDIA_API_KEY when present and
+ * gracefully falls back to Gemini — planning never breaks without it.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+export function getNvidiaKey(): string | null {
+  return process.env.NVIDIA_API_KEY ?? null;
+}
+
+export const NVIDIA_GAME_MODEL = process.env.NVIDIA_GAME_MODEL || "nvidia/nemotron-3.5-lightning-30b-a3b";
+
+/** True when the NVIDIA game brain is configured (used for UI hints). */
+export function nvidiaGameBrainReady(): boolean {
+  return !!getNvidiaKey();
+}
+
+/**
+ * One text turn against the NVIDIA NIM serverless API
+ * (OpenAI-compatible chat/completions on integrate.api.nvidia.com).
+ */
+export async function callNvidiaDirect(opts: {
+  prompt: string;
+  jsonMode?: boolean;
+  model?: string;
+  maxTokens?: number;
+}): Promise<string> {
+  const key = getNvidiaKey();
+  if (!key) throw new Error("NVIDIA_API_KEY not set");
+  const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      model: opts.model || NVIDIA_GAME_MODEL,
+      messages: [
+        {
+          role: "system",
+          content: opts.jsonMode
+            ? "You are a precise assistant. Reply with ONLY valid JSON, no prose, no code fences."
+            : "You are a helpful game-planning assistant.",
+        },
+        { role: "user", content: opts.prompt },
+      ],
+      ...(opts.jsonMode ? { response_format: { type: "json_object" } } : {}),
+      temperature: opts.jsonMode ? 0.4 : 0.8,
+      max_tokens: opts.maxTokens ?? 2048,
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`NVIDIA API ${res.status}: ${detail.slice(0, 200)}`);
+  }
+  const json = (await res.json()) as {
+    choices?: { message?: { content?: string } }[];
+  };
+  return json.choices?.[0]?.message?.content ?? "";
+}
+
+/**
+ * Game-planning turn: NVIDIA first (when configured), Gemini as a
+ * transparent fallback. Never throws — returns "" on total failure so
+ * callers can use their template/fallback paths.
+ */
+export async function callGamePlanAI(opts: {
+  prompt: string;
+  jsonMode?: boolean;
+  maxTokens?: number;
+}): Promise<string> {
+  if (getNvidiaKey()) {
+    try {
+      return await callNvidiaDirect(opts);
+    } catch (e) {
+      console.error("[NVIDIA] plan turn failed, falling back to Gemini:", e);
+    }
+  }
+  try {
+    return await callGeminiDirect(opts);
+  } catch (e) {
+    console.error("[GamePlanAI] Gemini fallback failed:", e);
+    return "";
+  }
+}
+
+/**
+ * Game cover art via NVIDIA NIM image generation (stable-image-3 on
+ * ai.api.nvidia.com). Returns a JPEG Buffer or null — callers fall back
+ * to the gradient art when this is unavailable.
+ */
+export async function callNvidiaImage(opts: {
+  prompt: string;
+}): Promise<Buffer | null> {
+  const key = getNvidiaKey();
+  if (!key) return null;
+  try {
+    const res = await fetch("https://ai.api.nvidia.com/v1/genai/stabilityai/stable-image-3-medium", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        prompt: opts.prompt.slice(0, 1800),
+        mode: "base",
+        aspect_ratio: "16:9",
+        output_format: "jpeg",
+      }),
+    });
+    if (!res.ok) {
+      console.error(`[NVIDIA] image gen ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+      return null;
+    }
+    const json = (await res.json()) as { image?: string; image_b64?: string; artifacts?: { base64?: string }[] };
+    const b64 = json.image ?? json.image_b64 ?? json.artifacts?.[0]?.base64;
+    if (!b64) return null;
+    return Buffer.from(b64, "base64");
+  } catch (e) {
+    console.error("[NVIDIA] image gen failed:", e);
+    return null;
+  }
+}

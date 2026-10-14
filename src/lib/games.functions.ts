@@ -19,6 +19,7 @@ export type GameRow = {
   plays: number;
   featured: boolean;
   created_at: string;
+  thumbnail_url?: string | null;
 };
 
 export type MyGameRow = {
@@ -32,6 +33,7 @@ export type MyGameRow = {
   published: boolean;
   project_id: string | null;
   created_at: string;
+  thumbnail_url?: string | null;
 };
 
 export type GamesSnapshot = {
@@ -53,7 +55,7 @@ export const listGames = createServerFn({ method: "GET" })
     try {
       const { data } = await supabaseAdmin
         .from("games")
-        .select("id, creator, title, genre, emoji, gradient, plays, featured, created_at")
+        .select("id, creator, title, genre, emoji, gradient, plays, featured, created_at, thumbnail_url")
         .order("created_at", { ascending: false })
         .limit(100);
       const games = (data ?? []) as GameRow[];
@@ -65,7 +67,7 @@ export const listGames = createServerFn({ method: "GET" })
       if (userId) {
         const { data: mine } = await supabaseAdmin
           .from("games")
-          .select("id, title, genre, emoji, gradient, plays, status, published, project_id, created_at")
+          .select("id, title, genre, emoji, gradient, plays, status, published, project_id, created_at, thumbnail_url")
           .eq("user_id", userId)
           .order("created_at", { ascending: false })
           .limit(24);
@@ -116,6 +118,41 @@ export function gameBrief(prompt: string, genre?: string): string {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+
+/* ── Game cover art (NVIDIA NIM image gen, best-effort) ─────────────────── */
+
+/**
+ * Generates AI cover art for a game and stores it in the public avatars
+ * bucket under game-thumbs/<gameId>.jpg, updating games.thumbnail_url.
+ * Best-effort: any failure just leaves the gradient art in place.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function generateGameThumbnail(supabaseAdmin: any, gameId: string, title: string, concept: string): Promise<void> {
+  try {
+    const { callNvidiaImage } = await import("@/lib/ai-gateway.server");
+    const buf = await callNvidiaImage({
+      prompt: [
+        "Stylized video game cover art, dramatic rim lighting, vivid cinematic colors, painterly, no text, no logos, no watermark.",
+        `Game title (for mood only, do not render text): "${title}".`,
+        concept ? `Concept: ${concept}.` : "Genre scene with a striking central subject.",
+        "Clean 16:9 composition that reads clearly at thumbnail size.",
+      ].join(" "),
+    });
+    if (!buf?.length) return;
+    const path = `game-thumbs/${gameId}.jpg`;
+    const { error: upErr } = await supabaseAdmin.storage
+      .from("avatars")
+      .upload(path, buf, { contentType: "image/jpeg", upsert: true });
+    if (upErr) throw upErr;
+    const { data: urlData } = supabaseAdmin.storage.from("avatars").getPublicUrl(path);
+    if (urlData?.publicUrl) {
+      await supabaseAdmin.from("games").update({ thumbnail_url: urlData.publicUrl }).eq("id", gameId);
+    }
+  } catch (e) {
+    console.error("[games] thumbnail skipped:", e);
+  }
 }
 
 export const createGameProject = createServerFn({ method: "POST" })
@@ -180,11 +217,13 @@ export const createGameProject = createServerFn({ method: "POST" })
           .from("games")
           .update({ project_id: project.id, status: "building", title: title.slice(0, 60) })
           .eq("id", data.gameId);
+        // AI cover art — best-effort, never blocks the build.
+        void generateGameThumbnail(supabaseAdmin, data.gameId, title, data.plan?.concept ?? data.prompt).catch(() => {});
       }
     } else {
       // Straight-to-build: create the gallery entry so it appears in the Game Builder.
       try {
-        await supabaseAdmin.from("games").insert({
+        const { data: galleryRow } = await supabaseAdmin.from("games").insert({
           user_id: userId,
           project_id: project.id,
           creator: "you",
@@ -194,7 +233,11 @@ export const createGameProject = createServerFn({ method: "POST" })
           gradient: "from-violet-500 to-fuchsia-500",
           prompt: data.prompt,
           status: "building",
-        });
+        }).select("id").single();
+        // AI cover art for the new gallery entry — best-effort.
+        if (galleryRow?.id) {
+          void generateGameThumbnail(supabaseAdmin, galleryRow.id, title, data.plan?.concept ?? data.prompt).catch(() => {});
+        }
       } catch {
         /* gallery is best-effort — the project itself is what matters */
       }
@@ -269,7 +312,7 @@ export const createGamePlan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { callGeminiDirect } = await import("@/lib/ai-gateway.server");
+    const { callGamePlanAI } = await import("@/lib/ai-gateway.server");
 
     const { data: row, error } = await supabaseAdmin
       .from("games")
@@ -290,7 +333,7 @@ export const createGamePlan = createServerFn({ method: "POST" })
     let questions: PlanQuestion[] | null = null;
     let title: string | null = null;
     const ai = await withTimeout(
-      callGeminiDirect({
+      callGamePlanAI({
         jsonMode: true,
         prompt: [
           `A user described a game idea for an AI game builder. Genre: ${data.genre || "unspecified"}.`,
@@ -381,7 +424,7 @@ export const finalizeGamePlan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { callGeminiDirect } = await import("@/lib/ai-gateway.server");
+    const { callGamePlanAI } = await import("@/lib/ai-gateway.server");
 
     const { data: row } = await supabaseAdmin
       .from("games")
@@ -392,7 +435,7 @@ export const finalizeGamePlan = createServerFn({ method: "POST" })
 
     let plan: GamePlan = composeFallbackPlan(data.prompt, data.genre, data.answers);
     const ai = await withTimeout(
-      callGeminiDirect({
+      callGamePlanAI({
         jsonMode: true,
         prompt: [
           `You are the game planner for an AI game builder. Compose the final game plan.`,
@@ -479,6 +522,7 @@ export type PlayableGame = {
   html: string | null;
   locked: boolean;
   hasBuild: boolean;
+  thumbnail_url?: string | null;
 };
 
 /**
@@ -541,6 +585,7 @@ export const getGame = createServerFn({ method: "GET" })
         html,
         locked: false,
         hasBuild: !!html,
+        thumbnail_url: row.thumbnail_url ?? null,
       } satisfies PlayableGame,
     };
   });

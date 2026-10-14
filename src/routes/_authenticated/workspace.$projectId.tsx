@@ -25,6 +25,7 @@ import {
   Monitor,
   Tablet,
   Smartphone,
+  Gamepad2,
 } from "lucide-react";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
@@ -62,9 +63,10 @@ import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
-  validateSearch: (s: Record<string, unknown>): { fresh?: boolean; template?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { fresh?: boolean; template?: string; game?: string } => ({
     fresh: s.fresh === true || s.fresh === "true",
     template: typeof s.template === "string" ? s.template : undefined,
+    game: typeof s.game === "string" ? s.game : undefined,
   }),
   head: () => ({
     meta: [
@@ -81,7 +83,8 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
 
 function Workspace() {
   const { projectId } = Route.useParams();
-  const { fresh, template: templateId } = Route.useSearch();
+  const { fresh, template: templateId, game: gameParam } = Route.useSearch();
+  const gameMode = gameParam === "true";
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -241,17 +244,30 @@ function Workspace() {
   const showUsageWarning = isPremium && ultraRuns <= 1;
 
   return (
-    <div className="agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background">
+    <div className={`agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background ${gameMode ? "bw-game-mode" : ""}`}>
       <div aria-hidden className="fx-aurora" />
       <LiveClock />
       {/* Top bar */}
       <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <Link to="/" className="shrink-0">
-             <WarpWordmark size={28} />
-          </Link>
-          <span className="hidden text-muted-foreground sm:inline">/</span>
-          <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
+          {gameMode ? (
+            <>
+              <Link to="/agent/games" className="flex shrink-0 items-center gap-2 rounded-full border border-violet-400/30 bg-violet-500/10 px-3 py-1.5 transition hover:bg-violet-500/20">
+                <Gamepad2 className="h-4 w-4 text-violet-300" />
+                <span className="text-[12px] font-bold tracking-[0.14em] text-violet-200">GAME BUILDER</span>
+              </Link>
+              <span className="hidden text-muted-foreground sm:inline">/</span>
+              <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
+            </>
+          ) : (
+            <>
+              <Link to="/" className="shrink-0">
+                 <WarpWordmark size={28} />
+              </Link>
+              <span className="hidden text-muted-foreground sm:inline">/</span>
+              <ProjectSwitcher projectId={projectId} projectName={projectQ.data?.name ?? "Loading…"} />
+            </>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div className="hidden items-center rounded-md border border-border bg-secondary p-0.5 lg:flex">

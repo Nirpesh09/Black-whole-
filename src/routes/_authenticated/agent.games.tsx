@@ -15,6 +15,7 @@ import {
   Search,
   TrendingUp,
   Trophy,
+  PenLine,
 } from "lucide-react";
 import {
   createGameProject,
@@ -104,12 +105,12 @@ const FAQS = [
 ];
 
 const DEMO_GAMES: GameRow[] = [
-  { id: "d1", creator: "blackwhole", title: "Vortex Runner", genre: "Arcade", emoji: "🌀", gradient: "from-violet-500 to-fuchsia-500", plays: 0, featured: true, created_at: "" },
-  { id: "d2", creator: "blackwhole", title: "Crystal Caverns", genre: "Adventure", emoji: "💎", gradient: "from-teal-500 to-cyan-500", plays: 0, featured: true, created_at: "" },
-  { id: "d3", creator: "blackwhole", title: "Shadow Protocol", genre: "Shooter", emoji: "🎯", gradient: "from-rose-500 to-red-700", plays: 0, featured: true, created_at: "" },
-  { id: "d4", creator: "blackwhole", title: "Neon Highway", genre: "Racing", emoji: "🏎️", gradient: "from-fuchsia-500 to-pink-600", plays: 0, featured: true, created_at: "" },
-  { id: "d5", creator: "blackwhole", title: "Pixel Farm", genre: "Cozy", emoji: "🌻", gradient: "from-lime-500 to-green-600", plays: 0, featured: true, created_at: "" },
-  { id: "d6", creator: "blackwhole", title: "Deep Siege", genre: "Strategy", emoji: "♟️", gradient: "from-sky-500 to-blue-700", plays: 0, featured: true, created_at: "" },
+  { id: "d1",  thumbnail_url: "/game-art/vortex-runner.jpg", creator: "blackwhole", title: "Vortex Runner", genre: "Arcade", emoji: "🌀", gradient: "from-violet-500 to-fuchsia-500", plays: 0, featured: true, created_at: "" },
+  { id: "d2",  thumbnail_url: "/game-art/crystal-caverns.jpg", creator: "blackwhole", title: "Crystal Caverns", genre: "Adventure", emoji: "💎", gradient: "from-teal-500 to-cyan-500", plays: 0, featured: true, created_at: "" },
+  { id: "d3",  thumbnail_url: "/game-art/shadow-protocol.jpg", creator: "blackwhole", title: "Shadow Protocol", genre: "Shooter", emoji: "🎯", gradient: "from-rose-500 to-red-700", plays: 0, featured: true, created_at: "" },
+  { id: "d4",  thumbnail_url: "/game-art/neon-highway.jpg", creator: "blackwhole", title: "Neon Highway", genre: "Racing", emoji: "🏎️", gradient: "from-fuchsia-500 to-pink-600", plays: 0, featured: true, created_at: "" },
+  { id: "d5",  thumbnail_url: "/game-art/pixel-farm.jpg", creator: "blackwhole", title: "Pixel Farm", genre: "Cozy", emoji: "🌻", gradient: "from-lime-500 to-green-600", plays: 0, featured: true, created_at: "" },
+  { id: "d6",  creator: "blackwhole", title: "Deep Siege", genre: "Strategy", emoji: "♟️", gradient: "from-sky-500 to-blue-700", plays: 0, featured: true, created_at: "" },
   { id: "d7", creator: "blackwhole", title: "Rogue Light", genre: "Roguelike", emoji: "🕯️", gradient: "from-amber-500 to-orange-600", plays: 0, featured: true, created_at: "" },
   { id: "d8", creator: "blackwhole", title: "Star Salvage", genre: "Survival", emoji: "🚀", gradient: "from-indigo-500 to-violet-700", plays: 0, featured: true, created_at: "" },
   { id: "d9", creator: "blackwhole", title: "Orbit Kicker", genre: "Sports", emoji: "⚽", gradient: "from-emerald-500 to-teal-600", plays: 0, featured: false, created_at: "" },
@@ -158,7 +159,17 @@ function GameCard({ g, online }: { g: GameRow; online?: boolean }) {
     >
       <Link to="/play/$gameId" params={{ gameId: g.id }} className="block">
       <div className={`relative flex aspect-[16/10] items-center justify-center bg-gradient-to-br ${g.gradient}`}>
-        <span className="text-5xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">
+        {g.thumbnail_url ? (
+          <img
+            src={g.thumbnail_url}
+            alt={g.title}
+            loading="lazy"
+            onError={(e) => { e.currentTarget.style.display = "none"; }}
+            className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:scale-[1.03]"
+            onLoad={(e) => { e.currentTarget.style.opacity = "1"; }}
+          />
+        ) : null}
+        <span className="relative text-5xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">
           {g.emoji}
         </span>
         {online && (
@@ -223,8 +234,16 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
   return (
     <div className="rounded-xl border border-white/[0.07] bg-[#181818] p-4 transition hover:border-white/15">
       <div className="flex items-start gap-3">
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${g.gradient} text-xl`}>
-          {g.emoji}
+        <span className={`relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br ${g.gradient} text-xl`}>
+          {g.thumbnail_url ? (
+            <img
+              src={g.thumbnail_url}
+              alt={g.title}
+              onError={(e) => { e.currentTarget.style.display = "none"; }}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : null}
+          <span className="relative">{g.emoji}</span>
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold text-white">{g.title}</p>
@@ -238,6 +257,7 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
       </div>
       <div className="mt-3 flex items-center gap-2">
         {g.project_id || g.published ? (
+          <>
           <Link
             to="/play/$gameId"
             params={{ gameId: g.id }}
@@ -245,6 +265,17 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
           >
             <Play className="h-3 w-3" /> Play
           </Link>
+          {g.project_id && (
+            <Link
+              to="/workspace/$projectId"
+              params={{ projectId: g.project_id }}
+              search={{ game: "true" }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:text-white"
+            >
+              <PenLine className="h-3 w-3" /> Edit
+            </Link>
+          )}
+          </>
         ) : (
           <span className="text-[11.5px] text-zinc-600">Not built yet</span>
         )}
@@ -360,7 +391,7 @@ export function GameBuilderPage() {
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
-        search: { fresh: true },
+        search: { fresh: true, game: "true" },
       });
     } catch (e) {
       setStarting(false);
