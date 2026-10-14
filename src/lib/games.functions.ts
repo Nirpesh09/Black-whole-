@@ -6,6 +6,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type GameRow = {
@@ -489,8 +490,9 @@ export const getGame = createServerFn({ method: "GET" })
 
     let viewerId: string | null = null;
     try {
-      const { supabase } = await import("@/integrations/supabase/client.server");
-      const auth = await (await import("@/integrations/supabase/client.server")).supabase.auth.getUser();
+      const token = getRequestHeader("authorization")?.replace(/^Bearer\s+/i, "");
+      if (!token) throw new Error("No viewer session");
+      const auth = await supabaseAdmin.auth.getUser(token);
       viewerId = auth.data.user?.id ?? null;
     } catch {
       viewerId = null;
@@ -522,7 +524,11 @@ export const getGame = createServerFn({ method: "GET" })
         plays: row.plays ?? 0,
         status: row.status ?? "draft",
         published: !!row.published,
-        plan: row.plan ?? null,
+        plan: row.plan && typeof row.plan === "object" && !Array.isArray(row.plan) ? {
+          title: typeof row.plan.title === "string" ? row.plan.title : undefined,
+          concept: typeof row.plan.concept === "string" ? row.plan.concept : undefined,
+          features: Array.isArray(row.plan.features) ? row.plan.features.filter((f): f is string => typeof f === "string") : undefined,
+        } : null,
         html,
         locked: false,
         hasBuild: !!html,

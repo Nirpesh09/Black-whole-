@@ -263,11 +263,11 @@ export function useBackgroundChat(opts: {
       if (finalStatus === "failed") {
         const msg = cleanErrorMessage(serverError || "The run failed.", "The run failed.");
         setError(new Error(msg));
-        void reportWatcherError({
+        void reportWatcherError({ data: {
           errorType: "agent_failure",
           message: `Background agent run failed: ${msg} (project: ${projectId})`,
           url: typeof window !== "undefined" ? window.location.href : "",
-        }).catch(() => {
+        } }).catch(() => {
           /* watcher reporting must never break chat */
         });
       } else {
@@ -350,11 +350,11 @@ export function useBackgroundChat(opts: {
             toast.info("The run hiccuped — reattached and continuing where it left off.");
             return;
           }
-          void reportWatcherError({
+          void reportWatcherError({ data: {
             errorType: "agent_stall",
             message: `Background agent run went quiet: no server progress for 90s (project: ${projectId})`,
             url: typeof window !== "undefined" ? window.location.href : "",
-          }).catch(() => {});
+          } }).catch(() => {});
           toast.error("The run went quiet — the server may have stopped it.", {
             description: "Your prompt is saved. Send it again to continue the same run.",
           });
@@ -419,11 +419,11 @@ export function useBackgroundChat(opts: {
         setError(new Error(msg));
         // A failed run-start never throws a window-level error, so Watcher
         // would never see it. Report explicitly.
-        void reportWatcherError({
+        void reportWatcherError({ data: {
           errorType: "agent_failure",
           message: `Could not start background agent run (project: ${projectId}): ${msg}`,
           url: typeof window !== "undefined" ? window.location.href : "",
-        }).catch(() => {
+        } }).catch(() => {
           /* watcher reporting must never break chat */
         });
         return;
@@ -457,7 +457,7 @@ export function useBackgroundChat(opts: {
       .reverse()
       .find((m) => m.role === "user" && m.id !== BG_MSG_ID);
     const text =
-      (lastUser?.parts ?? []).find((p: AnyPart) => p?.type === "text")?.text?.trim() ?? "";
+      (lastUser?.parts ?? []).flatMap((p) => p.type === "text" ? [p.text] : []).join("\n").trim();
     if (text) void sendMessage({ text });
   }, [sendMessage]);
 

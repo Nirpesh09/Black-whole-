@@ -570,7 +570,7 @@ export function BuildChat({
           />
         ))}
 
-        {status === "submitted" && (
+        {busy && !messages.some((m) => m.role === "assistant" && m.id === messages[messages.length - 1]?.id) && (
           <div className="flex items-center gap-2.5 py-1 pl-8">
             <AgentOrb state="solving" size={32} />
             <span className="text-[13px] font-medium text-[color:var(--run-ink-meta,#9aa5ad)]">

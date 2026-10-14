@@ -45,13 +45,13 @@ function sendError(errorType: "js_error" | "api_error" | "crash", message: strin
     if (seenErrors.has(key)) return;
     seenErrors.add(key);
     errorCount++;
-    reportWatcherError({
+    reportWatcherError({ data: {
       errorType,
       message: message.slice(0, 1000),
       stack: stack?.slice(0, 4000),
       url: typeof location !== "undefined" ? location.href.slice(0, 500) : undefined,
       sessionId: sessionId || undefined,
-    }).catch(() => {});
+    } }).catch(() => {});
   } catch {
     /* never break the page */
   }
@@ -78,13 +78,13 @@ function sendPageView(path: string, durationMs?: number) {
   try {
     if (!sessionId) return;
     const loadMs = durationMs === undefined ? measureLoadTime() : undefined;
-    trackPageView({
+    trackPageView({ data: {
       sessionId,
       path: path.slice(0, 300),
       referrer: typeof document !== "undefined" ? document.referrer.slice(0, 500) : undefined,
       loadTimeMs: loadMs,
       durationMs,
-    }).catch(() => {});
+    } }).catch(() => {});
   } catch {
     /* never break the page */
   }
@@ -136,13 +136,13 @@ export function VisitorTracker() {
 
     // 1. Track this visit (identity hints help the admin Users page show names).
     const ident = currentIdentity();
-    trackVisitor({
+    trackVisitor({ data: {
       userAgent: navigator.userAgent,
       url: location.href,
       userId: ident.userId,
       displayName: ident.displayName,
       userEmail: ident.email,
-    })
+    } })
       .then((res: unknown) => {
         const r = res as { sessionId?: string; banned?: boolean; banReason?: string | null; expiresAt?: string | null };
         if (r?.sessionId) {
@@ -183,7 +183,7 @@ export function VisitorTracker() {
         if (!sessionId) return;
         // Dynamically import to avoid circulars; watcher.functions is client-safe (server fns).
         import("@/lib/watcher.functions").then((m) => {
-          m.trackAction({ sessionId: sessionId as string, action: action.slice(0, 100), path: location.pathname.slice(0, 300), meta: meta ? JSON.stringify(meta).slice(0, 2000) : undefined }).catch(() => {});
+          m.trackAction({ data: { sessionId: sessionId as string, action: action.slice(0, 100), path: location.pathname.slice(0, 300), meta: meta ? JSON.stringify(meta).slice(0, 2000) : undefined } }).catch(() => {});
         });
       } catch {
         /* ignore */

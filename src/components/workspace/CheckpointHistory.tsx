@@ -181,7 +181,7 @@ export function CheckpointHistory({
                               </p>
                               <p className="mt-0.5 text-xs text-white/40">
                                 {timeAgo(row.created_at)} · {(row.files_changed as any[])?.length || 0} file
-                                {row.file_count === 1 ? "" : "s"}
+                                {(Array.isArray(row.files_changed) ? row.files_changed.length : 0) === 1 ? "" : "s"}
                                 {i === 0 && (
                                   <span className="ml-1.5 rounded-full bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
                                     Latest
