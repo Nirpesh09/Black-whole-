@@ -1087,14 +1087,18 @@ export type Database = {
         Row: {
           created_at: string
           creator: string
+          description: string | null
           emoji: string
           featured: boolean
           genre: string
           gradient: string
           id: string
+          plan: Json | null
           plays: number
           project_id: string | null
           prompt: string | null
+          published: boolean
+          status: string
           title: string
           updated_at: string
           user_id: string | null
@@ -1102,14 +1106,18 @@ export type Database = {
         Insert: {
           created_at?: string
           creator?: string
+          description?: string | null
           emoji?: string
           featured?: boolean
           genre: string
           gradient?: string
           id?: string
+          plan?: Json | null
           plays?: number
           project_id?: string | null
           prompt?: string | null
+          published?: boolean
+          status?: string
           title: string
           updated_at?: string
           user_id?: string | null
@@ -1117,14 +1125,18 @@ export type Database = {
         Update: {
           created_at?: string
           creator?: string
+          description?: string | null
           emoji?: string
           featured?: boolean
           genre?: string
           gradient?: string
           id?: string
+          plan?: Json | null
           plays?: number
           project_id?: string | null
           prompt?: string | null
+          published?: boolean
+          status?: string
           title?: string
           updated_at?: string
           user_id?: string | null
@@ -2149,6 +2161,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_game_plays: { Args: { game_id: string }; Returns: undefined }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_project_collaborator: {
         Args: { _editor?: boolean; _project_id: string; _user_id: string }
