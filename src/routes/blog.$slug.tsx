@@ -78,7 +78,7 @@ function BlogPostPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
       <div className="flex flex-wrap items-center gap-2 border-b pb-6" style={{ borderColor: P.border }}>
-        {post.tags.map((t) => (
+        {(post.tags ?? []).map((t) => (
           <span
             key={t}
             className="rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
@@ -93,19 +93,19 @@ function BlogPostPage() {
       </div>
 
       <div className="space-y-2">
-        {post.intro.map((para, i) => (
+        {(post.intro ?? []).map((para, i) => (
           <p key={i} className="text-[16.5px] leading-[1.8]" style={{ color: P.text }}>
             {para}
           </p>
         ))}
       </div>
 
-      {post.sections.map((s) => (
+      {(post.sections ?? []).map((s) => (
         <Section key={s.heading} title={s.heading}>
-          {s.paragraphs.map((para, i) => (
+          {(s.paragraphs ?? []).map((para, i) => (
             <p key={i}>{para}</p>
           ))}
-          {s.bullets && (
+          {s.bullets && s.bullets.length > 0 && (
             <ul className="ml-5 list-disc space-y-2">
               {s.bullets.map((b, i) => (
                 <li key={i}>{b}</li>
@@ -115,9 +115,9 @@ function BlogPostPage() {
         </Section>
       ))}
 
-      <Section title="Frequently asked questions">
+      {post.faq && post.faq.length > 0 && <Section title="Frequently asked questions">
         <div className="divide-y border-y" style={{ borderColor: P.border }}>
-          {post.faq.map((f) => (
+          {(post.faq ?? []).map((f) => (
             <details key={f.question} className="group py-4">
               <summary className="cursor-pointer list-none pr-8 font-semibold marker:content-none" style={{ color: P.text }}>
                 {f.question}
@@ -128,7 +128,7 @@ function BlogPostPage() {
             </details>
           ))}
         </div>
-      </Section>
+      </Section>)}
 
       <nav
         className="grid gap-3 border-t pt-8 sm:grid-cols-2"
