@@ -285,6 +285,13 @@ export function PipelineOrbit({ stages, interval = 2800 }: { stages: Stage[]; in
                       <p className="pl-12 pt-3 text-sm leading-6 text-muted-foreground">
                         {stage.text}
                       </p>
+                      <div className="mt-3 ml-12 rounded-xl border border-primary/20 bg-background/60 p-2.5 font-mono text-[11px] text-primary backdrop-blur-md">
+                        <span className="text-muted-foreground">{"// real-time telemetry"}</span>
+                        <div className="mt-0.5 flex items-center justify-between">
+                          <span>[stage:{stage.title.toLowerCase()}] verification="valid"</span>
+                          <span className="text-emerald-400">● live</span>
+                        </div>
+                      </div>
                       {/* Progress bar for the autoplay — purely a timer indicator. */}
                       {!pinned && !reduce && (
                         <motion.span

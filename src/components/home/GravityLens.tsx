@@ -250,6 +250,7 @@ vec4 diskShade(vec3 pos, vec3 k) {
   float tObs = clamp(temp * shift * 0.95, 0.0, 1.4);
   vec3 col = heat(tObs * 0.78);
   float lum = density * boost * (0.8 + 1.3 * temp);
+  lum *= mix(0.35, 1.0, uIntro);
   // Day palette: deeper amber and much less luminous, so the disk reads as a
   // solid object on paper instead of blowing out to white.
   col = mix(col, mix(col, vec3(0.86, 0.46, 0.12), 0.55), uDay);
@@ -421,6 +422,10 @@ export function GravityLens({
   const dayRef = useRef(day ? 1 : 0);
   const dayTarget = useRef(day ? 1 : 0);
   dayTarget.current = day ? 1 : 0;
+  const elevationRef = useRef(elevation);
+  elevationRef.current = elevation;
+  const distanceRef = useRef(distance);
+  distanceRef.current = distance;
   const [cx, cy] = center;
 
   useEffect(() => {
@@ -563,8 +568,8 @@ export function GravityLens({
       gl.uniform1f(U.time, reduced ? 11.3 : elapsed);
       gl.uniform1f(U.day, dayRef.current);
       gl.uniform2f(U.pointer, px, py);
-      gl.uniform1f(U.elev, elevation);
-      gl.uniform1f(U.dist, distance);
+      gl.uniform1f(U.elev, elevationRef.current);
+      gl.uniform1f(U.dist, distanceRef.current);
       gl.uniform2f(U.center, cx, cy);
       gl.uniform1f(U.intro, intro);
       gl.uniform1i(U.steps, steps);
@@ -627,8 +632,8 @@ export function GravityLens({
       // Deliberately no loseContext(): the same canvas is reused when the effect
       // re-runs (StrictMode, prop change), and a lost context never comes back.
     };
-    // `day` is fed through a ref so a palette flip never rebuilds the GL state.
-  }, [generation, reduced, elevation, distance, cx, cy, maxScale, quality, interactive]);
+    // `day`, `elevation`, and `distance` are fed through refs so updates never rebuild the GL state.
+  }, [generation, reduced, cx, cy, maxScale, quality, interactive]);
 
   // Keep the palette target current and nudge a still frame under reduced motion.
   useEffect(() => {

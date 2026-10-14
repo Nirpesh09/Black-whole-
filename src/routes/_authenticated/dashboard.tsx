@@ -540,6 +540,18 @@ function DashboardHome() {
   const [mode, setMode] = useState<"normal" | "game">("normal");
   const { isPro, loading: subLoading } = useSubscription();
 
+  // Game mode = full-site takeover: the whole page becomes the Game Builder
+  // portal (dark #111111 world with its own header; "Dashboard" link returns
+  // to normal mode). Free users get the full-page lock screen instead.
+  if (mode === "game") {
+    return (
+      <div className="min-h-screen bg-[#111111] text-white">
+        <CommandPalette />
+        <GameBuilderPage />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen text-white">
       {/* Full-screen silk background */}
@@ -552,11 +564,6 @@ function DashboardHome() {
       />
       <CommandPalette />
 
-      {mode === "game" ? (
-        <div className="relative z-10">
-          <GameBuilderPage />
-        </div>
-      ) : (
       <main className="relative z-10 mx-auto max-w-6xl px-6">
         {/* ── Hero: prompt-first ── */}
         <motion.section
@@ -695,7 +702,6 @@ function DashboardHome() {
           </motion.button>
         </motion.section>
       </main>
-      )}
     </div>
   );
 }

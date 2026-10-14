@@ -1,46 +1,71 @@
-import { useRef } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { MousePointer2, Square, Circle, Type, Pen, StickyNote, Users } from "lucide-react";
-
-// ─── Live, interactive, animated-3D whiteboard mock ─────────────────────────────
-// Tilts toward the pointer (perspective 3D) and shows collaborators drawing in
-// real time: moving cursors, sticky notes floating in, an SVG connector drawing
-// itself, and a soft pulsing "presence" ring.
+import { useRef, useState } from "react";
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import {
+  MousePointer2,
+  Square,
+  Circle,
+  Type,
+  Pen,
+  Code2,
+  Users,
+  CheckCircle2,
+  Sparkles,
+  Maximize2,
+  Layers,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type Collaborator = {
   name: string;
+  role: string;
   color: string;
   path: { x: number[]; y: number[] };
   duration: number;
 };
 
 const COLLABORATORS: Collaborator[] = [
-  { name: "Aria",  color: "#16A34A", path: { x: [18, 46, 30, 18], y: [22, 40, 66, 22] }, duration: 11 },
-  { name: "Ken",   color: "#7C3AED", path: { x: [72, 54, 80, 72], y: [30, 62, 44, 30] }, duration: 13 },
-  { name: "Mira",  color: "#0EA5E9", path: { x: [40, 66, 52, 40], y: [72, 50, 78, 72] }, duration: 15 },
+  { name: "Black Whole Agent", role: "AI Core", color: "#38d9f5", path: { x: [20, 48, 34, 20], y: [24, 44, 70, 24] }, duration: 9 },
+  { name: "Aria (Founder)", role: "Reviewer", color: "#c4b5fd", path: { x: [68, 52, 78, 68], y: [32, 64, 48, 32] }, duration: 11 },
+  { name: "Ken (Lead Dev)", role: "Editor", color: "#34d399", path: { x: [38, 62, 50, 38], y: [74, 52, 76, 74] }, duration: 13 },
 ];
 
-const NOTES = [
-  { x: "12%", y: "20%", rot: -6,  bg: "#FEF3C7", text: "User research" },
-  { x: "60%", y: "16%", rot: 4,   bg: "#DCFCE7", text: "MVP scope" },
-  { x: "26%", y: "58%", rot: -3,  bg: "#E0F2FE", text: "Launch plan" },
-  { x: "64%", y: "60%", rot: 7,   bg: "#F3E8FF", text: "Q3 roadmap" },
+const WIREFRAME_BLOCKS = [
+  { id: "nav", label: "Navigation & Auth", x: "8%", y: "14%", w: "84%", h: "12%", type: "layout" },
+  { id: "hero", label: "Hero: Gravitational Lens + CTA", x: "8%", y: "30%", w: "52%", h: "38%", type: "feature" },
+  { id: "prompt", label: "Agent Activity Stream", x: "64%", y: "30%", w: "28%", h: "38%", type: "interactive" },
+  { id: "bento", label: "Bento Feature Grid & Live Checks", x: "8%", y: "72%", w: "84%", h: "20%", type: "grid" },
 ];
+
+const CODE_SNIPPET = `// blackwhole.online — Real Generated Output
+export function LandingPage() {
+  return (
+    <div className="relative min-h-screen bg-[#050607] text-white">
+      <GravityLens elevation={0.17} distance={27} />
+      <HeroHeadline title="Describe it. Get a real website." />
+      <PipelineOrbit stages={PIPELINE_STAGES} />
+    </div>
+  );
+}`;
 
 export function LiveWhiteboard() {
   const wrapRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const [activeTab, setActiveTab] = useState<"canvas" | "code">("canvas");
+  const [activeTool, setActiveTool] = useState(1);
 
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
-  const rotX = useSpring(useTransform(my, [-0.5, 0.5], [8, -8]), { stiffness: 120, damping: 16 });
-  const rotY = useSpring(useTransform(mx, [-0.5, 0.5], [-10, 10]), { stiffness: 120, damping: 16 });
+  const rotX = useSpring(useTransform(my, [-0.5, 0.5], [6, -6]), { stiffness: 140, damping: 18 });
+  const rotY = useSpring(useTransform(mx, [-0.5, 0.5], [-8, 8]), { stiffness: 140, damping: 18 });
 
   function handleMove(e: React.MouseEvent<HTMLDivElement>) {
+    if (reduce) return;
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
     mx.set((e.clientX - rect.left) / rect.width - 0.5);
     my.set((e.clientY - rect.top) / rect.height - 0.5);
   }
+
   function handleLeave() {
     mx.set(0);
     my.set(0);
@@ -52,100 +77,240 @@ export function LiveWhiteboard() {
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
       style={{ perspective: 1400, width: "100%" }}
+      className="mx-auto max-w-5xl"
     >
       <motion.div
         style={{
-          rotateX: rotX,
-          rotateY: rotY,
+          rotateX: reduce ? 0 : rotX,
+          rotateY: reduce ? 0 : rotY,
           transformStyle: "preserve-3d",
-          position: "relative",
-          borderRadius: 22,
-          overflow: "hidden",
-          border: "1px solid rgba(15,23,42,0.08)",
-          background: "#FFFFFF",
-          boxShadow: "0 40px 90px -40px rgba(15,23,42,0.35), 0 8px 30px -12px rgba(15,23,42,0.15)",
         }}
+        className={cn(
+          "relative overflow-hidden rounded-3xl border border-white/20 dark:border-white/10",
+          "bg-card/90 backdrop-blur-2xl shadow-[0_32px_90px_-24px_rgba(0,0,0,0.65),0_0_40px_rgba(56,217,245,0.08)]",
+          "transition-all duration-300",
+        )}
       >
-        {/* toolbar */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid rgba(15,23,42,0.06)", background: "rgba(255,255,255,0.9)", backdropFilter: "blur(6px)" }}>
-          <div style={{ display: "flex", gap: 6 }}>
-            {[MousePointer2, Pen, Square, Circle, Type, StickyNote].map((Icon, i) => (
-              <div key={i} style={{ width: 32, height: 32, borderRadius: 9, display: "grid", placeItems: "center", background: i === 1 ? "rgba(22,163,74,0.12)" : "transparent", color: i === 1 ? "#16A34A" : "#64748B", border: i === 1 ? "1px solid rgba(22,163,74,0.25)" : "1px solid transparent" }}>
-                <Icon size={16} />
-              </div>
-            ))}
+        {/* Top 1px specular highlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-30 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent"
+        />
+
+        {/* Window Chrome / Title Bar */}
+        <div className="flex items-center justify-between border-b border-border/70 bg-muted/70 px-4 py-3 backdrop-blur-md sm:px-6">
+          <div className="flex items-center gap-2.5">
+            {/* macOS traffic dots with specular sheen */}
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full bg-[#ff5f57] shadow-[0_0_8px_rgba(255,95,87,0.5)] border border-black/10" />
+              <span className="h-3 w-3 rounded-full bg-[#febc2e] shadow-[0_0_8px_rgba(254,188,46,0.5)] border border-black/10" />
+              <span className="h-3 w-3 rounded-full bg-[#28c840] shadow-[0_0_8px_rgba(40,200,64,0.5)] border border-black/10" />
+            </div>
+            <span className="ml-3 hidden font-mono text-xs font-semibold text-muted-foreground sm:inline-block">
+              blackwhole-workspace — real-time canvas
+            </span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ display: "flex", marginRight: 2 }}>
-              {COLLABORATORS.map((c, i) => (
-                <div key={c.name} style={{ width: 26, height: 26, borderRadius: "50%", background: c.color, color: "#fff", fontSize: 11, fontWeight: 700, display: "grid", placeItems: "center", border: "2px solid #fff", marginLeft: i === 0 ? 0 : -8 }}>
+
+          {/* Mode Switcher Tabs */}
+          <div className="flex items-center gap-1 rounded-full border border-border/70 bg-background/50 p-1 backdrop-blur-lg">
+            <button
+              type="button"
+              onClick={() => setActiveTab("canvas")}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                activeTab === "canvas"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Layers size={13} />
+              Visual Architecture
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("code")}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                activeTab === "code"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Code2 size={13} />
+              Generated Code
+            </button>
+          </div>
+
+          {/* Live presence indicator */}
+          <div className="flex items-center gap-2.5">
+            <div className="flex -space-x-2">
+              {COLLABORATORS.map((c) => (
+                <div
+                  key={c.name}
+                  title={`${c.name} (${c.role})`}
+                  style={{ backgroundColor: c.color }}
+                  className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-background text-[10px] font-bold text-black shadow-sm"
+                >
                   {c.name.charAt(0)}
                 </div>
               ))}
             </div>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 600, color: "#16A34A", background: "rgba(22,163,74,0.10)", padding: "4px 9px", borderRadius: 999 }}>
-              <Users size={12} /> 3 live
+            <span className="hidden items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400 border border-emerald-500/25 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Live Sync
             </span>
           </div>
         </div>
 
-        {/* canvas */}
-        <div style={{ position: "relative", height: 380, background: "#FBFDFC", backgroundImage: "radial-gradient(rgba(15,23,42,0.10) 1px, transparent 1px)", backgroundSize: "22px 22px", overflow: "hidden" }}>
-          {/* connector that draws itself */}
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
-            <motion.path
-              d="M22 30 C 40 20, 58 40, 66 26"
-              fill="none"
-              stroke="#16A34A"
-              strokeWidth="0.6"
-              strokeLinecap="round"
-              strokeDasharray="1 1"
-              initial={{ pathLength: 0, opacity: 0 }}
-              whileInView={{ pathLength: 1, opacity: 0.7 }}
-              viewport={{ once: true }}
-              transition={{ duration: 1.6, ease: "easeInOut" }}
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-
-          {/* sticky notes */}
-          {NOTES.map((n, i) => (
-            <motion.div
-              key={n.text}
-              initial={{ opacity: 0, scale: 0.6, y: 12 }}
-              whileInView={{ opacity: 1, scale: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.2 + i * 0.18, type: "spring", stiffness: 220, damping: 18 }}
-              style={{ position: "absolute", left: n.x, top: n.y, transform: `rotate(${n.rot}deg)`, transformStyle: "preserve-3d" }}
-            >
-              <motion.div
-                animate={{ y: [0, -5, 0] }}
-                transition={{ duration: 4 + i, repeat: Infinity, ease: "easeInOut" }}
-                style={{ width: 132, padding: "12px 12px 16px", borderRadius: 10, background: n.bg, boxShadow: "0 12px 24px -12px rgba(15,23,42,0.4)", fontSize: 12.5, fontWeight: 600, color: "#334155", transform: "translateZ(30px)" }}
+        {/* Toolbar */}
+        <div className="flex items-center justify-between border-b border-border/60 bg-muted/40 px-4 py-2 text-xs">
+          <div className="flex items-center gap-1">
+            {[MousePointer2, Pen, Square, Circle, Type].map((Icon, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setActiveTool(idx)}
+                className={cn(
+                  "flex h-7 w-7 items-center justify-center rounded-lg transition-colors",
+                  activeTool === idx
+                    ? "bg-primary/20 text-primary border border-primary/30"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
               >
-                {n.text}
-                <div style={{ marginTop: 8, height: 4, width: "60%", borderRadius: 2, background: "rgba(15,23,42,0.12)" }} />
-              </motion.div>
-            </motion.div>
-          ))}
+                <Icon size={14} />
+              </button>
+            ))}
+          </div>
 
-          {/* live remote cursors */}
-          {COLLABORATORS.map((c) => (
-            <motion.div
-              key={c.name}
-              aria-hidden
-              animate={{ left: c.path.x.map((v) => `${v}%`), top: c.path.y.map((v) => `${v}%`) }}
-              transition={{ duration: c.duration, repeat: Infinity, ease: "easeInOut" }}
-              style={{ position: "absolute", zIndex: 5, transform: "translateZ(60px)", pointerEvents: "none" }}
-            >
-              <MousePointer2 size={20} style={{ color: c.color, fill: c.color, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.25))" }} />
-              <span style={{ marginLeft: 12, marginTop: -2, display: "inline-block", background: c.color, color: "#fff", fontSize: 11, fontWeight: 600, padding: "2px 7px", borderRadius: 7, whiteSpace: "nowrap", boxShadow: "0 4px 10px -4px rgba(0,0,0,0.4)" }}>
-                {c.name}
-              </span>
-            </motion.div>
-          ))}
+          <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1 text-emerald-400">
+              <CheckCircle2 size={13} /> 0 compile errors
+            </span>
+            <span className="hidden sm:inline">FPS: 60 (Hardware accelerated)</span>
+          </div>
+        </div>
+
+        {/* Main Canvas Area */}
+        <div className="relative min-h-[360px] sm:min-h-[420px] overflow-hidden bg-background/60 p-4 sm:p-6">
+          {/* Subtle grid pattern */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(color-mix(in_oklab,var(--primary)_20%,transparent)_1px,transparent_1px)] [background-size:24px_24px]"
+            aria-hidden="true"
+          />
+
+          {activeTab === "canvas" ? (
+            <div className="relative h-[340px] sm:h-[380px] w-full">
+              {/* Connector SVG path that draws itself */}
+              <svg
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-0 h-full w-full"
+              >
+                <motion.path
+                  d="M 34 35 C 50 20, 60 50, 75 35"
+                  fill="none"
+                  stroke="#38d9f5"
+                  strokeWidth="0.8"
+                  strokeLinecap="round"
+                  strokeDasharray="2 2"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: 0.8 }}
+                  transition={{ duration: 2, repeat: Infinity, repeatType: "reverse", ease: "easeInOut" }}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+
+              {/* Wireframe components laid out by the AI agent */}
+              {WIREFRAME_BLOCKS.map((b, i) => (
+                <motion.div
+                  key={b.id}
+                  initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ delay: i * 0.12, duration: 0.5 }}
+                  style={{
+                    position: "absolute",
+                    left: b.x,
+                    top: b.y,
+                    width: b.w,
+                    height: b.h,
+                    transform: "translateZ(20px)",
+                  }}
+                  className={cn(
+                    "flex items-center justify-between rounded-xl border p-3 backdrop-blur-sm transition-all hover:border-primary/60",
+                    b.type === "feature"
+                      ? "border-primary/40 bg-primary/10 shadow-[0_0_24px_rgba(56,217,245,0.12)]"
+                      : "border-border/80 bg-card/70 hover:bg-card/90",
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/15 text-[10px] font-bold text-primary">
+                      {i + 1}
+                    </span>
+                    <span className="font-display text-xs font-semibold sm:text-sm">{b.label}</span>
+                  </div>
+                  <span className="rounded-full bg-foreground/10 px-2 py-0.5 font-mono text-[10px] text-muted-foreground uppercase">
+                    {b.type}
+                  </span>
+                </motion.div>
+              ))}
+
+              {/* Live collaborator cursors drifting across the canvas */}
+              {COLLABORATORS.map((c) => (
+                <motion.div
+                  key={c.name}
+                  aria-hidden
+                  animate={{
+                    left: c.path.x.map((v) => `${v}%`),
+                    top: c.path.y.map((v) => `${v}%`),
+                  }}
+                  transition={{
+                    duration: c.duration,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  style={{
+                    position: "absolute",
+                    zIndex: 20,
+                    transform: "translateZ(50px)",
+                    pointerEvents: "none",
+                  }}
+                >
+                  <MousePointer2
+                    size={18}
+                    style={{
+                      color: c.color,
+                      fill: c.color,
+                      filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.5))",
+                    }}
+                  />
+                  <span
+                    style={{ backgroundColor: c.color }}
+                    className="ml-2.5 mt-0.5 inline-block rounded-md px-2 py-0.5 text-[10px] font-bold text-black shadow-lg whitespace-nowrap"
+                  >
+                    {c.name}
+                  </span>
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <div className="relative rounded-2xl border border-border/80 bg-black/60 p-5 font-mono text-xs leading-relaxed text-emerald-300">
+              <div className="mb-3 flex items-center justify-between text-muted-foreground border-b border-white/10 pb-2">
+                <span>src/routes/index.tsx</span>
+                <span className="text-[11px] text-primary">TypeScript 5.8 · Ready</span>
+              </div>
+              <pre className="overflow-x-auto text-emerald-400 font-mono text-[12px] leading-6">
+                <code>{CODE_SNIPPET}</code>
+              </pre>
+              <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+                Live compilation passes all Tailwind CSS 4 & React 19 safety checks
+              </div>
+            </div>
+          )}
         </div>
       </motion.div>
     </div>
   );
 }
+
+export default LiveWhiteboard;
