@@ -20,19 +20,34 @@ export type GameRow = {
   created_at: string;
 };
 
+export type MyGameRow = {
+  id: string;
+  title: string;
+  genre: string;
+  emoji: string;
+  gradient: string;
+  plays: number;
+  status: string;
+  published: boolean;
+  project_id: string | null;
+  created_at: string;
+};
+
 export type GamesSnapshot = {
   games: GameRow[];
+  myGames: MyGameRow[];
   stats: { gamesBuilt: number; creators: number; minutesPlayed: number; promptsSent: number };
 };
 
 const FALLBACK: GamesSnapshot = {
   games: [],
+  myGames: [],
   stats: { gamesBuilt: 0, creators: 0, minutesPlayed: 0, promptsSent: 0 },
 };
 
 export const listGames = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     try {
       const { data } = await supabaseAdmin
@@ -42,8 +57,23 @@ export const listGames = createServerFn({ method: "GET" })
         .limit(100);
       const games = (data ?? []) as GameRow[];
       const creators = new Set(games.map((g) => g.creator)).size;
+
+      // The signed-in user's own games (plans, builds, published).
+      const { userId } = context;
+      let myGames: MyGameRow[] = [];
+      if (userId) {
+        const { data: mine } = await supabaseAdmin
+          .from("games")
+          .select("id, title, genre, emoji, gradient, plays, status, published, project_id, created_at")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(24);
+        myGames = (mine ?? []) as MyGameRow[];
+      }
+
       return {
         games,
+        myGames,
         stats: {
           gamesBuilt: games.length,
           creators,
@@ -60,6 +90,18 @@ const createSchema = z.object({
   prompt: z.string().min(3).max(3000),
   genre: z.string().max(40).optional(),
   title: z.string().max(80).optional(),
+  /** When the game was planned in the wizard first, link the build to it. */
+  gameId: z.string().uuid().optional(),
+  /** The finalized plan (from finalizePlan) — folded into the brief. */
+  plan: z
+    .object({
+      title: z.string().max(80).optional(),
+      concept: z.string().max(1200).optional(),
+      mechanics: z.array(z.string().max(300)).max(12).optional(),
+      artDirection: z.string().max(600).optional(),
+      features: z.array(z.string().max(300)).max(12).optional(),
+    })
+    .optional(),
 });
 
 /** The game brief the agent receives: a complete, playable browser game. */
@@ -80,8 +122,30 @@ export const createGameProject = createServerFn({ method: "POST" })
   .validator((input: unknown) => createSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const brief = gameBrief(data.prompt, data.genre);
-    const title = (data.title?.trim() || data.prompt.trim()).slice(0, 80);
+    // Pro-gate: building games is a paid feature (planning is free).
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    {
+      const { data: sub } = await supabaseAdmin
+        .from("subscriptions")
+        .select("plan, status")
+        .eq("user_id", userId)
+        .maybeSingle();
+      const paid = sub?.plan === "pro" || sub?.plan === "premium" || sub?.status === "pro";
+      if (!paid) throw new Error("PRO_REQUIRED");
+    }
+
+    const planBrief = data.plan
+      ? [
+          data.plan.concept ? `Concept: ${data.plan.concept}` : "",
+          data.plan.artDirection ? `Art direction: ${data.plan.artDirection}` : "",
+          data.plan.mechanics?.length ? `Core mechanics: ${data.plan.mechanics.join("; ")}` : "",
+          data.plan.features?.length ? `Must-have features: ${data.plan.features.join("; ")}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
+    const brief = planBrief ? `${gameBrief(data.prompt, data.genre)}\n${planBrief}` : gameBrief(data.prompt, data.genre);
+    const title = (data.plan?.title?.trim() || data.title?.trim() || data.prompt.trim()).slice(0, 80);
 
     const { data: project, error } = await supabase
       .from("projects")
@@ -94,21 +158,398 @@ export const createGameProject = createServerFn({ method: "POST" })
       .from("messages")
       .insert({ project_id: project.id, user_id: userId, role: "user", content: brief });
 
-    // Gallery entry so the game appears in the Game Builder.
-    try {
-      await supabase.from("games").insert({
+    if (data.gameId) {
+      // Planned game: link the build to the existing gallery entry.
+      const { data: row } = await supabaseAdmin
+        .from("games")
+        .select("id, user_id")
+        .eq("id", data.gameId)
+        .maybeSingle();
+      if (row && row.user_id === userId) {
+        await supabaseAdmin
+          .from("games")
+          .update({ project_id: project.id, status: "building", title: title.slice(0, 60) })
+          .eq("id", data.gameId);
+      }
+    } else {
+      // Straight-to-build: create the gallery entry so it appears in the Game Builder.
+      try {
+        await supabaseAdmin.from("games").insert({
+          user_id: userId,
+          project_id: project.id,
+          creator: "you",
+          title: title.slice(0, 60) || "Untitled game",
+          genre: data.genre?.trim() || "Arcade",
+          emoji: "🎮",
+          gradient: "from-violet-500 to-fuchsia-500",
+          prompt: data.prompt,
+          status: "building",
+        });
+      } catch {
+        /* gallery is best-effort — the project itself is what matters */
+      }
+    }
+
+    return project;
+  });
+
+/* ────────────────────────────────────────────────────────────────────────
+ * End-to-end game pipeline (tesana-style): plan -> review -> build ->
+ * play -> publish. Planning is FREE for everyone (a read-and-think AI
+ * turn, exactly like tesana's plan mode); building requires a paid plan.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+export type PlanQuestion = { stage: string; question: string; chips: string[] };
+
+export type GamePlan = {
+  title: string;
+  concept: string;
+  mechanics: string[];
+  artDirection: string;
+  features: string[];
+  answers: { stage: string; answer: string }[];
+  prompt: string;
+  genre: string;
+};
+
+/** Pulls a JSON object out of an LLM reply (fence or bare). */
+function parseJsonLoose(raw: string): Record<string, unknown> | null {
+  const cleaned = raw.replace(/```json|```/g, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+const asStrArr = (v: unknown, max: number): string[] =>
+  Array.isArray(v)
+    ? v.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, max)
+    : [];
+
+/** Race an AI call against a timeout so plan turns never hang the UX. */
+async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  try {
+    return await Promise.race([
+      p,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+    ]);
+  } catch {
+    return null;
+  }
+}
+
+const planStartSchema = z.object({
+  prompt: z.string().min(3).max(3000),
+  genre: z.string().max(40).optional(),
+});
+
+/**
+ * Start a game plan: creates the game row (status 'planning') and asks
+ * the AI to write the 5 follow-up questions with themed quick-reply
+ * chips plus a proposed game title — one cheap read-and-think turn.
+ * Falls back to null questions (client uses its template set).
+ */
+export const createGamePlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => planStartSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { callGeminiDirect } = await import("@/lib/ai-gateway.server");
+
+    const { data: row, error } = await supabaseAdmin
+      .from("games")
+      .insert({
         user_id: userId,
-        project_id: project.id,
         creator: "you",
-        title: title.slice(0, 60) || "Untitled game",
+        title: data.prompt.trim().slice(0, 60) || "Untitled game",
         genre: data.genre?.trim() || "Arcade",
         emoji: "🎮",
         gradient: "from-violet-500 to-fuchsia-500",
         prompt: data.prompt,
-      });
-    } catch {
-      /* gallery is best-effort — the project itself is what matters */
+        status: "planning",
+      })
+      .select("id")
+      .single();
+    if (error || !row) throw new Error(error?.message ?? "Could not start the game plan");
+
+    let questions: PlanQuestion[] | null = null;
+    let title: string | null = null;
+    const ai = await withTimeout(
+      callGeminiDirect({
+        jsonMode: true,
+        prompt: [
+          `A user described a game idea for an AI game builder. Genre: ${data.genre || "unspecified"}.`,
+          `Idea: "${data.prompt}"`,
+          ``,
+          `Write exactly 5 follow-up questions the AI game planner should ask to refine the game, in this order:`,
+          `1. art style / look & feel, 2. world or setting, 3. what the player unlocks / progression, 4. overall vibe and pacing, 5. solo vs leaderboard/multiplayer.`,
+          `Each question must be 1-2 friendly sentences, reference the user's idea, and come with 4 short quick-reply chips (max 4 words each).`,
+          `Also propose a punchy game title (max 4 words).`,
+          ``,
+          `Reply with ONLY JSON: {"title": "...", "questions": [{"stage":"Look & Feel","question":"...","chips":["...","...","...","..."]}, ...]} with 5 questions.`,
+        ].join("\n"),
+      }),
+      20000,
+    );
+    if (ai) {
+      const parsed = parseJsonLoose(ai);
+      const qs = parsed?.questions;
+      if (Array.isArray(qs) && qs.length >= 3) {
+        questions = qs
+          .filter((q): q is Record<string, unknown> => typeof q === "object" && q !== null)
+          .slice(0, 5)
+          .map((q) => ({
+            stage: typeof q.stage === "string" ? q.stage.slice(0, 40) : "Plan",
+            question: typeof q.question === "string" ? q.question.slice(0, 400) : "",
+            chips: asStrArr(q.chips, 5),
+          }))
+          .filter((q) => q.question && q.chips.length >= 2);
+        if (typeof parsed?.title === "string" && parsed.title.trim()) {
+          title = parsed.title.trim().slice(0, 60);
+        }
+      }
     }
 
-    return project;
+    return { gameId: row.id, questions, title };
+  });
+
+const finalizePlanSchema = z.object({
+  gameId: z.string().uuid(),
+  prompt: z.string().min(3).max(3000),
+  genre: z.string().max(40).optional(),
+  answers: z.array(z.object({ stage: z.string().max(40), answer: z.string().max(400) })).max(10),
+});
+
+/** Fallback plan composer when the AI turn fails — never blocks the flow. */
+function composeFallbackPlan(
+  prompt: string,
+  genre: string | undefined,
+  answers: { stage: string; answer: string }[],
+): GamePlan {
+  const pick = (stage: string) =>
+    answers.find((a) => a.stage.toLowerCase().includes(stage))?.answer ?? "";
+  const words = prompt
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !["the", "and", "with", "for", "where", "game", "build", "make", "player", "your", "while", "that", "this", "from"].includes(w.toLowerCase()))
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  return {
+    title: (words.join(" ") || "Your Game").slice(0, 40),
+    concept: `${prompt.trim()} — refined with your choices during planning.`,
+    mechanics: [
+      "Core loop from your idea, tuned for short fun runs",
+      pick("progression") ? `Progression: ${pick("progression")}` : "Escalating difficulty across stages",
+      pick("world") ? `Setting: ${pick("world")}` : "A distinct, atmospheric setting",
+    ].filter(Boolean),
+    artDirection: pick("look") || "Polished modern 2D with vivid colors and smooth animation",
+    features: [
+      "Start screen with the game title",
+      "Score or progress tracking",
+      "Win/lose states with restart",
+      pick("gameplay") ? `Mode: ${pick("gameplay")}` : "Solo with a leaderboard",
+    ].filter(Boolean),
+    answers,
+    prompt,
+    genre: genre || "Arcade",
+  };
+}
+
+/**
+ * Finalize the plan: one cheap AI read-and-think turn composes the full
+ * plan (title, concept, mechanics, art direction, features) from the
+ * user's answers. Stored on the game row as status 'plan_ready'.
+ */
+export const finalizeGamePlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => finalizePlanSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { callGeminiDirect } = await import("@/lib/ai-gateway.server");
+
+    const { data: row } = await supabaseAdmin
+      .from("games")
+      .select("id, user_id")
+      .eq("id", data.gameId)
+      .maybeSingle();
+    if (!row || row.user_id !== userId) throw new Error("Game not found");
+
+    let plan: GamePlan = composeFallbackPlan(data.prompt, data.genre, data.answers);
+    const ai = await withTimeout(
+      callGeminiDirect({
+        jsonMode: true,
+        prompt: [
+          `You are the game planner for an AI game builder. Compose the final game plan.`,
+          `User's idea: "${data.prompt}"`,
+          `Genre: ${data.genre || "unspecified"}`,
+          `Planning answers:`,
+          ...data.answers.map((a) => `- ${a.stage}: ${a.answer}`),
+          ``,
+          `Reply with ONLY JSON:`,
+          `{"title":"punchy title max 4 words","concept":"2-3 sentence elevator pitch","mechanics":["5-7 concrete gameplay mechanics"],"artDirection":"2 sentences of art/audio direction","features":["4-6 must-have features incl. start screen, scoring, win/lose, controls"]}`,
+        ].join("\n"),
+      }),
+      25000,
+    );
+    if (ai) {
+      const parsed = parseJsonLoose(ai);
+      if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
+        plan = {
+          title: parsed.title.trim().slice(0, 60),
+          concept: typeof parsed.concept === "string" ? parsed.concept.slice(0, 1200) : plan.concept,
+          mechanics: asStrArr(parsed.mechanics, 8).length ? asStrArr(parsed.mechanics, 8) : plan.mechanics,
+          artDirection:
+            typeof parsed.artDirection === "string" ? parsed.artDirection.slice(0, 600) : plan.artDirection,
+          features: asStrArr(parsed.features, 8).length ? asStrArr(parsed.features, 8) : plan.features,
+          answers: data.answers,
+          prompt: data.prompt,
+          genre: data.genre || "Arcade",
+        };
+      }
+    }
+
+    await supabaseAdmin
+      .from("games")
+      .update({ plan, title: plan.title.slice(0, 60), status: "plan_ready" })
+      .eq("id", data.gameId);
+
+    return { gameId: data.gameId, plan };
+  });
+
+const publishSchema = z.object({
+  gameId: z.string().uuid(),
+  published: z.boolean().default(true),
+});
+
+/** Publish / unpublish a game you own — lists it in the public gallery. */
+export const publishGame = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => publishSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("games")
+      .select("id, user_id, project_id")
+      .eq("id", data.gameId)
+      .maybeSingle();
+    if (!row || row.user_id !== userId) throw new Error("Game not found");
+    if (data.published && !row.project_id) {
+      throw new Error("Build the game first — you can only publish built games");
+    }
+    await supabaseAdmin
+      .from("games")
+      .update({
+        published: data.published,
+        status: data.published ? "published" : "built",
+      })
+      .eq("id", data.gameId);
+    return { ok: true };
+  });
+
+const getGameSchema = z.object({ gameId: z.string().uuid() });
+
+export type PlayableGame = {
+  id: string;
+  title: string;
+  creator: string;
+  genre: string;
+  emoji: string;
+  gradient: string;
+  plays: number;
+  status: string;
+  published: boolean;
+  plan: { title?: string; concept?: string; features?: string[] } | null;
+  html: string | null;
+  locked: boolean;
+  hasBuild: boolean;
+};
+
+/**
+ * Fetch a game for the public play page. Published games are playable by
+ * anyone (anonymous included); drafts/plans are visible only to their
+ * owner. The playable HTML is the built project's preview_html.
+ */
+export const getGame = createServerFn({ method: "GET" })
+  .validator((input: unknown) => getGameSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("games")
+      .select("*")
+      .eq("id", data.gameId)
+      .maybeSingle();
+    if (!row) return { game: null } as { game: PlayableGame | null };
+
+    let viewerId: string | null = null;
+    try {
+      const { supabase } = await import("@/integrations/supabase/client.server");
+      const auth = await (await import("@/integrations/supabase/client.server")).supabase.auth.getUser();
+      viewerId = auth.data.user?.id ?? null;
+    } catch {
+      viewerId = null;
+    }
+
+    const isOwner = !!viewerId && row.user_id === viewerId;
+    if (!row.published && !isOwner) {
+      return { game: null } as { game: PlayableGame | null };
+    }
+
+    let html: string | null = null;
+    if (row.project_id) {
+      const { data: project } = await supabaseAdmin
+        .from("projects")
+        .select("preview_html")
+        .eq("id", row.project_id)
+        .maybeSingle();
+      html = project?.preview_html ?? null;
+    }
+
+    return {
+      game: {
+        id: row.id,
+        title: row.title,
+        creator: row.creator,
+        genre: row.genre,
+        emoji: row.emoji,
+        gradient: row.gradient,
+        plays: row.plays ?? 0,
+        status: row.status ?? "draft",
+        published: !!row.published,
+        plan: row.plan ?? null,
+        html,
+        locked: false,
+        hasBuild: !!html,
+      } satisfies PlayableGame,
+    };
+  });
+
+const playSchema = z.object({ gameId: z.string().uuid() });
+
+/** Count a play (public, anonymous-friendly). */
+export const incrementGamePlays = createServerFn({ method: "POST" })
+  .validator((input: unknown) => playSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    try {
+      await supabaseAdmin.rpc("increment_game_plays", { game_id: data.gameId });
+    } catch {
+      // Fallback for setups without the RPC: read-modify-write.
+      const { data: row } = await supabaseAdmin
+        .from("games")
+        .select("plays")
+        .eq("id", data.gameId)
+        .maybeSingle();
+      await supabaseAdmin
+        .from("games")
+        .update({ plays: (row?.plays ?? 0) + 1 })
+        .eq("id", data.gameId);
+    }
+    return { ok: true };
   });

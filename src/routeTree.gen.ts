@@ -71,6 +71,7 @@ import { Route as DocsWatcherRouteImport } from './routes/docs.watcher'
 import { Route as GuidesHowToBuildAWebsiteWithAiRouteImport } from './routes/guides.how-to-build-a-website-with-ai'
 import { Route as GuidesVibeCodingToolsRouteImport } from './routes/guides.vibe-coding-tools'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
+import { Route as PlayGameIdRouteImport } from './routes/play.$gameId'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -405,6 +406,11 @@ const PSlugRoute = PSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayGameIdRoute = PlayGameIdRouteImport.update({
+  id: '/play/$gameId',
+  path: '/play/$gameId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UUsernameRoute = UUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
@@ -576,6 +582,7 @@ export interface FileRoutesByFullPath {
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
+  '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -657,6 +664,7 @@ export interface FileRoutesByTo {
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
+  '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
   '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -742,6 +750,7 @@ export interface FileRoutesById {
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
   '/p/$slug': typeof PSlugRoute
+  '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -827,6 +836,7 @@ export interface FileRouteTypes {
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
     | '/p/$slug'
+    | '/play/$gameId'
     | '/u/$username'
     | '/docs/'
     | '/.lovable/oauth/consent'
@@ -908,6 +918,7 @@ export interface FileRouteTypes {
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
     | '/p/$slug'
+    | '/play/$gameId'
     | '/u/$username'
     | '/docs'
     | '/.lovable/oauth/consent'
@@ -992,6 +1003,7 @@ export interface FileRouteTypes {
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
     | '/p/$slug'
+    | '/play/$gameId'
     | '/u/$username'
     | '/docs/'
     | '/.lovable/oauth/consent'
@@ -1052,6 +1064,7 @@ export interface RootRouteChildren {
   GuidesHowToBuildAWebsiteWithAiRoute: typeof GuidesHowToBuildAWebsiteWithAiRoute
   GuidesVibeCodingToolsRoute: typeof GuidesVibeCodingToolsRoute
   PSlugRoute: typeof PSlugRoute
+  PlayGameIdRoute: typeof PlayGameIdRoute
   UUsernameRoute: typeof UUsernameRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -1498,6 +1511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/play/$gameId': {
+      id: '/play/$gameId'
+      path: '/play/$gameId'
+      fullPath: '/play/$gameId'
+      preLoaderRoute: typeof PlayGameIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/u/$username': {
       id: '/u/$username'
       path: '/u/$username'
@@ -1789,6 +1809,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidesHowToBuildAWebsiteWithAiRoute: GuidesHowToBuildAWebsiteWithAiRoute,
   GuidesVibeCodingToolsRoute: GuidesVibeCodingToolsRoute,
   PSlugRoute: PSlugRoute,
+  PlayGameIdRoute: PlayGameIdRoute,
   UUsernameRoute: UUsernameRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,

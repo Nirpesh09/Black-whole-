@@ -9,8 +9,15 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createServerFn, useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowUp, Pencil, Plus, Sparkles } from "lucide-react";
+import {
+  createGamePlan,
+  finalizeGamePlan,
+  type GamePlan,
+  type PlanQuestion,
+} from "@/lib/games.functions";
 
 export type PlanAnswers = {
   prompt: string;
@@ -20,6 +27,15 @@ export type PlanAnswers = {
   progression: string;
   feel: string;
   mode: string;
+};
+
+/** What the wizard hands back when the user approves the plan. */
+export type PlanResult = {
+  answers: PlanAnswers;
+  /** The games row created by createGamePlan, if the backend was reachable. */
+  gameId?: string;
+  /** The AI-composed plan from finalizeGamePlan (may be the fallback). */
+  plan?: GamePlan;
 };
 
 const STAGES = ["Game idea", "Gameplay", "Direction", "World & Progression", "Look & Feel"];
@@ -95,8 +111,14 @@ export function GamePlanWizard({
   genre: string;
   userName: string;
   onCancel: () => void;
-  onFinish: (answers: PlanAnswers) => void;
+  onFinish: (result: PlanResult) => void;
 }) {
+  const startPlan = useServerFn(createGamePlan);
+  const finalize = useServerFn(finalizeGamePlan);
+  const [gameId, setGameId] = useState<string | null>(null);
+  const [aiQuestions, setAiQuestions] = useState<PlanQuestion[] | null>(null);
+  const [plan, setPlan] = useState<GamePlan | null>(null);
+  const [transcript, setTranscript] = useState<{ stage: string; answer: string }[]>([]);
   const [qIndex, setQIndex] = useState(0);
   const [thinking, setThinking] = useState(false);
   const [custom, setCustom] = useState(false);
@@ -107,6 +129,7 @@ export function GamePlanWizard({
   const chatRef = useRef<HTMLDivElement>(null);
 
   const title = useMemo(() => deriveTitle(prompt), [prompt]);
+  const planTitleRef = useRef<string | null>(null);
 
   // Intro + Q&A transcript rendered as a chat log.
   const [log, setLog] = useState<{ role: "ai" | "user"; text: string }[]>([
@@ -118,6 +141,15 @@ export function GamePlanWizard({
   ]);
 
   useEffect(() => {
+    // Persist the plan on the backend + try one cheap AI turn for real,
+    // personalized questions. Template questions remain the fallback.
+    startPlan({ data: { prompt, genre } })
+      .then((r) => {
+        setGameId(r.gameId);
+        if (r.questions && r.questions.length >= 3) setAiQuestions(r.questions);
+      })
+      .catch(() => setGameId(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     // Ask the first question after a short "thinking" beat, like the reference.
     setThinking(true);
     const t = setTimeout(() => {
@@ -151,21 +183,44 @@ export function GamePlanWizard({
     const nextIndex = qIndex + 1;
     setThinking(true);
     setTimeout(() => {
+      setTranscript((t) => [
+        ...t,
+        { stage: q.stage, answer: choice },
+      ]);
       if (nextIndex < QUESTIONS.length) {
+        const ai = aiQuestions?.[nextIndex];
         const nq = QUESTIONS[nextIndex];
-        setLog((l) => [...l, { role: "ai", text: nq.ask(genre, prompt) }]);
+        setLog((l) => [
+          ...l,
+          { role: "ai", text: ai?.question || nq.ask(genre, prompt) },
+        ]);
         setQIndex(nextIndex);
         setThinking(false);
       } else {
-        setLog((l) => [
-          ...l,
-          {
-            role: "ai",
-            text: `Your game plan is ready, ${userName} — ${title} is all set. Review it and start building.`,
-          },
-        ]);
-        setThinking(false);
-        setDone(true);
+        const finishText = () => {
+          setLog((l) => [
+            ...l,
+            {
+              role: "ai",
+              text: `Your game plan is ready, ${userName} — ${planTitleRef.current || title} is all set. Review it and start building.`,
+            },
+          ]);
+          setThinking(false);
+          setDone(true);
+        };
+        if (gameId) {
+          finalizeGamePlan({
+            data: { gameId, prompt, genre, answers: [...transcript, { stage: q.stage, answer: choice }] },
+          })
+            .then((r) => {
+              setPlan(r.plan);
+              planTitleRef.current = r.plan.title;
+            })
+            .catch(() => {})
+            .finally(finishText);
+        } else {
+          finishText();
+        }
       }
     }, 1100);
   };
@@ -230,7 +285,11 @@ export function GamePlanWizard({
           })}
         </ol>
         <button
-          onClick={() => onFinish({ prompt, genre, art: "", world: "", progression: "", feel: "", mode: "" })}
+          onClick={() =>
+            onFinish({
+              answers: { prompt, genre, art: "", world: "", progression: "", feel: "", mode: "" },
+            })
+          }
           className="text-[12px] text-zinc-500 underline-offset-4 transition hover:text-white hover:underline"
         >
           Skip
@@ -279,7 +338,7 @@ export function GamePlanWizard({
               <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-zinc-400">
                 Your game plan is ready
               </p>
-              <h2 className="mt-3 text-3xl font-bold">{title}</h2>
+              <h2 className="mt-3 text-3xl font-bold">{plan?.title || title}</h2>
               <button
                 onClick={() => setReview(true)}
                 className="mt-6 inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
@@ -412,13 +471,30 @@ export function GamePlanWizard({
               </p>
               <h2 className="mt-3 text-center text-3xl font-bold">{title}</h2>
               <p className="mt-2 text-center text-[13px] text-zinc-500">
-                {genre} · plan by Black Whole AI
+                {genre} · {plan?.concept ? "plan by Black Whole AI" : "your choices"}
               </p>
+              {plan?.concept && (
+                <p className="mx-auto mt-4 max-w-xl text-center text-[14px] leading-relaxed text-zinc-300">
+                  {plan.concept}
+                </p>
+              )}
+              {plan?.mechanics?.length ? (
+                <div className="mt-4 rounded-2xl border border-white/[0.08] bg-[#161616] p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+                    Core mechanics
+                  </p>
+                  <ul className="mt-2 space-y-1 text-[13px] text-zinc-300">
+                    {plan.mechanics.map((m) => (
+                      <li key={m}>• {m}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <div className="mt-8 grid gap-3 sm:grid-cols-2">
                 {[
                   { label: "Your idea", value: prompt },
-                  { label: "Look & feel", value: answers.art || "AI's choice" },
-                  { label: "World", value: answers.world || "AI's choice" },
+                  { label: "Look & feel", value: plan?.artDirection || answers.art || "AI's choice" },
+                  { label: "World", value: plan?.features?.[0] || answers.world || "AI's choice" },
                   { label: "Progression", value: answers.progression || "AI's choice" },
                   { label: "Vibe", value: answers.feel || "AI's choice" },
                   { label: "Mode", value: answers.mode || "AI's choice" },
@@ -433,10 +509,12 @@ export function GamePlanWizard({
               </div>
               <div className="mt-8 flex flex-col items-center gap-3">
                 <button
-                  onClick={() => onFinish(answers as PlanAnswers)}
+                  onClick={() =>
+                    onFinish({ answers: answers as PlanAnswers, gameId: gameId ?? undefined, plan: plan ?? undefined })
+                  }
                   className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200"
                 >
-                  <Sparkles className="h-4 w-4" /> Start building {title}
+                  <Sparkles className="h-4 w-4" /> Start building {plan?.title || title}
                 </button>
                 <button
                   onClick={onCancel}
@@ -446,7 +524,7 @@ export function GamePlanWizard({
                 </button>
               </div>
               <p className="mt-6 text-center text-[11.5px] text-zinc-600">
-                {FALLBACK_NOUN === "hero" ? "The agent builds your game live in the workspace next — you can keep chatting to refine it." : ""}
+                The agent builds your game live in the workspace next — keep chatting to refine it.
               </p>
             </div>
           </motion.div>

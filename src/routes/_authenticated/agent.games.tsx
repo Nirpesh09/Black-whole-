@@ -16,9 +16,15 @@ import {
   TrendingUp,
   Trophy,
 } from "lucide-react";
-import { createGameProject, listGames, type GameRow } from "@/lib/games.functions";
+import {
+  createGameProject,
+  listGames,
+  publishGame,
+  type GameRow,
+  type MyGameRow,
+} from "@/lib/games.functions";
 import { useSubscription } from "@/hooks/useSubscription";
-import { GamePlanWizard, type PlanAnswers } from "@/components/agent/GamePlanWizard";
+import { GamePlanWizard, type PlanResult } from "@/components/agent/GamePlanWizard";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/agent/games")({
@@ -148,8 +154,9 @@ function GameCard({ g, online }: { g: GameRow; online?: boolean }) {
     <motion.div
       whileHover={{ y: -4 }}
       transition={{ type: "spring", stiffness: 300, damping: 22 }}
-      className="group cursor-pointer overflow-hidden rounded-xl border border-white/[0.07] bg-[#181818] transition hover:border-white/20"
+      className="group overflow-hidden rounded-xl border border-white/[0.07] bg-[#181818] transition hover:border-white/20"
     >
+      <Link to="/play/$gameId" params={{ gameId: g.id }} className="block">
       <div className={`relative flex aspect-[16/10] items-center justify-center bg-gradient-to-br ${g.gradient}`}>
         <span className="text-5xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">
           {g.emoji}
@@ -169,13 +176,88 @@ function GameCard({ g, online }: { g: GameRow; online?: boolean }) {
           </span>
         )}
       </div>
-      <div className="px-3 py-2.5">
-        <p className="truncate text-[13px] font-semibold text-white">{g.title}</p>
-        <p className="mt-0.5 truncate text-[11px] text-zinc-500">
-          @{g.creator} · {g.genre}
-        </p>
-      </div>
+        <div className="px-3 py-2.5">
+          <p className="truncate text-[13px] font-semibold text-white">{g.title}</p>
+          <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+            @{g.creator} · {g.genre}
+          </p>
+        </div>
+      </Link>
     </motion.div>
+  );
+}
+
+/* ── My game card: status, play link, publish toggle ────────────────────── */
+function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
+  const publishFn = useServerFn(publishGame);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const togglePublish = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await publishFn({ data: { gameId: g.id, published: !g.published } });
+      onChanged();
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e).includes("Build the game first")
+        ? "Build the game first"
+        : "Could not update — try again");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const statusChip =
+    g.status === "planning"
+      ? { label: "Planning", cls: "bg-amber-400/10 text-amber-300" }
+      : g.status === "plan_ready"
+        ? { label: "Plan ready", cls: "bg-sky-400/10 text-sky-300" }
+        : g.status === "building"
+          ? { label: "Building…", cls: "bg-violet-400/10 text-violet-300" }
+          : g.published
+            ? { label: "Published", cls: "bg-emerald-400/10 text-emerald-300" }
+            : { label: "Draft", cls: "bg-zinc-400/10 text-zinc-300" };
+
+  return (
+    <div className="rounded-xl border border-white/[0.07] bg-[#181818] p-4 transition hover:border-white/15">
+      <div className="flex items-start gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${g.gradient} text-xl`}>
+          {g.emoji}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-semibold text-white">{g.title}</p>
+          <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+            {g.genre} · {g.plays.toLocaleString()} plays
+          </p>
+        </div>
+        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusChip.cls}`}>
+          {statusChip.label}
+        </span>
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        {g.project_id || g.published ? (
+          <Link
+            to="/play/$gameId"
+            params={{ gameId: g.id }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-black transition hover:bg-zinc-200"
+          >
+            <Play className="h-3 w-3" /> Play
+          </Link>
+        ) : (
+          <span className="text-[11.5px] text-zinc-600">Not built yet</span>
+        )}
+        <button
+          onClick={togglePublish}
+          disabled={busy || (!g.project_id && !g.published)}
+          className="ml-auto rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:text-white disabled:opacity-40"
+        >
+          {busy ? "…" : g.published ? "Unpublish" : "Publish"}
+        </button>
+      </div>
+      {error && <p className="mt-2 text-[11px] text-rose-300">{error}</p>}
+    </div>
   );
 }
 
@@ -196,6 +278,7 @@ export function GameBuilderPage() {
   const [trendTab, setTrendTab] = useState("New & Trending");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [wizard, setWizard] = useState<{ prompt: string; genre: string } | null>(null);
+  const [myGames, setMyGames] = useState<MyGameRow[]>([]);
   const { user } = useAuth();
   const firstName = (user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || "there").split(/[\s@.]/)[0];
 
@@ -209,9 +292,16 @@ export function GameBuilderPage() {
           setGames(DEMO_GAMES);
           setStats({ gamesBuilt: DEMO_GAMES.length, creators: 1, minutesPlayed: 0, promptsSent: DEMO_GAMES.length });
         }
+        setMyGames(s.myGames ?? []);
       })
       .catch(() => setGames(DEMO_GAMES));
   }, [listFn]);
+
+  const refreshGames = () => {
+    listFn()
+      .then((s) => setMyGames(s.myGames ?? []))
+      .catch(() => {});
+  };
 
   const filtered = useMemo(
     () => (genre === "All" ? games : games.filter((g) => g.genre === genre)),
@@ -231,9 +321,10 @@ export function GameBuilderPage() {
     setWizard({ prompt: brief, genre: genreChoice });
   };
 
-  /** Wizard finished (or skipped): fold the answers into the build brief. */
-  const finishPlan = async (a: PlanAnswers) => {
+  /** Wizard finished (or skipped): fold the plan into the build brief and build. */
+  const finishPlan = async (r: PlanResult) => {
     if (starting) return;
+    const a = r.answers;
     setStarting(true);
     try {
       const enriched = [
@@ -248,17 +339,34 @@ export function GameBuilderPage() {
       ]
         .filter(Boolean)
         .join("\n");
-      const project = (await makeGame({ data: { prompt: enriched, genre: a.genre } })) as {
-        id: string;
-      };
+      const project = (await makeGame({
+        data: {
+          prompt: enriched,
+          genre: a.genre,
+          title: r.plan?.title,
+          gameId: r.gameId,
+          plan: r.plan
+            ? {
+                title: r.plan.title,
+                concept: r.plan.concept,
+                mechanics: r.plan.mechanics,
+                artDirection: r.plan.artDirection,
+                features: r.plan.features,
+              }
+            : undefined,
+        },
+      })) as { id: string };
       setWizard(null);
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
         search: { fresh: true },
       });
-    } catch {
+    } catch (e) {
       setStarting(false);
+      if (String((e as Error)?.message ?? e).includes("PRO_REQUIRED")) {
+        navigate({ to: "/pricing" });
+      }
     }
   };
 
@@ -451,6 +559,21 @@ export function GameBuilderPage() {
             ))}
           </div>
         </section>
+
+        {/* ── My games: your plans, builds and published games ── */}
+        {myGames.length > 0 && (
+          <section className="mt-14">
+            <div className="flex items-end justify-between">
+              <h2 className="text-lg font-bold sm:text-xl">Your games</h2>
+              <span className="text-[11px] text-zinc-500">{myGames.length} total</span>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {myGames.map((m) => (
+                <MyGameCard key={m.id} g={m} onChanged={refreshGames} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* ── Play: featured this week ── */}
         <section id="play" className="mt-12 scroll-mt-20">
