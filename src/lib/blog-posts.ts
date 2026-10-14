@@ -176,7 +176,6 @@ export const BLOG_POSTS: BlogPost[] = [
       },
     ],
   },
-,
   {
     slug: "prompt-to-published-complete-workflow",
     title: "From prompt to published: a complete AI website workflow",
@@ -345,7 +344,6 @@ export const BLOG_POSTS: BlogPost[] = [
       },
     ],
   },
-,
   {
     slug: "how-much-does-ai-website-generation-cost",
     title: "How much does AI website generation really cost?",
@@ -503,7 +501,6 @@ export const BLOG_POSTS: BlogPost[] = [
       },
     ],
   },
-,
   {
     slug: "landing-page-copy-that-converts",
     title: "Landing page copy that converts: a practical guide",
@@ -693,7 +690,6 @@ export const BLOG_POSTS: BlogPost[] = [
       },
     ],
   },
-,
   {
     slug: "what-is-vibe-coding",
     title: "What is vibe coding? A plain-English explainer",

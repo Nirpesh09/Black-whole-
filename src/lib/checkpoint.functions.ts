@@ -15,11 +15,11 @@ const fileSchema = z.object({
  */
 export const createCheckpoint = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { projectId: string; name: string; files: CheckpointFile[] }) =>
+  .inputValidator((d: { projectId: string; summary: string; files: CheckpointFile[] }) =>
     z
       .object({
         projectId: z.string().uuid(),
-        name: z.string().min(1).max(120),
+        summary: z.string().min(1).max(120),
         files: z.array(fileSchema).max(200),
       })
       .parse(d),
@@ -35,11 +35,11 @@ export const createCheckpoint = createServerFn({ method: "POST" })
       .insert({
         user_id: userId,
         project_id: data.projectId,
-        name: data.name,
-        files: data.files,
-        file_count: data.files.length,
+        summary: data.summary,
+        files_changed: data.files as any,
+        
       })
-      .select("id, name, file_count, created_at")
+      .select("id, summary, created_at, files_changed")
       .single();
     if (error) throw new Error(error.message);
 
@@ -70,7 +70,7 @@ export const listCheckpoints = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { data: rows, error } = await supabase
       .from("project_checkpoints")
-      .select("id, name, file_count, created_at")
+      .select("id, summary, created_at, files_changed")
       .eq("user_id", userId)
       .eq("project_id", data.projectId)
       .order("created_at", { ascending: false });
@@ -90,18 +90,17 @@ export const getCheckpoint = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { data: row, error } = await supabase
       .from("project_checkpoints")
-      .select("id, project_id, name, files, file_count, created_at")
+      .select("id, project_id, summary, files_changed, created_at")
       .eq("user_id", userId)
       .eq("id", data.checkpointId)
       .single();
     if (error) throw new Error(error.message);
     if (!row) throw new Error("Checkpoint not found");
-    return row as {
+    return { ...row, files: row.files_changed as any } as {
       id: string;
       project_id: string;
-      name: string;
+      summary: string;
       files: CheckpointFile[];
-      file_count: number;
       created_at: string;
     };
   });

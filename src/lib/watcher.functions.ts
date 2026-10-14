@@ -31,7 +31,7 @@ const trackInput = z.object({
 });
 
 export const trackVisitor = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => trackInput.parse(d))
+  .inputValidator(trackInput)
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     // Rate-limit by nothing yet (no IP until we read it) — use a loose global bucket.
@@ -122,7 +122,7 @@ const banCheckInput = z.object({
 });
 
 export const checkBanStatus = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => banCheckInput.parse(d || {}))
+  .inputValidator(banCheckInput)
   .handler(async ({ data }) => {
     const req = getRequest();
     const ipHash = hashIp(getClientIp(req));
@@ -196,7 +196,7 @@ function attemptAutoFix(errorType: string, message: string): string | null {
 }
 
 export const reportWatcherError = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => errorInput.parse(d))
+  .inputValidator(errorInput)
   .handler(async ({ data }) => {
     const req = getRequest();
     sweepRateLimitBuckets();
@@ -272,7 +272,7 @@ export const reportWatcherError = createServerFn({ method: "POST" })
 
 export const listVisitors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { limit?: number; offset?: number }) =>
+  .inputValidator((d: any) =>
     z.object({ limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -314,7 +314,7 @@ export const listVisitors = createServerFn({ method: "GET" })
 
 export const listWatcherErrors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { limit?: number }) =>
+  .inputValidator((d: any) =>
     z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -363,7 +363,7 @@ const banInput = z.object({
 
 export const banVisitor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => banInput.parse(d))
+  .inputValidator(banInput)
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
@@ -433,7 +433,7 @@ const SUSPICIOUS_UA = [/sqlmap/i, /nikto/i, /nmap/i, /masscan/i, /hydra/i, /burp
 
 export const analyzeVisitor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ visitorId: z.string().uuid() }).parse(d))
+  .inputValidator((d: any) => z.object({ visitorId: z.string().uuid() }).parse(d || {}))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();
@@ -528,7 +528,7 @@ const pageViewInput = z.object({
 });
 
 export const trackPageView = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => pageViewInput.parse(d))
+  .inputValidator(pageViewInput)
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     const req = getRequest();
@@ -557,7 +557,7 @@ const actionInput = z.object({
 });
 
 export const trackAction = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => actionInput.parse(d))
+  .inputValidator(actionInput)
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     const req = getRequest();
@@ -731,7 +731,7 @@ export const getSlowPages = createServerFn({ method: "GET" })
 
 export const listRecentActions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { limit?: number }) =>
+  .inputValidator((d: any) =>
     z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d || {}),
   )
   .handler(async ({ data, context }) => {
@@ -773,7 +773,7 @@ const listUsersInput = z.object({
 
 export const listAllUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => listUsersInput.parse(d || {}))
+  .inputValidator(listUsersInput)
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const db = watcherDb();

@@ -119,7 +119,7 @@ function SecretsSection({ projectId }: { projectId: string }) {
     queryKey: ["project-secrets", projectId],
     queryFn: () => listFn({ data: { projectId } }),
   });
-  const secrets = data?.secrets ?? [];
+  const secrets = (data as any)?.secrets ?? [];
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["project-secrets", projectId] });
 
@@ -210,7 +210,7 @@ function ConfigsSection({ projectId }: { projectId: string }) {
     queryKey: ["project-configs", projectId],
     queryFn: () => listFn({ data: { projectId } }),
   });
-  const configs = data?.configs ?? [];
+  const configs = (data as any)?.configs ?? [];
   const invalidate = () => qc.invalidateQueries({ queryKey: ["project-configs", projectId] });
 
   const doSave = async () => {
@@ -287,8 +287,8 @@ function DatabaseSection({ projectId }: { projectId: string }) {
     queryFn: () => listConfigsFn({ data: { projectId } }),
   });
 
-  const secretKeys = new Set((secretsData?.secrets ?? []).map((s: { key: string }) => s.key));
-  const configMap = new Map((configsData?.configs ?? []).map((c: { key: string; value: string; id: string }) => [c.key, c]));
+  const secretKeys = new Set(((secretsData as any)?.secrets ?? []).map((s: { key: string }) => s.key));
+  const configMap = new Map(((configsData as any)?.configs ?? []).map((c: { key: string; value: string; id: string }) => [c.key, c]));
   const connectedUrl = (configMap.get("SUPABASE_URL") as { value: string } | undefined)?.value ?? null;
   const isConnected = !!connectedUrl && secretKeys.has("SUPABASE_ANON_KEY");
 
@@ -351,8 +351,8 @@ function DatabaseSection({ projectId }: { projectId: string }) {
   const doDisconnect = async () => {
     if (!confirm("Disconnect Supabase? Stored keys will be removed.")) return;
     try {
-      const secrets = (secretsData?.secrets ?? []) as { id: string; key: string }[];
-      const configs = (configsData?.configs ?? []) as { id: string; key: string }[];
+      const secrets = ((secretsData as any)?.secrets ?? []) as { id: string; key: string }[];
+      const configs = ((configsData as any)?.configs ?? []) as { id: string; key: string }[];
       for (const k of ["SUPABASE_ANON_KEY", "SUPABASE_SERVICE_KEY"]) {
         const s = secrets.find((x) => x.key === k);
         if (s) await delSecretFn({ data: { id: s.id } });

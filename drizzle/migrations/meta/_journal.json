@@ -71,6 +71,41 @@
       "when": 1791686939024,
       "tag": "0009_restore_user_ai_instructions_access",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791971336781,
+      "tag": "0010_google_model_cleanup_avatars_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791971358376,
+      "tag": "0011_user_integration_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791971402369,
+      "tag": "0012_games",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1791971434747,
+      "tag": "0013_games_plan_publish",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1791971562082,
+      "tag": "0014_restore_project_tools_tables",
+      "breakpoints": true
     }
   ]
 }

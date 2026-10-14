@@ -1,3 +1,4 @@
+import type { Database } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -98,7 +99,7 @@ export const connectConnector = createServerFn({ method: "POST" })
       linear: { token: "linear_key", time: "linear_connected_at" },
     };
     const c = cols[connector];
-    const upsert: Record<string, unknown> = {
+    const upsert: Database["public"]["Tables"]["user_connector_keys"]["Insert"] = {
       user_id: userId,
       // Encrypt at rest — never store plaintext API keys
       [c.token]: encryptConnectorKey(key.trim()),
@@ -106,7 +107,7 @@ export const connectConnector = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     };
     if (connector === "github" && test.username) {
-      upsert["github_username"] = test.username;
+      upsert.github_username = test.username;
     }
 
     const { error } = await supabase
@@ -131,12 +132,12 @@ export const disconnectConnector = createServerFn({ method: "POST" })
       linear: { token: "linear_key", time: "linear_connected_at" },
     };
     const c = cols[data.connector];
-    const patch: Record<string, unknown> = {
+    const patch: Database["public"]["Tables"]["user_connector_keys"]["Update"] = {
       [c.token]: null,
       [c.time]: null,
       updated_at: new Date().toISOString(),
     };
-    if (data.connector === "github") patch["github_username"] = null;
+    if (data.connector === "github") patch.github_username = null;
 
     const { error } = await supabase
       .from("user_connector_keys")

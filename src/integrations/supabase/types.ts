@@ -1083,6 +1083,74 @@ export type Database = {
         }
         Relationships: []
       }
+      games: {
+        Row: {
+          created_at: string
+          creator: string
+          description: string | null
+          emoji: string
+          featured: boolean
+          genre: string
+          gradient: string
+          id: string
+          plan: Json | null
+          plays: number
+          project_id: string | null
+          prompt: string | null
+          published: boolean
+          status: string
+          title: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          creator?: string
+          description?: string | null
+          emoji?: string
+          featured?: boolean
+          genre: string
+          gradient?: string
+          id?: string
+          plan?: Json | null
+          plays?: number
+          project_id?: string | null
+          prompt?: string | null
+          published?: boolean
+          status?: string
+          title: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          creator?: string
+          description?: string | null
+          emoji?: string
+          featured?: boolean
+          genre?: string
+          gradient?: string
+          id?: string
+          plan?: Json | null
+          plays?: number
+          project_id?: string | null
+          prompt?: string | null
+          published?: boolean
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "games_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       github_connections: {
         Row: {
           access_token: string
@@ -1452,6 +1520,96 @@ export type Database = {
           },
         ]
       }
+      project_configs: {
+        Row: {
+          created_at: string
+          id: string
+          key: string
+          project_id: string
+          updated_at: string
+          user_id: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key: string
+          project_id: string
+          updated_at?: string
+          user_id: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key?: string
+          project_id?: string
+          updated_at?: string
+          user_id?: string
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_configs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_configs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_secrets: {
+        Row: {
+          created_at: string
+          encrypted_value: string
+          id: string
+          key: string
+          project_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          encrypted_value: string
+          id?: string
+          key: string
+          project_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          encrypted_value?: string
+          id?: string
+          key?: string
+          project_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_secrets_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_secrets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           created_at: string
@@ -1766,6 +1924,44 @@ export type Database = {
         }
         Relationships: []
       }
+      user_integration_keys: {
+        Row: {
+          created_at: string
+          id: string
+          key_encrypted: string
+          label: string | null
+          provider: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key_encrypted: string
+          label?: string | null
+          provider: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_encrypted?: string
+          label?: string | null
+          provider?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_integration_keys_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_provider_connections: {
         Row: {
           api_format: string
@@ -2055,6 +2251,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_game_plays: { Args: { game_id: string }; Returns: undefined }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_project_collaborator: {
         Args: { _editor?: boolean; _project_id: string; _user_id: string }

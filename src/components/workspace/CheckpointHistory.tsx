@@ -19,8 +19,8 @@ import {
 
 type CheckpointRow = {
   id: string;
-  name: string;
-  file_count: number;
+  summary: string;
+  files_changed?: any;
   created_at: string;
 };
 
@@ -71,8 +71,8 @@ export function CheckpointHistory({
     setRestoring(row.id);
     try {
       const cp = await getFn({ data: { checkpointId: row.id } });
-      onRestore(cp.files, cp.name);
-      toast.success(`Restored "${row.name}"`);
+      onRestore(cp.files, cp.summary);
+      toast.success(`Restored "${row.summary}"`);
       setOpen(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Restore failed");
@@ -177,11 +177,11 @@ export function CheckpointHistory({
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="truncate text-sm font-medium text-white">
-                                {row.name}
+                                {row.summary}
                               </p>
                               <p className="mt-0.5 text-xs text-white/40">
-                                {timeAgo(row.created_at)} · {row.file_count} file
-                                {row.file_count === 1 ? "" : "s"}
+                                {timeAgo(row.created_at)} · {(row.files_changed as any[])?.length || 0} file
+                                {(Array.isArray(row.files_changed) ? row.files_changed.length : 0) === 1 ? "" : "s"}
                                 {i === 0 && (
                                   <span className="ml-1.5 rounded-full bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
                                     Latest
