@@ -296,7 +296,7 @@ export const Route = createFileRoute("/api/build-chat")({
           title: string;
           genre: string;
           plan?: unknown;
-          prompt?: string;
+          prompt?: string | null;
         } | null = null;
         try {
           const { data } = await supabase
@@ -304,7 +304,7 @@ export const Route = createFileRoute("/api/build-chat")({
             .select("id, title, genre, plan, prompt")
             .eq("project_id", projectId)
             .maybeSingle();
-          gameRow = data;
+          if (data) gameRow = { id: data.id, title: data.title, genre: data.genre, plan: data.plan, prompt: data.prompt };
         } catch {
           /* best effort */
         }
@@ -316,7 +316,7 @@ export const Route = createFileRoute("/api/build-chat")({
               .select("id, title, genre, plan, prompt")
               .eq("project_id", projectId)
               .maybeSingle();
-            gameRow = data;
+            if (data) gameRow = { id: data.id, title: data.title, genre: data.genre, plan: data.plan, prompt: data.prompt };
           } catch {}
         }
         const isGameProject = !!gameRow || body.isGame === true;

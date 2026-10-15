@@ -183,7 +183,7 @@ export const GlossyButton = React.forwardRef<HTMLButtonElement, GlossyButtonProp
       };
 
       element = React.cloneElement(
-        child,
+        child as unknown as React.ReactElement<Record<string, unknown>>,
         {
           ref: mergedRef,
           className: cn(buttonClass, child.props.className),
