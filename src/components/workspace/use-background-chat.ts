@@ -369,7 +369,7 @@ export function useBackgroundChat(opts: {
   }, [run, projectId, stopPolling, clearProgressMessage]);
 
   const sendMessage = useCallback(
-    async ({ text, files }: { text: string; files?: FileList }) => {
+    async ({ text, files, displayText }: { text: string; files?: FileList; displayText?: string }) => {
       if (runRef.current) return; // one run at a time; UI disables input while busy
       setError(null);
 
@@ -388,7 +388,13 @@ export function useBackgroundChat(opts: {
           }
         }
       }
-      const userMsg = { id: `user-${Date.now()}`, role: "user", parts } as UIMessage;
+      const userMsg = {
+        id: `user-${Date.now()}`,
+        role: "user",
+        parts: displayText
+          ? [...parts, { type: "data-display-text", data: { text: displayText } } as AnyPart]
+          : parts,
+      } as UIMessage;
       const next = [...messagesRef.current.filter((m) => m.id !== BG_MSG_ID), userMsg];
       setMessages(next);
 

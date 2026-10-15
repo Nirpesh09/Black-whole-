@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
-import { Globe, Paperclip, X } from "lucide-react";
+import { Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
@@ -93,10 +93,16 @@ function Bubble({
     .join("");
 
   if (message.role === "user") {
+    // Game briefs are huge folded plans; the chat shows the short "Build this
+    // game" line instead. The full text is still what the server receives.
+    const displayPart = parts.find((p) => p.type === "data-display-text") as
+      | { type: "data-display-text"; data?: { text?: string } }
+      | undefined;
+    const shown = displayPart?.data?.text ?? text;
     return (
       <Message from="user">
         <MessageContent className="max-w-[85%] bg-primary text-primary-foreground">
-          {text}
+          {shown}
         </MessageContent>
       </Message>
     );
@@ -221,6 +227,7 @@ export function BuildChat({
   onBusyChange,
   onVerifiedEdit,
   onActivityChange,
+  isGame,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
@@ -236,6 +243,7 @@ export function BuildChat({
   onBusyChange?: (busy: boolean) => void;
   onVerifiedEdit?: () => void;
   onActivityChange?: (activity: Activity) => void;
+  isGame?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -269,8 +277,9 @@ export function BuildChat({
       powerMode: powerRef.current,
       mode: modeRef.current,
       reasoning,
+      isGame: isGame ? true : undefined,
     }),
-    [projectId, reasoning],
+    [projectId, reasoning, isGame],
   );
 
   const {
@@ -341,7 +350,7 @@ export function BuildChat({
     if (messages.length === 0 && !seededRef.current) {
       seededRef.current = true;
       setRunStart(Date.now());
-      void sendMessage({ text: initialPrompt });
+      void sendMessage({ text: initialPrompt, displayText: isGame ? "Build this game" : undefined });
       return;
     }
 
@@ -507,32 +516,74 @@ export function BuildChat({
         className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
         style={glowStyle}
       >
+        {isGame && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-violet-500/25 bg-violet-500/10 px-3.5 py-2.5 text-xs text-violet-200 shadow-sm">
+            <Gamepad2 className="h-4 w-4 shrink-0 text-violet-300" />
+            <div className="min-w-0">
+              <span className="font-semibold text-white">Game Builder Agent</span>
+              <span className="text-zinc-300"> — Specialized in Canvas 2D, physics, mobile controls, and procedural audio.</span>
+            </div>
+          </div>
+        )}
+
         {historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
-            <AgentBot
-              state={busy ? "working" : "idle"}
-              size={96}
-              type={heroAvatar.type}
-              seed={heroAvatar.seed}
-            />
-            {templateId ? (
+            {isGame ? (
               <>
-                <h3 className="mt-4 font-display text-base font-semibold">
-                  {WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "Template"} is loaded
-                </h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  I’ve set up the “{WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "template"}” template
-                  as your starting point. Tell me what you’d like to change — colors, sections, content,
-                  layout — or just say “build it” and I’ll create the full site.
+                <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-violet-400/30 bg-violet-500/15 text-violet-300 shadow-[0_0_30px_rgba(139,92,246,0.25)]">
+                  <Gamepad2 className="h-8 w-8" />
+                </div>
+                <h3 className="font-display text-base font-semibold text-white">Game Builder Agent</h3>
+                <p className="mt-2 text-sm text-zinc-400">
+                  I'm your game development specialist. I build responsive, 60fps browser games with custom controls, procedural audio, particle effects, and difficulty progression.
                 </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-1.5 text-xs">
+                  {[
+                    "Add levels & progression",
+                    "Tune difficulty & physics",
+                    "Add particles & screen shake",
+                    "Add procedural WebAudio sound",
+                    "Fix mobile touch controls",
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setInput(chip)}
+                      className="rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-violet-200 transition hover:bg-violet-500/20"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
               </>
             ) : (
               <>
-                <h3 className="mt-4 font-display text-base font-semibold">Your workspace is ready</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Ask it to build or change your site, research something live, or paste a website URL —
-                  it will open the page, screenshot it, read your files and write real code.
-                </p>
+                <AgentBot
+                  state={busy ? "working" : "idle"}
+                  size={96}
+                  type={heroAvatar.type}
+                  seed={heroAvatar.seed}
+                />
+                {templateId ? (
+                  <>
+                    <h3 className="mt-4 font-display text-base font-semibold">
+                      {WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "Template"} is loaded
+                    </h3>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      I’ve set up the “{WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "template"}” template
+                      as your starting point. Tell me what you’d like to change — colors, sections, content,
+                      layout — or just say “build it” and I’ll create the full site.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="mt-4 font-display text-base font-semibold">Your workspace is ready</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Ask it to build or change your site, research something live, or paste a website URL —
+                      it will open the page, screenshot it, read your files and write real code.
+                    </p>
+                  </>
+                )}
               </>
             )}
           </div>

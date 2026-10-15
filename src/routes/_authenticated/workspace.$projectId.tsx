@@ -61,6 +61,8 @@ import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
 import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
+import { GameWorkspace } from "@/components/workspace/GameWorkspace";
+import { getGameByProjectId } from "@/lib/games.functions";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (s: Record<string, unknown>): { fresh?: boolean; template?: string; game?: string } => ({
@@ -88,6 +90,13 @@ function Workspace() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: me } = useMe();
+
+  const gameQ = useQuery({
+    queryKey: ["game-project", projectId],
+    queryFn: () => getGameByProjectId({ data: { projectId } }),
+  });
+
+  const isGame = gameMode || !!gameQ.data;
 
   const publishFn = useServerFn(publishProject);
 
@@ -178,6 +187,7 @@ function Workspace() {
       qc.invalidateQueries({ queryKey: ["project", projectId] });
       qc.invalidateQueries({ queryKey: ["projects"] });
       qc.invalidateQueries({ queryKey: ["me"] });
+      qc.invalidateQueries({ queryKey: ["game-project", projectId] });
 
       // Keep the linked repository up to date when auto-sync is on.
       if (autoSync) {
@@ -243,8 +253,24 @@ function Workspace() {
   const ultraRuns = me?.credits?.ultra_balance ?? 0;
   const showUsageWarning = isPremium && ultraRuns <= 1;
 
+  if (isGame) {
+    return (
+      <GameWorkspace
+        projectId={projectId}
+        projectName={projectQ.data?.name ?? (gameQ.data?.title || "Game Project")}
+        projectPrompt={projectQ.data?.prompt ?? gameQ.data?.plan?.concept}
+        game={gameQ.data ?? null}
+        initialPrompt={seedPrompt}
+        templateId={templateId}
+        html={html || projectQ.data?.preview_html || ""}
+        onSite={onSite}
+        onVerifiedEdit={onVerifiedEdit}
+      />
+    );
+  }
+
   return (
-    <div className={`agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background ${gameMode ? "bw-game-mode" : ""}`}>
+    <div className={`agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background`}>
       <div aria-hidden className="fx-aurora" />
       <LiveClock />
       {/* Top bar */}

@@ -33,6 +33,23 @@ CRAFT
 - Images from https://images.unsplash.com or https://picsum.photos only. No external JS frameworks or CDNs.
 `.trim();
 
+/** Game builder contract: single self-contained HTML file, zero external assets, 60fps loop, juice. */
+export const GAME_BUILD_RULES = `
+GAME OUTPUT CONTRACT & HIGH-LEVEL STANDARDS:
+- SINGLE self-contained HTML file ("index.html") with all CSS inside <style> and all JS inside <script>.
+- ZERO external network assets: NO CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
+- Fixed-timestep game loop with requestAnimationFrame and delta accumulation (steady 60fps).
+- Sharp Canvas 2D rendering with window.devicePixelRatio scaling.
+- Precise collision physics (AABB, circle-circle, SAT) without tunneling.
+- Universal controls: Keyboard (WASD, Arrows, Space, Esc, P), Mouse, and on-screen Touch virtual controls (joystick/D-pad + buttons) for mobile.
+- Procedural WebAudio sound generator (AudioContext with user-gesture unlock): jump, laser, hit, explosion, coin, win, game over fanfare, mute toggle.
+- Progression & Depth: at least 3 distinct stages/levels or escalating waves with tuned difficulty curve.
+- Game states: Start/Title screen, HUD (score, high score, health/lives, level, pause button), Pause menu, Game Over screen, Victory screen.
+- High score persistence with localStorage (wrapped in try/catch for sandbox compatibility).
+- Game feel & juice: particle explosions/trails, screen shake with decay, hit pause, easing.
+- Performance: object pooling for bullets/particles, no DOM thrashing, fully responsive.
+`.trim();
+
 // ---------------------------------------------------------------- analysis --
 
 const analysisSchema = z.object({
@@ -85,13 +102,20 @@ export async function analyseBrief(opts: {
   existingFiles?: string[];
   projectName?: string;
   modelId?: string;
+  isGame?: boolean;
 }): Promise<BriefAnalysis> {
+  const isGame = !!opts.isGame;
   try {
     const result = streamText({
       model: getModelProvider(opts.modelId),
       output: Output.object({ schema: analysisSchema }),
       providerOptions: getModelProviderOptions(opts.modelId) as any,
-      system: `You are a senior product designer analysing a website brief before any code is written.
+      system: isGame
+        ? `You are the Game Builder Agent analysing a browser game brief before any code is written.
+Extract what the game really needs: product type ("browser game"), audience ("players"), tone ("fast-paced / engaging"), a specific design direction (visual theme, retro pixel or sleek 2D vector, particle colors), a concrete hex palette, the pages (["index.html"]), the sections (["start_screen", "hud", "game_canvas", "game_over"]), the files (["index.html"]) and 3-7 game development build steps.
+Make confident game design assumptions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions. Use English only.
+${GAME_BUILD_RULES}`
+        : `You are a senior product designer analysing a website brief before any code is written.
 Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
 Make confident product and design assumptions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions. Use English only.
 ${PREMIUM_BUILD_RULES}`,
@@ -130,13 +154,22 @@ export async function reviewBrief(opts: {
   existingFiles?: string[];
   projectName?: string;
   modelId?: string;
+  isGame?: boolean;
 }): Promise<BriefReview> {
+  const isGame = !!opts.isGame;
   try {
     const result = streamText({
       model: getModelProvider(opts.modelId),
       output: Output.object({ schema: briefReviewSchema }),
       providerOptions: getModelProviderOptions(opts.modelId) as any,
-      system: `You are a senior product designer reviewing a website brief before any code is written. Do three things in one pass:
+      system: isGame
+        ? `You are the Game Builder Agent reviewing a browser game brief before any code is written. Do three things in one pass:
+1. Grade how complete the brief is (0-100) in "score". A brief detailing game mechanics, controls, and progression scores high.
+2. ALWAYS restate the brief as one clear, enriched 2-4 sentence build brief in "enhanced", plus the stack line ("HTML5 Canvas 2D, Vanilla JS, Web Audio API") in "stack" — even for thin briefs.
+3. Extract what the game needs: product type ("browser game"), audience ("players"), tone ("immersive and responsive"), design direction (graphics style, visual juice, screen shake), concrete hex palette, pages (["index.html"]), sections (["start_screen", "hud", "canvas", "game_over"]), files (["index.html"]) and 3-7 ordered game build steps (loop, renderer, physics, controls, audio, stages, polish).
+Only list questions in "questions" (max 2, each with a concrete suggested answer) for genuinely blocking unknowns. Most briefs need zero questions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions: the agent always builds. Use English only.
+${GAME_BUILD_RULES}`
+        : `You are a senior product designer reviewing a website brief before any code is written. Do three things in one pass:
 1. Grade how complete the brief is (0-100) in "score". A one-liner like "Makena 3D landing page" scores 30-45%; a brief naming the product, audience, sections and goal scores high.
 2. ALWAYS restate the brief as one clear, enriched 2-4 sentence build brief in "enhanced", plus the stack line you will build with in "stack" — even for thin briefs. Make confident product and design assumptions to fill every gap yourself; never leave "enhanced", "stack", or any analysis field empty.
 3. Extract what the site really needs: product type, audience, tone, a specific design direction (materials, typography feel, layout idea — not "modern and clean"), a concrete hex palette, the pages, the sections, the files and 3-7 build steps.
@@ -154,7 +187,7 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
       ...FALLBACK,
       score: 75,
       enhanced: opts.prompt,
-      stack: "HTML5, Tailwind CSS, Lucide Icons, JavaScript",
+      stack: isGame ? "HTML5 Canvas 2D, Vanilla JS, Web Audio API" : "HTML5, Tailwind CSS, Lucide Icons, JavaScript",
       questions: [],
       title: opts.projectName ?? FALLBACK.title,
     };
@@ -238,6 +271,7 @@ export async function buildPremiumSite(opts: {
   previousFiles?: GeneratedFile[];
   name: string;
   modelId?: string;
+  isGame?: boolean;
   /** Power Mode: run a second Mistral Codestral refinement pass over the draft. */
   powerMode?: boolean;
   onStage?: (stage: "draft" | "refine", status: "running" | "done", detail?: string) => void;
@@ -262,7 +296,13 @@ Files: ${a.files.join(", ")}`
         .join("\n\n")}`
     : "";
 
-  const system = `You are Black Whole, a senior product engineer who ships premium marketing sites.
+  const system = opts.isGame
+    ? `You are the Black Whole Game Builder Agent, an elite browser game engineer.
+Return a SINGLE self-contained HTML file ("index.html") in "files" with all CSS inline inside <style> and all JS inline inside <script>.
+ZERO external network assets: NO external CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
+Build a complete, 60fps playable browser game with a fixed-timestep game loop, crisp Canvas 2D rendering, robust keyboard/mouse/touch controls with on-screen mobile controls, sound FX generator, score tracking, levels/difficulty progression, particles, and win/game over states.
+${GAME_BUILD_RULES}`
+    : `You are Black Whole, a senior product engineer who ships premium marketing sites.
 Return a complete MULTI-FILE project in "files" — never a single HTML file. At minimum: index.html, styles.css and script.js as SEPARATE entries (all CSS in styles.css, all JS in script.js, no inline <style> or inline <script> blocks), plus one file per additional page. index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>).
 ${PREMIUM_BUILD_RULES}`;
 
@@ -295,7 +335,9 @@ ${brief}${previous}`;
 
   let files = (object.files ?? []).filter((f) => f.path && f.content);
   if (files.length === 0) throw new Error("The build returned no files.");
-  files = splitSingleFile(files);
+  if (!opts.isGame) {
+    files = splitSingleFile(files);
+  }
   opts.onStage?.("draft", "done", `${files.length} file(s) drafted`);
 
   // ---- Self-review — Power Mode only.
@@ -309,7 +351,12 @@ ${brief}${previous}`;
         model: provider,
         output: Output.object({ schema: reviewSchema }),
         providerOptions: getModelProviderOptions(opts.modelId) as any,
-        system: `You are a strict design/QA reviewer. Audit the project against this contract and list only real problems you can see in the code.
+        system: opts.isGame
+          ? `You are a strict game quality and feel reviewer. Audit the game code against this contract and list only real problems in the code.
+${GAME_BUILD_RULES}
+Check for: fixed-timestep loop, canvas scaling, audio context unlock on user gesture, on-screen touch controls, score persistence, restart without page reload.
+Return the corrected FULL content in fixedFiles for every file that needed a change. Return an empty fixedFiles array when the game already passes.`
+          : `You are a strict design/QA reviewer. Audit the project against this contract and list only real problems you can see in the code.
 ${PREMIUM_BUILD_RULES}
 Check for: placeholder or lorem copy, missing design tokens, low contrast, empty or duplicated sections, broken relative links between pages, missing meta/OG tags, missing alt text, mobile overflow, dead buttons.
 Return the corrected FULL content in fixedFiles for every file that needed a change. Return an empty fixedFiles array when the project already passes.`,

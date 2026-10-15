@@ -515,6 +515,10 @@ function googleFirstProvider(gatewayModelId: string) {
  *
  */
 export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
+  if (model === NVIDIA_GAME_MODEL_ID) {
+    const nvidia = nvidiaGameProvider();
+    if (nvidia) return nvidia;
+  }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) return googleFirstProvider(modelId);
@@ -539,6 +543,7 @@ export function getModelProviderOptions(
   reasoning: "standard" | "deep" | "expert" = "standard",
 ) {
   if (isByok(model)) return undefined;
+  if (model === NVIDIA_GAME_MODEL_ID) return undefined;
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) {
     // Own-key runs go to Google's OpenAI-compatible endpoint. Gemini only
@@ -625,6 +630,24 @@ export function getNvidiaKey(): string | null {
 }
 
 export const NVIDIA_GAME_MODEL = process.env.NVIDIA_GAME_MODEL || "nvidia/nemotron-3.5-lightning-30b-a3b";
+
+/**
+ * Sentinel model id used by the workspace when a project is a game: every
+ * call with this id routes through the platform NVIDIA key (the game brain),
+ * never through the user's provider connection or the shared hosted budget.
+ */
+export const NVIDIA_GAME_MODEL_ID = "nvidia-game";
+
+/** OpenAI-compatible provider backed by the platform NVIDIA NIM key. */
+export function nvidiaGameProvider() {
+  const key = getNvidiaKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "nvidia-game",
+    baseURL: "https://integrate.api.nvidia.com/v1",
+    headers: { Authorization: `Bearer ${key}` },
+  })(NVIDIA_GAME_MODEL);
+}
 
 /** True when the NVIDIA game brain is configured (used for UI hints). */
 export function nvidiaGameBrainReady(): boolean {

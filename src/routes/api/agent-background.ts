@@ -47,6 +47,7 @@ const bgBodySchema = z.object({
   powerMode: z.boolean().optional(),
   mode: z.enum(["build", "plan"]).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
+  isGame: z.boolean().optional(),
   /** Resume a stalled run instead of starting a new one. */
   resumeRunId: z.string().uuid().optional(),
 });

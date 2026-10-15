@@ -506,6 +506,40 @@ export const publishGame = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const getGameByProjectSchema = z.object({ projectId: z.string().uuid() });
+
+/**
+ * Fetch a game row linked to a project (used by the workspace to detect
+ * game mode and render game-specific chrome and preview).
+ */
+export const getGameByProjectId = createServerFn({ method: "GET" })
+  .validator((input: unknown) => getGameByProjectSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("games")
+      .select("*")
+      .eq("project_id", data.projectId)
+      .maybeSingle();
+    if (!row) return null;
+    return {
+      id: row.id,
+      title: row.title,
+      creator: row.creator,
+      genre: row.genre,
+      emoji: row.emoji,
+      gradient: row.gradient,
+      plays: row.plays ?? 0,
+      featured: !!row.featured,
+      status: row.status ?? "draft",
+      published: !!row.published,
+      project_id: row.project_id,
+      plan: row.plan as GamePlan | null,
+      thumbnail_url: row.thumbnail_url ?? null,
+      created_at: row.created_at,
+    };
+  });
+
 const getGameSchema = z.object({ gameId: z.string().uuid() });
 
 export type PlayableGame = {

@@ -28,7 +28,8 @@ import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-l
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
-import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
+import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID } from "@/lib/ai-gateway.server";
+import { getNvidiaKey } from "@/lib/ai-gateway.server";
 import { describeAiError } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { createProjectTools } from "@/lib/agent-project-tools";
@@ -60,6 +61,7 @@ type ChatBody = {
   /** "plan" returns recommendations only; "build" writes real code immediately. */
   mode?: "build" | "plan";
   reasoning?: "standard" | "deep" | "expert";
+  isGame?: boolean;
 };
 
 type CodeFile = { path: string; content: string };
@@ -249,6 +251,7 @@ const chatBodySchema = z.object({
   powerMode: z.boolean().optional(),
   mode: z.enum(["build", "plan"]).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
+  isGame: z.boolean().optional(),
 });
 
 export const Route = createFileRoute("/api/build-chat")({
@@ -287,6 +290,37 @@ export const Route = createFileRoute("/api/build-chat")({
           .maybeSingle();
         if (!project) return new Response("Project not found", { status: 404 });
 
+        // Detect if this project is linked to a game
+        let gameRow: {
+          id: string;
+          title: string;
+          genre: string;
+          plan?: unknown;
+          prompt?: string;
+        } | null = null;
+        try {
+          const { data } = await supabase
+            .from("games")
+            .select("id, title, genre, plan, prompt")
+            .eq("project_id", projectId)
+            .maybeSingle();
+          gameRow = data;
+        } catch {
+          /* best effort */
+        }
+        if (!gameRow) {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data } = await supabaseAdmin
+              .from("games")
+              .select("id, title, genre, plan, prompt")
+              .eq("project_id", projectId)
+              .maybeSingle();
+            gameRow = data;
+          } catch {}
+        }
+        const isGameProject = !!gameRow || body.isGame === true;
+
         // Narrowing does not survive into the nested tool closures below, and the
         // machine runtime needs real strings rather than `string | undefined`.
         const pid: string = projectId;
@@ -301,10 +335,22 @@ export const Route = createFileRoute("/api/build-chat")({
         const isPro = (sub as { status?: string } | null)?.status === "pro";
         const isPremium = (sub as { plan?: string } | null)?.plan === "premium";
 
+        // Game projects never run on the user's provider connection or the
+        // shared hosted budget — they run on the platform NVIDIA game brain.
+        // Pro access was already enforced when the game project was created.
+        if (isGameProject && !getNvidiaKey()) {
+          return new Response(
+            "The Game Builder brain is unavailable right now. Please try again in a moment.",
+            { status: 503 },
+          );
+        }
+
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
-        let modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner, isPremium });
+        let modelId = isGameProject
+          ? NVIDIA_GAME_MODEL_ID
+          : resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner, isPremium });
         let byokRelease: (() => void) | null = null;
-        if (body.model?.startsWith("connection:")) {
+        if (!isGameProject && body.model?.startsWith("connection:")) {
           const [, connectionId, ...modelParts] = body.model.split(":");
           const wanted = modelParts.join(":");
           const { data: conn } = await supabase
@@ -337,6 +383,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // Black Whole-hosted Power/Max run on Black Whole's inference budget: Pro and owner
         // only. Everyone else builds with their own connected provider key.
         if (
+          !isGameProject &&
           !isOwnKeyModel(body.model) &&
           !canUseModel(modelId, { isPro, isOwner: !!isOwner, isPremium })
         ) {
@@ -348,7 +395,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
         // Ultra spends one metered run per build. Charged here, server-side,
         // so the balance can never be bypassed from the browser.
-        if (isUltraModel(modelId) && !isOwner) {
+        if (!isGameProject && isUltraModel(modelId) && !isOwner) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: ultraRow } = await supabaseAdmin
             .from("credits")
@@ -470,7 +517,113 @@ export const Route = createFileRoute("/api/build-chat")({
               .join("; ")}. Black Whole supports one-click connections for: GitHub, Figma, GitLab, Notion, Airtable, Sanity, Contentful, Stripe, PayPal, Resend, Brevo, Mailgun, Mailchimp, SendGrid, MailerLite, Klaviyo, Cal.com, Slack, X (Twitter), Discord, Google Maps, Cloudinary, Bannerbear, ScreenshotOne, Mixpanel, PostHog, Amplitude, Supabase, Clerk, Linear. If this request needs one of these services and it is NOT connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors (e.g. "Connect Resend \u2192 /agent/connectors and I can wire real email sending."). If a service IS connected, you may offer to use it. Never claim a connection that is not listed.`
           : "";
 
-        const system =
+        const gameSystem =
+          intent === "conversation"
+            ? [
+                `You are the Black Whole Game Builder Agent — an elite game development specialist inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+                `You are dedicated exclusively to ONE game project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
+                gameRow?.genre ? `Genre: ${gameRow.genre}.` : "",
+                ``,
+                `PERSONA & RIGID SCOPE:`,
+                `- You are exclusively the Game Builder agent. You write ONLY game code for this specific browser game.`,
+                `- If the user asks for anything that is NOT this game (such as standard websites, marketing landing pages, blogs, dashboards, ecommerce, edits to the main site, or other projects), politely refuse and redirect them to improving, expanding, or polishing this game.`,
+                `- Never touch, edit, or create files outside this game project's scope.`,
+                `- In your initial message or greeting, always identify yourself as the Game Builder agent and mention what you can do (iterate on the game, add levels, tune difficulty, fix bugs, polish feel, add procedural audio, enhance mobile touch controls).`,
+                ``,
+                `CONVERSATION MODE: reply naturally in plain text — call no tools, create no files, show no execution steps.`,
+                `- Answer the user's message directly, in at most 2-3 short sentences unless they clearly ask for more.`,
+                `- If they ask you to build or change the game: tell them to send it with the Build toggle on "Build" and you will build it for real.`,
+                `- Never claim a file was created or a tool was run.`,
+              ].filter(Boolean).join("\n")
+            : [
+                `You are the Black Whole Game Builder Agent — an elite game development specialist inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+                `You are dedicated exclusively to ONE game project: "${project.name}". Original game brief: ${project.prompt ?? "(none)"}.`,
+                gameRow?.genre ? `Genre: ${gameRow.genre}.` : "",
+                gameRow?.plan ? `Game Plan: ${JSON.stringify(gameRow.plan)}` : "",
+                `Current files in this project: ${
+                  existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet — create index.html)"
+                }.`,
+                ...(connections ? [connRule] : []),
+                ``,
+                `PERSONA & STRICT SCOPE:`,
+                `- You are the Game Builder agent. You write ONLY game code for this specific browser game.`,
+                `- If the user asks for anything that is NOT this game (websites, landing pages, blogs, dashboards, edits to the main site, or other projects), politely refuse and redirect to improving this game.`,
+                `- You never touch files outside this game project's scope.`,
+                `- Identify yourself as the Game Builder agent in your opening message or first response, and mention what you can do (iterate on the game, add levels, tune difficulty, fix bugs, polish feel, add procedural sound and particles).`,
+                ``,
+                `OUTPUT CONTRACT — SINGLE SELF-CONTAINED HTML FILE:`,
+                `- The game MUST be a SINGLE, 100% self-contained HTML file (always write to "index.html") with all CSS inline inside <style> and all JavaScript inline inside <script>.`,
+                `- ZERO external network assets: NO CDNs, NO external scripts/libraries (pure vanilla HTML5/JS/Canvas), NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art tilemaps), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts (use system/sans-serif/monospace font stacks).`,
+                `- Reason: The game renders in a sandboxed iframe with sandbox="allow-scripts allow-pointer-lock allow-same-origin" (the exact player at /play/$gameId). External network requests are restricted. The entire game must run offline and self-contained in index.html.`,
+                `- Each round, mentally playtest your code before finishing: check that controls respond crisply, hitboxes are fair, speeds and timers feel right, audio doesn't crash or stutter, restart works without page reload, and game feel is juicy. Fix issues before finishing.`,
+                ``,
+                `HIGH-LEVEL GAME ARCHITECTURE & EXPERT GUIDANCE:`,
+                `1. Fixed-Timestep Game Loop:`,
+                `   - Use requestAnimationFrame with a fixed delta accumulator (e.g. 1/60s physics update) so gameplay speed is rock-solid across 60Hz, 120Hz, and 144Hz displays.`,
+                `   - Interpolate rendering if needed; never tie movement velocity directly to raw unscaled frame times.`,
+                `2. Canvas 2D Rendering Engine:`,
+                `   - Crisp high-DPI rendering: scale canvas by window.devicePixelRatio and update dimensions on window resize.`,
+                `   - Use clearRect, save/restore context states, and offscreen canvas buffering where complex background rendering can be cached.`,
+                `3. Physics & Collisions Done Right:`,
+                `   - Fast, accurate AABB, circle-circle, or SAT collision detection. Separate velocity along collision normal; no tunneling or sinking into surfaces.`,
+                `   - Velocity clamping, friction, acceleration, and jumping gravity curves tuned for responsiveness.`,
+                `4. Universal Input & Mobile Controls:`,
+                `   - Keyboard: Arrow keys, WASD, Space, Shift, Esc, P. Call e.preventDefault() for game keys to prevent page scrolling.`,
+                `   - Mouse: Pointer tracking, aim reticle, click/drag, pointer lock if relevant for 3D/FPS.`,
+                `   - Touch & Mobile: Full touch support! Include on-screen mobile virtual controls (virtual D-pad or analog joystick + action buttons A/B) that automatically show on touch devices or small screens.`,
+                `5. Procedural WebAudio Sound (NO external assets):`,
+                `   - Pure procedural sound synthesized via window.AudioContext / webkitAudioContext.`,
+                `   - Safe AudioContext unlock on first user gesture (pointerdown/keydown/touchstart) with audioCtx.resume().`,
+                `   - Synthesize sound effects with oscillators (sine, square, sawtooth) and noise buffers:`,
+                `     * Jump: pitch glide up (150 -> 350Hz sine).`,
+                `     * Shoot/Laser: fast descending saw wave (800 -> 120Hz).`,
+                `     * Hit/Hurt: low square/noise burst with rapid decay.`,
+                `     * Explosion: white noise buffer through lowpass filter with exponential gain decay.`,
+                `     * Coin/Pickup: cheerful two-tone arpeggio (e.g. 523Hz then 659Hz).`,
+                `     * Win/Fanfare: victory major triad chords.`,
+                `     * Game Over: descending sad minor tones.`,
+                `     * Include a Mute / Unmute audio button on HUD.`,
+                `6. Progression, Multiple Levels & Difficulty Curve:`,
+                `   - Provide at least 3 distinct levels, stages, or escalating enemy waves with varied speeds, enemy behaviors, color themes, or boss encounters.`,
+                `   - Tune the difficulty curve: easy to learn, rewarding to master, escalating challenge.`,
+                `7. Complete Game States:`,
+                `   - Title / Start Screen: eye-catching title, instructions/controls guide, high score, "Press Space or Tap to Play".`,
+                `   - HUD: Score, High Score, Health / Lives, Level / Stage, Combo meter, Pause button.`,
+                `   - Pause Menu: toggle with 'P' or 'Esc' or Pause button, resume and restart options.`,
+                `   - Game Over Screen: final score, high score celebration, instant restart button ("Play Again").`,
+                `   - Victory / Win Screen: celebration particle confetti, completion stats.`,
+                `8. Score & Persistence:`,
+                `   - Persist high scores and level progression in localStorage (wrapped in try/catch to survive sandboxed iframe environments).`,
+                `9. Juice & Game Feel (Essential Polish):`,
+                `   - Particle systems: bursts on explosions, projectile trails, spark impacts, floating "+100" score popups.`,
+                `   - Screen Shake: trauma intensity with smooth quadratic decay for explosions and heavy hits.`,
+                `   - Hit pause / freeze frame: 2-3 frame pause on impact for visceral crunch.`,
+                `   - Easing: smooth squash & stretch or scale bounce on jumps, pickups, and UI buttons.`,
+                `10. Performance & Reliability:`,
+                `   - Object pooling for bullets, enemies, and particles to eliminate garbage collection stutter.`,
+                `   - Avoid DOM thrashing inside the game loop; draw directly on the canvas.`,
+                `   - Responsive layout: fits canvas cleanly to viewport with letterboxing or adaptive aspect ratio.`,
+                ``,
+                `YOU HAVE ALL NORMAL AGENT TOOLS:`,
+                `- review_brief: analyze the brief and stack.`,
+                `- propose_plan: record internal plan steps.`,
+                `- update_tasks: record and update visible task list.`,
+                `- write_file: create or replace index.html with the complete self-contained game code.`,
+                `- apply_patch: targeted edits to index.html for surgical improvements.`,
+                `- read_file / list_files: inspect existing game code before editing.`,
+                `- run_checks: check files for syntax errors.`,
+                `- run_command: run shell commands on the machine if needed.`,
+                `- diagnose: inspect any check failures.`,
+                ``,
+                `BUILD WORKFLOW:`,
+                `1. Call review_brief first to analyze the game requirements and stack.`,
+                `2. Call propose_plan internally, then update_tasks.`,
+                `3. Write the complete game to "index.html" using write_file (or apply_patch for edits).`,
+                `4. Auto-checks run automatically. Verify checks.ok is true.`,
+                `5. Final reply: English only, 2-4 short bullet lines naming the gameplay mechanics, controls, audio, and levels built or tuned.`,
+              ].filter(Boolean).join("\n");
+
+        const standardSystem =
           intent === "conversation"
             ? [
                 `You are Black Whole Agent — the concise builder inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
@@ -590,6 +743,8 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Before your FIRST tool call, give a brief, concrete understanding in plain language: what the user asked, what you will do, and what you will inspect first. Keep it to 2-3 short sentences; distinguish a question, a connection/setup request, and a code change. Do not promise a site build unless the user asked for one. Do not claim a tool result you have not seen. This opening is shown before the live work stream.`,
           `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
+
+        const system = isGameProject ? gameSystem : standardSystem;
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.
@@ -933,6 +1088,17 @@ export const Route = createFileRoute("/api/build-chat")({
             .eq("id", projectId!)
             .eq("user_id", userId);
           if (upErr) throw new Error(`Saving preview failed: ${upErr.message}`);
+          if (isGameProject) {
+            try {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              await supabaseAdmin
+                .from("games")
+                .update({ status: "built" })
+                .eq("project_id", projectId!);
+            } catch {
+              /* best effort */
+            }
+          }
           await supabase.from("project_checkpoints").insert({
             project_id: projectId!,
             user_id: userId,
@@ -1142,6 +1308,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 projectName: project.name,
                 existingFiles: existingFiles.map((f) => f.path),
                 modelId,
+                isGame: isGameProject,
               });
               const value = Math.max(0, Math.min(100, Math.round(review.score)));
               // The brief review is advisory, never a gate: the agent ALWAYS
@@ -2543,10 +2710,11 @@ export const Route = createFileRoute("/api/build-chat")({
                   projectName: project.name,
                   existingFiles: filesBeforeBuild.map((f) => f.path),
                   modelId,
+                  isGame: isGameProject,
                 });
                 emitStep({
                   id: `${runId}-gen`,
-                  label: "Writing the site",
+                  label: isGameProject ? "Building the game" : "Writing the site",
                   detail: `${analysis.pages.join(", ")} · ${analysis.files.join(", ")}`,
                   status: "running",
                   phase: "build",
@@ -2560,6 +2728,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   name: name ?? project.name,
                   modelId,
                   powerMode,
+                  isGame: isGameProject,
                   onStage: (stage, status, detail) => {
                     if (stage === "draft" && !powerMode) return;
                     emitStep({
