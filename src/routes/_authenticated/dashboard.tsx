@@ -106,7 +106,7 @@ function RotatingHeadline() {
 const FEATURED_TEMPLATES: WebsiteTemplate[] = (() => {
   const pick = (category: WebsiteTemplate["category"]) =>
     WEBSITE_TEMPLATES.find((t) => t.category === category);
-  return [
+  return ([
     "saas",
     "portfolio",
     "ecommerce",
@@ -115,7 +115,7 @@ const FEATURED_TEMPLATES: WebsiteTemplate[] = (() => {
     "blog",
     "fitness",
     "startup",
-  ]
+  ] as WebsiteTemplate["category"][])
     .map(pick)
     .filter((t): t is WebsiteTemplate => Boolean(t));
 })();

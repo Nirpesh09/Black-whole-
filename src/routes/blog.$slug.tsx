@@ -9,7 +9,8 @@ export const Route = createFileRoute("/blog/$slug")({
     if (!post) throw notFound();
     return post;
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData: ld }) => {
+    const loaderData = ld!;
     const url = `https://blackwhole.online/blog/${loaderData.slug}`;
     return {
       meta: [
@@ -128,7 +129,7 @@ function BlogPostPage() {
             </details>
           ))}
         </div>
-      </Section>)
+      </Section>}
       <nav
         className="grid gap-3 border-t pt-8 sm:grid-cols-2"
         style={{ borderColor: P.border }}

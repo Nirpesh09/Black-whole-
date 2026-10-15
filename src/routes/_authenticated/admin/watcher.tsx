@@ -70,14 +70,14 @@ function WatcherAdminPage() {
       setIsAdmin(admin.isAdmin);
       if (!admin.isAdmin) return;
       const [v, e, b, s, tp, er, sp, ra] = await Promise.all([
-        listVisitors({ limit: 100, offset: 0 }),
-        listWatcherErrors({ limit: 100 }),
+        listVisitors({ data: { limit: 100, offset: 0 } }),
+        listWatcherErrors({ data: { limit: 100 } }),
         listBans(),
         getOverviewStats(),
-        getTopPages({ limit: 10, days: 7 }),
-        getErrorRate({ days: 7 }),
-        getSlowPages({ limit: 10, days: 7 }),
-        listRecentActions({ limit: 30 }),
+        getTopPages({ data: { limit: 10, days: 7 } }),
+        getErrorRate({ data: { days: 7 } }),
+        getSlowPages({ data: { limit: 10, days: 7 } }),
+        listRecentActions({ data: { limit: 30 } }),
       ]);
       setVisitors(v.visitors);
       setErrors(e.errors);
@@ -105,13 +105,13 @@ function WatcherAdminPage() {
         banExpiry === "permanent"
           ? undefined
           : new Date(Date.now() + parseInt(banExpiry, 10) * 3600 * 1000).toISOString();
-      await banVisitor({
+      await banVisitor({ data: {
         ipHash: banTarget.ipHash,
         reason: banReason.trim(),
         expiresAt,
         userId: banTarget.userId || undefined,
         banAccount: banAccount && !!banTarget.userId,
-      });
+      } });
       setActionMsg(`Banned ${banTarget.ip}${banAccount && banTarget.userId ? " (+ account)" : ""}`);
       setBanTarget(null);
       setBanReason("");
@@ -124,7 +124,7 @@ function WatcherAdminPage() {
 
   const doUnban = async (ipHash: string, userId?: string | null) => {
     try {
-      await unbanVisitor({ ipHash, userId: userId || undefined });
+      await unbanVisitor({ data: { ipHash, userId: userId || undefined } });
       setActionMsg("Ban removed");
       await load();
     } catch (err) {
@@ -135,7 +135,7 @@ function WatcherAdminPage() {
   const doAnalyze = async (visitorId: string) => {
     setAnalyzing(visitorId);
     try {
-      const r = await analyzeVisitor({ visitorId });
+      const r = await analyzeVisitor({ data: { visitorId } });
       setActionMsg(
         `Risk ${r.riskScore}/100 — ${r.signals.join("; ") || "no signals"}${r.autoBanned ? " — AUTO-BANNED" : ""}`,
       );
