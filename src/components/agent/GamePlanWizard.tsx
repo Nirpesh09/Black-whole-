@@ -210,7 +210,7 @@ export function GamePlanWizard({
           setDone(true);
         };
         if (gameId) {
-          finalizeGamePlan({
+          finalize({
             data: { gameId, prompt, genre, answers: [...transcript, { stage: q.stage, answer: choice }] },
           })
             .then((r) => {
