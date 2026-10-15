@@ -144,11 +144,11 @@ function Workspace() {
       .catch(() => {
         // Falls back to the inline srcDoc preview below. Report it: a failed
         // preview-URL mint is otherwise invisible to Watcher.
-        void reportWatcherError({
+        void reportWatcherError({ data: {
           errorType: "preview_fail",
           message: `Could not mint signed preview URL for project ${projectId}; fell back to inline srcDoc preview.`,
           url: typeof window !== "undefined" ? window.location.href : "",
-        }).catch(() => {
+        } }).catch(() => {
           /* watcher reporting must never break the workspace */
         });
       });

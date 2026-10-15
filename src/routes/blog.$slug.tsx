@@ -9,7 +9,8 @@ export const Route = createFileRoute("/blog/$slug")({
     if (!post) throw notFound();
     return post;
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData: ld }) => {
+    const loaderData = ld!;
     const url = `https://blackwhole.online/blog/${loaderData.slug}`;
     return {
       meta: [

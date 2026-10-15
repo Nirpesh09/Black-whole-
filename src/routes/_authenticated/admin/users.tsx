@@ -73,7 +73,7 @@ function UsersAdminPage() {
       const admin = await amIAdmin();
       setIsAdmin(admin.isAdmin);
       if (!admin.isAdmin) return;
-      const r = await listAllUsers({ limit: PAGE_SIZE, offset, search, status });
+      const r = await listAllUsers({ data: { limit: PAGE_SIZE, offset, search, status } });
       setUsers(r.users as UserRow[]);
       setTotal(r.total);
     } catch (err) {
@@ -99,14 +99,14 @@ function UsersAdminPage() {
         banExpiry === "permanent"
           ? undefined
           : new Date(Date.now() + parseInt(banExpiry, 10) * 3600 * 1000).toISOString();
-      await banVisitor({
+      await banVisitor({ data: {
         ipHash: banTarget.ipHash,
         reason: banReason.trim(),
         expiresAt,
         userId: banTarget.userId || undefined,
         userEmail: banTarget.email || undefined,
         banAccount: banAccount && !!banTarget.userId,
-      });
+      } });
       setActionMsg(
         `Banned ${banTarget.name} (${banTarget.ip})${banAccount && banTarget.userId ? " + account" : ""}`,
       );
@@ -121,7 +121,7 @@ function UsersAdminPage() {
 
   const doUnban = async (u: UserRow) => {
     try {
-      await unbanVisitor({ ipHash: u.ipHash, userId: u.userId || undefined });
+      await unbanVisitor({ data: { ipHash: u.ipHash, userId: u.userId || undefined } });
       setActionMsg(`Unbanned ${u.name}`);
       await load();
     } catch (err) {

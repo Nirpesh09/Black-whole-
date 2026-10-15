@@ -115,7 +115,7 @@ const FEATURED_TEMPLATES: WebsiteTemplate[] = (() => {
     "blog",
     "fitness",
     "startup",
-  ]
+  ] as WebsiteCategory[]
     .map(pick)
     .filter((t): t is WebsiteTemplate => Boolean(t));
 })();
