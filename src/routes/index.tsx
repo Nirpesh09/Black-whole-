@@ -96,7 +96,10 @@ export const Route = createFileRoute("/")({
         content:
           "Black Whole AI (blackwhole.online) is the free vibe coding tool and AI website builder. Describe your idea in plain English — it researches, plans, writes, verifies and publishes a real website in seconds. Free to start.",
       },
-      { property: "og:title", content: "Black Whole AI — Free Vibe Coding Tool | AI Website Builder" },
+      {
+        property: "og:title",
+        content: "Black Whole AI — Free Vibe Coding Tool | AI Website Builder",
+      },
       {
         property: "og:description",
         content:
@@ -225,7 +228,8 @@ const TESTIMONIALS = [
       "Black Whole delivered a clean, production-ready landing page in 12 minutes. The code was so clean we pushed directly to GitHub and shipped to Vercel without rewriting a single component.",
     author: "Sarah Lin",
     role: "Founder & CEO at LayerZero Labs",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
+    avatar:
+      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
     metric: "Shipped in 12 min",
   },
   {
@@ -233,7 +237,8 @@ const TESTIMONIALS = [
       "The fact that it actually validates external asset links and compiles real TypeScript files instead of generating hallucinated preview screens is a game changer for technical teams.",
     author: "Marcus Vance",
     role: "Principal Frontend Engineer",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80",
+    avatar:
+      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80",
     metric: "0 compile errors",
   },
   {
@@ -241,7 +246,8 @@ const TESTIMONIALS = [
       "We replaced a full prototyping cycle. We paste reference URLs, answer two quick questions, and the agent writes custom Tailwind code that matches our exact brand identity.",
     author: "Elena Rostova",
     role: "Head of Product Design at NeonWave",
-    avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120&auto=format&fit=crop&q=80",
+    avatar:
+      "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120&auto=format&fit=crop&q=80",
     metric: "4x faster iteration",
   },
 ];
@@ -373,16 +379,29 @@ function PublicLanding({
     writePhaseChoice(next);
   }
 
-  // ── Hero scroll choreography ───────────────────────────────
+  // ── Hero scroll choreography & dynamic camera angle ─────────
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress: heroProgress } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
   });
-  const heroCopyY = useTransform(heroProgress, [0, 1], [0, 160]);
+  const heroCopyY = useTransform(heroProgress, [0, 1], [0, 180]);
   const heroCopyOpacity = useTransform(heroProgress, [0, 0.65], [1, 0]);
-  const heroSceneScale = useTransform(heroProgress, [0, 1], [1, 1.22]);
+  const heroSceneScale = useTransform(heroProgress, [0, 1], [1, 1.25]);
   const heroSceneOpacity = useTransform(heroProgress, [0, 0.95], [1, 0.2]);
+
+  // Dynamically tilt camera elevation and push distance as user scrolls
+  const [dynamicElev, setDynamicElev] = useState(0.17);
+  const [dynamicDist, setDynamicDist] = useState(27);
+
+  useEffect(() => {
+    if (reduce) return;
+    return heroProgress.on("change", (v) => {
+      // 0.17 edge-on at top, tilting to 0.38 oblique angle as user scrolls down
+      setDynamicElev(0.17 + v * 0.21);
+      setDynamicDist(27 + v * 6);
+    });
+  }, [heroProgress, reduce]);
 
   // ── Header: glass pill elevation on scroll ───────────────
   const [scrolled, setScrolled] = useState(false);
@@ -399,7 +418,10 @@ function PublicLanding({
 
     if (!authed) {
       savePendingPrompt(brief);
-      navigate({ to: "/auth", search: { redirect: "/dashboard", verify: undefined, email: undefined } });
+      navigate({
+        to: "/auth",
+        search: { redirect: "/dashboard", verify: undefined, email: undefined },
+      });
       return;
     }
 
@@ -483,8 +505,8 @@ function PublicLanding({
           transition={{ duration: 0.8, delay: 0.15, ease: EASE }}
           className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
             scrolled || menuOpen
-              ? "py-3 border-b border-white/10 bg-background/80 backdrop-blur-2xl shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
-              : "py-5 border-b border-transparent bg-transparent"
+              ? "py-2.5 sm:py-3 border-b border-white/10 bg-background/80 backdrop-blur-2xl shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
+              : "py-5 sm:py-6 border-b border-transparent bg-transparent"
           }`}
         >
           <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-8">
@@ -557,7 +579,7 @@ function PublicLanding({
                     : "Pinned by you — click to return to the clock."
                 }
                 aria-label={`Homepage mood: ${night ? "night" : "day"}.`}
-                className="hidden items-center gap-2 rounded-full border border-white/15 bg-background/50 px-3.5 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur-xl transition-all hover:border-primary/50 hover:text-foreground hover:shadow-[0_0_16px_rgba(56,217,245,0.2)] sm:flex"
+                className="hidden items-center gap-2 rounded-full border border-white/15 bg-background/50 px-3.5 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur-xl transition-all hover:border-primary/50 hover:text-foreground hover:shadow-[0_0_16px_rgba(56,217,245,0.2)] sm:flex cursor-pointer"
               >
                 <motion.span
                   key={phase}
@@ -587,7 +609,10 @@ function PublicLanding({
               ) : (
                 <>
                   <GlossyButton asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-                    <Link to="/auth" search={{ redirect: "/dashboard", verify: undefined, email: undefined }}>
+                    <Link
+                      to="/auth"
+                      search={{ redirect: "/dashboard", verify: undefined, email: undefined }}
+                    >
                       Log in
                     </Link>
                   </GlossyButton>
@@ -598,7 +623,10 @@ function PublicLanding({
                     magnetic={true}
                     shimmerBorder={true}
                   >
-                    <Link to="/auth" search={{ redirect: "/dashboard", verify: undefined, email: undefined }}>
+                    <Link
+                      to="/auth"
+                      search={{ redirect: "/dashboard", verify: undefined, email: undefined }}
+                    >
                       Start free
                     </Link>
                   </GlossyButton>
@@ -687,7 +715,7 @@ function PublicLanding({
             ref={heroRef}
             className="relative isolate flex min-h-[100svh] items-center justify-center overflow-hidden pt-20 pb-16 sm:pt-24"
           >
-            {/* 3D Schwarzschild Black Hole simulation */}
+            {/* 3D Schwarzschild Black Hole simulation with dynamic elevation on scroll */}
             <motion.div
               style={{ scale: reduce ? 1 : heroSceneScale, opacity: reduce ? 1 : heroSceneOpacity }}
               className="absolute inset-0 -z-10 will-change-transform"
@@ -696,8 +724,9 @@ function PublicLanding({
                 day={!night}
                 center={[0.5, 0.47]}
                 interactive={true}
-                elevation={0.17}
-                distance={27}
+                elevation={dynamicElev}
+                distance={dynamicDist}
+                quality="high"
               />
             </motion.div>
 
@@ -705,21 +734,21 @@ function PublicLanding({
             <div
               className={`pointer-events-none absolute inset-0 -z-10 ${
                 night
-                  ? "bg-[radial-gradient(ellipse_65%_55%_at_50%_48%,color-mix(in_oklab,var(--background)_32%,transparent),transparent_72%),linear-gradient(to_bottom,color-mix(in_oklab,var(--background)_45%,transparent),transparent_25%,transparent_70%,var(--background)_100%)]"
-                  : "bg-[radial-gradient(ellipse_65%_55%_at_50%_48%,color-mix(in_oklab,var(--background)_35%,transparent),transparent_72%),linear-gradient(to_bottom,color-mix(in_oklab,var(--background)_50%,transparent),transparent_25%,transparent_68%,var(--background)_100%)]"
+                  ? "bg-[radial-gradient(ellipse_65%_55%_at_50%_48%,color-mix(in_oklab,var(--background)_30%,transparent),transparent_72%),linear-gradient(to_bottom,color-mix(in_oklab,var(--background)_42%,transparent),transparent_25%,transparent_70%,var(--background)_100%)]"
+                  : "bg-[radial-gradient(ellipse_65%_55%_at_50%_48%,color-mix(in_oklab,var(--background)_32%,transparent),transparent_72%),linear-gradient(to_bottom,color-mix(in_oklab,var(--background)_48%,transparent),transparent_25%,transparent_68%,var(--background)_100%)]"
               }`}
             />
 
             {/* Ambient particle dust */}
             <Particles
               className="absolute inset-0 -z-10 opacity-60"
-              quantity={50}
-              size={0.6}
+              quantity={60}
+              size={0.65}
               color="#c4b5fd"
             />
 
             {/* Spotlight follows pointer */}
-            <Spotlight className="-z-10" size={780} opacity={0.14} />
+            <Spotlight className="-z-10" size={820} opacity={0.16} />
 
             {/* Neural drift behind hero copy */}
             <NeuralVortexBackground className="-z-10 opacity-45" particleCount={110} />
@@ -743,7 +772,7 @@ function PublicLanding({
                 Real files · Real checks · No theatre
               </motion.div>
 
-              {/* Master Headline */}
+              {/* Master Headline with 3D CharStagger & Iridescent Sheen */}
               <h1
                 className="mt-8 text-center font-display text-[clamp(2.8rem,7.8vw,5.8rem)] font-bold leading-[0.98] tracking-[-0.045em] text-balance"
                 style={{ perspective: 1000 }}
@@ -798,14 +827,14 @@ function PublicLanding({
                     key={sug}
                     type="button"
                     onClick={() => setPrompt(sug.replace(/^[^\s]+\s*/, ""))}
-                    className="group/sug relative rounded-full border border-white/12 bg-card/40 px-3.5 py-1 text-xs text-muted-foreground backdrop-blur-md transition-all hover:border-primary/50 hover:bg-primary/10 hover:text-foreground hover:shadow-[0_0_16px_color-mix(in_oklab,var(--primary)_20%,transparent)]"
+                    className="group/sug relative rounded-full border border-white/15 bg-card/50 px-3.5 py-1 text-xs text-muted-foreground backdrop-blur-md transition-all hover:border-primary/50 hover:bg-primary/10 hover:text-foreground hover:shadow-[0_0_16px_color-mix(in_oklab,var(--primary)_20%,transparent)] cursor-pointer"
                   >
                     <span>{sug}</span>
                   </button>
                 ))}
               </motion.div>
 
-              {/* Primary Conversion CTAs */}
+              {/* Primary Conversion CTAs with Phase 2 GlossyButton system */}
               <motion.div
                 initial={reduce ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -814,14 +843,17 @@ function PublicLanding({
               >
                 <GlossyButton
                   size="hero"
-                  variant="primary"
+                  variant="hero"
                   magnetic={true}
                   shimmerBorder={true}
                   onClick={() => {
                     if (prompt.trim()) {
                       void start(prompt);
                     } else if (!authed) {
-                      navigate({ to: "/auth", search: { redirect: "/dashboard", verify: undefined, email: undefined } });
+                      navigate({
+                        to: "/auth",
+                        search: { redirect: "/dashboard", verify: undefined, email: undefined },
+                      });
                     } else {
                       navigate({ to: "/dashboard" });
                     }
@@ -832,12 +864,7 @@ function PublicLanding({
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </GlossyButton>
 
-                <GlossyButton
-                  asChild
-                  size="hero"
-                  variant="secondary"
-                  className="w-full sm:w-auto"
-                >
+                <GlossyButton asChild size="hero" variant="secondary" className="w-full sm:w-auto">
                   <a href="#live-demo">
                     <Sparkles className="h-4 w-4 text-primary" />
                     <span>Explore live preview</span>
@@ -902,7 +929,9 @@ function PublicLanding({
                       <dd className="font-display text-6xl font-bold tracking-tight text-primary [text-shadow:0_0_40px_color-mix(in_oklab,var(--primary)_35%,transparent)]">
                         <CountUp value={stat.value} duration={1.4} />
                       </dd>
-                      <dt className="mt-3 text-sm font-medium text-muted-foreground">{stat.label}</dt>
+                      <dt className="mt-3 text-sm font-medium text-muted-foreground">
+                        {stat.label}
+                      </dt>
                     </motion.div>
                   ))}
                 </dl>
@@ -956,9 +985,15 @@ function PublicLanding({
                     "Checkpoints every step",
                     "Keys encrypted at rest",
                   ].map((line, i) => (
-                    <span key={`${line}-${i}`} className="flex items-center gap-10 whitespace-nowrap">
+                    <span
+                      key={`${line}-${i}`}
+                      className="flex items-center gap-10 whitespace-nowrap"
+                    >
                       {line}
-                      <span className="h-1.5 w-1.5 rounded-full bg-primary/60 shadow-[0_0_8px_var(--primary)]" aria-hidden="true" />
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-primary/60 shadow-[0_0_8px_var(--primary)]"
+                        aria-hidden="true"
+                      />
                     </span>
                   ))}
                 </div>
@@ -1053,7 +1088,8 @@ function PublicLanding({
                         </h2>
                         <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
                           Files written, commands run, checks passed — the activity panel shows the
-                          real transcript as it happens. Nothing is claimed until a tool confirms it.
+                          real transcript as it happens. Nothing is claimed until a tool confirms
+                          it.
                         </p>
                       </div>
                     </div>
@@ -1109,7 +1145,9 @@ function PublicLanding({
                               {mode.premium ? "Premium" : "Pro"}
                             </span>
                           </div>
-                          <p className="mt-3 text-sm leading-6 text-muted-foreground">{mode.hint}</p>
+                          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                            {mode.hint}
+                          </p>
                           <dl className="mt-5 space-y-2 border-t border-border/60 pt-4 text-xs">
                             <div className="flex items-center justify-between gap-3">
                               <dt className="text-muted-foreground">Refinement pass</dt>
@@ -1137,7 +1175,10 @@ function PublicLanding({
 
                 {/* BYOK High-impact spotlight banner */}
                 <Reveal delay={0.2} className="mt-6">
-                  <TiltCard intensity={2.5} className="studio-panel overflow-hidden p-6 sm:p-8 border border-primary/30">
+                  <TiltCard
+                    intensity={2.5}
+                    className="studio-panel overflow-hidden p-6 sm:p-8 border border-primary/30"
+                  >
                     <BorderBeam
                       size={100}
                       duration={7}
@@ -1155,8 +1196,9 @@ function PublicLanding({
                         </h3>
                         <p className="mt-2.5 max-w-2xl text-sm leading-6 text-muted-foreground">
                           OpenAI, Anthropic, Google AI Studio, Mistral, OpenRouter, DeepSeek,
-                          Together, Bedrock or any OpenAI-compatible endpoint. Saving a key validates
-                          it live and retrieves the model list your account is entitled to — zero lock-in.
+                          Together, Bedrock or any OpenAI-compatible endpoint. Saving a key
+                          validates it live and retrieves the model list your account is entitled to
+                          — zero lock-in.
                         </p>
                       </div>
                       <GlossyButton
@@ -1218,16 +1260,96 @@ function PublicLanding({
                             </div>
                           </div>
 
-                          {/* Animated micro-vignette badge */}
-                          <div className="mt-6 rounded-xl border border-border/80 bg-background/50 px-3 py-2 font-mono text-xs text-muted-foreground flex items-center justify-between">
-                            <span className="flex items-center gap-1.5 truncate">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                              {item.badge}
-                            </span>
-                            <span className="text-[10px] uppercase font-bold text-primary shrink-0">
-                              Verified
-                            </span>
-                          </div>
+                          {/* Bespoke interactive micro-vignette based on capability */}
+                          {item.title === "Publish in one click" ? (
+                            <div className="mt-6 rounded-xl border border-white/15 bg-black/50 p-3.5 backdrop-blur-md">
+                              <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-2">
+                                <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                                  <Lock size={12} className="text-emerald-400" />
+                                  <span className="text-foreground font-semibold">
+                                    https://my-saas.blackwhole.live
+                                  </span>
+                                </div>
+                                <span className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9px] font-bold text-emerald-400 border border-emerald-500/30">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+                                  HTTP 200 OK
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                <span>Edge deployed in 40ms</span>
+                                <span className="font-mono text-primary text-[11px] font-semibold">
+                                  SSL Active
+                                </span>
+                              </div>
+                            </div>
+                          ) : item.title === "Take the code with you" ? (
+                            <div className="mt-6 rounded-xl border border-white/15 bg-black/60 p-3.5 font-mono text-xs backdrop-blur-md">
+                              <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1.5">
+                                <span className="text-foreground/80">bash — git-sync</span>
+                                <span className="text-emerald-400 flex items-center gap-1">
+                                  ● sync:ok
+                                </span>
+                              </div>
+                              <div className="text-emerald-400 text-[11.5px] leading-relaxed">
+                                <p>
+                                  <span className="text-primary">$</span> git push origin main
+                                </p>
+                                <p className="text-muted-foreground/90">
+                                  Writing objects: 100% (42/42), done.
+                                </p>
+                                <p className="text-emerald-400 font-semibold">
+                                  ✓ Synced to github.com/user/site
+                                </p>
+                              </div>
+                            </div>
+                          ) : item.title === "Undo anything" ? (
+                            <div className="mt-6 rounded-xl border border-white/15 bg-black/50 p-3 backdrop-blur-md">
+                              <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground mb-2">
+                                <span>checkpoints timeline</span>
+                                <span className="text-primary font-bold">1-click restore</span>
+                              </div>
+                              <div className="grid grid-cols-4 gap-1.5">
+                                {["Brief", "Plan", "Code", "Checks"].map((step, idx) => (
+                                  <div
+                                    key={step}
+                                    className={cn(
+                                      "rounded-lg border px-1.5 py-1 text-center transition-all",
+                                      idx === 3
+                                        ? "border-primary/50 bg-primary/20 text-primary shadow-[0_0_12px_rgba(56,217,245,0.25)]"
+                                        : "border-white/10 bg-white/5 text-muted-foreground",
+                                    )}
+                                  >
+                                    <div className="text-[10px] font-mono font-bold">
+                                      cp-{idx + 1}
+                                    </div>
+                                    <div className="text-[8.5px] uppercase tracking-wider">
+                                      {step}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="mt-6 rounded-xl border border-white/15 bg-black/50 p-3.5 backdrop-blur-md">
+                              <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground mb-2">
+                                <span className="flex items-center gap-1.5 text-primary">
+                                  <ShieldCheck size={13} /> AES-256-GCM Envelope
+                                </span>
+                                <span className="text-emerald-400">Zero-knowledge</span>
+                              </div>
+                              <div className="flex items-center justify-between rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-muted-foreground">Key:</span>
+                                  <span className="tracking-widest text-foreground font-semibold">
+                                    sk-proj-••••••••9b2a
+                                  </span>
+                                </div>
+                                <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                                  Decrypted memory-only
+                                </span>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </GlareCard>
                     </Reveal>
@@ -1249,9 +1371,9 @@ function PublicLanding({
                     What Black Whole will not do
                   </h2>
                   <p className="mt-5 text-base leading-7 text-muted-foreground">
-                    It also writes convincingly about your business — which is exactly why you should
-                    check it. Anything factual you did not supply (hours, prices, phone numbers) is a
-                    placeholder and must be replaced before you publish.
+                    It also writes convincingly about your business — which is exactly why you
+                    should check it. Anything factual you did not supply (hours, prices, phone
+                    numbers) is a placeholder and must be replaced before you publish.
                   </p>
                 </Reveal>
                 <Parallax offset={30}>
@@ -1353,7 +1475,10 @@ function PublicLanding({
                 <div className="mt-14 grid gap-6 md:grid-cols-3">
                   {TESTIMONIALS.map((item, i) => (
                     <Reveal key={item.author} delay={i * 0.1}>
-                      <TiltCard intensity={4} className="studio-panel h-full p-6 sm:p-7 border border-white/10 flex flex-col justify-between">
+                      <TiltCard
+                        intensity={4}
+                        className="studio-panel h-full p-6 sm:p-7 border border-white/10 flex flex-col justify-between"
+                      >
                         <div>
                           {/* 5 Stars */}
                           <div className="flex items-center gap-1 text-amber-400 mb-4">
@@ -1371,11 +1496,13 @@ function PublicLanding({
                             <img
                               src={item.avatar}
                               alt={item.author}
-                              className="h-10 w-10 rounded-full object-cover border-2 border-primary/40"
+                              className="h-10 w-10 rounded-full object-cover border-2 border-primary/40 shadow-sm"
                               loading="lazy"
                             />
                             <div>
-                              <h4 className="text-sm font-semibold text-foreground">{item.author}</h4>
+                              <h4 className="text-sm font-semibold text-foreground">
+                                {item.author}
+                              </h4>
                               <p className="text-xs text-muted-foreground">{item.role}</p>
                             </div>
                           </div>
@@ -1393,7 +1520,10 @@ function PublicLanding({
 
           {/* ── PRICING TEASER ────────────────────────────────── */}
           <FadeIn y={18} className="block">
-            <section id="pricing" className="scroll-mt-20 border-t border-border/60 px-4 py-24 sm:px-8">
+            <section
+              id="pricing"
+              className="scroll-mt-20 border-t border-border/60 px-4 py-24 sm:px-8"
+            >
               <div className="mx-auto max-w-6xl">
                 <Reveal>
                   <SectionHead
@@ -1426,7 +1556,9 @@ function PublicLanding({
 
                         <div>
                           <div className="flex items-center justify-between">
-                            <h3 className="font-display text-xl font-bold text-foreground">{tier.name}</h3>
+                            <h3 className="font-display text-xl font-bold text-foreground">
+                              {tier.name}
+                            </h3>
                             {tier.featured && (
                               <span className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-primary-foreground shadow-sm">
                                 Most Popular
@@ -1434,14 +1566,21 @@ function PublicLanding({
                             )}
                           </div>
                           <div className="mt-4 flex items-baseline gap-1">
-                            <span className="font-display text-4xl font-bold text-foreground">{tier.price}</span>
+                            <span className="font-display text-4xl font-bold text-foreground">
+                              {tier.price}
+                            </span>
                             <span className="text-xs text-muted-foreground">/{tier.period}</span>
                           </div>
-                          <p className="mt-3 text-sm leading-6 text-muted-foreground">{tier.description}</p>
+                          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                            {tier.description}
+                          </p>
 
                           <ul className="mt-6 space-y-3 border-t border-border/60 pt-6 text-sm">
                             {tier.features.map((f) => (
-                              <li key={f} className="flex items-center gap-2.5 text-muted-foreground">
+                              <li
+                                key={f}
+                                className="flex items-center gap-2.5 text-muted-foreground"
+                              >
                                 <Check size={16} className="text-primary shrink-0" />
                                 <span>{f}</span>
                               </li>
@@ -1565,14 +1704,14 @@ function PublicLanding({
                     Your first build takes about ten minutes
                   </h2>
                   <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-muted-foreground [text-shadow:0_1px_14px_var(--background)]">
-                    Most of that is you deciding what the site should say. Start with a brief, answer
-                    two or three questions, then correct the result in one sentence rather than
-                    rewriting the prompt.
+                    Most of that is you deciding what the site should say. Start with a brief,
+                    answer two or three questions, then correct the result in one sentence rather
+                    than rewriting the prompt.
                   </p>
                   <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
                     <GlossyButton
                       size="hero"
-                      variant="primary"
+                      variant="hero"
                       magnetic={true}
                       shimmerBorder={true}
                       onClick={() =>
@@ -1580,7 +1719,11 @@ function PublicLanding({
                           ? navigate({ to: "/dashboard" })
                           : navigate({
                               to: "/auth",
-                              search: { redirect: "/dashboard", verify: undefined, email: undefined },
+                              search: {
+                                redirect: "/dashboard",
+                                verify: undefined,
+                                email: undefined,
+                              },
                             })
                       }
                       className="w-full sm:w-auto"
@@ -1623,7 +1766,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between text-left text-[15.5px] font-semibold text-foreground group"
+        className="flex w-full items-center justify-between text-left text-[15.5px] font-semibold text-foreground group cursor-pointer"
         aria-expanded={open}
       >
         <span className="group-hover:text-primary transition-colors pr-6">{q}</span>
@@ -1752,17 +1895,26 @@ function SiteFooter() {
           </p>
           <ul className="flex gap-5">
             <li>
-              <Link to="/privacy" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+              <Link
+                to="/privacy"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
                 Privacy
               </Link>
             </li>
             <li>
-              <Link to="/terms" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+              <Link
+                to="/terms"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
                 Terms
               </Link>
             </li>
             <li>
-              <Link to="/cookies" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+              <Link
+                to="/cookies"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
                 Cookies
               </Link>
             </li>

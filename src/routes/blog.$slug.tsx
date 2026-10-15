@@ -68,17 +68,15 @@ function BlogPostPage() {
   };
 
   return (
-    <PageShell
-      eyebrow="Blog"
-      title={post.title}
-      intro={post.description}
-      updated={post.date}
-    >
+    <PageShell eyebrow="Blog" title={post.title} intro={post.description} updated={post.date}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <div className="flex flex-wrap items-center gap-2 border-b pb-6" style={{ borderColor: P.border }}>
+      <div
+        className="flex flex-wrap items-center gap-2 border-b pb-6"
+        style={{ borderColor: P.border }}
+      >
         {(post.tags ?? []).map((t) => (
           <span
             key={t}
@@ -88,7 +86,10 @@ function BlogPostPage() {
             {t}
           </span>
         ))}
-        <span className="ml-auto inline-flex items-center gap-1.5 text-[12.5px]" style={{ color: P.muted }}>
+        <span
+          className="ml-auto inline-flex items-center gap-1.5 text-[12.5px]"
+          style={{ color: P.muted }}
+        >
           <Clock className="h-3.5 w-3.5" /> {post.readingMinutes} min read
         </span>
       </div>
@@ -116,20 +117,25 @@ function BlogPostPage() {
         </Section>
       ))}
 
-      {post.faq && post.faq.length > 0 && <Section title="Frequently asked questions">
-        <div className="divide-y border-y" style={{ borderColor: P.border }}>
-          {(post.faq ?? []).map((f) => (
-            <details key={f.question} className="group py-4">
-              <summary className="cursor-pointer list-none pr-8 font-semibold marker:content-none" style={{ color: P.text }}>
-                {f.question}
-              </summary>
-              <p className="mt-3 text-[15px] leading-7" style={{ color: P.muted }}>
-                {f.answer}
-              </p>
-            </details>
-          ))}
-        </div>
-      </Section>}
+      {post.faq && post.faq.length > 0 && (
+        <Section title="Frequently asked questions">
+          <div className="divide-y border-y" style={{ borderColor: P.border }}>
+            {(post.faq ?? []).map((f) => (
+              <details key={f.question} className="group py-4">
+                <summary
+                  className="cursor-pointer list-none pr-8 font-semibold marker:content-none"
+                  style={{ color: P.text }}
+                >
+                  {f.question}
+                </summary>
+                <p className="mt-3 text-[15px] leading-7" style={{ color: P.muted }}>
+                  {f.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </Section>
+      )}
       <nav
         className="grid gap-3 border-t pt-8 sm:grid-cols-2"
         style={{ borderColor: P.border }}
@@ -142,10 +148,16 @@ function BlogPostPage() {
             className="rounded-2xl p-5 no-underline"
             style={{ background: P.card, border: `1px solid ${P.border}` }}
           >
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: P.muted }}>
+            <span
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider"
+              style={{ color: P.muted }}
+            >
               <ArrowLeft className="h-3.5 w-3.5" /> Previous
             </span>
-            <span className="mt-2 block text-[15px] font-bold leading-snug" style={{ color: P.text }}>
+            <span
+              className="mt-2 block text-[15px] font-bold leading-snug"
+              style={{ color: P.text }}
+            >
               {prev.title}
             </span>
           </Link>
@@ -159,10 +171,16 @@ function BlogPostPage() {
             className="rounded-2xl p-5 no-underline sm:text-right"
             style={{ background: P.card, border: `1px solid ${P.border}` }}
           >
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: P.muted }}>
+            <span
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider"
+              style={{ color: P.muted }}
+            >
               Next <ArrowRight className="h-3.5 w-3.5" />
             </span>
-            <span className="mt-2 block text-[15px] font-bold leading-snug" style={{ color: P.text }}>
+            <span
+              className="mt-2 block text-[15px] font-bold leading-snug"
+              style={{ color: P.text }}
+            >
               {next.title}
             </span>
           </Link>
