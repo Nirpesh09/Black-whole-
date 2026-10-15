@@ -128,7 +128,7 @@ function BlogPostPage() {
             </details>
           ))}
         </div>
-      </Section>)
+      </Section>}
       <nav
         className="grid gap-3 border-t pt-8 sm:grid-cols-2"
         style={{ borderColor: P.border }}
