@@ -454,7 +454,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // injected into the system prompt so the agent knows its real tools.
         const { getConnectionSnapshot } = await import("@/lib/agent-connections.server");
         const connections = await getConnectionSnapshot(uid).catch(() => null);
-        const extraConnected = Object.entries(connections.integrations ?? {})
+        const extraConnected = Object.entries(connections?.integrations ?? {})
           .filter(([, v]) => v)
           .map(([k]) => k)
           .filter((k) => !["stripe", "notion", "linear"].includes(k));
@@ -1129,7 +1129,7 @@ export const Route = createFileRoute("/api/build-chat")({
         }
 
         const baseTools: ToolSet = {
-          ...createProjectTools({ supabase, pid, uid, emitStep }),
+          ...createProjectTools({ supabase, pid, uid, emitStep: emitStep as never }),
           review_brief: tool({
             description:
               "FIRST step of every build or change request — call it exactly once, instead of separate scoring, enhancing and analysing steps. Grades the brief 0-100 and ALWAYS returns the enriched final brief, the stack, and the full design analysis (filling gaps with sensible defaults). Advisory only — never blocks the build.",
@@ -3101,7 +3101,7 @@ export const Route = createFileRoute("/api/build-chat")({
               ),
               tools,
               stopWhen: stepCountIs(60),
-              providerOptions: getModelProviderOptions(modelId, body.reasoning),
+              providerOptions: getModelProviderOptions(modelId, body.reasoning) as never,
               abortSignal: AbortSignal.timeout(600_000),
               onError: ({ error }: { error: unknown }) => {
                 console.error("[build-chat] streamText error", error);

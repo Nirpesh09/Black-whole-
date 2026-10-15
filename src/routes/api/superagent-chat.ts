@@ -487,7 +487,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
               messages: await convertToModelMessages(sanitize(messages).slice(-30)),
               tools,
               stopWhen: stepCountIs(40),
-              providerOptions: getModelProviderOptions(modelId, body.reasoning),
+              providerOptions: getModelProviderOptions(modelId, body.reasoning) as never,
               abortSignal: AbortSignal.timeout(600_000),
             });
             writer.merge(result.toUIMessageStream());
