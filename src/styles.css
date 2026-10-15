@@ -3666,7 +3666,7 @@ input[type="button"][data-no-gloss]::after {
 }
 
 /* Keep button content above the shine sweep */
-.bw-glossy-btn > *:not(::before):not(::after) {
+.bw-glossy-btn > * {
   position: relative;
   z-index: 2;
 }
