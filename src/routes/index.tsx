@@ -27,6 +27,7 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import openaiLogo from "@lobehub/icons-static-svg/icons/openai.svg";
 import anthropicLogo from "@lobehub/icons-static-svg/icons/anthropic.svg";
 import geminiLogo from "@lobehub/icons-static-svg/icons/gemini-color.svg";

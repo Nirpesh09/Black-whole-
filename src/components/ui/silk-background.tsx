@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
  */
 export function SilkBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animationRef = useRef<number>();
+  const animationRef = useRef<number | undefined>(undefined);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
