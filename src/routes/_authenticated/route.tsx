@@ -31,8 +31,16 @@ export const Route = createFileRoute("/_authenticated")({
     // getSession restores the persisted session from local storage instantly.
     // getUser() would add a network round-trip to every navigation and made the
     // dashboard visibly slow to arrive after sign-in.
-    const { data } = await getSessionWithTimeout();
-    const user = data.session?.user;
+    let { data } = await getSessionWithTimeout();
+    let user = data.session?.user;
+    if (!user) {
+      // A fresh deploy can make the first token refresh slow. Retry once
+      // before treating the visitor as signed out — never bounce a signed-in
+      // user to the login screen just because one restore was slow.
+      await new Promise((r) => setTimeout(r, 750));
+      ({ data } = await getSessionWithTimeout());
+      user = data.session?.user;
+    }
     if (!user) {
       throw redirect({
         to: "/auth",

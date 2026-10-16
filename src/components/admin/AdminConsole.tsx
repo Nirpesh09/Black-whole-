@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { sendBroadcast, listBroadcasts } from "@/lib/rewards.functions";
+import { getAdminSplash, uploadSplashImage, saveSplash } from "@/lib/splash.functions";
 import { sendUpdateEmail, updateEmailAudienceCounts } from "@/lib/update-email.functions";
 import { emailHtml, type Audience, type Tier } from "@/lib/update-email-template";
 import {
@@ -50,6 +51,7 @@ const TABS = [
   "Activity",
   "Audit",
   "Broadcast",
+  "Splash",
   "Owner",
 ] as const;
 type Tab = (typeof TABS)[number];
@@ -123,6 +125,7 @@ export function AdminPage() {
         {tab === "Activity" && <ActivityTab />}
         {tab === "Audit" && <AuditTab />}
         {tab === "Broadcast" && <BroadcastTab />}
+        {tab === "Splash" && <SplashTab />}
 
       </div>
     </div>
@@ -965,5 +968,190 @@ function AudienceSection({
         </Button>
       </div>
     </div>
+  );
+}
+
+
+function SplashTab() {
+  const getAdmin = useServerFn(getAdminSplash);
+  const upload = useServerFn(uploadSplashImage);
+  const save = useServerFn(saveSplash);
+  const qc = useQueryClient();
+
+  const [imageUrl, setImageUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [duration, setDuration] = useState(8);
+  const [busy, setBusy] = useState(false);
+
+  const { data } = useQuery({
+    queryKey: ["adminSplash"],
+    queryFn: () => getAdmin(),
+  });
+  const current = (data?.splash ?? null) as
+    | { id: string; imageUrl: string; title: string; description: string | null; durationSeconds: number; active: boolean }
+    | null;
+
+  // Seed the form with the latest splash the first time it loads.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (current && !seeded.current) {
+      seeded.current = true;
+      setImageUrl(current.imageUrl || "");
+      setTitle(current.title || "");
+      setDescription(current.description || "");
+      setDuration(current.durationSeconds || 8);
+    }
+  }, [current]);
+
+  const readFileAsBase64 = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || "");
+        const comma = result.indexOf(",");
+        resolve(comma >= 0 ? result.slice(comma + 1) : result);
+      };
+      reader.onerror = () => reject(new Error("Could not read the file."));
+      reader.readAsDataURL(file);
+    });
+
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+      toast.error("Choose a JPG, PNG, WebP or GIF image.");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("Image is larger than 4 MB.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const base64 = await readFileAsBase64(file);
+      const res = await upload({ data: { base64, contentType: file.type } });
+      setImageUrl(res.url);
+      toast.success("Banner uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const publish = useMutation({
+    mutationFn: () =>
+      save({
+        data: {
+          active: true,
+          imageUrl: imageUrl.trim() || undefined,
+          title: title.trim() || undefined,
+          description: description.trim() ? description.trim() : null,
+          durationSeconds: duration,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Splash published — every visitor sees it once");
+      qc.invalidateQueries({ queryKey: ["adminSplash"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not publish"),
+  });
+
+  const deactivate = useMutation({
+    mutationFn: () => save({ data: { active: false } }),
+    onSuccess: () => {
+      toast.success("Splash deactivated");
+      qc.invalidateQueries({ queryKey: ["adminSplash"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not deactivate"),
+  });
+
+  return (
+    <Card>
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-sm font-semibold">One-time splash</h2>
+        {current?.active ? (
+          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-400">
+            Live — visitors see it once
+          </span>
+        ) : null}
+      </div>
+      <p className="mb-4 text-xs text-white/50">
+        Banner + headline + description shown to every visitor exactly one time. Sign-in is not
+        required. A newly published splash appears once again for everyone.
+      </p>
+
+      <div className="grid gap-4">
+        <div>
+          <Label className="text-xs">Banner picture</Label>
+          <div className="mt-2 flex items-center gap-3">
+            <label className="cursor-pointer rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-white/85">
+              {busy ? "Uploading…" : "Choose from gallery"}
+              <input type="file" accept="image/*" className="hidden" onChange={onPick} disabled={busy} />
+            </label>
+            {imageUrl ? (
+              <img src={imageUrl} alt="Splash banner" className="h-16 w-28 rounded-lg object-cover ring-1 ring-white/15" />
+            ) : (
+              <span className="text-xs text-white/40">No banner yet</span>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <Label className="text-xs">Headline (title)</Label>
+          <Input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Black Whole just leveled up"
+            className="mt-1"
+          />
+        </div>
+
+        <div>
+          <Label className="text-xs">Description</Label>
+          <Textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={3}
+            placeholder="What should the visitor read below the headline?"
+            className="mt-1"
+          />
+        </div>
+
+        <div className="max-w-[220px]">
+          <Label className="text-xs">Duration (seconds)</Label>
+          <Input
+            type="number"
+            min={3}
+            max={60}
+            value={duration}
+            onChange={(e) => setDuration(Number(e.target.value) || 8)}
+            className="mt-1"
+          />
+          <p className="mt-1 text-xs text-white/40">The splash closes itself after this many seconds.</p>
+        </div>
+
+        <div className="flex items-center gap-3 pt-1">
+          <button
+            onClick={() => publish.mutate()}
+            disabled={busy || publish.isPending || !imageUrl.trim() || !title.trim()}
+            className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-black transition hover:bg-emerald-400 disabled:opacity-40"
+          >
+            {publish.isPending ? "Publishing…" : "Publish splash"}
+          </button>
+          {current?.active ? (
+            <button
+              onClick={() => deactivate.mutate()}
+              disabled={deactivate.isPending}
+              className="rounded-full border border-white/15 px-4 py-2 text-sm text-white/70 transition hover:bg-white/5"
+            >
+              {deactivate.isPending ? "Removing…" : "Deactivate"}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </Card>
   );
 }

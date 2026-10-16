@@ -38,12 +38,16 @@ export function useAuth() {
       });
       unsubscribe = () => sub.subscription.unsubscribe();
 
-      void supabase.auth.getSession()
+      void supabase.auth
+        .getSession()
         .then(({ data }) => {
           if (!mounted.current || timedOut) return;
           setSession(data.session);
           setUser(data.session?.user ?? null);
         })
+        // A slow first restore (e.g. right after a deploy) must not read as
+        // "logged out": a second pass settles any pending token refresh.
+        .then(() => supabase.auth.getSession())
         .catch((error: unknown) => {
           console.error("Unable to restore the authentication session:", error);
         })

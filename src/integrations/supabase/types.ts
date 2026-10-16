@@ -2245,6 +2245,42 @@ export type Database = {
         }
         Relationships: []
       }
+      site_splash: {
+        Row: {
+          id: string
+          image_url: string
+          title: string
+          description: string | null
+          duration_seconds: number
+          active: boolean
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          image_url: string
+          title: string
+          description?: string | null
+          duration_seconds?: number
+          active?: boolean
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          image_url?: string
+          title?: string
+          description?: string | null
+          duration_seconds?: number
+          active?: boolean
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Functions: {
       has_role: {

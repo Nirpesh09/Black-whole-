@@ -18,6 +18,7 @@ import { installUserErrorReporter, reportCrash } from "../lib/user-error-reporte
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CookieBanner, hasAdConsent, hasAnalyticsConsent } from "@/components/ads/CookieBanner";
 import { ClickFX } from "@/components/global/ClickFX";
+import { SplashOverlay } from "@/components/site/SplashOverlay";
 import { SiteGate } from "@/components/global/SiteGate";
 import { VisitorTracker } from "@/components/watcher/VisitorTracker";
 import { PageTransition } from "@/components/animations";
@@ -289,6 +290,7 @@ function RootComponent() {
         <VisitorTracker />
         <LoadingScreen />
         <ClickFX />
+        <SplashOverlay />
         <SiteGate>
           <PageTransition>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
