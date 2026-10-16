@@ -32,12 +32,12 @@ const PHASE_ORB: Record<AgentPhase, OrbState> = {
 /** Short live label per phase — the "thinking… / working…" text next to the orb. */
 const PHASE_TEXT: Record<AgentPhase, string> = {
   understand: "Thinking",
-  plan: "Solving",
-  research: "Searching",
-  build: "Working",
+  plan: "Weighing the options",
+  research: "Composing UI",
+  build: "Writing application",
   verify: "Verifying",
-  debug: "Debugging",
-  command: "Working",
+  debug: "Fixing issues",
+  command: "Running commands",
   deploy: "Publishing",
 };
 
@@ -112,9 +112,24 @@ export function BuildRunOrb({
   );
 }
 
-/** Once the run settles: the model's closing text as a plain chat message.
-    No status card, no stat boxes — the workspace reads like a clean AI chat. */
-export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
+/**
+ * Once the run settles: the rocket.new-style completion.
+ *
+ *   Built <Title>
+ *   WHAT I DID
+ *   • real bullet lines from the model's closing text
+ *   Suggested next step: <chips> (the model's own two suggestions)
+ *
+ * Every word is the model's real output for this run — the chips come from
+ * its trailing "NEXT STEPS:" line, the title from its review_brief analysis.
+ */
+export function BuildRunSummary({
+  parts,
+  onSend,
+}: {
+  parts: AnyPart[];
+  onSend?: (text: string) => void;
+}) {
   // The model's closing text is the summary body — take the last text chunk
   // (the first one is the pre-build intent sentence).
   const body = useMemo(() => {
@@ -124,11 +139,100 @@ export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
     return texts.at(-1) ?? "";
   }, [parts]);
 
+  // The build title from the run's own brief review (real data, not guessed).
+  const title = useMemo(() => {
+    for (let i = (parts ?? []).length - 1; i >= 0; i--) {
+      const p = parts[i];
+      if (
+        (p?.type === "tool-review_brief" || p?.type === "tool-analyze_request") &&
+        p.state === "output-available" &&
+        p.output
+      ) {
+        const t = p.output?.analysis?.title ?? p.output?.title;
+        if (typeof t === "string" && t.trim()) return t.trim();
+      }
+    }
+    return null;
+  }, [parts]);
+
+  // Split the closing text into bullets, prose and the NEXT STEPS line.
+  const { bullets, prose, nextSteps } = useMemo(() => {
+    const lines = body
+      .split(/\n/)
+      .map((l: string) => l.trim())
+      .filter(Boolean);
+    const bl: string[] = [];
+    const pr: string[] = [];
+    let next: string[] = [];
+    for (const line of lines) {
+      const m = line.match(/^NEXT STEPS?:\s*(.+)$/i);
+      if (m) {
+        next = m[1]
+          .split(/;|\||•/)
+          .map((x: string) => x.trim().replace(/^[-–]\s*/, ""))
+          .filter(Boolean)
+          .slice(0, 3);
+        continue;
+      }
+      const b = line.replace(/^[•\-*]\s*/, "");
+      if (b !== line && b.length > 3) bl.push(b);
+      else if (/^[•\-*]/.test(line)) bl.push(b);
+      else pr.push(line);
+    }
+    return { bullets: bl, prose: pr, nextSteps: next };
+  }, [body]);
+
   if (!body) return null;
 
   return (
-    <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
-      {body}
+    <div className="space-y-2.5">
+      {title && (
+        <p className="flex items-center gap-2 text-[14px] font-semibold text-[color:var(--run-ink,#0A0A0A)]">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
+            <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M2 6.5l2.6 2.6L10 3.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+          Built {title}
+        </p>
+      )}
+      {prose.length > 0 && (
+        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
+          {prose.join("\n")}
+        </div>
+      )}
+      {bullets.length > 0 && (
+        <div>
+          <p className="text-[11px] font-semibold tracking-wide text-[color:var(--run-ink-meta,#9aa5ad)]">
+            WHAT I DID
+          </p>
+          <ul className="mt-1 space-y-1">
+            {bullets.map((b, i) => (
+              <li key={i} className="flex gap-2 text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
+                <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-emerald-500" />
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {nextSteps.length > 0 && onSend && (
+        <div>
+          <p className="text-[12.5px] text-[color:var(--run-ink-meta,#9aa5ad)]">Suggested next step</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {nextSteps.map((step) => (
+              <button
+                key={step}
+                type="button"
+                onClick={() => onSend?.(step)}
+                className="rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-muted"
+              >
+                {step}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

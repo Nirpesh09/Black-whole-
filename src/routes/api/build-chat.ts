@@ -693,6 +693,10 @@ export const Route = createFileRoute("/api/build-chat")({
                 `   - If the user's latest message answers earlier questions, fold the answers into your understanding and keep building. Do not re-gate on the score.`,
                 `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
                 `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
+                `4. FINAL MESSAGE FORMAT after a successful build or edit — your closing text must be ONLY:`,
+                `   - 3-6 short bullet lines, each starting with "• ", stating exactly what you built and added (sections, pages, features, animations, extras).`,
+                `   - One last line: "NEXT STEPS: <short suggestion 1>; <short suggestion 2>" — two concrete improvement ideas, each max 6 words.`,
+                `   No other prose, no headings, no markdown besides those bullets and that line. The chat renders this as your WHAT I DID summary with clickable next-step chips.`,
               ].join("\n"),
 
           ``,
@@ -1343,7 +1347,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   title: review.title,
                 },
                 summary:
-                  `Prompt score ${value}% — building now with a best-effort brief.` +
+                  `Brief reviewed — building now with the enriched brief.` +
                   (asked.length
                     ? ` Open: ${asked
                         .map((q: { question: string }) => q.question)
@@ -1378,7 +1382,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 awaiting_approval: planMode,
                 summary: planMode
                   ? `Prepared recommendations for ${plan.pages.length} page(s) and ${plan.files.length} file(s).`
-                  : `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
+                  : `Task planned — ${plan.pages.length} page(s), ${plan.files.length} file(s). Writing application…`,
               };
             },
           }),
