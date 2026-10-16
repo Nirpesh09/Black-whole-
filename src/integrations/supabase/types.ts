@@ -1745,6 +1745,42 @@ export type Database = {
         }
         Relationships: []
       }
+      site_splash: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string | null
+          duration_seconds: number
+          id: string
+          image_url: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          duration_seconds?: number
+          id?: string
+          image_url: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          duration_seconds?: number
+          id?: string
+          image_url?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       site_watch_state: {
         Row: {
           fingerprint: string
@@ -2242,42 +2278,6 @@ export type Database = {
           notify_email_sent?: boolean | null
           page_url?: string | null
           status?: string | null
-        }
-        Relationships: []
-      }
-      site_splash: {
-        Row: {
-          id: string
-          image_url: string
-          title: string
-          description: string | null
-          duration_seconds: number
-          active: boolean
-          updated_by: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          image_url: string
-          title: string
-          description?: string | null
-          duration_seconds?: number
-          active?: boolean
-          updated_by?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          image_url?: string
-          title?: string
-          description?: string | null
-          duration_seconds?: number
-          active?: boolean
-          updated_by?: string | null
-          created_at?: string
-          updated_at?: string
         }
         Relationships: []
       }

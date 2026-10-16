@@ -113,6 +113,13 @@
       "when": 1792030215109,
       "tag": "0015_games_thumbnail",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1792148490693,
+      "tag": "0016_site_splash",
+      "breakpoints": true
     }
   ]
 }
