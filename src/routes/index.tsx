@@ -397,10 +397,22 @@ function PublicLanding({
 
   useEffect(() => {
     if (reduce) return;
+    let lastE = 0.17;
+    let queued = false;
     return heroProgress.on("change", (v) => {
-      // 0.17 edge-on at top, tilting to 0.38 oblique angle as user scrolls down
-      setDynamicElev(0.17 + v * 0.21);
-      setDynamicDist(27 + v * 6);
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        // 0.17 edge-on at top, tilting to 0.38 oblique angle as user scrolls
+        // down. Quantized so scrolling costs a handful of updates, not one
+        // full hero re-render per frame (that re-render was the sticky feel).
+        const e = Math.round((0.17 + v * 0.21) * 50) / 50;
+        if (Math.abs(e - lastE) < 0.02) return;
+        lastE = e;
+        setDynamicElev(e);
+        setDynamicDist(27 + v * 6);
+      });
     });
   }, [heroProgress, reduce]);
 
@@ -740,10 +752,10 @@ function PublicLanding({
               }`}
             />
 
-            {/* Ambient particle dust */}
+            {/* Ambient particle dust (trimmed for smooth scrolling) */}
             <Particles
               className="absolute inset-0 -z-10 opacity-60"
-              quantity={60}
+              quantity={35}
               size={0.65}
               color="#c4b5fd"
             />
@@ -752,7 +764,7 @@ function PublicLanding({
             <Spotlight className="-z-10" size={820} opacity={0.16} />
 
             {/* Neural drift behind hero copy */}
-            <NeuralVortexBackground className="-z-10 opacity-45" particleCount={110} />
+            <NeuralVortexBackground className="-z-10 opacity-45" particleCount={70} />
 
             {/* Hero Main Content with Choreographed Reveal */}
             <motion.div
@@ -833,44 +845,6 @@ function PublicLanding({
                     <span>{sug}</span>
                   </button>
                 ))}
-              </motion.div>
-
-              {/* Primary Conversion CTAs with Phase 2 GlossyButton system */}
-              <motion.div
-                initial={reduce ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 1.1, duration: 0.6, ease: EASE }}
-                className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row"
-              >
-                <GlossyButton
-                  size="hero"
-                  variant="hero"
-                  magnetic={true}
-                  shimmerBorder={true}
-                  onClick={() => {
-                    if (prompt.trim()) {
-                      void start(prompt);
-                    } else if (!authed) {
-                      navigate({
-                        to: "/auth",
-                        search: { redirect: "/dashboard", verify: undefined, email: undefined },
-                      });
-                    } else {
-                      navigate({ to: "/dashboard" });
-                    }
-                  }}
-                  className="w-full sm:w-auto"
-                >
-                  <span>{authed ? "Open the studio" : "Start building free"}</span>
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </GlossyButton>
-
-                <GlossyButton asChild size="hero" variant="secondary" className="w-full sm:w-auto">
-                  <a href="#live-demo">
-                    <Sparkles className="h-4 w-4 text-primary" />
-                    <span>Explore live preview</span>
-                  </a>
-                </GlossyButton>
               </motion.div>
 
               {/* Footnote reassurance */}
