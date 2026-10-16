@@ -1745,6 +1745,42 @@ export type Database = {
         }
         Relationships: []
       }
+      site_splash: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string | null
+          duration_seconds: number
+          id: string
+          image_url: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          duration_seconds?: number
+          id?: string
+          image_url: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          duration_seconds?: number
+          id?: string
+          image_url?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       site_watch_state: {
         Row: {
           fingerprint: string
