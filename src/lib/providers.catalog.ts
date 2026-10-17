@@ -86,6 +86,17 @@ export const PROVIDERS: ProviderDef[] = [
     dashboard: "https://api.together.ai/settings/billing",
   },
   {
+    id: "nvidia",
+    name: "NVIDIA NIM",
+    format: "openai",
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+    keyPlaceholder: "nvapi-…",
+    dashboard: "https://build.nvidia.com",
+    getKeyUrl: "https://build.nvidia.com",
+    freeTier: true,
+    help: "NVIDIA NIM gives free API access to open models. Create a key at build.nvidia.com. The Game Builder uses this key automatically for game projects.",
+  },
+  {
     id: "bedrock",
     name: "Amazon Bedrock",
     format: "bedrock",
