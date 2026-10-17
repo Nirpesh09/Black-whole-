@@ -118,9 +118,9 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
   const input = part?.input ?? part?.args ?? {};
   switch (name) {
     case "review_brief":
-      return { label: "Reviewing the brief" };
+      return { label: "Weighing the options" };
     case "propose_plan":
-      return { label: "Writing the build plan", detail: input?.title };
+      return { label: "Task planned", detail: input?.title };
     case "web_search":
       return { label: "Searching the web", detail: input?.query };
     case "browse_website":
@@ -189,7 +189,7 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
       };
     case "build_website":
       return {
-        label: "Building the site",
+        label: "Writing application",
         detail: input?.prompt ? String(input.prompt).slice(0, 90) : undefined,
       };
     default:

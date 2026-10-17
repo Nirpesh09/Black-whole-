@@ -165,7 +165,9 @@ function formatTool(name: string, input: unknown): string {
   const path = typeof inp.path === "string" ? inp.path : null;
   switch (name) {
     case "build_website":
-      return "Building the site…";
+      return "Writing application…";
+    case "propose_plan":
+      return "Weighing the options…";
     case "apply_patch":
       return path ? `Editing ${path}…` : "Applying edits…";
     case "write_file":
@@ -179,7 +181,7 @@ function formatTool(name: string, input: unknown): string {
     case "update_tasks":
       return "Updating the task list…";
     case "review_brief":
-      return "Reviewing the brief…";
+      return "Weighing the options…";
     case "tavily_search":
     case "web_search":
       return "Researching…";
@@ -202,7 +204,9 @@ function formatTool(name: string, input: unknown): string {
 function formatToolDone(name: string): string {
   switch (name) {
     case "build_website":
-      return "✓ Site built — files ready";
+      return "✓ Application written";
+    case "propose_plan":
+      return "✓ Task planned";
     case "apply_patch":
       return "✓ Edits applied";
     case "write_file":
@@ -216,7 +220,7 @@ function formatToolDone(name: string): string {
     case "update_tasks":
       return "✓ Task list updated";
     case "review_brief":
-      return "✓ Brief reviewed";
+      return "✓ Options weighed";
     case "tavily_search":
     case "web_search":
       return "✓ Research done";
