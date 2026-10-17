@@ -35,19 +35,56 @@ CRAFT
 
 /** Game builder contract: single self-contained HTML file, zero external assets, 60fps loop, juice. */
 export const GAME_BUILD_RULES = `
-GAME OUTPUT CONTRACT & HIGH-LEVEL STANDARDS:
+GAME OUTPUT CONTRACT & HIGH-LEVEL STANDARDS — ELITE TIER:
+You are building a game that must feel like a polished indie release, not a demo.
+
+ARCHITECTURE:
 - SINGLE self-contained HTML file ("index.html") with all CSS inside <style> and all JS inside <script>.
 - ZERO external network assets: NO CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
-- Fixed-timestep game loop with requestAnimationFrame and delta accumulation (steady 60fps).
-- Sharp Canvas 2D rendering with window.devicePixelRatio scaling.
-- Precise collision physics (AABB, circle-circle, SAT) without tunneling.
-- Universal controls: Keyboard (WASD, Arrows, Space, Esc, P), Mouse, and on-screen Touch virtual controls (joystick/D-pad + buttons) for mobile.
-- Procedural WebAudio sound generator (AudioContext with user-gesture unlock): jump, laser, hit, explosion, coin, win, game over fanfare, mute toggle.
-- Progression & Depth: at least 3 distinct stages/levels or escalating waves with tuned difficulty curve.
-- Game states: Start/Title screen, HUD (score, high score, health/lives, level, pause button), Pause menu, Game Over screen, Victory screen.
-- High score persistence with localStorage (wrapped in try/catch for sandbox compatibility).
-- Game feel & juice: particle explosions/trails, screen shake with decay, hit pause, easing.
-- Performance: object pooling for bullets/particles, no DOM thrashing, fully responsive.
+- Clean modular JS inside the single file: separate sections for Config, Audio, Input, Entities, Physics, Renderer, UI, Game States.
+
+GAME LOOP & PERFORMANCE:
+- Fixed-timestep game loop with requestAnimationFrame and delta accumulation (steady 60fps, no spiral of death — clamp delta).
+- Sharp Canvas 2D rendering with window.devicePixelRatio scaling (crisp on retina).
+- Object pooling for bullets/particles/pickups — zero per-frame allocation in hot paths.
+- No DOM thrashing: HUD updates via cached references, throttled to when values change.
+- Fully responsive: canvas scales to viewport, letterboxed or full-bleed with safe areas.
+
+PHYSICS & CONTROLS:
+- Precise collision (AABB, circle-circle, SAT) with swept checks to prevent tunneling at high speed.
+- Universal controls: Keyboard (WASD, Arrows, Space, Esc/P for pause), Mouse (aim/click), AND on-screen touch controls (virtual joystick or D-pad + action buttons) that appear on touch devices.
+- Input buffering and coyote time for platformers; aim assist feel for shooters.
+
+AUDIO (all procedural via Web Audio API):
+- AudioContext created/resumed on first user gesture (click/tap/keydown).
+- Sound generator: jump, shoot, hit, explosion, coin/pickup, powerup, win fanfare, game-over sting, UI click.
+- Simple adaptive music: bass + arpeggio loop that intensifies with level/wave.
+- Master mute toggle (M key + on-screen button), persisted in localStorage.
+
+PROGRESSION & DEPTH:
+- At least 3 distinct stages/levels OR escalating waves with a tuned difficulty curve (enemy speed, count, patterns scale).
+- Unlockables or upgrades between levels (choose 1 of 3 power-ups, or spend collected currency).
+- Score system with combos/multipliers; high score persisted in localStorage (try/catch wrapped).
+
+GAME STATES & UI:
+- Title/Start screen with game name, "how to play" controls diagram, and best score.
+- HUD: score, high score, health/lives, level/wave, pause button, mute button.
+- Pause menu (Esc/P or button): resume, restart, quit-to-title, mute toggle.
+- Game Over screen: final score, best score, "new best!" celebration, restart button (no page reload).
+- Victory screen for finite games: time, score, rank (S/A/B/C), play-again.
+
+GAME FEEL (JUICE) — this is what separates good from great:
+- Particle explosions, trails, muzzle flashes, pickup sparkles.
+- Screen shake with trauma-based decay (bigger events = bigger shake).
+- Hit-stop (brief freeze frames on impactful hits), knockback, damage flash.
+- Easing on all UI transitions; button hover/press states.
+- Damage numbers or floating score popups.
+
+VISUAL POLISH:
+- Cohesive art direction: pick ONE style (neon glow, pixel art, flat vector, painterly gradient) and commit.
+- Parallax background layers for depth.
+- Vignette + subtle CRT/scanline optional toggle for retro styles.
+- Consistent palette (define CSS variables / JS constants up top).
 `.trim();
 
 // ---------------------------------------------------------------- analysis --
