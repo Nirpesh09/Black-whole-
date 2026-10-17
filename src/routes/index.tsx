@@ -43,6 +43,11 @@ import { TracingBeam } from "@/components/home/rebuild/tracing-beam";
 import { BouncyAccordion } from "@/components/home/rebuild/bouncy-accordion";
 import { RollingText } from "@/components/home/rebuild/rolling-text";
 import { MouseGlow } from "@/components/home/rebuild/mouse-glow";
+import { Aurora } from "@/components/home/rebuild/aurora";
+import { DotGrid } from "@/components/home/rebuild/dot-grid";
+import { FlipWords } from "@/components/home/rebuild/flip-words";
+import { BackgroundBeams } from "@/components/home/rebuild/background-beams";
+import { BuildLogFloater, SitePreviewFloater } from "@/components/home/rebuild/hero-floaters";
 import { Spotlight } from "@/components/magicui/spotlight";
 import { TextGenerateEffect } from "@/components/magicui/text-generate-effect";
 import { GlowingEffect } from "@/components/magicui/glowing-effect";
@@ -459,6 +464,9 @@ function PublicLanding({
   });
   const heroCopyY = useTransform(heroProgress, [0, 1], [0, 160]);
   const heroCopyOpacity = useTransform(heroProgress, [0, 0.6], [1, 0]);
+  const heroSceneY = useTransform(heroProgress, [0, 1], [0, -120]);
+  const heroSceneY2 = useTransform(heroProgress, [0, 1], [0, 90]);
+  const heroSceneOpacity = useTransform(heroProgress, [0, 0.5], [1, 0]);
 
   const [dynamicElev, setDynamicElev] = useState(0.17);
   const [dynamicDist, setDynamicDist] = useState(27);
@@ -707,6 +715,8 @@ function PublicLanding({
           className="relative flex min-h-[100svh] items-center justify-center overflow-hidden px-4 pb-24 pt-32 sm:px-8"
         >
           <div className="absolute inset-0 -z-10">
+            <Aurora night={night} />
+            <DotGrid opacity={night ? 0.35 : 0.5} />
             <GravityLens
               day={!night}
               elevation={dynamicElev}
@@ -714,13 +724,29 @@ function PublicLanding({
               center={[0.5, 0.52]}
               quality="high"
             />
-            <Meteors number={night ? 16 : 8} />
+            <Meteors number={night ? 18 : 14} />
             <Spotlight
               className="-top-40 left-0 md:-top-20 md:left-60"
               color={night ? "rgba(56, 217, 245, 0.16)" : "rgba(255, 246, 234, 0.22)"}
             />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_38%,var(--background)_100%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_44%,var(--background)_100%)]" />
           </div>
+
+          {/* Floating studio artifacts — fill the frame sides */}
+          <motion.div
+            style={reduce ? undefined : { y: heroSceneY, opacity: heroSceneOpacity }}
+            className="pointer-events-none absolute left-6 top-1/2 hidden -translate-y-1/2 lg:block xl:left-16"
+            aria-hidden="true"
+          >
+            <BuildLogFloater />
+          </motion.div>
+          <motion.div
+            style={reduce ? undefined : { y: heroSceneY2, opacity: heroSceneOpacity }}
+            className="pointer-events-none absolute right-6 top-1/2 hidden -translate-y-1/2 lg:block xl:right-16"
+            aria-hidden="true"
+          >
+            <SitePreviewFloater />
+          </motion.div>
 
           <motion.div
             style={reduce ? undefined : { y: heroCopyY, opacity: heroCopyOpacity }}
@@ -748,6 +774,22 @@ function PublicLanding({
             <Reveal delay={0.3}>
               <p className="mx-auto mt-6 max-w-xl text-balance text-base leading-7 text-muted-foreground [text-shadow:0_1px_16px_var(--background)] sm:text-lg">
                 <TextGenerateEffect words="One prompt in — a researched, verified, publishable website out. Real files, real links, real code. Nothing simulated." />
+              </p>
+            </Reveal>
+
+            <Reveal delay={0.35}>
+              <p className="mt-4 text-sm font-semibold text-muted-foreground [text-shadow:0_1px_14px_var(--background)]">
+                Perfect for{" "}
+                <FlipWords
+                  words={[
+                    "landing pages",
+                    "portfolios",
+                    "online stores",
+                    "game portals",
+                    "docs & blogs",
+                  ]}
+                  className="text-primary"
+                />
               </p>
             </Reveal>
 
@@ -825,14 +867,32 @@ function PublicLanding({
                 ))}
               </dl>
             </Reveal>
+
+            <motion.div
+              animate={reduce ? undefined : { y: [0, 8, 0], opacity: [0.45, 1, 0.45] }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+              className="mt-16 text-primary"
+              aria-hidden="true"
+            >
+              <svg width="22" height="14" viewBox="0 0 22 14" fill="none" className="mx-auto">
+                <path
+                  d="M2 2l9 9 9-9"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </motion.div>
           </motion.div>
         </section>
 
         {/* ══ PROVIDERS MARQUEE — infinite moving cards ══════════════════════ */}
         <section
           aria-label="Supported providers"
-          className="relative border-t border-border/60 py-14"
+          className="relative overflow-hidden border-t border-border/60 py-14"
         >
+          <DotGrid opacity={0.3} size={30} panSec={80} />
           <p className="mb-8 text-center text-[11px] font-bold uppercase tracking-[0.28em] text-muted-foreground">
             Bring keys from
           </p>
@@ -918,8 +978,9 @@ function PublicLanding({
         <section
           id="modes"
           aria-label="Build modes"
-          className="relative border-t border-border/60 px-4 py-24 sm:px-8"
+          className="relative overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8"
         >
+          <BackgroundBeams />
           <SectionHead
             kicker="Modes"
             title="Drive it your way"
@@ -944,8 +1005,9 @@ function PublicLanding({
         <section
           id="keys"
           aria-label="Capabilities"
-          className="relative border-t border-border/60 px-4 py-24 sm:px-8"
+          className="relative overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8"
         >
+          <Aurora night={night} />
           <SectionHead
             kicker="Capabilities"
             title="Built to be kept"
@@ -1055,8 +1117,9 @@ function PublicLanding({
         <section
           id="pricing"
           aria-label="Pricing"
-          className="relative border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8"
+          className="relative overflow-hidden border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8"
         >
+          <DotGrid opacity={0.25} size={34} panSec={90} />
           <SectionHead
             kicker="Pricing"
             title="Free where it counts"
@@ -1175,7 +1238,8 @@ function PublicLanding({
               quality="medium"
               maxScale={1.5}
             />
-            <Meteors number={12} />
+            <Aurora night={night} />
+            <Meteors number={16} />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--background),transparent_30%,transparent_70%,var(--background))]" />
           </div>
           <div className="mx-auto max-w-2xl text-center">
