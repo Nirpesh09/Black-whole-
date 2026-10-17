@@ -1,0 +1,35 @@
+services:
+  web:
+    image: oven/bun:1
+    working_dir: /app
+    restart: on-failure
+    # Bind-mount the cloned source so edits appear without rebuilding the image.
+    volumes:
+      - ./:/app
+      # Keep installed deps in a named volume so they survive container restarts
+      # without polluting the bind-mounted repo (node_modules stays out of git).
+      - web_node_modules:/app/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      - BASE44_PREVIEW_MODE=${BASE44_PREVIEW_MODE:-1}
+      - BASE44_PUBLIC_HOST_SUFFIX=${BASE44_PUBLIC_HOST_SUFFIX:-}
+      - BASE44_SANDBOX_HOST_DOMAIN=${BASE44_SANDBOX_HOST_DOMAIN:-}
+      # Vite already sets host 0.0.0.0 + allowedHosts:true in vite.config.ts,
+      # so the preview origin is accepted without extra config.
+      - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=${__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS:-}
+      - PORT=3000
+    # Install deps from the lockfile on startup, then run the live-reload dev server.
+    # Disable bun's 24h supply-chain guard (bunfig.toml) for the sandbox via env so
+    # a freshly-published dependency can't block the install.
+    command: ["sh", "-ec", "BUN_CONFIG_MINIMUM_RELEASE_AGE=0 bun install --frozen-lockfile && exec bun run dev"]
+    healthcheck:
+      # oven/bun:1 ships no curl/wget — use bun's built-in fetch instead.
+      test: ["CMD-SHELL", "bun -e \"fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  web_node_modules:

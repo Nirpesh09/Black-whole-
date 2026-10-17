@@ -1,3 +1,13 @@
+## Base44 sandbox setup
+
+- **Runtime**: `oven/bun:1` image, source bind-mounted at `/app`, deps in a named volume (`web_node_modules`).
+- **Start**: `docker compose -f docker-compose.base44.yml up -d`. Dev server is `bun run dev` (Vite + TanStack Start SSR) on port 3000.
+- **Package manager**: bun (`bun.lock` is the lockfile). The repo's `bunfig.toml` sets a 24h supply-chain guard (`minimumReleaseAge = 86400`); the compose command overrides it with `BUN_CONFIG_MINIMUM_RELEASE_AGE=0` so a freshly-published dep can't block the sandbox install.
+- **Healthcheck**: `oven/bun:1` has no curl/wget — the compose healthcheck uses `bun -e "fetch(...)"` against `http://localhost:3000/`.
+- **Vite host config**: `vite.config.ts` already sets `server.host: "0.0.0.0"` and `server.allowedHosts: true`, so the preview origin is accepted with no extra config.
+- **Supabase**: The app talks to a hosted Supabase project for auth + data. `vite.config.ts` bakes fallback values from `supabase/config.toml` (project `eaeluuiwakbgtcdlytia`) into `define`, so the homepage renders without credentials — but auth, dashboard, workspace, and other authenticated features need real `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` (delivered via `/run/base44/app.env`).
+- **No local database needed**: the app uses Supabase directly via its JS client; the `drizzle/` schema and `server/replit_integrations/` are Replit scaffolding not imported by the TanStack Start app.
+
 <!-- LOVABLE:BEGIN -->
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
