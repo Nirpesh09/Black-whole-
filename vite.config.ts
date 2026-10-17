@@ -118,16 +118,15 @@ export default defineConfig({
       // via TanStack Start's automatic splitting.
       rollupOptions: {
         output: {
-          manualChunks: {
-            "vendor-react": ["react", "react-dom"],
-            "vendor-motion": ["framer-motion"],
-            "vendor-radix": [
-              "@radix-ui/react-accordion",
-              "@radix-ui/react-dialog",
-              "@radix-ui/react-dropdown-menu",
-              "@radix-ui/react-tabs",
-              "@radix-ui/react-tooltip",
-            ],
+          // Rolldown (Vite 7) only accepts the function form of manualChunks —
+          // the object form throws "manualChunks is not a function" at build time.
+          manualChunks(id: string) {
+            if (!id.includes("node_modules")) return undefined;
+            if (id.includes("@radix-ui/")) return "vendor-radix";
+            if (id.includes("framer-motion") || id.includes("motion-dom") || id.includes("motion-utils"))
+              return "vendor-motion";
+            if (/(^|\/)node_modules\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+            return undefined;
           },
         },
       },
