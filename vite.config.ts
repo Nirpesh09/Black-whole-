@@ -112,6 +112,28 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    build: {
+      // Split the monolithic bundle: vendor chunks load in parallel and
+      // cache independently. Route-level code stays in per-route chunks
+      // via TanStack Start's automatic splitting.
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            "vendor-react": ["react", "react-dom"],
+            "vendor-motion": ["framer-motion"],
+            "vendor-radix": [
+              "@radix-ui/react-accordion",
+              "@radix-ui/react-dialog",
+              "@radix-ui/react-dropdown-menu",
+              "@radix-ui/react-tabs",
+              "@radix-ui/react-tooltip",
+            ],
+          },
+        },
+      },
+      // Separate CSS per async chunk instead of one 458KB file.
+      cssCodeSplit: true,
+    },
     resolve: {
       // React Email imports the legacy sub-paths `entities/lib/decode.js`.
       // Those files only exist in a nested entities@4 copy whose availability
