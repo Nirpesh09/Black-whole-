@@ -17,6 +17,14 @@ function encryptionKey(): Buffer {
     process.env["TURNSTILE_SECRET_KEY"] ??
     "";
   if (!secret) {
+    // Fail closed in production: never encrypt with a known dev key where real
+    // user secrets are at stake. Dev environments may opt in explicitly.
+    const isProd = process.env["NODE_ENV"] === "production";
+    if (isProd) {
+      throw new Error(
+        "[connector-crypto] No encryption secret configured in production. Set CONNECTOR_ENCRYPTION_KEY.",
+      );
+    }
     console.warn(
       "[connector-crypto] No encryption secret configured — using insecure dev key. Set CONNECTOR_ENCRYPTION_KEY in production.",
     );
