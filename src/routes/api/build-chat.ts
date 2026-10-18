@@ -17,6 +17,7 @@ import {
   type ModelMessage,
 } from "ai";
 import { makeToolsRepairable } from "@/lib/agent-tool-repair";
+import { verifyFlows } from "@/lib/agent-verify.server";
 import { z } from "zod";
 import {
   tavilySearch,
@@ -841,6 +842,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Honesty: never describe work as done unless a tool result confirms it.`,
                 `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
                 `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
+                `- Deep verification (shift-left): after building or editing anything user-visible, declare the REAL user flows you claim to have built and call verify_flows with them. It catches Potemkin interfaces: features that look built but are not actually wired (forms with no action, inputs with no name, dead links, missing sections). Fix every failing flow and re-run until all pass. NEVER report a feature as working without tool evidence — verify, then tell the user what you verified.`,
                 `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
                 ``,
                 `RULES:`,
@@ -1689,6 +1691,109 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: ok ? "done" : "error",
               });
               return { verified: ok, emptyPage: empty, ...page, text: page.text.slice(0, 3000) };
+            },
+          }),
+          verify_flows: tool({
+            description:
+              "Deep self-verification (Replit-style shift-left testing): declare the REAL user flows you just built as checks against the live preview (or published page) and get an evidence-based pass/fail per flow. This catches Potemkin interfaces — features that look built but are not actually wired: forms with no action, inputs with no name, dead links, missing sections, empty pages. Call it after building or editing anything user-visible, BEFORE reporting done. Fix every failing flow and re-run.",
+            inputSchema: z.object({
+              checks: z
+                .array(
+                  z.object({
+                    name: z
+                      .string()
+                      .min(2)
+                      .max(80)
+                      .describe("The user flow, e.g. 'newsletter signup'"),
+                    path: z.string().max(200).describe("Page path to open, e.g. '/' or '/pricing'"),
+                    mustContain: z
+                      .array(z.string().min(1).max(120))
+                      .max(8)
+                      .optional()
+                      .describe("Visible text that must be on the page"),
+                    mustNotContain: z
+                      .array(z.string().min(1).max(120))
+                      .max(8)
+                      .optional()
+                      .describe("Text that must NOT appear (e.g. 'coming soon', error copy)"),
+                    mustSeeHtml: z
+                      .array(z.string().min(1).max(120))
+                      .max(8)
+                      .optional()
+                      .describe("HTML fragments that must exist, e.g. '<form', 'id=\"signup\"'"),
+                    wiredForms: z
+                      .boolean()
+                      .optional()
+                      .describe("Audit every form for real wiring (action or submit handler)"),
+                    auditLinks: z
+                      .boolean()
+                      .optional()
+                      .describe("Audit links for dead ends (href='#', javascript:, empty)"),
+                  }),
+                )
+                .min(1)
+                .max(8),
+            }),
+            execute: async ({
+              checks,
+            }: {
+              checks: import("@/lib/agent-verify.server").FlowCheck[];
+            }) => {
+              setPhase("verify", "Verifying user flows end-to-end");
+              const id = `flows-${Date.now()}`;
+              emitStep({
+                id,
+                label: `Verifying ${checks.length} user flow${checks.length > 1 ? "s" : ""}`,
+                status: "running",
+              });
+              const base =
+                previewState?.ready && previewState.url
+                  ? previewState.url
+                  : project.published && project.slug
+                    ? `https://blackwhole.online/p/${project.slug}`
+                    : null;
+              if (!base) {
+                emitStep({ id, label: "No live page to verify yet", status: "done" });
+                return {
+                  error:
+                    "Nothing is live to verify yet — no running preview and the project is not published. Build and start the preview first.",
+                };
+              }
+              const results = await verifyFlows(base, checks);
+              const failures = results.filter((r) => !r.passed);
+              emitStep({
+                id,
+                label:
+                  failures.length === 0
+                    ? `All ${results.length} user flow${results.length > 1 ? "s" : ""} verified`
+                    : `${failures.length} of ${results.length} flows failed`,
+                detail:
+                  failures.length === 0
+                    ? results
+                        .map((r) => `${r.name}: ${r.evidence}`)
+                        .join(" | ")
+                        .slice(0, 200)
+                    : failures
+                        .flatMap((f) => f.issues)
+                        .slice(0, 3)
+                        .join("; ")
+                        .slice(0, 200),
+                status: failures.length === 0 ? "done" : "error",
+                error:
+                  failures.length === 0
+                    ? undefined
+                    : "Failing flows must be fixed before reporting the task done",
+              });
+              return {
+                base,
+                allPassed: failures.length === 0,
+                passed: results.filter((r) => r.passed).length,
+                total: results.length,
+                results,
+                instruction: failures.length
+                  ? "Fix every failing flow in the code, then call verify_flows again until all pass. Only report the task done when allPassed is true."
+                  : "All declared user flows verified against the live page. You may report done with this evidence.",
+              };
             },
           }),
           fetch_url: tool({
