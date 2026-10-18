@@ -7,6 +7,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   convertToModelMessages,
+  generateText,
   streamText,
   stepCountIs,
   tool,
@@ -16,6 +17,11 @@ import {
   type UIMessage,
   type ModelMessage,
 } from "ai";
+
+/** BYOK tokens are the user's own connection; never auto-switch away from them. */
+function isByokToken(id: string): boolean {
+  return id.startsWith("byok") || id.startsWith("connection:") || id.startsWith("nvidia:");
+}
 import { makeToolsRepairable } from "@/lib/agent-tool-repair";
 import { verifyFlows } from "@/lib/agent-verify.server";
 import { z } from "zod";
@@ -29,7 +35,13 @@ import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
-import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
+import {
+  resolveAllowedModel,
+  canUseModel,
+  isOwnKeyModel,
+  isUltraModel,
+  WARP_MODELS,
+} from "@/lib/ai-models";
 import {
   getModelProvider,
   getModelProviderOptions,
@@ -863,6 +875,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Honesty: never describe work as done unless a tool result confirms it.`,
                 `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
                 `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
+                `- Dynamic replanning (Devin-style): when a command, check, or verification fails, fixing it IS the next task — update_tasks to add or raise the fix before continuing. Errors are expected; recovering from them is the job, never restart from scratch.`,
                 `- Project knowledge: after meaningful changes to an existing project (new feature, convention change, tricky fix), call update_project_knowledge with the refreshed doc so the next run starts informed.`,
                 `- Deep verification (shift-left): after building or editing anything user-visible, declare the REAL user flows you claim to have built and call verify_flows with them. It catches Potemkin interfaces: features that look built but are not actually wired (forms with no action, inputs with no name, dead links, missing sections). Fix every failing flow and re-run until all pass. NEVER report a feature as working without tool evidence — verify, then tell the user what you verified.`,
                 `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
@@ -3669,6 +3682,53 @@ export const Route = createFileRoute("/api/build-chat")({
                 /* the stream may already be closed — never fail a real build over UI */
               }
             }, 20_000);
+            // v0-style model fallback (v0 research: it routes to another
+            // model when the primary errors). The streaming call cannot be
+            // retried mid-run, so the health check happens BEFORE it: a
+            // 1-token pre-flight probes the exact provider this run would
+            // use. If the selected hosted mode is unhealthy (dead key,
+            // quota, outage), walk the modes this user is allowed to use
+            // and switch to the first healthy one — the run survives
+            // instead of dying on streamText. BYOK/game models are the
+            // user's own choice and are never overridden.
+            if (!isGameProject && !isOwnKeyModel(body.model) && !isByokToken(modelId)) {
+              const candidates = [
+                modelId,
+                ...WARP_MODELS.map((m) => m.id).filter((id) => id !== modelId),
+              ];
+              let healthy: string | null = null;
+              for (const cand of candidates) {
+                if (
+                  cand !== modelId &&
+                  !canUseModel(cand, { isPro, isOwner: !!isOwner, isPremium })
+                )
+                  continue;
+                try {
+                  await generateText({
+                    model: getModelProvider(cand),
+                    prompt: "ping",
+                    maxOutputTokens: 4,
+                    abortSignal: AbortSignal.timeout(15_000),
+                  });
+                  healthy = cand;
+                  break;
+                } catch {
+                  // unhealthy — try the next allowed mode
+                }
+              }
+              if (healthy && healthy !== modelId) {
+                emitStep({
+                  id: `model-fallback-${Date.now()}`,
+                  label: `Model ${modelId} unavailable — switched to ${healthy}`,
+                  detail:
+                    "Resilience fallback: the run continues on a healthy model instead of failing",
+                  status: "done",
+                });
+                modelId = healthy;
+              }
+              // If nothing was healthy, proceed with the original mode so the
+              // stream surfaces the real error honestly (unchanged behavior).
+            }
             let provider;
             try {
               provider = getModelProvider(modelId);
