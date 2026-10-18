@@ -34,6 +34,7 @@ import bedrockLogo from "@lobehub/icons-static-svg/icons/bedrock-color.svg";
 import { GravityLens } from "@/components/home/GravityLens";
 import { LiveWhiteboard } from "@/components/home/LiveWhiteboard";
 import { Meteors } from "@/components/home/rebuild/meteors";
+import { BlackHoleVortex } from "@/components/home/rebuild/black-hole-vortex";
 import { MovingBorder } from "@/components/home/rebuild/moving-border";
 import { InfiniteMovingCards } from "@/components/home/rebuild/infinite-moving-cards";
 import { SpotlightCard } from "@/components/home/rebuild/spotlight-card";
@@ -715,6 +716,7 @@ function PublicLanding({
           className="relative flex min-h-[100svh] items-center justify-center overflow-hidden px-4 pb-24 pt-32 sm:px-8"
         >
           <div className="absolute inset-0 -z-10">
+            <BlackHoleVortex night={night} className="opacity-60 sm:opacity-100" />
             <Aurora night={night} />
             <DotGrid opacity={night ? 0.35 : 0.5} />
             <GravityLens
@@ -921,7 +923,7 @@ function PublicLanding({
         </section>
 
         {/* ══ HOW IT WORKS — tracing beam + spotlight cards ═════════════════ */}
-        <section id="pipeline" aria-label="How it works" className="relative px-4 py-24 sm:px-8">
+        <section id="pipeline" aria-label="How it works" className="relative overflow-x-clip px-4 py-24 sm:px-8">
           <SectionHead
             kicker="Pipeline"
             title="Six honest stages"
@@ -960,7 +962,7 @@ function PublicLanding({
         <section
           id="live-demo"
           aria-label="Live studio demo"
-          className="relative px-4 py-24 sm:px-8"
+          className="relative overflow-x-clip px-4 py-24 sm:px-8"
         >
           <SectionHead
             kicker="Studio"
@@ -1064,7 +1066,7 @@ function PublicLanding({
         {/* ══ TESTIMONIALS — vertical infinite moving cards ══════════════════ */}
         <section
           aria-label="Testimonials"
-          className="relative border-t border-border/60 px-4 py-24 sm:px-8"
+          className="relative overflow-x-clip border-t border-border/60 px-4 py-24 sm:px-8"
         >
           <SectionHead
             kicker="Shipped"
@@ -1199,7 +1201,7 @@ function PublicLanding({
         {/* ══ FAQ — bouncy accordion ══════════════════════════════════════════ */}
         <section
           aria-label="Questions"
-          className="relative border-t border-border/60 px-4 py-24 sm:px-8"
+          className="relative overflow-x-clip border-t border-border/60 px-4 py-24 sm:px-8"
         >
           <div className="mx-auto max-w-3xl">
             <SectionHead

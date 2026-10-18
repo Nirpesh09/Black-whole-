@@ -144,6 +144,23 @@
   --shadow-elevated: 0 8px 40px -8px oklch(0 0 0 / 18%), 0 2px 12px -2px oklch(0 0 0 / 10%);
 }
 
+
+/* ── Mobile width guard ─────────────────────────────────────────────────
+   Wide decorative layers (aurora blobs, marquee rows, canvases) must never
+   widen the document past the viewport: on phones that makes the browser
+   pan/zoom-out and renders the page squashed to the left with a white gap.
+   `clip` keeps position: sticky working (unlike `hidden`). */
+html,
+body {
+  overflow-x: clip;
+}
+@supports not (overflow: clip) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+}
+
 .workspace-root {
   --font-sans: Inter, system-ui, sans-serif;
   --font-display: "Space Grotesk", "SF Pro Display", Inter, system-ui, sans-serif;
