@@ -106,16 +106,121 @@ const FAQS = [
 ];
 
 const DEMO_GAMES: GameRow[] = [
-  { id: "d1",  thumbnail_url: "/game-art/vortex-runner.jpg", creator: "blackwhole", title: "Vortex Runner", genre: "Arcade", emoji: "🌀", gradient: "from-violet-500 to-fuchsia-500", plays: 0, featured: true, created_at: "" },
-  { id: "d2",  thumbnail_url: "/game-art/crystal-caverns.jpg", creator: "blackwhole", title: "Crystal Caverns", genre: "Adventure", emoji: "💎", gradient: "from-teal-500 to-cyan-500", plays: 0, featured: true, created_at: "" },
-  { id: "d3",  thumbnail_url: "/game-art/shadow-protocol.jpg", creator: "blackwhole", title: "Shadow Protocol", genre: "Shooter", emoji: "🎯", gradient: "from-rose-500 to-red-700", plays: 0, featured: true, created_at: "" },
-  { id: "d4",  thumbnail_url: "/game-art/neon-highway.jpg", creator: "blackwhole", title: "Neon Highway", genre: "Racing", emoji: "🏎️", gradient: "from-fuchsia-500 to-pink-600", plays: 0, featured: true, created_at: "" },
-  { id: "d5",  thumbnail_url: "/game-art/pixel-farm.jpg", creator: "blackwhole", title: "Pixel Farm", genre: "Cozy", emoji: "🌻", gradient: "from-lime-500 to-green-600", plays: 0, featured: true, created_at: "" },
-  { id: "d6",  creator: "blackwhole", title: "Deep Siege", genre: "Strategy", emoji: "♟️", gradient: "from-sky-500 to-blue-700", plays: 0, featured: true, created_at: "" },
-  { id: "d7", creator: "blackwhole", title: "Rogue Light", genre: "Roguelike", emoji: "🕯️", gradient: "from-amber-500 to-orange-600", plays: 0, featured: true, created_at: "" },
-  { id: "d8", creator: "blackwhole", title: "Star Salvage", genre: "Survival", emoji: "🚀", gradient: "from-indigo-500 to-violet-700", plays: 0, featured: true, created_at: "" },
-  { id: "d9", creator: "blackwhole", title: "Orbit Kicker", genre: "Sports", emoji: "⚽", gradient: "from-emerald-500 to-teal-600", plays: 0, featured: false, created_at: "" },
-  { id: "d10", creator: "blackwhole", title: "Dungeon of Echoes", genre: "RPG", emoji: "⚔️", gradient: "from-purple-500 to-indigo-700", plays: 0, featured: false, created_at: "" },
+  {
+    id: "d1",
+    thumbnail_url: "/game-art/vortex-runner.jpg",
+    creator: "blackwhole",
+    title: "Vortex Runner",
+    genre: "Arcade",
+    emoji: "🌀",
+    gradient: "from-violet-500 to-fuchsia-500",
+    plays: 0,
+    featured: true,
+    created_at: "",
+  },
+  {
+    id: "d2",
+    thumbnail_url: "/game-art/crystal-caverns.jpg",
+    creator: "blackwhole",
+    title: "Crystal Caverns",
+    genre: "Adventure",
+    emoji: "💎",
+    gradient: "from-teal-500 to-cyan-500",
+    plays: 0,
+    featured: true,
+    created_at: "",
+  },
+  {
+    id: "d3",
+    thumbnail_url: "/game-art/shadow-protocol.jpg",
+    creator: "blackwhole",
+    title: "Shadow Protocol",
+    genre: "Shooter",
+    emoji: "🎯",
+    gradient: "from-rose-500 to-red-700",
+    plays: 0,
+    featured: true,
+    created_at: "",
+  },
+  {
+    id: "d4",
+    thumbnail_url: "/game-art/neon-highway.jpg",
+    creator: "blackwhole",
+    title: "Neon Highway",
+    genre: "Racing",
+    emoji: "🏎️",
+    gradient: "from-fuchsia-500 to-pink-600",
+    plays: 0,
+    featured: true,
+    created_at: "",
+  },
+  {
+    id: "d5",
+    thumbnail_url: "/game-art/pixel-farm.jpg",
+    creator: "blackwhole",
+    title: "Pixel Farm",
+    genre: "Cozy",
+    emoji: "🌻",
+    gradient: "from-lime-500 to-green-600",
+    plays: 0,
+    featured: true,
+    created_at: "",
+  },
+  {
+    id: "d6",
+    creator: "blackwhole",
+    title: "Deep Siege",
+    genre: "Strategy",
+    emoji: "♟️",
+    gradient: "from-sky-500 to-blue-700",
+    plays: 0,
+    featured: true,
+    created_at: "",
+  },
+  {
+    id: "d7",
+    creator: "blackwhole",
+    title: "Rogue Light",
+    genre: "Roguelike",
+    emoji: "🕯️",
+    gradient: "from-amber-500 to-orange-600",
+    plays: 0,
+    featured: true,
+    created_at: "",
+  },
+  {
+    id: "d8",
+    creator: "blackwhole",
+    title: "Star Salvage",
+    genre: "Survival",
+    emoji: "🚀",
+    gradient: "from-indigo-500 to-violet-700",
+    plays: 0,
+    featured: true,
+    created_at: "",
+  },
+  {
+    id: "d9",
+    creator: "blackwhole",
+    title: "Orbit Kicker",
+    genre: "Sports",
+    emoji: "⚽",
+    gradient: "from-emerald-500 to-teal-600",
+    plays: 0,
+    featured: false,
+    created_at: "",
+  },
+  {
+    id: "d10",
+    creator: "blackwhole",
+    title: "Dungeon of Echoes",
+    genre: "RPG",
+    emoji: "⚔️",
+    gradient: "from-purple-500 to-indigo-700",
+    plays: 0,
+    featured: false,
+    created_at: "",
+  },
 ];
 
 const marqueeCss = `
@@ -159,35 +264,41 @@ function GameCard({ g, online }: { g: GameRow; online?: boolean }) {
       className="group overflow-hidden rounded-xl border border-white/[0.07] bg-[#181818] transition hover:border-white/20"
     >
       <Link to="/play/$gameId" params={{ gameId: g.id }} className="block">
-      <div className={`relative flex aspect-[16/10] items-center justify-center bg-gradient-to-br ${g.gradient}`}>
-        {g.thumbnail_url ? (
-          <img
-            src={g.thumbnail_url}
-            alt={g.title}
-            loading="lazy"
-            onError={(e) => { e.currentTarget.style.display = "none"; }}
-            className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:scale-[1.03]"
-            onLoad={(e) => { e.currentTarget.style.opacity = "1"; }}
-          />
-        ) : null}
-        <span className="relative text-5xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">
-          {g.emoji}
-        </span>
-        {online && (
-          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> online
+        <div
+          className={`relative flex aspect-[16/10] items-center justify-center bg-gradient-to-br ${g.gradient}`}
+        >
+          {g.thumbnail_url ? (
+            <img
+              src={g.thumbnail_url}
+              alt={g.title}
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:scale-[1.03]"
+              onLoad={(e) => {
+                e.currentTarget.style.opacity = "1";
+              }}
+            />
+          ) : null}
+          <span className="relative text-5xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">
+            {g.emoji}
           </span>
-        )}
-        {g.plays > 0 ? (
-          <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur">
-            {g.plays.toLocaleString()} players
-          </span>
-        ) : (
-          <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur">
-            New
-          </span>
-        )}
-      </div>
+          {online && (
+            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> online
+            </span>
+          )}
+          {g.plays > 0 ? (
+            <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur">
+              {g.plays.toLocaleString()} players
+            </span>
+          ) : (
+            <span className="absolute bottom-2 right-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur">
+              New
+            </span>
+          )}
+        </div>
         <div className="px-3 py-2.5">
           <p className="truncate text-[13px] font-semibold text-white">{g.title}</p>
           <p className="mt-0.5 truncate text-[11px] text-zinc-500">
@@ -213,9 +324,11 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
       await publishFn({ data: { gameId: g.id, published: !g.published } });
       onChanged();
     } catch (e) {
-      setError(String((e as Error)?.message ?? e).includes("Build the game first")
-        ? "Build the game first"
-        : "Could not update — try again");
+      setError(
+        String((e as Error)?.message ?? e).includes("Build the game first")
+          ? "Build the game first"
+          : "Could not update — try again",
+      );
     } finally {
       setBusy(false);
     }
@@ -223,73 +336,109 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
 
   const statusChip =
     g.status === "planning"
-      ? { label: "Planning", cls: "bg-amber-400/10 text-amber-300" }
+      ? { label: "Planning", cls: "bg-amber-400/10 text-amber-300 border-amber-400/20" }
       : g.status === "plan_ready"
-        ? { label: "Plan ready", cls: "bg-sky-400/10 text-sky-300" }
+        ? { label: "Plan ready", cls: "bg-sky-400/10 text-sky-300 border-sky-400/20" }
         : g.status === "building"
-          ? { label: "Building…", cls: "bg-violet-400/10 text-violet-300" }
+          ? { label: "Building…", cls: "bg-violet-400/10 text-violet-300 border-violet-400/20" }
           : g.published
-            ? { label: "Published", cls: "bg-emerald-400/10 text-emerald-300" }
-            : { label: "Draft", cls: "bg-zinc-400/10 text-zinc-300" };
+            ? {
+                label: "Published",
+                cls: "bg-emerald-400/10 text-emerald-300 border-emerald-400/20",
+              }
+            : { label: "Draft", cls: "bg-zinc-400/10 text-zinc-300 border-zinc-400/20" };
 
   return (
-    <div className="rounded-xl border border-white/[0.07] bg-[#181818] p-4 transition hover:border-white/15">
-      <div className="flex items-start gap-3">
-        <span className={`relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br ${g.gradient} text-xl`}>
+    <motion.div
+      whileHover={{ y: -4 }}
+      transition={{ type: "spring", stiffness: 300, damping: 22 }}
+      className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#181818] transition hover:border-violet-400/40 hover:shadow-xl hover:shadow-violet-950/40"
+    >
+      {/* Cover art */}
+      <Link
+        to={g.project_id ? "/agent/games/build/$projectId" : "/play/$gameId"}
+        params={g.project_id ? { projectId: g.project_id } : { gameId: g.id }}
+        className="block"
+      >
+        <div
+          className={`relative flex aspect-[16/9] items-center justify-center overflow-hidden bg-gradient-to-br ${g.gradient}`}
+        >
           {g.thumbnail_url ? (
             <img
               src={g.thumbnail_url}
               alt={g.title}
-              onError={(e) => { e.currentTarget.style.display = "none"; }}
-              className="absolute inset-0 h-full w-full object-cover"
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-all duration-500 group-hover:scale-[1.04]"
+              onLoad={(e) => {
+                e.currentTarget.style.opacity = "1";
+              }}
             />
           ) : null}
-          <span className="relative">{g.emoji}</span>
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-white">{g.title}</p>
-          <p className="mt-0.5 truncate text-[11px] text-zinc-500">
-            {g.genre} · {g.plays.toLocaleString()} plays
-          </p>
-        </div>
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusChip.cls}`}>
-          {statusChip.label}
-        </span>
-      </div>
-      <div className="mt-3 flex items-center gap-2">
-        {g.project_id || g.published ? (
-          <>
-          <Link
-            to="/play/$gameId"
-            params={{ gameId: g.id }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-black transition hover:bg-zinc-200"
+          <span className="relative text-5xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">
+            {g.emoji}
+          </span>
+          <span
+            className={`absolute left-2.5 top-2.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur ${statusChip.cls}`}
           >
-            <Play className="h-3 w-3" /> Play
-          </Link>
-          {g.project_id && (
-            <Link
-              to="/workspace/$projectId"
-              params={{ projectId: g.project_id }}
-              search={{ game: "true" }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:text-white"
-            >
-              <PenLine className="h-3 w-3" /> Edit
-            </Link>
+            {statusChip.label}
+          </span>
+          {g.published && (
+            <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Live
+            </span>
           )}
-          </>
-        ) : (
-          <span className="text-[11.5px] text-zinc-600">Not built yet</span>
-        )}
-        <button
-          onClick={togglePublish}
-          disabled={busy || (!g.project_id && !g.published)}
-          className="ml-auto rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:text-white disabled:opacity-40"
-        >
-          {busy ? "…" : g.published ? "Unpublish" : "Publish"}
-        </button>
+        </div>
+      </Link>
+
+      {/* Meta + actions */}
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-[14px] font-semibold text-white">{g.title}</p>
+            <p className="mt-0.5 truncate text-[11.5px] text-zinc-500">
+              {g.genre} · {g.plays.toLocaleString()} {g.plays === 1 ? "play" : "plays"}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center gap-2">
+          {g.project_id || g.published ? (
+            <>
+              <Link
+                to="/play/$gameId"
+                params={{ gameId: g.id }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-black transition hover:bg-zinc-200"
+              >
+                <Play className="h-3 w-3" /> Play
+              </Link>
+              {g.project_id && (
+                <Link
+                  to="/agent/games/build/$projectId"
+                  params={{ projectId: g.project_id }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:border-violet-400/40 hover:text-white"
+                >
+                  <PenLine className="h-3 w-3" /> Edit in studio
+                </Link>
+              )}
+            </>
+          ) : (
+            <span className="text-[11.5px] text-zinc-600">
+              Not built yet — open the studio to build it
+            </span>
+          )}
+          <button
+            onClick={togglePublish}
+            disabled={busy || (!g.project_id && !g.published)}
+            className="ml-auto rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:border-violet-400/40 hover:text-white disabled:opacity-40"
+          >
+            {busy ? "…" : g.published ? "Unpublish" : "Publish"}
+          </button>
+        </div>
+        {error && <p className="mt-2 text-[11px] text-rose-300">{error}</p>}
       </div>
-      {error && <p className="mt-2 text-[11px] text-rose-300">{error}</p>}
-    </div>
+    </motion.div>
   );
 }
 
@@ -301,7 +450,12 @@ export function GameBuilderPage() {
   const makeGame = useServerFn(createGameProject);
 
   const [games, setGames] = useState<GameRow[]>([]);
-  const [stats, setStats] = useState({ gamesBuilt: 0, creators: 0, minutesPlayed: 0, promptsSent: 0 });
+  const [stats, setStats] = useState({
+    gamesBuilt: 0,
+    creators: 0,
+    minutesPlayed: 0,
+    promptsSent: 0,
+  });
   const [genre, setGenre] = useState("All");
   const [prompt, setPrompt] = useState("");
   const [genreChoice, setGenreChoice] = useState("Arcade");
@@ -312,7 +466,12 @@ export function GameBuilderPage() {
   const [wizard, setWizard] = useState<{ prompt: string; genre: string } | null>(null);
   const [myGames, setMyGames] = useState<MyGameRow[]>([]);
   const { user } = useAuth();
-  const firstName = (user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || "there").split(/[\s@.]/)[0];
+  const firstName = (
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email ||
+    "there"
+  ).split(/[\s@.]/)[0];
 
   useEffect(() => {
     listFn()
@@ -322,7 +481,12 @@ export function GameBuilderPage() {
           setStats(s.stats);
         } else {
           setGames(DEMO_GAMES);
-          setStats({ gamesBuilt: DEMO_GAMES.length, creators: 1, minutesPlayed: 0, promptsSent: DEMO_GAMES.length });
+          setStats({
+            gamesBuilt: DEMO_GAMES.length,
+            creators: 1,
+            minutesPlayed: 0,
+            promptsSent: DEMO_GAMES.length,
+          });
         }
         setMyGames(s.myGames ?? []);
       })
@@ -344,7 +508,9 @@ export function GameBuilderPage() {
   const trending = [...filtered].reverse().slice(0, 14);
 
   const example = EXAMPLE_PROMPTS[exampleIdx % EXAMPLE_PROMPTS.length];
-  const exampleThree = [0, 1, 2].map((i) => EXAMPLE_PROMPTS[(exampleIdx + i) % EXAMPLE_PROMPTS.length]);
+  const exampleThree = [0, 1, 2].map(
+    (i) => EXAMPLE_PROMPTS[(exampleIdx + i) % EXAMPLE_PROMPTS.length],
+  );
 
   /** Launch a game: opens the plan wizard first (skip → straight to build). */
   const startGame = (text?: string) => {
@@ -371,9 +537,32 @@ export function GameBuilderPage() {
       ]
         .filter(Boolean)
         .join("\n");
+      // Hand the agent the complete, detailed game plan — every wizard answer
+      // plus the AI plan itself, so the build starts from the full picture
+      // (frame by frame) without over-specifying the implementation.
+      const planBrief = r.plan
+        ? [
+            r.plan.concept ? `\nGame concept: ${r.plan.concept}` : "",
+            r.plan.mechanics?.length
+              ? `\nCore mechanics: ${r.plan.mechanics
+                  .map((m) => m.trim())
+                  .filter(Boolean)
+                  .join("; ")}.`
+              : "",
+            r.plan.artDirection ? `\nArt direction: ${r.plan.artDirection}` : "",
+            r.plan.features?.length
+              ? `\nKey features to include: ${r.plan.features
+                  .map((f) => f.trim())
+                  .filter(Boolean)
+                  .join("; ")}.`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("")
+        : "";
       const project = (await makeGame({
         data: {
-          prompt: enriched,
+          prompt: enriched + planBrief,
           genre: a.genre,
           title: r.plan?.title,
           gameId: r.gameId,
@@ -390,16 +579,18 @@ export function GameBuilderPage() {
       })) as { id: string };
       setWizard(null);
       navigate({
-        to: "/workspace/$projectId",
+        to: "/agent/games/build/$projectId",
         params: { projectId: project.id },
-        search: { fresh: true, game: "true" },
+        search: { fresh: true },
       });
     } catch (e) {
       setStarting(false);
       if (String((e as Error)?.message ?? e).includes("PRO_REQUIRED")) {
         navigate({ to: "/pricing" });
       } else {
-        toast.error(e instanceof Error ? e.message : "Could not create the game. Please try again.");
+        toast.error(
+          e instanceof Error ? e.message : "Could not create the game. Please try again.",
+        );
       }
     }
   };
@@ -455,7 +646,10 @@ export function GameBuilderPage() {
               Create
             </button>
           </nav>
-          <Link to="/dashboard" className="shrink-0 text-[13px] text-zinc-400 transition hover:text-white">
+          <Link
+            to="/dashboard"
+            className="shrink-0 text-[13px] text-zinc-400 transition hover:text-white"
+          >
             Dashboard
           </Link>
         </div>
@@ -520,7 +714,11 @@ export function GameBuilderPage() {
                   className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-black text-white transition hover:bg-zinc-800 disabled:opacity-40"
                   aria-label="Create game"
                 >
-                  {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                  {starting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ArrowRight className="h-4 w-4" />
+                  )}
                 </button>
               </div>
             </div>
@@ -594,21 +792,6 @@ export function GameBuilderPage() {
           </div>
         </section>
 
-        {/* ── My games: your plans, builds and published games ── */}
-        {myGames.length > 0 && (
-          <section className="mt-14">
-            <div className="flex items-end justify-between">
-              <h2 className="text-lg font-bold sm:text-xl">Your games</h2>
-              <span className="text-[11px] text-zinc-500">{myGames.length} total</span>
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {myGames.map((m) => (
-                <MyGameCard key={m.id} g={m} onChanged={refreshGames} />
-              ))}
-            </div>
-          </section>
-        )}
-
         {/* ── Play: featured this week ── */}
         <section id="play" className="mt-12 scroll-mt-20">
           <div className="flex items-center justify-between">
@@ -666,27 +849,29 @@ export function GameBuilderPage() {
               <h3 className="text-sm font-semibold text-zinc-300">Top games</h3>
             </div>
             <ol className="mt-4 divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#161616]">
-              {[...filtered]
-                .slice(0, 8)
-                .map((g, i) => (
-                  <li key={`top-${g.id}`} className="flex items-center gap-3 px-4 py-3">
-                    <span className="w-5 shrink-0 text-[12px] font-semibold tabular-nums text-zinc-500">
-                      {i + 1}
+              {[...filtered].slice(0, 8).map((g, i) => (
+                <li key={`top-${g.id}`} className="flex items-center gap-3 px-4 py-3">
+                  <span className="w-5 shrink-0 text-[12px] font-semibold tabular-nums text-zinc-500">
+                    {i + 1}
+                  </span>
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-lg ${g.gradient}`}
+                  >
+                    {g.emoji}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-white">
+                      {g.title}
                     </span>
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-lg ${g.gradient}`}>
-                      {g.emoji}
+                    <span className="block truncate text-[11px] text-zinc-500">
+                      @{g.creator} · {g.genre}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-white">{g.title}</span>
-                      <span className="block truncate text-[11px] text-zinc-500">
-                        @{g.creator} · {g.genre}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-[11px] text-zinc-500">
-                      {g.plays > 0 ? `${g.plays.toLocaleString()} players` : "New"}
-                    </span>
-                  </li>
-                ))}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-zinc-500">
+                    {g.plays > 0 ? `${g.plays.toLocaleString()} players` : "New"}
+                  </span>
+                </li>
+              ))}
             </ol>
           </div>
         </section>
@@ -714,11 +899,15 @@ export function GameBuilderPage() {
                 key={`tr-${g.id}`}
                 className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/[0.07] bg-[#181818] p-3 transition hover:border-white/20"
               >
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-2xl ${g.gradient}`}>
+                <span
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-2xl ${g.gradient}`}
+                >
                   {g.emoji}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold text-white">{g.title}</span>
+                  <span className="block truncate text-[13px] font-semibold text-white">
+                    {g.title}
+                  </span>
                   <span className="mt-0.5 flex flex-wrap gap-1">
                     <span className="rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
                       Trending
@@ -753,15 +942,33 @@ export function GameBuilderPage() {
         {/* ── Journey: prompt → assets → game ── */}
         <motion.section {...enterProps} className="mt-14">
           <div className="text-center">
-            <h2 className="text-xl font-bold sm:text-2xl">From your first idea to published game.</h2>
+            <h2 className="text-xl font-bold sm:text-2xl">
+              From your first idea to published game.
+            </h2>
             <p className="mt-1 text-sm text-zinc-500">Black Whole takes you the whole way.</p>
           </div>
           <div className="mt-8 grid gap-3 sm:grid-cols-4">
             {[
-              { tag: "Your prompt", label: "Starting idea", text: "Build me a top-down survival game where a lost tribe finds its way through a night that never ends" },
-              { tag: "Your assets", label: "Characters & items", text: "The agent designs sprites, worlds and mechanics to match your brief" },
-              { tag: "Your vision", label: "Watch it build", text: "Live activity cards show every step as the game comes together" },
-              { tag: "Your game", label: "Play & publish", text: "Runs instantly in the browser and lands in the gallery" },
+              {
+                tag: "Your prompt",
+                label: "Starting idea",
+                text: "Build me a top-down survival game where a lost tribe finds its way through a night that never ends",
+              },
+              {
+                tag: "Your assets",
+                label: "Characters & items",
+                text: "The agent designs sprites, worlds and mechanics to match your brief",
+              },
+              {
+                tag: "Your vision",
+                label: "Watch it build",
+                text: "Live activity cards show every step as the game comes together",
+              },
+              {
+                tag: "Your game",
+                label: "Play & publish",
+                text: "Runs instantly in the browser and lands in the gallery",
+              },
             ].map((s) => (
               <div key={s.tag} className="rounded-2xl border border-white/[0.07] bg-[#161616] p-5">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
@@ -813,7 +1020,9 @@ export function GameBuilderPage() {
         <section id="create" className="mt-14 scroll-mt-20">
           <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#1a1a22] to-[#141418] p-6 sm:p-10">
             <div className="mx-auto max-w-2xl text-center">
-              <h2 className="text-xl font-bold sm:text-2xl">Describe your game. The AI builds it.</h2>
+              <h2 className="text-xl font-bold sm:text-2xl">
+                Describe your game. The AI builds it.
+              </h2>
               <p className="mt-2 text-sm text-zinc-400">
                 A complete, playable browser game — start screen, levels, score, win/lose and
                 restart — built by the agent and playable instantly.
@@ -829,7 +1038,13 @@ export function GameBuilderPage() {
               />
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <p className="w-full text-[12px] text-zinc-500">
-                  Try: <button onClick={() => setPrompt(`Build me a ${example.toLowerCase()} game`)} className="font-medium text-violet-300 underline">{example}</button>
+                  Try:{" "}
+                  <button
+                    onClick={() => setPrompt(`Build me a ${example.toLowerCase()} game`)}
+                    className="font-medium text-violet-300 underline"
+                  >
+                    {example}
+                  </button>
                 </p>
                 <button
                   onClick={() => startGame()}
@@ -848,8 +1063,8 @@ export function GameBuilderPage() {
                 </button>
               </div>
               <p className="mt-3 text-[11.5px] text-zinc-600">
-                Your game opens in the workspace builder — watch it build live, then play it in the
-                preview. It appears in the gallery automatically.
+                Your game opens in the Game Builder studio — watch it build live, then play it in
+                the preview. It appears in the gallery automatically.
               </p>
             </div>
           </div>
@@ -860,7 +1075,10 @@ export function GameBuilderPage() {
           <h2 className="text-center text-xl font-bold sm:text-2xl">Frequently asked questions</h2>
           <div className="mt-6 space-y-2">
             {FAQS.map((f, i) => (
-              <div key={f.q} className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#161616]">
+              <div
+                key={f.q}
+                className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#161616]"
+              >
                 <button
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
                   className="flex w-full items-center gap-3 px-5 py-4 text-left"
@@ -889,9 +1107,52 @@ export function GameBuilderPage() {
           </div>
         </motion.section>
 
+        {/* ── Your games: professional gallery at the bottom of the Game World ── */}
+        <motion.section {...enterProps} id="your-games" className="mt-14 scroll-mt-20">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold sm:text-xl">Your games</h2>
+              <p className="mt-1 text-[12.5px] text-zinc-500">
+                Every game you plan, build or publish lives here — never mixed into your website
+                projects.
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] text-zinc-400">
+              {myGames.length} {myGames.length === 1 ? "game" : "games"}
+            </span>
+          </div>
+          {myGames.length > 0 ? (
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {myGames.map((m) => (
+                <MyGameCard key={m.id} g={m} onChanged={refreshGames} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-5 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-12 text-center">
+              <Gamepad2 className="mx-auto h-8 w-8 text-zinc-600" />
+              <p className="mt-3 text-[14px] font-semibold text-zinc-200">No games yet</p>
+              <p className="mx-auto mt-1 max-w-sm text-[12.5px] leading-relaxed text-zinc-500">
+                Describe a game at the top of this page — the agent plans it with you, then builds
+                it live in the Game Builder studio. It appears right here with its cover art.
+              </p>
+              <button
+                onClick={() => scrollTo("create")}
+                className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+              >
+                <Plus className="h-4 w-4" /> Create your first game
+              </button>
+            </div>
+          )}
+        </motion.section>
+
         {/* ── Big footer stats ── */}
-        <motion.section {...enterProps} className="mt-14 rounded-3xl border border-white/[0.07] bg-[#161616] px-6 py-10 text-center">
-          <p className="text-lg font-bold">Black Whole is where the world builds and plays AI games.</p>
+        <motion.section
+          {...enterProps}
+          className="mt-14 rounded-3xl border border-white/[0.07] bg-[#161616] px-6 py-10 text-center"
+        >
+          <p className="text-lg font-bold">
+            Black Whole is where the world builds and plays AI games.
+          </p>
           <div className="mx-auto mt-6 grid max-w-2xl grid-cols-2 gap-6 sm:grid-cols-4">
             <Stat label="Games built" value={Math.max(stats.gamesBuilt, games.length)} />
             <Stat label="Creators" value={Math.max(stats.creators, 1)} />
@@ -924,7 +1185,6 @@ export function GameBuilderPage() {
   );
 }
 
-
 /* ── Pro lock screen for free users ─────────────────────────────────────── */
 function GameLockedScreen() {
   return (
@@ -950,8 +1210,8 @@ function GameLockedScreen() {
         <p className="mt-2 text-[13px] leading-relaxed text-zinc-400">
           Build and publish AI games with the Game Builder. Upgrade to{" "}
           <span className="font-semibold text-white">Pro ($9/mo)</span> or{" "}
-          <span className="font-semibold text-white">Premium ($14/mo)</span> to
-          unlock it — the plan wizard, live building and the game gallery.
+          <span className="font-semibold text-white">Premium ($14/mo)</span> to unlock it — the plan
+          wizard, live building and the game gallery.
         </p>
         <Link
           to="/pricing"
@@ -960,7 +1220,10 @@ function GameLockedScreen() {
           <ArrowRight className="h-4 w-4" /> Upgrade to unlock
         </Link>
         <div className="mt-3">
-          <Link to="/dashboard" className="text-[12px] text-zinc-500 underline underline-offset-4 hover:text-zinc-300">
+          <Link
+            to="/dashboard"
+            className="text-[12px] text-zinc-500 underline underline-offset-4 hover:text-zinc-300"
+          >
             Back to dashboard
           </Link>
         </div>

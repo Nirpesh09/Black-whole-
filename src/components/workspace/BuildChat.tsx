@@ -14,7 +14,6 @@ import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
-import { PromptScoreCard, promptScoreFromParts } from "@/components/agent/PromptScoreCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
@@ -56,7 +55,6 @@ type AnyPart = any;
 
 export type BuiltSite = { html: string; files: { path: string; content: string }[] };
 
-
 function Bubble({
   message,
   streaming,
@@ -97,8 +95,7 @@ function Bubble({
     // Game briefs are huge folded plans; the chat shows the short "Build this
     // game" line instead. The full text is still what the server receives.
     const displayPart = parts.find((p) => p.type === "data-display-text") as
-      | { type: "data-display-text"; data?: { text?: string } }
-      | undefined;
+      { type: "data-display-text"; data?: { text?: string } } | undefined;
     const shown = displayPart?.data?.text ?? text;
     return (
       <Message from="user">
@@ -110,7 +107,6 @@ function Bubble({
   }
 
   const clarify = clarificationFromParts(parts);
-  const promptScore = promptScoreFromParts(parts);
   const plans = plansFromParts(parts);
   // Plan mode is the only interactive surface left: an awaiting-approval plan
   // must keep its approve/edit UI or the run would stall with no way forward.
@@ -151,7 +147,12 @@ function Bubble({
             works, and ONE full summary message when it finishes. */}
         {streaming ? (
           <>
-            <BuildRunOrb parts={parts} streaming={streaming} startedAt={startedAt} onStop={onStop} />
+            <BuildRunOrb
+              parts={parts}
+              streaming={streaming}
+              startedAt={startedAt}
+              onStop={onStop}
+            />
             {/* Live step-by-step cards for background runs — every real
                 server-side step becomes a card in the chat the moment it
                 happens (data-timeline part on the synthetic run message). */}
@@ -178,15 +179,6 @@ function Bubble({
               <RunDuration startedAt={startedAt} />
             </div>
           </>
-        )}
-
-        {promptScore && !promptScore.score.ready && (
-          <PromptScoreCard
-            key={promptScore.key}
-            score={promptScore.score}
-            disabled={streaming}
-            onSubmit={(answer) => onSend(answer)}
-          />
         )}
 
         {plans
@@ -307,7 +299,6 @@ export function BuildChat({
       if (part?.data?.tasks?.length) return part.data.tasks as AgentTask[];
     }
     return [];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
   const hasOpenTasks = latestTasks.some((t) => t.status === "pending" || t.status === "running");
   // Show while the run works, or while something is still open; hide once
@@ -335,7 +326,6 @@ export function BuildChat({
     void sendMessage({ text: xrayRequest.text });
   }, [xrayRequest, busy, sendMessage]);
 
-
   // A brand-new project runs its brief automatically. This has to be
   // self-healing: a discarded first mount can leave the brief posted but never
   // actually sent, which looked like "the agent ignored my first prompt".
@@ -349,7 +339,10 @@ export function BuildChat({
     if (messages.length === 0 && !seededRef.current) {
       seededRef.current = true;
       setRunStart(Date.now());
-      void sendMessage({ text: initialPrompt, displayText: isGame ? "Build this game" : undefined });
+      void sendMessage({
+        text: initialPrompt,
+        displayText: isGame ? "Build this game" : undefined,
+      });
       return;
     }
 
@@ -520,7 +513,10 @@ export function BuildChat({
             <Gamepad2 className="h-4 w-4 shrink-0 text-violet-300" />
             <div className="min-w-0">
               <span className="font-semibold text-white">Game Builder Agent</span>
-              <span className="text-zinc-300"> — Specialized in Canvas 2D, physics, mobile controls, and procedural audio.</span>
+              <span className="text-zinc-300">
+                {" "}
+                — Specialized in Canvas 2D, physics, mobile controls, and procedural audio.
+              </span>
             </div>
           </div>
         )}
@@ -532,9 +528,12 @@ export function BuildChat({
                 <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-violet-400/30 bg-violet-500/15 text-violet-300 shadow-[0_0_30px_rgba(139,92,246,0.25)]">
                   <Gamepad2 className="h-8 w-8" />
                 </div>
-                <h3 className="font-display text-base font-semibold text-white">Game Builder Agent</h3>
+                <h3 className="font-display text-base font-semibold text-white">
+                  Game Builder Agent
+                </h3>
                 <p className="mt-2 text-sm text-zinc-400">
-                  I'm your game development specialist. I build responsive, 60fps browser games with custom controls, procedural audio, particle effects, and difficulty progression.
+                  I'm your game development specialist. I build responsive, 60fps browser games with
+                  custom controls, procedural audio, particle effects, and difficulty progression.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-1.5 text-xs">
                   {[
@@ -566,20 +565,26 @@ export function BuildChat({
                 {templateId ? (
                   <>
                     <h3 className="mt-4 font-display text-base font-semibold">
-                      {WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "Template"} is loaded
+                      {WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "Template"} is
+                      loaded
                     </h3>
                     <p className="mt-2 text-sm text-muted-foreground">
-                      I’ve set up the “{WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "template"}” template
-                      as your starting point. Tell me what you’d like to change — colors, sections, content,
-                      layout — or just say “build it” and I’ll create the full site.
+                      I’ve set up the “
+                      {WEBSITE_TEMPLATES.find((x) => x.id === templateId)?.name ?? "template"}”
+                      template as your starting point. Tell me what you’d like to change — colors,
+                      sections, content, layout — or just say “build it” and I’ll create the full
+                      site.
                     </p>
                   </>
                 ) : (
                   <>
-                    <h3 className="mt-4 font-display text-base font-semibold">Your workspace is ready</h3>
+                    <h3 className="mt-4 font-display text-base font-semibold">
+                      Your workspace is ready
+                    </h3>
                     <p className="mt-2 text-sm text-muted-foreground">
-                      Ask it to build or change your site, research something live, or paste a website URL —
-                      it will open the page, screenshot it, read your files and write real code.
+                      Ask it to build or change your site, research something live, or paste a
+                      website URL — it will open the page, screenshot it, read your files and write
+                      real code.
                     </p>
                   </>
                 )}
@@ -612,22 +617,23 @@ export function BuildChat({
             onUndo={undoFor(m.id)}
             // Only the latest run gets a "Worked for …" duration — older
             // messages keep no stale timer.
-            startedAt={
-              m.id === messages[messages.length - 1]?.id ? runStart : undefined
-            }
+            startedAt={m.id === messages[messages.length - 1]?.id ? runStart : undefined}
             isLatest={m.id === messages[messages.length - 1]?.id}
             onStop={busy ? stop : undefined}
           />
         ))}
 
-        {busy && !messages.some((m) => m.role === "assistant" && m.id === messages[messages.length - 1]?.id) && (
-          <div className="flex items-center gap-2.5 py-1 pl-8">
-            <AgentOrb state="solving" size={32} />
-            <span className="text-[13px] font-medium text-[color:var(--run-ink-meta,#9aa5ad)]">
-              Thinking…
-            </span>
-          </div>
-        )}
+        {busy &&
+          !messages.some(
+            (m) => m.role === "assistant" && m.id === messages[messages.length - 1]?.id,
+          ) && (
+            <div className="flex items-center gap-2.5 py-1 pl-8">
+              <AgentOrb state="solving" size={32} />
+              <span className="text-[13px] font-medium text-[color:var(--run-ink-meta,#9aa5ad)]">
+                Thinking…
+              </span>
+            </div>
+          )}
 
         {error && (
           <div className="flex items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -694,61 +700,63 @@ export function BuildChat({
           </div>
         )}
         <div className="prompt-bar-glow rounded-[24px] p-[2px]">
-        <PromptInput
-          onSubmit={() => submit()}
-          className={`rounded-[22px] border bg-background shadow-sm transition-colors ${busy ? "agent-breathe" : ""} ${
-            detectedUrls.length > 0 ? "border-success" : "border-input"
-          }`}
-        >
-          <div className="relative">
-            <UrlHighlightOverlay value={input} />
-            <PromptInputTextarea
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Black Whole to build or change anything…"
-              className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
-            />
-          </div>
-
-          <PromptInputFooter>
-            <PromptInputTools>
-              <div className="flex h-8 shrink-0 items-center rounded-lg border border-border/70 bg-muted/60 p-0.5">
-                {(["build", "plan"] as const).map((m) => (
-                  <Button
-                    key={m}
-                    type="button"
-                    onClick={() => setBuildMode(m)}
-                    aria-pressed={buildMode === m}
-                    title={
-                      m === "plan"
-                        ? "Plan mode: research and return recommendations without changing files"
-                        : "Build mode: build straight away"
-                    }
-                    variant="ghost"
-                    size="sm"
-                    className={`h-7 px-2.5 capitalize ${
-                      buildMode === m
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {m}
-                  </Button>
-                ))}
-              </div>
-              <ModelPicker value={modelId} onChange={choose} />
-              <ComposerPlusMenu
-                onPrompt={(t) => {
-                  setInput(t);
-                  inputRef.current?.focus();
-                }}
-                onFiles={(files) => setAttachments((current) => [...current, ...files].slice(0, 8))}
+          <PromptInput
+            onSubmit={() => submit()}
+            className={`rounded-[22px] border bg-background shadow-sm transition-colors ${busy ? "agent-breathe" : ""} ${
+              detectedUrls.length > 0 ? "border-success" : "border-input"
+            }`}
+          >
+            <div className="relative">
+              <UrlHighlightOverlay value={input} />
+              <PromptInputTextarea
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask Black Whole to build or change anything…"
+                className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
               />
-            </PromptInputTools>
-            <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />
-          </PromptInputFooter>
-        </PromptInput>
+            </div>
+
+            <PromptInputFooter>
+              <PromptInputTools>
+                <div className="flex h-8 shrink-0 items-center rounded-lg border border-border/70 bg-muted/60 p-0.5">
+                  {(["build", "plan"] as const).map((m) => (
+                    <Button
+                      key={m}
+                      type="button"
+                      onClick={() => setBuildMode(m)}
+                      aria-pressed={buildMode === m}
+                      title={
+                        m === "plan"
+                          ? "Plan mode: research and return recommendations without changing files"
+                          : "Build mode: build straight away"
+                      }
+                      variant="ghost"
+                      size="sm"
+                      className={`h-7 px-2.5 capitalize ${
+                        buildMode === m
+                          ? "bg-background text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {m}
+                    </Button>
+                  ))}
+                </div>
+                <ModelPicker value={modelId} onChange={choose} />
+                <ComposerPlusMenu
+                  onPrompt={(t) => {
+                    setInput(t);
+                    inputRef.current?.focus();
+                  }}
+                  onFiles={(files) =>
+                    setAttachments((current) => [...current, ...files].slice(0, 8))
+                  }
+                />
+              </PromptInputTools>
+              <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />
+            </PromptInputFooter>
+          </PromptInput>
         </div>
 
         {modelId.startsWith("ultra") && (
