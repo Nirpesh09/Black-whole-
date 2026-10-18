@@ -1942,7 +1942,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           run_checks: tool({
             description:
-              "Fast static checks over the project's real files: parse every script/TSX with a real parser, validate HTML tag nesting and inline scripts, validate JSON, and report real errors with real line numbers. This is the cheap first pass. You DO have a real shell — for anything that must actually execute (installing packages, compiling, bundling, running tests, starting a dev server) use run_command, install_packages or run_tests instead, which run on this project's own machine.",
+              "Fast static checks over the project's real files: parse every script/TSX with a real parser, validate HTML tag nesting and inline scripts, validate JSON, audit imports against package.json (missing dependencies are errors — fix with install_packages), and scan for hardcoded API keys. Reports real errors with real line numbers. This is the cheap first pass. You DO have a real shell — for anything that must actually execute (installing packages, compiling, bundling, running tests, starting a dev server) use run_command, install_packages or run_tests instead, which run on this project's own machine.",
             inputSchema: z.object({
               commands: z
                 .array(z.string())

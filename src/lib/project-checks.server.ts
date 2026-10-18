@@ -149,6 +149,96 @@ function checkHtml(path: string, html: string): CheckIssue[] {
   return issues;
 }
 
+const NODE_BUILTINS = new Set([
+  "assert",
+  "buffer",
+  "child_process",
+  "cluster",
+  "console",
+  "constants",
+  "crypto",
+  "dgram",
+  "dns",
+  "domain",
+  "events",
+  "fs",
+  "http",
+  "http2",
+  "https",
+  "inspector",
+  "module",
+  "net",
+  "os",
+  "path",
+  "perf_hooks",
+  "process",
+  "punycode",
+  "querystring",
+  "readline",
+  "repl",
+  "stream",
+  "string_decoder",
+  "timers",
+  "tls",
+  "trace_events",
+  "tty",
+  "url",
+  "util",
+  "v8",
+  "vm",
+  "worker_threads",
+  "zlib",
+  "node:test",
+]);
+
+/** The first segment of a bare import: "@scope/pkg/sub" -> "@scope/pkg". */
+function pkgOf(specifier: string): string {
+  const parts = specifier.split("/");
+  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
+
+/** Flag imports of packages that package.json does not declare. */
+function auditDependencies(files: { path: string; content: string }[]): CheckIssue[] {
+  const issues: CheckIssue[] = [];
+  const pkgFile = files.find((f) => /(^|\/)package\.json$/i.test(f.path));
+  const declared = new Set<string>();
+  if (pkgFile) {
+    try {
+      const pkg = JSON.parse(pkgFile.content) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+        peerDependencies?: Record<string, string>;
+      };
+      for (const key of ["dependencies", "devDependencies", "peerDependencies"])
+        for (const name of Object.keys(pkg[key as keyof typeof pkg] ?? {})) declared.add(name);
+    } catch {
+      // invalid package.json already reported by the JSON check
+    }
+  }
+  const importRe = /(?:import[^"'`]*from\s*|import\s*\(\s*|require\s*\(\s*)["']([^"'`\s]+)["']/g;
+  for (const f of files) {
+    if (!JS_EXT.test(f.path)) continue;
+    const seen = new Set<string>();
+    let m: RegExpExecArray | null;
+    while ((m = importRe.exec(f.content))) {
+      const spec = m[1];
+      if (spec.startsWith(".") || spec.startsWith("/") || /^[a-z]+:/.test(spec)) continue;
+      const pkg = pkgOf(spec);
+      if (NODE_BUILTINS.has(pkg) || pkgOf(spec) === "node" || seen.has(pkg)) continue;
+      seen.add(pkg);
+      if (!declared.has(pkg)) {
+        issues.push({
+          path: f.path,
+          line: null,
+          message: `"${pkg}" is imported but not declared in package.json — the build WILL fail. Call install_packages to add it (or, if the import is unused, remove it), then re-run checks.`,
+          severity: "error",
+        });
+      }
+    }
+  }
+  return issues;
+}
+
 /** Runs the real checks over the real generated files. */
 // Lovable blocks ~1,200 hardcoded API keys a day; so do we. A secret in
 // client code is readable by anyone who views source — catch it at check
@@ -219,6 +309,11 @@ export function runProjectChecks(
       }
     }
   }
+
+  // Bolt.new's core loop is "installs dependencies, reads errors, fixes
+  // them". The cheapest place to catch a broken install is statically: an
+  // import with no matching package.json entry WILL fail at build time.
+  issues.push(...auditDependencies(files));
 
   return {
     ok: issues.every((i) => i.severity !== "error") && rejected.length === 0,
