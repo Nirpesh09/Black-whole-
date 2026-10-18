@@ -3,6 +3,7 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
 import { safeWebsiteUrl } from "./web-browse.server";
+import { withIdleWatchdog } from "./ai-gateway.server";
 
 // Gateway model ids (see ai-models-chat). "flash" = fast default, "pro" = deeper reasoning.
 export const GEMINI_FLASH = "google/gemini-3-flash-preview";
@@ -37,6 +38,7 @@ export function geminiProvider() {
         "Lovable-API-Key": cfg.key,
         "X-Lovable-AIG-SDK": "vercel-ai-sdk",
       },
+      fetch: withIdleWatchdog(),
     });
   }
   // Google's OpenAI-compatible endpoint
@@ -44,6 +46,7 @@ export function geminiProvider() {
     name: "google-openai-compat",
     baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
     headers: { Authorization: `Bearer ${cfg.key}` },
+    fetch: withIdleWatchdog(),
   });
 }
 
@@ -247,7 +250,7 @@ export async function checkSiteOnline(
   if (!/^https?:\/\//i.test(target)) target = `https://${target}`;
   try {
     try {
-      target = safeWebsiteUrl(target).toString();
+      target = (await safeWebsiteUrl(target)).toString();
     } catch (e) {
       return {
         url: target,
@@ -256,11 +259,33 @@ export async function checkSiteOnline(
         error: e instanceof Error ? e.message : "Blocked URL",
       };
     }
-    const res = await fetch(target, {
-      method: "GET",
-      redirect: "follow",
-      signal: AbortSignal.timeout(8000),
-    });
+    // Follow redirects manually, validating each Location through safeWebsiteUrl
+    // so a safe initial URL can't bounce to a private/internal address (SSRF).
+    let current = target;
+    let res: Response | null = null;
+    for (let i = 0; i < 5; i++) {
+      res = await fetch(current, {
+        method: "GET",
+        redirect: "manual",
+        signal: AbortSignal.timeout(8000),
+      });
+      const location = res.headers.get("location");
+      if (!location || ![301, 302, 303, 307, 308].includes(res.status)) break;
+      try {
+        // Resolve relative redirects against the current URL, then validate.
+        current = (await safeWebsiteUrl(new URL(location, current).toString())).toString();
+      } catch (e) {
+        return {
+          url: target,
+          online: false,
+          status: null,
+          error: e instanceof Error ? e.message : "Blocked redirect",
+        };
+      }
+    }
+    if (!res) {
+      return { url: target, online: false, status: null, error: "unreachable" };
+    }
     return { url: target, online: res.ok, status: res.status };
   } catch (e) {
     return {
