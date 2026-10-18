@@ -14,11 +14,7 @@ import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
-import {
-  SiteClarifyWizard,
-  type ClarifyState,
-} from "@/components/agent/SiteClarifyWizard";
-import { clarifyBrief } from "@/lib/site-clarify.functions";
+import { PromptScoreCard, promptScoreFromParts } from "@/components/agent/PromptScoreCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
@@ -91,6 +87,7 @@ function Bubble({
   const parts = useMemo(() => (message.parts ?? []) as AnyPart[], [message.parts]);
   const liveActivity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
   const liveHue = liveActivity.phase ? PHASE_HUE[liveActivity.phase.phase] : undefined;
+  const avatar = useMemo(() => avatarForProject(projectId), [projectId]);
   const text = parts
     .filter((p) => p.type === "text")
     .map((p) => p.text)
@@ -112,9 +109,8 @@ function Bubble({
     );
   }
 
-  const avatar = useMemo(() => avatarForProject(projectId), [projectId]);
-
   const clarify = clarificationFromParts(parts);
+  const promptScore = promptScoreFromParts(parts);
   const plans = plansFromParts(parts);
   // Plan mode is the only interactive surface left: an awaiting-approval plan
   // must keep its approve/edit UI or the run would stall with no way forward.
@@ -172,7 +168,7 @@ function Bubble({
           )
         ) : (
           <>
-            <BuildRunSummary parts={parts} onSend={onSend} />
+            <BuildRunSummary parts={parts} />
             {/* Suggest connecting a service this run needed but the
                 user has not connected yet — latest run only, never
                 spammed under older messages. */}
@@ -182,6 +178,15 @@ function Bubble({
               <RunDuration startedAt={startedAt} />
             </div>
           </>
+        )}
+
+        {promptScore && !promptScore.score.ready && (
+          <PromptScoreCard
+            key={promptScore.key}
+            score={promptScore.score}
+            disabled={streaming}
+            onSubmit={(answer) => onSend(answer)}
+          />
         )}
 
         {plans
@@ -256,10 +261,6 @@ export function BuildChat({
   const [premiumReason, setPremiumReason] = useState<PremiumReason | null>(null);
 
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
-  // Rocket-style clarification gate for a new site's first build.
-  const [clarify, setClarify] = useState<ClarifyState | null>(null);
-  const clarifyCheckingRef = useRef(false);
-  const clarifyFn = useServerFn(clarifyBrief);
   const { mode: buildMode, setMode: setBuildMode, reasoning } = useBuildPreferences();
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
@@ -335,44 +336,11 @@ export function BuildChat({
   }, [xrayRequest, busy, sendMessage]);
 
 
-  /**
-   * Rocket-style first-build gate: for a fresh site (no assistant messages
-   * yet, not a game, not a template) the agent asks ONE clarifying question
-   * before building. Rich briefs and every later message go straight to the
-   * normal run. There is no prompt score — the gate only decides whether a
-   * question helps, and never shows a number.
-   */
-  const maybeClarify = useCallback(
-    async (text: string) => {
-      const firstBuild =
-        !isGame && !templateId && !messages.some((m) => m.role === "assistant");
-      if (!firstBuild || clarifyCheckingRef.current || busy) {
-        setRunStart(Date.now());
-        void sendMessage({ text });
-        return;
-      }
-      clarifyCheckingRef.current = true;
-      try {
-        const res = await clarifyFn({ data: { prompt: text } });
-        if (res.needed && res.options.length >= 2) {
-          setClarify({ prompt: text, reason: res.reason, question: res.question, options: res.options });
-          return;
-        }
-      } catch {
-        // Never stall a build on the gate.
-      }
-      clarifyCheckingRef.current = false;
-      setRunStart(Date.now());
-      void sendMessage({ text });
-    },
-    [isGame, templateId, messages, busy, sendMessage, clarifyFn],
-  );
-
   // A brand-new project runs its brief automatically. This has to be
   // self-healing: a discarded first mount can leave the brief posted but never
   // actually sent, which looked like "the agent ignored my first prompt".
   useEffect(() => {
-    if (!historyLoaded || !initialPrompt || busy || clarify) return;
+    if (!historyLoaded || !initialPrompt || busy) return;
     if (messages.some((message) => message.role === "assistant")) return;
 
     const last = messages[messages.length - 1];
@@ -380,12 +348,8 @@ export function BuildChat({
 
     if (messages.length === 0 && !seededRef.current) {
       seededRef.current = true;
-      if (isGame) {
-        setRunStart(Date.now());
-        void sendMessage({ text: initialPrompt, displayText: "Build this game" });
-      } else {
-        void maybeClarify(initialPrompt.trim());
-      }
+      setRunStart(Date.now());
+      void sendMessage({ text: initialPrompt, displayText: isGame ? "Build this game" : undefined });
       return;
     }
 
@@ -515,12 +479,6 @@ export function BuildChat({
         return;
       }
     }
-    if (!clarify && attachments.length === 0) {
-      void maybeClarify(text);
-      setInput("");
-      setAttachments([]);
-      return;
-    }
     setRunStart(Date.now());
     const fileList = attachments.length
       ? (() => {
@@ -533,8 +491,7 @@ export function BuildChat({
     setInput("");
     setAttachments([]);
     if (modelId.startsWith("ultra")) void refetchPremium();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input, attachments, busy, modelId, sendMessage, premiumStatus, refetchPremium, clarify, maybeClarify]);
+  }, [input, attachments, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
 
   const glowStyle = useMemo(() => {
     const last = messages[messages.length - 1];
@@ -568,25 +525,7 @@ export function BuildChat({
           </div>
         )}
 
-        {clarify && (
-          <SiteClarifyWizard
-            state={clarify}
-            onSkip={() => {
-              const text = clarify.prompt;
-              setClarify(null);
-              setRunStart(Date.now());
-              void sendMessage({ text });
-            }}
-            onResolved={(enhanced) => {
-              const original = clarify.prompt;
-              setClarify(null);
-              setRunStart(Date.now());
-              void sendMessage({ text: enhanced, displayText: original });
-            }}
-          />
-        )}
-
-        {historyLoaded && messages.length === 0 && !clarify && (
+        {historyLoaded && messages.length === 0 && (
           <div className="mx-auto mt-10 max-w-md text-center">
             {isGame ? (
               <>
@@ -709,9 +648,7 @@ export function BuildChat({
         )}
       </div>
 
-      <div
-        className={`shrink-0 border-t border-border bg-card p-3 text-foreground ${clarify ? "pointer-events-none opacity-40" : ""}`}
-      >
+      <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
         {/* Replit-style live status above the composer while the agent works. */}
         <LiveStatusLine parts={liveParts} busy={busy} />
         {detectedUrls.length > 0 && (
