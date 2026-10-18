@@ -118,10 +118,10 @@ export const Route = createFileRoute("/")({
 });
 
 const NAV = [
+  { href: "#keys", label: "Capabilities" },
   { href: "#live-demo", label: "Studio" },
   { href: "#pipeline", label: "How it works" },
   { href: "#modes", label: "Modes" },
-  { href: "#keys", label: "Capabilities" },
   { to: "/docs", label: "Docs" },
   { to: "/showcase", label: "Showcase" },
   { to: "/pricing", label: "Pricing" },
@@ -888,8 +888,8 @@ function PublicLanding({
 
             {/* Scroll cue */}
             <motion.a
-              href="#pipeline"
-              aria-label="Scroll to how it works"
+              href="#keys"
+              aria-label="Scroll to features"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 2.2 }}
@@ -998,225 +998,6 @@ function PublicLanding({
             </section>
           </FadeIn>
 
-          {/* ── LIVE INTERACTIVE PRODUCT WINDOW (LiveWhiteboard) ── */}
-          <FadeIn y={18} className="block">
-            <section
-              id="live-demo"
-              className="relative scroll-mt-20 overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8 sm:py-32"
-            >
-              <div
-                className="home-aurora pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] opacity-70"
-                aria-hidden="true"
-              />
-              <div className="mx-auto max-w-6xl">
-                <Reveal>
-                  <SectionHead
-                    kicker="Interactive Studio Preview"
-                    title="See how the agent thinks, plans, and builds"
-                    lead="Not a static screenshot. This is the live architectural workspace where briefs transform into component hierarchies, verified styling, and responsive code."
-                  />
-                </Reveal>
-                <Reveal delay={0.15} className="mt-14">
-                  <LiveWhiteboard />
-                </Reveal>
-              </div>
-            </section>
-          </FadeIn>
-
-          {/* ── PIPELINE NARRATIVE ────────────────────────────── */}
-          <FadeIn y={18} className="block">
-            <section
-              id="pipeline"
-              className="relative scroll-mt-20 overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8 sm:py-32"
-            >
-              <div
-                className="home-aurora pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] opacity-70"
-                aria-hidden="true"
-              />
-              <div className="mx-auto max-w-6xl">
-                <Reveal>
-                  <SectionHead
-                    kicker="The build pipeline"
-                    title="Six stages, and you can watch every one"
-                    lead="A build is not one call to a language model. Each request moves through a fixed sequence, and the activity panel beside the chat shows it happening. A line appears because the server emitted a real event for it."
-                  />
-                </Reveal>
-                <Reveal delay={0.1} className="mt-16">
-                  <PipelineOrbit stages={PIPELINE} />
-                </Reveal>
-              </div>
-            </section>
-          </FadeIn>
-
-          {/* ── SHOWCASE (scroll zoom) ────────────────────────── */}
-          <section aria-label="How it works" className="relative border-t border-border/60">
-            <ZoomParallax
-              height={3.2}
-              layers={[
-                {
-                  content: (
-                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
-                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(167,139,250,0.26),transparent_65%)]" />
-                      <div className="relative px-6 text-center">
-                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
-                          01 · Describe
-                        </p>
-                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
-                          Start with a sentence
-                        </h2>
-                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-                          A brief, a link, a screenshot — the agent reads all of it and asks only
-                          the questions that genuinely change what gets built.
-                        </p>
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  content: (
-                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
-                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(240,171,252,0.24),transparent_65%)]" />
-                      <div className="relative px-6 text-center">
-                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
-                          02 · Watch it build
-                        </p>
-                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
-                          Every step, streamed live
-                        </h2>
-                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-                          Files written, commands run, checks passed — the activity panel shows the
-                          real transcript as it happens. Nothing is claimed until a tool confirms
-                          it.
-                        </p>
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  content: (
-                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
-                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_30%,transparent),transparent_65%)]" />
-                      <div className="relative px-6 text-center">
-                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
-                          03 · Publish
-                        </p>
-                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
-                          One click to a live URL
-                        </h2>
-                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-                          Real files, real checks, checkpoints at every step — then a live preview
-                          you keep editing, and a site you can host anywhere.
-                        </p>
-                      </div>
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          </section>
-
-          {/* ── MODES ─────────────────────────────────────────── */}
-          <FadeIn y={18} className="block">
-            <section
-              id="modes"
-              className="relative scroll-mt-20 border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8 sm:py-32"
-            >
-              <div className="mx-auto max-w-6xl">
-                <Reveal>
-                  <SectionHead
-                    kicker="Build modes"
-                    title="Three hosted modes, one honest gate"
-                    lead="Hosted modes run on models Black Whole pays for, so they are gated by plan — and the gate is checked on the server, never in the browser. Connect your own key and you skip all of it: the same builder, the same pipeline, your provider's rates."
-                  />
-                </Reveal>
-
-                <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {WARP_MODELS.map((mode, i) => (
-                    <Reveal key={mode.id} delay={i * 0.08}>
-                      <GlareCard className="studio-panel h-full p-6" glareColor="#c4b5fd">
-                        <GlowingEffect spread={280} proximity={0.4} />
-                        <div className="flex h-full flex-col">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="font-display text-lg font-semibold">{mode.label}</h3>
-                            <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
-                              {mode.premium ? "Premium" : "Pro"}
-                            </span>
-                          </div>
-                          <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                            {mode.hint}
-                          </p>
-                          <dl className="mt-5 space-y-2 border-t border-border/60 pt-4 text-xs">
-                            <div className="flex items-center justify-between gap-3">
-                              <dt className="text-muted-foreground">Refinement pass</dt>
-                              <dd className="font-semibold">{mode.refine ? "Yes" : "No"}</dd>
-                            </div>
-                            <div className="flex items-center justify-between gap-3">
-                              <dt className="text-muted-foreground">Gate checked</dt>
-                              <dd className="font-semibold">Server</dd>
-                            </div>
-                          </dl>
-                          <div className="mt-auto pt-5">
-                            <Link
-                              to="/pricing"
-                              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline group"
-                            >
-                              See plans{" "}
-                              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                            </Link>
-                          </div>
-                        </div>
-                      </GlareCard>
-                    </Reveal>
-                  ))}
-                </div>
-
-                {/* BYOK High-impact spotlight banner */}
-                <Reveal delay={0.2} className="mt-6">
-                  <TiltCard
-                    intensity={2.5}
-                    className="studio-panel overflow-hidden p-6 sm:p-8 border border-primary/30"
-                  >
-                    <BorderBeam
-                      size={100}
-                      duration={7}
-                      colorFrom="var(--primary)"
-                      colorTo="#c4b5fd"
-                      borderWidth={1.5}
-                    />
-                    <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
-                      <div>
-                        <div className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-3 py-1 text-xs font-bold text-primary mb-3">
-                          <Plug size={13} /> BYOK Architecture
-                        </div>
-                        <h3 className="font-display text-xl sm:text-2xl font-semibold text-foreground">
-                          Or bring your own key — the builder is completely free
-                        </h3>
-                        <p className="mt-2.5 max-w-2xl text-sm leading-6 text-muted-foreground">
-                          OpenAI, Anthropic, Google AI Studio, Mistral, OpenRouter, DeepSeek,
-                          Together, Bedrock or any OpenAI-compatible endpoint. Saving a key
-                          validates it live and retrieves the model list your account is entitled to
-                          — zero lock-in.
-                        </p>
-                      </div>
-                      <GlossyButton
-                        asChild
-                        size="lg"
-                        variant="primary"
-                        magnetic={true}
-                        shimmerBorder={true}
-                      >
-                        <Link to="/docs/api-keys">
-                          <span>Connect a key</span>
-                          <ArrowRight className="h-4 w-4" />
-                        </Link>
-                      </GlossyButton>
-                    </div>
-                  </TiltCard>
-                </Reveal>
-              </div>
-            </section>
-          </FadeIn>
-
           {/* ── CAPABILITIES BENTO GRID ───────────────────────── */}
           <FadeIn y={18} className="block">
             <section
@@ -1230,9 +1011,9 @@ function PublicLanding({
               <div className="mx-auto max-w-6xl">
                 <Reveal>
                   <SectionHead
-                    kicker="After the build"
-                    title="It is your site, not ours"
-                    lead="Everything the agent writes is a real file you can read, export and host anywhere. Publishing is a click; leaving is a git push."
+                    kicker="Everything included"
+                    title="Everything built in. Nothing bolted on."
+                    lead="Publishing, GitHub sync, checkpoints and encrypted keys come standard — not as plugins, not as upsells."
                   />
                 </Reveal>
                 <div className="mt-14 grid gap-5 md:grid-cols-3">
@@ -1356,6 +1137,274 @@ function PublicLanding({
             </section>
           </FadeIn>
 
+          {/* ── WHO IT'S FOR ──────────────────────────────────── */}
+          <FadeIn y={18} className="block">
+            <section className="border-t border-border/60 px-4 py-24 sm:px-8">
+              <div className="mx-auto max-w-6xl">
+                <Reveal>
+                  <SectionHead
+                    kicker="Use cases"
+                    title="Your idea, live this week"
+                    lead="Black Whole works best when you know what the site needs to do and want it live this week — not when you want to fiddle with a page builder for a month."
+                  />
+                </Reveal>
+                <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    {
+                      icon: Rocket,
+                      title: "Founders validating ideas",
+                      body: "Test a landing page before you commit months to the product. Describe the offer, publish the page, and measure real signups — then iterate daily as the idea sharpens. The cost of changing your mind is a sentence, not a sprint.",
+                    },
+                    {
+                      icon: Globe,
+                      title: "Small businesses",
+                      body: "Restaurants, clinics, studios, and shops that need a credible presence with real hours, real prices, and a working contact path. No agency timeline, no template that looks like everyone else's — a site that answers the customer's questions.",
+                    },
+                    {
+                      icon: ScrollText,
+                      title: "Freelancers and portfolios",
+                      body: "Show the work, tell the story, and make hiring you the obvious next step. Portfolios, case studies, and personal sites are where AI builders shine: the content is yours, the presentation just needed doing.",
+                    },
+                    {
+                      icon: Zap,
+                      title: "Builders and side projects",
+                      body: "Ship the marketing site for your app, the docs for your API, or the weekend experiment you've been postponing. Connect your own model key and iterate as fast as you can describe the next change.",
+                    },
+                  ].map((c) => (
+                    <Reveal key={c.title} delay={0.05}>
+                      <div className="h-full rounded-2xl border border-border/60 bg-card/40 p-6 backdrop-blur-xl transition-all duration-300 hover:border-primary/40 hover:-translate-y-1 hover:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.3)]">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          <c.icon className="h-5 w-5" />
+                        </span>
+                        <h3 className="mt-4 text-base font-bold text-foreground">{c.title}</h3>
+                        <p className="mt-2 text-sm leading-6 text-muted-foreground">{c.body}</p>
+                      </div>
+                    </Reveal>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </FadeIn>
+
+          {/* ── LIVE INTERACTIVE PRODUCT WINDOW (LiveWhiteboard) ── */}
+          <FadeIn y={18} className="block">
+            <section
+              id="live-demo"
+              className="relative scroll-mt-20 overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8 sm:py-32"
+            >
+              <div
+                className="home-aurora pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] opacity-70"
+                aria-hidden="true"
+              />
+              <div className="mx-auto max-w-6xl">
+                <Reveal>
+                  <SectionHead
+                    kicker="Live demo"
+                    title="Design, happening live."
+                    lead="No mockups, no slideshows. This is the real workspace where your brief becomes component hierarchies, verified styling and responsive code — as it happens."
+                  />
+                </Reveal>
+                <Reveal delay={0.15} className="mt-14">
+                  <LiveWhiteboard />
+                </Reveal>
+              </div>
+            </section>
+          </FadeIn>
+
+          {/* ── PIPELINE NARRATIVE ────────────────────────────── */}
+          <FadeIn y={18} className="block">
+            <section
+              id="pipeline"
+              className="relative scroll-mt-20 overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8 sm:py-32"
+            >
+              <div
+                className="home-aurora pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] opacity-70"
+                aria-hidden="true"
+              />
+              <div className="mx-auto max-w-6xl">
+                <Reveal>
+                  <SectionHead
+                    kicker="The build pipeline"
+                    title="Six stages. Zero black boxes."
+                    lead="A build is not one call to a language model. Each request moves through a fixed sequence, and the activity panel beside the chat shows it happening. A line appears because the server emitted a real event for it."
+                  />
+                </Reveal>
+                <Reveal delay={0.1} className="mt-16">
+                  <PipelineOrbit stages={PIPELINE} />
+                </Reveal>
+              </div>
+            </section>
+          </FadeIn>
+
+          {/* ── SHOWCASE (scroll zoom) ────────────────────────── */}
+          <section aria-label="How it works" className="relative border-t border-border/60">
+            <ZoomParallax
+              height={3.2}
+              layers={[
+                {
+                  content: (
+                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
+                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(167,139,250,0.26),transparent_65%)]" />
+                      <div className="relative px-6 text-center">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                          01 · Describe
+                        </p>
+                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
+                          Start with a sentence
+                        </h2>
+                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+                          A brief, a link, a screenshot — the agent reads all of it and asks only
+                          the questions that genuinely change what gets built.
+                        </p>
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  content: (
+                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
+                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(240,171,252,0.24),transparent_65%)]" />
+                      <div className="relative px-6 text-center">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                          02 · Watch it build
+                        </p>
+                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
+                          Every step, streamed live
+                        </h2>
+                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+                          Files written, commands run, checks passed — the activity panel shows the
+                          real transcript as it happens. Nothing is claimed until a tool confirms
+                          it.
+                        </p>
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  content: (
+                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
+                      <div className="absolute left-1/2 top-1/2 h-[62vmin] w-[62vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_30%,transparent),transparent_65%)]" />
+                      <div className="relative px-6 text-center">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                          03 · Publish
+                        </p>
+                        <h2 className="mt-4 font-display text-[clamp(2rem,5vw,3.6rem)] font-bold leading-[1.05] tracking-[-0.04em] text-balance">
+                          One click to a live URL
+                        </h2>
+                        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+                          Real files, real checks, checkpoints at every step — then a live preview
+                          you keep editing, and a site you can host anywhere.
+                        </p>
+                      </div>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </section>
+
+          {/* ── MODES ─────────────────────────────────────────── */}
+          <FadeIn y={18} className="block">
+            <section
+              id="modes"
+              className="relative scroll-mt-20 border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8 sm:py-32"
+            >
+              <div className="mx-auto max-w-6xl">
+                <Reveal>
+                  <SectionHead
+                    kicker="Build modes"
+                    title="Bring your key, or use ours"
+                    lead="Hosted modes run on models Black Whole pays for, so they are gated by plan — and the gate is checked on the server, never in the browser. Connect your own key and you skip all of it: the same builder, the same pipeline, your provider's rates."
+                  />
+                </Reveal>
+
+                <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {WARP_MODELS.map((mode, i) => (
+                    <Reveal key={mode.id} delay={i * 0.08}>
+                      <GlareCard className="studio-panel h-full p-6" glareColor="#c4b5fd">
+                        <GlowingEffect spread={280} proximity={0.4} />
+                        <div className="flex h-full flex-col">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-display text-lg font-semibold">{mode.label}</h3>
+                            <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+                              {mode.premium ? "Premium" : "Pro"}
+                            </span>
+                          </div>
+                          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                            {mode.hint}
+                          </p>
+                          <dl className="mt-5 space-y-2 border-t border-border/60 pt-4 text-xs">
+                            <div className="flex items-center justify-between gap-3">
+                              <dt className="text-muted-foreground">Refinement pass</dt>
+                              <dd className="font-semibold">{mode.refine ? "Yes" : "No"}</dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <dt className="text-muted-foreground">Gate checked</dt>
+                              <dd className="font-semibold">Server</dd>
+                            </div>
+                          </dl>
+                          <div className="mt-auto pt-5">
+                            <Link
+                              to="/pricing"
+                              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline group"
+                            >
+                              See plans{" "}
+                              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                            </Link>
+                          </div>
+                        </div>
+                      </GlareCard>
+                    </Reveal>
+                  ))}
+                </div>
+
+                {/* BYOK High-impact spotlight banner */}
+                <Reveal delay={0.2} className="mt-6">
+                  <TiltCard
+                    intensity={2.5}
+                    className="studio-panel overflow-hidden p-6 sm:p-8 border border-primary/30"
+                  >
+                    <BorderBeam
+                      size={100}
+                      duration={7}
+                      colorFrom="var(--primary)"
+                      colorTo="#c4b5fd"
+                      borderWidth={1.5}
+                    />
+                    <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
+                      <div>
+                        <div className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-3 py-1 text-xs font-bold text-primary mb-3">
+                          <Plug size={13} /> BYOK Architecture
+                        </div>
+                        <h3 className="font-display text-xl sm:text-2xl font-semibold text-foreground">
+                          Or bring your own key — the builder is completely free
+                        </h3>
+                        <p className="mt-2.5 max-w-2xl text-sm leading-6 text-muted-foreground">
+                          OpenAI, Anthropic, Google AI Studio, Mistral, OpenRouter, DeepSeek,
+                          Together, Bedrock or any OpenAI-compatible endpoint. Saving a key
+                          validates it live and retrieves the model list your account is entitled to
+                          — zero lock-in.
+                        </p>
+                      </div>
+                      <GlossyButton
+                        asChild
+                        size="lg"
+                        variant="primary"
+                        magnetic={true}
+                        shimmerBorder={true}
+                      >
+                        <Link to="/docs/api-keys">
+                          <span>Connect a key</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      </GlossyButton>
+                    </div>
+                  </TiltCard>
+                </Reveal>
+              </div>
+            </section>
+          </FadeIn>
+
           {/* ── THE HONEST CONTRACT ───────────────────────────── */}
           <FadeIn y={18} className="block">
             <section className="border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8">
@@ -1408,63 +1457,14 @@ function PublicLanding({
             </section>
           </FadeIn>
 
-          {/* ── WHO IT'S FOR ──────────────────────────────────── */}
-          <FadeIn y={18} className="block">
-            <section className="border-t border-border/60 px-4 py-24 sm:px-8">
-              <div className="mx-auto max-w-6xl">
-                <Reveal>
-                  <SectionHead
-                    kicker="Who it's for"
-                    title="Built for people with something to launch"
-                    lead="Black Whole works best when you know what the site needs to do and want it live this week — not when you want to fiddle with a page builder for a month."
-                  />
-                </Reveal>
-                <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    {
-                      icon: Rocket,
-                      title: "Founders validating ideas",
-                      body: "Test a landing page before you commit months to the product. Describe the offer, publish the page, and measure real signups — then iterate daily as the idea sharpens. The cost of changing your mind is a sentence, not a sprint.",
-                    },
-                    {
-                      icon: Globe,
-                      title: "Small businesses",
-                      body: "Restaurants, clinics, studios, and shops that need a credible presence with real hours, real prices, and a working contact path. No agency timeline, no template that looks like everyone else's — a site that answers the customer's questions.",
-                    },
-                    {
-                      icon: ScrollText,
-                      title: "Freelancers and portfolios",
-                      body: "Show the work, tell the story, and make hiring you the obvious next step. Portfolios, case studies, and personal sites are where AI builders shine: the content is yours, the presentation just needed doing.",
-                    },
-                    {
-                      icon: Zap,
-                      title: "Builders and side projects",
-                      body: "Ship the marketing site for your app, the docs for your API, or the weekend experiment you've been postponing. Connect your own model key and iterate as fast as you can describe the next change.",
-                    },
-                  ].map((c) => (
-                    <Reveal key={c.title} delay={0.05}>
-                      <div className="h-full rounded-2xl border border-border/60 bg-card/40 p-6 backdrop-blur-xl transition-all duration-300 hover:border-primary/40 hover:-translate-y-1 hover:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.3)]">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                          <c.icon className="h-5 w-5" />
-                        </span>
-                        <h3 className="mt-4 text-base font-bold text-foreground">{c.title}</h3>
-                        <p className="mt-2 text-sm leading-6 text-muted-foreground">{c.body}</p>
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-              </div>
-            </section>
-          </FadeIn>
-
           {/* ── SOCIAL PROOF: WALL OF LOVE ────────────────────── */}
           <FadeIn y={18} className="block">
             <section className="relative border-t border-border/60 px-4 py-24 sm:px-8 bg-card/20">
               <div className="mx-auto max-w-6xl">
                 <Reveal>
                   <SectionHead
-                    kicker="Social Proof"
-                    title="Real teams launching real websites"
+                    kicker="Wall of love"
+                    title="Builders are shipping with this"
                     lead="From venture-backed startups to independent creators — here is how builders use Black Whole to eliminate months of frontend churn."
                   />
                 </Reveal>
@@ -1525,7 +1525,7 @@ function PublicLanding({
                 <Reveal>
                   <SectionHead
                     kicker="Pricing"
-                    title="Transparent plans, no hidden gates"
+                    title="Simple pricing, no surprises"
                     lead="Start building completely free with your own API keys, or choose a hosted plan for turnkey frontier reasoning."
                   />
                 </Reveal>
@@ -1698,7 +1698,7 @@ function PublicLanding({
                     <Sparkles size={13} /> Gravitational acceleration
                   </p>
                   <h2 className="font-display text-[clamp(2.4rem,5.6vw,4.2rem)] font-bold leading-[1.02] tracking-[-0.04em] text-balance [text-shadow:0_2px_30px_var(--background)]">
-                    Your first build takes about ten minutes
+                    Live in ten minutes.
                   </h2>
                   <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-muted-foreground [text-shadow:0_1px_14px_var(--background)]">
                     Most of that is you deciding what the site should say. Start with a brief,
