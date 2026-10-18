@@ -11,7 +11,15 @@ async function tokenFor(userId: string) {
     .eq("user_id", userId)
     .maybeSingle();
   if (data) {
-    return data as { access_token: string; username: string | null; avatar_url: string | null };
+    // Decrypt legacy github_connections token (handles plaintext transparently)
+    const { decryptConnectorKey } = await import("./connector-crypto.server");
+    const token = decryptConnectorKey(data.access_token);
+    if (!token) return null;
+    return {
+      access_token: token,
+      username: data.username,
+      avatar_url: data.avatar_url,
+    } as { access_token: string; username: string | null; avatar_url: string | null };
   }
   // Fall back to the new one-click connector storage (user_connector_keys)
   const { data: keys } = await supabaseAdmin
@@ -53,10 +61,11 @@ export const connectGithub = createServerFn({ method: "POST" })
     const { githubUser } = await import("@/lib/github.server");
     const user = await githubUser(data.token);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { encryptConnectorKey } = await import("./connector-crypto.server");
     const { error } = await supabaseAdmin.from("github_connections").upsert(
       {
         user_id: context.userId,
-        access_token: data.token,
+        access_token: encryptConnectorKey(data.token),
         username: user.login,
         avatar_url: user.avatar_url,
       },
@@ -71,6 +80,11 @@ export const disconnectGithub = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("github_connections").delete().eq("user_id", context.userId);
+    // Also clear the new connector storage so no stale token remains.
+    await supabaseAdmin
+      .from("user_connector_keys")
+      .update({ github_token: null, github_username: null })
+      .eq("user_id", context.userId);
     return { connected: false };
   });
 
@@ -380,12 +394,13 @@ export const completeGithubOAuth = createServerFn({ method: "POST" })
 
     const { githubUser } = await import("@/lib/github.server");
     const user = await githubUser(token);
+    const { encryptConnectorKey } = await import("./connector-crypto.server");
     const { error } = await supabaseAdmin
       .from("github_connections")
       .upsert(
         {
           user_id: context.userId,
-          access_token: token,
+          access_token: encryptConnectorKey(token),
           username: user.login,
           avatar_url: user.avatar_url,
         },
