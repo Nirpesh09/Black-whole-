@@ -25,6 +25,7 @@ export type RunSummary = {
   intentLabel?: string;
   confidence?: number;
   durationMs: number;
+  thoughtMs?: number;
   tasks: SummaryTask[];
   filesChanged: SummaryFileChange[];
   added: number;
@@ -73,6 +74,7 @@ export function summaryFromParts(parts: AnyPart[]): RunSummary | null {
         durationMs: typeof d.durationMs === "number" ? d.durationMs : 0,
         tasks: Array.isArray(d.tasks) ? d.tasks : [],
         filesChanged: Array.isArray(d.filesChanged) ? d.filesChanged : [],
+        thoughtMs: typeof d.thoughtMs === "number" ? d.thoughtMs : undefined,
         added: d.added ?? 0,
         modified: d.modified ?? 0,
         removed: d.removed ?? 0,

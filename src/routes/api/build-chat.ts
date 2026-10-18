@@ -962,6 +962,9 @@ export const Route = createFileRoute("/api/build-chat")({
         let machineSession: SandboxSession | null = null;
         const commandLog: CommandResult[] = [];
         const runStartedAt = Date.now();
+        // Base44-style reasoning chip: time from run start to the first real
+        // command is what the agent spent "thinking" before it acted.
+        let firstCommandAt: number | null = null;
 
         async function machine(): Promise<SandboxSession> {
           if (machineSession) return machineSession;
@@ -997,6 +1000,7 @@ export const Route = createFileRoute("/api/build-chat")({
           emitStep({ id: stepId, label: opts.label, detail: command, status: "running", phase });
 
           const { assertCommandAllowed } = await import("@/lib/terminal-policy");
+          if (firstCommandAt === null) firstCommandAt = Date.now();
           try {
             assertCommandAllowed(command, "project");
           } catch (error) {
@@ -3812,6 +3816,8 @@ export const Route = createFileRoute("/api/build-chat")({
                   intentLabel: intentLabel[intent],
                   durationMs: Date.now() - runStartedAt,
                   tasks: runTasks,
+                  thoughtMs:
+                    firstCommandAt !== null ? firstCommandAt - runStartedAt : 0,
                   pmReview,
                   filesChanged: changed.map(([path, d]) => ({ path, ...d })),
                   added: changed.filter(([, d]) => d.status === "added").length,
