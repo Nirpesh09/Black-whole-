@@ -1181,6 +1181,36 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_memories: {
+        Row: {
+          content: string
+          created_date: string
+          id: string
+          kind: string
+          project_id: string | null
+          updated_date: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_date?: string
+          id?: string
+          kind?: string
+          project_id?: string | null
+          updated_date?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_date?: string
+          id?: string
+          kind?: string
+          project_id?: string | null
+          updated_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       github_oauth_states: {
         Row: {
           created_at: string

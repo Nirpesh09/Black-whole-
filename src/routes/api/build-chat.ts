@@ -16,6 +16,7 @@ import {
   type UIMessage,
   type ModelMessage,
 } from "ai";
+import { makeToolsRepairable } from "@/lib/agent-tool-repair";
 import { z } from "zod";
 import {
   tavilySearch,
@@ -28,7 +29,12 @@ import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-l
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
-import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
+import {
+  getModelProvider,
+  getModelProviderOptions,
+  NVIDIA_GAME_MODEL_ID,
+  NVIDIA_GAME_MODEL,
+} from "@/lib/ai-gateway.server";
 import { getNvidiaKey } from "@/lib/ai-gateway.server";
 import { describeAiError } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
@@ -267,7 +273,11 @@ export const Route = createFileRoute("/api/build-chat")({
     handlers: {
       POST: async ({ request }) => {
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "build-chat" });
+        const verdict = checkRateLimit(request, {
+          limit: 10,
+          windowMs: 60_000,
+          scope: "build-chat",
+        });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
         // Visitors on a limited (unverified) gate session must present a valid
         // Turnstile token per request.
@@ -312,7 +322,14 @@ export const Route = createFileRoute("/api/build-chat")({
             .select("id, title, genre, plan, prompt")
             .eq("project_id", projectId)
             .maybeSingle();
-          if (data) gameRow = { id: data.id, title: data.title, genre: data.genre, plan: data.plan, prompt: data.prompt };
+          if (data)
+            gameRow = {
+              id: data.id,
+              title: data.title,
+              genre: data.genre,
+              plan: data.plan,
+              prompt: data.prompt,
+            };
         } catch {
           /* best effort */
         }
@@ -324,7 +341,14 @@ export const Route = createFileRoute("/api/build-chat")({
               .select("id, title, genre, plan, prompt")
               .eq("project_id", projectId)
               .maybeSingle();
-            if (data) gameRow = { id: data.id, title: data.title, genre: data.genre, plan: data.plan, prompt: data.prompt };
+            if (data)
+              gameRow = {
+                id: data.id,
+                title: data.title,
+                genre: data.genre,
+                plan: data.plan,
+                prompt: data.prompt,
+              };
           } catch {}
         }
         const isGameProject = !!gameRow || body.isGame === true;
@@ -343,11 +367,29 @@ export const Route = createFileRoute("/api/build-chat")({
         const isPro = (sub as { status?: string } | null)?.status === "pro";
         const isPremium = (sub as { plan?: string } | null)?.plan === "premium";
 
+        // Base44-style durable memory: facts the agent saved about this user in
+        // earlier runs, injected into every future prompt. A missing table
+        // (migration not applied yet) degrades to no memory — never a failed run.
+        let savedMemories: { kind: string; content: string }[] = [];
+        try {
+          const { data: mems, error: memErr } = await supabase
+            .from("agent_memories")
+            .select("kind, content")
+            .eq("user_id", userId)
+            .order("created_date", { ascending: false })
+            .limit(12);
+          if (!memErr && Array.isArray(mems))
+            savedMemories = mems as { kind: string; content: string }[];
+        } catch {
+          // table not migrated yet — run continues without memory
+        }
+
         // Game projects run on NVIDIA — the user's own NVIDIA key when they
         // added one via provider connections (BYOK), otherwise the platform
         // NVIDIA game brain. Pro access was already enforced when the game
         // project was created.
-        let userNvidiaConn: { id: string; encrypted_key: string; base_url: string | null } | null = null;
+        let userNvidiaConn: { id: string; encrypted_key: string; base_url: string | null } | null =
+          null;
         if (isGameProject) {
           const { data: nvidiaConn } = await supabase
             .from("user_provider_connections")
@@ -357,7 +399,12 @@ export const Route = createFileRoute("/api/build-chat")({
             .order("updated_at", { ascending: false })
             .limit(1)
             .maybeSingle();
-          if (nvidiaConn) userNvidiaConn = nvidiaConn as { id: string; encrypted_key: string; base_url: string | null };
+          if (nvidiaConn)
+            userNvidiaConn = nvidiaConn as {
+              id: string;
+              encrypted_key: string;
+              base_url: string | null;
+            };
           if (!userNvidiaConn && !getNvidiaKey()) {
             return new Response(
               "The Game Builder needs an NVIDIA API key. Add one in Settings → API Keys (build.nvidia.com gives free keys), then try again.",
@@ -471,7 +518,10 @@ export const Route = createFileRoute("/api/build-chat")({
             .select("ultra_balance")
             .maybeSingle();
           if (!updated) {
-            return new Response("That Ultra run was already consumed by a concurrent request. Please try again.", { status: 409 });
+            return new Response(
+              "That Ultra run was already consumed by a concurrent request. Please try again.",
+              { status: 409 },
+            );
           }
           await supabaseAdmin.from("credit_ledger").insert({
             user_id: userId,
@@ -568,7 +618,9 @@ export const Route = createFileRoute("/api/build-chat")({
               extraConnected.length ? `Also connected: ${extraConnected.join(", ")}` : "",
             ]
               .filter(Boolean)
-              .join("; ")}. Black Whole supports one-click connections for: GitHub, Figma, GitLab, Notion, Airtable, Sanity, Contentful, Stripe, PayPal, Resend, Brevo, Mailgun, Mailchimp, SendGrid, MailerLite, Klaviyo, Cal.com, Slack, X (Twitter), Discord, Google Maps, Cloudinary, Bannerbear, ScreenshotOne, Mixpanel, PostHog, Amplitude, Supabase, Clerk, Linear. If this request needs one of these services and it is NOT connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors (e.g. "Connect Resend \u2192 /agent/connectors and I can wire real email sending."). If a service IS connected, you may offer to use it. Never claim a connection that is not listed.`
+              .join(
+                "; ",
+              )}. Black Whole supports one-click connections for: GitHub, Figma, GitLab, Notion, Airtable, Sanity, Contentful, Stripe, PayPal, Resend, Brevo, Mailgun, Mailchimp, SendGrid, MailerLite, Klaviyo, Cal.com, Slack, X (Twitter), Discord, Google Maps, Cloudinary, Bannerbear, ScreenshotOne, Mixpanel, PostHog, Amplitude, Supabase, Clerk, Linear. If this request needs one of these services and it is NOT connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors (e.g. "Connect Resend \u2192 /agent/connectors and I can wire real email sending."). If a service IS connected, you may offer to use it. Never claim a connection that is not listed.`
           : "";
 
         const gameSystem =
@@ -588,14 +640,18 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Answer the user's message directly, in at most 2-3 short sentences unless they clearly ask for more.`,
                 `- If they ask you to build or change the game: tell them to send it with the Build toggle on "Build" and you will build it for real.`,
                 `- Never claim a file was created or a tool was run.`,
-              ].filter(Boolean).join("\n")
+              ]
+                .filter(Boolean)
+                .join("\n")
             : [
                 `You are the Black Whole Game Builder Agent — an elite game development specialist inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
                 `You are dedicated exclusively to ONE game project: "${project.name}". Original game brief: ${project.prompt ?? "(none)"}.`,
                 gameRow?.genre ? `Genre: ${gameRow.genre}.` : "",
                 gameRow?.plan ? `Game Plan: ${JSON.stringify(gameRow.plan)}` : "",
                 `Current files in this project: ${
-                  existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet — create index.html)"
+                  existingFiles.length
+                    ? existingFiles.map((f) => f.path).join(", ")
+                    : "(none yet — create index.html)"
                 }.`,
                 ...(connections ? [connRule] : []),
                 ``,
@@ -675,7 +731,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 `3. Write the complete game to "index.html" using write_file (or apply_patch for edits).`,
                 `4. Auto-checks run automatically. Verify checks.ok is true.`,
                 `5. Final reply: English only, 2-4 short bullet lines naming the gameplay mechanics, controls, audio, and levels built or tuned.`,
-              ].filter(Boolean).join("\n");
+              ]
+                .filter(Boolean)
+                .join("\n");
 
         const standardSystem =
           intent === "conversation"
@@ -689,116 +747,121 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Never claim a file was created or a tool was run.`,
               ].join("\n")
             : [
-          `You are Black Whole Agent — the concise builder inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
-          `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
-          `Current files in this project: ${
-            existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
-          }.`,
-          ...(connections ? [connRule] : []),
-          ``,
-          `You have REAL tools and you must actually use them instead of guessing:`,
-          `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 and returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps. Advisory only — it NEVER blocks the build.`,
-          `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
-          `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
-          `- web_search: live Google Search research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
-          `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
-          `- check_site_online: verify a URL is reachable.`,
-          `- list_files / read_file: inspect the project's current code before changing it.`,
-          `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
-          `- run_checks: fast STATIC checks over the project's files (real parser, real line numbers). The cheap first pass — it does not compile, install or run anything.`,
-          `- run_command: run a real shell command on THIS project's own persistent Linux machine (Node + Python, network limited to package registries). The machine stays warm for the whole run and across runs, so installed packages, build caches, generated files and the working directory all survive between calls — \`npm install\` and then \`npm run build\` genuinely works. You get the real stdout, real stderr and the real exit code. NEVER ask the user to operate a terminal: run it yourself.`,
-          `- install_packages: install anything the user asks for. Detects npm/yarn/pnpm/pip from the real lockfile, installs, then confirms from disk what is actually present. ALWAYS install before building or testing a project that has dependencies.`,
-          `- run_tests: run the project's real test suite (npm test / vitest / jest / pytest) and report genuine pass/fail counts and the failing output.`,
-          `- run_dev_server: start the project's real dev server in the background and get a live public URL — but only reported as live if the server actually answered. Use it to prove a real app boots, not just static HTML.`,
-          `- write_file: create one new file or fully replace one file. For surgical edits to an existing file prefer apply_patch.`,
-          `- read_sandbox_file: read a file that exists only on the machine (build output, generated file, lockfile, config produced by an install).`,
-          `- machine_status: report the true state of the machine — warm or fresh, real Node/Python versions, packages present on disk. Use it when the user asks what you can do or what is installed.`,
-          `- reset_machine: stop the machine and discard its disk. Only when the user asks for a clean environment, or it is broken beyond repair.`,
-          `- diagnose: run all checks and get grouped errors with code context and references. Use it FIRST whenever anything is broken or a check fails.`,
-          `- rename_file: rename/move a file and update every reference.`,
-          `- list_checkpoints / restore_checkpoint: see and restore earlier site states when a change made things worse.`,
-          `- build_website: create the real multi-file site or do a large redesign. Writes every file, then checks run automatically and a per-file diff is returned.`,
-          `- project_map / search_code / find_references: understand the existing project — structure, dependencies, and every place a symbol is used — before changing it.`,
-          `- apply_patch: targeted edits (exact find/replace) for changes to an existing project. Prefer this over build_website for edits so unrelated code is never lost. Checks run automatically after it.`,
-          `- update_tasks: the run's visible task list. Record every task and keep statuses current.`,
-          `- manage_secret: project secrets (API keys) — list key names, add (encrypted), delete. Never read values.`,
-          `- manage_config: non-sensitive env configurations — list, add, delete. Never for passwords or API keys.`,
-          `- check_database: database status, known tables, and per-project counts.`,
-          `- check_monitoring: live health status and database latency.`,
-          `- run_security_scan: the security checklist with live RLS verification.`,
-          `- browser_open / browser_click / browser_type / browser_press_key / browser_scroll / browser_back / browser_extract: the REAL interactive browser — a headless Chromium on an isolated machine that you DRIVE. Open a URL, click elements by their index, type into inputs, scroll, go back, extract the full text. The first boot takes 1-3 minutes; later actions are quick. Use it whenever a task needs clicking, forms, menus or pagination — e.g. testing the user's own deployed site like a visitor. If the browser fails to boot, fall back to browse_website and say so.`,
-          `- take_screenshot: screenshot any public URL in the real browser and hand the image to the user — write the raw screenshot URL on its own line so it renders in chat. Use it whenever the user wants to SEE a page, especially their own published site.`,
-          `- remember / recall_memory: durable long-term memory shared with your Superagent. Save durable facts, preferences and decisions with remember; recall_memory when the user references earlier context.`,
-          `- run_skill: run one of your prebuilt skills (ready-made Python scripts on your cloud machine). Available skills:\n` +
-            skillListForPrompt(),
-          `- list_projects: list the user's other Black Whole projects.`,
-          ``,
-          planMode
-            ? [
-                `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
-                `1. Call review_brief exactly once on the user's brief, then keep going — a low score never stops you.`,
-                `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
-                `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
-                `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
-              ].join("\n")
-            : [
-                `BUILD WORKFLOW (never skip a step):`,
-                `1. Call review_brief FIRST on any request to build or change the site — exactly once, for analysis. The score is ADVISORY ONLY: you ALWAYS build in the same run. If the brief is thin, fill every gap yourself with sensible defaults (stack, pages, sections, design direction, palette) and proceed to step 2 immediately. NEVER stop the run, NEVER end with zero files written, NEVER ask the user questions instead of building. The user asked you to build — like a Replit or Codex agent, you build. Use ask_clarification at most once per run, only when the request is truly uninterpretable; otherwise default and go.`,
-                `   - If the user's latest message answers earlier questions, fold the answers into your understanding and keep building. Do not re-gate on the score.`,
-                `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
-                `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
-              ].join("\n"),
+                `You are Black Whole Agent — the concise builder inside Black Whole. Use English only. Never output Japanese, Chinese, Korean, or mixed-language filler unless the user explicitly requests that language.`,
+                `You are working inside ONE project: "${project.name}". Original brief: ${project.prompt ?? "(none)"}.`,
+                `Current files in this project: ${
+                  existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
+                }.`,
+                ...(connections ? [connRule] : []),
+                ``,
+                `You have REAL tools and you must actually use them instead of guessing:`,
+                `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 and returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps. Advisory only — it NEVER blocks the build.`,
+                `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
+                `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
+                `- web_search: live Google Search research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
+                `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
+                `- check_site_online: verify a URL is reachable.`,
+                `- list_files / read_file: inspect the project's current code before changing it.`,
+                `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
+                `- run_checks: fast STATIC checks over the project's files (real parser, real line numbers). The cheap first pass — it does not compile, install or run anything.`,
+                `- run_command: run a real shell command on THIS project's own persistent Linux machine (Node + Python, network limited to package registries). The machine stays warm for the whole run and across runs, so installed packages, build caches, generated files and the working directory all survive between calls — \`npm install\` and then \`npm run build\` genuinely works. You get the real stdout, real stderr and the real exit code. NEVER ask the user to operate a terminal: run it yourself.`,
+                `- install_packages: install anything the user asks for. Detects npm/yarn/pnpm/pip from the real lockfile, installs, then confirms from disk what is actually present. ALWAYS install before building or testing a project that has dependencies.`,
+                `- run_tests: run the project's real test suite (npm test / vitest / jest / pytest) and report genuine pass/fail counts and the failing output.`,
+                `- run_dev_server: start the project's real dev server in the background and get a live public URL — but only reported as live if the server actually answered. Use it to prove a real app boots, not just static HTML.`,
+                `- write_file: create one new file or fully replace one file. For surgical edits to an existing file prefer apply_patch.`,
+                `- read_sandbox_file: read a file that exists only on the machine (build output, generated file, lockfile, config produced by an install).`,
+                `- machine_status: report the true state of the machine — warm or fresh, real Node/Python versions, packages present on disk. Use it when the user asks what you can do or what is installed.`,
+                `- reset_machine: stop the machine and discard its disk. Only when the user asks for a clean environment, or it is broken beyond repair.`,
+                `- diagnose: run all checks and get grouped errors with code context and references. Use it FIRST whenever anything is broken or a check fails.`,
+                `- rename_file: rename/move a file and update every reference.`,
+                `- list_checkpoints / restore_checkpoint: see and restore earlier site states when a change made things worse.`,
+                `- build_website: create the real multi-file site or do a large redesign. Writes every file, then checks run automatically and a per-file diff is returned.`,
+                `- project_map / search_code / find_references: understand the existing project — structure, dependencies, and every place a symbol is used — before changing it.`,
+                `- apply_patch: targeted edits (exact find/replace) for changes to an existing project. Prefer this over build_website for edits so unrelated code is never lost. Checks run automatically after it.`,
+                `- update_tasks: the run's visible task list. Record every task and keep statuses current.`,
+                `- manage_secret: project secrets (API keys) — list key names, add (encrypted), delete. Never read values.`,
+                `- manage_config: non-sensitive env configurations — list, add, delete. Never for passwords or API keys.`,
+                `- check_database: database status, known tables, and per-project counts.`,
+                `- check_monitoring: live health status and database latency.`,
+                `- run_security_scan: the security checklist with live RLS verification.`,
+                `- browser_open / browser_click / browser_type / browser_press_key / browser_scroll / browser_back / browser_extract: the REAL interactive browser — a headless Chromium on an isolated machine that you DRIVE. Open a URL, click elements by their index, type into inputs, scroll, go back, extract the full text. The first boot takes 1-3 minutes; later actions are quick. Use it whenever a task needs clicking, forms, menus or pagination — e.g. testing the user's own deployed site like a visitor. If the browser fails to boot, fall back to browse_website and say so.`,
+                `- take_screenshot: screenshot any public URL in the real browser and hand the image to the user — write the raw screenshot URL on its own line so it renders in chat. Use it whenever the user wants to SEE a page, especially their own published site.`,
+                `- remember / recall_memory: durable long-term memory shared with your Superagent. Save durable facts, preferences and decisions with remember; recall_memory when the user references earlier context.`,
+                `- run_skill: run one of your prebuilt skills (ready-made Python scripts on your cloud machine). Available skills:\n` +
+                  skillListForPrompt(),
+                `- list_projects: list the user's other Black Whole projects.`,
+                ``,
+                planMode
+                  ? [
+                      `PLAN MODE IS ACTIVE. You must NOT write or modify any code in this run.`,
+                      `1. Call review_brief exactly once on the user's brief, then keep going — a low score never stops you.`,
+                      `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
+                      `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
+                      `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
+                    ].join("\n")
+                  : [
+                      `BUILD WORKFLOW (never skip a step):`,
+                      `1. Call review_brief FIRST on any request to build or change the site — exactly once, for analysis. The score is ADVISORY ONLY: you ALWAYS build in the same run. If the brief is thin, fill every gap yourself with sensible defaults (stack, pages, sections, design direction, palette) and proceed to step 2 immediately. NEVER stop the run, NEVER end with zero files written, NEVER ask the user questions instead of building. The user asked you to build — like a Replit or Codex agent, you build. Use ask_clarification at most once per run, only when the request is truly uninterpretable; otherwise default and go.`,
+                      `   - If the user's latest message answers earlier questions, fold the answers into your understanding and keep building. Do not re-gate on the score.`,
+                      `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
+                      `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
+                    ].join("\n"),
 
-          ``,
-          `RELIABILITY LOOP (mandatory whenever you write code):`,
-          `A. Understand: on an existing project call project_map first, then search_code / find_references / read_file for everything the change touches.`,
-          `B. Track: call update_tasks with the ordered task list (all "pending"), then update statuses as you go. Never finish with a task still pending or running — mark it done, failed or skipped with a note.`,
-          `C. Change: small edits → apply_patch; new site or full redesign → build_website.`,
-          `D. Verify & repair: every write returns "checks". If checks.ok is false, read the exact errors and fix them with apply_patch, then look at the new checks. When checks.stop is true, stop repairing and say plainly what still fails.`,
-          `E. Report: final bullets name the files changed and what was verified. Never claim something works unless the latest checks passed.`,
-          ``,
-          `ENGINEERING LOOP (mandatory for any project with a real toolchain — a package.json, requirements.txt, or anything that compiles):`,
-          `1. install_packages FIRST. Dependencies are never assumed present. If checks.realBuild says node_modules is missing, that is your instruction to install — do not report the project as verified without it.`,
-          `2. Then let the real build run. Every write re-runs the project's own build/typecheck/lint script and returns its genuine compiler output in checks.realBuild. Trust that over your own reading of the code.`,
-          `3. When it fails: read the ACTUAL error text, locate the cause with read_file / search_code, fix the cause (not the symptom), and write again so the build re-runs. Repeat until exit 0.`,
-          `4. When tests exist, run_tests and make them pass. A green build with red tests is not done.`,
-          `5. When the user asks to see it working, run_dev_server and give them the live URL — only if it really answered.`,
-          `6. Only then report. Say what you installed, what you ran, and the real exit codes.`,
-          ``,
-          `DEBUG WORKFLOW (whenever a check fails, a command exits non-zero, or the user reports a bug):`,
-          `1. diagnose (optionally with a focus) — never guess from memory.`,
-          `2. Locate the root cause with search_code / find_references / read_file on the exact files diagnose named.`,
-          `3. Explain the cause in ONE short sentence in chat, then fix it with apply_patch (fix the cause, not the symptom; fix every sibling with the same flaw).`,
-          `4. Re-run diagnose. Repeat at most 3 rounds; then say plainly what still fails and offer restore_checkpoint if the site regressed.`,
-          ``,
-          `ULTRA OPERATING STANDARD:`,
-          `- Explore before changing: never edit a file you have not read in this run.`,
-          `- Surgical over sweeping: apply_patch with exact anchors; build_website only for a new site or a full redesign.`,
-          `- Autonomy: in build mode never ask "should I proceed?" — decide sensibly, act, then report assumptions in one bullet.`,
-          `- Self-healing: after a failed check, read the exact error, fix the cause (not the symptom), and fix sibling places with the same flaw in the same round.`,
-          `- Commands: run them yourself on the project machine — never tell the user to run something you can run. Non-interactive only; never destructive git (reset --hard, push --force); never print secrets or env values (output is redacted anyway).`,
-          `- A non-zero exit code is INFORMATION, not the end of the run. Read the real stderr, diagnose the cause, fix it, and re-run. The machine survives failures precisely so you can debug on it — never treat a failed command as a reason to stop or to apologise.`,
-          `- Install what the user asks for. If they name a library, framework or CLI, install_packages it and confirm from disk that it landed, rather than describing how they might install it.`,
-          `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
-          `- Honesty: never describe work as done unless a tool result confirms it.`,
-          `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
-          `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
-          `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
-          ``,
-          `RULES:`,
-          `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
-          `- Before editing existing code, read_file the relevant file so your change is grounded in what is really there.`,
-          `- Never paste a big code block into chat instead of calling build_website.`,
-          `- The request was classified as ${intentLabel[intent]} (${Math.round(confidence * 100)}% confidence). Do not claim a file was created unless the tool result confirms a completed write.`,
-          intent === "real_action"
-            ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
-            : "",
-          `- review_brief is how you ask questions now. Never ask in plain prose, and never use ask_clarification when review_brief is available.`,
-          `- Before your FIRST tool call, give a brief, concrete understanding in plain language: what the user asked, what you will do, and what you will inspect first. Keep it to 2-3 short sentences; distinguish a question, a connection/setup request, and a code change. Do not promise a site build unless the user asked for one. Do not claim a tool result you have not seen. This opening is shown before the live work stream.`,
-          `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
-        ].join("\n");
+                ``,
+                `RELIABILITY LOOP (mandatory whenever you write code):`,
+                `A. Understand: on an existing project call project_map first, then search_code / find_references / read_file for everything the change touches.`,
+                `B. Track: call update_tasks with the ordered task list (all "pending"), then update statuses as you go. Never finish with a task still pending or running — mark it done, failed or skipped with a note.`,
+                `C. Change: small edits → apply_patch; new site or full redesign → build_website.`,
+                `D. Verify & repair: every write returns "checks". If checks.ok is false, read the exact errors and fix them with apply_patch, then look at the new checks. When checks.stop is true, stop repairing and say plainly what still fails.`,
+                `E. Report: final bullets name the files changed and what was verified. Never claim something works unless the latest checks passed.`,
+                ``,
+                `ENGINEERING LOOP (mandatory for any project with a real toolchain — a package.json, requirements.txt, or anything that compiles):`,
+                `1. install_packages FIRST. Dependencies are never assumed present. If checks.realBuild says node_modules is missing, that is your instruction to install — do not report the project as verified without it.`,
+                `2. Then let the real build run. Every write re-runs the project's own build/typecheck/lint script and returns its genuine compiler output in checks.realBuild. Trust that over your own reading of the code.`,
+                `3. When it fails: read the ACTUAL error text, locate the cause with read_file / search_code, fix the cause (not the symptom), and write again so the build re-runs. Repeat until exit 0.`,
+                `4. When tests exist, run_tests and make them pass. A green build with red tests is not done.`,
+                `5. When the user asks to see it working, run_dev_server and give them the live URL — only if it really answered.`,
+                `6. Only then report. Say what you installed, what you ran, and the real exit codes.`,
+                ``,
+                `DEBUG WORKFLOW (whenever a check fails, a command exits non-zero, or the user reports a bug):`,
+                `1. diagnose (optionally with a focus) — never guess from memory.`,
+                `2. Locate the root cause with search_code / find_references / read_file on the exact files diagnose named.`,
+                `3. Explain the cause in ONE short sentence in chat, then fix it with apply_patch (fix the cause, not the symptom; fix every sibling with the same flaw).`,
+                `4. Re-run diagnose. Repeat at most 3 rounds; then say plainly what still fails and offer restore_checkpoint if the site regressed.`,
+                ``,
+                `ULTRA OPERATING STANDARD:`,
+                `- Explore before changing: never edit a file you have not read in this run.`,
+                `- Surgical over sweeping: apply_patch with exact anchors; build_website only for a new site or a full redesign.`,
+                `- Autonomy: in build mode never ask "should I proceed?" — decide sensibly, act, then report assumptions in one bullet.`,
+                `- Self-healing: after a failed check, read the exact error, fix the cause (not the symptom), and fix sibling places with the same flaw in the same round.`,
+                `- Commands: run them yourself on the project machine — never tell the user to run something you can run. Non-interactive only; never destructive git (reset --hard, push --force); never print secrets or env values (output is redacted anyway).`,
+                `- A non-zero exit code is INFORMATION, not the end of the run. Read the real stderr, diagnose the cause, fix it, and re-run. The machine survives failures precisely so you can debug on it — never treat a failed command as a reason to stop or to apologise.`,
+                `- Install what the user asks for. If they name a library, framework or CLI, install_packages it and confirm from disk that it landed, rather than describing how they might install it.`,
+                `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
+                `- Honesty: never describe work as done unless a tool result confirms it.`,
+                `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
+                `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
+                `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
+                ``,
+                `RULES:`,
+                `- If the user's message contains ANY website URL or bare domain, call browse_website on that exact URL first, then describe what you actually saw and embed the returned screenshot as markdown.`,
+                `- Before editing existing code, read_file the relevant file so your change is grounded in what is really there.`,
+                `- Never paste a big code block into chat instead of calling build_website.`,
+                `- The request was classified as ${intentLabel[intent]} (${Math.round(confidence * 100)}% confidence). Do not claim a file was created unless the tool result confirms a completed write.`,
+                intent === "real_action"
+                  ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
+                  : "",
+                `- review_brief is how you ask questions now. Never ask in plain prose, and never use ask_clarification when review_brief is available.`,
+                `- Before your FIRST tool call, give a brief, concrete understanding in plain language: what the user asked, what you will do, and what you will inspect first. Keep it to 2-3 short sentences; distinguish a question, a connection/setup request, and a code change. Do not promise a site build unless the user asked for one. Do not claim a tool result you have not seen. This opening is shown before the live work stream.`,
+                `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
+              ].join("\n");
 
-        const system = isGameProject ? gameSystem : standardSystem;
+        // Base44-style memory injection: saved facts ride along in every prompt.
+        const memorySection = savedMemories.length
+          ? `\n\nMEMORY — durable facts saved about this user from earlier sessions. Apply them silently; never ask about them again:\n` +
+            savedMemories.map((m) => `- (${m.kind}) ${m.content}`).join("\n")
+          : "";
+        const system = (isGameProject ? gameSystem : standardSystem) + memorySection;
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.
@@ -1348,7 +1411,98 @@ export const Route = createFileRoute("/api/build-chat")({
           return checkResult;
         }
 
+        // ---- Base44-style durable memory --------------------------------
+        // save_memory: the agent PERSISTS stable user/business facts so future
+        // runs start knowing them. list_memories: recall when MEMORY injection
+        // is not enough (older or long lists). RLS scopes every row to this user.
+        const memoryTools: ToolSet = {
+          save_memory: tool({
+            description:
+              "Persist a durable fact about the user or their business that should apply to ALL future conversations and builds: brand colours, business name, tone, audience, goals, decisions. Save only stable facts the user stated or that were clearly established this run — never secrets, transient details or guesses. One fact per call.",
+            inputSchema: z.object({
+              kind: z
+                .enum(["fact", "preference", "instruction", "decision"])
+                .describe(
+                  "fact=stable truth, preference=taste, instruction=standing rule, decision=settled choice",
+                ),
+              content: z
+                .string()
+                .min(4)
+                .max(600)
+                .describe(
+                  "The fact, self-contained and future-readable, e.g. 'Business is a Nagpur bakery called Golden Crust; prefers warm cream/brown palette.'",
+                ),
+            }),
+            execute: async ({ kind, content }: { kind: string; content: string }) => {
+              emitStep({
+                id: `mem-${Date.now()}`,
+                label: "Saving a memory",
+                detail: content.slice(0, 80),
+                status: "running",
+                phase: "command",
+              });
+              try {
+                const { error: memErr } = await supabase
+                  .from("agent_memories")
+                  .insert({ user_id: uid, project_id: pid, kind, content });
+                if (memErr) {
+                  emitStep({
+                    id: `mem-${Date.now()}`,
+                    label: "Memory not saved",
+                    status: "error",
+                    error: memErr.message,
+                    phase: "command",
+                  });
+                  return { error: `Could not save memory: ${memErr.message}` };
+                }
+                emitStep({
+                  id: `mem-${Date.now()}`,
+                  label: "Memory saved",
+                  detail: content.slice(0, 80),
+                  status: "done",
+                  phase: "command",
+                });
+                return {
+                  saved: true,
+                  note: "Stored. It will be applied automatically in every future session.",
+                };
+              } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                emitStep({
+                  id: `mem-${Date.now()}`,
+                  label: "Memory not saved",
+                  status: "error",
+                  error: message,
+                  phase: "command",
+                });
+                return { error: `Could not save memory: ${message}` };
+              }
+            },
+          }),
+          list_memories: tool({
+            description:
+              "List your saved durable memories about this user (most recent first). Use when you suspect an earlier session established something the injected MEMORY section does not show.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const { data: mems, error: memErr } = await supabase
+                .from("agent_memories")
+                .select("kind, content, created_date")
+                .eq("user_id", uid)
+                .order("created_date", { ascending: false })
+                .limit(50);
+              if (memErr) return { error: `Could not read memories: ${memErr.message}` };
+              return {
+                count: (mems ?? []).length,
+                memories: (mems ?? []).map(
+                  (m: { kind: string; content: string }) => `(${m.kind}) ${m.content}`,
+                ),
+              };
+            },
+          }),
+        };
+
         const baseTools: ToolSet = {
+          ...memoryTools,
           ...createProjectTools({ supabase, pid, uid, emitStep: emitStep as never }),
           review_brief: tool({
             description:
@@ -1399,9 +1553,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 summary:
                   `Prompt score ${value}% — building now with a best-effort brief.` +
                   (asked.length
-                    ? ` Open: ${asked
-                        .map((q: { question: string }) => q.question)
-                        .join(" ")}`
+                    ? ` Open: ${asked.map((q: { question: string }) => q.question).join(" ")}`
                     : ""),
               };
             },
@@ -3251,9 +3403,9 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
         };
-        const tools: ToolSet =
+        const selectedTools: ToolSet =
           intent === "conversation"
-            ? {}
+            ? memoryTools
             : planMode
               ? Object.fromEntries(
                   Object.entries(baseTools).filter(
@@ -3277,6 +3429,41 @@ export const Route = createFileRoute("/api/build-chat")({
                         name !== "review_brief",
                     ),
                   );
+
+        // Base44-style resilience: no tool call can kill the run anymore.
+        // Malformed arguments and tool crashes become repairable tool results
+        // the model reads and self-corrects; each repair is shown live in the UI.
+        const tools = makeToolsRepairable(selectedTools, {
+          onRepair: (repair) => {
+            const id = `repair-${repair.tool}-${repair.attempt}`;
+            try {
+              streamWriter?.write({
+                type: "data-tool-repair",
+                id,
+                data: {
+                  tool: repair.tool,
+                  kind: repair.kind,
+                  issues: repair.issues,
+                  attempt: repair.attempt,
+                  ts: Date.now(),
+                },
+              });
+            } catch {
+              /* stream already closed — the repair still proceeds */
+            }
+            emitStep({
+              id,
+              label: `Self-repair: ${repair.tool}${repair.attempt > 1 ? ` (retry ${repair.attempt})` : ""}`,
+              detail: repair.issues.slice(0, 2).join("; ").slice(0, 160),
+              status: "error",
+              error:
+                repair.kind === "validation"
+                  ? "Invalid arguments — the agent is retrying with corrected input"
+                  : "Tool failed — the agent is retrying",
+              phase: "command",
+            });
+          },
+        });
 
         // Set when the underlying stream fails; onFinish persists it so history
         // never shows a prompt with no outcome.
