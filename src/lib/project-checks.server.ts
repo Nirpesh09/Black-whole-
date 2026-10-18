@@ -73,7 +73,19 @@ function checkScript(path: string, code: string): CheckIssue[] {
 function checkHtml(path: string, html: string): CheckIssue[] {
   const issues: CheckIssue[] = [];
   const voids = new Set([
-    "area","base","br","col","embed","hr","img","input","link","meta","source","track","wbr",
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "source",
+    "track",
+    "wbr",
   ]);
   const stack: { tag: string; line: number }[] = [];
   const tagRe = /<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*?(\/?)>/g;
@@ -85,7 +97,13 @@ function checkHtml(path: string, html: string): CheckIssue[] {
     const line = html.slice(0, m.index).split("\n").length;
     if (m[0].startsWith("</")) {
       const open = stack.pop();
-      if (!open) issues.push({ path, line, message: `Closing </${tag}> has no opening tag.`, severity: "error" });
+      if (!open)
+        issues.push({
+          path,
+          line,
+          message: `Closing </${tag}> has no opening tag.`,
+          severity: "error",
+        });
       else if (open.tag !== tag)
         issues.push({
           path,
@@ -98,7 +116,12 @@ function checkHtml(path: string, html: string): CheckIssue[] {
     }
   }
   for (const open of stack)
-    issues.push({ path, line: open.line, message: `<${open.tag}> is never closed.`, severity: "error" });
+    issues.push({
+      path,
+      line: open.line,
+      message: `<${open.tag}> is never closed.`,
+      severity: "error",
+    });
 
   // Real inline <script> bodies get the same real parser treatment.
   const scriptRe = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
@@ -109,14 +132,63 @@ function checkHtml(path: string, html: string): CheckIssue[] {
   }
 
   if (!/<title\b/i.test(html))
-    issues.push({ path, line: null, message: "No <title> — bad for search results.", severity: "warning" });
+    issues.push({
+      path,
+      line: null,
+      message: "No <title> — bad for search results.",
+      severity: "warning",
+    });
   if (!/name=["']viewport["']/i.test(html))
-    issues.push({ path, line: null, message: "No viewport meta tag — the page will not scale on phones.", severity: "warning" });
+    issues.push({
+      path,
+      line: null,
+      message: "No viewport meta tag — the page will not scale on phones.",
+      severity: "warning",
+    });
 
   return issues;
 }
 
 /** Runs the real checks over the real generated files. */
+// Lovable blocks ~1,200 hardcoded API keys a day; so do we. A secret in
+// client code is readable by anyone who views source — catch it at check
+// time and make the agent move it to server-side storage instead.
+const SECRET_PATTERNS: { re: RegExp; label: string }[] = [
+  { re: /sk-[A-Za-z0-9_-]{20,}/, label: "OpenAI-style API key" },
+  { re: /sk-ant-[A-Za-z0-9_-]{20,}/, label: "Anthropic API key" },
+  { re: /AIza[0-9A-Za-z_-]{30,}/, label: "Google API key" },
+  { re: /gh[pousr]_[A-Za-z0-9]{30,}/, label: "GitHub token" },
+  { re: /AKIA[0-9A-Z]{16}/, label: "AWS access key id" },
+  { re: /xox[bapr]-[A-Za-z0-9-]{10,}/, label: "Slack token" },
+  { re: /ghs_[A-Za-z0-9]{30,}/, label: "GitHub app token" },
+  { re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, label: "private key material" },
+];
+
+function scanHardcodedSecrets(path: string, content: string): CheckIssue[] {
+  const issues: CheckIssue[] = [];
+  const lines = content.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const looksLikeAssignment =
+      /(api[_-]?key|secret|token|password|credential|private[_-]?key)/i.test(line);
+    if (!looksLikeAssignment && !/-----BEGIN/.test(line)) continue;
+    for (const { re, label } of SECRET_PATTERNS) {
+      const m = line.match(re);
+      if (m) {
+        const preview = m[0].slice(0, 8) + "…";
+        issues.push({
+          path,
+          line: i + 1,
+          message: `Hardcoded ${label} (${preview}) in client code — anyone can read it. Move it to the server side / a secrets store and load it at runtime instead.`,
+          severity: "error",
+        });
+        break;
+      }
+    }
+  }
+  return issues;
+}
+
 export function runProjectChecks(
   files: { path: string; content: string }[],
   requestedCommands: string[] = [],
@@ -131,6 +203,7 @@ export function runProjectChecks(
   }
 
   for (const f of files) {
+    issues.push(...scanHardcodedSecrets(f.path, f.content));
     if (/\.html?$/i.test(f.path)) issues.push(...checkHtml(f.path, f.content));
     else if (JS_EXT.test(f.path)) issues.push(...checkScript(f.path, f.content));
     else if (/\.json$/i.test(f.path)) {

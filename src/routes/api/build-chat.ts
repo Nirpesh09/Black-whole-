@@ -385,6 +385,27 @@ export const Route = createFileRoute("/api/build-chat")({
           // table not migrated yet — run continues without memory
         }
 
+        // Lovable-style project knowledge: a living doc the agent itself
+        // maintains about THIS project, injected into every run of it.
+        let projectKnowledge = "";
+        if (projectId) {
+          try {
+            const { data: kn } = await supabase
+              .from("agent_memories")
+              .select("content")
+              .eq("kind", "project_knowledge")
+              .eq("project_id", projectId)
+              .order("updated_date", { ascending: false })
+              .limit(1);
+            projectKnowledge = ((kn as { content?: string }[] | null)?.[0]?.content ?? "").slice(
+              0,
+              10_000,
+            );
+          } catch {
+            // knowledge is an enhancement, never a blocker
+          }
+        }
+
         // Game projects run on NVIDIA — the user's own NVIDIA key when they
         // added one via provider connections (BYOK), otherwise the platform
         // NVIDIA game brain. Pro access was already enforced when the game
@@ -842,6 +863,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Honesty: never describe work as done unless a tool result confirms it.`,
                 `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
                 `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
+                `- Project knowledge: after meaningful changes to an existing project (new feature, convention change, tricky fix), call update_project_knowledge with the refreshed doc so the next run starts informed.`,
                 `- Deep verification (shift-left): after building or editing anything user-visible, declare the REAL user flows you claim to have built and call verify_flows with them. It catches Potemkin interfaces: features that look built but are not actually wired (forms with no action, inputs with no name, dead links, missing sections). Fix every failing flow and re-run until all pass. NEVER report a feature as working without tool evidence — verify, then tell the user what you verified.`,
                 `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
                 ``,
@@ -863,7 +885,11 @@ export const Route = createFileRoute("/api/build-chat")({
           ? `\n\nMEMORY — durable facts saved about this user from earlier sessions. Apply them silently; never ask about them again:\n` +
             savedMemories.map((m) => `- (${m.kind}) ${m.content}`).join("\n")
           : "";
-        const system = (isGameProject ? gameSystem : standardSystem) + memorySection;
+        const knowledgeSection = projectKnowledge
+          ? `\n\nPROJECT KNOWLEDGE — living doc YOU maintain via update_project_knowledge (purpose, decisions, conventions, gotchas). Apply it; update it after meaningful changes:\n${projectKnowledge}`
+          : "";
+        const system =
+          (isGameProject ? gameSystem : standardSystem) + memorySection + knowledgeSection;
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.
@@ -1499,6 +1525,52 @@ export const Route = createFileRoute("/api/build-chat")({
                   (m: { kind: string; content: string }) => `(${m.kind}) ${m.content}`,
                 ),
               };
+            },
+          }),
+          update_project_knowledge: tool({
+            description:
+              "Maintain the living PROJECT KNOWLEDGE doc for this project (Lovable-style project knowledge): app purpose, architecture decisions, conventions (colours/type/components), database/domain terms, gotchas and fixes. REPLACES the previous doc. Call after meaningful changes so future runs start with this context instead of re-discovering it. Keep it under 10,000 chars, terse and factual.",
+            inputSchema: z.object({
+              content: z
+                .string()
+                .min(30)
+                .max(12_000)
+                .describe("The full updated knowledge doc in Markdown."),
+            }),
+            execute: async ({ content }: { content: string }) => {
+              const trimmed = content.slice(0, 10_000);
+              const pid = projectId ?? null;
+              if (!pid) return { error: "No project yet — nothing to attach knowledge to." };
+              try {
+                const { data: existing } = await supabase
+                  .from("agent_memories")
+                  .select("id")
+                  .eq("kind", "project_knowledge")
+                  .eq("project_id", pid)
+                  .order("updated_date", { ascending: false })
+                  .limit(1);
+                const row = (existing as { id?: string }[] | null)?.[0];
+                if (row?.id) {
+                  const { error: upErr } = await supabase
+                    .from("agent_memories")
+                    .update({ content: trimmed, updated_date: new Date().toISOString() })
+                    .eq("id", row.id);
+                  if (upErr) return { error: `Could not update knowledge: ${upErr.message}` };
+                } else {
+                  const { error: insErr } = await supabase.from("agent_memories").insert({
+                    user_id: uid,
+                    project_id: pid,
+                    kind: "project_knowledge",
+                    content: trimmed,
+                  });
+                  if (insErr) return { error: `Could not save knowledge: ${insErr.message}` };
+                }
+                return { saved: true, chars: trimmed.length };
+              } catch (err) {
+                return {
+                  error: `Could not save knowledge: ${err instanceof Error ? err.message : String(err)}`,
+                };
+              }
             },
           }),
         };
