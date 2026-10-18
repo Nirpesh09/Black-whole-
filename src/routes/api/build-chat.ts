@@ -29,6 +29,7 @@ import {
   tavilySearch,
   checkSiteOnline,
   classifyIntent,
+  pmReviewRun,
   type IntentClass,
 } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
@@ -875,6 +876,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Honesty: never describe work as done unless a tool result confirms it.`,
                 `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
                 `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
+                `- Five-role orchestration (Emergent-style): work as one stream playing five specialists — ARCHITECT: blueprint data model, pages and routes BEFORE coding; DESIGNER: pick a visual language that fits THIS app's domain, never a generic template; DEVELOPER: write real code that respects the blueprint; INTEGRATION: wire external services with proven patterns, keys via env only; PM: before finishing, check the delivered work against the user's actual brief.`,
                 `- Dynamic replanning (Devin-style): when a command, check, or verification fails, fixing it IS the next task — update_tasks to add or raise the fix before continuing. Errors are expected; recovering from them is the job, never restart from scratch.`,
                 `- Project knowledge: after meaningful changes to an existing project (new feature, convention change, tricky fix), call update_project_knowledge with the refreshed doc so the next run starts informed.`,
                 `- Deep verification (shift-left): after building or editing anything user-visible, declare the REAL user flows you claim to have built and call verify_flows with them. It catches Potemkin interfaces: features that look built but are not actually wired (forms with no action, inputs with no name, dead links, missing sections). Fix every failing flow and re-run until all pass. NEVER report a feature as working without tool evidence — verify, then tell the user what you verified.`,
@@ -3778,6 +3780,30 @@ export const Route = createFileRoute("/api/build-chat")({
               const succeeded = commandLog.filter((c) => c.exitCode === 0).length;
               const failedCommands = commandLog.filter((c) => c.exitCode !== 0);
               const changed = [...runDiffs.entries()];
+              // Emergent-style PM review: validate the delivered work
+              // against the original brief before handing it over. Cheap
+              // flash call, fully guarded — a review failure never harms
+              // the run it is reviewing.
+              const pmReview = await pmReviewRun({
+                brief: lastUserText,
+                changedFiles: changed.map(([path]) => path),
+                tasks: runTasks,
+                verification: `${succeeded}/${commandLog.length} commands succeeded; ${failedCommands.length} failed.`,
+              });
+              if (pmReview.verdict !== "skipped") {
+                emitStep({
+                  id: `pm-review-${Date.now()}`,
+                  label:
+                    pmReview.verdict === "pass"
+                      ? "PM review: requirements met"
+                      : "PM review: gaps found",
+                  detail:
+                    pmReview.verdict === "pass"
+                      ? pmReview.note
+                      : pmReview.gaps.join(" · ").slice(0, 240),
+                  status: pmReview.verdict === "pass" ? "done" : "error",
+                });
+              }
               writer.write({
                 type: "data-summary",
                 data: {
@@ -3786,6 +3812,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   intentLabel: intentLabel[intent],
                   durationMs: Date.now() - runStartedAt,
                   tasks: runTasks,
+                  pmReview,
                   filesChanged: changed.map(([path, d]) => ({ path, ...d })),
                   added: changed.filter(([, d]) => d.status === "added").length,
                   modified: changed.filter(([, d]) => d.status === "modified").length,

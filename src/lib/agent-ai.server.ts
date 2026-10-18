@@ -13,9 +13,7 @@ export type IntentClass = "conversation" | "real_action" | "code_generation";
 
 // Prefer the Lovable gateway when available; fall back to Google's OpenAI-compatible
 // endpoint when only GOOGLE_GENERATIVE_AI_API_KEY is present.
-type ProviderConfig =
-  | { kind: "lovable"; key: string }
-  | { kind: "google"; key: string };
+type ProviderConfig = { kind: "lovable"; key: string } | { kind: "google"; key: string };
 
 function resolveProvider(): ProviderConfig {
   // The project's own Google key comes first so routine agent work (intent
@@ -325,6 +323,58 @@ STRICT RULES:
     .replace(/```$/i, "")
     .trim();
   return html;
+}
+
+// Emergent-style PM agent: before a build is delivered, validate the
+// delivered work against the original brief. Emergent routes every build
+// through a PM agent that checks outputs meet requirements before
+// deployment. Ours is a cheap flash call that never blocks or fails a run.
+export async function pmReviewRun(opts: {
+  brief: string;
+  changedFiles: string[];
+  tasks: { title: string; status: string }[];
+  verification: string;
+}): Promise<{ verdict: "pass" | "gaps" | "skipped"; gaps: string[]; note: string }> {
+  const skip = {
+    verdict: "skipped" as const,
+    gaps: [] as string[],
+    note: "PM review unavailable — run not affected.",
+  };
+  try {
+    const call = generateText({
+      model: geminiModel("flash"),
+      system:
+        'You are the PM review layer of an app-building agent. Compare the DELIVERED work against the BRIEF. Output ONLY compact JSON: {"verdict":"pass|gaps","gaps":["..."],"note":"one short sentence"}. "gaps" lists only CONCRETE, important requirements from the brief that are clearly not delivered (max 3). Empty array when the work satisfies the brief. Never invent requirements that are not in the brief.',
+      prompt:
+        `BRIEF: ${opts.brief.slice(0, 2000)}\n\nDELIVERED:\nFiles changed: ${opts.changedFiles.slice(0, 60).join(", ") || "(none)"}\n` +
+        `Tasks: ${
+          opts.tasks
+            .map((t) => `${t.title} (${t.status})`)
+            .join("; ")
+            .slice(0, 1200) || "(none)"
+        }\n` +
+        `Verification evidence: ${opts.verification.slice(0, 500)}`,
+    });
+    const { text } = (await Promise.race([
+      call,
+      new Promise<never>((_, rej) => setTimeout(() => rej(new Error("pm-review-timeout")), 25_000)),
+    ])) as { text: string };
+    const m = text.match(/\{[\s\S]*\}/);
+    if (!m) return skip;
+    const parsed = JSON.parse(m[0]) as { verdict?: string; gaps?: unknown; note?: string };
+    const gaps = Array.isArray(parsed.gaps)
+      ? ((parsed.gaps as unknown[]).filter((g) => typeof g === "string").slice(0, 3) as string[])
+      : [];
+    if (parsed.verdict === "gaps" && gaps.length)
+      return { verdict: "gaps", gaps, note: (parsed.note ?? "").slice(0, 200) };
+    return {
+      verdict: "pass",
+      gaps: [],
+      note: (parsed.note ?? "Delivered work satisfies the brief.").slice(0, 200),
+    };
+  } catch {
+    return skip;
+  }
 }
 
 // Short, real run report for an automation using Gemini.
