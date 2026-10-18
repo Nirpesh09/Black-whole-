@@ -1,28 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import {
-  ArrowRight,
-  Check,
-  Github,
-  Globe,
-  History,
-  KeyRound,
-  Menu,
-  Moon,
-  Radar,
-  Rocket,
-  ScrollText,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  X,
-  Zap,
-} from "lucide-react";
+import { ArrowUpRight, ArrowDown, Check, Github, Globe, History, KeyRound, Menu, Plus, Radar, Rocket, ScrollText, Search, ShieldCheck, X, Zap } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import openaiLogo from "@lobehub/icons-static-svg/icons/openai.svg";
 import anthropicLogo from "@lobehub/icons-static-svg/icons/anthropic.svg";
 import geminiLogo from "@lobehub/icons-static-svg/icons/gemini-color.svg";
@@ -31,47 +11,17 @@ import openrouterLogo from "@lobehub/icons-static-svg/icons/openrouter-color.svg
 import deepseekLogo from "@lobehub/icons-static-svg/icons/deepseek-color.svg";
 import togetherLogo from "@lobehub/icons-static-svg/icons/together-color.svg";
 import bedrockLogo from "@lobehub/icons-static-svg/icons/bedrock-color.svg";
-import { GravityLens } from "@/components/home/GravityLens";
-import { LiveWhiteboard } from "@/components/home/LiveWhiteboard";
-import { Meteors } from "@/components/home/rebuild/meteors";
-import { BlackHoleVortex } from "@/components/home/rebuild/black-hole-vortex";
-import { MovingBorder } from "@/components/home/rebuild/moving-border";
-import { InfiniteMovingCards } from "@/components/home/rebuild/infinite-moving-cards";
-import { SpotlightCard } from "@/components/home/rebuild/spotlight-card";
-import { Card3D } from "@/components/home/rebuild/card-3d";
-import { WobbleCard } from "@/components/home/rebuild/wobble-card";
-import { TracingBeam } from "@/components/home/rebuild/tracing-beam";
-import { BouncyAccordion } from "@/components/home/rebuild/bouncy-accordion";
-import { RollingText } from "@/components/home/rebuild/rolling-text";
-import { MouseGlow } from "@/components/home/rebuild/mouse-glow";
-import { Aurora } from "@/components/home/rebuild/aurora";
-import { DotGrid } from "@/components/home/rebuild/dot-grid";
-import { FlipWords } from "@/components/home/rebuild/flip-words";
-import { BackgroundBeams } from "@/components/home/rebuild/background-beams";
-import { BuildLogFloater, SitePreviewFloater } from "@/components/home/rebuild/hero-floaters";
-import { Spotlight } from "@/components/magicui/spotlight";
-import { TextGenerateEffect } from "@/components/magicui/text-generate-effect";
-import { GlowingEffect } from "@/components/magicui/glowing-effect";
-import { ShootingStars } from "@/components/cosmic/shooting-stars";
-import { CountUp } from "@/components/dashboard/count-up";
 import { PromptBar } from "@/components/ui/PromptBar";
-import { EASE, Reveal, ScrollProgress } from "@/components/home/motion";
+import { Button } from "@/components/ui/button";
+import editorialImage from "@/assets/home-editorial.jpg";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { UserMenu } from "@/components/cosmic/user-menu";
-import { GlossyButton } from "@/components/ui/GlossyButton";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import { PROVIDERS } from "@/lib/providers.catalog";
-import {
-  getUtcPhase,
-  readPhaseChoice,
-  resolvePhase,
-  writePhaseChoice,
-  type HomePhase,
-  type PhaseChoice,
-} from "@/lib/home-phase";
+import type { HomePhase } from "@/lib/home-phase";
 
 // ─────────────────────────────────────────────────────────────────────────
 // Route
@@ -101,11 +51,9 @@ export const Route = createFileRoute("/")({
         content:
           "The free vibe coding tool: describe your idea and Black Whole AI plans, writes, verifies and publishes a real website. Nothing in the activity panel is simulated.",
       },
-      { property: "og:image", content: `${SITE}/og-image.jpg` },
       { property: "og:url", content: `${SITE}/` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: `${SITE}/og-image.jpg` },
     ],
     links: [{ rel: "canonical", href: `${SITE}/` }],
   }),
@@ -365,27 +313,8 @@ const HERO_STATS = [
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────
 
-function useUtcClock(intervalMs = 30_000) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
-
 function SectionHead({ kicker, title, lead }: { kicker: string; title: string; lead: string }) {
-  return (
-    <div className="mx-auto max-w-2xl text-center">
-      <Reveal>
-        <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-primary">{kicker}</p>
-        <h2 className="font-display mt-4 text-balance text-3xl font-bold tracking-[-0.03em] sm:text-4xl">
-          {title}
-        </h2>
-        <p className="mt-4 text-base leading-7 text-muted-foreground">{lead}</p>
-      </Reveal>
-    </div>
-  );
+  return <div className="max-w-2xl"><p className="text-xs text-muted-foreground">{kicker}</p><h2 className="mt-5 text-4xl leading-tight sm:text-5xl">{title}</h2><p className="mt-5 text-base leading-7 text-muted-foreground">{lead}</p></div>;
 }
 
 export default function HomePage() {
@@ -415,88 +344,9 @@ function PublicLanding({
 }) {
   const navigate = useNavigate();
   const makeProject = useServerFn(createProject);
-  const reduce = useReducedMotion();
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-
-  // ── Day / night cycle ────────────────────────────────────────────────────
-  const clock = useUtcClock();
-  const [choice, setChoice] = useState<PhaseChoice>("auto");
-  const [phase, setPhase] = useState<HomePhase>(() => mood ?? getUtcPhase());
-  const [sweep, setSweep] = useState<{ phase: HomePhase; key: number } | null>(null);
-  const sweepKey = useRef(0);
-  const appliedPhase = useRef<HomePhase | null>(null);
-
-  useEffect(() => {
-    setChoice(readPhaseChoice());
-  }, []);
-
-  useEffect(() => {
-    const next = mood ?? resolvePhase(choice, clock);
-    setPhase((prev) => {
-      if (prev === next) return prev;
-      if (appliedPhase.current !== null) {
-        sweepKey.current += 1;
-        setSweep({ phase: next, key: sweepKey.current });
-      }
-      appliedPhase.current = next;
-      return next;
-    });
-  }, [choice, clock, mood]);
-
-  useEffect(() => {
-    appliedPhase.current = phase;
-  }, [phase]);
-
-  const night = phase === "night";
-
-  function cycleChoice() {
-    const next: PhaseChoice = choice === "auto" ? "night" : choice === "night" ? "day" : "auto";
-    setChoice(next);
-    writePhaseChoice(next);
-  }
-
-  // ── Hero scroll choreography: the lens tilts as you scroll ────────────────
-  const heroRef = useRef<HTMLElement>(null);
-  const { scrollYProgress: heroProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-  const heroCopyY = useTransform(heroProgress, [0, 1], [0, 160]);
-  const heroCopyOpacity = useTransform(heroProgress, [0, 0.6], [1, 0]);
-  const heroSceneY = useTransform(heroProgress, [0, 1], [0, -120]);
-  const heroSceneY2 = useTransform(heroProgress, [0, 1], [0, 90]);
-  const heroSceneOpacity = useTransform(heroProgress, [0, 0.5], [1, 0]);
-
-  const [dynamicElev, setDynamicElev] = useState(0.17);
-  const [dynamicDist, setDynamicDist] = useState(27);
-  useEffect(() => {
-    if (reduce) return;
-    let lastE = 0.17;
-    let queued = false;
-    return heroProgress.on("change", (v) => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
-        const e = Math.round((0.17 + v * 0.21) * 50) / 50;
-        if (Math.abs(e - lastE) < 0.02) return;
-        lastE = e;
-        setDynamicElev(e);
-        setDynamicDist(27 + v * 6);
-      });
-    });
-  }, [heroProgress, reduce]);
-
-  // ── Floating navbar appears once you leave the hero ─────────────────────
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 320);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // ── Start a build (real flow: authed → create project) ──────────────────
   async function start(text: string) {
@@ -557,741 +407,62 @@ function PublicLanding({
     return () => window.clearTimeout(h);
   }, [templateId, authed, makeProject, navigate]);
 
-  const phaseIcon =
-    choice === "auto" ? (
-      <Globe className="h-4 w-4" />
-    ) : night ? (
-      <Moon className="h-4 w-4" />
-    ) : (
-      <Sun className="h-4 w-4" />
-    );
-
   return (
-    <div
-      data-phase={phase}
-      className={`workspace-root min-h-screen bg-background text-foreground ${night ? "home-night" : "home-day"} selection:bg-primary/30 selection:text-white`}
-    >
-      {night && <ShootingStars className="z-0 opacity-80" />}
-      <ScrollProgress />
-      <MouseGlow />
-
-      {sweep && (
-        <div
-          key={sweep.key}
-          aria-hidden="true"
-          className={`home-sweep home-sweep--${sweep.phase}`}
-          onAnimationEnd={() => setSweep(null)}
-        />
-      )}
-
-      <div className="cinema-film-grain" aria-hidden="true" />
-
-      <a
-        href="#brief"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
-      >
-        Skip to the prompt
-      </a>
-
-      {/* ══ FLOATING NAVBAR ════════════════════════════════════════════ */}
-      <motion.header
-        initial={reduce ? false : { y: -90, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.7, delay: 0.2, ease: EASE }}
-        className={cn(
-          "fixed inset-x-0 top-0 z-50 transition-all duration-500",
-          scrolled
-            ? "border-b border-white/10 bg-background/70 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.5)] backdrop-blur-2xl sm:py-3"
-            : "border-b border-transparent bg-transparent py-5 sm:py-6",
-        )}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-8">
-          <Link
-            to="/"
-            aria-label="Black Whole home"
-            className="transition-transform hover:scale-[1.02]"
-          >
-            <WarpWordmark size={30} />
+    <div className="editorial-home min-h-screen bg-background text-foreground selection:bg-secondary">
+      <header className="editorial-nav border-b border-border">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-10">
+          <Link to="/" aria-label="Black Whole home" className="flex items-center gap-2.5 text-sm font-medium">
+            <WarpWordmark size={30} /><span>Black Whole</span>
           </Link>
-
-          <nav
-            aria-label="Main"
-            className="hidden items-center gap-1 rounded-full border border-white/15 bg-card/40 px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] backdrop-blur-xl lg:flex"
-          >
-            {NAV.map((item) => (
-              <span key={item.label} className="contents">
-                {"to" in item ? (
-                  <Link
-                    to={item.to}
-                    className="rounded-full px-3.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <a
-                    href={item.href}
-                    className="rounded-full px-3.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
-                  >
-                    {item.label}
-                  </a>
-                )}
-              </span>
-            ))}
+          <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
+            {NAV.map((item) => "to" in item ? <Link key={item.label} to={item.to} className="text-sm text-muted-foreground hover:text-foreground">{item.label}</Link> : <a key={item.label} href={item.href} className="text-sm text-muted-foreground hover:text-foreground">{item.label}</a>)}
           </nav>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={cycleChoice}
-              title={`Theme: ${choice} (click to change)`}
-              aria-label={`Theme: ${choice}. Click to change.`}
-              className="flex h-9 items-center gap-2 rounded-full border border-white/15 bg-card/40 px-3.5 text-xs font-semibold text-muted-foreground backdrop-blur-xl transition-colors hover:text-foreground"
-            >
-              {phaseIcon}
-              <span className="hidden sm:inline capitalize">{choice}</span>
-            </button>
-            {authed ? (
-              <UserMenu />
-            ) : (
-              <GlossyButton
-                size="sm"
-                onClick={() =>
-                  navigate({
-                    to: "/auth",
-                    search: { redirect: "/dashboard", verify: undefined, email: undefined },
-                  })
-                }
-              >
-                Open Studio
-              </GlossyButton>
-            )}
-            <button
-              type="button"
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
-              onClick={() => setMenuOpen((v) => !v)}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-card/40 backdrop-blur-xl lg:hidden"
-            >
-              {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
+          <div className="flex items-center gap-2">
+            {authed ? <UserMenu /> : <Button onClick={() => navigate({ to: "/auth", search: { redirect: "/dashboard", verify: undefined, email: undefined } })}>Open Studio <ArrowUpRight /></Button>}
+            <Button variant="ghost" size="icon" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="lg:hidden">{menuOpen ? <X /> : <Menu />}</Button>
           </div>
         </div>
-
-        {menuOpen && (
-          <motion.nav
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-white/10 bg-background/95 p-3 backdrop-blur-2xl lg:hidden"
-          >
-            {NAV.map((item) =>
-              "to" in item ? (
-                <Link
-                  key={item.label}
-                  to={item.to}
-                  onClick={() => setMenuOpen(false)}
-                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-white/10 hover:text-foreground"
-                >
-                  {item.label}
-                </Link>
-              ) : (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setMenuOpen(false)}
-                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-white/10 hover:text-foreground"
-                >
-                  {item.label}
-                </a>
-              ),
-            )}
-          </motion.nav>
-        )}
-      </motion.header>
-
-      <main>
-        {/* ══ HERO — WebGL lens + meteors + spotlight ═══════════════════════ */}
-        <section
-          ref={heroRef}
-          id="brief"
-          aria-label="Describe your website"
-          className="relative flex min-h-[100svh] items-center justify-center overflow-hidden px-4 pb-24 pt-32 sm:px-8"
-        >
-          <div className="absolute inset-0 -z-10">
-            <BlackHoleVortex night={night} className="opacity-60 sm:opacity-100" />
-            <Aurora night={night} />
-            <DotGrid opacity={night ? 0.35 : 0.5} />
-            <GravityLens
-              day={!night}
-              elevation={dynamicElev}
-              distance={dynamicDist}
-              center={[0.5, 0.52]}
-              quality="high"
-            />
-            <Meteors number={night ? 18 : 14} />
-            <Spotlight
-              className="-top-40 left-0 md:-top-20 md:left-60"
-              color={night ? "rgba(56, 217, 245, 0.16)" : "rgba(255, 246, 234, 0.22)"}
-            />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_44%,var(--background)_100%)]" />
-          </div>
-
-          {/* Floating studio artifacts — fill the frame sides */}
-          <motion.div
-            style={reduce ? undefined : { y: heroSceneY, opacity: heroSceneOpacity }}
-            className="pointer-events-none absolute left-6 top-1/2 hidden -translate-y-1/2 lg:block xl:left-16"
-            aria-hidden="true"
-          >
-            <BuildLogFloater />
-          </motion.div>
-          <motion.div
-            style={reduce ? undefined : { y: heroSceneY2, opacity: heroSceneOpacity }}
-            className="pointer-events-none absolute right-6 top-1/2 hidden -translate-y-1/2 lg:block xl:right-16"
-            aria-hidden="true"
-          >
-            <SitePreviewFloater />
-          </motion.div>
-
-          <motion.div
-            style={reduce ? undefined : { y: heroCopyY, opacity: heroCopyOpacity }}
-            className="mx-auto flex w-full max-w-3xl flex-col items-center text-center"
-          >
-            <Reveal delay={0.1}>
-              <p className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-background/50 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-primary backdrop-blur-xl">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                </span>
-                Free vibe-coding studio
-              </p>
-            </Reveal>
-
-            <Reveal delay={0.2}>
-              <h1 className="font-display mt-7 text-balance text-[clamp(2.8rem,9vw,6.5rem)] font-bold uppercase leading-[0.94] tracking-[-0.05em] [text-shadow:0_4px_60px_var(--background)]">
-                Describe it.
-                <span className="mt-1 block bg-gradient-to-r from-primary via-primary/70 to-primary bg-clip-text text-transparent drop-shadow-[0_0_24px_color-mix(in_oklab,var(--primary)_55%,transparent)]">
-                  We build it.
-                </span>
-              </h1>
-            </Reveal>
-
-            <Reveal delay={0.3}>
-              <p className="mx-auto mt-6 max-w-xl text-balance text-base leading-7 text-muted-foreground [text-shadow:0_1px_16px_var(--background)] sm:text-lg">
-                <TextGenerateEffect words="One prompt in — a researched, verified, publishable website out. Real files, real links, real code. Nothing simulated." />
-              </p>
-            </Reveal>
-
-            <Reveal delay={0.35}>
-              <p className="mt-4 text-sm font-semibold text-muted-foreground [text-shadow:0_1px_14px_var(--background)]">
-                Perfect for{" "}
-                <FlipWords
-                  words={[
-                    "landing pages",
-                    "portfolios",
-                    "online stores",
-                    "game portals",
-                    "docs & blogs",
-                  ]}
-                  className="text-primary"
-                />
-              </p>
-            </Reveal>
-
-            <Reveal delay={0.4} className="mt-10 w-full max-w-2xl">
-              <PromptBar
-                value={prompt}
-                onChange={setPrompt}
-                onSubmit={start}
-                sending={starting}
-                placeholder="Describe the website you want…"
-                defaultLayout="wide"
-                className="w-full"
-              />
-            </Reveal>
-
-            <Reveal delay={0.5}>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {PROMPT_SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      setPrompt(s.slice(2));
-                      void start(s.slice(2));
-                    }}
-                    className="rounded-full border border-white/15 bg-card/40 px-3.5 py-1.5 text-xs text-muted-foreground backdrop-blur-xl transition-all hover:border-primary/40 hover:text-foreground"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </Reveal>
-
-            <Reveal delay={0.6}>
-              <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-                <MovingBorder
-                  as="button"
-                  duration={4200}
-                  radius="999px"
-                  onClick={() =>
-                    authed
-                      ? navigate({ to: "/dashboard" })
-                      : navigate({
-                          to: "/auth",
-                          search: { redirect: "/dashboard", verify: undefined, email: undefined },
-                        })
-                  }
-                  className="px-1 py-1"
-                >
-                  <span className="flex items-center gap-2 px-6 py-3 text-sm font-bold text-foreground">
-                    {authed ? "Open the studio" : "Start building free"}
-                    <ArrowRight className="h-4 w-4 text-primary" />
-                  </span>
-                </MovingBorder>
-                <RollingText
-                  text="See it work first"
-                  className="cursor-pointer"
-                  labelClassName="text-sm font-semibold"
-                ></RollingText>
-              </div>
-            </Reveal>
-
-            <Reveal delay={0.7}>
-              <dl className="mt-16 grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-4">
-                {HERO_STATS.map((s) => (
-                  <div key={s.label} className="flex flex-col items-center">
-                    <dd className="font-display text-3xl font-bold tracking-tight text-foreground [text-shadow:0_0_30px_var(--background)]">
-                      <CountUp value={s.value} duration={1.6} />
-                      <span className="text-primary">{s.suffix}</span>
-                    </dd>
-                    <dt className="mt-1.5 max-w-[11rem] text-[11px] leading-4 text-muted-foreground">
-                      {s.label}
-                    </dt>
-                  </div>
-                ))}
-              </dl>
-            </Reveal>
-
-            <motion.div
-              animate={reduce ? undefined : { y: [0, 8, 0], opacity: [0.45, 1, 0.45] }}
-              transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-              className="mt-16 text-primary"
-              aria-hidden="true"
-            >
-              <svg width="22" height="14" viewBox="0 0 22 14" fill="none" className="mx-auto">
-                <path
-                  d="M2 2l9 9 9-9"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </motion.div>
-          </motion.div>
-        </section>
-
-        {/* ══ PROVIDERS MARQUEE — infinite moving cards ══════════════════════ */}
-        <section
-          aria-label="Supported providers"
-          className="relative overflow-hidden border-t border-border/60 py-14"
-        >
-          <DotGrid opacity={0.3} size={30} panSec={80} />
-          <p className="mb-8 text-center text-[11px] font-bold uppercase tracking-[0.28em] text-muted-foreground">
-            Bring keys from
-          </p>
-          <InfiniteMovingCards direction="left" speedSec={38}>
-            {PROVIDERS.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center gap-3 rounded-2xl border border-white/10 bg-card/50 px-6 py-4 backdrop-blur-xl"
-              >
-                {PROVIDER_LOGOS[p.id] ? (
-                  <img
-                    src={PROVIDER_LOGOS[p.id]}
-                    alt=""
-                    className="h-5 w-5 shrink-0"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Sparkles className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-                )}
-                <span className="whitespace-nowrap text-sm font-semibold text-foreground">
-                  {p.name}
-                </span>
-              </div>
-            ))}
-          </InfiniteMovingCards>
-        </section>
-
-        {/* ══ HOW IT WORKS — tracing beam + spotlight cards ═════════════════ */}
-        <section id="pipeline" aria-label="How it works" className="relative overflow-x-clip px-4 py-24 sm:px-8">
-          <SectionHead
-            kicker="Pipeline"
-            title="Six honest stages"
-            lead="No fake progress bars. Each stage marks itself done only when the server has actually finished it."
-          />
-          <TracingBeam className="mx-auto mt-16 max-w-4xl">
-            <div className="flex flex-col gap-10">
-              {PIPELINE.map((stage, i) => (
-                <Reveal key={stage.title} delay={0.05 * i}>
-                  <div className="grid gap-0 sm:grid-cols-[3.5rem_1fr] sm:gap-6">
-                    <div className="hidden sm:block">
-                      <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-primary/30 bg-background/80 font-display text-lg font-bold text-primary backdrop-blur-xl">
-                        {String(i + 1).padStart(2, "0")}
-                      </div>
-                    </div>
-                    <SpotlightCard className="p-7">
-                      <div className="flex items-center gap-3">
-                        <stage.icon className="h-5 w-5 text-primary" aria-hidden="true" />
-                        <h3 className="font-display text-xl font-bold tracking-tight">
-                          {stage.title}
-                        </h3>
-                        <span className="ml-auto hidden rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:block">
-                          {stage.detail}
-                        </span>
-                      </div>
-                      <p className="mt-4 text-sm leading-6 text-muted-foreground">{stage.text}</p>
-                    </SpotlightCard>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
-          </TracingBeam>
-        </section>
-
-        {/* ══ LIVE DEMO — spotlight card + whiteboard ════════════════════════ */}
-        <section
-          id="live-demo"
-          aria-label="Live studio demo"
-          className="relative overflow-x-clip px-4 py-24 sm:px-8"
-        >
-          <SectionHead
-            kicker="Studio"
-            title="Watch it write real files"
-            lead="This is the real studio, not a video. Every keystroke in the panel below is a real server-side action."
-          />
-          <Reveal className="mx-auto mt-14 max-w-5xl">
-            <SpotlightCard className="p-3 sm:p-5" spotlight="rgba(56, 217, 245, 0.18)">
-              <LiveWhiteboard />
-            </SpotlightCard>
-          </Reveal>
-        </section>
-
-        {/* ══ MODES — wobble cards ═══════════════════════════════════════════ */}
-        <section
-          id="modes"
-          aria-label="Build modes"
-          className="relative overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8"
-        >
-          <BackgroundBeams />
-          <SectionHead
-            kicker="Modes"
-            title="Drive it your way"
-            lead="Same verified pipeline, three ways to sit in the seat."
-          />
-          <div className="mx-auto mt-14 grid max-w-5xl gap-5 md:grid-cols-3">
-            {MODES.map((m, i) => (
-              <Reveal key={m.title} delay={0.08 * i}>
-                <WobbleCard className="h-full p-8">
-                  <p className="inline-flex rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">
-                    {m.chip}
-                  </p>
-                  <h3 className="font-display mt-5 text-2xl font-bold tracking-tight">{m.title}</h3>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground">{m.text}</p>
-                </WobbleCard>
-              </Reveal>
-            ))}
-          </div>
-        </section>
-
-        {/* ══ CAPABILITIES — bento grid with 3D + spotlight ══════════════════ */}
-        <section
-          id="keys"
-          aria-label="Capabilities"
-          className="relative overflow-hidden border-t border-border/60 px-4 py-24 sm:px-8"
-        >
-          <Aurora night={night} />
-          <SectionHead
-            kicker="Capabilities"
-            title="Built to be kept"
-            lead="Everything the agent writes is yours — exportable, versioned, and deployable anywhere."
-          />
-          <div className="mx-auto mt-14 grid max-w-5xl gap-5 sm:grid-cols-2">
-            {CAPABILITIES.map((c, i) => (
-              <Reveal
-                key={c.title}
-                delay={0.06 * i}
-                className={c.wide ? "sm:col-span-2" : undefined}
-              >
-                <Card3D className="h-full" intensity={8}>
-                  <SpotlightCard className="h-full p-8">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5">
-                        <c.icon className="h-5 w-5 text-primary" aria-hidden="true" />
-                      </span>
-                      <h3 className="font-display text-xl font-bold tracking-tight">{c.title}</h3>
-                    </div>
-                    <p className="mt-4 text-sm leading-6 text-muted-foreground">{c.text}</p>
-                    <p className="mt-6">
-                      <span className="inline-flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 font-mono text-xs text-primary">
-                        {c.badge}
-                      </span>
-                    </p>
-                  </SpotlightCard>
-                </Card3D>
-              </Reveal>
-            ))}
-          </div>
-
-          {/* Honesty clause */}
-          <div className="mx-auto mt-16 max-w-5xl">
-            <p className="mb-6 text-center text-[11px] font-bold uppercase tracking-[0.28em] text-muted-foreground">
-              The honesty clause
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {PROMISES.map((p) => (
-                <Reveal key={p}>
-                  <div className="group relative rounded-2xl border border-white/10 bg-card/40 p-6">
-                    <GlowingEffect spread={220} proximity={0.35} />
-                    <p className="relative z-10 text-sm leading-6 text-foreground/90">
-                      <Check className="mr-2 inline h-4 w-4 text-primary" aria-hidden="true" />
-                      {p}
-                    </p>
-                  </div>
-                </Reveal>
-              ))}
+        {menuOpen && <nav aria-label="Mobile navigation" className="grid gap-4 border-t border-border bg-background px-5 py-5 lg:hidden">{NAV.map((item) => "to" in item ? <Link key={item.label} to={item.to} onClick={() => setMenuOpen(false)} className="text-sm">{item.label}</Link> : <a key={item.label} href={item.href} onClick={() => setMenuOpen(false)} className="text-sm">{item.label}</a>)}</nav>}
+      </header>
+      <main id="main-content">
+        <section id="brief" aria-label="Describe your website" className="editorial-hero relative isolate overflow-hidden">
+          <img src={editorialImage} alt="Polished graphite ring sculpture in a sunlit studio" width={1920} height={1024} fetchPriority="high" className="editorial-hero-image absolute inset-0 -z-10 h-full w-full object-cover" />
+          <div className="editorial-hero-wash absolute inset-0 -z-10" aria-hidden="true" />
+          <div className="mx-auto max-w-7xl px-5 pb-14 pt-14 sm:px-10 sm:pb-20 sm:pt-20">
+            <div className="max-w-[650px]">
+              <p className="mb-6 text-xs font-medium uppercase text-muted-foreground">A little idea. A whole new possibility.</p>
+              <h1 className="editorial-title">Black Whole<span className="mt-1 block italic">Make it yours.</span></h1>
+              <p className="mt-6 max-w-md text-base leading-7 text-muted-foreground">Describe the website you have in mind. Build it, refine it, and put something of your own into the world.</p>
+              <div className="mt-8"><PromptBar value={prompt} onChange={setPrompt} onSubmit={start} sending={starting} placeholder="What would you like to create?" defaultLayout="wide" className="editorial-composer" /></div>
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground"><span>Start with an idea:</span>{["A café", "A portfolio", "An online store"].map((label, i) => <Button key={label} variant="link" size="sm" className="h-7 px-0 text-xs" onClick={() => { setPrompt(["Create a neighborhood café website with a menu and opening hours", "Create a photographer portfolio with projects and a contact form", "Create an online store with product pages and a shopping cart"][i] ?? ""); }}>{label}<ArrowUpRight className="size-3" /></Button>)}</div>
             </div>
           </div>
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 pb-6 text-xs text-muted-foreground sm:px-10"><span>Your ideas. Your code. Your website.</span><a href="#pipeline" className="flex items-center gap-2">A closer look <ArrowDown className="size-3" /></a></div>
         </section>
 
-        {/* ══ TESTIMONIALS — vertical infinite moving cards ══════════════════ */}
-        <section
-          aria-label="Testimonials"
-          className="relative overflow-x-clip border-t border-border/60 px-4 py-24 sm:px-8"
-        >
-          <SectionHead
-            kicker="Shipped"
-            title="What it feels like"
-            lead="Builders who stopped prototyping and started publishing."
-          />
-          <div className="mx-auto mt-14 grid max-w-5xl gap-5 lg:grid-cols-2">
-            <Reveal>
-              <InfiniteMovingCards direction="up" speedSec={34}>
-                {TESTIMONIALS.map((t) => (
-                  <SpotlightCard key={t.author} className="p-7">
-                    <p className="text-sm leading-6 text-foreground/90">“{t.quote}”</p>
-                    <div className="mt-5 flex items-center gap-3">
-                      <img src={t.avatar} alt="" className="h-9 w-9 rounded-full object-cover" />
-                      <div>
-                        <p className="text-sm font-semibold">{t.author}</p>
-                        <p className="text-xs text-muted-foreground">{t.role}</p>
-                      </div>
-                      <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">
-                        {t.metric}
-                      </span>
-                    </div>
-                  </SpotlightCard>
-                ))}
-              </InfiniteMovingCards>
-            </Reveal>
-            <Reveal delay={0.1} className="hidden lg:block">
-              <InfiniteMovingCards direction="down" speedSec={38}>
-                {[...TESTIMONIALS].reverse().map((t) => (
-                  <SpotlightCard key={t.author} className="p-7">
-                    <p className="text-sm leading-6 text-foreground/90">“{t.quote}”</p>
-                    <div className="mt-5 flex items-center gap-3">
-                      <img src={t.avatar} alt="" className="h-9 w-9 rounded-full object-cover" />
-                      <div>
-                        <p className="text-sm font-semibold">{t.author}</p>
-                        <p className="text-xs text-muted-foreground">{t.role}</p>
-                      </div>
-                      <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">
-                        {t.metric}
-                      </span>
-                    </div>
-                  </SpotlightCard>
-                ))}
-              </InfiniteMovingCards>
-            </Reveal>
+        <section aria-label="Supported providers" className="border-y border-border bg-secondary/40">
+          <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-9 sm:px-10 lg:flex-row lg:items-center lg:justify-between">
+            <p className="shrink-0 text-xs text-muted-foreground">The models you know.<br />The freedom to choose.</p>
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-5">{PROVIDERS.map((p) => <div key={p.id} className="flex items-center gap-2 text-sm">{PROVIDER_LOGOS[p.id] && <img src={PROVIDER_LOGOS[p.id]} alt="" width={18} height={18} loading="lazy" className="editorial-provider-logo size-[18px]" />}<span>{p.name}</span></div>)}</div>
           </div>
         </section>
 
-        {/* ══ PRICING ═════════════════════════════════════════════════════════ */}
-        <section
-          id="pricing"
-          aria-label="Pricing"
-          className="relative overflow-hidden border-t border-border/60 bg-card/30 px-4 py-24 sm:px-8"
-        >
-          <DotGrid opacity={0.25} size={34} panSec={90} />
-          <SectionHead
-            kicker="Pricing"
-            title="Free where it counts"
-            lead="Connect your own key and pay raw model rates — the studio itself costs nothing."
-          />
-          <div className="mx-auto mt-14 grid max-w-5xl items-stretch gap-5 lg:grid-cols-3">
-            {PRICING_TIERS.map((tier, i) => (
-              <Reveal key={tier.name} delay={0.08 * i} className="h-full">
-                {tier.featured ? (
-                  <MovingBorder duration={5200} radius="1.25rem" as="div" className="h-full">
-                    <div className="relative flex h-full flex-col rounded-[calc(1.25rem-1.5px)] bg-card/90 p-8">
-                      <p className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-primary-foreground">
-                        Most popular
-                      </p>
-                      <h3 className="font-display text-xl font-bold tracking-tight">{tier.name}</h3>
-                      <p className="mt-2 text-sm text-muted-foreground">{tier.description}</p>
-                      <p className="font-display mt-6 text-5xl font-bold tracking-tight">
-                        {tier.price}
-                        <span className="ml-1.5 text-sm font-medium text-muted-foreground">
-                          {tier.period}
-                        </span>
-                      </p>
-                      <ul className="mt-7 flex flex-col gap-3 text-sm">
-                        {tier.features.map((f) => (
-                          <li key={f} className="flex items-start gap-2.5 text-foreground/90">
-                            <Check
-                              className="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                              aria-hidden="true"
-                            />
-                            {f}
-                          </li>
-                        ))}
-                      </ul>
-                      <Link
-                        to={tier.to}
-                        className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground transition-transform hover:scale-[1.02]"
-                      >
-                        {tier.cta}
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </MovingBorder>
-                ) : (
-                  <SpotlightCard className="flex h-full flex-col p-8">
-                    <h3 className="font-display text-xl font-bold tracking-tight">{tier.name}</h3>
-                    <p className="mt-2 text-sm text-muted-foreground">{tier.description}</p>
-                    <p className="font-display mt-6 text-5xl font-bold tracking-tight">
-                      {tier.price}
-                      <span className="ml-1.5 text-sm font-medium text-muted-foreground">
-                        {tier.period}
-                      </span>
-                    </p>
-                    <ul className="mt-7 flex flex-col gap-3 text-sm">
-                      {tier.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2.5 text-foreground/90">
-                          <Check
-                            className="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                            aria-hidden="true"
-                          />
-                          {f}
-                        </li>
-                      ))}
-                    </ul>
-                    <Link
-                      to={tier.to}
-                      className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold transition-colors hover:border-primary/40 hover:text-foreground"
-                    >
-                      {tier.cta}
-                    </Link>
-                  </SpotlightCard>
-                )}
-              </Reveal>
-            ))}
+        <section id="pipeline" className="editorial-section" aria-label="How it works">
+          <div className="editorial-inner"><SectionHead kicker="01 / From thought to website" title="Good work has a process." lead="An idea takes shape, one considered step at a time." />
+            <div className="mt-12 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">{PIPELINE.map((stage, i) => <article key={stage.title} className="border-t border-border py-7"><span className="text-xs text-muted-foreground">0{i + 1}</span><h3 className="mt-4 text-3xl">{stage.title}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{stage.text}</p></article>)}</div>
           </div>
         </section>
-
-        {/* ══ FAQ — bouncy accordion ══════════════════════════════════════════ */}
-        <section
-          aria-label="Questions"
-          className="relative overflow-x-clip border-t border-border/60 px-4 py-24 sm:px-8"
-        >
-          <div className="mx-auto max-w-3xl">
-            <SectionHead
-              kicker="Questions"
-              title="Asked before you asked"
-              lead="The honest answers to the questions every visitor has before trusting an AI with their website."
-            />
-            <Reveal className="mt-12">
-              <BouncyAccordion items={FAQ_ITEMS} />
-            </Reveal>
-            <p className="mt-8 text-center text-sm text-muted-foreground">
-              Still curious? The{" "}
-              <Link to="/blog" className="font-semibold text-primary underline">
-                blog
-              </Link>{" "}
-              goes deep on briefing, costs, SEO, and maintenance — or read the{" "}
-              <Link to="/docs" className="font-semibold text-primary underline">
-                documentation
-              </Link>
-              .
-            </p>
+        <section id="live-demo" className="editorial-section border-y border-border bg-secondary/35" aria-label="Studio">
+          <div className="editorial-inner"><div className="flex flex-col justify-between gap-7 sm:flex-row sm:items-end"><SectionHead kicker="02 / The studio" title="Room for your next idea." lead="Start with a brief. Keep refining until it feels like you." /><Button asChild variant="outline"><Link to="/showcase">Explore the showcase <ArrowUpRight /></Link></Button></div>
+            <div className="mt-12 grid gap-7 sm:grid-cols-3">{["portfolio", "restaurant", "agency"].map((name) => <figure key={name}><img src={`/templates/thumbs/${name}.jpg`} alt={`${name} website example`} width={640} height={400} loading="lazy" className="aspect-[8/5] w-full object-cover" /><figcaption className="mt-4 flex justify-between text-sm capitalize">{name}<ArrowUpRight className="size-4" /></figcaption></figure>)}</div>
           </div>
         </section>
-
-        {/* ══ CLOSING CTA — lens + meteors + moving border ══════════════════ */}
-        <section
-          aria-label="Get started"
-          className="relative isolate overflow-hidden border-t border-border/60 px-4 py-32 sm:px-8 sm:py-40"
-        >
-          <div className="absolute inset-0 -z-10">
-            <GravityLens
-              day={!night}
-              elevation={0.58}
-              distance={36}
-              center={[0.5, 0.5]}
-              quality="medium"
-              maxScale={1.5}
-            />
-            <Aurora night={night} />
-            <Meteors number={16} />
-            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--background),transparent_30%,transparent_70%,var(--background))]" />
-          </div>
-          <div className="mx-auto max-w-2xl text-center">
-            <Reveal>
-              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-background/50 px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-primary backdrop-blur-xl">
-                <Sparkles size={13} /> Gravitational acceleration
-              </p>
-              <h2 className="font-display text-balance text-[clamp(2.4rem,5.6vw,4.2rem)] font-bold leading-[1.02] tracking-[-0.04em] [text-shadow:0_2px_30px_var(--background)]">
-                Your first build takes about ten minutes
-              </h2>
-              <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-muted-foreground [text-shadow:0_1px_14px_var(--background)]">
-                Most of that is you deciding what the site should say. Start with a brief, answer
-                two or three questions, then correct the result in one sentence rather than
-                rewriting the prompt.
-              </p>
-              <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-                <MovingBorder
-                  as="button"
-                  duration={4000}
-                  radius="999px"
-                  onClick={() =>
-                    authed
-                      ? navigate({ to: "/dashboard" })
-                      : navigate({
-                          to: "/auth",
-                          search: { redirect: "/dashboard", verify: undefined, email: undefined },
-                        })
-                  }
-                  className="px-1 py-1"
-                >
-                  <span className="flex items-center gap-2 px-7 py-3 text-sm font-bold text-foreground">
-                    {authed ? "Open the studio" : "Start building free"}
-                    <ArrowRight className="h-4 w-4 text-primary" />
-                  </span>
-                </MovingBorder>
-                <Link
-                  to="/docs/getting-started"
-                  className="text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  Read the walkthrough
-                </Link>
-              </div>
-              <p className="mt-6 text-xs text-muted-foreground/80">
-                No card required · Connect a provider key and the builder is free
-              </p>
-            </Reveal>
-          </div>
-        </section>
+        <section id="modes" className="editorial-section" aria-label="Build modes"><div className="editorial-inner"><SectionHead kicker="03 / Your way of working" title="Think it through. Or dive right in." lead="You choose the pace." /><div className="mt-12 divide-y divide-border">{MODES.map((m) => <article key={m.title} className="grid gap-4 py-8 sm:grid-cols-[1fr_2fr]"><h3 className="text-3xl">{m.title}</h3><p className="max-w-xl text-sm leading-7 text-muted-foreground">{m.text}</p></article>)}</div></div></section>
+        <section id="keys" className="editorial-section border-y border-border bg-secondary/35" aria-label="Capabilities"><div className="editorial-inner"><SectionHead kicker="04 / Made to be yours" title="Create without the lock-in." lead="Keep the files. Take the code. Make the next change." /><div className="mt-12 grid gap-x-16 sm:grid-cols-2">{CAPABILITIES.map((c) => <article key={c.title} className="border-t border-border py-8"><c.icon className="size-5 text-muted-foreground" /><h3 className="mt-4 text-3xl">{c.title}</h3><p className="mt-3 max-w-lg text-sm leading-7 text-muted-foreground">{c.text}</p></article>)}</div><ul className="mt-8 border-t border-border pt-8">{PROMISES.map((p) => <li key={p} className="flex gap-3 py-2 text-sm text-muted-foreground"><Check className="mt-1 size-4 shrink-0" />{p}</li>)}</ul></div></section>
+        <section id="pricing" className="editorial-section" aria-label="Pricing"><div className="editorial-inner"><SectionHead kicker="05 / Pricing" title="Start small. Build from there." lead="Choose the way you want to build." /><div className="mt-12 divide-y divide-border border-y border-border">{PRICING_TIERS.map((tier) => <article key={tier.name} className="grid gap-6 py-9 md:grid-cols-[1fr_1.5fr_auto]"><div><h3 className="text-3xl">{tier.name}</h3><p className="mt-3 text-2xl">{tier.price}<span className="ml-2 text-xs text-muted-foreground">{tier.period}</span></p></div><div><p className="text-sm leading-6 text-muted-foreground">{tier.description}</p><ul className="mt-4 space-y-2 text-xs text-muted-foreground">{tier.features.map((f) => <li key={f}>{f}</li>)}</ul></div><Button asChild variant={tier.featured ? "default" : "outline"} className="self-start"><Link to={tier.to}>{tier.cta}<ArrowUpRight /></Link></Button></article>)}</div></div></section>
+        <section className="editorial-section border-t border-border" aria-label="Questions"><div className="editorial-inner"><SectionHead kicker="A few things worth knowing" title="Before you begin." lead="Straight answers, without the small print." /><div className="mt-10 divide-y divide-border border-y border-border">{FAQ_ITEMS.map((item) => <details key={item.q} className="editorial-faq py-6"><summary className="flex cursor-pointer items-center justify-between gap-5 text-base font-medium">{item.q}<Plus className="size-4 shrink-0" /></summary><p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground">{item.a}</p></details>)}</div></div></section>
+        <section className="border-t border-border bg-secondary/45 px-5 py-20 sm:px-10" aria-label="Get started"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 sm:flex-row sm:items-center"><h2 className="text-5xl leading-tight sm:text-6xl">What will you<br /><em>make of it?</em></h2><div className="flex flex-col items-start gap-5"><Button size="lg" onClick={() => navigate({ to: authed ? "/dashboard" : "/auth" })}>Open the studio <ArrowUpRight /></Button><Link to="/docs/getting-started" className="text-sm text-muted-foreground underline underline-offset-4">Read the walkthrough</Link></div></div></section>
       </main>
-
       <SiteFooter />
     </div>
   );
