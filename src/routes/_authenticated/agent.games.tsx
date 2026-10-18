@@ -27,6 +27,7 @@ import {
 import { useSubscription } from "@/hooks/useSubscription";
 import { GamePlanWizard, type PlanResult } from "@/components/agent/GamePlanWizard";
 import { useAuth } from "@/hooks/use-auth";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/agent/games")({
   head: () => ({
@@ -397,6 +398,8 @@ export function GameBuilderPage() {
       setStarting(false);
       if (String((e as Error)?.message ?? e).includes("PRO_REQUIRED")) {
         navigate({ to: "/pricing" });
+      } else {
+        toast.error(e instanceof Error ? e.message : "Could not create the game. Please try again.");
       }
     }
   };
@@ -419,7 +422,7 @@ export function GameBuilderPage() {
   const { isPro, loading: subLoading } = useSubscription();
   if (subLoading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify bg-[#111111]">
+      <div className="flex min-h-[60vh] items-center justify-center bg-[#111111]">
         <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
       </div>
     );
