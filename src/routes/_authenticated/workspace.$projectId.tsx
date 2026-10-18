@@ -120,7 +120,6 @@ function Workspace() {
   // The preview is served by Node: a signed URL for this project's HTML.
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const split = focusMode === "split";
-  const seededRef = useRef(false);
   const pushFn = useServerFn(pushProjectToGithub);
 
   // X-Ray: only inject the picking script while the mode is on, so the preview
