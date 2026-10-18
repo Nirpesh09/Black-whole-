@@ -98,11 +98,17 @@ export const Route = createFileRoute("/api/report-error")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const nowIso = new Date().toISOString();
 
-        const { data: existing } = await supabaseAdmin
-          .from("site_error_events")
-          .select("occurrences,last_emailed")
-          .eq("fingerprint", fingerprint)
-          .maybeSingle();
+        let existing: { occurrences: number | null; last_emailed: string | null } | null = null;
+        try {
+          const { data } = await supabaseAdmin
+            .from("site_error_events")
+            .select("occurrences,last_emailed")
+            .eq("fingerprint", fingerprint)
+            .maybeSingle();
+          existing = data;
+        } catch (e) {
+          console.error("[report-error] DB read failed:", e);
+        }
 
         const occurrences = (existing?.occurrences ?? 0) + 1;
         const lastEmailed = existing?.last_emailed ? new Date(existing.last_emailed).getTime() : 0;
@@ -110,35 +116,43 @@ export const Route = createFileRoute("/api/report-error")({
 
         let emailed = false;
         if (shouldEmail) {
-          emailed = await sendUserErrorEmail({
-            fingerprint,
-            count: occurrences,
-            message,
-            kind,
-            pageUrl,
-            userAgent,
-            viewport,
-            stack,
-            userEmail,
-            recent,
-          });
+          try {
+            emailed = await sendUserErrorEmail({
+              fingerprint,
+              count: occurrences,
+              message,
+              kind,
+              pageUrl,
+              userAgent,
+              viewport,
+              stack,
+              userEmail,
+              recent,
+            });
+          } catch (e) {
+            console.error("[report-error] email failed:", e);
+          }
         }
 
-        await supabaseAdmin.from("site_error_events").upsert({
-          fingerprint,
-          kind,
-          message,
-          stack,
-          page_url: pageUrl,
-          user_agent: userAgent,
-          viewport,
-          user_email: userEmail,
-          recent: recent as never,
-          occurrences,
-          first_seen: existing ? undefined : nowIso,
-          last_seen: nowIso,
-          last_emailed: emailed ? nowIso : existing?.last_emailed ?? null,
-        });
+        try {
+          await supabaseAdmin.from("site_error_events").upsert({
+            fingerprint,
+            kind,
+            message,
+            stack,
+            page_url: pageUrl,
+            user_agent: userAgent,
+            viewport,
+            user_email: userEmail,
+            recent: recent as never,
+            occurrences,
+            first_seen: existing ? undefined : nowIso,
+            last_seen: nowIso,
+            last_emailed: emailed ? nowIso : existing?.last_emailed ?? null,
+          });
+        } catch (e) {
+          console.error("[report-error] DB write failed:", e);
+        }
 
         return json({ ok: true, emailed });
       },

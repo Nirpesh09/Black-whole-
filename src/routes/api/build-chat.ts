@@ -28,7 +28,7 @@ import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-l
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
-import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID } from "@/lib/ai-gateway.server";
+import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
 import { getNvidiaKey } from "@/lib/ai-gateway.server";
 import { describeAiError } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
@@ -122,9 +122,17 @@ async function verifyAssetsAndLinks(files: CodeFile[]): Promise<{
   await Promise.all(
     list.map(async (url) => {
       try {
+        // SSRF guard: validate external asset URLs before fetching.
+        let safeUrl: string;
+        try {
+          safeUrl = (await safeWebsiteUrl(url)).toString();
+        } catch {
+          broken.push({ url, reason: "blocked URL" });
+          return;
+        }
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 6000);
-        const res = await fetch(url, { method: "GET", signal: ctrl.signal });
+        const res = await fetch(safeUrl, { method: "GET", signal: ctrl.signal });
         clearTimeout(t);
         if (!res.ok) broken.push({ url, reason: `HTTP ${res.status}` });
       } catch (e) {
@@ -335,14 +343,27 @@ export const Route = createFileRoute("/api/build-chat")({
         const isPro = (sub as { status?: string } | null)?.status === "pro";
         const isPremium = (sub as { plan?: string } | null)?.plan === "premium";
 
-        // Game projects never run on the user's provider connection or the
-        // shared hosted budget — they run on the platform NVIDIA game brain.
-        // Pro access was already enforced when the game project was created.
-        if (isGameProject && !getNvidiaKey()) {
-          return new Response(
-            "The Game Builder brain is unavailable right now. Please try again in a moment.",
-            { status: 503 },
-          );
+        // Game projects run on NVIDIA — the user's own NVIDIA key when they
+        // added one via provider connections (BYOK), otherwise the platform
+        // NVIDIA game brain. Pro access was already enforced when the game
+        // project was created.
+        let userNvidiaConn: { id: string; encrypted_key: string; base_url: string | null } | null = null;
+        if (isGameProject) {
+          const { data: nvidiaConn } = await supabase
+            .from("user_provider_connections")
+            .select("id, encrypted_key, base_url")
+            .eq("user_id", userId)
+            .eq("provider", "nvidia")
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (nvidiaConn) userNvidiaConn = nvidiaConn as { id: string; encrypted_key: string; base_url: string | null };
+          if (!userNvidiaConn && !getNvidiaKey()) {
+            return new Response(
+              "The Game Builder needs an NVIDIA API key. Add one in Settings → API Keys (build.nvidia.com gives free keys), then try again.",
+              { status: 503 },
+            );
+          }
         }
 
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
@@ -350,6 +371,30 @@ export const Route = createFileRoute("/api/build-chat")({
           ? NVIDIA_GAME_MODEL_ID
           : resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner, isPremium });
         let byokRelease: (() => void) | null = null;
+        // Game Builder with user's own NVIDIA key: route through their BYOK
+        // connection instead of the platform key.
+        if (isGameProject && userNvidiaConn) {
+          const { decryptSecret } = await import("@/lib/provider-crypto.server");
+          const { byokToken, registerByokKey, releaseByokKey } =
+            await import("@/lib/ai-gateway.server");
+          const token = byokToken({
+            format: "openai",
+            baseUrl: userNvidiaConn.base_url ?? "https://integrate.api.nvidia.com/v1",
+            modelId: NVIDIA_GAME_MODEL,
+          });
+          let nvidiaKey: string;
+          try {
+            nvidiaKey = decryptSecret(userNvidiaConn.encrypted_key);
+          } catch {
+            return new Response(
+              "Your NVIDIA API key could not be decrypted. Please re-add it in Settings → API Keys.",
+              { status: 503 },
+            );
+          }
+          registerByokKey(token, nvidiaKey);
+          modelId = token;
+          byokRelease = () => releaseByokKey(token);
+        }
         if (!isGameProject && body.model?.startsWith("connection:")) {
           const [, connectionId, ...modelParts] = body.model.split(":");
           const wanted = modelParts.join(":");
@@ -375,7 +420,16 @@ export const Route = createFileRoute("/api/build-chat")({
             baseUrl: base,
             modelId: wanted,
           });
-          registerByokKey(token, decryptSecret(conn.encrypted_key));
+          let connKey: string;
+          try {
+            connKey = decryptSecret(conn.encrypted_key);
+          } catch {
+            return new Response(
+              "This provider connection's key could not be decrypted. Please re-add it in Settings → API Keys.",
+              { status: 503 },
+            );
+          }
+          registerByokKey(token, connKey);
           modelId = token;
           byokRelease = () => releaseByokKey(token);
         }
@@ -693,10 +747,6 @@ export const Route = createFileRoute("/api/build-chat")({
                 `   - If the user's latest message answers earlier questions, fold the answers into your understanding and keep building. Do not re-gate on the score.`,
                 `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
                 `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
-                `4. FINAL MESSAGE FORMAT after a successful build or edit — your closing text must be ONLY:`,
-                `   - 3-6 short bullet lines, each starting with "• ", stating exactly what you built and added (sections, pages, features, animations, extras).`,
-                `   - One last line: "NEXT STEPS: <short suggestion 1>; <short suggestion 2>" — two concrete improvement ideas, each max 6 words.`,
-                `   No other prose, no headings, no markdown besides those bullets and that line. The chat renders this as your WHAT I DID summary with clickable next-step chips.`,
               ].join("\n"),
 
           ``,
@@ -1347,7 +1397,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   title: review.title,
                 },
                 summary:
-                  `Brief reviewed — building now with the enriched brief.` +
+                  `Prompt score ${value}% — building now with a best-effort brief.` +
                   (asked.length
                     ? ` Open: ${asked
                         .map((q: { question: string }) => q.question)
@@ -1382,7 +1432,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 awaiting_approval: planMode,
                 summary: planMode
                   ? `Prepared recommendations for ${plan.pages.length} page(s) and ${plan.files.length} file(s).`
-                  : `Task planned — ${plan.pages.length} page(s), ${plan.files.length} file(s). Writing application…`,
+                  : `Planned ${plan.pages.length} page(s) and ${plan.files.length} file(s). Continuing to build.`,
               };
             },
           }),
@@ -1497,7 +1547,7 @@ export const Route = createFileRoute("/api/build-chat")({
               setPhase("research", `Fetching ${url}`);
               let safe: URL;
               try {
-                safe = safeWebsiteUrl(url);
+                safe = await safeWebsiteUrl(url);
               } catch (e) {
                 const message = e instanceof Error ? e.message : "Blocked URL";
                 return { url, error: message, summary: `Fetch blocked: ${message}` };
