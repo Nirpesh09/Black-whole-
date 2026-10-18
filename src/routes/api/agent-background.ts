@@ -165,9 +165,7 @@ function formatTool(name: string, input: unknown): string {
   const path = typeof inp.path === "string" ? inp.path : null;
   switch (name) {
     case "build_website":
-      return "Writing application…";
-    case "propose_plan":
-      return "Weighing the options…";
+      return "Building the site…";
     case "apply_patch":
       return path ? `Editing ${path}…` : "Applying edits…";
     case "write_file":
@@ -181,7 +179,7 @@ function formatTool(name: string, input: unknown): string {
     case "update_tasks":
       return "Updating the task list…";
     case "review_brief":
-      return "Weighing the options…";
+      return "Reviewing the brief…";
     case "tavily_search":
     case "web_search":
       return "Researching…";
@@ -204,9 +202,7 @@ function formatTool(name: string, input: unknown): string {
 function formatToolDone(name: string): string {
   switch (name) {
     case "build_website":
-      return "✓ Application written";
-    case "propose_plan":
-      return "✓ Task planned";
+      return "✓ Site built — files ready";
     case "apply_patch":
       return "✓ Edits applied";
     case "write_file":
@@ -220,7 +216,7 @@ function formatToolDone(name: string): string {
     case "update_tasks":
       return "✓ Task list updated";
     case "review_brief":
-      return "✓ Options weighed";
+      return "✓ Brief reviewed";
     case "tavily_search":
     case "web_search":
       return "✓ Research done";
@@ -741,20 +737,25 @@ export const Route = createFileRoute("/api/agent-background")({
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) return new Response("Unauthorized", { status: 401 });
-        const url = new URL(request.url);
-        const runId = url.searchParams.get("runId");
-        const projectId = url.searchParams.get("projectId");
-        if (runId) {
-          const run = await getAgentRun(runId);
-          if (!run || run.user_id !== user.id) return new Response("Not found", { status: 404 });
-          return Response.json({ run });
+        try {
+          const url = new URL(request.url);
+          const runId = url.searchParams.get("runId");
+          const projectId = url.searchParams.get("projectId");
+          if (runId) {
+            const run = await getAgentRun(runId);
+            if (!run || run.user_id !== user.id) return new Response("Not found", { status: 404 });
+            return Response.json({ run });
+          }
+          if (projectId) {
+            const onlyRunning = url.searchParams.get("status") === "running";
+            const runs = await listProjectRuns(projectId, user.id, 10);
+            return Response.json({ runs: onlyRunning ? runs.filter((r) => r.status === "running") : runs });
+          }
+          return err("invalid_request", "Provide runId or projectId.", 400);
+        } catch (e) {
+          console.error("[agent-background] GET failed:", e);
+          return err("server_error", "Could not fetch runs. Please try again.", 500);
         }
-        if (projectId) {
-          const onlyRunning = url.searchParams.get("status") === "running";
-          const runs = await listProjectRuns(projectId, user.id, 10);
-          return Response.json({ runs: onlyRunning ? runs.filter((r) => r.status === "running") : runs });
-        }
-        return err("invalid_request", "Provide runId or projectId.", 400);
       },
 
       PATCH: async ({ request }) => {
@@ -763,17 +764,22 @@ export const Route = createFileRoute("/api/agent-background")({
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) return new Response("Unauthorized", { status: 401 });
-        const url = new URL(request.url);
-        const runId = url.searchParams.get("runId");
-        if (!runId) return err("invalid_request", "Missing runId.", 400);
-        const run = await getAgentRun(runId);
-        if (!run || run.user_id !== user.id) return new Response("Not found", { status: 404 });
-        const raw = await readJsonBody<{ status?: string }>(request);
-        if (!raw.ok) return raw.response;
-        if (raw.body?.status === "stopped" && run.status === "running") {
-          await updateAgentRun(runId, { status: "stopped", completed_at: new Date().toISOString() });
+        try {
+          const url = new URL(request.url);
+          const runId = url.searchParams.get("runId");
+          if (!runId) return err("invalid_request", "Missing runId.", 400);
+          const run = await getAgentRun(runId);
+          if (!run || run.user_id !== user.id) return new Response("Not found", { status: 404 });
+          const raw = await readJsonBody<{ status?: string }>(request);
+          if (!raw.ok) return raw.response;
+          if (raw.body?.status === "stopped" && run.status === "running") {
+            await updateAgentRun(runId, { status: "stopped", completed_at: new Date().toISOString() });
+          }
+          return Response.json({ ok: true });
+        } catch (e) {
+          console.error("[agent-background] PATCH failed:", e);
+          return err("server_error", "Could not update the run. Please try again.", 500);
         }
-        return Response.json({ ok: true });
       },
     },
   },
