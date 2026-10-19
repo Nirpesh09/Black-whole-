@@ -132,9 +132,10 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * Whether the run genuinely finished clean. Deliberately strict: an unproven
- * preview or a failed command means the run is reported as having issues, because
- * a summary that flatters the agent is worse than no summary at all.
+ * Whether the run genuinely finished clean. Verification must explicitly pass.
+ * When a preview is reported, it must be ready and have a usable URL. A null
+ * preview is allowed for non-web work; it does not establish preview readiness.
+ * Failed commands remain issues even if later checks pass.
  */
 export function summaryVerdict(summary: RunSummary): {
   ok: boolean;
@@ -142,7 +143,19 @@ export function summaryVerdict(summary: RunSummary): {
   reasons: string[];
 } {
   const reasons: string[] = [];
-  if (summary.checksOk === false) reasons.push("verification reported errors");
+  if (summary.checksOk === false) {
+    reasons.push("verification reported errors");
+  } else if (summary.checksOk !== true) {
+    reasons.push("verification was not completed");
+  }
+  if (
+    summary.preview &&
+    (summary.preview.ready !== true ||
+      typeof summary.preview.url !== "string" ||
+      summary.preview.url.trim().length === 0)
+  ) {
+    reasons.push("live preview could not be verified");
+  }
   if (summary.commandsFailed > 0) {
     reasons.push(
       `${summary.commandsFailed} command${summary.commandsFailed === 1 ? "" : "s"} exited non-zero`,
