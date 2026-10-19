@@ -42,11 +42,25 @@ export type BrowserActResult = {
   elements?: BrowserElement[];
   links?: { text?: string | null; href: string }[];
   screenshot?: string | null;
+  /** HyperBrowser live view URL — embed for the user to watch/take control. */
+  liveUrl?: string;
   summary: string;
 };
 
 /** Raised when the browser machine cannot be provided at all (no key). */
 export class BrowserUnavailableError extends Error {}
+
+// HyperBrowser-backed browser (replaces E2B). The E2B helpers below remain
+// for runSkillScript; browserAct now delegates to HyperBrowser.
+import {
+  hbBrowserAct,
+  HyperBrowserUnavailableError,
+  setBrowserTakeover as hbSetTakeover,
+  isBrowserTakeover as hbIsTakeover,
+} from "./hyperbrowser.server";
+
+export const setBrowserTakeover = hbSetTakeover;
+export const isBrowserTakeover = hbIsTakeover;
 
 // ---------------------------------------------------------------------------
 // The Python control server. Stdlib-only HTTP server on BROWSER_PORT with a
@@ -677,66 +691,41 @@ export async function browserAct(
   action: "open" | "screenshot" | "click" | "type" | "press" | "scroll" | "back" | "extract",
   params: Record<string, unknown>,
 ): Promise<BrowserActResult> {
-  if (action === "open" || action === "screenshot") {
-    const raw = String(params.url ?? "");
-    try {
-      params = { ...params, url: (await safeWebsiteUrl(raw)).toString() };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      return { ok: false, error: message, summary: `Refused to open ${raw}: ${message}` };
-    }
-  }
-
-  let session: BrowserSession;
+  // HyperBrowser-backed. Same interface as before — all agent tools keep working.
   try {
-    session = await acquireSession(userId);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: message, summary: `Browser machine unavailable: ${message}` };
-  }
-
-  if (!(await isHealthy(session.host))) {
-    const boot = await bootstrap(session);
-    if (!boot.ok) {
-      return {
-        ok: false,
-        error: boot.detail,
-        summary: "The real browser could not start on the machine.",
-      };
-    }
-  }
-
-  try {
-    const res = await fetch(`${session.host}/act`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action, params }),
-      signal: AbortSignal.timeout(ACT_TIMEOUT_MS),
-    });
-    const body = (await res.json()) as Partial<BrowserActResult> & {
-      screenshot?: string | null;
-      error?: string;
-    };
-    const screenshot =
-      typeof body.screenshot === "string" ? `${session.host}${body.screenshot}` : null;
+    const result = await hbBrowserAct(userId, action, params);
     return {
-      ok: body.ok === true,
-      error: body.error,
-      url: body.url,
-      title: body.title,
-      text: body.text,
-      elements: body.elements,
-      links: body.links,
-      screenshot,
-      summary: body.ok
-        ? describe(action, params, body)
-        : `Browser action failed: ${body.error ?? "unknown error"}`,
+      ok: result.ok,
+      error: result.error,
+      url: result.url,
+      title: result.title,
+      text: result.text,
+      elements: result.elements?.map((e) => ({
+        index: e.index,
+        tag: e.tag,
+        type: e.type,
+        text: e.text,
+        href: e.href,
+        name: e.name,
+      })),
+      links: result.links,
+      screenshot: result.screenshot,
+      liveUrl: result.liveUrl,
+      summary: result.summary,
     };
   } catch (err) {
+    if (err instanceof HyperBrowserUnavailableError) {
+      throw new BrowserUnavailableError(err.message);
+    }
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: message, summary: `Browser action failed: ${message}` };
   }
 }
+
+// ---------------------------------------------------------------------------
+// Legacy E2B implementation (kept for runSkillScript). browserAct no longer
+// uses it — HyperBrowser is the browser now.
+// ---------------------------------------------------------------------------
 
 function describe(
   action: string,

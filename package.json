@@ -92,6 +92,7 @@
     "openai": "^6.45.0",
     "p-limit": "^7.3.0",
     "p-retry": "^7.1.1",
+    "playwright-core": "^1.49.0",
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",

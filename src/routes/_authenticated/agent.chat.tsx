@@ -106,6 +106,7 @@ function browsedPages(messages: UIMessage[]): BrowsedPage[] {
           title: part.output.title,
           status: part.output.status,
           screenshot: part.output.screenshot,
+          liveUrl: part.output.liveUrl,
           text: part.output.text,
           error: part.output.error,
         });

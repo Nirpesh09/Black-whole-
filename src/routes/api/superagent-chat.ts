@@ -155,7 +155,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
             execute: async ({ url }) => {
               let safe: URL;
               try {
-                safe = safeWebsiteUrl(url);
+                safe = await safeWebsiteUrl(url);
               } catch (e) {
                 const message = e instanceof Error ? e.message : "Blocked URL";
                 return { url, error: message, summary: `Fetch blocked: ${message}` };
@@ -202,7 +202,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           // ---- The real interactive browser (click, type, scroll, extract) ----
           browser_open: tool({
             description:
-              "Open a URL in the REAL interactive browser (a headless Chromium on an isolated machine). The first call per session boots the browser machine and can take 1-3 minutes; every action after that is fast. Returns the page text plus a numbered list of every link, button and input on the page, and a live screenshot the user sees in the browser panel. Use this instead of browse_website whenever you need to click, fill forms, paginate or log in.",
+              "Open a URL in the REAL interactive browser (a cloud Chrome session via HyperBrowser — starts in seconds). Returns the page text plus a numbered list of every link, button and input on the page, and a live screenshot the user sees in the browser panel. Use this instead of browse_website whenever you need to click, fill forms, paginate or log in.",
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }) => {
               try {
@@ -450,7 +450,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `Your real tools:`,
           `- web_search: Perplexity live search. Use it for ANY question about current facts, comparisons or anything you are not certain about. Never answer from memory when the answer could be stale.`,
           `- browse_website: fast read-only page load (text + screenshot). Good for quick reads; it cannot click or type.`,
-          `- THE REAL BROWSER — browser_open, browser_click, browser_type, browser_press_key, browser_scroll, browser_back, browser_extract. A real headless Chromium on an isolated machine that you DRIVE. browser_open loads a URL and returns the page plus a numbered list of every link, button and input. Then chain actions: click element 7, type into element 12, scroll, extract the full text. The user watches a screenshot of every step in the browser panel, so narrate what you are doing. The first browser_open per session boots the machine (1-3 minutes); later actions are quick. Use the real browser whenever the task needs clicking, forms, menus, pagination or anything interactive. If the browser machine fails to boot, say so and fall back to browse_website.`,
+          `- THE REAL BROWSER — browser_open, browser_click, browser_type, browser_press_key, browser_scroll, browser_back, browser_extract. A real cloud Chrome session (HyperBrowser) that you DRIVE. browser_open loads a URL and returns the page plus a numbered list of every link, button and input. Then chain actions: click element 7, type into element 12, scroll, extract the full text. The user watches a live view of every step in the browser panel, so narrate what you are doing. Sessions start in seconds. Use the real browser whenever the task needs clicking, forms, menus, pagination or anything interactive. If the browser fails to start, say so and fall back to browse_website.`,
           `- take_screenshot: screenshots any public URL in the real browser and hands the image straight to the user — it renders in the chat. Use it whenever the user wants to SEE something, and include the screenshot URL in your answer on its own line.`,
           `- run_skill: runs your prebuilt skills (Python scripts on your cloud machine). Available skills:\n` +
             SKILL_PROMPT,
