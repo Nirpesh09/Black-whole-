@@ -298,7 +298,7 @@ export async function hbBrowserAct(
       }
       case "press": {
         const key = String(params.key ?? "Enter");
-        await page.keyboard.press(key as import("playwright-core").KeyboardKey, { timeout: 10_000 });
+        await page.keyboard.press(key);
         await page.waitForTimeout(1000);
         break;
       }
