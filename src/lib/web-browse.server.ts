@@ -1,15 +1,65 @@
 // Shared "real browser" tool: safely opens a public web page, extracts its readable
 // text (with cookie/consent overlays stripped) and returns a full-page screenshot URL.
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 
-export function safeWebsiteUrl(input: string): URL {
+function ipv4ToInt(ip: string): number {
+  return ip.split(".").reduce((acc, oct) => (acc << 8) + parseInt(oct, 10), 0) >>> 0;
+}
+
+function isPrivateIPv4(ip: string): boolean {
+  const n = ipv4ToInt(ip);
+  const inRange = (base: string, bits: number): boolean => {
+    const mask = bits === 0 ? 0 : ((0xffffffff << (32 - bits)) >>> 0);
+    return (n & mask) === (ipv4ToInt(base) & mask);
+  };
+  return (
+    inRange("10.0.0.0", 8) ||
+    inRange("172.16.0.0", 12) ||
+    inRange("192.168.0.0", 16) ||
+    inRange("127.0.0.0", 8) ||
+    inRange("169.254.0.0", 16) || // link-local (cloud metadata)
+    inRange("0.0.0.0", 8) // "this network"
+  );
+}
+
+function isPrivateIPv6(ip: string): boolean {
+  let h = ip.toLowerCase();
+  // Strip brackets if present (URL hostname form)
+  if (h.startsWith("[") && h.endsWith("]")) h = h.slice(1, -1);
+  if (h === "::1" || h === "::") return true;
+  // IPv4-mapped IPv6, e.g. ::ffff:127.0.0.1 — check the embedded IPv4
+  const mapped = h.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return isPrivateIPv4(mapped[1]);
+  // First hextet determines well-known ranges
+  const firstHextet = h.split(":")[0] ?? "";
+  const firstVal = parseInt(firstHextet, 16);
+  if (Number.isNaN(firstVal)) return true; // unparseable -> fail closed
+  if ((firstVal & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
+  if ((firstVal & 0xffc0) === 0xfe80) return true; // fe80::/10 link local
+  return false;
+}
+
+function isPrivateIP(ip: string): boolean {
+  const v = isIP(ip);
+  if (v === 4) return isPrivateIPv4(ip);
+  if (v === 6) return isPrivateIPv6(ip);
+  return true; // not a valid IP literal -> fail closed
+}
+
+export async function safeWebsiteUrl(input: string): Promise<URL> {
   const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
   if (!["http:", "https:"].includes(url.protocol))
     throw new Error("Only HTTP websites can be opened");
-  const host = url.hostname.toLowerCase();
+  const rawHost = url.hostname.toLowerCase();
+  // Normalize bracketed IPv6 literals for the checks below
+  const host =
+    rawHost.startsWith("[") && rawHost.endsWith("]") ? rawHost.slice(1, -1) : rawHost;
   if (
     host === "localhost" ||
     host === "0.0.0.0" ||
     host === "::1" ||
+    host === "::" ||
     host === "169.254.169.254" ||
     host === "100.100.100.200" ||
     host === "metadata.google.internal" ||
@@ -22,6 +72,25 @@ export function safeWebsiteUrl(input: string): URL {
     /^172\.(1[6-9]|2\d|3[01])\./.test(host)
   ) {
     throw new Error("Private and local network addresses cannot be opened");
+  }
+  // If the hostname is an IP literal, validate it directly against private ranges.
+  if (isIP(host)) {
+    if (isPrivateIP(host))
+      throw new Error("Private and local network addresses cannot be opened");
+    return url;
+  }
+  // Resolve the hostname and reject if ANY resolved address is private.
+  // Fail closed on DNS errors: an unresolvable host cannot be proven safe.
+  let addresses: { address: string }[];
+  try {
+    addresses = await lookup(host, { all: true });
+  } catch {
+    throw new Error("Could not resolve hostname");
+  }
+  for (const a of addresses) {
+    if (isPrivateIP(a.address)) {
+      throw new Error("Private and local network addresses cannot be opened");
+    }
   }
   return url;
 }

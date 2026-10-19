@@ -680,7 +680,7 @@ export async function browserAct(
   if (action === "open" || action === "screenshot") {
     const raw = String(params.url ?? "");
     try {
-      params = { ...params, url: safeWebsiteUrl(raw).toString() };
+      params = { ...params, url: (await safeWebsiteUrl(raw)).toString() };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return { ok: false, error: message, summary: `Refused to open ${raw}: ${message}` };

@@ -92,6 +92,7 @@ import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
+import { Route as AuthenticatedAgentGamesBuildProjectIdRouteImport } from './routes/_authenticated/agent.games.build.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -520,6 +521,12 @@ const LovableEmailTransactionalPreviewRoute =
     path: '/lovable/email/transactional/preview',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedAgentGamesBuildProjectIdRoute =
+  AuthenticatedAgentGamesBuildProjectIdRouteImport.update({
+    id: '/build/$projectId',
+    path: '/build/$projectId',
+    getParentRoute: () => AuthenticatedAgentGamesRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -594,7 +601,7 @@ export interface FileRoutesByFullPath {
   '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
-  '/agent/games': typeof AuthenticatedAgentGamesRoute
+  '/agent/games': typeof AuthenticatedAgentGamesRouteWithChildren
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -604,6 +611,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/agent/games/build/$projectId': typeof AuthenticatedAgentGamesBuildProjectIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -676,7 +684,7 @@ export interface FileRoutesByTo {
   '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
-  '/agent/games': typeof AuthenticatedAgentGamesRoute
+  '/agent/games': typeof AuthenticatedAgentGamesRouteWithChildren
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -686,6 +694,7 @@ export interface FileRoutesByTo {
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/agent/games/build/$projectId': typeof AuthenticatedAgentGamesBuildProjectIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -762,7 +771,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/_authenticated/agent/files': typeof AuthenticatedAgentFilesRoute
-  '/_authenticated/agent/games': typeof AuthenticatedAgentGamesRoute
+  '/_authenticated/agent/games': typeof AuthenticatedAgentGamesRouteWithChildren
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -772,6 +781,7 @@ export interface FileRoutesById {
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/_authenticated/agent/games/build/$projectId': typeof AuthenticatedAgentGamesBuildProjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -858,6 +868,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
+    | '/agent/games/build/$projectId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -940,6 +951,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
+    | '/agent/games/build/$projectId'
   id:
     | '__root__'
     | '/'
@@ -1025,6 +1037,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
+    | '/_authenticated/agent/games/build/$projectId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1658,15 +1671,37 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/agent/games/build/$projectId': {
+      id: '/_authenticated/agent/games/build/$projectId'
+      path: '/build/$projectId'
+      fullPath: '/agent/games/build/$projectId'
+      preLoaderRoute: typeof AuthenticatedAgentGamesBuildProjectIdRouteImport
+      parentRoute: typeof AuthenticatedAgentGamesRoute
+    }
   }
 }
+
+interface AuthenticatedAgentGamesRouteChildren {
+  AuthenticatedAgentGamesBuildProjectIdRoute: typeof AuthenticatedAgentGamesBuildProjectIdRoute
+}
+
+const AuthenticatedAgentGamesRouteChildren: AuthenticatedAgentGamesRouteChildren =
+  {
+    AuthenticatedAgentGamesBuildProjectIdRoute:
+      AuthenticatedAgentGamesBuildProjectIdRoute,
+  }
+
+const AuthenticatedAgentGamesRouteWithChildren =
+  AuthenticatedAgentGamesRoute._addFileChildren(
+    AuthenticatedAgentGamesRouteChildren,
+  )
 
 interface AuthenticatedAgentRouteChildren {
   AuthenticatedAgentChatRoute: typeof AuthenticatedAgentChatRoute
   AuthenticatedAgentCommandsRoute: typeof AuthenticatedAgentCommandsRoute
   AuthenticatedAgentConnectorsRoute: typeof AuthenticatedAgentConnectorsRoute
   AuthenticatedAgentFilesRoute: typeof AuthenticatedAgentFilesRoute
-  AuthenticatedAgentGamesRoute: typeof AuthenticatedAgentGamesRoute
+  AuthenticatedAgentGamesRoute: typeof AuthenticatedAgentGamesRouteWithChildren
   AuthenticatedAgentMemoryRoute: typeof AuthenticatedAgentMemoryRoute
   AuthenticatedAgentSettingsRoute: typeof AuthenticatedAgentSettingsRoute
   AuthenticatedAgentIndexRoute: typeof AuthenticatedAgentIndexRoute
@@ -1677,7 +1712,7 @@ const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
   AuthenticatedAgentCommandsRoute: AuthenticatedAgentCommandsRoute,
   AuthenticatedAgentConnectorsRoute: AuthenticatedAgentConnectorsRoute,
   AuthenticatedAgentFilesRoute: AuthenticatedAgentFilesRoute,
-  AuthenticatedAgentGamesRoute: AuthenticatedAgentGamesRoute,
+  AuthenticatedAgentGamesRoute: AuthenticatedAgentGamesRouteWithChildren,
   AuthenticatedAgentMemoryRoute: AuthenticatedAgentMemoryRoute,
   AuthenticatedAgentSettingsRoute: AuthenticatedAgentSettingsRoute,
   AuthenticatedAgentIndexRoute: AuthenticatedAgentIndexRoute,

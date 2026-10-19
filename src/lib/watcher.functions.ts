@@ -116,14 +116,11 @@ export const trackVisitor = createServerFn({ method: "POST" })
   });
 
 // ─── Public: check ban status ───────────────────────────────────────────────
-
-const banCheckInput = z.object({
-  userId: z.string().uuid().optional(),
-});
+// Note: the userId is resolved server-side from the auth session, never trusted
+// from client input (prevents probing ban status of arbitrary users).
 
 export const checkBanStatus = createServerFn({ method: "GET" })
-  .inputValidator(banCheckInput)
-  .handler(async ({ data }) => {
+  .handler(async () => {
     const req = getRequest();
     const ipHash = hashIp(getClientIp(req));
     const db = watcherDb();
@@ -133,12 +130,25 @@ export const checkBanStatus = createServerFn({ method: "GET" })
       .eq("ip_hash", ipHash)
       .maybeSingle();
 
+    // Resolve user identity server-side from the session, if present.
+    let userId: string | null = null;
+    try {
+      const { userClientFromRequest } = await import("@/lib/agent-auth.server");
+      const supabase = userClientFromRequest(req);
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      userId = user?.id ?? null;
+    } catch {
+      userId = null;
+    }
+
     let accountBan: { reason: string; expires_at: string | null; banned_by: string } | null = null;
-    if (data.userId) {
+    if (userId) {
       const { data: ab } = await db
         .from("watcher_bans")
         .select("reason, expires_at, banned_by")
-        .eq("user_id", data.userId)
+        .eq("user_id", userId)
         .maybeSingle();
       accountBan = ab;
     }

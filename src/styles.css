@@ -3923,3 +3923,75 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
 @media (prefers-reduced-motion: reduce) {
   .editorial-hero-image { animation: none; }
 }
+
+
+
+/* ------------------------------------------------------------------
+ * Base44-exact animation pack (bw-b44-*) — restored after the Lovable
+ * merge reverted them. Source: reverse-engineered from app.base44.com
+ * (index-C21Aqjuj.css + Chat-D3vN5LMf.js), Oct 18 2026.
+ * ------------------------------------------------------------------ */
+.bw-b44-shimmer-text {
+  --bw-shimmer-base: #64748b;
+  --bw-shimmer-highlight: #0f172a;
+  --bw-shimmer-duration: 2.5s;
+  color: transparent;
+  background-image: linear-gradient(90deg, var(--bw-shimmer-base) 0%, var(--bw-shimmer-base) 40%, var(--bw-shimmer-highlight) 50%, var(--bw-shimmer-base) 60%, var(--bw-shimmer-base) 100%);
+  animation: bw-b44-shimmer-text-sweep var(--bw-shimmer-duration) linear infinite;
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.bw-b44-shimmer-text--dark {
+  --bw-shimmer-base: #94a3b8;
+  --bw-shimmer-highlight: #f8fafc;
+}
+.bw-b44-phase-shimmer {
+  animation: 2.8s linear infinite bw-b44-phase-shimmer;
+}
+.bw-b44-building-hop {
+  animation: 1.2s cubic-bezier(.34, 1.56, .5, 1) infinite bw-b44-building-hop;
+}
+.bw-b44-building-spin {
+  animation: 1.2s cubic-bezier(.34, 1.56, .5, 1) infinite bw-b44-building-spin;
+}
+.bw-glyph:hover .bw-glyph-blink {
+  animation: .5s ease-in-out .1s bw-b44-glyph-blink;
+}
+.bw-glyph:hover .bw-glyph-click {
+  animation: .45s cubic-bezier(.34, 1.56, .64, 1) bw-b44-glyph-click;
+}
+.bw-glyph:hover .bw-glyph-nudge-left {
+  animation: .5s ease-in-out bw-b44-glyph-nudge-left;
+}
+.bw-glyph:hover .bw-glyph-nudge-right {
+  animation: .5s ease-in-out bw-b44-glyph-nudge-right;
+}
+.bw-b44-pulse-fade {
+  animation: 3s ease-in-out infinite bw-b44-pulse-fade;
+}
+.bw-b44-pulse-slow {
+  animation: 8s ease-in-out infinite bw-b44-pulse-slow;
+}
+.bw-b44-slow-bounce {
+  animation: 2s ease-in-out infinite bw-b44-slow-bounce;
+}
+.bw-b44-fade-in-up {
+  animation: .5s ease-out both bw-b44-fade-in-up;
+}
+.bw-b44-shimmer-text,
+  .bw-b44-shimmer-text--dark,
+  .bw-b44-phase-shimmer,
+  .bw-b44-building-hop,
+  .bw-b44-building-spin,
+  .bw-b44-pulse-fade,
+  .bw-b44-pulse-slow,
+  .bw-b44-slow-bounce,
+  .bw-b44-fade-in-up {
+  animation: none;
+}
+.bw-b44-shimmer-text,
+  .bw-b44-shimmer-text--dark {
+  color: var(--bw-shimmer-base);
+    background-image: none;
+}

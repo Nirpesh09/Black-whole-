@@ -165,7 +165,11 @@ export function CopyMessageButton({ text }: { text: string }) {
       aria-label="Copy message"
       className="rounded-md p-1 text-slate-300 transition-colors hover:bg-slate-100 hover:text-slate-600"
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-emerald-500" />
+      ) : (
+        <Copy className="h-3.5 w-3.5" />
+      )}
     </button>
   );
 }
@@ -229,8 +233,7 @@ export function RunDuration({ startedAt }: { startedAt?: number }) {
 function stepIcon(status: "running" | "done" | "error") {
   if (status === "running")
     return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-indigo-500" />;
-  if (status === "done")
-    return <Check className="h-3 w-3 shrink-0 text-emerald-500" />;
+  if (status === "done") return <Check className="h-3 w-3 shrink-0 text-emerald-500" />;
   return <X className="h-3 w-3 shrink-0 text-red-500" />;
 }
 
@@ -261,9 +264,7 @@ export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; strea
             <span className={step.status === "error" ? "text-red-600" : "text-slate-600"}>
               {step.label}
             </span>
-            {step.detail && (
-              <span className="ml-1 truncate text-slate-400">{step.detail}</span>
-            )}
+            {step.detail && <span className="ml-1 truncate text-slate-400">{step.detail}</span>}
             {step.status === "running" && <span className="animate-pulse text-slate-400">…</span>}
             {step.status === "error" && step.error && (
               <span className="ml-1 text-red-500">{step.error.slice(0, 120)}</span>
@@ -316,7 +317,9 @@ const CARD_COLLAPSED = 5;
 export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
   const timelinePart = (parts ?? []).find((p) => p?.type === "data-timeline");
   const entries: string[] = timelinePart
-    ? (Array.isArray(timelinePart.entries) ? timelinePart.entries : [])
+    ? Array.isArray(timelinePart.entries)
+      ? timelinePart.entries
+      : []
     : [];
   const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -357,15 +360,14 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
       )}
       <div
         ref={scrollRef}
-        className={
-          expanded
-            ? "max-h-72 space-y-1.5 overflow-y-auto pr-1"
-            : "space-y-1.5"
-        }
+        className={expanded ? "max-h-72 space-y-1.5 overflow-y-auto pr-1" : "space-y-1.5"}
       >
         <AnimatePresence initial={false}>
           {visible.map((e, i) => {
-            const isLive = streaming && e.isLast && (e.status === "running" || e.status === "start" || e.status === "info");
+            const isLive =
+              streaming &&
+              e.isLast &&
+              (e.status === "running" || e.status === "start" || e.status === "info");
             const settled = e.status === "done" || e.status === "error" || e.status === "paused";
             return (
               <motion.div
@@ -384,19 +386,36 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
               >
                 {/* A "running" line that is no longer the live step has
                     settled — render it done instead of a stale spinner. */}
-                <TimelineIcon
-                  status={
-                    isLive
-                      ? "running"
-                      : e.isLast
-                        ? e.status
-                        : e.status === "running"
-                          ? "done"
-                          : e.status
+                <span
+                  className={
+                    "inline-flex " +
+                    (isLive && /writ|build|compos|creat|generat/i.test(e.text)
+                      ? "bw-b44-building-hop"
+                      : "")
                   }
-                />
+                >
+                  <TimelineIcon
+                    status={
+                      isLive
+                        ? "running"
+                        : e.isLast
+                          ? e.status
+                          : e.status === "running"
+                            ? "done"
+                            : e.status
+                    }
+                  />
+                </span>
                 <span className="min-w-0 flex-1">
-                  <span className={e.status === "error" ? "text-red-600" : isLive ? "text-slate-700 font-medium" : ""}>
+                  <span
+                    className={
+                      e.status === "error"
+                        ? "text-red-600"
+                        : isLive
+                          ? "bw-b44-shimmer-text font-medium"
+                          : ""
+                    }
+                  >
                     {timelineLabel(e.text)}
                   </span>
                   {isLive && (
@@ -404,7 +423,8 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
                   )}
                 </span>
                 {isLive && (
-                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-indigo-400">
+                  <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-indigo-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 bw-b44-pulse-fade" />
                     Live
                   </span>
                 )}
@@ -431,10 +451,10 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
 function TimelineIcon({ status }: { status: TimelineEntryStatus }) {
   if (status === "running")
     return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-500" />;
-  if (status === "done")
-    return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />;
+  if (status === "done") return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />;
   if (status === "error") return <X className="h-3.5 w-3.5 shrink-0 text-red-500" />;
-  if (status === "paused") return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-amber-500" />;
+  if (status === "paused")
+    return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-amber-500" />;
   if (status === "start") return <Brain className="h-3.5 w-3.5 shrink-0 text-indigo-400" />;
   return <Check className="h-3.5 w-3.5 shrink-0 text-slate-300" />;
 }

@@ -25,6 +25,7 @@ export async function sendOwnerAlert(subject: string, html: string): Promise<boo
   try {
     const res = await fetch(RESEND_GATEWAY, {
       method: "POST",
+      signal: AbortSignal.timeout(15000),
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${LOVABLE_API_KEY}`,
