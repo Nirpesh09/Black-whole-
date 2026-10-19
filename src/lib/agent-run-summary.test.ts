@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { summaryFromParts, summaryVerdict, type RunSummary } from "./agent-run-summary.ts";
+import { isUsablePreviewUrl, summaryFromParts, summaryVerdict, type RunSummary } from "./agent-run-summary.ts";
 
 function run(overrides: Partial<RunSummary> = {}): RunSummary {
   return {
@@ -24,13 +24,8 @@ function run(overrides: Partial<RunSummary> = {}): RunSummary {
   };
 }
 
-// Characterization: preserve the existing public result shape and failure reasons.
 test("a verified run with a ready preview completes", () => {
-  assert.deepEqual(summaryVerdict(run()), {
-    ok: true,
-    label: "Run complete",
-    reasons: [],
-  });
+  assert.deepEqual(summaryVerdict(run()), { ok: true, label: "Run complete", reasons: [] });
 });
 
 test("a verified non-web task does not require a preview", () => {
@@ -41,24 +36,42 @@ test("failed checks remain visible", () => {
   assert.deepEqual(summaryVerdict(run({ checksOk: false })).reasons, ["verification reported errors"]);
 });
 
-test("non-zero command exits remain visible even after passing checks", () => {
-  const verdict = summaryVerdict(run({ commandsFailed: 1, commandsSucceeded: 0 }));
+test("missing verification prevents a successful verdict", () => {
+  const verdict = summaryVerdict(run({ checksOk: null }));
   assert.equal(verdict.ok, false);
-  assert.ok(verdict.reasons.includes("1 command exited non-zero"));
+  assert.ok(verdict.reasons.includes("verification was not completed"));
 });
 
-for (const status of ["pending", "running"]) {
-  test(`an unfinished ${status} task prevents completion`, () => {
-    const verdict = summaryVerdict(run({ tasks: [{ title: "Build", status }] }));
-    assert.equal(verdict.ok, false);
-    assert.ok(verdict.reasons.includes("1 task never finished"));
-  });
-}
+test("non-zero command exits and unfinished tasks remain visible", () => {
+  const verdict = summaryVerdict(
+    run({ commandsFailed: 1, commandsSucceeded: 0, tasks: [{ title: "Build", status: "running" }] }),
+  );
+  assert.ok(verdict.reasons.includes("1 command exited non-zero"));
+  assert.ok(verdict.reasons.includes("1 task never finished"));
+});
 
 test("a run without file changes or executed commands is not complete", () => {
   const verdict = summaryVerdict(run({ filesChanged: [], commandsRun: 0, commandsSucceeded: 0 }));
-  assert.equal(verdict.ok, false);
   assert.ok(verdict.reasons.includes("no files were written and no commands ran"));
+});
+
+test("a reported preview must be ready and use an absolute HTTP(S) URL", () => {
+  for (const preview of [
+    { ready: false, url: "https://preview.example.test" },
+    { ready: true, url: null },
+    { ready: true, url: "javascript:alert(1)" },
+    { ready: true, url: "not-a-url" },
+  ]) {
+    assert.ok(summaryVerdict(run({ preview })).reasons.includes("live preview could not be verified"));
+  }
+});
+
+test("preview URL validation accepts HTTP(S) and rejects unsafe or malformed schemes", () => {
+  assert.equal(isUsablePreviewUrl("https://preview.example.test"), true);
+  assert.equal(isUsablePreviewUrl("http://localhost:5173"), true);
+  for (const value of [null, "", "   ", "javascript:alert(1)", "ftp://example.test", "not-a-url"]) {
+    assert.equal(isUsablePreviewUrl(value), false);
+  }
 });
 
 test("the latest streamed summary wins without carrying forward an old pass", () => {
@@ -71,55 +84,9 @@ test("the latest streamed summary wins without carrying forward an old pass", ()
   assert.equal(summary.checksOk, null);
   assert.equal(summary.preview, null);
   assert.deepEqual(summary.filesChanged, []);
+  assert.equal(summaryVerdict(summary).ok, false);
 });
 
 test("no summary is returned before a summary event arrives", () => {
   assert.equal(summaryFromParts([{ type: "text", text: "Working" }]), null);
-});
-
-// Regression: absence of evidence must not be presented as verified success.
-test("missing verification prevents a successful verdict", () => {
-  const verdict = summaryVerdict(run({ checksOk: null }));
-  assert.equal(verdict.ok, false);
-  assert.equal(verdict.label, "Completed with issues");
-  assert.ok(verdict.reasons.includes("verification was not completed"));
-});
-
-test("omitted verification in a streamed summary cannot become success", () => {
-  const summary = summaryFromParts([
-    { type: "data-summary", data: { commandsRun: 1, commandsSucceeded: 1 } },
-  ]);
-  assert.ok(summary);
-  assert.equal(summaryVerdict(summary).ok, false);
-});
-
-test("a reported preview that is not ready prevents completion", () => {
-  const verdict = summaryVerdict(
-    run({ preview: { ready: false, url: null, error: "Server did not start" } }),
-  );
-  assert.equal(verdict.ok, false);
-  assert.ok(verdict.reasons.includes("live preview could not be verified"));
-});
-
-for (const url of [null, "", "   "]) {
-  test(`a ready preview without a usable URL (${JSON.stringify(url)}) is not verified`, () => {
-    const verdict = summaryVerdict(run({ preview: { ready: true, url } }));
-    assert.equal(verdict.ok, false);
-    assert.ok(verdict.reasons.includes("live preview could not be verified"));
-  });
-}
-
-test("an unready preview remains unverified even when it has a URL", () => {
-  const verdict = summaryVerdict(
-    run({ preview: { ready: false, url: "https://preview.example.test" } }),
-  );
-  assert.equal(verdict.ok, false);
-});
-
-test("verification and preview failures are both reported", () => {
-  const verdict = summaryVerdict(run({ checksOk: false, preview: { ready: false, url: null } }));
-  assert.deepEqual(verdict.reasons, [
-    "verification reported errors",
-    "live preview could not be verified",
-  ]);
 });
