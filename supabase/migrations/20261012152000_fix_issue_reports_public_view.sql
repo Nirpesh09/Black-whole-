@@ -1,9 +1,1 @@
--- Fix: make issue_reports_public readable by the anon backup monitor.
--- The view was enforcing invoker RLS (the issue_reports table has no public
--- policies), so the 5-min backup poll saw zero rows even when reports existed.
--- Keep the view email-free: no reporter PII is exposed here.
-CREATE OR REPLACE VIEW public.issue_reports_public WITH (security_invoker = false) AS
-SELECT id, created_at, page_url, description, auto_diagnosis, notify_email_sent, status
-FROM public.issue_reports;
-
-GRANT SELECT ON public.issue_reports_public TO anon, authenticated;
+LS0gRml4OiBtYWtlIGlzc3VlX3JlcG9ydHNfcHVibGljIHJlYWRhYmxlIGJ5IHRoZSBhbm9uIGJhY2t1cCBtb25pdG9yLgotLSBUaGUgdmlldyB3YXMgZW5mb3JjaW5nIGludm9rZXIgUkxTICh0aGUgaXNzdWVfcmVwb3J0cyB0YWJsZSBoYXMgbm8gcHVibGljCi0tIHBvbGljaWVzKSwgc28gdGhlIDUtbWluIGJhY2t1cCBwb2xsIHNhdyB6ZXJvIHJvd3MgZXZlbiB3aGVuIHJlcG9ydHMgZXhpc3RlZC4KLS0gS2VlcCB0aGUgdmlldyBlbWFpbC1mcmVlOiBubyByZXBvcnRlciBQSUkgaXMgZXhwb3NlZCBoZXJlLgpDUkVBVEUgT1IgUkVQTEFDRSBWSUVXIHB1YmxpYy5pc3N1ZV9yZXBvcnRzX3B1YmxpYyBXSVRIIChzZWN1cml0eV9pbnZva2VyID0gZmFsc2UpIEFTClNFTEVDVCBpZCwgY3JlYXRlZF9hdCwgcGFnZV91cmwsIGRlc2NyaXB0aW9uLCBhdXRvX2RpYWdub3Npcywgbm90aWZ5X2VtYWlsX3NlbnQsIHN0YXR1cwpGUk9NIHB1YmxpYy5pc3N1ZV9yZXBvcnRzOwoKR1JBTlQgU0VMRUNUIE9OIHB1YmxpYy5pc3N1ZV9yZXBvcnRzX3B1YmxpYyBUTyBhbm9uOwo=

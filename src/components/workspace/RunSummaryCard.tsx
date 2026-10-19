@@ -92,14 +92,6 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
             <span className="ml-2 font-normal tabular-nums text-[11.5px] opacity-70">
               {formatRunDuration(summary.durationMs)}
             </span>
-            {summary.thoughtMs !== undefined && summary.thoughtMs >= 1000 && (
-              <span
-                className="ml-1.5 inline-flex items-center rounded-full border border-slate-300/70 bg-white px-1.5 py-px text-[10px] font-medium text-slate-500"
-                title="Time the agent spent reasoning before its first command"
-              >
-                Thought for {Math.max(1, Math.round(summary.thoughtMs / 1000))}s
-              </span>
-            )}
           </p>
           {!ok && verdict.reasons.length > 0 && (
             <ul className="mt-1 space-y-0.5">
@@ -149,19 +141,6 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
         {/* per-file changes */}
         {summary.filesChanged.length > 0 && (
           <div>
-            <p className="mb-0.5 text-[12px] text-slate-600">
-              {(() => {
-                const f = summary.filesChanged;
-                const n = (x: string) => x.split("/").pop() ?? x;
-                const head =
-                  f.length === 1
-                    ? `Updated ${n(f[0].path)}`
-                    : f.length === 2
-                      ? `Updated ${n(f[0].path)} and ${n(f[1].path)}`
-                      : `Updated ${n(f[0].path)}, ${n(f[1].path)} and ${f.length - 2} more`;
-                return head;
-              })()}
-            </p>
             <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
               Changed files
             </p>

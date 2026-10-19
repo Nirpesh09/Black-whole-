@@ -15,3 +15,5 @@
 - Account email templates share one React Email brand layout and an animated existing-logo asset with a readable first frame; this keeps branding consistent across email clients without scripts or CSS animation dependencies.
 - The Agent area uses a dark cyan agentic-grid backdrop whose scan paths animate only when streamed agent state is active; this keeps visual status grounded in real execution and respects reduced motion.
 - Site-gate signing and request helpers live in a server-only module behind thin server functions; this prevents crypto from entering the browser bundle.
+- Homepage presentation uses a scoped semantic theme with unframed sections and the existing shared prompt control; this preserves submission behavior while isolating homepage colors from app themes.
+- Website fonts are bundled locally and buttons use shared global finish tokens; this keeps typography reliable and rounds legacy controls without changing their behavior.

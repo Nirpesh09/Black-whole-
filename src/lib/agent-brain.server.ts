@@ -224,7 +224,7 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
       ...FALLBACK,
       score: 75,
       enhanced: opts.prompt,
-      stack: isGame ? "HTML5 Canvas 2D, Vanilla JS, Web Audio API" : "HTML5, hand-written CSS design tokens, vanilla JavaScript",
+      stack: isGame ? "HTML5 Canvas 2D, Vanilla JS, Web Audio API" : "HTML5, Tailwind CSS, Lucide Icons, JavaScript",
       questions: [],
       title: opts.projectName ?? FALLBACK.title,
     };
@@ -261,10 +261,7 @@ function splitSingleFile(files: GeneratedFile[]): GeneratedFile[] {
     return "";
   });
   content = content.replace(
-    // Extract only executable scripts: skip external (src=) scripts and
-    // non-executable blocks (JSON-LD, JSON data, templates), which would
-    // otherwise land in script.js and kill all page JS with a SyntaxError.
-    /<script(?![^>]*\bsrc=)(?![^>]*\btype\s*=\s*["']?(?:application\/(?:ld\+)?json|text\/(?:template|html)))[^>]*>([\s\S]*?)<\/script>/gi,
+    /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi,
     (_m, body: string) => {
       js.push(body.trim());
       return "";

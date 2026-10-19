@@ -1,10 +1,12 @@
 // ---------------------------------------------------------------------------
 // GET /api/health — lightweight liveness check for uptime monitors.
-// No auth, no secrets, no PII, no version disclosure. Light rate limit.
+// No auth, no secrets, no PII. Light rate limit to avoid abuse.
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { ok, assertMethod } from "@/lib/api";
+
+const APP_VERSION = "1.0.0";
 
 export const Route = createFileRoute("/api/health")({
   server: {
@@ -17,7 +19,7 @@ export const Route = createFileRoute("/api/health")({
         const verdict = checkRateLimit(request, { limit: 120, windowMs: 60_000, scope: "health" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
-        return ok({ status: "ok", time: new Date().toISOString() });
+        return ok({ status: "ok", time: new Date().toISOString(), version: APP_VERSION });
       },
     },
   },

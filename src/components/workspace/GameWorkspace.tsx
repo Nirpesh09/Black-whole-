@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
-import { GameSwitcher } from "@/components/workspace/GameSwitcher";
+import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { LiveClock } from "@/components/cosmic/cosmic-background";
@@ -273,9 +273,7 @@ export function GameWorkspace({
             title="Black Whole Game Builder Arcade"
           >
             <Gamepad2 className="h-4 w-4 text-violet-300" />
-            <span className="text-[12px] font-bold tracking-[0.14em] text-violet-200">
-              GAME BUILDER
-            </span>
+            <span className="text-[12px] font-bold tracking-[0.14em] text-violet-200">GAME BUILDER</span>
           </Link>
 
           {/* Play / Create + Dashboard navigation */}
@@ -308,7 +306,7 @@ export function GameWorkspace({
           </nav>
 
           <span className="hidden text-zinc-700 sm:inline">/</span>
-          <GameSwitcher projectId={projectId} />
+          <ProjectSwitcher projectId={projectId} projectName={game?.title || projectName} />
         </div>
 
         {/* Right header actions */}
@@ -336,7 +334,9 @@ export function GameWorkspace({
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" /> Chat
-              {busy && <span className="h-1.5 w-1.5 rounded-full bg-violet-300 animate-ping" />}
+              {busy && (
+                <span className="h-1.5 w-1.5 rounded-full bg-violet-300 animate-ping" />
+              )}
             </button>
           </div>
 
@@ -370,7 +370,9 @@ export function GameWorkspace({
               ) : (
                 <Rocket className="h-3.5 w-3.5" />
               )}
-              <span className="hidden sm:inline">{isPublished ? "Published" : "Publish Game"}</span>
+              <span className="hidden sm:inline">
+                {isPublished ? "Published" : "Publish Game"}
+              </span>
             </Button>
           )}
 

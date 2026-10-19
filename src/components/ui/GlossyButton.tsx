@@ -8,15 +8,11 @@ const glossyButtonVariants = cva(
   {
     variants: {
       variant: {
-        primary:
-          "text-white bg-[radial-gradient(ellipse_130%_130%_at_50%_0%,rgba(168,85,247,0.9)_0%,rgba(59,130,246,0.8)_50%,rgba(9,14,24,0.98)_100%)] border border-white/25 shadow-[0_10px_35px_-8px_rgba(168,85,247,0.55),0_0_24px_rgba(56,217,245,0.3),inset_0_1px_0_rgba(255,255,255,0.55)] hover:shadow-[0_18px_45px_-6px_rgba(168,85,247,0.75),0_0_40px_rgba(56,217,245,0.5),inset_0_1px_0_rgba(255,255,255,0.8)] hover:border-white/50 hover:scale-[1.02] active:scale-[0.97]",
-        secondary:
-          "text-foreground bg-white/[0.08] dark:bg-white/[0.06] backdrop-blur-2xl border border-white/20 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] hover:bg-white/[0.14] hover:border-white/35 hover:shadow-[0_14px_34px_-4px_rgba(0,0,0,0.5),0_0_24px_rgba(56,217,245,0.25),inset_0_1px_0_rgba(255,255,255,0.5)] hover:scale-[1.02] active:scale-[0.97]",
-        outline:
-          "text-foreground bg-background/60 backdrop-blur-md border border-border/80 shadow-sm hover:border-primary/50 hover:bg-accent/30 hover:text-accent-foreground hover:shadow-[0_0_24px_color-mix(in_oklab,var(--primary)_28%,transparent)] hover:scale-[1.02] active:scale-[0.97]",
-        ghost:
-          "text-muted-foreground hover:text-foreground bg-transparent hover:bg-white/[0.07] border border-transparent hover:border-white/10 active:scale-[0.97]",
-        hero: "text-white bg-[radial-gradient(ellipse_140%_140%_at_50%_0%,rgba(192,132,252,0.95)_0%,rgba(56,217,245,0.85)_40%,rgba(15,23,42,0.98)_100%)] border border-white/35 shadow-[0_14px_45px_-6px_rgba(168,85,247,0.65),0_0_36px_rgba(56,217,245,0.4),inset_0_1.5px_0_rgba(255,255,255,0.75)] hover:shadow-[0_22px_60px_-4px_rgba(168,85,247,0.85),0_0_55px_rgba(56,217,245,0.6),inset_0_2px_0_rgba(255,255,255,0.9)] hover:border-white/60 hover:scale-[1.03] active:scale-[0.97]",
+        primary: "bg-primary text-primary-foreground border border-primary bw-glossy-btn bw-glossy-default hover:bg-primary/90 active:scale-[0.98]",
+        secondary: "bg-secondary text-secondary-foreground border border-border bw-glossy-btn bw-glossy-secondary hover:bg-secondary/80 active:scale-[0.98]",
+        outline: "bg-background text-foreground border border-border bw-glossy-btn bw-glossy-outline hover:bg-accent active:scale-[0.98]",
+        ghost: "text-muted-foreground bg-transparent hover:text-foreground hover:bg-accent border border-transparent active:scale-[0.98]",
+        hero: "bg-primary text-primary-foreground border border-primary bw-glossy-btn bw-glossy-default hover:bg-primary/90 active:scale-[0.98]",
       },
       size: {
         sm: "h-8 px-3.5 text-xs rounded-full",
@@ -52,7 +48,7 @@ export const GlossyButton = React.forwardRef<HTMLButtonElement, GlossyButtonProp
       magnetic = variant === "hero",
       magneticStrength = 0.28,
       glow = true,
-      shimmerBorder = variant === "primary" || variant === "hero",
+      shimmerBorder = false,
       children,
       onClick,
       ...props
@@ -108,7 +104,7 @@ export const GlossyButton = React.forwardRef<HTMLButtonElement, GlossyButtonProp
         {!isGhost && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white/80 to-transparent opacity-85 z-20"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--button-sheen)] opacity-85 z-20"
           />
         )}
 
@@ -116,7 +112,7 @@ export const GlossyButton = React.forwardRef<HTMLButtonElement, GlossyButtonProp
         {!isGhost && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -translate-x-full bg-[linear-gradient(115deg,transparent_25%,rgba(255,255,255,0.45)_50%,transparent_75%)] transition-transform duration-700 ease-out group-hover:translate-x-full motion-reduce:hidden z-10"
+            className="pointer-events-none absolute inset-0 -translate-x-full bg-[image:var(--button-sheen)] transition-transform duration-700 ease-out group-hover:translate-x-full motion-reduce:hidden z-10"
           />
         )}
 
@@ -127,7 +123,7 @@ export const GlossyButton = React.forwardRef<HTMLButtonElement, GlossyButtonProp
             className="pointer-events-none absolute -inset-[1px] rounded-full opacity-60 mix-blend-overlay group-hover:opacity-100 transition-opacity z-10"
             style={{
               background:
-                "conic-gradient(from 0deg, transparent 0deg, #c4b5fd 90deg, #38d9f5 180deg, transparent 270deg, transparent 360deg)",
+                "conic-gradient(from 0deg, transparent, var(--button-highlight), transparent)",
               animation: "glossy-border-spin 4s linear infinite",
               mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
               WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
@@ -143,7 +139,7 @@ export const GlossyButton = React.forwardRef<HTMLButtonElement, GlossyButtonProp
           <span
             key={r.id}
             aria-hidden="true"
-            className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/40 animate-ping opacity-75 z-20"
+            className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground/40 animate-ping opacity-75 z-20"
             style={{ left: r.x, top: r.y }}
           />
         ))}

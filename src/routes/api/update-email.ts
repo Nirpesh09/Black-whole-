@@ -15,7 +15,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
-import { assertMethod, readJsonBody } from "@/lib/api";
+import { assertMethod } from "@/lib/api";
 import {
   announcementInputSchema,
   sendPreview,
@@ -59,9 +59,15 @@ export const Route = createFileRoute("/api/update-email")({
         });
       }
 
-      const bodyResult = await readJsonBody<Record<string, unknown>>(request);
-      if (!bodyResult.ok) return bodyResult.response;
-      const body = bodyResult.body ?? {};
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return new Response(JSON.stringify({ error: "invalid json" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
 
       const test = body.test === true;
       const previewTo = typeof body.previewTo === "string" && body.previewTo.includes("@") ? body.previewTo : null;

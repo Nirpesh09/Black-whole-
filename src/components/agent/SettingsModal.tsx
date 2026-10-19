@@ -227,13 +227,11 @@ function GeneralTab() {
   const appearance = (settings.appearance as string) ?? "light";
 
   async function patch(p: Settings, label: string) {
-    const previous = settings;
     setSettings((prev) => ({ ...prev, ...p }));
     try {
       await saveFn({ data: { agentId, patch: p } });
       toast.success(label);
     } catch (e) {
-      setSettings(previous);
       toast.error(e instanceof Error ? e.message : "Could not save");
     }
   }

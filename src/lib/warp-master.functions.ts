@@ -8,21 +8,6 @@ type OwnerRpcClient = {
 
 const OWNER_LABEL = "the verified platform owner";
 
-// Redact secrets (API keys, tokens, passwords) from text before sending to the
-// LLM or storing in logs. Never send raw secrets to the model.
-function redactSecrets(text: string): string {
-  return text
-    // Common secret patterns: key=value, "key": "value", Bearer tokens, etc.
-    .replace(
-      /((?:api[_-]?key|apikey|secret|password|passwd|pwd|token|auth[_-]?token|access[_-]?token|private[_-]?key|client[_-]?secret)\s*["':=]\s*["']?)([^"'\s,}]+)/gi,
-      "$1[REDACTED]",
-    )
-    // Bearer tokens
-    .replace(/(bearer\s+)[A-Za-z0-9\-._~+/]+/gi, "$1[REDACTED]")
-    // Long hex/base64-ish strings that look like keys (32+ chars)
-    .replace(/\b(sk-[A-Za-z0-9]{20,}|[A-Za-z0-9_+/=]{40,})\b/g, "[REDACTED]");
-}
-
 async function assertOwner(supabase: OwnerRpcClient, userId: string) {
   // Owner and super admins, and only with a live admin-portal grant.
   const { requireStaff } = await import("./staff.server");
@@ -428,7 +413,7 @@ Owner instruction: """${command}"""
 async function parseCommandToPlan(command: string): Promise<WarpMasterPlan> {
   const { callGeminiDirect } = await import("./ai-gateway.server");
   try {
-    const raw = await callGeminiDirect({ prompt: PARSE_PROMPT(redactSecrets(command)), jsonMode: true });
+    const raw = await callGeminiDirect({ prompt: PARSE_PROMPT(command), jsonMode: true });
     const json = JSON.parse(raw);
     return PlanSchema.parse(json);
   } catch (e) {
@@ -499,7 +484,7 @@ export const planWarpMasterCommand = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("warp_master_log").insert({
       user_id: context.userId,
-      command: redactSecrets(data.command),
+      command: data.command,
       change_summary: { stage: "planned", action: plan.action, preview, risk } as never,
       status: "planned",
     });
@@ -1454,7 +1439,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
 
     await supabaseAdmin.from("warp_master_log").insert({
       user_id: context.userId,
-      command: redactSecrets(data.command),
+      command: data.command,
       change_summary: {
         stage: "executed",
         action: result.action,

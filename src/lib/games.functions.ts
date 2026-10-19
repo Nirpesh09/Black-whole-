@@ -6,9 +6,8 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getRequest, getRequestHeader } from "@tanstack/react-start/server";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { checkRateLimit } from "@/lib/rate-limit";
 
 export type GameRow = {
   id: string;
@@ -114,7 +113,7 @@ export function gameBrief(prompt: string, genre?: string): string {
     `Build a complete, playable browser game: ${prompt.trim()}.`,
     genre ? `Genre: ${genre}.` : "",
     `Requirements: single self-contained HTML file (inline CSS/JS, canvas or DOM based), runs instantly in the browser with no build step.`,
-    `Include: a start screen with the game title, smooth 60fps gameplay, working controls (keyboard + touch where sensible), score or progress tracking, a win/lose state with restart, simple but polished visuals with particle or transition effects, procedural Web Audio sound effects with a mute toggle, and game-feel (screen shake, easing) where it fits.`,
+    `Include: a start screen with the game title, smooth 60fps gameplay, working controls (keyboard + touch where sensible), score or progress tracking, a win/lose state with restart, simple but polished visuals with particle or transition effects, and sound-free but game-feel (screen shake, easing) where it fits.`,
     `Make it genuinely fun to play for at least a few minutes. Balance difficulty, add at least 3 distinct levels or escalating stages, and polish the game-over experience.`,
   ]
     .filter(Boolean)
@@ -169,7 +168,7 @@ export const createGameProject = createServerFn({ method: "POST" })
         .select("plan, status")
         .eq("user_id", userId)
         .maybeSingle();
-      let paid = sub?.plan === "pro" || sub?.plan === "premium" || sub?.status === "active";
+      let paid = sub?.plan === "pro" || sub?.plan === "premium" || sub?.status === "pro";
       // Fallback: the admin console ("Make Pro") writes profiles.plan directly.
       if (!paid) {
         const { data: profile } = await supabaseAdmin
@@ -312,15 +311,6 @@ export const createGamePlan = createServerFn({ method: "POST" })
   .validator((input: unknown) => planStartSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Rate-limit expensive AI plan generation per user.
-    const verdict = checkRateLimit(getRequest(), {
-      limit: 10,
-      windowMs: 60_000,
-      scope: `game-plan:${userId}`,
-    });
-    if (!verdict.ok) {
-      throw new Error("Too many game plans. Please wait a moment and try again.");
-    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { callGamePlanAI } = await import("@/lib/ai-gateway.server");
 
@@ -372,22 +362,9 @@ export const createGamePlan = createServerFn({ method: "POST" })
             chips: asStrArr(q.chips, 5),
           }))
           .filter((q) => q.question && q.chips.length >= 2);
-        // The client falls back to its template set only when questions is
-        // null — an empty array would skip that fallback, so normalize it.
-        if (questions.length === 0) questions = null;
         if (typeof parsed?.title === "string" && parsed.title.trim()) {
           title = parsed.title.trim().slice(0, 60);
         }
-      }
-    }
-
-    if (title) {
-      // Persist the AI-suggested title so the gallery shows it, not the raw prompt.
-      // Best-effort: planning must succeed even if this cosmetic update fails.
-      try {
-        await supabaseAdmin.from("games").update({ title }).eq("id", row.id);
-      } catch {
-        /* title stays as the prompt-derived one */
       }
     }
 
@@ -446,15 +423,6 @@ export const finalizeGamePlan = createServerFn({ method: "POST" })
   .validator((input: unknown) => finalizePlanSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Rate-limit expensive AI finalization per user.
-    const verdict = checkRateLimit(getRequest(), {
-      limit: 10,
-      windowMs: 60_000,
-      scope: `game-finalize:${userId}`,
-    });
-    if (!verdict.ok) {
-      throw new Error("Too many requests. Please wait a moment and try again.");
-    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { callGamePlanAI } = await import("@/lib/ai-gateway.server");
 
@@ -499,11 +467,10 @@ export const finalizeGamePlan = createServerFn({ method: "POST" })
       }
     }
 
-    const { error: planErr } = await supabaseAdmin
+    await supabaseAdmin
       .from("games")
       .update({ plan, title: plan.title.slice(0, 60), status: "plan_ready" })
       .eq("id", data.gameId);
-    if (planErr) throw new Error(planErr.message);
 
     return { gameId: data.gameId, plan };
   });
@@ -522,7 +489,7 @@ export const publishGame = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("games")
-      .select("id, user_id, project_id, status")
+      .select("id, user_id, project_id")
       .eq("id", data.gameId)
       .maybeSingle();
     if (!row || row.user_id !== userId) throw new Error("Game not found");
@@ -533,9 +500,7 @@ export const publishGame = createServerFn({ method: "POST" })
       .from("games")
       .update({
         published: data.published,
-        // Unpublishing a never-built game must not rewrite its status to
-        // "built" — keep whatever stage it was actually at.
-        status: data.published ? "published" : row.project_id ? "built" : row.status ?? "built",
+        status: data.published ? "published" : "built",
       })
       .eq("id", data.gameId);
     return { ok: true };
@@ -549,21 +514,14 @@ const getGameByProjectSchema = z.object({ projectId: z.string().uuid() });
  */
 export const getGameByProjectId = createServerFn({ method: "GET" })
   .validator((input: unknown) => getGameByProjectSchema.parse(input))
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("games")
-      // Explicit column list: never expose the raw prompt. user_id is fetched
-      // only for the ownership check below, never returned to the client.
-      .select("id, title, creator, genre, emoji, gradient, plays, featured, status, published, project_id, plan, thumbnail_url, created_at, user_id")
+      .select("*")
       .eq("project_id", data.projectId)
       .maybeSingle();
     if (!row) return null;
-    const isOwner = row.user_id === context.userId;
-    const isPublished = !!row.published;
-    // Only the owner or viewers of a published game may see the plan.
-    const plan = isOwner || isPublished ? (row.plan as GamePlan | null) : null;
     return {
       id: row.id,
       title: row.title,
@@ -574,9 +532,9 @@ export const getGameByProjectId = createServerFn({ method: "GET" })
       plays: row.plays ?? 0,
       featured: !!row.featured,
       status: row.status ?? "draft",
-      published: isPublished,
+      published: !!row.published,
       project_id: row.project_id,
-      plan,
+      plan: row.plan as GamePlan | null,
       thumbnail_url: row.thumbnail_url ?? null,
       created_at: row.created_at,
     };
@@ -596,6 +554,7 @@ export type PlayableGame = {
   published: boolean;
   plan: { title?: string; concept?: string; features?: string[] } | null;
   html: string | null;
+  locked: boolean;
   hasBuild: boolean;
   thumbnail_url?: string | null;
 };
@@ -658,6 +617,7 @@ export const getGame = createServerFn({ method: "GET" })
           features: Array.isArray(row.plan.features) ? row.plan.features.filter((f): f is string => typeof f === "string") : undefined,
         } : null,
         html,
+        locked: false,
         hasBuild: !!html,
         thumbnail_url: row.thumbnail_url ?? null,
       } satisfies PlayableGame,
@@ -673,11 +633,8 @@ export const incrementGamePlays = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     try {
       await supabaseAdmin.rpc("increment_game_plays", { game_id: data.gameId });
-    } catch (rpcErr) {
-      // The increment_game_plays RPC is required for correct counts: this
-      // read-modify-write fallback can lose increments under concurrent
-      // plays. Keep it only for setups where the migration hasn't run.
-      console.warn("[games] increment_game_plays RPC unavailable, using non-atomic fallback:", rpcErr);
+    } catch {
+      // Fallback for setups without the RPC: read-modify-write.
       const { data: row } = await supabaseAdmin
         .from("games")
         .select("plays")

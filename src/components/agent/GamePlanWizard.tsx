@@ -168,7 +168,6 @@ export function GamePlanWizard({
   }, [log, thinking]);
 
   const answer = (choice: string) => {
-    if (thinking) return;
     const q = QUESTIONS[qIndex];
     setLog((l) => [...l, { role: "user", text: choice }]);
     setCustom(false);
@@ -377,8 +376,7 @@ export function GamePlanWizard({
                 ))}
                 <button
                   onClick={() => setCustom(true)}
-                  disabled={thinking}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[13px] font-medium text-zinc-300 transition hover:text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[13px] font-medium text-zinc-300 transition hover:text-white"
                 >
                   <Pencil className="h-3 w-3" /> Write my own
                 </button>
@@ -416,7 +414,7 @@ export function GamePlanWizard({
                   </button>
                   <button
                     onClick={submitCustom}
-                    disabled={!customText.trim() || thinking}
+                    disabled={!customText.trim()}
                     className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition disabled:opacity-40"
                     aria-label="Send answer"
                   >

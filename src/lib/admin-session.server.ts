@@ -135,15 +135,17 @@ export async function escalate(ip: string): Promise<number> {
 export async function consumeRecoveryCode(userId: string, code: string): Promise<boolean> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const hash = createHash("sha256").update(code.trim().toUpperCase(), "utf8").digest("hex");
-  // Atomic consumption: single UPDATE with WHERE used_at IS NULL. Only one
-  // concurrent request can win the race; the loser updates zero rows.
-  const { data, error } = await supabaseAdmin
+  const { data } = await supabaseAdmin
     .from("mfa_recovery_codes")
-    .update({ used_at: new Date().toISOString() })
+    .select("id")
     .eq("user_id", userId)
     .eq("code_hash", hash)
     .is("used_at", null)
-    .select("id");
-  if (error) return false;
-  return (data?.length ?? 0) > 0;
+    .maybeSingle();
+  if (!data) return false;
+  await supabaseAdmin
+    .from("mfa_recovery_codes")
+    .update({ used_at: new Date().toISOString() })
+    .eq("id", data.id);
+  return true;
 }

@@ -11,7 +11,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
-import { assertMethod, readJsonBody } from "@/lib/api";
+import { assertMethod } from "@/lib/api";
 import { REALERT_AFTER_MS, sendOwnerAlert } from "@/lib/site-alert.server";
 
 function secretOk(provided: string | undefined): boolean {
@@ -42,9 +42,12 @@ export const Route = createFileRoute("/api/site-alert")({
           return json({ error: "unauthorized" }, 401);
         }
 
-        const bodyResult = await readJsonBody<Record<string, unknown>>(request);
-        if (!bodyResult.ok) return bodyResult.response;
-        const body = bodyResult.body ?? {};
+        let body: Record<string, unknown>;
+        try {
+          body = (await request.json()) as Record<string, unknown>;
+        } catch {
+          return json({ error: "invalid json" }, 400);
+        }
 
         const kind = body.kind === "recovered" ? "recovered" : "crawl";
         const subject = typeof body.subject === "string" ? body.subject.slice(0, 200) : "black whole alert";

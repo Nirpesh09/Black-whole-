@@ -155,7 +155,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
             execute: async ({ url }) => {
               let safe: URL;
               try {
-                safe = await safeWebsiteUrl(url);
+                safe = safeWebsiteUrl(url);
               } catch (e) {
                 const message = e instanceof Error ? e.message : "Blocked URL";
                 return { url, error: message, summary: `Fetch blocked: ${message}` };

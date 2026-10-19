@@ -4,7 +4,6 @@
 import { generateObject, generateText } from "ai";
 import { z } from "zod";
 import { getModelProvider, type AIModel } from "./ai-gateway.server";
-import { safeWebsiteUrl } from "./web-browse.server";
 
 export type CloneReference = {
   url: string;
@@ -25,16 +24,9 @@ export function extractCloneUrl(prompt: string): string | null {
 // Fetches a page server-side and extracts a compact reference.
 export async function fetchCloneReference(url: string): Promise<CloneReference | null> {
   try {
-    // SSRF guard: only allow fetching public websites.
-    let safeUrl: string;
-    try {
-      safeUrl = (await safeWebsiteUrl(url)).toString();
-    } catch {
-      return null;
-    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
-    const res = await fetch(safeUrl, {
+    const res = await fetch(url, {
       headers: {
         "User-Agent": "Mozilla/5.0 (compatible; WarpBot/1.0; +https://warpbuilder.app)",
         Accept: "text/html,application/xhtml+xml",

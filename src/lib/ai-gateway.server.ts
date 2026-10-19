@@ -37,7 +37,7 @@ const GOOGLE_FALLBACK_MODEL = "gemini-3.6-flash";
  */
 const IDLE_TIMEOUT_MS = 180_000;
 
-export function withIdleWatchdog(baseFetch: typeof fetch = fetch): typeof fetch {
+function withIdleWatchdog(baseFetch: typeof fetch = fetch): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const controller = new AbortController();
     const callerSignal = (init as RequestInit | undefined)?.signal;
@@ -668,7 +668,6 @@ export async function callNvidiaDirect(opts: {
   if (!key) throw new Error("NVIDIA_API_KEY not set");
   const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
     method: "POST",
-    signal: AbortSignal.timeout(120_000),
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
@@ -738,7 +737,6 @@ export async function callNvidiaImage(opts: {
   try {
     const res = await fetch("https://ai.api.nvidia.com/v1/genai/stabilityai/stable-image-3-medium", {
       method: "POST",
-      signal: AbortSignal.timeout(120_000),
       headers: {
         Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
