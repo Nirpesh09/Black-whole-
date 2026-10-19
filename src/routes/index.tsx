@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, ArrowDown, Check, Github, Globe, History, KeyRound, Menu, Plus, Radar, Rocket, ScrollText, Search, ShieldCheck, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import openaiLogo from "@lobehub/icons-static-svg/icons/openai.svg";
@@ -317,6 +317,77 @@ function SectionHead({ kicker, title, lead }: { kicker: string; title: string; l
   return <div className="max-w-2xl"><p className="text-xs text-muted-foreground">{kicker}</p><h2 className="mt-5 text-4xl leading-tight sm:text-5xl">{title}</h2><p className="mt-5 text-base leading-7 text-muted-foreground">{lead}</p></div>;
 }
 
+// ─────────────────────────────────────────────────────────────────────────
+// Reveal — scroll-triggered entrance using the animation-templates library.
+// The at-scroll-* classes are one-shot (both fill); this wrapper plays them
+// the first time the element enters the viewport. Reduced-motion users and
+// no-IO environments get the plain, always-visible content instead.
+// ─────────────────────────────────────────────────────────────────────────
+
+function Reveal({
+  children,
+  className = "",
+  anim = "at-scroll-fade-up",
+  delay = 0,
+}: {
+  children: ReactNode;
+  className?: string;
+  anim?: string;
+  delay?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setReduced(true);
+      return;
+    }
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            io.disconnect();
+          }
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -6% 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  if (reduced) return <div className={className}>{children}</div>;
+
+  return (
+    <div
+      ref={ref}
+      className={visible ? `${anim} ${className}` : `opacity-0 ${className}`}
+      style={visible && delay ? { animationDelay: `${delay}ms` } : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
+// Hover micro-interactions, wired to the animation-templates keyframes
+// (bw-*) so hovers replay the same motion language as the entrances.
+const HOVER_FX = `
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .bw-h-lift:hover { animation: bw-hover-lift 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .bw-h-grow:hover { animation: bw-hover-grow 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .bw-h-glow:hover { animation: bw-hover-glow 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+`;
+
 export default function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -409,7 +480,8 @@ function PublicLanding({
 
   return (
     <div className="editorial-home min-h-screen bg-background text-foreground selection:bg-secondary">
-      <header className="editorial-nav border-b border-border">
+      <style>{HOVER_FX}</style>
+      <header className="editorial-nav at-fade-down border-b border-border">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-10">
           <Link to="/" aria-label="Black Whole home" className="flex items-center gap-2.5 text-sm font-medium">
             <WarpWordmark size={30} /><span>Black Whole</span>
@@ -422,7 +494,7 @@ function PublicLanding({
             <Button variant="ghost" size="icon" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="lg:hidden">{menuOpen ? <X /> : <Menu />}</Button>
           </div>
         </div>
-        {menuOpen && <nav aria-label="Mobile navigation" className="grid gap-4 border-t border-border bg-background px-5 py-5 lg:hidden">{NAV.map((item) => "to" in item ? <Link key={item.label} to={item.to} onClick={() => setMenuOpen(false)} className="text-sm">{item.label}</Link> : <a key={item.label} href={item.href} onClick={() => setMenuOpen(false)} className="text-sm">{item.label}</a>)}</nav>}
+        {menuOpen && <nav aria-label="Mobile navigation" className="at-fade-down grid gap-4 border-t border-border bg-background px-5 py-5 lg:hidden">{NAV.map((item) => "to" in item ? <Link key={item.label} to={item.to} onClick={() => setMenuOpen(false)} className="text-sm">{item.label}</Link> : <a key={item.label} href={item.href} onClick={() => setMenuOpen(false)} className="text-sm">{item.label}</a>)}</nav>}
       </header>
       <main id="main-content">
         <section id="brief" aria-label="Describe your website" className="editorial-hero relative isolate overflow-hidden">
@@ -430,38 +502,38 @@ function PublicLanding({
           <div className="editorial-hero-wash absolute inset-0 -z-10" aria-hidden="true" />
           <div className="mx-auto max-w-7xl px-5 pb-14 pt-14 sm:px-10 sm:pb-20 sm:pt-20">
             <div className="max-w-[650px]">
-              <p className="mb-6 text-xs font-medium uppercase text-muted-foreground">A little idea. A whole new possibility.</p>
-              <h1 className="editorial-title">Black Whole<span className="mt-1 block italic">Make it yours.</span></h1>
-              <p className="mt-6 max-w-md text-base leading-7 text-muted-foreground">Describe the website you have in mind. Build it, refine it, and put something of your own into the world.</p>
-              <div className="mt-8"><PromptBar value={prompt} onChange={setPrompt} onSubmit={start} sending={starting} placeholder="What would you like to create?" defaultLayout="wide" className="editorial-composer" /></div>
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground"><span>Start with an idea:</span>{["A café", "A portfolio", "An online store"].map((label, i) => <Button key={label} variant="link" size="sm" className="h-7 px-0 text-xs" onClick={() => { setPrompt(["Create a neighborhood café website with a menu and opening hours", "Create a photographer portfolio with projects and a contact form", "Create an online store with product pages and a shopping cart"][i] ?? ""); }}>{label}<ArrowUpRight className="size-3" /></Button>)}</div>
+              <p className="at-fade-down mb-6 text-xs font-medium uppercase text-muted-foreground" style={{ animationDelay: "90ms" }}>A little idea. A whole new possibility.</p>
+              <h1 className="editorial-title at-text-tracking-in">Black Whole<span className="mt-1 block italic">Make it yours.</span></h1>
+              <p className="at-fade-up mt-6 max-w-md text-base leading-7 text-muted-foreground" style={{ animationDelay: "220ms" }}>Describe the website you have in mind. Build it, refine it, and put something of your own into the world.</p>
+              <div className="at-fade-up mt-8" style={{ animationDelay: "360ms" }}><PromptBar value={prompt} onChange={setPrompt} onSubmit={start} sending={starting} placeholder="What would you like to create?" defaultLayout="wide" className="editorial-composer" /></div>
+              <div className="at-fade-up mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground" style={{ animationDelay: "500ms" }}><span>Start with an idea:</span>{["A café", "A portfolio", "An online store"].map((label, i) => <Button key={label} variant="link" size="sm" className="h-7 px-0 text-xs" onClick={() => { setPrompt(["Create a neighborhood café website with a menu and opening hours", "Create a photographer portfolio with projects and a contact form", "Create an online store with product pages and a shopping cart"][i] ?? ""); }}>{label}<ArrowUpRight className="size-3" /></Button>)}</div>
             </div>
           </div>
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 pb-6 text-xs text-muted-foreground sm:px-10"><span>Your ideas. Your code. Your website.</span><a href="#pipeline" className="flex items-center gap-2">A closer look <ArrowDown className="size-3" /></a></div>
+          <div className="at-fade-in mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 pb-6 text-xs text-muted-foreground sm:px-10" style={{ animationDelay: "700ms" }}><span>Your ideas. Your code. Your website.</span><a href="#pipeline" className="flex items-center gap-2">A closer look <ArrowDown className="size-3" /></a></div>
         </section>
 
         <section aria-label="Supported providers" className="border-y border-border bg-secondary/40">
-          <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-9 sm:px-10 lg:flex-row lg:items-center lg:justify-between">
+          <Reveal className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-9 sm:px-10 lg:flex-row lg:items-center lg:justify-between">
             <p className="shrink-0 text-xs text-muted-foreground">The models you know.<br />The freedom to choose.</p>
-            <div className="flex flex-wrap items-center gap-x-7 gap-y-5">{PROVIDERS.map((p) => <div key={p.id} className="flex items-center gap-2 text-sm">{PROVIDER_LOGOS[p.id] && <img src={PROVIDER_LOGOS[p.id]} alt="" width={18} height={18} loading="lazy" className="editorial-provider-logo size-[18px]" />}<span>{p.name}</span></div>)}</div>
-          </div>
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-5">{PROVIDERS.map((p) => <div key={p.id} className="bw-h-grow flex items-center gap-2 text-sm">{PROVIDER_LOGOS[p.id] && <img src={PROVIDER_LOGOS[p.id]} alt="" width={18} height={18} loading="lazy" className="editorial-provider-logo size-[18px]" />}<span>{p.name}</span></div>)}</div>
+          </Reveal>
         </section>
 
         <section id="pipeline" className="editorial-section" aria-label="How it works">
-          <div className="editorial-inner"><SectionHead kicker="01 / From thought to website" title="Good work has a process." lead="An idea takes shape, one considered step at a time." />
-            <div className="mt-12 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">{PIPELINE.map((stage, i) => <article key={stage.title} className="border-t border-border py-7"><span className="text-xs text-muted-foreground">0{i + 1}</span><h3 className="mt-4 text-3xl">{stage.title}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{stage.text}</p></article>)}</div>
+          <div className="editorial-inner"><Reveal><SectionHead kicker="01 / From thought to website" title="Good work has a process." lead="An idea takes shape, one considered step at a time." /></Reveal>
+            <div className="mt-12 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">{PIPELINE.map((stage, i) => <Reveal key={stage.title} delay={i * 90}><article className="border-t border-border py-7"><span className="text-xs text-muted-foreground">0{i + 1}</span><h3 className="mt-4 text-3xl">{stage.title}</h3><p className="mt-3 text-sm leading-6 text-muted-foreground">{stage.text}</p></article></Reveal>)}</div>
           </div>
         </section>
         <section id="live-demo" className="editorial-section border-y border-border bg-secondary/35" aria-label="Studio">
-          <div className="editorial-inner"><div className="flex flex-col justify-between gap-7 sm:flex-row sm:items-end"><SectionHead kicker="02 / The studio" title="Room for your next idea." lead="Start with a brief. Keep refining until it feels like you." /><Button asChild variant="outline"><Link to="/showcase">Explore the showcase <ArrowUpRight /></Link></Button></div>
-            <div className="mt-12 grid gap-7 sm:grid-cols-3">{["portfolio", "restaurant", "agency"].map((name) => <figure key={name}><img src={`/templates/thumbs/${name}.jpg`} alt={`${name} website example`} width={640} height={400} loading="lazy" className="aspect-[8/5] w-full object-cover" /><figcaption className="mt-4 flex justify-between text-sm capitalize">{name}<ArrowUpRight className="size-4" /></figcaption></figure>)}</div>
+          <div className="editorial-inner"><Reveal className="flex flex-col justify-between gap-7 sm:flex-row sm:items-end"><SectionHead kicker="02 / The studio" title="Room for your next idea." lead="Start with a brief. Keep refining until it feels like you." /><Button asChild variant="outline"><Link to="/showcase">Explore the showcase <ArrowUpRight /></Link></Button></Reveal>
+            <div className="mt-12 grid gap-7 sm:grid-cols-3">{["portfolio", "restaurant", "agency"].map((name, i) => <Reveal key={name} delay={i * 110}><figure className="bw-h-lift"><img src={`/templates/thumbs/${name}.jpg`} alt={`${name} website example`} width={640} height={400} loading="lazy" className="aspect-[8/5] w-full object-cover" /><figcaption className="mt-4 flex justify-between text-sm capitalize">{name}<ArrowUpRight className="size-4" /></figcaption></figure></Reveal>)}</div>
           </div>
         </section>
-        <section id="modes" className="editorial-section" aria-label="Build modes"><div className="editorial-inner"><SectionHead kicker="03 / Your way of working" title="Think it through. Or dive right in." lead="You choose the pace." /><div className="mt-12 divide-y divide-border">{MODES.map((m) => <article key={m.title} className="grid gap-4 py-8 sm:grid-cols-[1fr_2fr]"><h3 className="text-3xl">{m.title}</h3><p className="max-w-xl text-sm leading-7 text-muted-foreground">{m.text}</p></article>)}</div></div></section>
-        <section id="keys" className="editorial-section border-y border-border bg-secondary/35" aria-label="Capabilities"><div className="editorial-inner"><SectionHead kicker="04 / Made to be yours" title="Create without the lock-in." lead="Keep the files. Take the code. Make the next change." /><div className="mt-12 grid gap-x-16 sm:grid-cols-2">{CAPABILITIES.map((c) => <article key={c.title} className="border-t border-border py-8"><c.icon className="size-5 text-muted-foreground" /><h3 className="mt-4 text-3xl">{c.title}</h3><p className="mt-3 max-w-lg text-sm leading-7 text-muted-foreground">{c.text}</p></article>)}</div><ul className="mt-8 border-t border-border pt-8">{PROMISES.map((p) => <li key={p} className="flex gap-3 py-2 text-sm text-muted-foreground"><Check className="mt-1 size-4 shrink-0" />{p}</li>)}</ul></div></section>
-        <section id="pricing" className="editorial-section" aria-label="Pricing"><div className="editorial-inner"><SectionHead kicker="05 / Pricing" title="Start small. Build from there." lead="Choose the way you want to build." /><div className="mt-12 divide-y divide-border border-y border-border">{PRICING_TIERS.map((tier) => <article key={tier.name} className="grid gap-6 py-9 md:grid-cols-[1fr_1.5fr_auto]"><div><h3 className="text-3xl">{tier.name}</h3><p className="mt-3 text-2xl">{tier.price}<span className="ml-2 text-xs text-muted-foreground">{tier.period}</span></p></div><div><p className="text-sm leading-6 text-muted-foreground">{tier.description}</p><ul className="mt-4 space-y-2 text-xs text-muted-foreground">{tier.features.map((f) => <li key={f}>{f}</li>)}</ul></div><Button asChild variant={tier.featured ? "default" : "outline"} className="self-start"><Link to={tier.to}>{tier.cta}<ArrowUpRight /></Link></Button></article>)}</div></div></section>
-        <section className="editorial-section border-t border-border" aria-label="Questions"><div className="editorial-inner"><SectionHead kicker="A few things worth knowing" title="Before you begin." lead="Straight answers, without the small print." /><div className="mt-10 divide-y divide-border border-y border-border">{FAQ_ITEMS.map((item) => <details key={item.q} className="editorial-faq py-6"><summary className="flex cursor-pointer items-center justify-between gap-5 text-base font-medium">{item.q}<Plus className="size-4 shrink-0" /></summary><p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground">{item.a}</p></details>)}</div></div></section>
-        <section className="border-t border-border bg-secondary/45 px-5 py-20 sm:px-10" aria-label="Get started"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 sm:flex-row sm:items-center"><h2 className="text-5xl leading-tight sm:text-6xl">What will you<br /><em>make of it?</em></h2><div className="flex flex-col items-start gap-5"><Button size="lg" onClick={() => navigate({ to: authed ? "/dashboard" : "/auth" })}>Open the studio <ArrowUpRight /></Button><Link to="/docs/getting-started" className="text-sm text-muted-foreground underline underline-offset-4">Read the walkthrough</Link></div></div></section>
+        <section id="modes" className="editorial-section" aria-label="Build modes"><div className="editorial-inner"><Reveal><SectionHead kicker="03 / Your way of working" title="Think it through. Or dive right in." lead="You choose the pace." /></Reveal><div className="mt-12 divide-y divide-border">{MODES.map((m, i) => <Reveal key={m.title} delay={i * 100} anim="at-scroll-fade-left"><article className="grid gap-4 py-8 sm:grid-cols-[1fr_2fr]"><h3 className="text-3xl">{m.title}</h3><p className="max-w-xl text-sm leading-7 text-muted-foreground">{m.text}</p></article></Reveal>)}</div></div></section>
+        <section id="keys" className="editorial-section border-y border-border bg-secondary/35" aria-label="Capabilities"><div className="editorial-inner"><Reveal><SectionHead kicker="04 / Made to be yours" title="Create without the lock-in." lead="Keep the files. Take the code. Make the next change." /></Reveal><div className="mt-12 grid gap-x-16 sm:grid-cols-2">{CAPABILITIES.map((c, i) => <Reveal key={c.title} delay={i * 90}><article className="border-t border-border py-8"><c.icon className="bw-h-glow size-5 text-muted-foreground" /><h3 className="mt-4 text-3xl">{c.title}</h3><p className="mt-3 max-w-lg text-sm leading-7 text-muted-foreground">{c.text}</p></article></Reveal>)}</div><Reveal><ul className="mt-8 border-t border-border pt-8">{PROMISES.map((p) => <li key={p} className="flex gap-3 py-2 text-sm text-muted-foreground"><Check className="mt-1 size-4 shrink-0" />{p}</li>)}</ul></Reveal></div></section>
+        <section id="pricing" className="editorial-section" aria-label="Pricing"><div className="editorial-inner"><Reveal><SectionHead kicker="05 / Pricing" title="Start small. Build from there." lead="Choose the way you want to build." /></Reveal><div className="mt-12 divide-y divide-border border-y border-border">{PRICING_TIERS.map((tier, i) => <Reveal key={tier.name} delay={i * 100}><article className="grid gap-6 py-9 md:grid-cols-[1fr_1.5fr_auto]"><div><h3 className="text-3xl">{tier.name}</h3><p className="mt-3 text-2xl">{tier.price}<span className="ml-2 text-xs text-muted-foreground">{tier.period}</span></p></div><div><p className="text-sm leading-6 text-muted-foreground">{tier.description}</p><ul className="mt-4 space-y-2 text-xs text-muted-foreground">{tier.features.map((f) => <li key={f}>{f}</li>)}</ul></div><Button asChild variant={tier.featured ? "default" : "outline"} className={tier.featured ? "at-pulse-soft bw-h-grow self-start" : "bw-h-grow self-start"}><Link to={tier.to}>{tier.cta}<ArrowUpRight /></Link></Button></article></Reveal>)}</div></div></section>
+        <section className="editorial-section border-t border-border" aria-label="Questions"><div className="editorial-inner"><Reveal><SectionHead kicker="A few things worth knowing" title="Before you begin." lead="Straight answers, without the small print." /></Reveal><div className="mt-10 divide-y divide-border border-y border-border">{FAQ_ITEMS.map((item, i) => <Reveal key={item.q} delay={Math.min(i, 5) * 60}><details className="editorial-faq py-6"><summary className="flex cursor-pointer items-center justify-between gap-5 text-base font-medium">{item.q}<Plus className="size-4 shrink-0" /></summary><p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground">{item.a}</p></details></Reveal>)}</div></div></section>
+        <section className="border-t border-border bg-secondary/45 px-5 py-20 sm:px-10" aria-label="Get started"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 sm:flex-row sm:items-center"><Reveal anim="at-scroll-blur-in"><h2 className="text-5xl leading-tight sm:text-6xl">What will you<br /><em>make of it?</em></h2></Reveal><Reveal delay={150} className="flex flex-col items-start gap-5"><Button size="lg" className="at-pulse-soft bw-h-grow" onClick={() => navigate({ to: authed ? "/dashboard" : "/auth" })}>Open the studio <ArrowUpRight /></Button><Link to="/docs/getting-started" className="text-sm text-muted-foreground underline underline-offset-4">Read the walkthrough</Link></Reveal></div></section>
       </main>
       <SiteFooter />
     </div>
@@ -515,7 +587,7 @@ const FOOTER: { heading: string; links: { label: string; to: string }[] }[] = [
 function SiteFooter() {
   return (
     <footer className="relative border-t border-border/60 bg-background px-4 py-16 sm:px-8">
-      <div className="mx-auto max-w-6xl">
+      <Reveal className="mx-auto max-w-6xl">
         <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
           <div>
             <WarpWordmark size={34} />
@@ -548,7 +620,7 @@ function SiteFooter() {
           <p>© {new Date().getFullYear()} Black Whole AI. All rights reserved.</p>
           <p className="font-mono">blackwhole.online</p>
         </div>
-      </div>
+      </Reveal>
     </footer>
   );
 }
