@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  summaryFromParts,
-  summaryVerdict,
-  type RunSummary,
-} from "./agent-run-summary.ts";
+import { summaryFromParts, summaryVerdict, type RunSummary } from "./agent-run-summary.ts";
 
 function run(overrides: Partial<RunSummary> = {}): RunSummary {
   return {
@@ -42,9 +38,7 @@ test("a verified non-web task does not require a preview", () => {
 });
 
 test("failed checks remain visible", () => {
-  assert.deepEqual(summaryVerdict(run({ checksOk: false })).reasons, [
-    "verification reported errors",
-  ]);
+  assert.deepEqual(summaryVerdict(run({ checksOk: false })).reasons, ["verification reported errors"]);
 });
 
 test("non-zero command exits remain visible even after passing checks", () => {
@@ -62,9 +56,7 @@ for (const status of ["pending", "running"]) {
 }
 
 test("a run without file changes or executed commands is not complete", () => {
-  const verdict = summaryVerdict(
-    run({ filesChanged: [], commandsRun: 0, commandsSucceeded: 0 }),
-  );
+  const verdict = summaryVerdict(run({ filesChanged: [], commandsRun: 0, commandsSucceeded: 0 }));
   assert.equal(verdict.ok, false);
   assert.ok(verdict.reasons.includes("no files were written and no commands ran"));
 });
@@ -125,9 +117,7 @@ test("an unready preview remains unverified even when it has a URL", () => {
 });
 
 test("verification and preview failures are both reported", () => {
-  const verdict = summaryVerdict(
-    run({ checksOk: false, preview: { ready: false, url: null } }),
-  );
+  const verdict = summaryVerdict(run({ checksOk: false, preview: { ready: false, url: null } }));
   assert.deepEqual(verdict.reasons, [
     "verification reported errors",
     "live preview could not be verified",
