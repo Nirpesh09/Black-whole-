@@ -57,9 +57,11 @@ async function createSession(): Promise<HBSessionInfo> {
   const res = await fetch(`${API_BASE}/session`, {
     method: "POST",
     headers: { "x-api-key": apiKey(), "content-type": "application/json" },
+    // Note: solveCaptchas is intentionally OFF — it's a paid HyperBrowser
+    // feature and returns HTTP 402 on free-tier keys. Stealth mode alone
+    // handles most sites fine.
     body: JSON.stringify({
       useStealth: true,
-      solveCaptchas: true,
       timeoutMinutes: SESSION_TIMEOUT_MINUTES,
     }),
     signal: AbortSignal.timeout(60_000),
@@ -296,7 +298,7 @@ export async function hbBrowserAct(
       }
       case "press": {
         const key = String(params.key ?? "Enter");
-        await page.keyboard.press(key as import("playwright-core").KeyboardKey, { timeout: 10_000 });
+        await page.keyboard.press(key);
         await page.waitForTimeout(1000);
         break;
       }
