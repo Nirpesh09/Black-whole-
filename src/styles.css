@@ -318,6 +318,141 @@ body {
   .agentic-grid-backdrop[data-active="true"] .agentic-grid-node { animation: none; }
 }
 
+/* ── Replit-inspired Agent Workspace Styles & Animations ─────────────────── */
+.replit-workspace {
+  --replit-bg: #0b0f14;
+  --replit-surface: #111720;
+  --replit-surface-hover: #161e29;
+  --replit-border: rgba(255, 255, 255, 0.08);
+  --replit-border-accent: rgba(56, 217, 245, 0.35);
+  --replit-text-main: #f0f4f8;
+  --replit-text-muted: #8b9bb4;
+  --replit-cyan: #38d9f5;
+  --replit-green: #10b981;
+  --replit-orange: #f97316;
+}
+
+.replit-panel {
+  background: rgba(14, 20, 28, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 36px -4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(16px);
+}
+
+.replit-panel-elevated {
+  background: rgba(18, 25, 36, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(56, 217, 245, 0.12);
+}
+
+.replit-card {
+  background: rgba(15, 22, 31, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.replit-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(800px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(56, 217, 245, 0.06), transparent 40%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.replit-card:hover {
+  background: rgba(20, 29, 41, 0.9);
+  border-color: rgba(56, 217, 245, 0.32);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.5), 0 0 24px -4px rgba(56, 217, 245, 0.15);
+}
+
+.replit-card:hover::before {
+  opacity: 1;
+}
+
+.replit-run-btn {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.replit-run-btn:hover {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.replit-run-btn:active {
+  transform: translateY(1px);
+}
+
+.replit-run-btn-active {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  box-shadow: 0 4px 16px rgba(249, 115, 22, 0.45);
+}
+
+.replit-beacon {
+  position: relative;
+  display: inline-flex;
+  height: 8px;
+  width: 8px;
+}
+
+.replit-beacon::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: inherit;
+  opacity: 0.6;
+  animation: replit-beacon-pulse 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes replit-beacon-pulse {
+  0% { transform: scale(0.8); opacity: 0.8; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+.replit-scanline {
+  position: relative;
+  overflow: hidden;
+}
+
+.replit-scanline::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #38d9f5, transparent);
+  animation: replit-scanline-anim 2.5s ease-in-out infinite;
+}
+
+@keyframes replit-scanline-anim {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+.replit-terminal-box {
+  background: #090d12;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.replit-glow-cyan {
+  box-shadow: 0 0 24px -2px rgba(56, 217, 245, 0.28);
+}
+
+
 .model-cost-row {
   display: grid;
   grid-template-columns: minmax(8rem, 12rem) 1fr;

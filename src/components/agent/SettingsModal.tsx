@@ -55,9 +55,9 @@ const TABS: { id: TabId; label: string; icon: typeof Cpu }[] = [
   { id: "developer", label: "Developer", icon: Code2 },
 ];
 
-const inputCls = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-[#6366F1]";
-const inputStyle: React.CSSProperties = { borderColor: "#E5E5E0", color: "#1A1A1A" };
-const labelCls = "mb-1.5 block text-sm font-medium";
+const inputCls = "w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs font-mono text-foreground outline-none focus:border-primary/50";
+const inputStyle: React.CSSProperties = {};
+const labelCls = "mb-1.5 block text-xs font-mono font-medium text-foreground";
 
 type Config = {
   id: string;
@@ -84,32 +84,29 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0"
-        style={{ background: "rgba(26,26,26,0.45)" }}
+        className="absolute inset-0 bg-black/75 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden
       />
       <div
-        className="relative z-10 flex h-[85vh] max-h-[720px] w-full max-w-4xl overflow-hidden rounded-2xl border shadow-2xl"
-        style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}
+        className="replit-panel relative z-10 flex h-[85vh] max-h-[720px] w-full max-w-4xl overflow-hidden rounded-2xl border border-white/10 shadow-2xl"
         role="dialog"
         aria-modal="true"
       >
         {/* Sidebar tabs */}
-        <div className="hidden w-56 shrink-0 flex-col border-r p-3 sm:flex" style={{ borderColor: "#E5E5E0", background: "#FAFAF8" }}>
-          <h2 className="px-2 pb-2 pt-1 text-base font-bold" style={{ color: "#1A1A1A" }}>
-            Settings
+        <div className="hidden w-56 shrink-0 flex-col border-r border-white/10 p-3 sm:flex bg-[#0a0e14]">
+          <h2 className="px-2 pb-2 pt-1 font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            Settings & Compute
           </h2>
           {TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition"
-              style={
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-mono font-medium transition ${
                 tab === t.id
-                  ? { background: "rgba(99,102,241,0.12)", color: "#6366F1" }
-                  : { color: "#6B6B6B" }
-              }
+                  ? "bg-primary/15 text-primary border border-primary/25 font-semibold"
+                  : "text-muted-foreground hover:bg-white/5 hover:text-foreground border border-transparent"
+              }`}
             >
               <t.icon className="h-4 w-4" /> {t.label}
             </button>
@@ -117,23 +114,24 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Content */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex items-center justify-between border-b px-5 py-3" style={{ borderColor: "#E5E5E0" }}>
-            <span className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+        <div className="flex min-w-0 flex-1 flex-col bg-[#0d1219]">
+          <div className="flex items-center justify-between border-b border-white/10 px-5 py-3 bg-black/20">
+            <span className="font-mono text-xs font-semibold text-foreground">
               {TABS.find((t) => t.id === tab)?.label}
             </span>
-            <button onClick={onClose} aria-label="Close settings" className="rounded-lg p-1.5 transition hover:bg-[#F3F3F1]">
-              <X className="h-5 w-5" style={{ color: "#6B6B6B" }} />
+            <button onClick={onClose} aria-label="Close settings" className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
+              <X className="h-4 w-4" />
             </button>
           </div>
           {/* Mobile tab bar */}
-          <div className="flex gap-1 overflow-x-auto border-b px-3 py-2 sm:hidden" style={{ borderColor: "#E5E5E0" }}>
+          <div className="flex gap-1 overflow-x-auto border-b border-white/10 px-3 py-2 sm:hidden bg-black/20">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium"
-                style={tab === t.id ? { background: "rgba(99,102,241,0.12)", color: "#6366F1" } : { color: "#6B6B6B" }}
+                className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-mono font-medium ${
+                  tab === t.id ? "bg-primary/20 text-primary" : "text-muted-foreground"
+                }`}
               >
                 {t.label}
               </button>

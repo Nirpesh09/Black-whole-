@@ -26,9 +26,9 @@ import { collectActivity, type Activity, type ActivityDiff, type AnyPart } from 
 import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent-run-summary";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 
-/** Light-theme chat ink (final summary text lives in the page, not the terminal). */
-const BLACK = "text-[color:var(--run-ink,#0A0A0A)]";
-const BLACK_META = "text-[color:var(--run-ink-meta,#334155)]";
+/** Theme-safe chat ink for summary text */
+const BLACK = "text-foreground dark:text-slate-100";
+const BLACK_META = "text-muted-foreground";
 
 /* --------------------------- codex terminal bits -------------------------- */
 
@@ -49,13 +49,27 @@ function Spinner({ frame, className = "" }: { frame: number; className?: string 
   return <span className={`tabular-nums text-[#89b4fa] ${className}`}>{SPINNER[frame % SPINNER.length]}</span>;
 }
 
-/** The dark terminal block itself — Codex's Mocha surface, safe on the light page. */
+/** The dark terminal block itself — sleek obsidian surface with Replit header bar. */
 function TerminalBlock({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
     <div
-      className={`overflow-hidden rounded-xl border border-[#1e1e2e] bg-[#11111b] px-3.5 py-2.5 font-mono text-[12.5px] leading-[1.45] text-[#cdd6f4] shadow-sm ${className}`}
+      className={`overflow-hidden rounded-xl border border-white/10 bg-[#0d1219] font-mono text-[12.5px] leading-[1.45] text-[#cdd6f4] shadow-lg ${className}`}
     >
-      {children}
+      <div className="flex items-center justify-between border-b border-white/5 bg-black/40 px-3 py-1.5 text-[11px] text-muted-foreground select-none">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#ff5f56]/70" />
+            <span className="h-2 w-2 rounded-full bg-[#ffbd2e]/70" />
+            <span className="h-2 w-2 rounded-full bg-[#27c93f]/70" />
+          </div>
+          <span className="font-semibold text-slate-300">Superagent Telemetry</span>
+        </div>
+        <span className="flex items-center gap-1 text-[10px] text-emerald-400">
+          <span className="replit-beacon bg-emerald-400 rounded-full" />
+          Sandbox VM
+        </span>
+      </div>
+      <div className="px-3.5 py-2.5 space-y-1">{children}</div>
     </div>
   );
 }
@@ -197,16 +211,56 @@ export function LiveRun({
 
   return (
     <TerminalBlock>
-      {/* Thinking — Codex's first line while the model warms up. */}
+      {/* Agent Mission Stage Pipeline */}
+      <div className="mb-2 flex items-center gap-1 overflow-x-auto pb-1 text-[10px] select-none text-muted-foreground border-b border-white/5 pt-0.5">
+        <span
+          className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
+            !hasEvents
+              ? "bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30"
+              : "text-slate-400"
+          }`}
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              !hasEvents ? "bg-cyan-400 animate-ping" : "bg-slate-500"
+            }`}
+          />
+          1. Plan
+        </span>
+        <span className="text-white/20">➔</span>
+        <span
+          className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
+            steps.some((s) => s.status === "running")
+              ? "bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/30"
+              : "text-slate-400"
+          }`}
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              steps.some((s) => s.status === "running")
+                ? "bg-amber-400 animate-ping"
+                : "bg-slate-500"
+            }`}
+          />
+          2. Execute & Research
+        </span>
+        <span className="text-white/20">➔</span>
+        <span className="flex items-center gap-1 rounded px-1.5 py-0.5 text-slate-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
+          3. Synthesize
+        </span>
+      </div>
+
+      {/* Thinking — First line while the model warms up. */}
       {!hasEvents && (
-        <div className="flex items-center gap-2">
-          <Spinner frame={spinnerFrame} />
-          <span className="animate-pulse font-semibold">Thinking…</span>
+        <div className="flex items-center gap-2 py-1 text-cyan-300">
+          <Spinner frame={spinnerFrame} className="text-cyan-400" />
+          <span className="animate-pulse font-semibold">Formulating execution strategy…</span>
         </div>
       )}
 
-      {/* The short intent sentence, Codex's bold bullet. */}
-      {lead && <Bullet>{lead}</Bullet>}
+      {/* The short intent sentence, bold bullet. */}
+      {lead && <Bullet tone="bright">{lead}</Bullet>}
 
       {hidden > 0 && <SubLine>+{hidden} earlier steps</SubLine>}
 
@@ -219,9 +273,14 @@ export function LiveRun({
           key={step.key}
         >
           {step.status === "running" ? (
-            <div className="flex items-start gap-2 whitespace-pre-wrap break-words font-semibold text-[#cdd6f4]">
-              <span className="inline-block w-2 shrink-0">•</span>
-              <span className="animate-pulse whitespace-pre-wrap break-words">{stepLine(step)}</span>
+            <div className="flex items-start gap-2 whitespace-pre-wrap break-words rounded bg-white/[0.04] p-1.5 font-semibold text-[#cdd6f4] border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.12)]">
+              <span className="relative flex h-2 w-2 mt-1 mr-0.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
+              </span>
+              <span className="animate-pulse whitespace-pre-wrap break-words text-amber-200">
+                {stepLine(step)}
+              </span>
             </div>
           ) : step.status === "error" ? (
             <Bullet tone="error">
@@ -229,7 +288,7 @@ export function LiveRun({
               {step.error ? ` — ${String(step.error).slice(0, 90)}` : ""}
             </Bullet>
           ) : (
-            <Bullet tone="dim">{stepLine(step)}</Bullet>
+            <Bullet tone="dim">✓ {stepLine(step)}</Bullet>
           )}
           {step.detail && step.status === "running" && (
             <SubLine>{String(step.detail).slice(0, 110)}</SubLine>
@@ -237,7 +296,7 @@ export function LiveRun({
         </motion.div>
       ))}
 
-      {/* Real streamed diff — added lines in Codex's green-on-dark cells. */}
+      {/* Real streamed diff — added lines in green-on-dark cells. */}
       {liveDiff && <DiffPreview diff={liveDiff} />}
       {liveDiff && <DiffSummary diff={liveDiff} />}
 
@@ -262,12 +321,14 @@ function RunSummaryMessage({
   parts,
   projectId,
   messageId,
+  hideBody = false,
   onUndo,
   onOpenActivity,
 }: {
   parts: AnyPart[];
   projectId?: string;
   messageId: string;
+  hideBody?: boolean;
   onUndo?: () => void;
   onOpenActivity?: (activity: Activity, parts: AnyPart[]) => void;
 }) {
@@ -326,7 +387,7 @@ function RunSummaryMessage({
 
   return (
     <div className="min-w-0 space-y-2">
-      {body && (
+      {!hideBody && body && (
         <div className={`whitespace-pre-wrap text-[13.5px] leading-6 ${BLACK}`}>{body}</div>
       )}
 

@@ -8,7 +8,9 @@ import { AgentFace, type FaceState } from "@/components/agent/AgentFace";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
 import { AdStrip } from "@/components/ads/AdStrip";
-import { Message, MessageContent } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { AgentOrb } from "@/components/agent/AgentOrb";
+import { toast } from "sonner";
 import {
   PromptInput,
   PromptInputFooter,
@@ -27,9 +29,15 @@ import {
   FolderOpen,
   Camera,
   Zap,
+  Copy,
+  ExternalLink,
+  Sparkles,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/agent/chat")({
+  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
+    q: typeof s.q === "string" ? s.q : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Chat with Superagent — Black Whole" },
@@ -144,13 +152,33 @@ function toolLabel(type: string) {
   return null;
 }
 
+function getSources(parts: AnyPart[]): { title: string; url: string }[] {
+  const sources: { title: string; url: string }[] = [];
+  for (const p of parts ?? []) {
+    if (
+      p.type === "tool-web_search" &&
+      p.state === "output-available" &&
+      Array.isArray(p.output?.results)
+    ) {
+      for (const r of p.output.results) {
+        if (r?.url && !sources.some((s) => s.url === r.url)) {
+          sources.push({ title: r.title || r.name || r.url, url: r.url });
+        }
+      }
+    }
+  }
+  return sources;
+}
+
 function SuperagentChat() {
-  const { agentId } = useAgentContext();
+  const { agentId, setPresence } = useAgentContext();
+  const search = Route.useSearch();
   const tokenRef = useRef<string>("");
   const [input, setInput] = useState("");
   const [mobileView, setMobileView] = useState<"chat" | "browser">("chat");
   const scrollRef = useRef<HTMLDivElement>(null);
   const runStartedAt = useRef<number>(0);
+  const autoRanRef = useRef(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -198,6 +226,21 @@ function SuperagentChat() {
         ? "speaking"
         : "thinking";
 
+  // Synchronize live agent presence across top bar and layout
+  useEffect(() => {
+    if (busy) {
+      if (runningTool) {
+        setPresence("working", 1, null);
+      } else if (status === "streaming") {
+        setPresence("working", 1, null);
+      } else {
+        setPresence("thinking", 0, null);
+      }
+    } else {
+      setPresence("idle", 0, null);
+    }
+  }, [busy, runningTool, status, setPresence]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, status]);
@@ -212,59 +255,103 @@ function SuperagentChat() {
     [busy, sendMessage],
   );
 
+  // Auto-run if query param was passed from the launcher
+  useEffect(() => {
+    if (search.q && !autoRanRef.current && messages.length === 0 && !busy) {
+      autoRanRef.current = true;
+      submit(search.q);
+    }
+  }, [search.q, messages.length, busy, submit]);
+
   return (
-    <div className="flex h-[calc(100vh-9.5rem)] min-h-[32rem] flex-col gap-3 lg:flex-row">
+    <div className="flex h-[calc(100vh-8.5rem)] min-h-[34rem] flex-col gap-3 lg:flex-row">
       {/* Mobile switch keeps one surface visible at a time. */}
-      <div className="flex gap-1 rounded-lg border border-border bg-card p-1 lg:hidden">
+      <div className="flex gap-1 rounded-xl border border-white/10 bg-[#0d1219] p-1 lg:hidden">
         <Button
           variant={mobileView === "chat" ? "secondary" : "ghost"}
           size="sm"
-          className="flex-1"
+          className="flex-1 text-xs font-mono"
           onClick={() => setMobileView("chat")}
         >
-          <MessageSquare className="h-4 w-4" /> Chat
+          <MessageSquare className="h-3.5 w-3.5 mr-1" /> Chat
         </Button>
         <Button
           variant={mobileView === "browser" ? "secondary" : "ghost"}
           size="sm"
-          className="flex-1"
+          className="flex-1 text-xs font-mono"
           onClick={() => setMobileView("browser")}
         >
-          <Globe className="h-4 w-4" /> Browser {pages.length > 0 && `(${pages.length})`}
+          <Globe className="h-3.5 w-3.5 mr-1" /> Live Browser {pages.length > 0 && `(${pages.length})`}
         </Button>
       </div>
 
+      {/* Main Replit Agent Chat Panel */}
       <section
-        className={`studio-panel min-h-0 flex-1 flex-col overflow-hidden rounded-3xl ${
+        className={`replit-panel min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/10 ${
           mobileView === "chat" ? "flex" : "hidden"
         } lg:flex`}
       >
-        <div className="relative flex items-center gap-3 border-b border-border px-4 py-3 before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-primary/30 before:shadow-[0_0_18px_#38d9f5]">
-          <AgentFace state={faceState} size={56} />
-          <div className="min-w-0">
-            <h1 className="font-display text-base font-semibold text-foreground">Superagent</h1>
-            <p className="truncate text-xs text-muted-foreground">
-              {busy
-                ? runningTool
-                  ? (toolLabel(runningTool.type)?.label ?? "Working")
-                  : "Thinking it through"
-                : "She searches, browses and runs real commands for you."}
-            </p>
+        {/* Terminal Header Bar */}
+        <div className="flex items-center justify-between border-b border-white/10 bg-black/40 px-3 py-2.5 sm:px-4">
+          <div className="flex items-center gap-2.5">
+            {/* Window control dots */}
+            <div className="flex items-center gap-1.5 mr-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]/80" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]/80" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]/80" />
+            </div>
+
+            <AgentFace state={faceState} size={42} />
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-semibold text-foreground">
+                  Superagent Session
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.2 text-[10px] font-mono text-emerald-400">
+                  <span className="replit-beacon bg-emerald-400 rounded-full" />
+                  Live
+                </span>
+              </div>
+              <p className="truncate font-mono text-[11px] text-muted-foreground">
+                {busy
+                  ? runningTool
+                    ? (toolLabel(runningTool.type)?.label ?? "Running subtask...")
+                    : "Thinking through plan..."
+                  : "Ready for next prompt or command"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+            <span className="hidden sm:inline-block rounded border border-white/10 bg-white/5 px-2 py-0.5">
+              GPT-4.1 / Gemini Flash
+            </span>
           </div>
         </div>
 
-        <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        {/* Messages Stream */}
+        <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 workspace-scroll">
           {messages.length === 0 && (
-            <div className="space-y-3 py-6 text-center">
-              <AgentFace state="idle" size={96} label="Say hello" />
-              <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2">
+            <div className="space-y-4 py-8 text-center">
+              <AgentFace state="idle" size={88} label="Online & Listening" />
+              <div className="max-w-md mx-auto">
+                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+                  Interactive Autonomous Agent
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                  Superagent can search Google, open a real Playwright browser beside you, and execute commands in your container.
+                </p>
+              </div>
+
+              <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2 pt-2">
                 {STARTERS.map((s) => (
                   <button
                     key={s}
                     onClick={() => submit(s)}
-                    className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs text-muted-foreground transition hover:border-primary/40 hover:bg-primary/10 hover:text-foreground"
                   >
-                    {s}
+                    $ {s}
                   </button>
                 ))}
               </div>
@@ -282,13 +369,70 @@ function SuperagentChat() {
                   (busy && message.id === messages[messages.length - 1]?.id ? (
                     <LiveRun parts={parts} streaming startedAt={runStartedAt.current} />
                   ) : (
-                    <RunSummaryMessage parts={parts} messageId={message.id} />
+                    <RunSummaryMessage parts={parts} messageId={message.id} hideBody />
                   ))}
                 {text && (
                   <Message from={message.role === "user" ? "user" : "assistant"}>
-                    <MessageContent>
-                      <div className="whitespace-pre-wrap text-sm leading-6">{text}</div>
-                    </MessageContent>
+                    {message.role === "assistant" ? (
+                      <div className="w-full rounded-xl border border-white/10 bg-[#0d131c] p-4 text-foreground shadow-lg space-y-3">
+                        <div className="flex items-center justify-between pb-2 border-b border-white/5 font-mono text-[11px] text-muted-foreground select-none">
+                          <div className="flex items-center gap-2">
+                            <AgentOrb
+                              size={18}
+                              state={
+                                busy && message.id === messages[messages.length - 1]?.id
+                                  ? "working"
+                                  : "idle"
+                              }
+                            />
+                            <span className="font-semibold text-primary">Superagent</span>
+                            <span className="text-white/20">·</span>
+                            <span className="text-[10px] text-emerald-400">Autonomous Core</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(text);
+                              toast.success("Output copied to clipboard");
+                            }}
+                            className="flex items-center gap-1 rounded bg-white/5 px-2 py-0.5 text-[10px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground border border-white/5"
+                            title="Copy output"
+                          >
+                            <Copy className="h-3 w-3" />
+                            <span>Copy</span>
+                          </button>
+                        </div>
+
+                        <div className="prose prose-invert max-w-none text-xs sm:text-sm leading-relaxed overflow-x-auto">
+                          <MessageResponse>{text}</MessageResponse>
+                        </div>
+
+                        {/* Perplexity-style Research Sources Ribbon */}
+                        {getSources(parts).length > 0 && (
+                          <div className="mt-3 flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-white/5">
+                            <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-1 mr-1">
+                              <Search className="h-3 w-3 text-cyan-400" /> Sources:
+                            </span>
+                            {getSources(parts).map((s, idx) => (
+                              <a
+                                key={idx}
+                                href={s.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-mono text-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-300 hover:underline border border-cyan-500/20 transition-colors"
+                              >
+                                <span className="max-w-[140px] truncate">{s.title}</span>
+                                <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <MessageContent className="bg-primary text-primary-foreground font-medium rounded-xl px-4 py-2.5 text-xs sm:text-sm shadow-md">
+                        <div className="whitespace-pre-wrap">{text}</div>
+                      </MessageContent>
+                    )}
                   </Message>
                 )}
                 {message.role === "assistant" &&
@@ -311,7 +455,7 @@ function SuperagentChat() {
                         <img
                           src={p.output.screenshot}
                           alt={p.output.title ? `Screenshot of ${p.output.title}` : "Screenshot"}
-                          className="w-full max-w-md rounded-xl border border-border shadow-lg"
+                          className="w-full max-w-md rounded-xl border border-white/15 shadow-xl"
                           loading="lazy"
                         />
                       </a>
@@ -321,21 +465,34 @@ function SuperagentChat() {
           })}
         </div>
 
-        <div className="border-t border-border p-3">
+        {/* Replit Elevated Agent Composer */}
+        <div className="border-t border-white/10 bg-black/40 p-3">
           <PromptInput
             onSubmit={() => submit(input)}
             className={
               busy
-                ? "border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.14)]"
-                : "border-border bg-background/30"
+                ? "border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.18)] bg-[#0d1219]"
+                : "border-white/10 bg-[#0d1219] focus-within:border-primary/50"
             }
           >
             <PromptInputTextarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask Superagent anything — she will search, browse and run it for real"
+              placeholder="Ask Superagent anything — she will search, code, browse and run it..."
+              className="font-mono text-xs sm:text-sm"
             />
-            <PromptInputFooter className="justify-end">
+            <PromptInputFooter className="flex items-center justify-between pt-2">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground/70">
+                <span className="hidden sm:inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 border border-white/5">
+                  🌐 Web
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 border border-white/5">
+                  🖥️ VM
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 border border-white/5">
+                  ⚡ Bash
+                </span>
+              </div>
               <PromptInputSubmit
                 status={busy ? "streaming" : undefined}
                 onClick={busy ? () => stop() : undefined}
@@ -346,6 +503,7 @@ function SuperagentChat() {
         <AdStrip slot="7391204865" placement="bar" />
       </section>
 
+      {/* Right: Replit Live Browser / Environment View */}
       <section
         className={`min-h-0 w-full flex-col lg:flex lg:max-w-md ${
           mobileView === "browser" ? "flex flex-1" : "hidden"
@@ -356,3 +514,4 @@ function SuperagentChat() {
     </div>
   );
 }
+

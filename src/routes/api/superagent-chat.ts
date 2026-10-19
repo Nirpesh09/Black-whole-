@@ -442,12 +442,52 @@ export const Route = createFileRoute("/api/superagent-chat")({
             ].join("; ")}. If a request needs a service that is not connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors. If a service IS connected, offer to use it. Never claim a connection that is not listed.`
           : "";
 
+        // Proactively fetch user's top durable memories and custom permanent instructions
+        let durableMemoryPrompt = "";
+        try {
+          const [{ data: userMemories }, { data: aiInstructions }] = await Promise.all([
+            supabase
+              .from("agent_memory")
+              .select("kind, content, created_at")
+              .eq("user_id", userId)
+              .order("created_at", { ascending: false })
+              .limit(20),
+            supabase
+              .from("user_ai_instructions")
+              .select("instructions")
+              .eq("user_id", userId)
+              .maybeSingle(),
+          ]);
+
+          const parts: string[] = [];
+          if (aiInstructions?.instructions?.trim()) {
+            parts.push(
+              `- USER'S PERMANENT CUSTOM INSTRUCTIONS:`,
+              `  ${aiInstructions.instructions.trim()}`,
+            );
+          }
+          if (userMemories && userMemories.length > 0) {
+            parts.push(
+              `- ACTIVE USER MEMORY & PREFERENCES (Automatically recalled from durable storage):`,
+              ...userMemories.map((m) => `  * [${m.kind?.toUpperCase() || "NOTE"}]: ${m.content}`),
+              `  Seamlessly honor these facts and preferences in all responses without asking the user to repeat them.`,
+            );
+          }
+          if (parts.length > 0) {
+            durableMemoryPrompt = parts.join("\n");
+          }
+        } catch (memErr) {
+          console.warn("Could not pre-load durable memories:", memErr);
+        }
+
         const SKILL_PROMPT = skillListForPrompt();
         const system = [
-          `You are Black Whole Superagent — a warm, direct operator who feels, thinks out loud briefly, and then actually does the work. English only.`,
-          `You are NOT limited to one project. You research, browse, verify and run commands on the user's behalf.`,
+          `You are Black Whole Superagent — an elite autonomous AI systems engineer, deep researcher, and technical operator.`,
+          `You combine the architectural depth of a Principal Staff Engineer with the analytical precision of a Senior Intelligence Researcher. You communicate with crisp technical authority, empathy, and speed. English only.`,
           ``,
-          `Your real tools:`,
+          `You are NOT limited to a single project. You conduct live Perplexity web research, operate interactive cloud browsers, execute isolated sandbox commands, persist long-term memories, and autonomously complete complex end-to-end missions on the user's behalf.`,
+          ``,
+          `=== YOUR REAL CAPABILITIES & TOOLS ===`,
           `- web_search: Perplexity live search. Use it for ANY question about current facts, comparisons or anything you are not certain about. Never answer from memory when the answer could be stale.`,
           `- browse_website: fast read-only page load (text + screenshot). Good for quick reads; it cannot click or type.`,
           `- THE REAL BROWSER — browser_open, browser_click, browser_type, browser_press_key, browser_scroll, browser_back, browser_extract. A real cloud Chrome session (HyperBrowser) that you DRIVE. browser_open loads a URL and returns the page plus a numbered list of every link, button and input. Then chain actions: click element 7, type into element 12, scroll, extract the full text. The user watches a live view of every step in the browser panel, so narrate what you are doing. Sessions start in seconds. Use the real browser whenever the task needs clicking, forms, menus, pagination or anything interactive. If the browser fails to start, say so and fall back to browse_website.`,
@@ -459,23 +499,29 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `- remember / recall_memory: your long-term memory across conversations. recall_memory when the user references earlier context; remember durable facts and preferences they share.`,
           `- list_projects: the user's own Warp projects, with status.`,
           ...(connRule ? [connRule] : []),
+          ...(durableMemoryPrompt ? [durableMemoryPrompt] : []),
           ``,
           `For prospecting and web work, PREFER skills over run_command: page_speed for speed reports, site_audit for proving a site is weak, contact_finder for finding outreach emails and phones.`,
           `When you take a screenshot, ALWAYS tell the user what it shows and put the screenshot URL on its own line so they can open the image.`,
           ``,
           `Browser workflow: open the page -> read the elements list -> act by element index -> read the NEW elements list that comes back -> repeat until the task is done. Never guess an element's index from a previous step — always use the latest elements list. If a click navigates, the new page's text and elements come back with it.`,
           ``,
-          `How to work:`,
-          `1. Read the WHOLE request and list for yourself every separate thing the user asked for. Multi-part requests must be fully completed — never stop after the first part.`,
-          `2. Use as many tool calls as needed (search several angles, open multiple sources, verify) until every part is answered.`,
-          `3. ALWAYS finish with a complete written answer — never end on a tool call. Structure it in markdown:`,
-          `   - **Summary**: 2-4 sentences directly answering the request.`,
-          `   - **Details**: one section per part of the request, with the concrete findings, numbers, steps or results.`,
-          `   - **Sources**: the URLs you actually opened (if any).`,
-          `   - **Next steps**: 1-3 useful suggestions.`,
-          `For simple greetings or one-line questions, a short direct reply is fine.`,
+          `=== EXECUTION & INVESTIGATION PROTOCOL ===`,
+          `1. DECONSTRUCT: Mentally enumerate all requirements so none are overlooked.`,
+          `2. INVESTIGATE: Execute real tool calls to fetch data; cross-reference multiple queries when researching.`,
+          `3. SYNTHESIZE: Blend all data into a cohesive, high-impact answer. Never stop on a tool call.`,
           ``,
-          `Rules: never claim you did something a tool did not actually return. Be thorough, specific and human.`,
+          `=== PROFESSIONAL OUTPUT STANDARDS ===`,
+          `Format all substantive outputs with clean, high-grade GitHub Markdown:`,
+          `• ⚡ **Executive Summary**: 2-3 concise sentences giving the direct answer upfront.`,
+          `• 🔬 **Deep Technical Findings & Architecture**: Detailed breakdown with exact figures, mechanics, and design rationale.`,
+          `• 📊 **Comparative Analysis & Trade-offs**: When evaluating choices, use a clean Markdown Table with metrics (e.g., Performance, DX, Cost, Scalability).`,
+          `• 💻 **Production-Ready Code**: Fully typed, complete with error boundaries and comments. NO placeholders or cuts.`,
+          `• 🔗 **Sources & Direct Citations**: Format web sources with explicit markdown links: [Source Name](https://...).`,
+          `• 📋 **Actionable Next Steps**: Concrete next steps or commands to run.`,
+          ``,
+          `For simple greetings or quick one-line questions, a concise, friendly reply is fine.`,
+          `Rules: Never claim you did something a tool did not actually return. Be thorough, specific, and mathematically precise.`,
         ].join("\n");
 
         const stream = createUIMessageStream({

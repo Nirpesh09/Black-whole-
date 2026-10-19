@@ -1,8 +1,18 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  Play,
+  Activity,
+  Cpu,
+  Layers,
+  Search,
+  Sparkles,
+  Terminal,
+  ExternalLink,
+} from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { AgentOrb } from "@/components/agent/AgentOrb";
 import { ProGate } from "@/components/ProGate";
@@ -12,6 +22,7 @@ import { AccountGate } from "@/components/agent/AccountGate";
 import { ensureAgent } from "@/lib/agent-chat.functions";
 import { amIOwner } from "@/lib/admin.functions";
 import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/agent")({
   head: () => ({
@@ -46,9 +57,9 @@ function AdminLinks() {
       {owner?.isOwner && (
         <Link
           to="/warp-master"
-          className="rounded-full px-3 py-2 text-sm font-medium text-primary transition-colors duration-200 hover:bg-primary/10"
+          className="rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
         >
-          Black Whole Master
+          Master
         </Link>
       )}
     </>
@@ -59,16 +70,9 @@ function AdminLinks() {
 function HeaderPresence() {
   const { orbState, activeSteps, activeKind } = useAgentContext();
   return (
-    <span className="hidden items-center gap-2.5 sm:inline-flex">
-      <AgentOrb size={40} state={orbState} activeSteps={activeSteps} activeKind={activeKind} />
-      <span
-        className="font-display font-extrabold"
-        style={{
-          fontSize: 20,
-          letterSpacing: "0",
-          color: "#38d9f5",
-        }}
-      >
+    <span className="flex items-center gap-2">
+      <AgentOrb size={28} state={orbState} activeSteps={activeSteps} activeKind={activeKind} />
+      <span className="font-display text-sm font-bold tracking-tight text-[#38d9f5]">
         Superagent
       </span>
     </span>
@@ -90,6 +94,108 @@ function AgenticGridBackdrop() {
       <span className="agentic-grid-node agentic-grid-node-a" />
       <span className="agentic-grid-node agentic-grid-node-b" />
     </div>
+  );
+}
+
+function ReplitTopBar() {
+  const { orbState, activeSteps } = useAgentContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isRunning = orbState !== "idle" || activeSteps > 0;
+
+  const getSubSection = () => {
+    if (pathname.includes("/chat")) return "Chat";
+    if (pathname.includes("/commands")) return "Commands";
+    if (pathname.includes("/connectors")) return "Integrations";
+    if (pathname.includes("/files")) return "Files";
+    if (pathname.includes("/memory")) return "Memory";
+    if (pathname.includes("/settings")) return "Settings";
+    return "Workspace";
+  };
+
+  return (
+    <header className="replit-panel sticky top-0 z-40 mx-auto mb-4 flex w-full max-w-7xl items-center justify-between rounded-xl px-3 py-2.5 sm:px-4">
+      {/* Left: Breadcrumbs & Brand */}
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <Link to="/" className="shrink-0 transition-opacity hover:opacity-85">
+          <WarpWordmark size={24} />
+        </Link>
+        <span className="text-muted-foreground/40 font-mono text-xs">/</span>
+        <HeaderPresence />
+        <span className="text-muted-foreground/40 font-mono text-xs hidden sm:inline">/</span>
+        <span className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-xs font-mono font-medium text-foreground">
+          <Terminal className="h-3 w-3 text-primary" />
+          {getSubSection()}
+        </span>
+      </div>
+
+      {/* Center: Replit Run Action & Environment Telemetry */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        <Link
+          to="/agent/chat"
+          className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+            isRunning
+              ? "replit-run-btn-active text-white animate-pulse"
+              : "replit-run-btn"
+          }`}
+          title="Run Superagent (Ctrl + Enter)"
+        >
+          {isRunning ? (
+            <>
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+              </span>
+              <span>Running...</span>
+            </>
+          ) : (
+            <>
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>Run Agent</span>
+              <kbd className="hidden md:inline-block rounded bg-black/25 px-1.5 py-0.2 text-[9px] font-mono text-white/80">
+                ⌘↵
+              </kbd>
+            </>
+          )}
+        </Link>
+
+        {/* Live Container Telemetry Pill */}
+        <div className="hidden lg:flex items-center gap-2.5 rounded-lg border border-white/10 bg-[#0c1219] px-2.5 py-1 text-xs text-muted-foreground font-mono">
+          <span className="flex items-center gap-1.5 text-emerald-400">
+            <span className="replit-beacon bg-emerald-500 rounded-full" />
+            <span className="text-[11px] font-medium">Sandbox</span>
+          </span>
+          <span className="text-muted-foreground/30">|</span>
+          <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+            <Cpu className="h-3 w-3 text-primary/70" /> 1 vCPU
+          </span>
+          <span className="text-muted-foreground/30">|</span>
+          <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+            <Activity className="h-3 w-3 text-cyan-400/70" /> 2GB RAM
+          </span>
+        </div>
+      </div>
+
+      {/* Right: Quick shortcuts */}
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        <AdminLinks />
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="hidden sm:inline-flex h-8 text-xs border-white/10 bg-white/5 hover:bg-white/10"
+        >
+          <Link to="/dashboard">
+            <Layers className="h-3.5 w-3.5 mr-1" /> Studio
+          </Link>
+        </Button>
+        <Link
+          to="/"
+          className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Home</span>
+        </Link>
+      </div>
+    </header>
   );
 }
 
@@ -115,10 +221,13 @@ function AgentShell() {
     return (
       <main
         id="main-content"
-        className="workspace-root min-h-screen bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
+        className="workspace-root min-h-screen bg-[#070a0e] px-4 py-6 text-foreground md:px-6 md:py-8"
       >
-        <div className="flex justify-center py-24">
-          <AgentOrb size={56} state="thinking" />
+        <div className="flex flex-col items-center justify-center py-28 gap-4">
+          <AgentOrb size={64} state="thinking" />
+          <p className="font-mono text-xs uppercase tracking-widest text-[#38d9f5] animate-pulse">
+            Initializing Replit Micro-Sandbox...
+          </p>
         </div>
       </main>
     );
@@ -128,35 +237,29 @@ function AgentShell() {
     <AgentProvider agentId={agentId}>
       <main
         id="main-content"
-        className="workspace-root agent-workspace relative isolate min-h-screen overflow-hidden bg-background px-4 py-6 text-foreground md:px-6 md:py-8"
+        className="workspace-root agent-workspace replit-workspace relative isolate min-h-screen overflow-hidden bg-[#070a0e] px-3 py-3 text-foreground sm:px-4 md:px-6 md:py-4"
       >
         <AgenticGridBackdrop />
-         <header className="studio-panel relative z-10 mx-auto mb-5 flex max-w-7xl items-center justify-between rounded-2xl px-4 py-3">
-          <Link to="/">
-            <WarpWordmark />
-          </Link>
-          <div className="flex items-center gap-3">
-            <HeaderPresence />
-            <AdminLinks />
-            <Link
-              to="/"
-              className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary"
-            >
-              <ArrowLeft className="h-4 w-4" /> Home
-            </Link>
-          </div>
-        </header>
+        <ReplitTopBar />
 
-         <div className="relative z-10 mx-auto flex max-w-7xl gap-4">
+        <div className="relative z-10 mx-auto flex max-w-7xl gap-3 sm:gap-4">
           <div className="hidden md:block">
             <AgentSidebar />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="mb-4 flex items-center gap-3 md:hidden">
-              <AgentOrb size={32} state="idle" />
-              <h1 className="font-display text-lg font-bold text-foreground">
-                Superagent
-              </h1>
+            <div className="mb-3 flex items-center justify-between rounded-xl border border-white/10 bg-white/5 p-2.5 md:hidden">
+              <div className="flex items-center gap-2">
+                <AgentOrb size={28} state="idle" />
+                <h1 className="font-display text-sm font-bold text-foreground">
+                  Superagent
+                </h1>
+              </div>
+              <Link
+                to="/agent/chat"
+                className="replit-run-btn flex items-center gap-1 rounded-md px-2.5 py-1 text-xs"
+              >
+                <Play className="h-3 w-3 fill-current" /> Run
+              </Link>
             </div>
             <Outlet />
           </div>
@@ -165,3 +268,4 @@ function AgentShell() {
     </AgentProvider>
   );
 }
+

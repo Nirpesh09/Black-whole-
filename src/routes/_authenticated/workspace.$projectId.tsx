@@ -359,17 +359,17 @@ function Workspace() {
             </Button>
           </div>
           {busy && (
-            <span className="mr-1 hidden items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium xl:flex">
+            <span className="mr-1 hidden items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-mono font-medium text-primary xl:flex">
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{
-                  background: activity?.phase ? PHASE_HUE[activity.phase.phase] : "#94a3b8",
-                  boxShadow: `0 0 8px ${activity?.phase ? PHASE_HUE[activity.phase.phase] : "#94a3b8"}`,
+                  background: activity?.phase ? PHASE_HUE[activity.phase.phase] : "#38d9f5",
+                  boxShadow: `0 0 8px ${activity?.phase ? PHASE_HUE[activity.phase.phase] : "#38d9f5"}`,
                   animation: "fx-dot 1.2s ease-in-out infinite",
                 }}
               />
-              <span className="font-medium text-indigo-700">
-                {activity?.phase ? activity.phase.note : "Agent working"}
+              <span className="font-medium text-foreground">
+                {activity?.phase ? activity.phase.note : "Agent working..."}
               </span>
             </span>
           )}
@@ -489,6 +489,14 @@ function Workspace() {
               )}
             </div>
             <div className="flex items-center gap-2">
+              {html && view === "preview" && (
+                <div className="hidden lg:flex items-center gap-1.5 rounded-md border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-[11px] text-muted-foreground shadow-inner">
+                  <span className="text-emerald-400 text-xs">🔒</span>
+                  <span className="text-foreground/80 truncate max-w-[200px]">
+                    {projectQ.data?.slug ? `${projectQ.data.slug}.cosmic.host` : `localhost:3000`}
+                  </span>
+                </div>
+              )}
               {html && view === "preview" && (
                 <div
                   role="group"

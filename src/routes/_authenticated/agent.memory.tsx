@@ -104,21 +104,21 @@ function AiInstructions() {
   }
 
   return (
-    <div className="rounded-2xl border p-6" style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}>
+    <div className="replit-panel rounded-2xl border border-white/10 p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-bold" style={{ color: "#1A1A1A" }}>
+          <h2 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-primary" />
             How the AI should work
           </h2>
-          <p className="mt-0.5 text-sm" style={{ color: "#6B6B6B" }}>
+          <p className="mt-0.5 text-xs font-mono text-muted-foreground">
             Tell the agent how to behave — tone, rules, preferences. It remembers these forever, across all chats.
           </p>
         </div>
         {!editing && !loading && (
           <button
             onClick={() => setEditing(true)}
-            className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-white transition hover:opacity-90"
-            style={{ background: "#6366F1" }}
+            className="replit-run-btn rounded-lg px-3 py-1.5 text-xs font-mono font-semibold text-white transition hover:opacity-90"
           >
             {instructions ? "Edit" : "Add"}
           </button>
@@ -127,7 +127,7 @@ function AiInstructions() {
       <div className="mt-4">
         {loading ? (
           <div className="flex justify-center py-6">
-            <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#6366F1" }} />
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
           </div>
         ) : editing ? (
           <>
@@ -137,15 +137,13 @@ function AiInstructions() {
               rows={5}
               maxLength={5000}
               placeholder="e.g. Always explain code briefly before making changes."
-              className="w-full rounded-xl border p-3 text-sm focus:outline-none focus:ring-2"
-              style={{ borderColor: "#E5E5E0", color: "#1A1A1A" }}
+              className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-xs font-mono text-foreground placeholder:text-muted-foreground/50 focus:border-primary/50 focus:outline-none"
             />
             <div className="mt-2 flex gap-2">
               <button
                 onClick={() => void save()}
                 disabled={saving}
-                className="rounded-lg px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
-                style={{ background: "#6366F1" }}
+                className="replit-run-btn rounded-lg px-4 py-2 text-xs font-mono font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
               >
                 {saving ? "Saving…" : "Save instructions"}
               </button>
@@ -154,19 +152,18 @@ function AiInstructions() {
                   setDraft(instructions);
                   setEditing(false);
                 }}
-                className="rounded-lg border px-4 py-2 text-sm font-medium transition"
-                style={{ borderColor: "#E5E5E0", color: "#6B6B6B" }}
+                className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-mono text-muted-foreground hover:bg-white/10 hover:text-foreground transition"
               >
                 Cancel
               </button>
             </div>
           </>
         ) : instructions ? (
-          <div className="rounded-xl p-4 text-sm whitespace-pre-wrap" style={{ background: "#F7F7F5", color: "#1A1A1A" }}>
+          <div className="rounded-xl border border-white/10 bg-[#0d1219] p-4 text-xs font-mono leading-relaxed text-foreground whitespace-pre-wrap">
             {instructions}
           </div>
         ) : (
-          <p className="text-sm" style={{ color: "#9A9A94" }}>
+          <p className="text-xs font-mono text-muted-foreground/70">
             No instructions set yet. Click Add to tell the agent how you want it to work.
           </p>
         )}
@@ -228,36 +225,37 @@ function SavedFacts({ agentId }: { agentId: string }) {
   }
 
   return (
-    <div className="rounded-2xl border p-6" style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}>
+  return (
+    <div className="replit-panel rounded-2xl border border-white/10 p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-bold" style={{ color: "#1A1A1A" }}>
+          <h2 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-primary" />
             Saved Facts
           </h2>
-          <p className="mt-0.5 text-sm" style={{ color: "#6B6B6B" }}>
-            Key facts that persist across all conversations.
+          <p className="mt-0.5 text-xs font-mono text-muted-foreground">
+            Key facts and user instructions that persist across all conversations.
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             onClick={() => {
               setAdding((v) => !v);
               setExpanded(true);
             }}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-white transition hover:opacity-90"
-            style={{ background: "#6366F1" }}
+            className="replit-run-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-mono font-semibold text-white transition hover:opacity-90"
           >
-            <Plus className="h-4 w-4" /> Add
+            <Plus className="h-3.5 w-3.5" /> Add
           </button>
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="rounded-lg p-1.5 transition hover:bg-[#F3F3F1]"
+            className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
             aria-label="Toggle facts"
           >
             {expanded ? (
-              <ChevronDown className="h-4 w-4" style={{ color: "#6B6B6B" }} />
+              <ChevronDown className="h-4 w-4" />
             ) : (
-              <ChevronRight className="h-4 w-4" style={{ color: "#6B6B6B" }} />
+              <ChevronRight className="h-4 w-4" />
             )}
           </button>
         </div>
@@ -275,14 +273,12 @@ function SavedFacts({ agentId }: { agentId: string }) {
                   if (e.key === "Enter") save();
                   if (e.key === "Escape") setAdding(false);
                 }}
-                placeholder="e.g. I prefer minimal, light-themed designs"
-                className="flex-1 rounded-lg border px-3 py-2 text-sm outline-none focus:border-[#6366F1]"
-                style={{ borderColor: "#E5E5E0", color: "#1A1A1A" }}
+                placeholder="e.g. I prefer minimal, dark-themed interfaces with neon accents"
+                className="flex-1 rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs font-mono text-foreground outline-none focus:border-primary/50"
               />
               <button
                 onClick={save}
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-white"
-                style={{ background: "#6366F1" }}
+                className="replit-run-btn rounded-lg px-3 py-2 text-xs font-mono font-semibold text-white"
               >
                 Save
               </button>
@@ -291,19 +287,18 @@ function SavedFacts({ agentId }: { agentId: string }) {
 
           {loading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#6366F1" }} />
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
             </div>
           ) : facts.length === 0 ? (
-            <div className="flex flex-col items-center py-10 text-center">
-              <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl" style={{ background: "rgba(99,102,241,0.12)" }}>
-                <Sparkles className="h-6 w-6" style={{ color: "#6366F1" }} />
+            <div className="flex flex-col items-center py-8 text-center">
+              <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-primary">
+                <Sparkles className="h-5 w-5" />
               </div>
-              <p className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>
-                No saved facts
+              <p className="text-xs font-mono font-semibold text-foreground">
+                No saved facts yet
               </p>
-              <p className="mt-1 max-w-sm text-sm" style={{ color: "#6B6B6B" }}>
-                Important facts are auto-extracted from conversations, or you can add them
-                manually.
+              <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                Important facts are automatically extracted during conversations or added manually.
               </p>
             </div>
           ) : (
@@ -311,16 +306,15 @@ function SavedFacts({ agentId }: { agentId: string }) {
               {facts.map((f) => (
                 <span
                   key={f.id}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-sm"
-                  style={{ background: "#F3F3F1", color: "#1A1A1A" }}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/10 bg-[#0d1219] px-3 py-1.5 text-xs font-mono text-foreground"
                 >
                   <span className="truncate">{f.content}</span>
                   <button
                     onClick={() => remove(f.id)}
                     aria-label="Remove fact"
-                    className="shrink-0 text-[#9A9A94] transition hover:text-[#DC2626]"
+                    className="shrink-0 text-muted-foreground/60 transition hover:text-destructive"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3 w-3" />
                   </button>
                 </span>
               ))}
@@ -394,40 +388,40 @@ function DailySessions({ agentId }: { agentId: string }) {
   const todayKey = ymd(today);
 
   return (
-    <div className="rounded-2xl border p-6" style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}>
+    <div className="replit-panel rounded-2xl border border-white/10 p-6">
       <div className="mb-1 flex items-center gap-2">
-        <CalendarDays className="h-5 w-5" style={{ color: "#6366F1" }} />
-        <h2 className="text-lg font-bold" style={{ color: "#1A1A1A" }}>
-          Daily Sessions
+        <CalendarDays className="h-4 w-4 text-primary" />
+        <h2 className="text-lg font-bold font-display text-foreground">
+          Daily Sessions Activity
         </h2>
       </div>
-      <p className="mb-4 text-sm" style={{ color: "#6B6B6B" }}>
-        A summary of each day's conversations.
+      <p className="mb-4 text-xs font-mono text-muted-foreground">
+        Audit trail and daily message volume across all conversations.
       </p>
 
       <div className="mb-3 flex items-center justify-between">
         <button
           onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}
-          className="rounded-lg p-1.5 transition hover:bg-[#F3F3F1]"
+          className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
           aria-label="Previous month"
         >
-          <ChevronLeft className="h-4 w-4" style={{ color: "#6B6B6B" }} />
+          <ChevronLeft className="h-4 w-4" />
         </button>
-        <div className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+        <div className="text-xs font-mono font-semibold text-foreground uppercase tracking-wider">
           {MONTHS[cursor.getMonth()]} {cursor.getFullYear()}
         </div>
         <button
           onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}
-          className="rounded-lg p-1.5 transition hover:bg-[#F3F3F1]"
+          className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
           aria-label="Next month"
         >
-          <ChevronRight className="h-4 w-4" style={{ color: "#6B6B6B" }} />
+          <ChevronRight className="h-4 w-4" />
         </button>
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((w) => (
-          <div key={w} className="py-1 text-[11px] font-semibold uppercase" style={{ color: "#9A9A94" }}>
+          <div key={w} className="py-1 font-mono text-[10px] font-semibold uppercase text-muted-foreground/60">
             {w}
           </div>
         ))}
@@ -442,22 +436,19 @@ function DailySessions({ agentId }: { agentId: string }) {
               key={key}
               onClick={() => pickDay(d)}
               disabled={!has}
-              className={`relative aspect-square rounded-lg text-sm transition ${
-                has ? "hover:bg-[rgba(99,102,241,0.12)]" : "cursor-default"
+              className={`relative aspect-square rounded-lg font-mono text-xs transition ${
+                has ? "hover:border-primary/50 hover:bg-primary/10 cursor-pointer" : "cursor-default text-muted-foreground/30"
               }`}
               style={{
-                background: isSelected ? "rgba(99,102,241,0.16)" : isToday ? "#F3F3F1" : "transparent",
-                color: has ? "#1A1A1A" : "#C4C4BE",
-                border: isToday ? "1px solid #6366F1" : "1px solid transparent",
+                background: isSelected ? "rgba(56,217,245,0.2)" : isToday ? "rgba(255,255,255,0.06)" : "transparent",
+                color: has ? "#f0f4f8" : "inherit",
+                border: isToday ? "1px solid #38d9f5" : isSelected ? "1px solid #38d9f5" : "1px solid rgba(255,255,255,0.05)",
                 fontWeight: isToday ? 700 : 400,
               }}
             >
               {d.getDate()}
               {has && (
-                <span
-                  className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full"
-                  style={{ background: "#6366F1" }}
-                />
+                <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-400" />
               )}
             </button>
           );
@@ -465,45 +456,45 @@ function DailySessions({ agentId }: { agentId: string }) {
       </div>
 
       {selected && (
-        <div className="mt-5 rounded-xl border p-4" style={{ borderColor: "#E5E5E0", background: "#FAFAF8" }}>
+        <div className="mt-5 rounded-xl border border-white/10 bg-[#0d1219] p-4 font-mono text-xs">
           {loadingSummary ? (
             <div className="flex justify-center py-4">
-              <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#6366F1" }} />
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
             </div>
           ) : summary ? (
             <>
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+                <span className="font-semibold text-foreground">
                   {new Date(summary.date + "T12:00:00").toLocaleDateString(undefined, {
                     weekday: "long",
                     month: "long",
                     day: "numeric",
                   })}
                 </span>
-                <span className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: "rgba(99,102,241,0.12)", color: "#6366F1" }}>
+                <span className="rounded bg-primary/15 border border-primary/25 px-2 py-0.5 text-[10px] text-primary">
                   {summary.conversations} conversation{summary.conversations === 1 ? "" : "s"}
                 </span>
-                <span className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: "#F3F3F1", color: "#6B6B6B" }}>
+                <span className="rounded bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] text-muted-foreground">
                   {summary.totalMessages} messages
                 </span>
                 {Object.entries(summary.intents).map(([k, v]) => (
-                  <span key={k} className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: "#F3F3F1", color: "#6B6B6B" }}>
+                  <span key={k} className="rounded bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] text-muted-foreground">
                     {k}: {v}
                   </span>
                 ))}
               </div>
               {summary.prompts.length > 0 ? (
-                <ul className="space-y-1">
+                <ul className="space-y-1.5 mt-3 pt-2 border-t border-white/5">
                   {summary.prompts.map((p, i) => (
-                    <li key={i} className="flex gap-2 text-sm" style={{ color: "#1A1A1A" }}>
-                      <span style={{ color: "#9A9A94" }}>•</span>
-                      <span className="truncate">{p}</span>
+                    <li key={i} className="flex gap-2 text-xs text-muted-foreground">
+                      <span className="text-primary font-bold">&gt;</span>
+                      <span className="truncate text-foreground/90">{p}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm" style={{ color: "#6B6B6B" }}>
-                  No user prompts recorded this day.
+                <p className="text-xs text-muted-foreground/60">
+                  No user prompts recorded for this day.
                 </p>
               )}
             </>
@@ -513,3 +504,4 @@ function DailySessions({ agentId }: { agentId: string }) {
     </div>
   );
 }
+
