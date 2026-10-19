@@ -15,8 +15,8 @@ import { startCodexLogin } from "@/lib/codex-login.functions";
 import { PROVIDERS, providerDef } from "@/lib/providers.catalog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-/** The 3 shortcuts surfaced by the "Free API" quick picker, in this order. */
-const FREE_API_QUICK_IDS = ["google", "openrouter", "custom"] as const;
+/** The 4 shortcuts surfaced by the "Free API" quick picker, in this order. */
+const FREE_API_QUICK_IDS = ["google", "groq", "openrouter", "custom"] as const;
 
 /**
  * Provider popup — connect your own API keys.

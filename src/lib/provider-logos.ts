@@ -11,6 +11,7 @@ import mistralLogo from "@lobehub/icons-static-svg/icons/mistral-color.svg";
 import openrouterLogo from "@lobehub/icons-static-svg/icons/openrouter-color.svg";
 import deepseekLogo from "@lobehub/icons-static-svg/icons/deepseek-color.svg";
 import togetherLogo from "@lobehub/icons-static-svg/icons/together-color.svg";
+import groqLogo from "@lobehub/icons-static-svg/icons/groq.svg";
 import bedrockLogo from "@lobehub/icons-static-svg/icons/bedrock-color.svg";
 
 export const PROVIDER_LOGOS: Record<string, string> = {
@@ -18,6 +19,7 @@ export const PROVIDER_LOGOS: Record<string, string> = {
   anthropic: anthropicLogo,
   google: geminiLogo,
   mistral: mistralLogo,
+  groq: groqLogo,
   openrouter: openrouterLogo,
   deepseek: deepseekLogo,
   together: togetherLogo,
