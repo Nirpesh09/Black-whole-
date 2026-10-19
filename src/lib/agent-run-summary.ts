@@ -1,6 +1,6 @@
 // Reads the real end-of-run record out of a streamed agent run.
 //
-// Every field comes from something the server actually observed while it worked:
+// Every field here comes from something the server observed while it worked:
 // the classified intent, the final task list, real per-file diffs, the commands
 // that ran with their true exit codes, the last verification verdict, and whether
 // the live preview was genuinely proven to answer. A model is never asked to
@@ -60,6 +60,17 @@ export type PreviewInfo = {
   reason?: string;
   error?: string;
 };
+
+/** Return true only for absolute HTTP(S) preview URLs. */
+export function isUsablePreviewUrl(url: unknown): url is string {
+  if (typeof url !== "string" || url.trim().length === 0) return false;
+  try {
+    const parsed = new URL(url);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
 
 /** The latest `data-summary` part, or null if the run has not produced one. */
 export function summaryFromParts(parts: AnyPart[]): RunSummary | null {
@@ -133,8 +144,8 @@ export function formatBytes(bytes: number): string {
 
 /**
  * Whether the run genuinely finished clean. Verification must explicitly pass.
- * When a preview is reported, it must be ready and have a usable URL. A null
- * preview is allowed for non-web work; it does not establish preview readiness.
+ * When a preview is reported, it must be ready and have a safe usable URL. A
+ * null preview is allowed for non-web work; it does not establish readiness.
  * Failed commands remain issues even if later checks pass.
  */
 export function summaryVerdict(summary: RunSummary): {
@@ -150,9 +161,7 @@ export function summaryVerdict(summary: RunSummary): {
   }
   if (
     summary.preview &&
-    (summary.preview.ready !== true ||
-      typeof summary.preview.url !== "string" ||
-      summary.preview.url.trim().length === 0)
+    (summary.preview.ready !== true || !isUsablePreviewUrl(summary.preview.url))
   ) {
     reasons.push("live preview could not be verified");
   }
