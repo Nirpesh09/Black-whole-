@@ -519,10 +519,6 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const nvidia = nvidiaGameProvider();
     if (nvidia) return nvidia;
   }
-  if (isAshnaModelRef(model)) {
-    if (!ashnaReady()) throw new Error("Ashna AI is not configured on this server.");
-    return ashnaProvider(model as string);
-  }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) return googleFirstProvider(modelId);
@@ -547,7 +543,6 @@ export function getModelProviderOptions(
   reasoning: "standard" | "deep" | "expert" = "standard",
 ) {
   if (isByok(model)) return undefined;
-  if (isAshnaModelRef(model)) return undefined;
   if (model === NVIDIA_GAME_MODEL_ID) return undefined;
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) {
@@ -658,129 +653,6 @@ export function nvidiaGameProvider() {
 export function nvidiaGameBrainReady(): boolean {
   return !!getNvidiaKey();
 }
-
-/* ────────────────────────────────────────────────────────────────────────
- * Ashna AI (api.ashna.ai) — platform-hosted models for Pro users.
- *
- * Black Whole holds several Ashna API keys server-side (ASHNA_API_KEYS,
- * comma-separated). Requests rotate across keys and fail over transparently:
- * when a key is out of credit (401/402/403 or an insufficient_quota body) or
- * rate limited (429), the SAME request is retried on the next key — the user
- * never sees the rotation. Only when every key is exhausted does an error
- * surface. Cooldowns keep dead keys out of the rotation for a while, then
- * let them back in (in case they were topped up).
- * ──────────────────────────────────────────────────────────────────────── */
-
-const ASHNA_BASE_URL = "https://api.ashna.ai/v1/api";
-
-function getAshnaKeys(): string[] {
-  const raw = process.env.ASHNA_API_KEYS ?? "";
-  return raw
-    .split(",")
-    .map((k) => k.trim())
-    .filter(Boolean);
-}
-
-/** True when this model id routes through Black Whole's Ashna keys. */
-export function isAshnaModelRef(model?: string | null): boolean {
-  return !!model && model.startsWith("ashna/");
-}
-
-/** True when the Ashna platform keys are configured (used for UI hints). */
-export function ashnaReady(): boolean {
-  return getAshnaKeys().length > 0;
-}
-
-/** key -> epoch ms when the key may be tried again (quota / rate-limit cooldown). */
-const ashnaKeyCooldown = new Map<string, number>();
-
-function ashnaUsableKeys(exclude: Set<string>): string[] {
-  const now = Date.now();
-  return getAshnaKeys().filter(
-    (k) => !exclude.has(k) && (ashnaKeyCooldown.get(k) ?? 0) <= now,
-  );
-}
-
-/**
- * Fetch wrapper with transparent key rotation. The request body is replayed
- * verbatim on each attempt with a different key; only string bodies are
- * retried (the AI SDK always sends JSON string bodies for chat).
- */
-function ashnaFetch(): typeof fetch {
-  return (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const rawBody = typeof init?.body === "string" ? (init.body as string) : undefined;
-    const replayable = init?.body === undefined || rawBody !== undefined;
-    const tried = new Set<string>();
-
-    for (;;) {
-      const keys = ashnaUsableKeys(tried);
-      if (!keys.length) {
-        throw new Error(
-          "All Ashna API keys are out of credit or rate-limited right now. Please try again in a little while.",
-        );
-      }
-      const key = keys[0]!;
-      tried.add(key);
-
-      let res: Response;
-      try {
-        res = await withIdleWatchdog()(input, {
-          ...init,
-          headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${key}` },
-          body: rawBody,
-        } as RequestInit);
-      } catch (e) {
-        // Network-level failure — try the next key without penalising this one.
-        if (!replayable || tried.size >= getAshnaKeys().length) throw e;
-        continue;
-      }
-      if (!replayable) return res;
-      if (res.ok) return res;
-
-      let errText = "";
-      try {
-        errText = await res.clone().text();
-      } catch {
-        /* unreadable body — decide on status alone */
-      }
-      const quotaGone =
-        res.status === 401 ||
-        res.status === 402 ||
-        res.status === 403 ||
-        /insufficient_quota|insufficient credit|out of credit|quota exceeded/i.test(errText);
-      if (quotaGone) {
-        // Out of credit or revoked — keep this key out for 30 minutes.
-        ashnaKeyCooldown.set(key, Date.now() + 30 * 60_000);
-        console.warn("[ashna] key out of credit, rotating to next key");
-        continue;
-      }
-      if (res.status === 429) {
-        ashnaKeyCooldown.set(key, Date.now() + 60_000);
-        console.warn("[ashna] key rate-limited, rotating to next key");
-        continue;
-      }
-      if (res.status >= 500) {
-        // Transient provider error — try the next key immediately.
-        console.warn(`[ashna] provider ${res.status}, trying next key`);
-        continue;
-      }
-      // Other 4xx (bad model id, bad request) would fail on every key — return as-is.
-      return res;
-    }
-  }) as typeof fetch;
-}
-
-/** OpenAI-compatible provider for one Ashna model, backed by the key pool. */
-function ashnaProvider(model: string) {
-  const apiId = model.slice("ashna/".length);
-  return createOpenAICompatible({
-    name: "ashna",
-    baseURL: ASHNA_BASE_URL,
-    supportsStructuredOutputs: true,
-    fetch: ashnaFetch(),
-  })(apiId);
-}
-
 /**
  * One text turn against the NVIDIA NIM serverless API
  * (OpenAI-compatible chat/completions on integrate.api.nvidia.com).

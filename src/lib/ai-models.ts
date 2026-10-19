@@ -72,40 +72,6 @@ export function findModel(id?: string | null): WarpModel {
   return WARP_MODELS.find((m) => m.id === id) ?? WARP_MODELS[0]!;
 }
 
-/**
- * Ashna AI — platform-hosted models for Pro users, running on Black Whole's
- * own Ashna API keys (server-side, with automatic failover across keys).
- * The `id` is what the picker stores and the build API receives
- * ("ashna/<apiId>"); `apiId` is the exact model id on the Ashna API.
- */
-export type AshnaModel = {
-  /** Selection id, e.g. "ashna/gpt-6-astra". */
-  id: string;
-  label: string;
-  hint: string;
-  /** Exact model id on https://api.ashna.ai/v1/api. */
-  apiId: string;
-  /** Pro-only when true (owner bypasses). */
-  locked: boolean;
-};
-
-export const ASHNA_MODELS: AshnaModel[] = [
-  { id: "ashna/gpt-6-astra", label: "GPT-6 Astra", hint: "OpenAI flagship reasoning", apiId: "gpt-6-astra", locked: true },
-  { id: "ashna/claude-sonnet-5", label: "Sonnet 5", hint: "Anthropic frontier, fast responses", apiId: "claude-sonnet-5", locked: true },
-  { id: "ashna/deepseek-v4-pro", label: "DeepSeek V4 Pro", hint: "High capability, low cost", apiId: "deepseek-v4-pro", locked: true },
-  { id: "ashna/kimi-2.6", label: "Kimi 2.6", hint: "Reasoning + vision", apiId: "kimi-2.6", locked: true },
-  { id: "ashna/gpt-5.6-luna", label: "GPT-5.6 Luna", hint: "Low-latency, cheapest", apiId: "gpt-5.6-luna", locked: true },
-];
-
-/** True when this selection id runs on Black Whole's Ashna keys. */
-export function isAshnaModel(id?: string | null): boolean {
-  return !!id && id.startsWith("ashna/");
-}
-
-export function findAshnaModel(id?: string | null): AshnaModel | undefined {
-  return ASHNA_MODELS.find((m) => m.id === id);
-}
-
 /** Real gateway model id for a mode (also accepts a raw gateway id). */
 export function gatewayModelFor(id?: string | null): string {
   const mode = WARP_MODELS.find((m) => m.id === id);
@@ -118,11 +84,6 @@ export type ModelAccess = { isPro: boolean; isOwner?: boolean; isPremium?: boole
 
 /** Black Whole-hosted modes are Pro/owner only; Ultra additionally needs Premium. */
 export function canUseModel(id: string, opts: ModelAccess): boolean {
-  const ashna = findAshnaModel(id);
-  if (ashna) {
-    if (opts.isOwner) return true;
-    return !ashna.locked || opts.isPro;
-  }
   const model = WARP_MODELS.find((m) => m.id === id);
   if (!model) return false;
   if (opts.isOwner) return true;
