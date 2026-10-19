@@ -386,6 +386,9 @@ const HOVER_FX = `
   .bw-h-grow:hover { animation: bw-hover-grow 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
   .bw-h-glow:hover { animation: bw-hover-glow 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .home-marquee, .home-marquee--rev { animation: none !important; }
+}
 `;
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -577,10 +580,21 @@ function PublicLanding({
         </section>
 
         <section aria-label="Supported providers" className="border-y border-border bg-secondary/40">
-          <Reveal className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-9 sm:px-10 lg:flex-row lg:items-center lg:justify-between">
-            <p className="shrink-0 text-xs text-muted-foreground">The models you know.<br />The freedom to choose.</p>
-            <div className="flex flex-wrap items-center gap-x-7 gap-y-5">{PROVIDERS.map((p) => <div key={p.id} className="bw-h-grow flex items-center gap-2 text-sm">{PROVIDER_LOGOS[p.id] && <img src={PROVIDER_LOGOS[p.id]} alt="" width={18} height={18} loading="lazy" className="editorial-provider-logo size-[18px]" />}<span>{p.name}</span></div>)}</div>
-          </Reveal>
+          <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-9 sm:px-10 lg:flex-row lg:items-center">
+            <Reveal className="shrink-0">
+              <p className="text-xs text-muted-foreground">The models you know.<br />The freedom to choose.</p>
+            </Reveal>
+            <div className="min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+              <div className="home-marquee flex w-max items-center gap-x-7 px-2">
+                {[...PROVIDERS, ...PROVIDERS].map((p, i) => (
+                  <div key={`${p.id}-${i}`} className="flex items-center gap-2 text-sm" aria-hidden={i >= PROVIDERS.length}>
+                    {PROVIDER_LOGOS[p.id] && <img src={PROVIDER_LOGOS[p.id]} alt="" width={18} height={18} loading="lazy" className="editorial-provider-logo size-[18px]" />}
+                    <span className="whitespace-nowrap">{p.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
 
         <section id="pipeline" className="editorial-section" aria-label="How it works">
