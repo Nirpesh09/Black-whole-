@@ -19,13 +19,13 @@
 - [ ] Live collaboration on runs + comments on files/changes
 
 ## Website presentation (2026-10-04)
-- [ ] Apply approved Instrument Serif / Work Sans website typography
+- [x] Apply approved Instrument Serif / Work Sans website typography
 - [ ] Remove the homepage session loading screen
 
 ## Editorial presentation (2026-10-18)
-- [ ] Replace homepage decoration and cards with Paper & Ink full-width sections
-- [ ] Apply subtle background motion and glossy rounded website buttons
-- [ ] Verify homepage prompt, navigation, and phone/desktop layouts
+- [x] Replace homepage decoration and cards with Paper & Ink full-width sections
+- [x] Apply subtle background motion and glossy rounded website buttons
+- [x] Verify homepage prompt, navigation, and phone/desktop layouts
 
 ## Open
 - [x] Set up email infrastructure for notify.blackwhole.online (user request 10:42 UTC)
