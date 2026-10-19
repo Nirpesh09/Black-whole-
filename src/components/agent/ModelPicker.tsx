@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useMe } from "@/hooks/use-me";
-import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel } from "@/lib/ai-models";
+import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel, ASHNA_MODELS, isAshnaModel, findAshnaModel } from "@/lib/ai-models";
 import { listProviderConnections } from "@/lib/provider-connections.functions";
 import { getPremiumStatus } from "@/lib/premium.functions";
 import { providerDef } from "@/lib/providers.catalog";
@@ -23,8 +23,9 @@ export function useModelChoice() {
 
   useEffect(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem(MODEL_STORAGE_KEY) : null;
-    // `connection:<id>:<model>` ids are BYOK selections and pass through as-is.
-    if (saved) setModelId(saved.startsWith("connection:") ? saved : findModel(saved).id);
+    // `connection:<id>:<model>` ids are BYOK selections and `ashna/<model>` ids
+    // are platform Ashna selections — both pass through as-is.
+    if (saved) setModelId(saved.startsWith("connection:") || isAshnaModel(saved) ? saved : findModel(saved).id);
   }, []);
 
   const choose = (id: string) => {
@@ -107,7 +108,7 @@ export function ModelPicker({
   const byokModel = byok ? value.split(":").slice(2).join(":") : null;
   const activeConnection = byok ? connections.find((c) => c.id === value.split(":")[1]) : null;
   const activeLogo = providerLogo(activeConnection?.provider ?? "");
-  const activeLabel = value === CONNECT_OWN_MODEL_ID ? "Connect your own" : byok ? byokModel : findModel(value).label;
+  const activeLabel = value === CONNECT_OWN_MODEL_ID ? "Connect your own" : byok ? byokModel : isAshnaModel(value) ? (findAshnaModel(value)?.label ?? value) : findModel(value).label;
 
   return (
     <>
@@ -194,6 +195,47 @@ export function ModelPicker({
                 </div>
               );
             })}
+
+          {(isPro || owner) && (
+            <>
+              <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Ashna AI · pro models
+              </p>
+              {ASHNA_MODELS.map((m) => {
+                const allowed = canUseModel(m.id, { isPro: isPro || owner, isOwner: owner, isPremium: premiumAccess });
+                const selected = value === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      if (!allowed) {
+                        setPremiumReason("plan");
+                        setOpen(false);
+                        return;
+                      }
+                      onChange(m.id);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${
+                      selected ? "bg-primary/10" : "hover:bg-muted"
+                    }`}
+                  >
+                    {!allowed ? (
+                      <Lock className="mt-0.5 h-3 w-3 shrink-0" />
+                    ) : null}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 font-semibold">
+                        {m.label}
+                        {selected && <Check className="h-3 w-3 shrink-0 text-primary" />}
+                      </span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{m.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </>
+          )}
 
           {value.startsWith("ultra") && (
             <p className="mx-1 mt-1 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[10px] leading-snug text-amber-600 dark:text-amber-400">

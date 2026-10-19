@@ -119,6 +119,15 @@ export const PROVIDERS: ProviderDef[] = [
     help: "Paste as accessKeyId:secretAccessKey:region",
   },
   {
+    id: "ashna",
+    name: "Ashna AI",
+    format: "openai",
+    baseUrl: "https://api.ashna.ai/v1/api",
+    keyPlaceholder: "sk-ashna-…",
+    dashboard: "https://app.ashna.ai/",
+    help: "Ashna AI aggregates frontier models (GPT-6, Sonnet 5, DeepSeek…) behind one key. Black Whole Pro also includes 5 Ashna models on the house key with automatic failover.",
+  },
+  {
     id: "custom",
     name: "Custom provider",
     format: "custom",
