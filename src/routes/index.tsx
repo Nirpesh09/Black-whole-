@@ -388,6 +388,67 @@ const HOVER_FX = `
 }
 `;
 
+// ─────────────────────────────────────────────────────────────────────────
+// Boot gate — the app shows a full-viewport LoadingScreen for ~1.5s+ on every
+// load. Hero entrance animations must wait until it lifts (it dispatches
+// `bw:boot-done`), otherwise they play behind it and no visitor ever sees
+// them. Reduced-motion users get the content immediately, without animation.
+// ─────────────────────────────────────────────────────────────────────────
+
+function useHeroReady() {
+  const [state, setState] = useState({ ready: false, reduced: false });
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let reduced = false;
+    try {
+      reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      /* ignore */
+    }
+    if (reduced) {
+      setState({ ready: true, reduced: true });
+      return;
+    }
+    const onBoot = () => setState({ ready: true, reduced: false });
+    window.addEventListener("bw:boot-done", onBoot, { once: true });
+    // Fallback in case the event fired before we listened (or no loader).
+    const fallback = window.setTimeout(onBoot, 6000);
+    return () => {
+      window.removeEventListener("bw:boot-done", onBoot);
+      window.clearTimeout(fallback);
+    };
+  }, []);
+  return state;
+}
+
+function BootIn({
+  ready,
+  reduced,
+  children,
+  className = "",
+  anim = "at-fade-up",
+  delay = 0,
+}: {
+  ready: boolean;
+  reduced: boolean;
+  children: ReactNode;
+  className?: string;
+  anim?: string;
+  delay?: number;
+}) {
+  if (reduced || ready) {
+    return (
+      <div
+        className={ready && !reduced ? `${anim} ${className}` : className}
+        style={ready && !reduced && delay ? { animationDelay: `${delay}ms` } : undefined}
+      >
+        {children}
+      </div>
+    );
+  }
+  return <div className={`opacity-0 ${className}`}>{children}</div>;
+}
+
 export default function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -418,6 +479,7 @@ function PublicLanding({
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const heroBoot = useHeroReady();
 
   // ── Start a build (real flow: authed → create project) ──────────────────
   async function start(text: string) {
@@ -481,7 +543,8 @@ function PublicLanding({
   return (
     <div className="editorial-home min-h-screen bg-background text-foreground selection:bg-secondary">
       <style>{HOVER_FX}</style>
-      <header className="editorial-nav at-fade-down border-b border-border">
+      <BootIn ready={heroBoot.ready} reduced={heroBoot.reduced} anim="at-fade-down">
+      <header className="editorial-nav border-b border-border">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-10">
           <Link to="/" aria-label="Black Whole home" className="flex items-center gap-2.5 text-sm font-medium">
             <WarpWordmark size={30} /><span>Black Whole</span>
@@ -496,20 +559,21 @@ function PublicLanding({
         </div>
         {menuOpen && <nav aria-label="Mobile navigation" className="at-fade-down grid gap-4 border-t border-border bg-background px-5 py-5 lg:hidden">{NAV.map((item) => "to" in item ? <Link key={item.label} to={item.to} onClick={() => setMenuOpen(false)} className="text-sm">{item.label}</Link> : <a key={item.label} href={item.href} onClick={() => setMenuOpen(false)} className="text-sm">{item.label}</a>)}</nav>}
       </header>
+      </BootIn>
       <main id="main-content">
         <section id="brief" aria-label="Describe your website" className="editorial-hero relative isolate overflow-hidden">
           <img src={editorialImage} alt="Polished graphite ring sculpture in a sunlit studio" width={1920} height={1024} fetchPriority="high" className="editorial-hero-image absolute inset-0 -z-10 h-full w-full object-cover" />
           <div className="editorial-hero-wash absolute inset-0 -z-10" aria-hidden="true" />
           <div className="mx-auto max-w-7xl px-5 pb-14 pt-14 sm:px-10 sm:pb-20 sm:pt-20">
             <div className="max-w-[650px]">
-              <p className="at-fade-down mb-6 text-xs font-medium uppercase text-muted-foreground" style={{ animationDelay: "90ms" }}>A little idea. A whole new possibility.</p>
-              <h1 className="editorial-title at-text-tracking-in">Black Whole<span className="mt-1 block italic">Make it yours.</span></h1>
-              <p className="at-fade-up mt-6 max-w-md text-base leading-7 text-muted-foreground" style={{ animationDelay: "220ms" }}>Describe the website you have in mind. Build it, refine it, and put something of your own into the world.</p>
-              <div className="at-fade-up mt-8" style={{ animationDelay: "360ms" }}><PromptBar value={prompt} onChange={setPrompt} onSubmit={start} sending={starting} placeholder="What would you like to create?" defaultLayout="wide" className="editorial-composer" /></div>
-              <div className="at-fade-up mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground" style={{ animationDelay: "500ms" }}><span>Start with an idea:</span>{["A café", "A portfolio", "An online store"].map((label, i) => <Button key={label} variant="link" size="sm" className="h-7 px-0 text-xs" onClick={() => { setPrompt(["Create a neighborhood café website with a menu and opening hours", "Create a photographer portfolio with projects and a contact form", "Create an online store with product pages and a shopping cart"][i] ?? ""); }}>{label}<ArrowUpRight className="size-3" /></Button>)}</div>
+              <BootIn ready={heroBoot.ready} reduced={heroBoot.reduced} anim="at-fade-down" delay={90}><p className="mb-6 text-xs font-medium uppercase text-muted-foreground">A little idea. A whole new possibility.</p></BootIn>
+              <BootIn ready={heroBoot.ready} reduced={heroBoot.reduced} anim="at-text-tracking-in"><h1 className="editorial-title">Black Whole<span className="mt-1 block italic">Make it yours.</span></h1></BootIn>
+              <BootIn ready={heroBoot.ready} reduced={heroBoot.reduced} anim="at-fade-up" delay={220}><p className="mt-6 max-w-md text-base leading-7 text-muted-foreground">Describe the website you have in mind. Build it, refine it, and put something of your own into the world.</p></BootIn>
+              <BootIn ready={heroBoot.ready} reduced={heroBoot.reduced} anim="at-fade-up" delay={360}><div className="mt-8"><PromptBar value={prompt} onChange={setPrompt} onSubmit={start} sending={starting} placeholder="What would you like to create?" defaultLayout="wide" className="editorial-composer" /></div></BootIn>
+              <BootIn ready={heroBoot.ready} reduced={heroBoot.reduced} anim="at-fade-up" delay={500}><div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground"><span>Start with an idea:</span>{["A café", "A portfolio", "An online store"].map((label, i) => <Button key={label} variant="link" size="sm" className="h-7 px-0 text-xs" onClick={() => { setPrompt(["Create a neighborhood café website with a menu and opening hours", "Create a photographer portfolio with projects and a contact form", "Create an online store with product pages and a shopping cart"][i] ?? ""); }}>{label}<ArrowUpRight className="size-3" /></Button>)}</div></BootIn>
             </div>
           </div>
-          <div className="at-fade-in mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 pb-6 text-xs text-muted-foreground sm:px-10" style={{ animationDelay: "700ms" }}><span>Your ideas. Your code. Your website.</span><a href="#pipeline" className="flex items-center gap-2">A closer look <ArrowDown className="size-3" /></a></div>
+          <BootIn ready={heroBoot.ready} reduced={heroBoot.reduced} anim="at-fade-in" delay={700} className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 pb-6 text-xs text-muted-foreground sm:px-10"><span>Your ideas. Your code. Your website.</span><a href="#pipeline" className="flex items-center gap-2">A closer look <ArrowDown className="size-3" /></a></BootIn>
         </section>
 
         <section aria-label="Supported providers" className="border-y border-border bg-secondary/40">

@@ -95,7 +95,11 @@ export function LoadingScreen() {
       if (finished) return;
       finished = true;
       const remaining = Math.max(0, MIN_VISIBLE_MS - (Date.now() - startedAt));
-      window.setTimeout(() => setVisible(false), remaining);
+      window.setTimeout(() => {
+        setVisible(false);
+        // Let pages coordinate entrance animations with the loader lifting.
+        window.dispatchEvent(new CustomEvent("bw:boot-done"));
+      }, remaining);
     };
 
     if (document.readyState === "complete") {
