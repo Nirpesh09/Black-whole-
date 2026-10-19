@@ -225,7 +225,6 @@ function SavedFacts({ agentId }: { agentId: string }) {
   }
 
   return (
-  return (
     <div className="replit-panel rounded-2xl border border-white/10 p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
