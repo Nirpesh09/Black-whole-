@@ -62,3 +62,16 @@ export async function sendVerificationCodeEmail(to: string, code: string): Promi
   }));
   return sendMail(to, 'Verify your email for Black Whole', html);
 }
+
+
+/** Password reset email through Black Whole's own mailer (never Supabase's). */
+export async function sendPasswordResetEmail(to: string, actionLink: string): Promise<boolean> {
+  const { render } = await import('@react-email/render');
+  const React = await import('react');
+  const { RecoveryEmail } = await import('./email-templates/recovery');
+  const html = await render(React.createElement(RecoveryEmail, {
+    siteName: 'Black Whole',
+    confirmationUrl: actionLink,
+  }));
+  return sendMail(to, 'Reset your Black Whole password', html);
+}

@@ -112,6 +112,37 @@ export const signUpSecure = createServerFn({ method: "POST" })
 
 
 /**
+ * Password reset, owned end to end by the app: the recovery link is minted
+ * server-side and emailed through Black Whole's own mailer (Resend, from
+ * new@blackwhole.online) — Supabase's built-in reset email is never used.
+ * Always answers ok so the form can't be used to probe which emails exist.
+ */
+export const requestPasswordResetSecure = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({ email: z.string().trim().toLowerCase().email() }).parse(data),
+  )
+  .handler(async ({ data }): Promise<{ ok: boolean }> => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { sendPasswordResetEmail } = await import("./auth-emails.server");
+      const redirectTo = `${process.env.SITE_URL || "https://blackwhole.online"}/reset-password`;
+      const { data: linkData, error } = await supabaseAdmin.auth.admin.generateLink({
+        type: "recovery",
+        email: data.email,
+        options: { redirectTo },
+      });
+      const actionLink = linkData?.properties?.action_link;
+      if (!error && actionLink) {
+        await sendPasswordResetEmail(data.email, actionLink);
+      }
+    } catch (err) {
+      console.error("Password reset request failed:", err);
+    }
+    return { ok: true };
+  });
+
+
+/**
  * Server-side sign-in with real account lockout. An account whose email was
  * never verified gets no session: a fresh code is emailed and the client
  * shows the code entry step.

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Loader2, ArrowLeft, MailCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { WarpLogo } from "@/components/WarpLogo";
-import { changePasswordSecure } from "@/lib/security.functions";
+import { changePasswordSecure, requestPasswordResetSecure } from "@/lib/security.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 
 export const Route = createFileRoute("/forgot-password")({
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/forgot-password")({
 function ForgotPasswordPage() {
   const navigate = useNavigate();
   const changePassword = useServerFn(changePasswordSecure);
+  const requestReset = useServerFn(requestPasswordResetSecure);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -49,13 +50,20 @@ function ForgotPasswordPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (error) throw error;
+      // App-owned reset: the email comes from Black Whole's own address.
+      await requestReset({ data: { email } });
       setSent(true);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not send reset email");
+    } catch {
+      // Fallback only if the server path itself is unreachable.
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (error) throw error;
+        setSent(true);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Could not send reset email");
+      }
     } finally {
       setLoading(false);
     }

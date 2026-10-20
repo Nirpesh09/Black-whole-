@@ -11,7 +11,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { signInSecure, signUpSecure } from "@/lib/security.functions";
+import { signInSecure, signUpSecure, verifyEmailSecure, resendEmailCode } from "@/lib/security.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -206,6 +206,8 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const navigate = useNavigate();
   const runSignUp = useServerFn(signUpSecure);
   const runSignIn = useServerFn(signInSecure);
+  const runVerifyEmail = useServerFn(verifyEmailSecure);
+  const runResendCode = useServerFn(resendEmailCode);
 
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
@@ -218,6 +220,8 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const [modalErrorMessage, setModalErrorMessage] = useState('');
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
+  const [confirmCode, setConfirmCode] = useState("");
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<null | "google" | "github">(null);
   const confettiRef = useRef<ConfettiRef>(null);
 
@@ -310,6 +314,42 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const handleFinalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void submitAuth();
+  };
+
+  // Email-confirmation code entry (the modal's Verify / Resend actions).
+  const handleConfirmSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (confirmCode.length !== 6 || confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      const res = await runVerifyEmail({ data: { email, code: confirmCode } });
+      if (res && typeof res === "object" && "ok" in res && res.ok) {
+        toast.success("Email verified! Sign in to continue.");
+        setConfirmCode("");
+        setModalStatus("closed");
+        switchMode("signin");
+      } else {
+        const msg = res && typeof res === "object" && "error" in res ? String(res.error) : "";
+        toast.error(msg || "That code didn't match. Check the email and try again.");
+      }
+    } catch {
+      toast.error("Verification failed. Please try again.");
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      await runResendCode({ data: { email } });
+      toast.success("A new code is on its way to your inbox.");
+    } catch {
+      toast.error("Couldn't resend the code. Try again in a moment.");
+    } finally {
+      setConfirmBusy(false);
+    }
   };
 
   const handleMfaSubmit = async (e: React.FormEvent) => {
@@ -454,8 +494,20 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                         <button onClick={closeModal} className="absolute top-2 right-2 p-1 text-muted-foreground hover:text-foreground transition-colors"><X className="w-5 h-5" /></button>
                         <MailCheck className="w-12 h-12 text-primary" />
                         <p className="text-lg font-medium text-foreground text-center">Check your inbox</p>
-                        <p className="text-sm text-muted-foreground text-center">We sent a confirmation link to {email}. Confirm it, then sign in.</p>
-                        <GlassButton onClick={() => switchMode("signin")} size="sm" className="mt-2">Back to sign in</GlassButton>
+                        <p className="text-sm text-muted-foreground text-center">We sent a 6-digit verification code to {email}. Enter it below — or just tap the link in the email.</p>
+                        <form onSubmit={handleConfirmSubmit} className="flex flex-col items-center gap-4 w-full">
+                            <input
+                                value={confirmCode}
+                                onChange={(e) => setConfirmCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                                placeholder="123456"
+                                inputMode="numeric"
+                                autoFocus
+                                className="w-40 rounded-xl border border-border bg-background px-4 py-3 text-center text-2xl tracking-[0.3em] text-foreground placeholder:text-foreground/30 focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                            <GlassButton type="submit" size="sm" disabled={confirmBusy || confirmCode.length !== 6}>{confirmBusy ? "Verifying…" : "Verify"}</GlassButton>
+                        </form>
+                        <button type="button" onClick={handleResendCode} disabled={confirmBusy} className="text-sm text-foreground/70 hover:text-foreground transition-colors underline underline-offset-4">Resend code</button>
+                        <GlassButton onClick={() => switchMode("signin")} size="sm" className="mt-1">Back to sign in</GlassButton>
                     </>}
                     {modalStatus === 'mfa' && <>
                         <ShieldCheck className="w-12 h-12 text-primary" />
