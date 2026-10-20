@@ -76,16 +76,25 @@ function AuthPage() {
 
 
   // Someone who already has a session should never sit on the sign-in screen.
+  // Covers both an existing session and one that lands mid-page (OAuth
+  // return, email confirmation): the one-shot getSession check raced the
+  // client's URL-token parsing, so OAuth returns could sit here forever.
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active || !data.session?.user) return;
+    const go = () => {
       const stored = sessionStorage.getItem("warp_auth_redirect");
       sessionStorage.removeItem("warp_auth_redirect");
       navigate({ to: safeRedirect(stored ?? target), replace: true });
+    };
+    supabase.auth.getSession().then(({ data }) => {
+      if (active && data.session?.user) go();
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active && session?.user) go();
     });
     return () => {
       active = false;
+      sub.subscription.unsubscribe();
     };
   }, [navigate, target]);
 

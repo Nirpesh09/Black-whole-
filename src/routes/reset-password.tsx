@@ -33,18 +33,32 @@ function ResetPasswordPage() {
 
   useEffect(() => {
     let active = true;
-    const recovery = window.location.hash.includes("type=recovery") || window.location.search.includes("type=recovery");
+    let readyFlag = false;
+    const markReady = () => {
+      if (!active || readyFlag) return;
+      readyFlag = true;
+      setReady(true);
+    };
+    const { hash, search } = window.location;
+    const recovery = hash.includes("type=recovery") || search.includes("type=recovery");
+    const hasToken = hash.includes("access_token") || search.includes("code=");
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
       if (!active) return;
-      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
+      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") markReady();
     });
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      if (data.session && recovery) setReady(true);
-      else if (!recovery) setInvalid(true);
+      if (data.session && (recovery || hasToken)) markReady();
     });
+    // Only declare the link dead once any in-flight token exchange has had
+    // time to settle — the old code marked it invalid immediately whenever
+    // the URL lacked an explicit type=recovery marker, racing the exchange.
+    const failTimer = window.setTimeout(() => {
+      if (active && !readyFlag) setInvalid(true);
+    }, 6000);
     return () => {
       active = false;
+      window.clearTimeout(failTimer);
       subscription.subscription.unsubscribe();
     };
   }, []);

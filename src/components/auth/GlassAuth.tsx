@@ -11,7 +11,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { signInSecure, signUpSecure } from "@/lib/security.functions";
 import { beginGithubLogin } from "@/lib/github-login.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
@@ -337,20 +336,19 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     if (oauthLoading) return;
     setOauthLoading("google");
     try {
-      // OAuth must return to a public same-origin URL to avoid an auth
-      // redirect loop on mobile/full-page OAuth flows.
+      // Native Supabase OAuth against the project's own database. (The old
+      // Lovable broker flow never completed its return on a real browser,
+      // which stranded users on this page.)
       sessionStorage.setItem("warp_auth_redirect", redirectTo);
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}/auth`,
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth` },
       });
-      if (result.error) {
+      if (error) {
         toast.error("Google sign-in failed. Please try again.");
         setOauthLoading(null);
-        return;
       }
-      if (result.redirected) return;
-      sessionStorage.removeItem("warp_auth_redirect");
-      navigate({ to: redirectTo, replace: true });
+      // On success the browser navigates away to Google.
     } catch {
       toast.error("Google sign-in failed.");
       setOauthLoading(null);
@@ -584,6 +582,16 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                         {mode === "signup" ? "Already have an account? Sign in" : "New to Black Whole? Create an account"}
                     </button>
                 </BlurFade>
+                {mode === "signin" && (
+                    <BlurFade delay={0.25}>
+                        <Link
+                            to="/forgot-password"
+                            className="text-sm font-medium text-foreground/70 underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                        >
+                            Forgot password?
+                        </Link>
+                    </BlurFade>
+                )}
             </fieldset>
         </div>
 

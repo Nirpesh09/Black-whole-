@@ -123,14 +123,19 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
     // No live code of ours on file: fall back to the provider's own OTP
     // (covers projects where Supabase's confirmation email is enabled).
     const supabase = createPublicAuthClient();
-    const { data: otp, error: otpError } = await supabase.auth.verifyOtp({
-      email: data.email,
-      token: data.code,
-      type: "email",
-    });
-    if (!otpError && otp.user) {
-      await markVerifiedAndWelcome(otp.user.id, data.email);
-      return { ok: true };
+    // Signup confirmation codes verify as type "signup"; "email" only
+    // covers magic-link OTPs. Try both so a valid code is never rejected
+    // for carrying the wrong label.
+    for (const otpType of ["signup", "email"] as const) {
+      const { data: otp, error: otpError } = await supabase.auth.verifyOtp({
+        email: data.email,
+        token: data.code,
+        type: otpType,
+      });
+      if (!otpError && otp.user) {
+        await markVerifiedAndWelcome(otp.user.id, data.email);
+        return { ok: true };
+      }
     }
     return { ok: false, error: "That code didn't match. Check your email and try again." };
   });

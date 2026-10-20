@@ -83,6 +83,7 @@ export const signUpSecure = createServerFn({ method: "POST" })
           display_name: data.displayName?.trim() || data.email.split("@")[0],
           full_name: data.displayName?.trim() || undefined,
         },
+        emailRedirectTo: `${process.env.SITE_URL || "https://blackwhole.online"}/auth`,
       },
     });
 

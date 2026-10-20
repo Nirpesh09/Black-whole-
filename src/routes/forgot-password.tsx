@@ -36,7 +36,10 @@ function ForgotPasswordPage() {
     // reset email" screen instead of the "set new password" screen.
     if (
       typeof window !== "undefined" &&
-      (window.location.hash.includes("type=recovery") || window.location.search.includes("type=recovery"))
+      (window.location.hash.includes("type=recovery") ||
+        window.location.search.includes("type=recovery") ||
+        window.location.hash.includes("access_token") ||
+        window.location.search.includes("code="))
     ) {
       setIsRecovery(true);
     }
