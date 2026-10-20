@@ -129,10 +129,11 @@ export const requestPasswordResetSecure = createServerFn({ method: "POST" })
     z.object({ email: z.string().trim().toLowerCase().email() }).parse(data),
   )
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
+    const redirectTo = `${process.env.SITE_URL || "https://blackwhole.online"}/reset-password`;
+    let sent = false;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { sendPasswordResetEmail } = await import("./auth-emails.server");
-      const redirectTo = `${process.env.SITE_URL || "https://blackwhole.online"}/reset-password`;
       const { data: linkData, error } = await supabaseAdmin.auth.admin.generateLink({
         type: "recovery",
         email: data.email,
@@ -149,11 +150,24 @@ export const requestPasswordResetSecure = createServerFn({ method: "POST" })
           ? `${base}/reset-password#token_hash=${encodeURIComponent(hashed)}&type=recovery`
           : linkData.properties.action_link;
         if (ownLink) {
-          await sendPasswordResetEmail(data.email, ownLink);
+          sent = await sendPasswordResetEmail(data.email, ownLink);
         }
       }
     } catch (err) {
-      console.error("Password reset request failed:", err);
+      console.error("Password reset (app mailer) failed:", err);
+    }
+    if (!sent) {
+      // Backup path: if the app-owned route could not deliver (e.g. the
+      // server's admin credential is unavailable), let the auth provider
+      // send its standard reset email so a real user is never left with
+      // nothing. The link still lands on /reset-password.
+      try {
+        const { createPublicAuthClient } = await import("./auth-guard.server");
+        const supabase = createPublicAuthClient();
+        await supabase.auth.resetPasswordForEmail(data.email, { redirectTo });
+      } catch (err) {
+        console.error("Password reset (provider fallback) failed:", err);
+      }
     }
     return { ok: true };
   });
