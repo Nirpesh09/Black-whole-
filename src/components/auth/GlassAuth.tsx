@@ -18,6 +18,42 @@ import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 
+// --- Google Identity Services (ID-token sign-in) ---------------------------
+// The browser receives a signed ID token straight from Google's own popup
+// and hands it to the auth client — no authorization-code exchange, no
+// client secret, and no detour through the auth provider's pages: the user
+// only ever sees Google's popup and blackwhole.online.
+const GOOGLE_CLIENT_ID =
+  "682959693200-9cj4pegb92qujq87itigqs1tbl0u5fgb.apps.googleusercontent.com";
+
+type GisNotification = {
+  isNotDisplayed: () => boolean;
+  isSkippedMoment: () => boolean;
+};
+type GisIdApi = {
+  initialize: (config: {
+    client_id: string;
+    callback: (response: { credential?: string }) => void;
+    nonce?: string;
+    auto_select?: boolean;
+    cancel_on_tap_outside?: boolean;
+  }) => void;
+  prompt: (listener?: (notification: GisNotification) => void) => void;
+};
+
+declare global {
+  interface Window {
+    google?: { accounts?: { id?: GisIdApi } };
+  }
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 // --- CONFETTI LOGIC ---
 import type { ReactNode } from "react"
 import type { GlobalOptions as ConfettiGlobalOptions, CreateTypes as ConfettiInstance, Options as ConfettiOptions } from "canvas-confetti"
@@ -213,6 +249,80 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const beginGitHubLogin = useServerFn(beginGithubLogin);
   const beginGoogle = useServerFn(beginGoogleLogin);
 
+  // Google ID-token (One Tap / popup) state.
+  const gisNonceRef = useRef<string | null>(null);
+  const gisReadyRef = useRef(false);
+  const googleBusyRef = useRef(false);
+
+  const handleGoogleCredential = useCallback(
+    async (credential?: string) => {
+      if (!credential || !gisNonceRef.current) {
+        setOauthLoading(null);
+        googleBusyRef.current = false;
+        toast.error("Google sign-in failed. Please try again.");
+        return;
+      }
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: "google",
+        token: credential,
+        nonce: gisNonceRef.current,
+      });
+      googleBusyRef.current = false;
+      if (error) {
+        setOauthLoading(null);
+        toast.error("Google sign-in failed. Please try again.");
+        return;
+      }
+      navigate({ to: redirectTo, replace: true });
+    },
+    [navigate, redirectTo],
+  );
+  const googleCredentialRef = useRef(handleGoogleCredential);
+  googleCredentialRef.current = handleGoogleCredential;
+
+  useEffect(() => {
+    let cancelled = false;
+    const init = async () => {
+      if (!window.google?.accounts?.id || gisReadyRef.current) return;
+      const rawNonce = btoa(
+        String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))),
+      );
+      const hashedNonce = await sha256Hex(rawNonce);
+      if (cancelled) return;
+      gisNonceRef.current = rawNonce;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        nonce: hashedNonce,
+        callback: (response) => {
+          void googleCredentialRef.current(response.credential);
+        },
+      });
+      gisReadyRef.current = true;
+    };
+    if (window.google?.accounts?.id) {
+      void init();
+      return;
+    }
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    if (existing) {
+      existing.addEventListener("load", () => void init());
+      return () => {
+        cancelled = true;
+      };
+    }
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => void init();
+    document.head.appendChild(script);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -374,20 +484,16 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     }
   };
 
-  const handleGoogle = async () => {
-    if (oauthLoading) return;
-    setOauthLoading("google");
+  const googleHostedFallback = async () => {
     try {
-      sessionStorage.setItem("warp_auth_redirect", redirectTo);
-      // Preferred path: Black Whole's own Google bridge — the whole flow
-      // stays on blackwhole.online (callback /auth/google), never routing
-      // the browser through the auth provider's domain.
+      // Black Whole's own Google bridge (activates once its secret is set):
+      // the whole flow stays on blackwhole.online via /auth/google.
       const begin = await beginGoogle();
       if (begin && begin.configured && begin.url) {
         window.location.href = begin.url;
         return;
       }
-      // Fallback (bridge secret not set yet): hosted OAuth flow.
+      // Last resort: hosted OAuth flow.
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth` },
@@ -401,6 +507,26 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       toast.error("Google sign-in failed.");
       setOauthLoading(null);
     }
+  };
+
+  const handleGoogle = async () => {
+    if (oauthLoading || googleBusyRef.current) return;
+    sessionStorage.setItem("warp_auth_redirect", redirectTo);
+    // Preferred path: Google Identity Services — Google's own popup hands
+    // this page a signed ID token; no provider detour is ever shown.
+    if (gisReadyRef.current && window.google?.accounts?.id) {
+      googleBusyRef.current = true;
+      setOauthLoading("google");
+      window.google.accounts.id.prompt((notification) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          googleBusyRef.current = false;
+          void googleHostedFallback();
+        }
+      });
+      return;
+    }
+    setOauthLoading("google");
+    await googleHostedFallback();
   };
 
   const handleGitHub = async () => {
