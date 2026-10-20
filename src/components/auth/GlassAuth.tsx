@@ -12,7 +12,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { signInSecure, signUpSecure } from "@/lib/security.functions";
-import { beginGithubLogin } from "@/lib/github-login.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -207,7 +206,6 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const navigate = useNavigate();
   const runSignUp = useServerFn(signUpSecure);
   const runSignIn = useServerFn(signInSecure);
-  const beginGitHubLogin = useServerFn(beginGithubLogin);
 
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
@@ -359,10 +357,20 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     if (oauthLoading) return;
     setOauthLoading("github");
     try {
+      // Native Supabase OAuth against the project's own database. (The old
+      // custom bridge existed only because the provider could not be enabled
+      // on the Lovable-managed project; on our own project it can, and the
+      // bridge's env secrets/callback no longer line up.)
       sessionStorage.setItem("warp_auth_redirect", redirectTo);
-      const result = await beginGitHubLogin();
-      // Full-page navigation to GitHub's authorize screen.
-      window.location.href = result.url;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "github",
+        options: { redirectTo: `${window.location.origin}/auth` },
+      });
+      if (error) {
+        toast.error("GitHub sign-in failed. Please try again.");
+        setOauthLoading(null);
+      }
+      // On success the browser navigates away to GitHub.
     } catch {
       toast.error("GitHub sign-in failed.");
       setOauthLoading(null);
