@@ -11,7 +11,6 @@
 //
 // Env: HYPERBROWSER_API_KEY (set in Lovable env vars, never in code).
 
-import { chromium } from "playwright-core";
 import { safeWebsiteUrl } from "./web-browse.server";
 
 const API_BASE = "https://api.hyperbrowser.ai/api";
@@ -228,7 +227,18 @@ export async function hbBrowserAct(
     return { ok: false, error: message, summary: `Browser unavailable: ${message}` };
   }
 
-  const browser = await chromium.connectOverCDP(session.wsEndpoint, { timeout: 30_000 });
+  // The Node browser driver must not initialize while the site's route tree
+  // loads. Its filesystem-dependent startup can fail in hosted runtimes and
+  // otherwise prevent every page (not only browser actions) from opening.
+  let browser: import("playwright-core").Browser;
+  try {
+    const { chromium } = await import("playwright-core");
+    browser = await chromium.connectOverCDP(session.wsEndpoint, { timeout: 30_000 });
+  } catch (err) {
+    console.error(err);
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: message, summary: `Browser connection failed: ${message}` };
+  }
   try {
     const context = browser.contexts()[0] ?? (await browser.newContext());
     const page = context.pages()[0] ?? (await context.newPage());
