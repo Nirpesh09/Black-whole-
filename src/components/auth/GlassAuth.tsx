@@ -26,10 +26,6 @@ import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalo
 const GOOGLE_CLIENT_ID =
   "682959693200-9cj4pegb92qujq87itigqs1tbl0u5fgb.apps.googleusercontent.com";
 
-type GisNotification = {
-  isNotDisplayed: () => boolean;
-  isSkippedMoment: () => boolean;
-};
 type GisIdApi = {
   initialize: (config: {
     client_id: string;
@@ -38,7 +34,16 @@ type GisIdApi = {
     auto_select?: boolean;
     cancel_on_tap_outside?: boolean;
   }) => void;
-  prompt: (listener?: (notification: GisNotification) => void) => void;
+  renderButton: (
+    parent: HTMLElement,
+    options: {
+      theme?: "filled_black" | "outline" | "filled_blue" | "filled_white";
+      size?: "large" | "medium" | "small";
+      text?: "signin_with" | "signup_with" | "continue_with" | "signin";
+      shape?: "rectangular" | "pill" | "circle" | "square";
+      width?: number;
+    },
+  ) => void;
 };
 
 declare global {
@@ -249,13 +254,20 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const beginGitHubLogin = useServerFn(beginGithubLogin);
   const beginGoogle = useServerFn(beginGoogleLogin);
 
-  // Google ID-token (One Tap / popup) state.
+  // Google ID-token sign-in state. The official Google button is rendered
+  // invisibly over the styled button below: a real tap on it opens Google's
+  // own popup on every browser (One Tap's prompt() is suppressed on most
+  // mobile browsers, so it is never relied on as the click path).
   const gisNonceRef = useRef<string | null>(null);
   const gisReadyRef = useRef(false);
+  const [gisReady, setGisReady] = useState(false);
   const googleBusyRef = useRef(false);
+  const googleWrapRef = useRef<HTMLDivElement | null>(null);
+  const googleGisRef = useRef<HTMLDivElement | null>(null);
 
   const handleGoogleCredential = useCallback(
     async (credential?: string) => {
+      setOauthLoading("google");
       if (!credential || !gisNonceRef.current) {
         setOauthLoading(null);
         googleBusyRef.current = false;
@@ -298,6 +310,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         },
       });
       gisReadyRef.current = true;
+      setGisReady(true);
     };
     if (window.google?.accounts?.id) {
       void init();
@@ -337,6 +350,24 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const [confirmCode, setConfirmCode] = useState("");
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<null | "google" | "github">(null);
+
+  // Render Google's official button invisibly over the styled Google
+  // button. Re-runs when the email step remounts (the host node is new
+  // then) and renders only into an empty host.
+  useEffect(() => {
+    if (!gisReady || authStep !== "email") return;
+    const host = googleGisRef.current;
+    const wrap = googleWrapRef.current;
+    if (!host || !wrap || host.childElementCount > 0) return;
+    if (!window.google?.accounts?.id) return;
+    window.google.accounts.id.renderButton(host, {
+      theme: "filled_black",
+      size: "large",
+      text: "signin_with",
+      shape: "pill",
+      width: Math.max(wrap.clientWidth, 120),
+    });
+  }, [gisReady, authStep]);
   const confettiRef = useRef<ConfettiRef>(null);
 
   const isEmailValid = /\S+@\S+\.\S+/.test(email);
@@ -484,49 +515,32 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     }
   };
 
-  const googleHostedFallback = async () => {
+  // Fallback for the styled button's own click — reachable only when the
+  // official Google button has not rendered over it (e.g. Google's script
+  // is still loading). Black Whole's own Google bridge keeps the flow on
+  // blackwhole.online; if it is not configured there is NO hosted-OAuth
+  // detour — the user gets a clear message instead of a provider page.
+  const googleBridgeFallback = async () => {
     try {
-      // Black Whole's own Google bridge (activates once its secret is set):
-      // the whole flow stays on blackwhole.online via /auth/google.
       const begin = await beginGoogle();
       if (begin && begin.configured && begin.url) {
         window.location.href = begin.url;
         return;
       }
-      // Last resort: hosted OAuth flow.
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth` },
-      });
-      if (error) {
-        toast.error("Google sign-in failed. Please try again.");
-        setOauthLoading(null);
-      }
-      // On success the browser navigates away to Google.
     } catch {
-      toast.error("Google sign-in failed.");
-      setOauthLoading(null);
+      // fall through to the message below
     }
+    toast.error(
+      "Google sign-in couldn't start in this browser. Please open this page in Chrome, or continue with email.",
+    );
+    setOauthLoading(null);
   };
 
   const handleGoogle = async () => {
     if (oauthLoading || googleBusyRef.current) return;
     sessionStorage.setItem("warp_auth_redirect", redirectTo);
-    // Preferred path: Google Identity Services — Google's own popup hands
-    // this page a signed ID token; no provider detour is ever shown.
-    if (gisReadyRef.current && window.google?.accounts?.id) {
-      googleBusyRef.current = true;
-      setOauthLoading("google");
-      window.google.accounts.id.prompt((notification) => {
-        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          googleBusyRef.current = false;
-          void googleHostedFallback();
-        }
-      });
-      return;
-    }
     setOauthLoading("google");
-    await googleHostedFallback();
+    await googleBridgeFallback();
   };
 
   const handleGitHub = async () => {
@@ -691,7 +705,10 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                         <BlurFade delay={0.25 * 1} className="w-full"><div className="text-center"><p className="font-serif font-light text-4xl sm:text-5xl md:text-6xl tracking-tight text-foreground whitespace-nowrap">{emailHeading}</p></div></BlurFade>
                         <BlurFade delay={0.25 * 2}><p className="text-sm font-medium text-muted-foreground">Continue with</p></BlurFade>
                         <BlurFade delay={0.25 * 3}><div className="flex items-center justify-center gap-4 w-full">
-                            <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
+                            <div ref={googleWrapRef} className="relative">
+                                <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
+                                <div ref={googleGisRef} className="absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full" />
+                            </div>
                             <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading}><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
                         </div></BlurFade>
                         <BlurFade delay={0.25 * 4} className="w-[300px]"><div className="flex items-center w-full gap-2 py-2"><hr className="w-full border-border"/><span className="text-xs font-semibold text-muted-foreground">OR</span><hr className="w-full border-border"/></div></BlurFade>
