@@ -12,6 +12,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { signInSecure, signUpSecure, verifyEmailSecure, resendEmailCode } from "@/lib/security.functions";
+import { beginGithubLogin } from "@/lib/github-login.functions";
+import { beginGoogleLogin } from "@/lib/google-login.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -208,6 +210,8 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const runSignIn = useServerFn(signInSecure);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
   const runResendCode = useServerFn(resendEmailCode);
+  const beginGitHubLogin = useServerFn(beginGithubLogin);
+  const beginGoogle = useServerFn(beginGoogleLogin);
 
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
@@ -374,10 +378,16 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     if (oauthLoading) return;
     setOauthLoading("google");
     try {
-      // Native Supabase OAuth against the project's own database. (The old
-      // Lovable broker flow never completed its return on a real browser,
-      // which stranded users on this page.)
       sessionStorage.setItem("warp_auth_redirect", redirectTo);
+      // Preferred path: Black Whole's own Google bridge — the whole flow
+      // stays on blackwhole.online (callback /auth/google), never routing
+      // the browser through the auth provider's domain.
+      const begin = await beginGoogle();
+      if (begin && begin.configured && begin.url) {
+        window.location.href = begin.url;
+        return;
+      }
+      // Fallback (bridge secret not set yet): hosted OAuth flow.
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth` },
@@ -397,20 +407,13 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     if (oauthLoading) return;
     setOauthLoading("github");
     try {
-      // Native Supabase OAuth against the project's own database. (The old
-      // custom bridge existed only because the provider could not be enabled
-      // on the Lovable-managed project; on our own project it can, and the
-      // bridge's env secrets/callback no longer line up.)
+      // Black Whole's own GitHub bridge: the flow runs through
+      // blackwhole.online/auth/github and the session is redeemed
+      // server-side, so the browser never routes through the auth
+      // provider's domain.
       sessionStorage.setItem("warp_auth_redirect", redirectTo);
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "github",
-        options: { redirectTo: `${window.location.origin}/auth` },
-      });
-      if (error) {
-        toast.error("GitHub sign-in failed. Please try again.");
-        setOauthLoading(null);
-      }
-      // On success the browser navigates away to GitHub.
+      const result = await beginGitHubLogin();
+      window.location.href = result.url;
     } catch {
       toast.error("GitHub sign-in failed.");
       setOauthLoading(null);

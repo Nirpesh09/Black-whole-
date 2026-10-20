@@ -203,5 +203,36 @@ export const completeGithubLogin = createServerFn({ method: "POST" })
       );
     }
 
-    return { actionLink, username: ghUser?.login ?? "" };
+    // Redeem the one-time link HERE, server-side, and hand the browser plain
+    // session tokens: following the link returns a redirect carrying the
+    // tokens. Sending the browser to the link instead would route the user
+    // through the auth provider's domain mid-sign-in; this way the whole
+    // flow stays on blackwhole.online.
+    const redeemed = await redeemActionLink(actionLink);
+    return { ...redeemed, username: ghUser?.login ?? "" };
   });
+
+
+/**
+ * Follows a one-time auth action link from the server and extracts the
+ * session tokens from the redirect it answers with. Shared by the OAuth
+ * bridges so sign-in never sends the browser off-domain.
+ */
+export async function redeemActionLink(
+  actionLink: string,
+): Promise<{ accessToken: string; refreshToken: string }> {
+  const res = await fetch(actionLink, { redirect: "manual" });
+  const location = res.headers.get("location") || "";
+  const hashIdx = location.indexOf("#");
+  const queryIdx = location.indexOf("?");
+  const fragParams = new URLSearchParams(hashIdx >= 0 ? location.slice(hashIdx + 1) : "");
+  const queryParams = new URLSearchParams(
+    queryIdx >= 0 ? location.slice(queryIdx + 1, hashIdx >= 0 ? hashIdx : undefined) : "",
+  );
+  const accessToken = fragParams.get("access_token") || queryParams.get("access_token");
+  const refreshToken = fragParams.get("refresh_token") || queryParams.get("refresh_token");
+  if (!accessToken || !refreshToken) {
+    throw new Error("Could not create your sign-in session. Please try again.");
+  }
+  return { accessToken, refreshToken };
+}
