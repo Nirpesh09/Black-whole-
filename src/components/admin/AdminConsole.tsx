@@ -38,6 +38,8 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { HealthTab, UserDetailTab } from "./AdminHealth";
 import { OwnerTab } from "./AdminOwner";
+import { AdminBackdrop } from "./AdminBackdrop";
+import { listVisitors } from "@/lib/watcher.functions";
 
 // Rendered only behind the isolated admin gate at /secure-admin-access.
 
@@ -46,6 +48,7 @@ const TABS = [
   "Overview",
   "Health",
   "Users",
+  "Peoples",
   "User detail",
   "AI Detection",
   "Activity",
@@ -80,53 +83,71 @@ export function AdminPage() {
       </Centered>
     );
 
+  const NAV: { group: string; items: Tab[] }[] = [
+    { group: "Main", items: ["Overview", "Users", "Peoples"] },
+    { group: "Safety", items: ["Health", "AI Detection", "Activity", "Audit"] },
+    { group: "Manage", items: ["User detail", "Broadcast", "Splash", "Owner"] },
+  ];
+
   return (
-    <div className="min-h-screen" style={{ background: "#FAFAF8" }}>
-      <header className="border-b bg-white px-6 py-4" style={{ borderColor: "#E5E5E0" }}>
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold" style={{ color: "#1A1A1A" }}>
-              Admin Control Center
-            </h1>
-            <p className="text-xs" style={{ color: "#6B6B6B" }}>
-              User management · AI detection · credits · audit trail
-            </p>
+    <div className="relative min-h-screen" style={{ background: "#070709" }}>
+      <AdminBackdrop />
+      <div className="relative z-10 flex min-h-screen flex-col md:flex-row">
+        <aside className="shrink-0 border-b border-white/10 bg-black/40 backdrop-blur md:sticky md:top-0 md:h-screen md:w-60 md:border-b-0 md:border-r md:border-white/10">
+          <div className="flex items-center gap-3 px-5 pb-1 pt-5">
+            <span className="h-9 w-9 shrink-0 animate-pulse rounded-full border-[3px] border-white" aria-hidden />
+            <div>
+              <p className="text-sm font-bold leading-tight text-white">Admin Control Center</p>
+              <p className="text-[11px] leading-tight text-white/50">Black Whole · live data</p>
+            </div>
           </div>
-          <Link to="/agent" className="text-sm font-medium text-[#6366F1]">
-            ← Black Whole
-          </Link>
-        </div>
-      </header>
+          <nav className="flex gap-4 overflow-x-auto px-3 pb-4 md:block md:space-y-4">
+            {NAV.map((g) => (
+              <div key={g.group} className="shrink-0 md:shrink">
+                <p className="hidden px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-widest text-white/35 md:block">
+                  {g.group}
+                </p>
+                <div className="flex gap-1 md:block md:space-y-1">
+                  {g.items.map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => setTab(t)}
+                      className="whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium transition hover:bg-white/10 md:block md:w-full"
+                      style={
+                        tab === t
+                          ? { background: "#6366F1", color: "#fff" }
+                          : { color: "rgba(255,255,255,0.65)" }
+                      }
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </nav>
+          <div className="hidden px-5 pb-5 md:block">
+            <Link to="/agent" className="text-sm font-medium text-white/60 transition hover:text-white">
+              ← Back to Black Whole
+            </Link>
+          </div>
+        </aside>
 
-      <div className="mx-auto max-w-6xl px-6 py-4">
-        <div className="mb-5 flex gap-1 rounded-xl border bg-white p-1" style={{ borderColor: "#E5E5E0" }}>
-          {TABS.map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className="flex-1 rounded-lg px-3 py-2 text-sm font-medium transition"
-              style={
-                tab === t
-                  ? { background: "#6366F1", color: "#fff" }
-                  : { color: "#6B6B6B", background: "transparent" }
-              }
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-
-        {tab === "Overview" && <OverviewTab />}
-        {tab === "Health" && <HealthTab />}
-        {tab === "User detail" && <UserDetailTab />}
-        {tab === "Owner" && <OwnerTab />}
-        {tab === "Users" && <UsersTab />}
-        {tab === "AI Detection" && <FraudTab />}
-        {tab === "Activity" && <ActivityTab />}
-        {tab === "Audit" && <AuditTab />}
-        {tab === "Broadcast" && <BroadcastTab />}
-        {tab === "Splash" && <SplashTab />}
-
+        <main className="min-w-0 flex-1 p-3 sm:p-5">
+          <div className="rounded-2xl p-4 shadow-2xl sm:p-5" style={{ background: "rgba(250,250,248,0.98)" }}>
+            {tab === "Overview" && <OverviewTab />}
+            {tab === "Health" && <HealthTab />}
+            {tab === "User detail" && <UserDetailTab />}
+            {tab === "Owner" && <OwnerTab />}
+            {tab === "Users" && <UsersTab />}
+            {tab === "Peoples" && <PeoplesTab />}
+            {tab === "AI Detection" && <FraudTab />}
+            {tab === "Activity" && <ActivityTab />}
+            {tab === "Audit" && <AuditTab />}
+            {tab === "Broadcast" && <BroadcastTab />}
+            {tab === "Splash" && <SplashTab />}
+          </div>
+        </main>
       </div>
     </div>
   );
@@ -161,7 +182,11 @@ function ErrorBanner({ error }: { error: unknown }) {
 
 function OverviewTab() {
   const fn = useServerFn(listUsers);
-  const { data: users, isError, error } = useQuery({ queryKey: ["adminUsers", ""], queryFn: () => fn({ data: {} }) });
+  const { data: users, isError, error } = useQuery({
+    queryKey: ["adminUsers", ""],
+    queryFn: () => fn({ data: {} }),
+    refetchInterval: 30000,
+  });
   if (isError) return <ErrorBanner error={error} />;
   const rows = users ?? [];
   const stats = [
@@ -173,18 +198,66 @@ function OverviewTab() {
     { label: "Pro plans", value: rows.filter((u) => u.plan === "pro").length },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-      {stats.map((s) => (
-        <Card key={s.label}>
-          <p className="text-xs" style={{ color: "#6B6B6B" }}>
-            {s.label}
-          </p>
-          <p className="mt-1 text-3xl font-bold" style={{ color: "#1A1A1A" }}>
-            {s.value}
-          </p>
-        </Card>
-      ))}
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        {stats.map((s) => (
+          <Card key={s.label}>
+            <p className="text-xs" style={{ color: "#6B6B6B" }}>
+              {s.label}
+            </p>
+            <p className="mt-1 text-3xl font-bold" style={{ color: "#1A1A1A" }}>
+              {s.value}
+            </p>
+          </Card>
+        ))}
+      </div>
+      <SignupGraph rows={rows} />
     </div>
+  );
+}
+
+/** Bar graph of new signups per day over the last 14 days, from auth rows. */
+function SignupGraph({ rows }: { rows: AdminUserRow[] }) {
+  const days: { label: string; count: number }[] = [];
+  const now = new Date();
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    days.push({
+      label: `${d.getDate()}/${d.getMonth() + 1}`,
+      count: rows.filter((u) => (u.created_at ?? "").slice(0, 10) === key).length,
+    });
+  }
+  const max = Math.max(1, ...days.map((d) => d.count));
+  const total = days.reduce((sum, d) => sum + d.count, 0);
+  return (
+    <Card>
+      <div className="mb-3 flex items-baseline justify-between">
+        <p className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+          New signups — last 14 days
+        </p>
+        <p className="text-xs" style={{ color: "#6B6B6B" }}>
+          {total} new
+        </p>
+      </div>
+      <div className="flex h-28 items-end gap-1.5">
+        {days.map((d) => (
+          <div key={d.label} className="flex flex-1 flex-col items-center gap-1" title={`${d.label}: ${d.count} signups`}>
+            <span className="text-[10px]" style={{ color: "#6B6B6B" }}>
+              {d.count || ""}
+            </span>
+            <div
+              className="w-full rounded-t"
+              style={{ height: `${Math.max(4, (d.count / max) * 72)}px`, background: d.count ? "#6366F1" : "#E7E7E2" }}
+            />
+            <span className="text-[9px]" style={{ color: "#9A9A92" }}>
+              {d.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
@@ -237,7 +310,9 @@ function UsersTab() {
   });
 
   return (
-    <Card>
+    <div className="space-y-3">
+      <UsersAnalytics rows={users ?? []} />
+      <Card>
       <div className="mb-3 flex items-center gap-2">
         <Input
           placeholder="Search email or name…"
@@ -338,7 +413,256 @@ function UsersTab() {
       {target && mode === "credits" && (
         <CreditsDialog user={target} onClose={() => { setTarget(null); setMode(null); }} onDone={refresh} />
       )}
-    </Card>
+      </Card>
+    </div>
+  );
+}
+
+/** Live analytics strip for the Users section: totals, new signups, the
+ *  14-day graph, and users-by-country (country comes from each account's
+ *  most recent visitor session, joined client-side). */
+function UsersAnalytics({ rows }: { rows: AdminUserRow[] }) {
+  const visitorsFn = useServerFn(listVisitors);
+  const { data: vData } = useQuery({
+    queryKey: ["adminVisitorsForUsers"],
+    queryFn: () => visitorsFn({ data: { limit: 200, offset: 0 } }),
+    refetchInterval: 30000,
+  });
+  const nowMs = Date.now();
+  const today = new Date().toISOString().slice(0, 10);
+  const stats = [
+    { label: "Total users", value: rows.length },
+    { label: "New today", value: rows.filter((u) => (u.created_at ?? "").slice(0, 10) === today).length },
+    {
+      label: "New this week",
+      value: rows.filter((u) => u.created_at && nowMs - new Date(u.created_at).getTime() < 7 * 864e5).length,
+    },
+    { label: "Pro plans", value: rows.filter((u) => u.plan === "pro").length },
+    { label: "Suspended", value: rows.filter((u) => u.status === "suspended").length },
+    { label: "Banned", value: rows.filter((u) => u.status === "banned").length },
+  ];
+  const countryByUser = new Map<string, string>();
+  for (const v of (vData?.visitors ?? []) as unknown as { user_id?: string | null; country?: string | null }[]) {
+    if (v.user_id && v.country && !countryByUser.has(v.user_id)) countryByUser.set(v.user_id, v.country);
+  }
+  const byCountry = new Map<string, number>();
+  for (const u of rows) {
+    const c = countryByUser.get(u.id);
+    if (c) byCountry.set(c, (byCountry.get(c) ?? 0) + 1);
+  }
+  const countries = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const maxC = Math.max(1, ...countries.map(([, n]) => n));
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {stats.map((s) => (
+          <Card key={s.label}>
+            <p className="text-xs" style={{ color: "#6B6B6B" }}>
+              {s.label}
+            </p>
+            <p className="mt-1 text-3xl font-bold" style={{ color: "#1A1A1A" }}>
+              {s.value}
+            </p>
+          </Card>
+        ))}
+      </div>
+      <div className="grid items-start gap-3 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <SignupGraph rows={rows} />
+        </div>
+        <Card className="lg:col-span-2">
+          <p className="mb-3 text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+            Users by country
+          </p>
+          {countries.length === 0 && (
+            <p className="text-sm" style={{ color: "#6B6B6B" }}>
+              No location data yet — countries appear here as users visit the site.
+            </p>
+          )}
+          <div className="space-y-2">
+            {countries.map(([c, n]) => (
+              <div key={c}>
+                <div className="mb-0.5 flex justify-between text-xs">
+                  <span style={{ color: "#1A1A1A" }}>{c}</span>
+                  <span style={{ color: "#6B6B6B" }}>{n}</span>
+                </div>
+                <div className="h-2 rounded-full" style={{ background: "#EFEFEA" }}>
+                  <div className="h-2 rounded-full" style={{ width: `${(n / maxC) * 100}%`, background: "#6366F1" }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+type VisitorRow = {
+  id: string;
+  ip: string;
+  country: string | null;
+  city: string | null;
+  browser: string | null;
+  os: string | null;
+  device: string | null;
+  first_seen: string;
+  last_seen: string;
+  page_views: number;
+  risk_score: number;
+  signedIn: boolean;
+  banned: boolean;
+};
+
+function timeAgo(iso: string) {
+  const sec = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (sec < 60) return "just now";
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+  return `${Math.floor(sec / 86400)}d ago`;
+}
+
+/** Peoples: every tracked visitor (signed-in and anonymous) from
+ *  visitor_sessions, refreshed every 15 seconds. */
+function PeoplesTab() {
+  const fn = useServerFn(listVisitors);
+  const { data, isError, error, isFetching } = useQuery({
+    queryKey: ["adminPeoples"],
+    queryFn: () => fn({ data: { limit: 100, offset: 0 } }),
+    refetchInterval: 15000,
+  });
+  if (isError) return <ErrorBanner error={error} />;
+  const visitors = (data?.visitors ?? []) as unknown as VisitorRow[];
+  const online = visitors.filter((v) => Date.now() - new Date(v.last_seen).getTime() < 5 * 60 * 1000).length;
+  const signedIn = visitors.filter((v) => v.signedIn).length;
+  const byCountry = new Map<string, number>();
+  for (const v of visitors) if (v.country) byCountry.set(v.country, (byCountry.get(v.country) ?? 0) + 1);
+  const countries = [...byCountry.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const maxC = Math.max(1, ...countries.map(([, n]) => n));
+  const stats = [
+    { label: "People tracked", value: data?.total ?? visitors.length },
+    { label: "Online now", value: online },
+    { label: "Signed in", value: signedIn },
+    { label: "Anonymous", value: visitors.length - signedIn },
+    { label: "Countries", value: byCountry.size },
+    { label: "Banned", value: visitors.filter((v) => v.banned).length },
+  ];
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <span className="relative flex h-2.5 w-2.5">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+        </span>
+        <p className="text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+          Live people on Black Whole{isFetching ? " · updating…" : ""}
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {stats.map((s) => (
+          <Card key={s.label}>
+            <p className="text-xs" style={{ color: "#6B6B6B" }}>
+              {s.label}
+            </p>
+            <p className="mt-1 text-3xl font-bold" style={{ color: "#1A1A1A" }}>
+              {s.value}
+            </p>
+          </Card>
+        ))}
+      </div>
+      <Card>
+        <p className="mb-3 text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+          Top countries
+        </p>
+        {countries.length === 0 && (
+          <p className="text-sm" style={{ color: "#6B6B6B" }}>
+            No visitors tracked yet — people appear here the moment they open the site.
+          </p>
+        )}
+        <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+          {countries.map(([c, n]) => (
+            <div key={c}>
+              <div className="mb-0.5 flex justify-between text-xs">
+                <span style={{ color: "#1A1A1A" }}>{c}</span>
+                <span style={{ color: "#6B6B6B" }}>{n}</span>
+              </div>
+              <div className="h-2 rounded-full" style={{ background: "#EFEFEA" }}>
+                <div className="h-2 rounded-full" style={{ width: `${(n / maxC) * 100}%`, background: "#6366F1" }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left" style={{ borderColor: "#E5E5E0", color: "#6B6B6B" }}>
+                <th className="py-2 pr-3 font-medium">Person</th>
+                <th className="py-2 pr-3 font-medium">Location</th>
+                <th className="py-2 pr-3 font-medium">Device</th>
+                <th className="py-2 pr-3 font-medium">Pages</th>
+                <th className="py-2 pr-3 font-medium">First seen</th>
+                <th className="py-2 pr-3 font-medium">Last seen</th>
+                <th className="py-2 font-medium">Risk</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visitors.map((v) => (
+                <tr key={v.id} className="border-b" style={{ borderColor: "#F0F0EC" }}>
+                  <td className="py-2 pr-3">
+                    <div className="font-medium" style={{ color: "#1A1A1A" }}>
+                      {v.ip}
+                    </div>
+                    <div className="text-xs" style={{ color: "#6B6B6B" }}>
+                      {v.signedIn ? "Signed in" : "Anonymous"}
+                      {v.banned ? " · BANNED" : ""}
+                    </div>
+                  </td>
+                  <td className="py-2 pr-3" style={{ color: "#1A1A1A" }}>
+                    {v.country ?? "—"}
+                    {v.city ? <span style={{ color: "#6B6B6B" }}>, {v.city}</span> : null}
+                  </td>
+                  <td className="py-2 pr-3" style={{ color: "#1A1A1A" }}>
+                    {[v.device, v.os, v.browser].filter(Boolean).join(" · ") || "—"}
+                  </td>
+                  <td className="py-2 pr-3" style={{ color: "#1A1A1A" }}>
+                    {v.page_views}
+                  </td>
+                  <td className="py-2 pr-3" style={{ color: "#6B6B6B" }}>
+                    {timeAgo(v.first_seen)}
+                  </td>
+                  <td className="py-2 pr-3" style={{ color: "#6B6B6B" }}>
+                    {timeAgo(v.last_seen)}
+                  </td>
+                  <td className="py-2">
+                    <span
+                      className="rounded-full px-2 py-0.5 text-xs font-medium"
+                      style={
+                        v.risk_score >= 50
+                          ? { background: "#FEE2E2", color: "#991B1B" }
+                          : v.risk_score >= 25
+                            ? { background: "#FEF3C7", color: "#92400E" }
+                            : { background: "#F1F1EC", color: "#6B6B6B" }
+                      }
+                    >
+                      {v.risk_score}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {visitors.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-6 text-center" style={{ color: "#6B6B6B" }}>
+                    No people tracked yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
   );
 }
 
