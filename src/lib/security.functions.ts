@@ -97,12 +97,19 @@ export const signUpSecure = createServerFn({ method: "POST" })
     // code and gate the session behind it.
     try {
       const issued = await issueEmailVerificationCode(data.email, result.user.id);
-      if (issued) return { ok: true, needsEmailConfirm: true };
+      if (!issued) {
+        // The code row exists but the email did not send. Gate anyway: the
+        // confirm modal's Resend button can deliver a fresh code, whereas
+        // returning a session here strands the unverified user in an
+        // /auth <-> /dashboard bounce loop.
+        console.error("Verification code email failed to send; gating sign-up behind the code anyway.");
+      }
+      return { ok: true, needsEmailConfirm: true };
     } catch (err) {
       console.error("Verification code issue failed:", err);
     }
-    // Never dead-end sign-up: if the code could not be issued or emailed
-    // (table missing, connector down), fall back to the old behaviour.
+    // Only a hard failure to even create the code (e.g. table missing)
+    // falls back to the old behaviour, so sign-up never dead-ends entirely.
     return {
       ok: true,
       accessToken: result.session.access_token,
@@ -114,7 +121,7 @@ export const signUpSecure = createServerFn({ method: "POST" })
 /**
  * Password reset, owned end to end by the app: the recovery link is minted
  * server-side and emailed through Black Whole's own mailer (Resend, from
- * new@blackwhole.online) — Supabase's built-in reset email is never used.
+ * noreply@mail.blackwhole.online) — Supabase's reset email is never used.
  * Always answers ok so the form can't be used to probe which emails exist.
  */
 export const requestPasswordResetSecure = createServerFn({ method: "POST" })
@@ -222,7 +229,10 @@ export const signInSecure = createServerFn({ method: "POST" })
     if (profile && !profile.email_verified_at) {
       try {
         const issued = await issueEmailVerificationCode(data.email, result.user.id);
-        if (issued) return { ok: true, needsEmailConfirm: true };
+        if (!issued) {
+          console.error("Verification code email failed to send on sign-in; gating anyway (modal Resend can recover).");
+        }
+        return { ok: true, needsEmailConfirm: true };
       } catch (err) {
         console.error("Verification code issue failed:", err);
       }

@@ -3,7 +3,10 @@
 
 
 const RESEND_GATEWAY = "https://connector-gateway.lovable.dev/resend/emails";
-const FROM = "Black Whole <new@blackwhole.online>";
+// Sender domain must be Resend-verified: the root domain blackwhole.online
+// is NOT (no DKIM record), and Resend rejects mail from it. The verified
+// mail.blackwhole.online subdomain is the working sender.
+const FROM = "Black Whole <noreply@mail.blackwhole.online>";
 
 
 /** Reserved/fake domains that Resend rejects; never mail them. */
