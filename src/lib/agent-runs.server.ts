@@ -9,7 +9,7 @@ let _db: SupabaseClient | null = null;
 export function agentRunsDb(): SupabaseClient {
   if (_db) return _db;
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = (process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (!url || !key) {
     throw new Error("agent-runs: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not configured");
   }
