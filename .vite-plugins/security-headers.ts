@@ -46,19 +46,26 @@ const ANALYTICS = [
   "https://challenges.cloudflare.com",
 ];
 
+// Google Identity Services (sign-in): the gsi/client script and the button
+// iframe both load from accounts.google.com. Without these entries the CSP
+// silently blocks Google sign-in — the button renders dead and no popup can
+// ever open.
+const GOOGLE_IDENTITY = "https://accounts.google.com";
+
 /** Strict policy for the application shell and all first-party pages. */
 export const APP_CSP = [
   "default-src 'self'",
   // Inline scripts are required by TanStack Start's SSR stream and by the JSON-LD block.
-  "script-src 'self' 'unsafe-inline' " + ADSENSE_SCRIPTS + " " + ANALYTICS.join(" "),
+  "script-src 'self' 'unsafe-inline' " + ADSENSE_SCRIPTS + " " + ANALYTICS.join(" ") + " " + GOOGLE_IDENTITY,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   // Supabase (auth + REST + realtime), Stripe, the AI providers and Tavily.
   "connect-src 'self' https: wss: " + ANALYTICS.join(" "),
-  // `self` covers the /showcase thumbnails; the ad frames are third-party.
-  "frame-src 'self' " + ADSENSE_FRAMES,
+  // `self` covers the /showcase thumbnails; the ad frames are third-party;
+  // the Google sign-in button iframe loads from accounts.google.com.
+  "frame-src 'self' " + ADSENSE_FRAMES + " " + GOOGLE_IDENTITY,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -94,7 +101,10 @@ export const BASE_HEADERS: Record<string, string> = {
     "camera=(), microphone=(), geolocation=(), payment=(self), usb=(), interest-cohort=()",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "X-DNS-Prefetch-Control": "on",
-  "Cross-Origin-Opener-Policy": "same-origin",
+  // `same-origin-allow-popups` (not `same-origin`): Google's sign-in popup
+  // must keep its opener relationship with this page to hand back the
+  // credential — plain `same-origin` severs it and the popup dies silently.
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
 };
 
 /**
