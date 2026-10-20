@@ -42,6 +42,17 @@ function ResetPasswordPage() {
     const { hash, search } = window.location;
     const recovery = hash.includes("type=recovery") || search.includes("type=recovery");
     const hasToken = hash.includes("access_token") || search.includes("code=");
+    // Own-domain reset links carry a one-time token hash: redeem it here —
+    // the resulting PASSWORD_RECOVERY event marks the form ready below.
+    const hashParams = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
+    const tokenHash = hashParams.get("token_hash");
+    if (tokenHash) {
+      void supabase.auth
+        .verifyOtp({ token_hash: tokenHash, type: "recovery" })
+        .then(({ error: otpError }) => {
+          if (active && !otpError) markReady();
+        });
+    }
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
       if (!active) return;
       if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") markReady();

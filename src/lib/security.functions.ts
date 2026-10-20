@@ -138,9 +138,19 @@ export const requestPasswordResetSecure = createServerFn({ method: "POST" })
         email: data.email,
         options: { redirectTo },
       });
-      const actionLink = linkData?.properties?.action_link;
-      if (!error && actionLink) {
-        await sendPasswordResetEmail(data.email, actionLink);
+      if (!error && linkData?.properties) {
+        // The email links to Black Whole's own reset page with the one-time
+        // token hash in the fragment; the page redeems it in the background.
+        // (Emailing the provider's action link would send the user through
+        // the auth provider's domain mid-reset.)
+        const base = process.env.SITE_URL || "https://blackwhole.online";
+        const hashed = linkData.properties.hashed_token;
+        const ownLink = hashed
+          ? `${base}/reset-password#token_hash=${encodeURIComponent(hashed)}&type=recovery`
+          : linkData.properties.action_link;
+        if (ownLink) {
+          await sendPasswordResetEmail(data.email, ownLink);
+        }
       }
     } catch (err) {
       console.error("Password reset request failed:", err);
