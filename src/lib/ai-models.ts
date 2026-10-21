@@ -11,7 +11,7 @@
 
 export type WarpModel = {
   /** Mode id persisted in localStorage and sent to the build API. */
-  id: "power" | "max" | "ultra" | "ultra-astra";
+  id: "power" | "max" | "ultra" | "ultra-astra" | "glm";
   label: string;
   hint: string;
   /** Pro-only when true (owner bypasses). */
@@ -42,6 +42,15 @@ export const WARP_MODELS: WarpModel[] = [
     locked: true,
     gateway: "openai/gpt-5.4",
     refine: true,
+    vendor: "Black Whole",
+  },
+  {
+    id: "glm",
+    label: "GLM · Free Pool",
+    hint: "GLM-4-Flash on Black Whole's shared free pool",
+    locked: true,
+    gateway: "glm-4-flash",
+    refine: false,
     vendor: "Black Whole",
   },
   {
@@ -88,7 +97,7 @@ export function canUseModel(id: string, opts: ModelAccess): boolean {
   if (!model) return false;
   if (opts.isOwner) return true;
   if (model.premium) return !!opts.isPremium;
-  return !model.locked || opts.isPro;
+  return !model.locked || opts.isPro || !!opts.isPremium;
 }
 
 /** True when this id runs on a user-supplied provider key. */

@@ -519,6 +519,10 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const nvidia = nvidiaGameProvider();
     if (nvidia) return nvidia;
   }
+  if (model === ZAI_MODEL_ID) {
+    const zai = zaiProvider();
+    if (zai) return zai;
+  }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) return googleFirstProvider(modelId);
@@ -652,6 +656,33 @@ export function nvidiaGameProvider() {
 /** True when the NVIDIA game brain is configured (used for UI hints). */
 export function nvidiaGameBrainReady(): boolean {
   return !!getNvidiaKey();
+}
+
+export function getZaiKey(): string | null {
+  return process.env.ZAI_API_KEY ?? null;
+}
+
+export const ZAI_MODEL = process.env.ZAI_MODEL || "glm-4-flash";
+
+/**
+ * Sentinel mode id for the shared free pool: Pro and Premium members (and the
+ * owner) can build on Black Whole's own Z.ai key instead of the Lovable
+ * gateway budget. Entitlement is enforced by canUseModel (the mode is locked),
+ * never by the client alone.
+ */
+export const ZAI_MODEL_ID = "glm";
+
+/** OpenAI-compatible provider backed by the platform Z.ai (GLM) key. */
+export function zaiProvider() {
+  const key = getZaiKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "zai",
+    baseURL: "https://api.z.ai/api/paas/v4",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(ZAI_MODEL);
 }
 /**
  * One text turn against the NVIDIA NIM serverless API

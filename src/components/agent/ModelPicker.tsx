@@ -90,7 +90,7 @@ export function ModelPicker({
     // localStorage, the account stayed bricked on the blocked BYOK
     // placeholder ("before building on the free plan") forever after.
     if (!user || subLoading) return;
-    if (isPro || owner) {
+    if (isPro || premiumAccess || owner) {
       // Self-heal accounts the pre-fix race already wrote "connect-own" into.
       // That placeholder can never run a build, so a Pro user stuck on it is
       // a bug, not a choice.
@@ -142,11 +142,11 @@ export function ModelPicker({
           <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             Black Whole modes
           </p>
-          {(isPro || owner) &&
+          {(isPro || premiumAccess || owner) &&
             WARP_MODELS.map((m, index) => {
               const allowed = canUseModel(m.id, { isPro: isPro || owner, isOwner: owner, isPremium: premiumAccess });
               return (
-                <div key={m.id} className={m.premium && index === 2 ? "mt-1 border-t border-border/60 pt-1" : ""}>
+                <div key={m.id} className={m.premium && index === WARP_MODELS.findIndex((x) => x.premium) ? "mt-1 border-t border-border/60 pt-1" : ""}>
                 <button
                   type="button"
                   onClick={() => {
