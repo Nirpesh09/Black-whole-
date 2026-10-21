@@ -233,9 +233,46 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
 
 // ------------------------------------------------------------- build + QA --
 
-const filesSchema = z.object({
-  files: z.array(z.object({ path: z.string(), content: z.string() })),
-});
+/**
+ * File generation format (hotfix): the draft is requested as delimited
+ * plain-text blocks, NOT one JSON object. Free-pool models reliably mangle
+ * a whole project serialized as JSON (unescaped code strings, truncation),
+ * which made build_website fail and retry forever; raw blocks need no
+ * escaping and parse tolerantly.
+ */
+const FILE_FORMAT_INSTRUCTIONS = `
+
+OUTPUT FORMAT — follow exactly:
+- Output ONLY file blocks. No commentary before, between, or after them.
+- Start each file with its own line: ===FILE: <relative path>===
+- Then the file's complete raw content, exactly as it should be saved — no escaping, no code fences around it.
+- End the whole output with a line containing only: ===END===`;
+
+/** Tolerant parser for the ===FILE: path=== block format. */
+export function parseDelimitedFiles(text: string): { path: string; content: string }[] {
+  const out: { path: string; content: string }[] = [];
+  const re = /^===FILE:[ \t]*(.+?)[ \t]*===[ \t]*$/gm;
+  let m: RegExpExecArray | null;
+  let prev: { path: string; start: number } | null = null;
+  const push = (end: number) => {
+    if (!prev) return;
+    let content = text.slice(prev.start, end);
+    const endMark = content.search(/\n===END===[ \t]*$/m);
+    if (endMark >= 0) content = content.slice(0, endMark);
+    if (content.startsWith("\n")) content = content.slice(1);
+    const lines = content.split("\n");
+    if (lines[0]?.trim().startsWith("```")) lines.shift();
+    if (lines.length && lines[lines.length - 1]?.trim() === "```") lines.pop();
+    content = lines.join("\n").replace(/\s+$/, "");
+    if (content.trim()) out.push({ path: prev.path, content: content + "\n" });
+  };
+  while ((m = re.exec(text))) {
+    if (prev) push(m.index);
+    prev = { path: m[1].trim(), start: m.index + m[0].length };
+  }
+  if (prev) push(text.length);
+  return out;
+}
 
 const reviewSchema = z.object({
   issues: z.array(z.string()),
@@ -336,15 +373,16 @@ Files: ${a.files.join(", ")}`
         .join("\n\n")}`
     : "";
 
-  const system = opts.isGame
-    ? `You are the Black Whole Game Builder Agent, an elite browser game engineer.
-Return a SINGLE self-contained HTML file ("index.html") in "files" with all CSS inline inside <style> and all JS inline inside <script>.
+  const system =
+    (opts.isGame
+      ? `You are the Black Whole Game Builder Agent, an elite browser game engineer.
+Return a SINGLE self-contained HTML file ("index.html") as one file block in the output format below, with all CSS inline inside <style> and all JS inline inside <script>.
 ZERO external network assets: NO external CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
 Build a complete, 60fps playable browser game with a fixed-timestep game loop, crisp Canvas 2D rendering, robust keyboard/mouse/touch controls with on-screen mobile controls, sound FX generator, score tracking, levels/difficulty progression, particles, and win/game over states.
 ${GAME_BUILD_RULES}`
-    : `You are Black Whole, a senior product engineer who ships premium marketing sites.
-Return a complete MULTI-FILE project in "files" — never a single HTML file. At minimum: index.html, styles.css and script.js as SEPARATE entries (all CSS in styles.css, all JS in script.js, no inline <style> or inline <script> blocks), plus one file per additional page. index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>).
-${PREMIUM_BUILD_RULES}`;
+      : `You are Black Whole, a senior product engineer who ships premium marketing sites.
+Return a complete MULTI-FILE project as file blocks in the output format below — never a single HTML file. At minimum: index.html, styles.css and script.js as SEPARATE file blocks (all CSS in styles.css, all JS in script.js, no inline <style> or inline <script> blocks), plus one file per additional page. index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>).
+${PREMIUM_BUILD_RULES}`) + FILE_FORMAT_INSTRUCTIONS;
 
   const prompt = `Build "${opts.name}".
 
@@ -356,25 +394,38 @@ ${(opts.planSteps ?? a?.steps ?? []).map((s, i) => `${i + 1}. ${s}`).join("\n") 
 Design brief:
 ${brief}${previous}`;
 
-  let object: z.infer<typeof filesSchema>;
   opts.onStage?.("draft", "running", "Drafting the project");
-  try {
-    const buildResult = streamText({
-      model: provider,
-      maxOutputTokens: 32768,
-      output: Output.object({ schema: filesSchema }),
-      providerOptions: getModelProviderOptions(opts.modelId) as any,
-      system,
-      prompt,
-    });
-    object = await buildResult.output;
-  } catch (err) {
-    console.error("[buildPremiumSite] generation failed:", err);
-    return throwDescribedAiError(err, opts.modelId);
+  let files: { path: string; content: string }[] = [];
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 2 && files.length === 0; attempt++) {
+    try {
+      const buildResult = streamText({
+        model: provider,
+        maxOutputTokens: 32768,
+        providerOptions: getModelProviderOptions(opts.modelId) as any,
+        system,
+        prompt:
+          attempt === 0
+            ? prompt
+            : prompt +
+              "\n\nIMPORTANT: the previous reply could not be used. Reply with ONLY the file blocks in the exact ===FILE: <path>=== format from the system instructions — no JSON, no code fences, no commentary.",
+      });
+      const text = await buildResult.text;
+      files = parseDelimitedFiles(text).filter((f) => f.path && f.content);
+      if (files.length === 0) {
+        console.error(
+          `[buildPremiumSite] attempt ${attempt + 1} produced no file blocks (${text.length} chars)`,
+        );
+      }
+    } catch (err) {
+      lastErr = err;
+      console.error(`[buildPremiumSite] generation attempt ${attempt + 1} failed:`, err);
+    }
   }
-
-  let files = (object.files ?? []).filter((f) => f.path && f.content);
-  if (files.length === 0) throw new Error("The build returned no files.");
+  if (files.length === 0) {
+    if (lastErr) return throwDescribedAiError(lastErr, opts.modelId);
+    throw new Error("The build returned no files.");
+  }
   if (!opts.isGame) {
     files = splitSingleFile(files);
   }

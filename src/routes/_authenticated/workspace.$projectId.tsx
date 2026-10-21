@@ -255,10 +255,9 @@ function Workspace() {
 
   const plan = me?.profile?.plan ?? "free";
 
-  // Ultra-run warning (soft, non-blocking) — standard builds are unmetered now.
-  const isPremium = plan === "premium";
-  const ultraRuns = me?.credits?.ultra_balance ?? 0;
-  const showUsageWarning = isPremium && ultraRuns <= 1;
+  // Low-credit warning (soft, non-blocking). The owner is unlimited.
+  const buildCredits = me?.credits?.balance ?? null;
+  const showUsageWarning = !me?.isOwner && buildCredits !== null && buildCredits <= 2;
 
   // Games live in their own dedicated agent space (the Game Builder studio)
   // — never inside the normal site workspace. Old links and any game project
@@ -379,7 +378,7 @@ function Workspace() {
               className="hidden items-center gap-1.5 rounded-md border border-warning/20 bg-warning/10 px-2.5 py-1.5 text-xs font-medium text-warning xl:flex"
             >
               <AlertTriangle className="h-3 w-3" />
-              Low Ultra runs — {ultraRuns} left
+              Low build credits — {buildCredits} left
             </Link>
           )}
           <HistoryPanel projectId={projectId} onRestored={(h) => setHtml(h)} />

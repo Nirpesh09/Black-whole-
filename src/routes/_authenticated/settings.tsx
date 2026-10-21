@@ -130,7 +130,7 @@ function SettingsPage() {
                       ? me?.profile?.plan ?? "free"
                       : "free"
                 }
-                ultraBalance={me?.credits?.ultra_balance ?? 0}
+                balance={me?.credits?.balance ?? 0}
               />
             )}
             {tab === "invite" && <InviteTab />}
@@ -194,7 +194,7 @@ function AccountTab() {
   );
 }
 
-function BillingTab({ plan, ultraBalance }: { plan: string; ultraBalance: number }) {
+function BillingTab({ plan, balance }: { plan: string; balance: number }) {
   const ledgerQ = useQuery({ queryKey: ["ledger"], queryFn: () => getLedger() });
 
   const ledger = ledgerQ.data ?? [];
@@ -224,43 +224,44 @@ function BillingTab({ plan, ultraBalance }: { plan: string; ultraBalance: number
         <h2 className="font-display text-lg font-semibold">Plan & billing</h2>
         <p className="text-sm text-muted-foreground">
           {plan === "premium"
-            ? "Your Premium plan includes 2 Ultra runs a month for frontier models like GPT-6. Standard builds are unlimited."
+            ? "Your Premium plan includes 1,000 build credits every month. Questions and edits cost 1 credit, builds 2, deep builds 4 — failed runs are refunded automatically."
             : plan === "pro"
-              ? "Your Pro plan includes hosted Power & Max builds — no credit meter to watch."
-              : "The Free plan builds with your own provider key — no credit meter to watch."}
+              ? "Your Pro plan includes 300 build credits every month. Questions and edits cost 1 credit, builds 2, deep builds 4 — failed runs are refunded automatically."
+              : "The Free plan includes 25 build credits every month on Black Whole's own capacity — no API key needed. You can also build on your own provider key from the AI Providers tab."}
         </p>
       </div>
 
-      {plan === "premium" && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-primary/40 bg-gradient-to-br from-primary/10 to-transparent p-4">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ultra runs left
-            </div>
-            <div className="mt-1 font-display text-2xl font-semibold">{ultraBalance}</div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-primary/40 bg-gradient-to-br from-primary/10 to-transparent p-4">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Sparkles className="h-3.5 w-3.5 text-primary" /> Build credits
           </div>
-          <div className="rounded-xl border border-border/60 bg-card/40 p-4">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <CalendarDays className="h-3.5 w-3.5 text-primary" /> Included monthly
-            </div>
-            <div className="mt-1 font-display text-2xl font-semibold">2</div>
-            <div className="text-[11px] text-muted-foreground">refills on the 1st</div>
-          </div>
-          <div className="rounded-xl border border-border/60 bg-card/40 p-4">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <InfinityIcon className="h-3.5 w-3.5 text-accent" /> Standard builds
-            </div>
-            <div className="mt-1 font-display text-2xl font-semibold">∞</div>
-            <div className="text-[11px] text-muted-foreground">unmetered</div>
-          </div>
+          <div className="mt-1 font-display text-2xl font-semibold">{balance}</div>
+          <div className="text-[11px] text-muted-foreground">available right now</div>
         </div>
-      )}
+        <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <CalendarDays className="h-3.5 w-3.5 text-primary" /> Included monthly
+          </div>
+          <div className="mt-1 font-display text-2xl font-semibold">
+            {plan === "premium" ? "1,000" : plan === "pro" ? "300" : "25"}
+          </div>
+          <div className="text-[11px] text-muted-foreground">tops up on the 1st</div>
+        </div>
+        <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <InfinityIcon className="h-3.5 w-3.5 text-accent" /> Top-ups
+          </div>
+          <div className="mt-1 font-display text-2xl font-semibold">∞</div>
+          <div className="text-[11px] text-muted-foreground">bought credits never expire</div>
+        </div>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className={`rounded-xl border p-5 ${plan === "free" ? "border-primary/50" : "border-border/60"}`}>
           <div className="font-display text-lg font-semibold">Free</div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Build with your own provider key · 3 websites · Black Whole badge on sites
+            25 build credits/mo · 3 websites · Black Whole badge on sites
           </p>
           <button
             disabled
@@ -273,7 +274,7 @@ function BillingTab({ plan, ultraBalance }: { plan: string; ultraBalance: number
           <div className="flex items-center gap-2 font-display text-lg font-semibold">
             Pro <Sparkles className="h-4 w-4 text-accent" />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">Hosted Power & Max builds included · Remove badge · Priority builds</p>
+          <p className="mt-1 text-sm text-muted-foreground">300 build credits/mo · Remove badge · Priority builds</p>
           <button
             disabled={plan === "pro" || plan === "premium"}
             onClick={() => { window.location.href = "/pricing"; }}
@@ -286,7 +287,7 @@ function BillingTab({ plan, ultraBalance }: { plan: string; ultraBalance: number
           <div className="flex items-center gap-2 font-display text-lg font-semibold">
             Premium <Sparkles className="h-4 w-4 text-primary" />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">Everything in Pro · 2 Ultra runs/mo for frontier models like GPT-6 · Top-up packs</p>
+          <p className="mt-1 text-sm text-muted-foreground">Everything in Pro · 1,000 build credits/mo · Top up any time</p>
           <button
             disabled={plan === "premium"}
             onClick={() => { window.location.href = "/pricing"; }}

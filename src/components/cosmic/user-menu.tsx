@@ -37,7 +37,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
   const plan = me?.profile?.plan ?? "free";
   const paid = plan === "pro" || plan === "premium";
   const isPremium = plan === "premium";
-  const ultraRuns = me?.credits?.ultra_balance ?? 0;
+  const buildCredits = me?.credits?.balance ?? 0;
 
   function signOut() {
     void cleanSignOut(qc, (opts) => navigate(opts as never));
@@ -45,11 +45,11 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
 
   return (
     <div className="flex items-center gap-3">
-      {showCredits && isPremium && (
+      {showCredits && (
         <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm backdrop-blur sm:flex">
           <Zap className="h-3.5 w-3.5 text-accent" />
-          <span className="font-medium">{ultraRuns}</span>
-          <span className="text-muted-foreground">Ultra runs</span>
+          <span className="font-medium">{me?.isOwner ? "∞" : buildCredits}</span>
+          <span className="text-muted-foreground">credits</span>
         </div>
       )}
       <DropdownMenu>

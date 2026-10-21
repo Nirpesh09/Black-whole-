@@ -1,6 +1,31 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { sanitizeUserText } from "@/lib/ai-errors";
+
+/** Stored pre-redesign error messages embedded the serving backend and
+ *  internal secret names. Scrub exactly those strings on read (signature
+ *  match only — file contents and normal chat text are never rewritten). */
+function scrubLegacyErrorParts(parts: unknown): unknown {
+  const looksLegacy = (s: string) =>
+    s.includes("(model:") ||
+    s.includes("AI gateway") ||
+    s.includes("LOVABLE_API_KEY") ||
+    s.includes("needs to be re-issued");
+  if (typeof parts === "string") {
+    return looksLegacy(parts) ? sanitizeUserText(parts, 500) : parts;
+  }
+  if (Array.isArray(parts)) {
+    return parts.map((p) => {
+      if (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") {
+        const text = (p as { text: string }).text;
+        return looksLegacy(text) ? { ...p, text: sanitizeUserText(text, 500) } : p;
+      }
+      return p;
+    });
+  }
+  return parts;
+}
 
 function slugify(input: string) {
   return input
@@ -93,7 +118,14 @@ export const getMessages = createServerFn({ method: "GET" })
       .select("*")
       .eq("project_id", data.projectId)
       .order("created_at", { ascending: true });
-    return messages ?? [];
+    return (messages ?? []).map((m) => ({
+      ...m,
+      parts: scrubLegacyErrorParts((m as { parts?: unknown }).parts),
+      content:
+        typeof (m as { content?: unknown }).content === "string"
+          ? scrubLegacyErrorParts((m as { content: string }).content)
+          : (m as { content?: unknown }).content,
+    })) as NonNullable<typeof messages>;
   });
 
 export const deleteProject = createServerFn({ method: "POST" })

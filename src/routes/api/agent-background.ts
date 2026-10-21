@@ -48,9 +48,43 @@ import {
   CLASS_LEDGER_REASONS,
 } from "@/lib/credits.server";
 
-/** Run rows sent to the client never carry the model/mode that served them. */
-function publicRun<T extends { model?: string | null }>(run: T): Omit<T, "model"> {
+/** True for strings carrying the legacy pre-redesign error format, which
+ *  embedded the serving backend and internal secret names. Only strings
+ *  matching this signature are rewritten on read — code and labels are
+ *  never touched. */
+function isLegacyErrorText(s: string): boolean {
+  return (
+    s.includes("(model:") ||
+    s.includes("AI gateway") ||
+    s.includes("LOVABLE_API_KEY") ||
+    s.includes("needs to be re-issued")
+  );
+}
+
+function scrubLegacyErrors(value: unknown): unknown {
+  if (typeof value === "string") {
+    return isLegacyErrorText(value) ? sanitizeUserText(value, 500) : value;
+  }
+  if (Array.isArray(value)) return value.map(scrubLegacyErrors);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = scrubLegacyErrors(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Run rows sent to the client never carry the model/mode that served them,
+ *  and stored pre-redesign error text inside progress is scrubbed on read. */
+function publicRun<T extends { model?: string | null; progress?: unknown }>(
+  run: T,
+): Omit<T, "model"> {
   const { model: _model, ...rest } = run;
+  if (rest.progress !== undefined) {
+    (rest as { progress?: unknown }).progress = scrubLegacyErrors(rest.progress);
+  }
   return rest;
 }
 
@@ -769,9 +803,7 @@ export const Route = createFileRoute("/api/agent-background")({
               projectId: body.projectId,
               userId: user.id,
               prompt,
-              // The serving backend is the router's business now; the
-              // client-sent model string is no longer persisted on runs.
-              model: null,
+              model: body.model,
             });
           } catch (e) {
             return err("run_create_failed", "Could not start the background run.", 500);
