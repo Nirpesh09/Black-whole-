@@ -33,6 +33,7 @@ import {
   lastUserText as routedLastUserText,
   countUserTurns,
   noteProviderFailure,
+  isPoolModelId,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
 import { getNvidiaKey } from "@/lib/ai-gateway.server";
@@ -450,15 +451,18 @@ export const Route = createFileRoute("/api/build-chat")({
           byokRelease = () => releaseByokKey(token);
         }
 
-        // Black Whole-hosted Power/Max run on Black Whole's inference budget: Pro and owner
-        // only. Everyone else builds with their own connected provider key.
+        // House runs are credit-gated at creation (agent-background
+        // reserves the class price before the drain starts). The router's
+        // shared-pool backends are open to every plan; only the gateway
+        // classes keep their plan rules here.
         if (
           !isGameProject &&
           !isOwnKeyModel(body.model) &&
+          !isPoolModelId(modelId) &&
           !canUseModel(modelId, { isPro, isOwner: !!isOwner, isPremium })
         ) {
           return new Response(
-            "Power and Max run on Black Whole's own models and need a Pro plan. Ultra needs Premium. Connect your own provider API key to keep building for free.",
+            "This run is not available on your plan. Connect your own provider API key, or upgrade your plan.",
             { status: 402 },
           );
         }

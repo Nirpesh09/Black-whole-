@@ -5,14 +5,23 @@
 // entry in that class's chain. Prices are per CLASS, never per backend — a
 // user pays the same whichever provider serves them (fairness + no leak).
 //
-// Slice-2 scope: classification + chains + cooldowns, wired into build-chat
-// and superagent-chat. Today's access rules are preserved exactly (every
-// chain entry passes the same canUseModel gate resolveAllowedModel used);
-// pools lead only the ask/edit chains for now — Slice 5 flips build to
-// pool-first. The Vercel pool is excluded entirely: its gateway refuses all
-// requests without a credit card on file (verified 2026-10-21).
+// Classification + chains + cooldowns, wired into build-chat and
+// superagent-chat. Since slice 5 the build chain is pool-first: shared
+// pools (credit-gated, open to every plan) serve first and the plan-gated
+// gateway classes remain as the last resort. The Vercel pool is excluded
+// entirely: its gateway refuses all requests without a credit card on
+// file (verified 2026-10-21).
 import { canUseModel, DEFAULT_MODEL_ID, isOwnKeyModel } from "@/lib/ai-models";
-import { getXkiroKey, getZaiKey } from "@/lib/ai-gateway.server";
+import {
+  getAgentRouterKey,
+  getApmixKey,
+  getCloudflareKey,
+  getDahlKey,
+  getLlm7Key,
+  getVercelGatewayKey,
+  getXkiroKey,
+  getZaiKey,
+} from "@/lib/ai-gateway.server";
 
 export type RouteClass = "ask" | "edit" | "build" | "deep" | "game";
 
@@ -135,16 +144,55 @@ function isCoolingDown(modeId: string): boolean {
 // never a silent fall-through) and the caller is cooling-down filtered.
 // ---------------------------------------------------------------------------
 
+/**
+ * Shared-pool registry. A pool is routable only when its key is configured
+ * (explicit skip, never a silent fall-through). GLM and xKiro are
+ * live-verified and front the build chain; the rest extend it in claimed-
+ * quota order. AgentRouter fronts the deep chain (prepaid frontier credit).
+ * Vercel stays OUT: its gateway refuses requests without a card on file.
+ */
+export const POOL_DEFS: Array<{
+  id: string;
+  label: string;
+  configured: () => boolean;
+}> = [
+  { id: "glm", label: "GLM · Z.ai pool", configured: () => !!getZaiKey() },
+  { id: "xkiro", label: "xKiro pool", configured: () => !!getXkiroKey() },
+  { id: "llm7", label: "LLM7 pool", configured: () => !!getLlm7Key() },
+  { id: "dahl", label: "DAHL pool", configured: () => !!getDahlKey() },
+  { id: "apmix", label: "apmix pool", configured: () => !!getApmixKey() },
+  {
+    id: "cloudflare",
+    label: "Cloudflare Workers AI pool",
+    configured: () => !!getCloudflareKey(),
+  },
+  {
+    id: "agentrouter",
+    label: "AgentRouter pool",
+    configured: () => !!getAgentRouterKey(),
+  },
+];
+
+const POOL_IDS = new Set(POOL_DEFS.map((p) => p.id));
+
+/** True for shared-pool backends (credit-gated, open to every plan). */
+export function isPoolModelId(id?: string | null): boolean {
+  return !!id && POOL_IDS.has(id);
+}
+
 function chainFor(routeClass: RouteClass): string[] {
   switch (routeClass) {
     case "ask":
-      return [...poolInOrder(["xkiro", "glm"]), "power"];
+      return [...poolInOrder(["xkiro", "llm7", "glm", "cloudflare"]), "power"];
     case "edit":
-      return [...poolInOrder(["glm", "xkiro"]), "power"];
+      return [...poolInOrder(["glm", "xkiro", "llm7"]), "power"];
     case "build":
-      return ["power"];
+      return [
+        ...poolInOrder(["glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]),
+        "power",
+      ];
     case "deep":
-      return ["max"];
+      return [...poolInOrder(["agentrouter"]), "max"];
     case "game":
       return [];
   }
@@ -152,10 +200,36 @@ function chainFor(routeClass: RouteClass): string[] {
 
 /** The given pool preference order, restricted to pools whose key exists. */
 function poolInOrder(preference: string[]): string[] {
-  const available = new Set<string>();
-  if (getXkiroKey()) available.add("xkiro");
-  if (getZaiKey()) available.add("glm");
+  const available = new Set(
+    POOL_DEFS.filter((p) => p.configured()).map((p) => p.id),
+  );
   return preference.filter((id) => available.has(id));
+}
+
+export type PoolHealth = {
+  id: string;
+  label: string;
+  configured: boolean;
+  coolingDown: boolean;
+  note?: string;
+};
+
+/** Admin-only pool status: configuration + live cooldown state. */
+export function poolHealth(): PoolHealth[] {
+  const pools: PoolHealth[] = POOL_DEFS.map((p) => ({
+    id: p.id,
+    label: p.label,
+    configured: p.configured(),
+    coolingDown: isCoolingDown(p.id),
+  }));
+  pools.push({
+    id: "vercel",
+    label: "Vercel pool",
+    configured: !!getVercelGatewayKey(),
+    coolingDown: false,
+    note: "Disabled — gateway requires a credit card on file",
+  });
+  return pools;
 }
 
 export function routeRequest(ctx: RouteContext): RouteResult {
@@ -182,8 +256,10 @@ export function routeRequest(ctx: RouteContext): RouteResult {
     };
   }
 
+  // Pool backends are credit-gated (slice 4) and open to every plan;
+  // gateway classes keep their plan rules via canUseModel.
   const chain = chainFor(routeClass).filter(
-    (id) => canUseModel(id, access) && !isCoolingDown(id),
+    (id) => (isPoolModelId(id) || canUseModel(id, access)) && !isCoolingDown(id),
   );
   return {
     routeClass,

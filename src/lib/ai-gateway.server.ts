@@ -531,6 +531,26 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const xkiro = xkiroProvider();
     if (xkiro) return xkiro;
   }
+  if (model === LLM7_MODEL_ID) {
+    const llm7 = llm7Provider();
+    if (llm7) return llm7;
+  }
+  if (model === AGENTROUTER_MODEL_ID) {
+    const agentRouter = agentRouterProvider();
+    if (agentRouter) return agentRouter;
+  }
+  if (model === APMIX_MODEL_ID) {
+    const apmix = apmixProvider();
+    if (apmix) return apmix;
+  }
+  if (model === DAHL_MODEL_ID) {
+    const dahl = dahlProvider();
+    if (dahl) return dahl;
+  }
+  if (model === CLOUDFLARE_MODEL_ID) {
+    const cloudflare = cloudflareProvider();
+    if (cloudflare) return cloudflare;
+  }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) return googleFirstProvider(modelId);
@@ -746,6 +766,103 @@ export function xkiroProvider() {
     headers: { Authorization: `Bearer ${key}` },
     fetch: withIdleWatchdog(),
   })(XKIRO_MODEL);
+}
+
+// ---------------------------------------------------------------------------
+// Additional shared pools (auto-router redesign, slice 5). Each is an
+// OpenAI-compatible endpoint keyed by its own env secret; the router only
+// routes to a pool whose key is configured. Default model ids are the
+// providers' documented free-tier ids and can be overridden by env without
+// a code change. AgentRouter's balance is prepaid credit, so it fronts the
+// deep chain; the rest extend the build/ask/edit chains behind the two
+// live-verified pools (GLM, xKiro).
+// ---------------------------------------------------------------------------
+
+export function getLlm7Key(): string | null {
+  return process.env.LLM7_API_KEY ?? null;
+}
+export const LLM7_MODEL = process.env.LLM7_MODEL || "gpt-4o-mini";
+export const LLM7_MODEL_ID = "llm7";
+export function llm7Provider() {
+  const key = getLlm7Key();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "llm7",
+    baseURL: "https://api.llm7.io/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(LLM7_MODEL);
+}
+
+export function getAgentRouterKey(): string | null {
+  return process.env.AGENTROUTER_API_KEY ?? null;
+}
+export const AGENTROUTER_MODEL = process.env.AGENTROUTER_MODEL || "gpt-4o";
+export const AGENTROUTER_MODEL_ID = "agentrouter";
+export function agentRouterProvider() {
+  const key = getAgentRouterKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "agentrouter",
+    baseURL: "https://agentrouter.org/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(AGENTROUTER_MODEL);
+}
+
+export function getApmixKey(): string | null {
+  return process.env.APMIX_API_KEY ?? null;
+}
+export const APMIX_MODEL = process.env.APMIX_MODEL || "claude-sonnet-4-6-free";
+export const APMIX_MODEL_ID = "apmix";
+export function apmixProvider() {
+  const key = getApmixKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "apmix",
+    baseURL: "https://api.apmix.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(APMIX_MODEL);
+}
+
+export function getDahlKey(): string | null {
+  return process.env.DAHL_API_KEY ?? null;
+}
+export const DAHL_MODEL = process.env.DAHL_MODEL || "gpt-4o-mini";
+export const DAHL_MODEL_ID = "dahl";
+export function dahlProvider() {
+  const key = getDahlKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "dahl",
+    baseURL: "https://inference.dahl.global/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(DAHL_MODEL);
+}
+
+export function getCloudflareKey(): string | null {
+  return process.env.CLOUDFLARE_API_TOKEN ?? null;
+}
+export const CLOUDFLARE_MODEL =
+  process.env.CLOUDFLARE_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+export const CLOUDFLARE_MODEL_ID = "cloudflare";
+export function cloudflareProvider() {
+  const key = getCloudflareKey();
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  if (!key || !account) return null;
+  return createOpenAICompatible({
+    name: "cloudflare",
+    baseURL: `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`,
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(CLOUDFLARE_MODEL);
 }
 /**
  * One text turn against the NVIDIA NIM serverless API

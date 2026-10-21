@@ -1,6 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { getSystemHealth, getUserDetail } from "@/lib/admin-health.functions";
+import { getSystemHealth, getUserDetail, getPoolHealth } from "@/lib/admin-health.functions";
 import { useState } from "react";
 import { listUsers } from "@/lib/admin.functions";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,44 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 const pct = (v: number | null) => (v === null ? "no data" : `${v}%`);
+
+/** Shared AI pools: configuration + router cooldown, straight from the server. */
+function PoolHealthCard() {
+  const fn = useServerFn(getPoolHealth);
+  const { data } = useQuery({
+    queryKey: ["poolHealth"],
+    queryFn: () => fn(),
+    refetchInterval: 15_000,
+  });
+  return (
+    <Card>
+      <p className="mb-2 text-sm font-semibold" style={{ color: "#1A1A1A" }}>
+        AI pools
+      </p>
+      {!data ? (
+        <p className="text-sm" style={{ color: "#6B6B6B" }}>
+          Reading pool status…
+        </p>
+      ) : (
+        <div className="space-y-1.5">
+          {data.map((p) => (
+            <div key={p.id} className="flex items-center justify-between text-sm">
+              <span style={{ color: "#1A1A1A" }}>{p.label}</span>
+              <span style={{ color: "#6B6B6B" }}>
+                {!p.configured
+                  ? "not configured"
+                  : p.coolingDown
+                    ? "cooling down"
+                    : "active"}
+                {p.note ? ` · ${p.note}` : ""}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 /** F2 — live health. Refetches every 15s; every figure is a real aggregate. */
 export function HealthTab() {
@@ -72,6 +110,8 @@ export function HealthTab() {
         />
         <Stat label="AI error rate" value={pct(data.aiErrorRate)} hint={`${data.aiCalls24h} calls, 24h`} />
       </div>
+
+      <PoolHealthCard />
 
       <Card>
         <p className="mb-2 text-sm font-semibold" style={{ color: "#1A1A1A" }}>

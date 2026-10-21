@@ -29,6 +29,24 @@ export type SystemHealth = {
   rows: { table: string; count: number }[];
 };
 
+export type PoolHealthRow = {
+  id: string;
+  label: string;
+  configured: boolean;
+  coolingDown: boolean;
+  note?: string;
+};
+
+/** Shared-pool status for the admin console: which pools are configured
+ *  (secret present) and which are in router cooldown after failures. */
+export const getPoolHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<PoolHealthRow[]> => {
+    await assertAdmin(context.supabase, context.userId);
+    const { poolHealth } = await import("@/lib/ai-router.server");
+    return poolHealth();
+  });
+
 const since = (ms: number) => new Date(Date.now() - ms).toISOString();
 
 export const getSystemHealth = createServerFn({ method: "GET" })
