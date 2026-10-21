@@ -3,13 +3,13 @@
  *
  * Three tiers now exist:
  *   free    — build with your own connected provider key.
- *   pro     — $9/mo, Black Whole-hosted Power + Max modes.
- *   premium — $14/mo, everything in Pro plus Ultra (the most capable
- *             frontier reasoning model available through Lovable AI).
+ *   pro     — $9/mo, Black Whole-hosted building.
+ *   premium — $14/mo, everything in Pro plus deep-reasoning runs (the most
+ *             capable reasoning Black Whole can run).
  *
- * Ultra runs on a separate, small monthly allowance ("ultra credits") because
- * each run is far more expensive than a normal build. Premium members get 2
- * per month and can buy more on demand.
+ * Deep-reasoning runs sit on a separate, small monthly allowance ("ultra
+ * credits") because each run is far more expensive than a normal build.
+ * Premium members get 2 per month and can buy more on demand.
  */
 
 export type PlanId = "free" | "pro" | "premium";
@@ -60,7 +60,7 @@ export const WARP_PLANS: WarpPlan[] = [
     highlight: "Most popular",
     features: [
       "Unlimited websites",
-      "Power & Max build modes",
+      "Faster, higher-capacity hosted builds",
       "Black Whole Agent + Superagent",
       "Custom domain",
       "Analytics dashboard",
@@ -72,13 +72,13 @@ export const WARP_PLANS: WarpPlan[] = [
     name: "Premium",
     price: 14,
     amount: 1400,
-    tagline: "The most powerful reasoning model Black Whole can run.",
+    tagline: "The most powerful reasoning Black Whole can run.",
     highlight: "Most powerful",
     features: [
       "Everything in Pro",
-      `Ultra mode — ${ULTRA_MONTHLY_CREDITS} runs every month`,
-      "Frontier reasoning (GPT-6 Astra class)",
-      "Buy extra Ultra runs any time",
+      `Deep-reasoning runs — ${ULTRA_MONTHLY_CREDITS} every month`,
+      "Frontier-class reasoning on the hardest builds",
+      "Buy extra deep-reasoning runs any time",
       "Highest build quality on Black Whole",
       "Priority support",
     ],

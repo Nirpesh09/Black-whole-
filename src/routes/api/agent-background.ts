@@ -39,6 +39,13 @@ import {
   markStaleRunsFailed,
   agentRunsDb,
 } from "@/lib/agent-runs.server";
+import { sanitizeUserText } from "@/lib/ai-errors";
+
+/** Run rows sent to the client never carry the model/mode that served them. */
+function publicRun<T extends { model?: string | null }>(run: T): Omit<T, "model"> {
+  const { model: _model, ...rest } = run;
+  return rest;
+}
 
 const bgBodySchema = z.object({
   messages: z.array(z.unknown()).optional(),
@@ -159,7 +166,7 @@ function mapStreamEvent(evt: {
     case "data-tool-repair":
       return `⚠ ${(d as { tool?: string }).tool ?? "Tool"} call rejected — the agent is self-repairing and retrying`;
     case "data-run-error":
-      return `⚠ ${String((d as { message?: string }).message ?? "The run hit an error").slice(0, 160)}`;
+      return `⚠ ${sanitizeUserText(String((d as { message?: string }).message ?? "The run hit an error"), 160)}`;
     case "tool-input-available":
       return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
     case "tool-output-available":
@@ -456,7 +463,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           }
           if (evt?.type === "data-run-error") {
             const d = (evt.data ?? {}) as { message?: string };
-            runError = String(d.message ?? "The run hit an error").slice(0, 500);
+            runError = sanitizeUserText(String(d.message ?? "The run hit an error"), 500);
           }
           const mapped = mapStreamEvent(evt);
           if (mapped) pushLine(mapped);
@@ -589,7 +596,7 @@ function sseRunResponse(
           try {
             await updateAgentRun(runId, {
               status: "failed",
-              error: String((e as Error)?.message ?? e).slice(0, 500),
+              error: sanitizeUserText(String((e as Error)?.message ?? e), 500),
               completed_at: new Date().toISOString(),
             });
           } catch {
@@ -797,14 +804,13 @@ export const Route = createFileRoute("/api/agent-background")({
           if (runId) {
             const run = await getAgentRun(runId);
             if (!run || run.user_id !== user.id) return new Response("Not found", { status: 404 });
-            return Response.json({ run });
+            return Response.json({ run: publicRun(run) });
           }
           if (projectId) {
             const onlyRunning = url.searchParams.get("status") === "running";
             const runs = await listProjectRuns(projectId, user.id, 10);
-            return Response.json({
-              runs: onlyRunning ? runs.filter((r) => r.status === "running") : runs,
-            });
+            const visible = onlyRunning ? runs.filter((r) => r.status === "running") : runs;
+            return Response.json({ runs: visible.map(publicRun) });
           }
           return err("invalid_request", "Provide runId or projectId.", 400);
         } catch (e) {

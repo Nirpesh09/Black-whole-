@@ -31,41 +31,70 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
       ? statusFromBody
       : undefined;
 
-  const model = modelId ? ` (model: ${modelId})` : "";
+  // NOTE: user-facing messages NEVER name a model, mode, provider, or key.
+  // Black Whole picks the model silently in the backend; surfacing any of
+  // those names would break that promise (and raw provider bodies can carry
+  // model ids and key fragments, so they are never echoed either).
+  void modelId;
 
   if (status === 402 || /payment_required|not enough credits/i.test(raw)) {
     return {
       status,
       kind: "credits",
-      message: `The model provider is out of credits right now${model}, so the run stopped before generating. If you are on your own connected provider key, top up that key's balance in your provider dashboard and retry. On a Black Whole hosted model (Power/Max/Ultra), the platform's shared provider budget needs a top-up by the site owner — your Black Whole plan itself is fine.`,
+      message:
+        "The AI service is temporarily out of capacity, so the run stopped before generating. Please try again in a little while.",
     };
   }
   if (status === 429 || /rate_limit|rate limited/i.test(raw)) {
     return {
       status,
       kind: "rate_limit",
-      message: `The AI provider is rate limiting requests right now${model}. Wait a moment and try again, or pick a different model.`,
+      message: "The AI service is busy right now. Wait a moment and try again.",
     };
   }
   if (status === 401 || status === 403 || /unauthorized|invalid api key/i.test(raw)) {
     return {
       status,
       kind: "auth",
-      message: `The AI gateway rejected the request key${model}. The LOVABLE_API_KEY secret needs to be re-issued.`,
+      message:
+        "The AI service rejected the request. Please try again — if it keeps happening, contact support.",
     };
   }
   if (status === 404 || /model_not_found|unknown model|does not exist/i.test(raw)) {
     return {
       status,
       kind: "model",
-      message: `The selected model is not available on the gateway${model}. Pick another model from the picker.`,
+      message: "The AI service couldn't serve that request. Please try again.",
     };
   }
   return {
     status,
     kind: "unknown",
-    message: `The AI request failed${model}: ${raw.slice(0, 400) || "no details returned by the provider"}`,
+    message: "The AI request failed. Please try again.",
   };
+}
+
+/**
+ * Scrub any text that will be stored on a user-visible record (run errors,
+ * timeline lines) so model ids, mode ids, provider names, and key fragments
+ * can never reach the user through it. Raw provider/upstream error text goes
+ * in; plain, identity-free text comes out.
+ */
+const IDENTITY_PATTERNS: Array<[RegExp, string]> = [
+  [/\(model:\s*[^)]*\)/gi, ""],
+  [/\b(?:gpt|glm|claude|qwen|gemini|deepseek|llama|mistral|beam)[-\w.:/]*/gi, "the AI service"],
+  [/\b(?:power|max|ultra|glm|vercel|xkiro)\b(?=\s+(?:mode|model|pool))/gi, "the AI service"],
+  [/\b(?:openai|anthropic|z\.ai|agentrouter|apmix|dahl|groq|nvidia|lovable ai)\b/gi, "Black Whole"],
+  [/\b(?:sk|vck|apx|dahl|gsk)-?[A-Za-z0-9_-]{10,}\b/g, "[key]"],
+  [/https?:\/\/(?:ai-gateway|api)\.[^\s"')]+/gi, "the AI service"],
+];
+
+export function sanitizeUserText(text: string, maxLen = 300): string {
+  let out = String(text ?? "");
+  for (const [pattern, replacement] of IDENTITY_PATTERNS) {
+    out = out.replace(pattern, replacement);
+  }
+  return out.replace(/\s+/g, " ").trim().slice(0, maxLen);
 }
 
 /** Rethrows as a plain Error whose message is user-readable. */

@@ -12,13 +12,13 @@ export const Route = createFileRoute("/pricing")({
       {
         name: "description",
         content:
-          "Black Whole pricing: start free with your own API key, go Pro for Black Whole's build models, or Premium for Ultra — the most capable reasoning model on Black Whole.",
+          "Black Whole pricing: start free with your own API key, go Pro for unlimited hosted building, or Premium for the deepest reasoning Black Whole offers.",
       },
       { property: "og:title", content: "Pricing — Black Whole" },
       {
         property: "og:description",
         content:
-          "Free, Pro at $9/mo and Premium at $14/mo with Ultra reasoning runs. Buy extra Ultra runs any time.",
+          "Free, Pro at $9/mo and Premium at $14/mo with deep-reasoning runs. Buy extra deep-reasoning runs any time.",
       },
       { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
@@ -54,7 +54,7 @@ function PricingPage() {
        <div className="relative mx-auto max-w-3xl text-center">
          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-primary"><Sparkles className="h-3.5 w-3.5" /> Plans that scale with your build</span>
          <h1 className="mt-6 font-display text-4xl font-bold tracking-[-.04em] sm:text-6xl">Build free. Upgrade for <span className="text-primary">more power.</span></h1>
-         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">No fake balances and no hidden model claims. Free uses your provider key; paid plans unlock Black Whole-hosted models.</p>
+         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">No fake balances and no hidden claims. Free uses your provider key; paid plans unlock Black Whole-hosted building.</p>
       </div>
 
       <div className="mx-auto mt-12 grid max-w-6xl gap-6 md:grid-cols-3">
@@ -128,11 +128,11 @@ function PricingPage() {
        <div className="studio-panel relative mx-auto mt-8 flex max-w-6xl flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-semibold">
-            Extra Ultra runs — {ULTRA_PACK.credits} for ${ULTRA_PACK.price}
+            Extra deep-reasoning runs — {ULTRA_PACK.credits} for ${ULTRA_PACK.price}
           </p>
           <p className="mt-1 text-sm opacity-65">
-            {ULTRA_PACK.perCredit}. Premium includes {ULTRA_MONTHLY_CREDITS} Ultra runs each month; buy more
-            whenever you need them. Ultra runs are the only metered resource — standard builds are included.
+            {ULTRA_PACK.perCredit}. Premium includes {ULTRA_MONTHLY_CREDITS} deep-reasoning runs each month; buy more
+            whenever you need them. Deep-reasoning runs are the only metered resource — standard builds are included.
           </p>
         </div>
         <button
@@ -145,7 +145,7 @@ function PricingPage() {
           ) : (
             <Sparkles className="h-4 w-4" />
           )}
-          Buy Ultra runs
+          Buy deep-reasoning runs
         </button>
       </div>
 

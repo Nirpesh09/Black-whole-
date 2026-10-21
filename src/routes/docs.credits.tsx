@@ -4,16 +4,16 @@ import { DocTitle, Lead, H2, H3, P, UL, Table, Note } from "@/components/docs/do
 export const Route = createFileRoute("/docs/credits")({
   head: () => ({
     meta: [
-      { title: "Black Whole plans and Ultra runs explained" },
+      { title: "Black Whole plans and deep-reasoning runs explained" },
       {
         name: "description",
         content:
-          "How Black Whole billing works: standard builds are not metered — Free builds on your own key, Pro is hosted and included — and only Ultra runs (frontier models like GPT-6) are metered for Premium.",
+          "How Black Whole billing works: standard builds are not metered — Free builds on your own key, Pro is hosted and included — and only deep-reasoning runs are metered for Premium.",
       },
-      { property: "og:title", content: "Black Whole plans and Ultra runs explained" },
+      { property: "og:title", content: "Black Whole plans and deep-reasoning runs explained" },
       {
         property: "og:description",
-        content: "No credit meter for standard builds — only Ultra runs are metered, for Premium.",
+        content: "No credit meter for standard builds — only deep-reasoning runs are metered, for Premium.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -25,12 +25,12 @@ export const Route = createFileRoute("/docs/credits")({
 function Credits() {
   return (
     <article>
-      <DocTitle kicker="Reference">Plans and Ultra runs</DocTitle>
+      <DocTitle kicker="Reference">Plans and deep-reasoning runs</DocTitle>
       <Lead>
         Standard builds are not metered. On the Free plan you build with your own connected provider
-        key; on Pro the hosted Power & Max modes are included in the plan. The only metered resource
-        is the Ultra run — a build on the frontier model (GPT-6 class), included with the Premium
-        plan.
+        key; on Pro, hosted building is included in the plan. The only metered resource
+        is the deep-reasoning run — a build with the deepest reasoning Black Whole offers, included
+        with the Premium plan.
       </Lead>
 
       <H2 id="costs">What each action costs</H2>
@@ -41,11 +41,11 @@ function Credits() {
           ["Plan", "Free", "A full written plan you approve before any files are written."],
           ["Build or edit", "Free", "One pass of file generation — on your key (Free) or hosted (Pro+)."],
           ["Full site generation", "Free", "A multi-page build from scratch."],
-          ["Ultra build (GPT-6 class)", "1 Ultra run", "Frontier reasoning model, included with Premium."],
+          ["Deep-reasoning build", "1 deep run", "The deepest reasoning Black Whole offers, included with Premium."],
         ]}
       />
       <P>
-        A failed Ultra build does not consume a run. If a build stops with an error, the run is
+        A failed deep-reasoning build does not consume a run. If a build stops with an error, the run is
         returned — you only spend a run on work that produced a result.
       </P>
 
@@ -62,16 +62,16 @@ function Credits() {
 
       <H2 id="pro">What Pro unlocks</H2>
       <UL>
-        <li><strong>Hosted Power mode</strong> — Black Whole's own model chain, no provider account needed.</li>
-        <li><strong>Hosted Max mode</strong> — the highest-effort chain, for complex multi-page work.</li>
+        <li><strong>Hosted building</strong> — no provider account needed.</li>
+        <li><strong>Highest-effort building</strong> — for complex multi-page work.</li>
         <li><strong>No credit meter</strong> — hosted builds are included in the plan.</li>
         <li><strong>Priority processing</strong> when the platform is busy.</li>
         <li><strong>The Black Whole Agent</strong>, for automations that run without you sitting there.</li>
       </UL>
-      <Note title="Ultra runs and the Premium plan">
-        The frontier model is expensive to run, so it is metered: Premium includes 2 Ultra runs a
+      <Note title="Deep-reasoning runs and the Premium plan">
+        Deep reasoning is expensive to run, so it is metered: Premium includes 2 deep-reasoning runs a
         month, and you can top up 3 extra runs for $5 whenever you need them. Invite a friend and
-        you both get a free Ultra run. See{" "}
+        you both get a free deep-reasoning run. See{" "}
         <Link to="/docs/api-keys" className="font-medium text-[#B23A18] underline">
           Connecting your API key
         </Link>
@@ -98,7 +98,7 @@ function Credits() {
       <H2 id="usage">Checking your usage</H2>
       <P>
         Standard builds have no meter, so there is no balance to watch. Premium members can see
-        their remaining Ultra runs and their history on the usage page. If you build with your own
+        their remaining deep-reasoning runs and their history on the usage page. If you build with your own
         key, your provider's own dashboard is the source of truth for token usage.
       </P>
       <P>
