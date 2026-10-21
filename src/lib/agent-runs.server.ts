@@ -25,6 +25,8 @@ export type AgentRun = {
   user_id: string;
   prompt: string;
   model: string | null;
+  /** Route class that served the run (ask|edit|build|deep|game) — never a model name. */
+  route_class: string | null;
   status: AgentRunStatus;
   current_step: string | null;
   timeline: string[];
@@ -46,6 +48,7 @@ export type AgentRunPatch = Partial<
     | "result_summary"
     | "error"
     | "completed_at"
+    | "route_class"
   >
 >;
 

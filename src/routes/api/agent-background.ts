@@ -40,6 +40,7 @@ import {
   agentRunsDb,
 } from "@/lib/agent-runs.server";
 import { sanitizeUserText } from "@/lib/ai-errors";
+import { classifyRoute } from "@/lib/ai-router.server";
 
 /** Run rows sent to the client never carry the model/mode that served them. */
 function publicRun<T extends { model?: string | null }>(run: T): Omit<T, "model"> {
@@ -764,6 +765,18 @@ export const Route = createFileRoute("/api/agent-background")({
           } catch (e) {
             return err("run_create_failed", "Could not start the background run.", 500);
           }
+
+          // Record the route class (never a model name) for analytics and
+          // the credits slices. Best-effort: a database that has not applied
+          // the route_class migration yet rejects the write, and the run
+          // must never fail over bookkeeping.
+          void updateAgentRun(run.id, {
+            route_class: classifyRoute({
+              prompt,
+              isGame: body.isGame === true,
+              requestedModel: body.model ?? null,
+            }),
+          }).catch(() => null);
 
           // The drain runs INSIDE this request: Lovable kills void-ed work
           // once the handler returns, so the SSE response below stays open for

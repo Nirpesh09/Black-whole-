@@ -27,7 +27,13 @@ import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
-import { resolveAllowedModel, canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
+import { canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
+import {
+  resolveRoutedModelId,
+  lastUserText as routedLastUserText,
+  countUserTurns,
+  noteProviderFailure,
+} from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
 import { getNvidiaKey } from "@/lib/ai-gateway.server";
 import { describeAiError } from "@/lib/ai-errors";
@@ -367,9 +373,19 @@ export const Route = createFileRoute("/api/build-chat")({
         }
 
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
+        // Everything else is routed invisibly: the router classifies the
+        // prompt and picks the serving mode server-side (the client's model
+        // field is ignored for house runs; BYOK passes through untouched).
+        const priorTurns = countUserTurns(body.messages);
         let modelId = isGameProject
           ? NVIDIA_GAME_MODEL_ID
-          : resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner, isPremium });
+          : resolveRoutedModelId(body, {
+              prompt: routedLastUserText(body.messages),
+              isGame: false,
+              hasFiles: priorTurns > 1,
+              priorTurns,
+              access: { isPro, isOwner: !!isOwner, isPremium },
+            }).modelId;
         let byokRelease: (() => void) | null = null;
         // Game Builder with user's own NVIDIA key: route through their BYOK
         // connection instead of the platform key.
@@ -3309,6 +3325,7 @@ export const Route = createFileRoute("/api/build-chat")({
             try {
               provider = getModelProvider(modelId);
             } catch (err) {
+              noteProviderFailure(modelId);
               throw new Error(describeAiError(err, modelId).message);
             }
             const result = streamText({
@@ -3333,6 +3350,7 @@ export const Route = createFileRoute("/api/build-chat")({
             await writer.merge(
               result.toUIMessageStream({
                 onError: (error: unknown) => {
+                  noteProviderFailure(modelId);
                   const described = describeAiError(error, modelId).message;
                   // Keep it for onFinish: an errored run still gets an assistant
                   // record, so history never shows a bare prompt with no outcome.
@@ -3425,6 +3443,7 @@ export const Route = createFileRoute("/api/build-chat")({
             }
           },
           onError: (error: unknown) => {
+            noteProviderFailure(modelId);
             const described = describeAiError(error, modelId).message;
             streamErrorMessage = described;
             return described;

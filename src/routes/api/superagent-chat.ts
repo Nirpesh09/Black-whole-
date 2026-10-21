@@ -21,7 +21,11 @@ import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
-import { resolveAllowedModel } from "@/lib/ai-models";
+import {
+  resolveRoutedModelId,
+  lastUserText,
+  countUserTurns,
+} from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import {
   browserAct,
@@ -108,7 +112,13 @@ export const Route = createFileRoute("/api/superagent-chat")({
         if (!isPro && !isOwner) {
           return new Response("Superagent needs a Pro plan.", { status: 402 });
         }
-        const modelId = resolveAllowedModel(body.model, { isPro, isOwner: !!isOwner });
+        const modelId = resolveRoutedModelId(body, {
+          prompt: lastUserText(messages),
+          isGame: false,
+          hasFiles: false,
+          priorTurns: countUserTurns(messages),
+          access: { isPro, isOwner: !!isOwner },
+        }).modelId;
 
         const tools: ToolSet = {
           web_search: tool({
