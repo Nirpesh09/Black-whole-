@@ -27,7 +27,7 @@ import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
-import { canUseModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
+import { canUseModel, findModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
 import {
   resolveRoutedModelId,
   lastUserText as routedLastUserText,
@@ -2789,7 +2789,10 @@ export const Route = createFileRoute("/api/build-chat")({
                   status: "running",
                   phase: "build",
                 });
-                const powerMode = body.powerMode === true;
+                // The client no longer sends a model or a power hint
+                // (chat-bar-only UI): refinement follows the mode the
+                // router resolved for this run.
+                const powerMode = findModel(modelId).refine === true;
                 built = await buildPremiumSite({
                   prompt,
                   analysis,

@@ -20,7 +20,7 @@ import {
   ChevronDown,
   CornerDownLeft,
 } from "lucide-react";
-import { ModelPicker } from "@/components/agent/ModelPicker";
+import { CreditPill } from "@/components/agent/CreditPill";
 import type { BuildMode, ReasoningLevel } from "@/hooks/use-build-preferences";
 import { AnimatedButton } from "./AnimatedButton";
 import { STUDIO_EASE } from "./motion";
@@ -68,8 +68,6 @@ export interface HeroComposerProps {
   onChange: (value: string) => void;
   onSubmit: () => void;
   creating: boolean;
-  modelId: string;
-  onModelChange: (id: string) => void;
   mode: BuildMode;
   onModeChange: (mode: BuildMode) => void;
   reasoning: ReasoningLevel;
@@ -84,8 +82,6 @@ export function HeroComposer({
   onChange,
   onSubmit,
   creating,
-  modelId,
-  onModelChange,
   mode,
   onModeChange,
   reasoning,
@@ -380,8 +376,8 @@ export function HeroComposer({
                   <ChevronDown className="pointer-events-none absolute right-2 h-3 w-3 text-slate-400" />
                 </div>
 
-                {/* Model Picker */}
-                <ModelPicker value={modelId} onChange={onModelChange} />
+                {/* Credits (no model picker — routing is invisible) */}
+                <CreditPill />
 
                 {/* Speech Dictation */}
                 {speechSupported && (

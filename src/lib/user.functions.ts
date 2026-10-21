@@ -173,6 +173,7 @@ export const getUsageStats = createServerFn({ method: "GET" })
     return {
       plan,
       isPremium: plan === "premium",
+      balance: (creditsRes.data as { balance?: number } | null)?.balance ?? 0,
       ultraBalance,
       ultraMonthly: ULTRA_MONTHLY_CREDITS,
       nextReset: nextReset.toISOString(),

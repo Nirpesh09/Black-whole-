@@ -23,13 +23,7 @@ import {
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import {
-  CONNECT_OWN_MODEL_ID,
-  ModelPicker,
-  useModelChoice,
-  usePremiumStatus,
-} from "@/components/agent/ModelPicker";
-import { PremiumModal, type PremiumReason } from "@/components/premium/PremiumModal";
+import { CreditPill } from "@/components/agent/CreditPill";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
   CopyMessageButton,
@@ -243,15 +237,6 @@ export function BuildChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const seededRef = useRef(false);
   const resumedRef = useRef(false);
-  const { modelId, choose } = useModelChoice();
-  const modelRef = useRef(modelId);
-  modelRef.current = modelId;
-  // Max and Ultra also run the second refinement pass.
-  const powerRef = useRef(modelId === "max" || modelId.startsWith("ultra"));
-  powerRef.current = modelId === "max" || modelId.startsWith("ultra");
-  const { data: premiumStatus, refetch: refetchPremium } = usePremiumStatus();
-  const [premiumReason, setPremiumReason] = useState<PremiumReason | null>(null);
-
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
   const { mode: buildMode, setMode: setBuildMode, reasoning } = useBuildPreferences();
   const modeRef = useRef(buildMode);
@@ -264,8 +249,6 @@ export function BuildChat({
     (msgs: UIMessage[]) => ({
       messages: msgs,
       projectId,
-      model: modelRef.current,
-      powerMode: powerRef.current,
       mode: modeRef.current,
       reasoning,
       isGame: isGame ? true : undefined,
@@ -458,20 +441,6 @@ export function BuildChat({
   const submit = useCallback(() => {
     const text = input.trim();
     if (!text || busy) return;
-    if (modelId === CONNECT_OWN_MODEL_ID) {
-      toast.error("Connect your own AI provider before building on the free plan.");
-      return;
-    }
-    if (modelId.startsWith("ultra") && !premiumStatus?.isOwner) {
-      if (!premiumStatus?.isPremium) {
-        setPremiumReason("plan");
-        return;
-      }
-      if ((premiumStatus?.ultraBalance ?? 0) <= 0) {
-        setPremiumReason("credits");
-        return;
-      }
-    }
     setRunStart(Date.now());
     const fileList = attachments.length
       ? (() => {
@@ -483,8 +452,7 @@ export function BuildChat({
     sendMessage({ text, files: fileList });
     setInput("");
     setAttachments([]);
-    if (modelId.startsWith("ultra")) void refetchPremium();
-  }, [input, attachments, busy, modelId, sendMessage, premiumStatus, refetchPremium]);
+  }, [input, attachments, busy, sendMessage]);
 
   const glowStyle = useMemo(() => {
     const last = messages[messages.length - 1];
@@ -743,7 +711,7 @@ export function BuildChat({
                     </Button>
                   ))}
                 </div>
-                <ModelPicker value={modelId} onChange={choose} />
+                <CreditPill />
                 <ComposerPlusMenu
                   onPrompt={(t) => {
                     setInput(t);
@@ -759,20 +727,7 @@ export function BuildChat({
           </PromptInput>
         </div>
 
-        {modelId.startsWith("ultra") && (
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Ultra uses noticeably more credits per build · {premiumStatus?.ultraBalance ?? 0} Ultra
-            run
-            {(premiumStatus?.ultraBalance ?? 0) === 1 ? "" : "s"} left
-          </p>
-        )}
       </div>
-
-      <PremiumModal
-        open={premiumReason !== null}
-        reason={premiumReason ?? "plan"}
-        onClose={() => setPremiumReason(null)}
-      />
     </>
   );
 }
