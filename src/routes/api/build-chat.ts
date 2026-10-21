@@ -343,12 +343,22 @@ export const Route = createFileRoute("/api/build-chat")({
 
         // Top models are Pro-only; Ultra additionally needs Premium. The owner
         // always has full access.
-        const [{ data: sub }, { data: isOwner }] = await Promise.all([
+        const [{ data: sub }, { data: isOwner }, { data: profileRow }] = await Promise.all([
           supabase.from("subscriptions").select("status, plan").eq("user_id", userId).maybeSingle(),
           supabase.rpc("is_owner", { _user_id: userId }),
+          supabase.from("profiles").select("byok_enabled").eq("id", userId).maybeSingle(),
         ]);
         const isPro = (sub as { status?: string } | null)?.status === "pro";
         const isPremium = (sub as { plan?: string } | null)?.plan === "premium";
+        // BYOK is an explicit Settings opt-in (slice 6): when it is off, a
+        // `connection:` id is ignored and the run is routed (and charged)
+        // as a normal house run.
+        const byokEnabled =
+          (profileRow as { byok_enabled?: boolean } | null)?.byok_enabled === true;
+        const routedBody =
+          !byokEnabled && isOwnKeyModel(body.model)
+            ? { ...body, model: undefined }
+            : body;
 
         // Game projects run on NVIDIA — the user's own NVIDIA key when they
         // added one via provider connections (BYOK), otherwise the platform
@@ -365,9 +375,11 @@ export const Route = createFileRoute("/api/build-chat")({
             .limit(1)
             .maybeSingle();
           if (nvidiaConn) userNvidiaConn = nvidiaConn as { id: string; encrypted_key: string; base_url: string | null };
+          // The user's own NVIDIA key serves only under the BYOK opt-in.
+          if (!byokEnabled) userNvidiaConn = null;
           if (!userNvidiaConn && !getNvidiaKey()) {
             return new Response(
-              "The Game Builder needs an NVIDIA API key. Add one in Settings → API Keys (build.nvidia.com gives free keys), then try again.",
+              "The Game Builder needs an NVIDIA API key. Add one in Settings → API Keys (build.nvidia.com gives free keys) and turn on 'Use my connected keys for builds', then try again.",
               { status: 503 },
             );
           }
@@ -380,7 +392,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const priorTurns = countUserTurns(body.messages);
         let modelId = isGameProject
           ? NVIDIA_GAME_MODEL_ID
-          : resolveRoutedModelId(body, {
+          : resolveRoutedModelId(routedBody, {
               prompt: routedLastUserText(body.messages),
               isGame: false,
               hasFiles: priorTurns > 1,
@@ -412,7 +424,7 @@ export const Route = createFileRoute("/api/build-chat")({
           modelId = token;
           byokRelease = () => releaseByokKey(token);
         }
-        if (!isGameProject && body.model?.startsWith("connection:")) {
+        if (!isGameProject && byokEnabled && body.model?.startsWith("connection:")) {
           const [, connectionId, ...modelParts] = body.model.split(":");
           const wanted = modelParts.join(":");
           const { data: conn } = await supabase
@@ -457,7 +469,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // classes keep their plan rules here.
         if (
           !isGameProject &&
-          !isOwnKeyModel(body.model) &&
+          !isOwnKeyModel(routedBody.model) &&
           !isPoolModelId(modelId) &&
           !canUseModel(modelId, { isPro, isOwner: !!isOwner, isPremium })
         ) {

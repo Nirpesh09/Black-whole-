@@ -112,7 +112,13 @@ export const Route = createFileRoute("/api/superagent-chat")({
         if (!isPro && !isOwner) {
           return new Response("Superagent needs a Pro plan.", { status: 402 });
         }
-        const modelId = resolveRoutedModelId(body, {
+        // Superagent runs are always house runs: a stray connection id is
+        // ignored here (BYOK opt-in is honored in build-chat only).
+        const modelId = resolveRoutedModelId(
+          body.model?.startsWith("connection:")
+            ? { ...body, model: undefined }
+            : body,
+          {
           prompt: lastUserText(messages),
           isGame: false,
           hasFiles: false,

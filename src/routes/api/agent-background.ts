@@ -790,8 +790,21 @@ export const Route = createFileRoute("/api/agent-background")({
           // here at creation — resumes reattach to the same run and never
           // reach this code. BYOK runs ride the user's own provider key and
           // are never charged; the owner is handled inside the reserve RPC.
+          // BYOK counts only under the Settings opt-in (slice 6): with it
+          // off, a connection id is ignored and the run is charged as a
+          // normal house run.
+          const { data: profileRow } = await supabase
+            .from("profiles")
+            .select("byok_enabled")
+            .eq("id", user.id)
+            .maybeSingle();
+          const byokEnabled =
+            (profileRow as { byok_enabled?: boolean } | null)?.byok_enabled ===
+            true;
           const isByokRun =
-            typeof body.model === "string" && body.model.startsWith("connection:");
+            byokEnabled &&
+            typeof body.model === "string" &&
+            body.model.startsWith("connection:");
           if (!isByokRun) {
             const verdict = await reserveRunCredits(
               user.id,

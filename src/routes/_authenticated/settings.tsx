@@ -38,6 +38,8 @@ import { SecurityTab } from "@/components/settings/SecurityTab";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ProviderModal } from "@/components/agent/ProviderModal";
+import { Switch } from "@/components/ui/switch";
+import { getByokPreference, setByokPreference } from "@/lib/provider-connections.functions";
 import { GithubDialog, useGithubStatus } from "@/components/github/GithubDialog";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -430,6 +432,13 @@ function InviteTab() {
 
 function ProvidersTab() {
   const [open, setOpen] = useState(false);
+  const getByok = useServerFn(getByokPreference);
+  const setByok = useServerFn(setByokPreference);
+  const { data: byok, refetch: refetchByok } = useQuery({
+    queryKey: ["byok-preference"],
+    queryFn: () => getByok(),
+  });
+  const byokEnabled = byok?.enabled === true;
   return (
     <div className="space-y-5">
       <div>
@@ -440,6 +449,30 @@ function ProvidersTab() {
       </div>
       <Button onClick={() => setOpen(true)}><KeyRound /> Manage provider connections</Button>
       <ProviderModal open={open} onClose={() => setOpen(false)} />
+      <div className="rounded-lg border border-border p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold">Advanced — use my own keys for builds</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Off (default): Black Whole&rsquo;s built-in capacity builds for you, and runs use your
+              build credits. On: builds run on the provider keys you have connected instead, and do
+              not use build credits — your provider bills that usage to you.
+            </p>
+          </div>
+          <Switch
+            checked={byokEnabled}
+            onCheckedChange={async (v) => {
+              await setByok({ data: { enabled: v } });
+              await refetchByok();
+              toast.success(
+                v
+                  ? "Your connected keys will serve your builds"
+                  : "Black Whole's capacity will serve your builds",
+              );
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -193,3 +193,39 @@ export const refreshProviderModels = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true as const, models: result.models.length };
   });
+
+/**
+ * BYOK opt-in (Settings → AI Providers → Advanced). Default OFF: builds are
+ * served by Black Whole's routed capacity and charged in build credits.
+ * When ON, a run naming one of the user's connections runs on their key
+ * and is never charged. Read/written through the user's own profile row.
+ */
+export const getByokPreference = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data } = await supabase
+      .from("profiles")
+      .select("byok_enabled")
+      .eq("id", userId)
+      .maybeSingle();
+    return {
+      enabled:
+        (data as { byok_enabled?: boolean } | null)?.byok_enabled === true,
+    };
+  });
+
+export const setByokPreference = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { enabled: boolean }) =>
+    z.object({ enabled: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase
+      .from("profiles")
+      .update({ byok_enabled: data.enabled } as never)
+      .eq("id", userId);
+    if (error) throw new Error(error.message);
+    return { enabled: data.enabled };
+  });
