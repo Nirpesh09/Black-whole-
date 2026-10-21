@@ -2,7 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-export type CheckoutTarget = "pro" | "premium" | "ultra_pack";
+export type CheckoutTarget = "pro" | "premium" | "ultra_pack" | "credit_pack";
 
 export function useCheckout() {
   const [loading, setLoading] = useState(false);

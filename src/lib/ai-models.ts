@@ -1,17 +1,15 @@
-// Black Whole build modes. Users pick a curated mode, each backed by a real gateway
-// model.
-//   Power — fast, single-pass build.            (Pro)
-//   Max   — frontier model plus a refinement pass. (Pro)
-//   Ultra — the most capable reasoning model Black Whole can run. (Premium, metered)
-// Power and Max run on Black Whole's own inference budget, so both are Pro / owner
-// only. Ultra is Premium-only and spends a separate small monthly allowance
-// because each run costs far more.
-// Free accounts build by connecting their own provider API key (BYOK), which
-// bypasses these modes entirely.
+// Black Whole serving modes — SERVER-SIDE ONLY since the auto-router
+// redesign: users never pick or see a mode; the router (ai-router.server.ts)
+// classifies each prompt and chooses the backend. This catalog now only
+// describes the gateway classes and the two original pool legs the router
+// can fall back to; the full pool registry lives in the router.
+//   Power — fast, single-pass build.            (gateway class)
+//   Max   — frontier class plus a refinement pass. (gateway class)
+// Runs are charged in build credits (credits.server.ts), not per mode.
 
 export type WarpModel = {
   /** Mode id persisted in localStorage and sent to the build API. */
-  id: "power" | "max" | "ultra" | "ultra-astra" | "glm" | "vercel" | "xkiro";
+  id: "power" | "max" | "glm" | "xkiro";
   label: string;
   hint: string;
   /** Pro-only when true (owner bypasses). */
@@ -54,41 +52,12 @@ export const WARP_MODELS: WarpModel[] = [
     vendor: "Black Whole",
   },
   {
-    id: "vercel",
-    label: "Vercel · Free Pool",
-    hint: "Beam 1.0 Free on Black Whole's shared free pool",
-    locked: true,
-    gateway: "reflection/beam-free",
-    refine: false,
-    vendor: "Black Whole",
-  },
-  {
     id: "xkiro",
     label: "xKiro · Free Pool",
     hint: "Qwen3 Coder Plus Free on Black Whole's shared free pool",
     locked: true,
     gateway: "qwen/qwen3-coder-plus:free",
     refine: false,
-    vendor: "Black Whole",
-  },
-  {
-    id: "ultra",
-    label: "Ultra · Auto",
-    hint: "Black Whole chooses the best verified reasoning model for this task",
-    locked: true,
-    premium: true,
-    gateway: "openai/gpt-6-astra",
-    refine: true,
-    vendor: "Black Whole",
-  },
-  {
-    id: "ultra-astra",
-    label: "Ultra · GPT-6 Astra",
-    hint: "Select Lovable AI's strongest zero-retention reasoning model",
-    locked: true,
-    premium: true,
-    gateway: "openai/gpt-6-astra",
-    refine: true,
     vendor: "Black Whole",
   },
 ];
@@ -123,9 +92,12 @@ export function isOwnKeyModel(id?: string | null): boolean {
   return !!id && id.startsWith("connection:");
 }
 
-/** True when running this mode spends an Ultra credit. */
+/** Legacy: no mode spends a separate Ultra credit any more (build credits
+ *  replaced that system in the redesign). Kept returning false so older
+ *  call sites compile while they are cleaned up. */
 export function isUltraModel(id?: string | null): boolean {
-  return !!id && findModel(id).premium === true && id.startsWith("ultra");
+  void id;
+  return false;
 }
 
 /** Resolves a requested mode to one the user is actually allowed to run. */

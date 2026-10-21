@@ -4,16 +4,17 @@ import { DocTitle, Lead, H2, H3, P, UL, Table, Note } from "@/components/docs/do
 export const Route = createFileRoute("/docs/credits")({
   head: () => ({
     meta: [
-      { title: "Black Whole plans and deep-reasoning runs explained" },
+      { title: "Black Whole build credits explained" },
       {
         name: "description",
         content:
-          "How Black Whole billing works: standard builds are not metered — Free builds on your own key, Pro is hosted and included — and only deep-reasoning runs are metered for Premium.",
+          "How Black Whole billing works: every plan includes monthly build credits, runs are priced by the kind of work, failed runs are refunded automatically, and top-ups never expire.",
       },
-      { property: "og:title", content: "Black Whole plans and deep-reasoning runs explained" },
+      { property: "og:title", content: "Black Whole build credits explained" },
       {
         property: "og:description",
-        content: "No credit meter for standard builds — only deep-reasoning runs are metered, for Premium.",
+        content:
+          "Monthly build credits on every plan, priced by the work — questions and edits 1, builds 2, deep builds 4. Failed runs are refunded.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -25,84 +26,89 @@ export const Route = createFileRoute("/docs/credits")({
 function Credits() {
   return (
     <article>
-      <DocTitle kicker="Reference">Plans and deep-reasoning runs</DocTitle>
+      <DocTitle kicker="Reference">Build credits</DocTitle>
       <Lead>
-        Standard builds are not metered. On the Free plan you build with your own connected provider
-        key; on Pro, hosted building is included in the plan. The only metered resource
-        is the deep-reasoning run — a build with the deepest reasoning Black Whole offers, included
-        with the Premium plan.
+        Every plan — including Free — builds on Black Whole&rsquo;s own capacity, with no API key
+        and no card required. Work is charged in build credits, priced by the kind of run, and
+        each plan includes a monthly allotment. You never choose or see a model: Black Whole
+        routes every prompt to the right capacity behind the scenes.
       </Lead>
 
-      <H2 id="costs">What each action costs</H2>
+      <H2 id="costs">What each run costs</H2>
       <Table
-        head={["Action", "Cost", "Notes"]}
+        head={["Run", "Cost", "Notes"]}
         rows={[
-          ["Conversation", "Free", "Questions, clarifications, and discussion are always free."],
-          ["Plan", "Free", "A full written plan you approve before any files are written."],
-          ["Build or edit", "Free", "One pass of file generation — on your key (Free) or hosted (Pro+)."],
-          ["Full site generation", "Free", "A multi-page build from scratch."],
-          ["Deep-reasoning build", "1 deep run", "The deepest reasoning Black Whole offers, included with Premium."],
+          ["Question", "1 credit", "Asking about your project, an explanation, a plan."],
+          ["Edit", "1 credit", "A focused change to an existing project."],
+          ["Build", "2 credits", "A new site or a substantial build."],
+          ["Game build", "2 credits", "Building or extending a game project."],
+          ["Deep build", "4 credits", "The deepest reasoning, for the hardest work."],
         ]}
       />
       <P>
-        A failed deep-reasoning build does not consume a run. If a build stops with an error, the run is
-        returned — you only spend a run on work that produced a result.
+        Credits are reserved when a run starts and settled when it completes. If a run fails,
+        the reservation is refunded automatically — you only ever pay for work that produced a
+        result. Pausing and resuming a run never charges twice.
       </P>
 
-      <H2 id="free">The free plan</H2>
+      <H2 id="plans">Monthly allotments</H2>
+      <Table
+        head={["Plan", "Build credits / month", "Price"]}
+        rows={[
+          ["Free", "25", "$0"],
+          ["Pro", "300", "$9 / month"],
+          ["Premium", "1,000", "$14 / month"],
+        ]}
+      />
       <P>
-        Free accounts build with their own connected provider key, with no meter and nothing to run
-        out of. You pay your provider directly for the tokens you use.
+        On the 1st of each month your balance tops up to your plan&rsquo;s allotment if it is
+        below it. Credits you bought or earned are never taken away by the refresh — a balance
+        above the allotment simply carries over.
       </P>
-      <UL>
-        <li>Connect your own key in Settings → AI Providers and build as much as you like.</li>
-        <li>Conversation, clarification, and previewing are always free.</li>
-        <li>3 websites and publishing to a Black Whole subdomain.</li>
-      </UL>
 
-      <H2 id="pro">What Pro unlocks</H2>
-      <UL>
-        <li><strong>Hosted building</strong> — no provider account needed.</li>
-        <li><strong>Highest-effort building</strong> — for complex multi-page work.</li>
-        <li><strong>No credit meter</strong> — hosted builds are included in the plan.</li>
-        <li><strong>Priority processing</strong> when the platform is busy.</li>
-        <li><strong>The Black Whole Agent</strong>, for automations that run without you sitting there.</li>
-      </UL>
-      <Note title="Deep-reasoning runs and the Premium plan">
-        Deep reasoning is expensive to run, so it is metered: Premium includes 2 deep-reasoning runs a
-        month, and you can top up 3 extra runs for $5 whenever you need them. Invite a friend and
-        you both get a free deep-reasoning run. See{" "}
-        <Link to="/docs/api-keys" className="font-medium text-[#B23A18] underline">
-          Connecting your API key
-        </Link>
-        {" "}or the{" "}
-        <Link to="/pricing" className="font-medium text-[#B23A18] underline">
-          pricing page
-        </Link>
-        .
+      <H2 id="topups">Top-ups</H2>
+      <P>
+        Out of credits mid-month? Top up 150 build credits for $5 from the usage page. Top-ups
+        are one-time payments, land immediately, and never expire.
+      </P>
+
+      <H2 id="byok">Building on your own key</H2>
+      <P>
+        Prefer your own provider account? Connect a key in Settings → AI Providers and turn on
+        &ldquo;Use my own keys for builds&rdquo;. Runs on your keys don&rsquo;t use build credits
+        at all — your provider bills that usage to you directly. It&rsquo;s off by default, so
+        nothing ever runs on your key unless you choose it.
+      </P>
+
+      <Note title="Which capacity serves a run?">
+        Black Whole picks it automatically from your prompt — a quick question and a full build
+        don&rsquo;t need the same capacity. The choice is ours to manage, so the price of a run
+        depends only on the kind of work, never on what happened to serve it.
       </Note>
 
       <H2 id="billing">Billing</H2>
       <P>
-        Payments run through Stripe. Black Whole never receives or stores your card number — the card
-        details are entered on Stripe's own payment page and stay with Stripe. Your Pro status is
-        updated automatically when Stripe confirms the payment, usually within a few seconds.
+        Payments run through Stripe. Black Whole never receives or stores your card number — the
+        card details are entered on Stripe&rsquo;s own payment page and stay with Stripe. Your
+        plan updates automatically when Stripe confirms the payment, usually within a few
+        seconds.
       </P>
       <H3>Cancelling</H3>
       <P>
-        Cancel at any time from your account settings. Pro features stay available until the end of
-        the period you have already paid for, then the account returns to the free plan. Your
-        projects, files, and published sites are not deleted when you downgrade.
+        Cancel at any time from your account settings. Paid features stay available until the
+        end of the period you have already paid for, then the account returns to the free plan.
+        Your projects, files, and published sites are not deleted when you downgrade, and
+        topped-up credits stay yours.
       </P>
 
       <H2 id="usage">Checking your usage</H2>
       <P>
-        Standard builds have no meter, so there is no balance to watch. Premium members can see
-        their remaining deep-reasoning runs and their history on the usage page. If you build with your own
-        key, your provider's own dashboard is the source of truth for token usage.
-      </P>
-      <P>
-        Current prices are listed on the{" "}
+        Your balance sits next to the prompt bar in every workspace, and the{" "}
+        <Link to="/usage" className="font-medium text-[#B23A18] underline">
+          usage page
+        </Link>{" "}
+        shows the full picture: balance, your plan&rsquo;s allotment, the next refresh date, and
+        recent activity. Current prices are listed on the{" "}
         <Link to="/pricing" className="font-medium text-[#B23A18] underline">
           pricing page
         </Link>

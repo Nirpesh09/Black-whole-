@@ -27,7 +27,7 @@ import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
-import { canUseModel, findModel, isOwnKeyModel, isUltraModel } from "@/lib/ai-models";
+import { canUseModel, findModel, isOwnKeyModel } from "@/lib/ai-models";
 import {
   resolveRoutedModelId,
   lastUserText as routedLastUserText,
@@ -479,38 +479,9 @@ export const Route = createFileRoute("/api/build-chat")({
           );
         }
 
-        // Ultra spends one metered run per build. Charged here, server-side,
-        // so the balance can never be bypassed from the browser.
-        if (!isGameProject && isUltraModel(modelId) && !isOwner) {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: ultraRow } = await supabaseAdmin
-            .from("credits")
-            .select("ultra_balance")
-            .eq("user_id", userId)
-            .maybeSingle();
-          const ultraBalance = (ultraRow as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
-          if (ultraBalance <= 0) {
-            return new Response(
-              "You've used your Ultra runs for this month. Buy more Ultra runs, or switch to Power or Max.",
-              { status: 402 },
-            );
-          }
-          const { data: updated } = await supabaseAdmin
-            .from("credits")
-            .update({ ultra_balance: ultraBalance - 1 } as never)
-            .eq("user_id", userId)
-            .eq("ultra_balance", ultraBalance)
-            .select("ultra_balance")
-            .maybeSingle();
-          if (!updated) {
-            return new Response("That Ultra run was already consumed by a concurrent request. Please try again.", { status: 409 });
-          }
-          await supabaseAdmin.from("credit_ledger").insert({
-            user_id: userId,
-            delta: 0,
-            reason: "Ultra build (1 Ultra run)",
-          });
-        }
+        // (The legacy per-run Ultra metering that used to sit here is
+        // retired: every house run is charged in build credits, reserved
+        // once at run creation in agent-background — one money system.)
 
         // Project files are durable records in Supabase. They deliberately live in the
         // existing messages table so imported projects do not require a separate storage

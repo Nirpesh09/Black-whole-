@@ -769,7 +769,9 @@ export const Route = createFileRoute("/api/agent-background")({
               projectId: body.projectId,
               userId: user.id,
               prompt,
-              model: body.model,
+              // The serving backend is the router's business now; the
+              // client-sent model string is no longer persisted on runs.
+              model: null,
             });
           } catch (e) {
             return err("run_create_failed", "Could not start the background run.", 500);

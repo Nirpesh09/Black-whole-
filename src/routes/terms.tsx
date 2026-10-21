@@ -59,10 +59,12 @@ function TermsPage() {
 
       <Section title="Plans and billing">
         <p>
-          Black Whole offers free and paid plans (including Pro and usage-based runs such
-          as Ultra). Paid features are billed through Stripe. Subscriptions renew
-          automatically until cancelled; usage-based runs are charged as consumed and are
-          non-refundable once spent, except where required by law.
+          Black Whole offers free and paid plans (Free, Pro and Premium). Every plan
+          includes a monthly allotment of build credits; runs are charged in credits as
+          they complete, and failed runs are refunded automatically. Paid features are
+          billed through Stripe. Subscriptions renew automatically until cancelled.
+          One-time credit top-ups are non-refundable once spent, except where required
+          by law.
         </p>
         <p>
           If you connect your own provider API key (&ldquo;BYOK&rdquo;), that provider

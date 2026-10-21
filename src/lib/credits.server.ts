@@ -4,14 +4,11 @@
 // the platform owner are never charged (the owner is handled inside the
 // reserve RPC; BYOK runs never call it).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { PLAN_BUILD_ALLOTMENTS } from "@/lib/plans";
 import type { RouteClass } from "@/lib/ai-router.server";
 
-/** Monthly build-credit allotment per plan. Top-ups never expire. */
-export const PLAN_BUILD_ALLOTMENTS: Record<string, number> = {
-  free: 25,
-  pro: 300,
-  premium: 1000,
-};
+/** Monthly build-credit allotment per plan — defined in plans.ts (single
+ *  source of truth, shared with the client). Top-ups never expire. */
 
 export function allotmentForPlan(plan: string): number {
   return PLAN_BUILD_ALLOTMENTS[plan] ?? PLAN_BUILD_ALLOTMENTS.free;

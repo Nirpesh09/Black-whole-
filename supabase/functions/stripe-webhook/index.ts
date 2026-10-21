@@ -18,6 +18,31 @@ function thisMonth() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Adds purchased build credits (top-up pack). Never expires; the monthly
+ *  allotment reconciliation only ever tops UP to the plan amount, so a
+ *  purchase is never clawed back. Recorded in the ledger as a purchase. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function addBuildCredits(sb: any, userId: string, amount: number) {
+  const { data } = await sb
+    .from("credits")
+    .select("balance")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const current = (data as { balance?: number } | null)?.balance ?? 0;
+  await sb
+    .from("credits")
+    .upsert(
+      { user_id: userId, balance: current + amount },
+      { onConflict: "user_id" },
+    );
+  await sb.from("credit_ledger").insert({
+    user_id: userId,
+    delta: amount,
+    reason: "Credit top-up",
+    kind: "purchase",
+  });
+}
+
 /** Adds Ultra runs to a user's balance (used for both Premium and top-ups). */
 async function addUltraCredits(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -67,7 +92,13 @@ Deno.serve(async (req) => {
   if (event.type === "checkout.session.completed") {
     const s = event.data.object as Stripe.Checkout.Session;
 
-    // One-time Ultra top-up.
+    // One-time build-credit top-up.
+    if (s.mode === "payment" && s.metadata?.pack === "credits") {
+      const uid = s.metadata?.supabase_user_id;
+      const credits = Number(s.metadata?.credits ?? 0);
+      if (uid && credits > 0) await addBuildCredits(sb, uid, credits);
+    }
+    // One-time Ultra top-up (legacy).
     if (s.mode === "payment" && s.metadata?.pack === "ultra") {
       const uid = s.metadata?.supabase_user_id;
       const credits = Number(s.metadata?.credits ?? 0);

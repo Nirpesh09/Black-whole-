@@ -34,6 +34,8 @@ function corsHeaders(req: Request): Record<string, string> {
 const PREMIUM_AMOUNT = 1400; // $14 / month
 const ULTRA_PACK_AMOUNT = 500; // $5 one-time
 const ULTRA_PACK_CREDITS = 3;
+const CREDIT_PACK_AMOUNT = 500; // $5 one-time
+const CREDIT_PACK_CREDITS = 150;
 
 // Resolve a usable price ID for the Pro plan: explicit price, configured
 // price, or the default price of the configured product.
@@ -107,7 +109,41 @@ Deno.serve(async (req) => {
 
     let session;
 
-    if (plan === "ultra_pack") {
+    if (plan === "credit_pack") {
+      // One-time top-up: build credits, fulfilled by the webhook.
+      session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        mode: "payment",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: CREDIT_PACK_AMOUNT,
+              product_data: {
+                name: `${CREDIT_PACK_CREDITS} Black Whole build credits`,
+                description:
+                  "Build credits for AI website builds. They never expire.",
+              },
+            },
+          },
+        ],
+        metadata: {
+          supabase_user_id: user.id,
+          pack: "credits",
+          credits: String(CREDIT_PACK_CREDITS),
+        },
+        payment_intent_data: {
+          metadata: {
+            supabase_user_id: user.id,
+            pack: "credits",
+            credits: String(CREDIT_PACK_CREDITS),
+          },
+        },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+    } else if (plan === "ultra_pack") {
       // One-time top-up: extra Ultra runs, fulfilled by the webhook.
       session = await stripe.checkout.sessions.create({
         customer: customerId,

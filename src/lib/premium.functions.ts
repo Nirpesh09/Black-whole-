@@ -74,38 +74,7 @@ export const getPremiumStatus = createServerFn({ method: "GET" })
   });
 
 /**
- * Spends one Ultra run. Returns `{ ok: false, reason }` instead of throwing so
- * the UI can open the upgrade / top-up popup with the right message.
+ * (consumeUltraCredit was deleted in the auto-router redesign: deep runs
+ * are charged in build credits like every other run — see credits.server.ts.
+ * getPremiumStatus above remains for plan/allowance display only.)
  */
-export const consumeUltraCredit = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context;
-    const [{ plan }, { data: isOwner }] = await Promise.all([
-      readPlan(supabase as never, userId),
-      supabase.rpc("is_owner", { _user_id: userId }),
-    ]);
-    if (isOwner) return { ok: true as const, remaining: ULTRA_MONTHLY_CREDITS };
-
-    if (plan !== "premium") {
-      return { ok: false as const, reason: "plan" as const, remaining: 0 };
-    }
-
-    const balance = await reconcileUltra(userId, true);
-    if (balance <= 0) {
-      return { ok: false as const, reason: "credits" as const, remaining: 0 };
-    }
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const remaining = balance - 1;
-    await supabaseAdmin
-      .from("credits")
-      .update({ ultra_balance: remaining } as never)
-      .eq("user_id", userId);
-    await supabaseAdmin.from("credit_ledger").insert({
-      user_id: userId,
-      delta: 0,
-      reason: "Ultra run (1 Ultra credit)",
-    });
-    return { ok: true as const, remaining };
-  });

@@ -1,11 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Zap, TrendingDown, Calendar, ArrowLeft, Sparkles, Infinity as InfinityIcon } from "lucide-react";
+import { Zap, TrendingDown, Calendar, ArrowLeft, Infinity as InfinityIcon } from "lucide-react";
 import { CosmicWordmark } from "@/components/cosmic/cosmic-logo";
 import { UserMenu } from "@/components/cosmic/user-menu";
 import { getUsageStats } from "@/lib/user.functions";
-import { ULTRA_PACK } from "@/lib/plans";
+import { CREDIT_PACK, PLAN_BUILD_ALLOTMENTS } from "@/lib/plans";
+import { useCheckout } from "@/hooks/useCheckout";
+import { useAuth } from "@/hooks/use-auth";
+import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/usage")({
   component: UsagePage,
@@ -16,10 +19,14 @@ function UsagePage() {
     queryKey: ["usage-stats"],
     queryFn: () => getUsageStats(),
   });
+  const { startCheckout, loading, pending } = useCheckout();
+  const { user } = useAuth();
+  const { data: me } = useMe(!!user);
+  const isOwner = !!me?.isOwner;
 
-  const isPremium = data?.isPremium ?? false;
-  const ultraRuns = data?.ultraBalance ?? 0;
-  const ultraMonthly = data?.ultraMonthly ?? 2;
+  const plan = data?.plan ?? "free";
+  const balance = data?.balance ?? 0;
+  const allotment = PLAN_BUILD_ALLOTMENTS[plan] ?? PLAN_BUILD_ALLOTMENTS.free;
   const nextReset = data?.nextReset
     ? new Date(data.nextReset).toLocaleDateString("en-US", { month: "long", day: "numeric" })
     : "—";
@@ -46,9 +53,10 @@ function UsagePage() {
         >
           <h1 className="mb-1 text-2xl font-bold">Usage</h1>
           <p className="mb-10 text-sm text-muted-foreground">
-            {isPremium
-              ? "Your Premium plan: unlimited standard builds, plus a monthly Ultra-run allowance for frontier models."
-              : "Standard builds are not metered. Free builds run on your own provider key; Pro's hosted Power & Max modes are included."}
+            Build credits power every run: a question or a small edit costs 1 credit, a new
+            build costs 2, and a deep build costs 4. If a run fails, its credits come back
+            automatically. Runs on your own connected keys (Settings → AI Providers) never
+            use credits.
           </p>
 
           {isLoading ? (
@@ -57,43 +65,67 @@ function UsagePage() {
                 <div key={i} className="h-20 animate-pulse rounded-xl bg-secondary" />
               ))}
             </div>
-          ) : isPremium ? (
+          ) : (
             <div className="space-y-5">
-              {/* Standard builds — unmetered */}
-              <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/60 p-4">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
-                  <InfinityIcon className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium">Standard builds</p>
-                  <p className="text-xs text-muted-foreground">
-                    Unlimited — Power & Max modes on hosted keys are included in Premium.
-                  </p>
-                </div>
-              </div>
-
-              {/* Ultra runs card */}
+              {/* Balance */}
               <div className="rounded-2xl border border-border/60 bg-card p-6">
                 <div className="mb-4 flex items-center gap-2">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                    <Sparkles className="h-4 w-4 text-primary" />
+                    <Zap className="h-4 w-4 text-primary" />
                   </div>
-                  <span className="text-sm font-medium">Ultra runs</span>
+                  <span className="text-sm font-medium">Build credits</span>
                 </div>
-
                 <div className="mb-3 flex items-end gap-2">
-                  <span className="text-4xl font-bold">{ultraRuns}</span>
-                  <span className="mb-1 text-sm text-muted-foreground">
-                    / {ultraMonthly} runs remaining this month
-                  </span>
+                  {isOwner ? (
+                    <span className="flex items-center gap-2 text-4xl font-bold">
+                      <InfinityIcon className="h-8 w-8" /> unlimited
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-4xl font-bold">{balance}</span>
+                      <span className="mb-1 text-sm text-muted-foreground">credits available</span>
+                    </>
+                  )}
                 </div>
-
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Ultra runs power the frontier model (GPT-6 class). Each Ultra build uses one run.
-                  Need more? Top up {ULTRA_PACK.credits} extra runs for ${ULTRA_PACK.price} from the
-                  billing tab.
-                </p>
+                {!isOwner && (
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Your {plan} plan includes {allotment} credits a month, refreshed on{" "}
+                    {nextReset}. If you have more than that, the extra came from top-ups or
+                    rewards — those never expire and are never taken away by the monthly
+                    refresh.
+                  </p>
+                )}
               </div>
+
+              {/* Top up */}
+              {!isOwner && (
+                <div className="rounded-2xl border border-primary/40 bg-gradient-to-br from-primary/10 to-transparent p-5">
+                  <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
+                    <Zap className="h-4 w-4 text-primary" /> Need more right now?
+                  </h3>
+                  <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+                    Top up {CREDIT_PACK.credits} build credits for ${CREDIT_PACK.price} (
+                    {CREDIT_PACK.perCredit}). One-time payment — topped-up credits never expire.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => startCheckout("credit_pack")}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-cosmic px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    {loading && pending === "credit_pack"
+                      ? "Opening checkout…"
+                      : `Top up ${CREDIT_PACK.credits} credits — $${CREDIT_PACK.price}`}
+                  </button>
+                  <Link
+                    to="/pricing"
+                    className="ml-3 text-xs font-medium text-muted-foreground underline hover:text-foreground"
+                  >
+                    Or see plans
+                  </Link>
+                </div>
+              )}
 
               {/* Reset date */}
               <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/60 p-4">
@@ -101,16 +133,17 @@ function UsagePage() {
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium">Next monthly reset</p>
+                  <p className="text-sm font-medium">Next monthly refresh</p>
                   <p className="text-xs text-muted-foreground">
-                    {nextReset} — Ultra allowance refills to {ultraMonthly} runs
+                    {nextReset} — your balance tops up to your plan&rsquo;s {allotment} credits
+                    if it is below that
                   </p>
                 </div>
               </div>
 
               {/* Recent activity */}
               {(data?.recentActivity ?? []).length > 0 && (
-                <div className="rounded-2xl border border-border/60 bg-card overflow-hidden">
+                <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
                   <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3.5">
                     <TrendingDown className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm font-medium">Recent activity</span>
@@ -118,63 +151,19 @@ function UsagePage() {
                   <div className="divide-y divide-border/40">
                     {(data?.recentActivity ?? []).map((entry, i) => (
                       <div key={i} className="flex items-center justify-between px-5 py-3 text-sm">
-                        <span className="text-muted-foreground truncate mr-4">{entry.reason}</span>
-                        <span className="shrink-0 font-mono text-muted-foreground">
-                          {new Date(entry.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-5">
-              {/* Unmetered card */}
-              <div className="rounded-2xl border border-border/60 bg-card p-6">
-                <div className="mb-3 flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                    <InfinityIcon className="h-4 w-4 text-primary" />
-                  </div>
-                  <span className="text-sm font-medium">No credit meter</span>
-                </div>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  Standard builds on your plan are included — there is nothing to watch and nothing
-                  to run out of. Connect your own provider key in Settings → AI Providers to build
-                  on your key, or upgrade to Pro for hosted Power & Max modes.
-                </p>
-              </div>
-
-              {/* Ultra upsell */}
-              <div className="rounded-2xl border border-primary/40 bg-gradient-to-br from-primary/10 to-transparent p-5">
-                <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
-                  <Sparkles className="h-4 w-4 text-primary" /> Want frontier models like GPT-6?
-                </h3>
-                <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-                  Premium includes {ultraMonthly} Ultra runs a month — the deepest reasoning Black
-                  Hole offers — on top of unlimited standard builds.
-                </p>
-                <Link
-                  to="/pricing"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-cosmic px-4 py-2 text-xs font-semibold text-white"
-                >
-                  <Zap className="h-3.5 w-3.5" /> See plans
-                </Link>
-              </div>
-
-              {/* Recent activity (if any historical entries exist) */}
-              {(data?.recentActivity ?? []).length > 0 && (
-                <div className="rounded-2xl border border-border/60 bg-card overflow-hidden">
-                  <div className="flex items-center gap-2 border-b border-border/60 px-5 py-3.5">
-                    <TrendingDown className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">History</span>
-                  </div>
-                  <div className="divide-y divide-border/40">
-                    {(data?.recentActivity ?? []).map((entry, i) => (
-                      <div key={i} className="flex items-center justify-between px-5 py-3 text-sm">
-                        <span className="text-muted-foreground truncate mr-4">{entry.reason}</span>
-                        <span className="shrink-0 font-mono text-muted-foreground">
-                          {new Date(entry.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                        <span className="mr-4 truncate text-muted-foreground">{entry.reason}</span>
+                        <span className="flex shrink-0 items-center gap-3">
+                          <span
+                            className={`font-mono ${entry.delta > 0 ? "text-emerald-500" : "text-muted-foreground"}`}
+                          >
+                            {entry.delta > 0 ? `+${entry.delta}` : entry.delta}
+                          </span>
+                          <span className="font-mono text-muted-foreground">
+                            {new Date(entry.created_at).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </span>
                         </span>
                       </div>
                     ))}

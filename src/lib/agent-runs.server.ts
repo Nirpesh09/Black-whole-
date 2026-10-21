@@ -63,7 +63,7 @@ export async function createAgentRun(input: {
   projectId: string;
   userId: string;
   prompt: string;
-  model?: string;
+  model?: string | null;
 }): Promise<AgentRun> {
   const { data, error } = await agentRunsDb()
     .from("agent_runs")

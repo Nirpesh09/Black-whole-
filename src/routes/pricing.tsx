@@ -3,7 +3,7 @@ import { ArrowLeft, Check, Sparkles, Loader2, Crown, ShieldCheck, Zap } from "lu
 import { WarpWordmark } from "@/components/WarpLogo";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
-import { WARP_PLANS, ULTRA_PACK, ULTRA_MONTHLY_CREDITS } from "@/lib/plans";
+import { WARP_PLANS, CREDIT_PACK } from "@/lib/plans";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -12,13 +12,13 @@ export const Route = createFileRoute("/pricing")({
       {
         name: "description",
         content:
-          "Black Whole pricing: start free with your own API key, go Pro for unlimited hosted building, or Premium for the deepest reasoning Black Whole offers.",
+          "Black Whole pricing: start free with 25 build credits a month — no API key, no card — go Pro for 300, or Premium for 1,000. Top up any time; topped-up credits never expire.",
       },
       { property: "og:title", content: "Pricing — Black Whole" },
       {
         property: "og:description",
         content:
-          "Free, Pro at $9/mo and Premium at $14/mo with deep-reasoning runs. Buy extra deep-reasoning runs any time.",
+          "Free with 25 build credits a month, Pro at $9/mo with 300, Premium at $14/mo with 1,000. Top up credits any time — they never expire.",
       },
       { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
@@ -128,24 +128,25 @@ function PricingPage() {
        <div className="studio-panel relative mx-auto mt-8 flex max-w-6xl flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-semibold">
-            Extra deep-reasoning runs — {ULTRA_PACK.credits} for ${ULTRA_PACK.price}
+            Top up build credits — {CREDIT_PACK.credits} for ${CREDIT_PACK.price}
           </p>
           <p className="mt-1 text-sm opacity-65">
-            {ULTRA_PACK.perCredit}. Premium includes {ULTRA_MONTHLY_CREDITS} deep-reasoning runs each month; buy more
-            whenever you need them. Deep-reasoning runs are the only metered resource — standard builds are included.
+            {CREDIT_PACK.perCredit}. Every plan includes a monthly allotment of build credits;
+            top up whenever you need more. Topped-up credits never expire and are never taken
+            away by the monthly refresh.
           </p>
         </div>
         <button
-          onClick={() => startCheckout("ultra_pack")}
+          onClick={() => startCheckout("credit_pack")}
           disabled={loading}
            className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/40 px-5 py-3 font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-70"
         >
-          {loading && pending === "ultra_pack" ? (
+          {loading && pending === "credit_pack" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <Sparkles className="h-4 w-4" />
           )}
-          Buy deep-reasoning runs
+          Buy build credits
         </button>
       </div>
 

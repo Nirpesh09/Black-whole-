@@ -240,22 +240,6 @@ export function routeRequest(ctx: RouteContext): RouteResult {
     isPremium: ctx.access?.isPremium,
   };
 
-  // Transitional honor: a Premium Ultra pick keeps its exact mode so the
-  // existing Ultra metering path in build-chat behaves as it does today.
-  if (
-    routeClass === "deep" &&
-    ctx.requestedModel &&
-    ctx.requestedModel.startsWith("ultra") &&
-    canUseModel(ctx.requestedModel, access)
-  ) {
-    return {
-      routeClass,
-      modelId: ctx.requestedModel,
-      price: ROUTE_PRICES[routeClass],
-      chain: [ctx.requestedModel],
-    };
-  }
-
   // Pool backends are credit-gated (slice 4) and open to every plan;
   // gateway classes keep their plan rules via canUseModel.
   const chain = chainFor(routeClass).filter(

@@ -2,29 +2,29 @@ import { Check, Loader2, Sparkles, Zap, Crown } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
-import { WARP_PLANS, ULTRA_PACK, ULTRA_MONTHLY_CREDITS } from "@/lib/plans";
+import { WARP_PLANS, CREDIT_PACK } from "@/lib/plans";
 
 export type PremiumReason = "plan" | "credits" | "pro";
 
 const HEADLINES: Record<PremiumReason, { title: string; body: string }> = {
   pro: {
-    title: "Unlock Black Whole's own build models",
-    body: "Power and Max run on Black Whole's inference. Pick a plan to build without connecting your own API key.",
+    title: "More building capacity",
+    body: "Every plan builds on Black Whole's own capacity — no API key needed. A paid plan simply includes far more build credits each month.",
   },
   plan: {
-    title: "Ultra is a Premium mode",
-    body: `Ultra runs the most capable reasoning model Black Whole can reach. Premium includes ${ULTRA_MONTHLY_CREDITS} Ultra runs every month.`,
+    title: "Deep builds are a Premium strength",
+    body: "Premium includes 1,000 build credits every month — enough for deep builds on the hardest work, with credits to spare.",
   },
   credits: {
-    title: "You've used your Ultra runs",
-    body: `Your ${ULTRA_MONTHLY_CREDITS} monthly Ultra runs are spent. Top up now, or keep building on Power and Max.`,
+    title: "You're out of build credits",
+    body: "Your monthly credits are spent. Top up below — topped-up credits never expire — or upgrade for a bigger monthly allotment.",
   },
 };
 
 /**
- * One popup for every paywall moment — upgrading, switching to Ultra, or
- * running out of Ultra runs. It replaces the old full-page redirect so the
- * user never loses the prompt they were writing.
+ * One popup for every paywall moment — upgrading or running out of build
+ * credits. It replaces the old full-page redirect so the user never loses
+ * the prompt they were writing.
  */
 export function PremiumModal({
   open,
@@ -118,29 +118,29 @@ export function PremiumModal({
         <div className="mx-6 mb-6 flex flex-col gap-3 rounded-2xl border border-border bg-muted/40 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-foreground">
-              Need more Ultra right now? {ULTRA_PACK.credits} extra runs for ${ULTRA_PACK.price}
+              Need more credits right now? {CREDIT_PACK.credits} build credits for ${CREDIT_PACK.price}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {ULTRA_PACK.perCredit}. One-time payment, runs never expire while your plan is active.
+              {CREDIT_PACK.perCredit}. One-time payment, topped-up credits never expire.
             </p>
           </div>
           <button
             type="button"
             disabled={loading}
-            onClick={() => startCheckout("ultra_pack")}
+            onClick={() => startCheckout("credit_pack")}
             className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/40 bg-card px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-60"
           >
-            {loading && pending === "ultra_pack" ? (
+            {loading && pending === "credit_pack" ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Sparkles className="h-4 w-4" />
             )}
-            Buy {ULTRA_PACK.credits} Ultra runs
+            Buy {CREDIT_PACK.credits} credits
           </button>
         </div>
 
         <p className="px-6 pb-6 text-center text-[11px] text-muted-foreground">
-          Ultra runs are the only metered resource — standard builds are included. Cancel anytime · Payments secured by Stripe.
+          Runs are charged in build credits — failed runs are refunded automatically. Cancel anytime · Payments secured by Stripe.
         </p>
       </DialogContent>
     </Dialog>
