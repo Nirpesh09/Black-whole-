@@ -40,7 +40,13 @@ import {
   agentRunsDb,
 } from "@/lib/agent-runs.server";
 import { sanitizeUserText } from "@/lib/ai-errors";
-import { classifyRoute } from "@/lib/ai-router.server";
+import { classifyRoute, ROUTE_PRICES } from "@/lib/ai-router.server";
+import {
+  reserveRunCredits,
+  settleRunCredits,
+  refundRunCredits,
+  CLASS_LEDGER_REASONS,
+} from "@/lib/credits.server";
 
 /** Run rows sent to the client never carry the model/mode that served them. */
 function publicRun<T extends { model?: string | null }>(run: T): Omit<T, "model"> {
@@ -528,6 +534,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
 
   if (sawSummary) {
     pushLine("✓ Run complete");
+    await settleRunCredits(runId);
     await updateAgentRun(runId, {
       status: "completed",
       current_step: "Done",
@@ -537,6 +544,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     }).catch(() => null);
   } else if (runError) {
     pushLine(`✕ ${runError}`);
+    await refundRunCredits(runId);
     await updateAgentRun(runId, {
       status: "failed",
       error: runError,
@@ -600,6 +608,7 @@ function sseRunResponse(
               error: sanitizeUserText(String((e as Error)?.message ?? e), 500),
               completed_at: new Date().toISOString(),
             });
+            await refundRunCredits(runId);
           } catch {
             /* noop */
           }
@@ -767,16 +776,45 @@ export const Route = createFileRoute("/api/agent-background")({
           }
 
           // Record the route class (never a model name) for analytics and
-          // the credits slices. Best-effort: a database that has not applied
-          // the route_class migration yet rejects the write, and the run
-          // must never fail over bookkeeping.
-          void updateAgentRun(run.id, {
-            route_class: classifyRoute({
-              prompt,
-              isGame: body.isGame === true,
-              requestedModel: body.model ?? null,
-            }),
-          }).catch(() => null);
+          // credits. Best-effort: a database that has not applied the
+          // route_class migration yet rejects the write, and the run must
+          // never fail over bookkeeping.
+          const routeClass = classifyRoute({
+            prompt,
+            isGame: body.isGame === true,
+            requestedModel: body.model ?? null,
+          });
+          void updateAgentRun(run.id, { route_class: routeClass }).catch(() => null);
+
+          // Credits: reserve the class price for house runs, exactly once,
+          // here at creation — resumes reattach to the same run and never
+          // reach this code. BYOK runs ride the user's own provider key and
+          // are never charged; the owner is handled inside the reserve RPC.
+          const isByokRun =
+            typeof body.model === "string" && body.model.startsWith("connection:");
+          if (!isByokRun) {
+            const verdict = await reserveRunCredits(
+              user.id,
+              run.id,
+              ROUTE_PRICES[routeClass],
+              CLASS_LEDGER_REASONS[routeClass],
+            );
+            if (verdict === "insufficient") {
+              await updateAgentRun(run.id, {
+                status: "failed",
+                error:
+                  "You are out of build credits. Your plan's credits refresh on the 1st — or upgrade for a bigger monthly allowance.",
+                completed_at: new Date().toISOString(),
+              }).catch(() => null);
+              return err(
+                "no_credits",
+                "You are out of build credits for now. They refresh on the 1st, or upgrade for more.",
+                402,
+              );
+            }
+            // "error" fails open by design (see credits.server.ts) so a
+            // credits-backend hiccup can never break every build.
+          }
 
           // The drain runs INSIDE this request: Lovable kills void-ed work
           // once the handler returns, so the SSE response below stays open for

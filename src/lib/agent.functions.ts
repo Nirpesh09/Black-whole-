@@ -41,22 +41,10 @@ export const analyzePrompt = createServerFn({ method: "POST" })
       .maybeSingle();
     const balance = credits?.balance ?? 0;
 
-    // Soft usage model: proceed even if balance is low; deduct what's available.
-    // Show a warning to the UI via the returned usageWarning flag instead of hard-blocking.
+    // Credits are charged by ONE system now: agent runs reserve at creation
+    // (see credits.server.ts). Prompt analysis no longer deducts — the
+    // legacy soft deduction was retired with the auto-router redesign.
     const usageWarning = balance < total;
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const spend = Math.min(total, balance);
-
-    if (spend > 0) {
-      const newBalance = balance - spend;
-      await supabaseAdmin.from("credits").update({ balance: newBalance }).eq("user_id", userId);
-      await supabaseAdmin.from("credit_ledger").insert({
-        user_id: userId,
-        delta: -spend,
-        reason: "Prompt submitted + analyzed",
-      });
-    }
 
     const { analyzePromptAI } = await import("./cosmic-agent.server");
     const result = await analyzePromptAI(data.prompt, (data.model as AIModel) ?? "gpt-4o-mini");
@@ -66,7 +54,7 @@ export const analyzePrompt = createServerFn({ method: "POST" })
       estimatedCredits: estimatePromptCost(data.prompt),
       submitCost,
       analysisCost,
-      newBalance: Math.max(0, balance - spend),
+      newBalance: balance,
       usageWarning,
     };
   });

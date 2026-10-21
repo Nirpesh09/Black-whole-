@@ -1,0 +1,144 @@
+// Build credits — the TS side of the bw_*_credits RPCs (migration
+// 20261021200000_build_credits.sql). One money system for agent runs:
+// reserve at creation, settle on success, refund on failure. BYOK runs and
+// the platform owner are never charged (the owner is handled inside the
+// reserve RPC; BYOK runs never call it).
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { RouteClass } from "@/lib/ai-router.server";
+
+/** Monthly build-credit allotment per plan. Top-ups never expire. */
+export const PLAN_BUILD_ALLOTMENTS: Record<string, number> = {
+  free: 25,
+  pro: 300,
+  premium: 1000,
+};
+
+export function allotmentForPlan(plan: string): number {
+  return PLAN_BUILD_ALLOTMENTS[plan] ?? PLAN_BUILD_ALLOTMENTS.free;
+}
+
+/** Model-free ledger reasons, by route class. */
+export const CLASS_LEDGER_REASONS: Record<RouteClass, string> = {
+  ask: "Question",
+  edit: "Edit",
+  build: "Build",
+  deep: "Deep build",
+  game: "Game build",
+};
+
+// The bw_* functions arrive with migration 20261021200000 and are not in
+// the generated Supabase types yet, so RPC calls go through this alias.
+const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  fn: string,
+  args: Record<string, unknown>,
+) => Promise<{ data: unknown; error: { message: string } | null }>;
+
+type PlanRow = { plan?: string | null; status?: string | null } | null;
+
+/** The user's effective plan: profiles.plan wins, subscriptions backs it. */
+export async function resolveUserPlan(userId: string): Promise<string> {
+  const [{ data: profile }, { data: sub }] = await Promise.all([
+    supabaseAdmin.from("profiles").select("plan").eq("id", userId).maybeSingle(),
+    supabaseAdmin
+      .from("subscriptions")
+      .select("status, plan")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
+  const profilePlan = (profile as PlanRow)?.plan ?? null;
+  const subRow = sub as PlanRow;
+  if (profilePlan === "premium" || subRow?.plan === "premium") return "premium";
+  if (profilePlan === "pro" || subRow?.plan === "pro" || subRow?.status === "pro") {
+    return "pro";
+  }
+  return "free";
+}
+
+/**
+ * Reserve credits for a freshly created run.
+ * - "reserved": charged; settle/refund will resolve it at the run's outcome.
+ * - "insufficient": the balance genuinely cannot cover the price — the
+ *   caller must refuse the run.
+ * - "error": the credits backend itself failed (e.g. migration not applied
+ *   yet during a rollout) — the caller FAILS OPEN and lets the run proceed
+ *   uncharged rather than breaking every build.
+ */
+export async function reserveRunCredits(
+  userId: string,
+  runId: string,
+  amount: number,
+  reason: string,
+): Promise<"reserved" | "insufficient" | "error"> {
+  try {
+    const plan = await resolveUserPlan(userId);
+    const { data, error } = await rpc("bw_reserve_credits", {
+      p_user_id: userId,
+      p_run_id: runId,
+      p_amount: amount,
+      p_allotment: allotmentForPlan(plan),
+      p_reason: reason,
+    });
+    if (error) {
+      console.error("[credits] reserve rpc failed", error);
+      return "error";
+    }
+    return data === true ? "reserved" : "insufficient";
+  } catch (e) {
+    console.error("[credits] reserve threw", e);
+    return "error";
+  }
+}
+
+async function runOwner(runId: string): Promise<string | null> {
+  const { data } = await supabaseAdmin
+    .from("agent_runs")
+    .select("user_id")
+    .eq("id", runId)
+    .maybeSingle();
+  return (data as { user_id?: string } | null)?.user_id ?? null;
+}
+
+/** Settle a run's reservation after it completes. Never throws. */
+export async function settleRunCredits(runId: string): Promise<void> {
+  try {
+    const userId = await runOwner(runId);
+    if (!userId) return;
+    const { error } = await rpc("bw_settle_credits", {
+      p_user_id: userId,
+      p_run_id: runId,
+    });
+    if (error) console.error("[credits] settle rpc failed", error);
+  } catch (e) {
+    console.error("[credits] settle threw", e);
+  }
+}
+
+/** Refund a run's reservation after it fails. Idempotent. Never throws. */
+export async function refundRunCredits(runId: string): Promise<void> {
+  try {
+    const userId = await runOwner(runId);
+    if (!userId) return;
+    const { error } = await rpc("bw_refund_credits", {
+      p_user_id: userId,
+      p_run_id: runId,
+    });
+    if (error) console.error("[credits] refund rpc failed", error);
+  } catch (e) {
+    console.error("[credits] refund threw", e);
+  }
+}
+
+/** Current build-credit balance with the monthly allotment reconciled. */
+export async function reconciledBuildBalance(userId: string): Promise<number | null> {
+  try {
+    const plan = await resolveUserPlan(userId);
+    const { data, error } = await rpc("bw_reconcile_build_credits", {
+      p_user_id: userId,
+      p_allotment: allotmentForPlan(plan),
+    });
+    if (error) return null;
+    return typeof data === "number" ? data : null;
+  } catch {
+    return null;
+  }
+}

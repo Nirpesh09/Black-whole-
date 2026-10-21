@@ -146,6 +146,15 @@ export const getUsageStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
+    // Reconcile the monthly build-credit allotment on read, so the balance
+    // (and the composer's credit pill) is fresh when the month rolls.
+    // Best-effort: a credits hiccup must never break the usage page.
+    try {
+      const { reconciledBuildBalance } = await import("@/lib/credits.server");
+      await reconciledBuildBalance(userId);
+    } catch {
+      /* ignore */
+    }
     const [creditsRes, ledgerRes, profileRes] = await Promise.all([
       supabase
         .from("credits")

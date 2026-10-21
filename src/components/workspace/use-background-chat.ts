@@ -406,6 +406,18 @@ export function useBackgroundChat(opts: {
         });
         if (!res.ok) {
           const t = await res.text().catch(() => "");
+          if (res.status === 402) {
+            // Out of build credits: say it plainly, with the way out.
+            toast.error(extractErrorMessage(t, res.status), {
+              duration: 9000,
+              action: {
+                label: "See plans",
+                onClick: () => {
+                  window.location.href = "/pricing";
+                },
+              },
+            });
+          }
           throw new Error(extractErrorMessage(t, res.status));
         }
         // SSE: the envelope arrives immediately, polling starts right away,

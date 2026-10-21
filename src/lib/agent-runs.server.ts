@@ -144,5 +144,11 @@ export async function markStaleRunsFailed(): Promise<number> {
     .lt("updated_at", cutoff)
     .select("id");
   if (error) throw new Error(`markStaleRunsFailed: ${error.message}`);
+  // A swept run failed: refund any credit reservation it still holds
+  // (best-effort; the refund itself is idempotent).
+  const { refundRunCredits } = await import("@/lib/credits.server");
+  for (const row of (data ?? []) as Array<{ id: string }>) {
+    await refundRunCredits(row.id).catch(() => null);
+  }
   return (data ?? []).length;
 }
