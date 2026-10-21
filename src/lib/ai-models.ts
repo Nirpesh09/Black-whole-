@@ -11,7 +11,7 @@
 
 export type WarpModel = {
   /** Mode id persisted in localStorage and sent to the build API. */
-  id: "power" | "max" | "ultra" | "ultra-astra" | "glm";
+  id: "power" | "max" | "ultra" | "ultra-astra" | "glm" | "vercel" | "xkiro";
   label: string;
   hint: string;
   /** Pro-only when true (owner bypasses). */
@@ -47,9 +47,27 @@ export const WARP_MODELS: WarpModel[] = [
   {
     id: "glm",
     label: "GLM · Free Pool",
-    hint: "GLM-4-Flash on Black Whole's shared free pool",
+    hint: "GLM-4.5-Flash on Black Whole's shared free pool",
     locked: true,
-    gateway: "glm-4-flash",
+    gateway: "glm-4.5-flash",
+    refine: false,
+    vendor: "Black Whole",
+  },
+  {
+    id: "vercel",
+    label: "Vercel · Free Pool",
+    hint: "Beam 1.0 Free on Black Whole's shared free pool",
+    locked: true,
+    gateway: "reflection/beam-free",
+    refine: false,
+    vendor: "Black Whole",
+  },
+  {
+    id: "xkiro",
+    label: "xKiro · Free Pool",
+    hint: "Qwen3 Coder Plus Free on Black Whole's shared free pool",
+    locked: true,
+    gateway: "qwen/qwen3-coder-plus:free",
     refine: false,
     vendor: "Black Whole",
   },

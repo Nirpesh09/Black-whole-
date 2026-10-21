@@ -523,6 +523,14 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const zai = zaiProvider();
     if (zai) return zai;
   }
+  if (model === VERCEL_GATEWAY_MODEL_ID) {
+    const vercel = vercelGatewayProvider();
+    if (vercel) return vercel;
+  }
+  if (model === XKIRO_MODEL_ID) {
+    const xkiro = xkiroProvider();
+    if (xkiro) return xkiro;
+  }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) return googleFirstProvider(modelId);
@@ -662,7 +670,7 @@ export function getZaiKey(): string | null {
   return process.env.ZAI_API_KEY ?? null;
 }
 
-export const ZAI_MODEL = process.env.ZAI_MODEL || "glm-4-flash";
+export const ZAI_MODEL = process.env.ZAI_MODEL || "glm-4.5-flash";
 
 /**
  * Sentinel mode id for the shared free pool: Pro and Premium members (and the
@@ -683,6 +691,61 @@ export function zaiProvider() {
     headers: { Authorization: `Bearer ${key}` },
     fetch: withIdleWatchdog(),
   })(ZAI_MODEL);
+}
+
+export function getVercelGatewayKey(): string | null {
+  return process.env.VERCEL_GATEWAY_API_KEY ?? null;
+}
+
+export const VERCEL_GATEWAY_MODEL =
+  process.env.VERCEL_GATEWAY_MODEL || "reflection/beam-free";
+
+/**
+ * Sentinel mode id for the Vercel leg of the shared free pool: Pro and
+ * Premium members (and the owner) can build on Black Whole's own Vercel AI
+ * Gateway key instead of the Lovable gateway budget. Entitlement is enforced
+ * by canUseModel (the mode is locked), never by the client alone.
+ */
+export const VERCEL_GATEWAY_MODEL_ID = "vercel";
+
+/** OpenAI-compatible provider backed by the platform Vercel AI Gateway key. */
+export function vercelGatewayProvider() {
+  const key = getVercelGatewayKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "vercel-gateway",
+    baseURL: "https://ai-gateway.vercel.sh/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(VERCEL_GATEWAY_MODEL);
+}
+
+export function getXkiroKey(): string | null {
+  return process.env.XKIRO_API_KEY ?? null;
+}
+
+export const XKIRO_MODEL = process.env.XKIRO_MODEL || "qwen/qwen3-coder-plus:free";
+
+/**
+ * Sentinel mode id for the xKiro leg of the shared free pool: Pro and Premium
+ * members (and the owner) can build on Black Whole's own xKiro key instead of
+ * the Lovable gateway budget. Entitlement is enforced by canUseModel (the mode
+ * is locked), never by the client alone.
+ */
+export const XKIRO_MODEL_ID = "xkiro";
+
+/** OpenAI-compatible provider backed by the platform xKiro key. */
+export function xkiroProvider() {
+  const key = getXkiroKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "xkiro",
+    baseURL: "https://api.xkiro.com/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(XKIRO_MODEL);
 }
 /**
  * One text turn against the NVIDIA NIM serverless API
