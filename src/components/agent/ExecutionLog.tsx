@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
@@ -21,17 +21,18 @@ export type StepKind = "reasoning" | "command" | "file" | "deploy" | "search" | 
 type Status = "running" | "done" | "error";
 
 /**
- * Each step kind owns a distinct, saturated colour identity so a multi-step run
- * reads as a spectrum of activity rather than a wall of grey/indigo.
- * These are consumed by both this log AND the AgentOrb tint (Part A).
+ * Monochrome identity: every step kind renders in the same zinc-white on the
+ * black panel — no colour washes, no gradients in the agent's panels. Status
+ * is carried by the icon (spinner / check / cross), not by colour.
+ * Consumed by both this log AND the AgentOrb tint (Part A).
  */
 export const KIND_COLOR: Record<StepKind, string> = {
-  reasoning: "#A855F7", // violet-purple
-  search: "#06B6D4", // cyan-teal
-  file: "#F59E0B", // amber-gold
-  deploy: "#10B981", // emerald green
-  command: "#84CC16", // lime-green
-  data: "#38BDF8", // sky-blue
+  reasoning: "#E4E4E7",
+  search: "#E4E4E7",
+  file: "#E4E4E7",
+  deploy: "#E4E4E7",
+  command: "#E4E4E7",
+  data: "#E4E4E7",
 };
 
 // Error is a shared, deliberately loud gradient — errors must never blend in.
@@ -94,11 +95,10 @@ export function ExecutionLog({
 }) {
   const [openRows, setOpenRows] = useState<Record<string, boolean>>({});
   const [feedOpen, setFeedOpen] = useState(true);
+  const [userToggledFeed, setUserToggledFeed] = useState(false);
 
   const classify = parts.find((p) => p.type === "data-classify");
   const toolParts = parts.filter((p) => typeof p.type === "string" && p.type.startsWith("tool-"));
-
-  if (!classify && toolParts.length === 0) return null;
 
   const steps: Step[] = [];
 
@@ -167,29 +167,42 @@ export function ExecutionLog({
           ? `Done · ${steps.length} step${steps.length > 1 ? "s" : ""}`
           : "Working…";
 
+  // When the run settles, the steps pull up into the summary header — the
+  // user can pull them down again; their own toggle is never overridden.
+  useEffect(() => {
+    if (allDone && !userToggledFeed) setFeedOpen(false);
+  }, [allDone, userToggledFeed]);
+
+  const toggleFeed = () => {
+    setUserToggledFeed(true);
+    setFeedOpen((v) => !v);
+  };
+
+  if (!classify && toolParts.length === 0) return null;
+
   return (
     <div
       className="mb-2 overflow-hidden rounded-xl border text-xs"
-      style={{ borderColor: "#E5E5E0", background: "#FFFFFF" }}
+      style={{ borderColor: "rgba(255,255,255,0.1)", background: "#000000" }}
     >
       <button
-        onClick={() => setFeedOpen((v) => !v)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-200 hover:bg-[#F3F3F1]"
+        onClick={toggleFeed}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-200 hover:bg-white/5"
       >
         {allDone && !errored ? (
-          <Check className="h-3.5 w-3.5 shrink-0" style={{ color: "#22C55E" }} />
+          <Check className="h-3.5 w-3.5 shrink-0" style={{ color: "#34D399" }} />
         ) : errored && allDone ? (
           <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERROR_TO }} />
         ) : (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ color: "#6366F1" }} />
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ color: "#E4E4E7" }} />
         )}
-        <span className="flex-1 font-medium" style={{ color: "#1A1A1A" }}>
+        <span className="flex-1 font-medium" style={{ color: "#F4F4F5" }}>
           {summary}
         </span>
         {feedOpen ? (
-          <ChevronDown className="h-3.5 w-3.5" style={{ color: "#6B6B6B" }} />
+          <ChevronDown className="h-3.5 w-3.5" style={{ color: "#71717A" }} />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5" style={{ color: "#6B6B6B" }} />
+          <ChevronRight className="h-3.5 w-3.5" style={{ color: "#71717A" }} />
         )}
       </button>
 
@@ -201,7 +214,7 @@ export function ExecutionLog({
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
             className="space-y-1 border-t p-1.5"
-            style={{ borderColor: "#E5E5E0", overflow: "hidden" }}
+            style={{ borderColor: "rgba(255,255,255,0.08)", overflow: "hidden" }}
           >
             {/* Each real step animates independently and visibly stacks. */}
             {steps.map((s) => {
@@ -226,7 +239,7 @@ export function ExecutionLog({
                   }
                   className="rounded-lg border-l-2"
                   style={{
-                    background: s.status === "error" ? hexA(ERROR_FROM, 0.08) : "#FAFAF8",
+                    background: s.status === "error" ? hexA(ERROR_FROM, 0.08) : "#09090B",
                     borderColor: accent,
                   }}
                 >
@@ -235,11 +248,11 @@ export function ExecutionLog({
                       expandable && setOpenRows((prev) => ({ ...prev, [s.key]: !isOpen }))
                     }
                     className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left ${
-                      expandable ? "hover:bg-[#F3F3F1]" : "cursor-default"
+                      expandable ? "hover:bg-white/5" : "cursor-default"
                     }`}
                   >
                     <StepAnimation kind={s.kind} status={s.status} />
-                    <span className="flex-1 truncate" style={{ color: "#1A1A1A" }}>
+                    <span className="flex-1 truncate" style={{ color: "#F4F4F5" }}>
                       {s.label}
                     </span>
                     {s.status === "running" && (
@@ -253,9 +266,9 @@ export function ExecutionLog({
                     {expandable && (
                       <span className="shrink-0">
                         {isOpen ? (
-                          <ChevronDown className="h-3 w-3" style={{ color: "#9A9A94" }} />
+                          <ChevronDown className="h-3 w-3" style={{ color: "#52525B" }} />
                         ) : (
-                          <ChevronRight className="h-3 w-3" style={{ color: "#9A9A94" }} />
+                          <ChevronRight className="h-3 w-3" style={{ color: "#52525B" }} />
                         )}
                       </span>
                     )}
@@ -276,8 +289,8 @@ export function ExecutionLog({
                           <div
                             className="rounded-md px-2 py-1 font-mono text-[11px] font-medium"
                             style={{
-                              background: `linear-gradient(90deg, ${hexA(ERROR_FROM, 0.16)}, ${hexA(ERROR_TO, 0.16)})`,
-                              color: "#B91C1C",
+                              background: hexA(ERROR_TO, 0.12),
+                              color: "#FCA5A5",
                               border: `1px solid ${hexA(ERROR_TO, 0.4)}`,
                             }}
                           >
@@ -287,7 +300,7 @@ export function ExecutionLog({
                         {s.detail && s.status !== "error" && (
                           <div
                             className="rounded-md px-2 py-1 font-mono text-[11px]"
-                            style={{ background: hexA(KIND_COLOR[s.kind], 0.1), color: "#4B4B4B" }}
+                            style={{ background: "rgba(255,255,255,0.05)", color: "#A1A1AA" }}
                           >
                             {s.detail}
                           </div>
@@ -332,7 +345,7 @@ function StepAnimation({ kind, status }: { kind: StepKind; status: Status }) {
   if (!running)
     return (
       <span className="flex items-center gap-1.5">
-        <Check className="h-3.5 w-3.5" style={{ color: "#22C55E" }} />
+        <Check className="h-3.5 w-3.5" style={{ color: "#34D399" }} />
         {badge}
       </span>
     );
@@ -439,7 +452,7 @@ function DeployBars({ color }: { color: string }) {
 function TerminalCursor({ color }: { color: string }) {
   return (
     <span className="relative inline-flex h-4 w-4 items-center justify-center">
-      <Terminal className="h-3.5 w-3.5" style={{ color: "#64748B" }} />
+      <Terminal className="h-3.5 w-3.5" style={{ color: "#A1A1AA" }} />
       <motion.span
         className="absolute bottom-[4px] right-[3px] h-[5px] w-[3px]"
         style={{ background: color, boxShadow: `0 0 5px ${color}` }}
@@ -482,7 +495,7 @@ function CodePreview({ code, accent }: { code: string; accent: string }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
       className="overflow-x-auto rounded-md p-2 text-[10px] leading-relaxed text-white"
-      style={{ background: "rgba(15,23,42,0.94)", borderLeft: `2px solid ${accent}` }}
+      style={{ background: "#000000", border: "1px solid rgba(255,255,255,0.1)", borderLeft: `2px solid ${accent}` }}
     >
       <code>{code}</code>
     </motion.pre>

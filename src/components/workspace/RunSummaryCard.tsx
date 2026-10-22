@@ -39,17 +39,17 @@ function Stat({
   tone?: "ok" | "bad";
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-2">
+    <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-zinc-950 px-2.5 py-2">
       <Icon
         className={`h-3.5 w-3.5 shrink-0 ${
-          tone === "bad" ? "text-red-500" : tone === "ok" ? "text-emerald-600" : "text-slate-400"
+          tone === "bad" ? "text-red-400" : tone === "ok" ? "text-emerald-400" : "text-zinc-500"
         }`}
       />
       <div className="min-w-0">
-        <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</p>
+        <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">{label}</p>
         <p
           className={`truncate text-[12.5px] font-semibold tabular-nums ${
-            tone === "bad" ? "text-red-600" : "text-slate-800"
+            tone === "bad" ? "text-red-300" : "text-zinc-100"
           }`}
         >
           {value}
@@ -69,23 +69,23 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       aria-label={verdict.label}
-      className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60"
+      className="overflow-hidden rounded-xl border border-white/10 bg-black"
     >
       {/* verdict banner — strict on purpose */}
       <div
         className={`flex items-start gap-2.5 px-3.5 py-3 ${
-          ok ? "bg-emerald-50/80" : "bg-amber-50/90"
+          ok ? "bg-emerald-400/10" : "bg-amber-400/10"
         }`}
       >
         {ok ? (
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
         ) : (
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
         )}
         <div className="min-w-0">
           <p
             className={`text-[13px] font-semibold ${
-              ok ? "text-emerald-800" : "text-amber-800"
+              ok ? "text-emerald-300" : "text-amber-300"
             }`}
           >
             {verdict.label}
@@ -94,7 +94,7 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
             </span>
             {summary.thoughtMs !== undefined && summary.thoughtMs >= 1000 && (
               <span
-                className="ml-1.5 inline-flex items-center rounded-full border border-slate-300/70 bg-white px-1.5 py-px text-[10px] font-medium text-slate-500"
+                className="ml-1.5 inline-flex items-center rounded-full border border-white/15 bg-white/5 px-1.5 py-px text-[10px] font-medium text-zinc-400"
                 title="Time the agent spent reasoning before its first command"
               >
                 Thought for {Math.max(1, Math.round(summary.thoughtMs / 1000))}s
@@ -104,7 +104,7 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
           {!ok && verdict.reasons.length > 0 && (
             <ul className="mt-1 space-y-0.5">
               {verdict.reasons.map((r) => (
-                <li key={r} className="text-[11.5px] leading-4 text-amber-700">
+                <li key={r} className="text-[11.5px] leading-4 text-amber-200/80">
                   · {r}
                 </li>
               ))}
@@ -149,7 +149,7 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
         {/* per-file changes */}
         {summary.filesChanged.length > 0 && (
           <div>
-            <p className="mb-0.5 text-[12px] text-slate-600">
+            <p className="mb-0.5 text-[12px] text-zinc-300">
               {(() => {
                 const f = summary.filesChanged;
                 const n = (x: string) => x.split("/").pop() ?? x;
@@ -162,30 +162,30 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
                 return head;
               })()}
             </p>
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
+            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-zinc-500">
               Changed files
             </p>
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200/80 bg-white">
+            <ul className="divide-y divide-white/5 rounded-lg border border-white/10 bg-zinc-950">
               {summary.filesChanged.slice(0, 30).map((f) => (
                 <li key={f.path} className="flex items-center gap-2 px-2.5 py-1.5">
                   <span
                     className={`shrink-0 rounded px-1 py-px text-[9.5px] font-bold uppercase tracking-wide ${
                       f.status === "added"
-                        ? "bg-emerald-100 text-emerald-700"
+                        ? "bg-emerald-400/15 text-emerald-300"
                         : f.status === "removed"
-                          ? "bg-red-100 text-red-600"
-                          : "bg-sky-100 text-sky-700"
+                          ? "bg-red-400/15 text-red-300"
+                          : "bg-white/10 text-zinc-300"
                     }`}
                   >
                     {f.status === "added" ? "new" : f.status === "removed" ? "del" : "edit"}
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-700">
+                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-zinc-200">
                     {f.path}
                   </span>
-                  <span className="shrink-0 text-[10px] font-semibold tabular-nums text-emerald-600">
+                  <span className="shrink-0 text-[10px] font-semibold tabular-nums text-emerald-400">
                     +{f.added}
                   </span>
-                  <span className="shrink-0 text-[10px] font-semibold tabular-nums text-red-500">
+                  <span className="shrink-0 text-[10px] font-semibold tabular-nums text-red-400">
                     −{f.removed}
                   </span>
                 </li>
@@ -197,25 +197,25 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
         {/* failed commands with their real stderr */}
         {summary.failedCommands.length > 0 && (
           <div>
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
+            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-zinc-500">
               Failed commands
             </p>
             <div className="space-y-1.5">
               {summary.failedCommands.slice(0, 5).map((c, i) => (
                 <div
                   key={`${c.command}-${i}`}
-                  className="rounded-lg border border-red-200/70 bg-red-50/50 px-2.5 py-2"
+                  className="rounded-lg border border-red-400/20 bg-red-400/5 px-2.5 py-2"
                 >
                   <div className="flex items-center gap-2">
-                    <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-800">
+                    <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-zinc-100">
                       $ {c.command}
                     </code>
-                    <span className="shrink-0 rounded bg-red-500/15 px-1 py-px text-[9.5px] font-semibold text-red-600">
+                    <span className="shrink-0 rounded bg-red-400/15 px-1 py-px text-[9.5px] font-semibold text-red-300">
                       exit {c.exitCode}
                     </span>
                   </div>
                   {c.stderr && (
-                    <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[10.5px] leading-[1.5] text-red-700/80">
+                    <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[10.5px] leading-[1.5] text-red-300/80">
                       {c.stderr}
                     </pre>
                   )}
@@ -231,7 +231,7 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
             href={summary.preview.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-500"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             Open the live preview
@@ -241,7 +241,7 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
           </a>
         )}
         {summary.preview && !summary.preview.ready && (
-          <p className="text-[11.5px] italic text-slate-400">
+          <p className="text-[11.5px] italic text-zinc-500">
             Live preview could not be proven
             {summary.preview.error ? ` — ${summary.preview.error}` : ""}. The files above are
             still written and safe.

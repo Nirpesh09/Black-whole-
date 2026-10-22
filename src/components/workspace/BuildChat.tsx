@@ -35,7 +35,6 @@ import {
   FloatingTasksCard,
   type AgentTask,
 } from "@/components/workspace/AgentUx";
-import { PHASE_HUE } from "@/lib/agent-phase";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import {
   PlanCard,
@@ -78,7 +77,6 @@ function Bubble({
   // render and invalidate every effect and memo below it.
   const parts = useMemo(() => (message.parts ?? []) as AnyPart[], [message.parts]);
   const liveActivity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
-  const liveHue = liveActivity.phase ? PHASE_HUE[liveActivity.phase.phase] : undefined;
   const avatar = useMemo(() => avatarForProject(projectId), [projectId]);
   const text = parts
     .filter((p) => p.type === "text")
@@ -116,7 +114,7 @@ function Bubble({
     <div className="flex gap-2.5">
       <div
         className={`mt-0.5 h-6 w-6 shrink-0 ${streaming ? "run-chip-breathe" : ""}`}
-        style={streaming ? ({ "--run-accent": liveHue } as React.CSSProperties) : undefined}
+        style={streaming ? ({ "--run-accent": "#e4e4e7" } as React.CSSProperties) : undefined}
       >
         <AgentBot
           state={streaming ? "working" : "idle"}
@@ -454,14 +452,12 @@ export function BuildChat({
     setAttachments([]);
   }, [input, attachments, busy, sendMessage]);
 
-  const glowStyle = useMemo(() => {
-    const last = messages[messages.length - 1];
-    const activity =
-      last?.role === "assistant" ? collectActivity((last.parts ?? []) as AnyPart[], busy) : null;
-    return {
-      "--agent-glow": activity?.phase ? PHASE_HUE[activity.phase.phase] : undefined,
-    } as React.CSSProperties;
-  }, [messages, busy]);
+  // One neutral white glow for the breathing effects — no per-phase colour
+  // washes over the black panels.
+  const glowStyle = useMemo(
+    () => ({ "--agent-glow": "#e4e4e7" }) as React.CSSProperties,
+    [],
+  );
 
   /** Parts for the live status line pinned above the composer. */
   const liveParts = useMemo(() => {
@@ -477,8 +473,8 @@ export function BuildChat({
         style={glowStyle}
       >
         {isGame && (
-          <div className="flex items-center gap-2.5 rounded-xl border border-violet-500/25 bg-violet-500/10 px-3.5 py-2.5 text-xs text-violet-200 shadow-sm">
-            <Gamepad2 className="h-4 w-4 shrink-0 text-violet-300" />
+          <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-zinc-200">
+            <Gamepad2 className="h-4 w-4 shrink-0 text-zinc-300" />
             <div className="min-w-0">
               <span className="font-semibold text-white">Game Builder Agent</span>
               <span className="text-zinc-300">
@@ -493,7 +489,7 @@ export function BuildChat({
           <div className="mx-auto mt-10 max-w-md text-center">
             {isGame ? (
               <>
-                <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-violet-400/30 bg-violet-500/15 text-violet-300 shadow-[0_0_30px_rgba(139,92,246,0.25)]">
+                <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-zinc-200">
                   <Gamepad2 className="h-8 w-8" />
                 </div>
                 <h3 className="font-display text-base font-semibold text-white">
@@ -515,7 +511,7 @@ export function BuildChat({
                       key={chip}
                       type="button"
                       onClick={() => setInput(chip)}
-                      className="rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-violet-200 transition hover:bg-violet-500/20"
+                      className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-zinc-200 transition hover:bg-white/10"
                     >
                       {chip}
                     </button>

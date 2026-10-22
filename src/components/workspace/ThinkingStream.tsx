@@ -71,13 +71,13 @@ export function ThinkingStream({
         aria-expanded={open}
         className="group flex items-center gap-1.5 px-0 py-0.5 text-left"
       >
-        <span className="text-[12px] text-slate-400 group-hover:text-slate-600">
+        <span className="text-[12px] text-zinc-400 group-hover:text-zinc-200">
           {streaming ? "Thinking" : "Thought process"}
         </span>
         {streaming && (
-          <span className="inline-block h-3 w-[2px] animate-pulse bg-indigo-400" aria-hidden />
+          <span className="inline-block h-3 w-[2px] animate-pulse bg-zinc-100" aria-hidden />
         )}
-        <span className="text-slate-300 transition-transform group-hover:text-slate-500">
+        <span className="text-zinc-500 transition-transform group-hover:text-zinc-300">
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </span>
       </button>
@@ -93,12 +93,12 @@ export function ThinkingStream({
           >
             <div
               ref={scrollRef}
-              className="mt-1 max-h-56 overflow-y-auto text-[12.5px] leading-6 text-slate-500"
+              className="mt-1 max-h-56 overflow-y-auto text-[12.5px] leading-6 text-zinc-400"
             >
               <p className="whitespace-pre-wrap">
                 {text}
                 {streaming && (
-                  <span className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-indigo-400 align-[-2px]" aria-hidden />
+                  <span className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-zinc-100 align-[-2px]" aria-hidden />
                 )}
               </p>
             </div>

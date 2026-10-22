@@ -118,18 +118,11 @@ export function BuildRunOrb({
  *   Built <Title>
  *   WHAT I DID
  *   • real bullet lines from the model's closing text
- *   Suggested next step: <chips> (the model's own two suggestions)
  *
- * Every word is the model's real output for this run — the chips come from
- * its trailing "NEXT STEPS:" line, the title from its review_brief analysis.
+ * Every word is the model's real output for this run — plain text only,
+ * never buttons or chips; the title comes from its review_brief analysis.
  */
-export function BuildRunSummary({
-  parts,
-  onSend,
-}: {
-  parts: AnyPart[];
-  onSend?: (text: string) => void;
-}) {
+export function BuildRunSummary({ parts }: { parts: AnyPart[] }) {
   // The model's closing text is the summary body — take the last text chunk
   // (the first one is the pre-build intent sentence).
   const body = useMemo(() => {
@@ -155,31 +148,24 @@ export function BuildRunSummary({
     return null;
   }, [parts]);
 
-  // Split the closing text into bullets, prose and the NEXT STEPS line.
-  const { bullets, prose, nextSteps } = useMemo(() => {
+  // Split the closing text into bullets and prose. A trailing NEXT STEPS
+  // line is dropped, never rendered: the agent's answer is plain text —
+  // no AI-generated buttons or chips inside its response.
+  const { bullets, prose } = useMemo(() => {
     const lines = body
       .split(/\n/)
       .map((l: string) => l.trim())
       .filter(Boolean);
     const bl: string[] = [];
     const pr: string[] = [];
-    let next: string[] = [];
     for (const line of lines) {
-      const m = line.match(/^NEXT STEPS?:\s*(.+)$/i);
-      if (m) {
-        next = m[1]
-          .split(/;|\||•/)
-          .map((x: string) => x.trim().replace(/^[-–]\s*/, ""))
-          .filter(Boolean)
-          .slice(0, 3);
-        continue;
-      }
+      if (/^NEXT STEPS?:\s*/i.test(line)) continue;
       const b = line.replace(/^[•\-*]\s*/, "");
       if (b !== line && b.length > 3) bl.push(b);
       else if (/^[•\-*]/.test(line)) bl.push(b);
       else pr.push(line);
     }
-    return { bullets: bl, prose: pr, nextSteps: next };
+    return { bullets: bl, prose: pr };
   }, [body]);
 
   if (!body) return null;
@@ -214,23 +200,6 @@ export function BuildRunSummary({
               </li>
             ))}
           </ul>
-        </div>
-      )}
-      {nextSteps.length > 0 && onSend && (
-        <div>
-          <p className="text-[12.5px] text-[color:var(--run-ink-meta,#9aa5ad)]">Suggested next step</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {nextSteps.map((step) => (
-              <button
-                key={step}
-                type="button"
-                onClick={() => onSend?.(step)}
-                className="rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-muted"
-              >
-                {step}
-              </button>
-            ))}
-          </div>
         </div>
       )}
     </div>

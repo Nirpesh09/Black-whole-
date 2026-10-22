@@ -73,24 +73,24 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
 
   const lineClass = (kind: DiffLine["kind"]) =>
     kind === "add"
-      ? "bg-emerald-500/10 text-emerald-800"
+      ? "bg-emerald-400/10 text-emerald-300"
       : kind === "del"
-        ? "bg-red-500/10 text-red-800"
+        ? "bg-red-400/10 text-red-300"
         : kind === "hunk"
-          ? "bg-indigo-500/10 font-semibold text-indigo-700"
+          ? "bg-white/5 font-semibold text-zinc-300"
           : kind === "file"
-            ? "font-semibold text-slate-700"
+            ? "font-semibold text-zinc-200"
             : kind === "meta"
-              ? "italic text-slate-400"
-              : "text-slate-500";
+              ? "italic text-zinc-500"
+              : "text-zinc-400";
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border border-slate-200">
-      <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5">
-        <SquareTerminal className="h-3.5 w-3.5 text-slate-400" />
-        <span className="truncate font-mono text-[11px] font-medium text-slate-600">{path}</span>
+    <div className="min-w-0 overflow-hidden rounded-lg border border-white/10">
+      <div className="flex items-center gap-2 border-b border-white/10 bg-zinc-950 px-3 py-1.5">
+        <SquareTerminal className="h-3.5 w-3.5 text-zinc-500" />
+        <span className="truncate font-mono text-[11px] font-medium text-zinc-300">{path}</span>
       </div>
-      <pre className="overflow-x-auto bg-white px-0 py-1 font-mono text-[11px] leading-5">
+      <pre className="overflow-x-auto bg-black px-0 py-1 font-mono text-[11px] leading-5">
         {visible.map((l, i) => (
           <div key={i} className={`whitespace-pre px-3 ${lineClass(l.kind)}`}>
             {l.text || " "}
@@ -101,7 +101,7 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="flex w-full items-center justify-center gap-1 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          className="flex w-full items-center justify-center gap-1 border-t border-white/10 bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
         >
           <ChevronDown className="h-3.5 w-3.5" />
           Show {hidden} more line{hidden === 1 ? "" : "s"}
@@ -111,7 +111,7 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
         <button
           type="button"
           onClick={() => setExpanded(false)}
-          className="flex w-full items-center justify-center gap-1 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          className="flex w-full items-center justify-center gap-1 border-t border-white/10 bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
         >
           <ChevronRight className="h-3.5 w-3.5 -rotate-90" />
           Show less
@@ -163,10 +163,10 @@ export function CopyMessageButton({ text }: { text: string }) {
       onClick={copy}
       title={copied ? "Copied" : "Copy message"}
       aria-label="Copy message"
-      className="rounded-md p-1 text-slate-300 transition-colors hover:bg-slate-100 hover:text-slate-600"
+      className="rounded-md p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200"
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-emerald-500" />
+        <Check className="h-3.5 w-3.5 text-emerald-400" />
       ) : (
         <Copy className="h-3.5 w-3.5" />
       )}
@@ -189,13 +189,13 @@ export function LiveStatusLine({ parts, busy }: { parts: AnyPart[]; busy: boolea
   return (
     <div className="flex items-center gap-2 px-1 pb-2" aria-live="polite">
       <span className="relative flex h-2 w-2">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-60" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-500" />
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-zinc-300 opacity-60" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-zinc-100" />
       </span>
-      <Brain className="h-3.5 w-3.5 text-indigo-500" />
-      <span className="truncate text-[12px] font-medium text-slate-600">
+      <Brain className="h-3.5 w-3.5 text-zinc-300" />
+      <span className="truncate text-[12px] font-medium text-zinc-200">
         {label}
-        {detail && label !== detail ? <span className="text-slate-400"> — {detail}</span> : null}
+        {detail && label !== detail ? <span className="text-zinc-500"> — {detail}</span> : null}
         <span className="animate-pulse">…</span>
       </span>
     </div>
@@ -211,7 +211,7 @@ export function RunDuration({ startedAt }: { startedAt?: number }) {
   const [endedAt] = useState(() => Date.now());
   if (!startedAt || endedAt <= startedAt) return null;
   return (
-    <span className="text-[11px] tabular-nums text-slate-400">
+    <span className="text-[11px] tabular-nums text-zinc-500">
       Worked for {formatDuration(endedAt - startedAt)}
     </span>
   );
@@ -232,9 +232,9 @@ export function RunDuration({ startedAt }: { startedAt?: number }) {
 
 function stepIcon(status: "running" | "done" | "error") {
   if (status === "running")
-    return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-indigo-500" />;
-  if (status === "done") return <Check className="h-3 w-3 shrink-0 text-emerald-500" />;
-  return <X className="h-3 w-3 shrink-0 text-red-500" />;
+    return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-zinc-200" />;
+  if (status === "done") return <Check className="h-3 w-3 shrink-0 text-emerald-400" />;
+  return <X className="h-3 w-3 shrink-0 text-red-400" />;
 }
 
 export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
@@ -261,13 +261,13 @@ export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; strea
         <div key={step.key} className="flex items-start gap-2 text-[12px] leading-5">
           <span className="mt-1">{stepIcon(step.status)}</span>
           <span className="min-w-0">
-            <span className={step.status === "error" ? "text-red-600" : "text-slate-600"}>
+            <span className={step.status === "error" ? "text-red-300" : "text-zinc-200"}>
               {step.label}
             </span>
-            {step.detail && <span className="ml-1 truncate text-slate-400">{step.detail}</span>}
-            {step.status === "running" && <span className="animate-pulse text-slate-400">…</span>}
+            {step.detail && <span className="ml-1 truncate text-zinc-500">{step.detail}</span>}
+            {step.status === "running" && <span className="animate-pulse text-zinc-500">…</span>}
             {step.status === "error" && step.error && (
-              <span className="ml-1 text-red-500">{step.error.slice(0, 120)}</span>
+              <span className="ml-1 text-red-400">{step.error.slice(0, 120)}</span>
             )}
           </span>
         </div>
@@ -277,19 +277,14 @@ export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; strea
 }
 
 // ---------------------------------------------------------------------------
-// LiveRunCards — the background run's timeline, rendered as live cards.
+// LiveRunCards — the background run's steps as a black vertical timeline.
 //
-// While the agent works in the background, the poll loop mirrors the run's
-// real timeline into a "data-timeline" part on the synthetic streaming
-// message. Every server-side step ("Writing index.html…", "Edits applied",
-// "Run complete") becomes a compact card in the chat the moment it happens:
-//
-//   [✎] Writing src/index.html…          <- breathing glow, spinner
-//   [✓] Understood: landing page          <- settled, emerald check
-//
-// The newest card glows while it is the live step; settled cards fade to
-// quiet. Collapsed to the last few steps with a "Show all" expander so long
-// runs never bury the live step.
+// Steps stack one by one down a hairline rail on the left, each with its own
+// node on the line. The live step breathes (a soft ping on its node) while
+// it runs. When the run settles, the whole timeline pulls up into one
+// summary header row ("Steps · N steps") that the user can pull down or up
+// again — the agent's own closing summary renders below it as plain text.
+// No cards, no colour washes: pure black, hairline white, zinc text.
 // ---------------------------------------------------------------------------
 
 type TimelineEntryStatus = "start" | "running" | "done" | "error" | "paused" | "info";
@@ -307,12 +302,10 @@ function classifyTimelineLine(line: string): TimelineEntryStatus {
   return "info";
 }
 
-/** Strip the status prefix so the card shows a clean human label. */
+/** Strip the status prefix so the step shows a clean human label. */
 function timelineLabel(line: string): string {
   return (line || "").trim().replace(/^[✓✕⚠⏸▶→↻]\s*/, "");
 }
-
-const CARD_COLLAPSED = 5;
 
 export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
   const timelinePart = (parts ?? []).find((p) => p?.type === "data-timeline");
@@ -321,142 +314,137 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
       ? timelinePart.entries
       : []
     : [];
-  const [expanded, setExpanded] = useState(false);
+  const [open, setOpen] = useState(true);
+  const [userToggled, setUserToggled] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const lastCountRef = useRef(entries.length);
 
-  // The newest "running" line is the live step; everything settled before it.
+  // Open while the agent works; pulls up into the summary the moment the
+  // run settles — unless the user toggled it themselves, never overridden.
+  useEffect(() => {
+    if (!userToggled) setOpen(streaming);
+  }, [streaming, userToggled]);
+
+  // Keep the newest step in view as steps arrive.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && open) el.scrollTop = el.scrollHeight;
+  }, [entries.length, open]);
+
+  if (!entries.length) return null;
+
   const parsed: TimelineEntry[] = entries.map((text, i) => ({
     text,
     status: classifyTimelineLine(text),
     isLast: i === entries.length - 1,
   }));
+  const errored = parsed.some((e) => e.status === "error");
 
-  // Auto-scroll to the newest card as it arrives.
-  useEffect(() => {
-    if (entries.length !== lastCountRef.current) {
-      lastCountRef.current = entries.length;
-      const el = scrollRef.current;
-      if (el) el.scrollTop = el.scrollHeight;
-    }
-  }, [entries.length]);
-
-  if (!entries.length) return null;
-
-  const visible = expanded ? parsed : parsed.slice(-CARD_COLLAPSED);
-  const hidden = parsed.length - visible.length;
-  const liveStep = parsed[parsed.length - 1];
+  const toggle = () => {
+    setUserToggled(true);
+    setOpen((v) => !v);
+  };
 
   return (
-    <div className="space-y-1.5 py-0.5" aria-live="polite" aria-label="Live agent activity">
-      {hidden > 0 && !expanded && (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="ml-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-slate-600"
-        >
-          Show {hidden} earlier step{hidden === 1 ? "" : "s"}
-        </button>
-      )}
-      <div
-        ref={scrollRef}
-        className={expanded ? "max-h-72 space-y-1.5 overflow-y-auto pr-1" : "space-y-1.5"}
+    <div className="py-0.5" aria-live="polite" aria-label="Agent steps">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        className="group flex items-center gap-2 py-1 text-left"
       >
-        <AnimatePresence initial={false}>
-          {visible.map((e, i) => {
-            const isLive =
-              streaming &&
-              e.isLast &&
-              (e.status === "running" || e.status === "start" || e.status === "info");
-            const settled = e.status === "done" || e.status === "error" || e.status === "paused";
-            return (
-              <motion.div
-                key={`${i}-${e.text}`}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
-                className={
-                  "flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[12.5px] leading-5 " +
-                  (isLive
-                    ? "border-indigo-400/50 bg-indigo-50/60 shadow-[0_0_0_1px_rgba(99,102,241,0.15),0_1px_10px_rgba(99,102,241,0.12)] run-card-live"
-                    : settled
-                      ? "border-slate-200 bg-white text-slate-500 opacity-75"
-                      : "border-slate-200 bg-white text-slate-600")
-                }
-              >
-                {/* A "running" line that is no longer the live step has
-                    settled — render it done instead of a stale spinner. */}
-                <span
-                  className={
-                    "inline-flex " +
-                    (isLive && /writ|build|compos|creat|generat/i.test(e.text)
-                      ? "bw-b44-building-hop"
-                      : "")
-                  }
-                >
-                  <TimelineIcon
-                    status={
-                      isLive
-                        ? "running"
-                        : e.isLast
-                          ? e.status
-                          : e.status === "running"
-                            ? "done"
-                            : e.status
-                    }
-                  />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span
-                    className={
-                      e.status === "error"
-                        ? "text-red-600"
-                        : isLive
-                          ? "bw-b44-shimmer-text font-medium"
-                          : ""
-                    }
+        {streaming ? (
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-zinc-200" />
+        ) : errored ? (
+          <X className="h-3.5 w-3.5 shrink-0 text-red-400" />
+        ) : (
+          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+        )}
+        <span className="text-[12px] font-medium text-zinc-300 group-hover:text-zinc-100">
+          {streaming ? "Working" : errored ? "Finished with an issue" : "Steps"} · {entries.length}{" "}
+          step{entries.length === 1 ? "" : "s"}
+        </span>
+        <span className="text-zinc-500 transition-transform group-hover:text-zinc-300">
+          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+        </span>
+      </button>
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+          >
+            <div
+              ref={scrollRef}
+              className="relative ml-[6px] max-h-72 overflow-y-auto border-l border-white/10 py-1"
+            >
+              {parsed.map((e, i) => {
+                const isLive =
+                  streaming &&
+                  e.isLast &&
+                  (e.status === "running" || e.status === "start" || e.status === "info");
+                // A "running" line that is no longer the live step has settled.
+                const nodeStatus: TimelineEntryStatus = isLive
+                  ? "running"
+                  : e.isLast
+                    ? e.status
+                    : e.status === "running"
+                      ? "done"
+                      : e.status;
+                return (
+                  <motion.div
+                    key={`${i}-${e.text}`}
+                    initial={{ opacity: 0, x: -4 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    className="relative flex items-start py-1 pl-4 pr-2 text-[12.5px] leading-5"
                   >
-                    {timelineLabel(e.text)}
-                  </span>
-                  {isLive && (
-                    <span className="ml-0.5 inline-block animate-pulse text-slate-400">…</span>
-                  )}
-                </span>
-                {isLive && (
-                  <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-indigo-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 bw-b44-pulse-fade" />
-                    Live
-                  </span>
-                )}
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
-      </div>
-      {expanded && (
-        <button
-          type="button"
-          onClick={() => setExpanded(false)}
-          className="ml-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-slate-600"
-        >
-          Show less
-        </button>
-      )}
+                    <span className="absolute -left-[7px] top-[6px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-black">
+                      {isLive ? (
+                        <span className="relative flex h-2 w-2">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-zinc-100 opacity-60" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-zinc-100" />
+                        </span>
+                      ) : (
+                        <TimelineNode status={nodeStatus} />
+                      )}
+                    </span>
+                    <span
+                      className={
+                        e.status === "error"
+                          ? "text-red-300"
+                          : isLive
+                            ? "font-medium text-zinc-100"
+                            : "text-zinc-400"
+                      }
+                    >
+                      {timelineLabel(e.text)}
+                      {isLive && <span className="ml-0.5 animate-pulse text-zinc-500">…</span>}
+                    </span>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* Screen-reader + no-JS-friendly honest fallback: the full timeline. */}
-      <span className="sr-only">{entries.join("\\n")}</span>
+      <span className="sr-only">{entries.join("\n")}</span>
     </div>
   );
 }
 
-function TimelineIcon({ status }: { status: TimelineEntryStatus }) {
+function TimelineNode({ status }: { status: TimelineEntryStatus }) {
   if (status === "running")
-    return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-500" />;
-  if (status === "done") return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />;
-  if (status === "error") return <X className="h-3.5 w-3.5 shrink-0 text-red-500" />;
-  if (status === "paused")
-    return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-amber-500" />;
-  if (status === "start") return <Brain className="h-3.5 w-3.5 shrink-0 text-indigo-400" />;
-  return <Check className="h-3.5 w-3.5 shrink-0 text-slate-300" />;
+    return <Loader2 className="h-[11px] w-[11px] animate-spin text-zinc-200" />;
+  if (status === "done") return <Check className="h-[11px] w-[11px] text-emerald-400" />;
+  if (status === "error") return <X className="h-[11px] w-[11px] text-red-400" />;
+  if (status === "paused") return <SquareTerminal className="h-[11px] w-[11px] text-amber-400" />;
+  if (status === "start") return <Brain className="h-[11px] w-[11px] text-zinc-300" />;
+  return <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />;
 }
 
 // ---------------------------------------------------------------------------
@@ -481,15 +469,15 @@ const TASKS_COLLAPSE_KEY = (projectId: string) => `bw-taskbar-collapsed:${projec
 function TaskStatusIcon({ status }: { status: AgentTaskStatus }) {
   switch (status) {
     case "running":
-      return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-500" />;
+      return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-zinc-100" />;
     case "done":
-      return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />;
+      return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />;
     case "failed":
-      return <X className="h-3.5 w-3.5 shrink-0 text-red-500" />;
+      return <X className="h-3.5 w-3.5 shrink-0 text-red-400" />;
     case "skipped":
-      return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-slate-400" />;
+      return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-zinc-500" />;
     default:
-      return <span className="h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px] border-slate-300" />;
+      return <span className="h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px] border-zinc-600" />;
   }
 }
 
@@ -505,7 +493,7 @@ function TaskRow({ task }: { task: AgentTask }) {
       transition={{ duration: 0.2, ease: "easeOut" }}
       className={
         "flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] leading-5 transition-colors " +
-        (running ? "bg-indigo-50/80" : "")
+        (running ? "bg-white/5" : "")
       }
     >
       <TaskStatusIcon status={task.status} />
@@ -513,7 +501,7 @@ function TaskRow({ task }: { task: AgentTask }) {
         <span
           className={
             "transition-colors duration-500 " +
-            (cut ? "text-slate-400" : running ? "font-medium text-slate-700" : "text-slate-600")
+            (cut ? "text-zinc-500" : running ? "font-medium text-zinc-100" : "text-zinc-300")
           }
         >
           {task.title}
@@ -522,12 +510,12 @@ function TaskRow({ task }: { task: AgentTask }) {
         <span
           aria-hidden
           className={
-            "absolute left-0 top-1/2 h-[1.5px] w-full origin-left bg-slate-400 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] " +
+            "absolute left-0 top-1/2 h-[1.5px] w-full origin-left bg-zinc-500 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] " +
             (cut ? "scale-x-100" : "scale-x-0")
           }
         />
         {task.note && (
-          <span className="ml-1.5 truncate text-[11px] text-slate-400">{task.note}</span>
+          <span className="ml-1.5 truncate text-[11px] text-zinc-500">{task.note}</span>
         )}
       </span>
     </motion.li>
@@ -581,24 +569,24 @@ export function FloatingTasksCard({
           transition={{ duration: 0.25, ease: "easeOut" }}
           className="flex items-center justify-center"
         >
-          <div className="task-glass flex max-w-full items-center gap-2 rounded-full border border-slate-200/70 bg-white/60 px-3 py-1 shadow-sm shadow-slate-900/5 backdrop-blur-xl">
+          <div className="task-glass flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-black/80 px-3 py-1 backdrop-blur-xl">
             <span className="flex h-4 w-4 shrink-0 items-center justify-center">
               {busy && runningTask ? (
-                <Loader2 className="h-3 w-3 animate-spin text-indigo-500" />
+                <Loader2 className="h-3 w-3 animate-spin text-zinc-100" />
               ) : (
-                <Check className="h-3 w-3 text-emerald-500" />
+                <Check className="h-3 w-3 text-emerald-400" />
               )}
             </span>
-            <span className="truncate text-[11.5px] font-medium text-slate-600">
+            <span className="truncate text-[11.5px] font-medium text-zinc-200">
               {runningTask ? runningTask.title : `${closedCount}/${tasks.length} tasks closed`}
-              <span className="ml-1.5 font-normal text-slate-400">({progressLabel})</span>
+              <span className="ml-1.5 font-normal text-zinc-500">({progressLabel})</span>
             </span>
             <button
               type="button"
               onClick={() => toggle(false)}
               aria-label="Expand task list"
               title="Show the task list"
-              className="ml-1 shrink-0 rounded-full p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              className="ml-1 shrink-0 rounded-full p-0.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-100"
             >
               <ChevronDown className="h-3.5 w-3.5" />
             </button>
@@ -613,19 +601,19 @@ export function FloatingTasksCard({
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto w-full max-w-2xl"
         >
-          <div className="task-glass rounded-2xl border border-slate-200/70 bg-white/55 p-2.5 shadow-lg shadow-slate-900/5 backdrop-blur-xl">
+          <div className="task-glass rounded-2xl border border-white/10 bg-black/85 p-2.5 backdrop-blur-xl">
             <div className="mb-1.5 flex items-center gap-2 px-1.5">
-              <Brain className="h-3.5 w-3.5 text-indigo-400" />
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <Brain className="h-3.5 w-3.5 text-zinc-400" />
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 Agent tasks
               </span>
-              <span className="text-[11px] font-medium tabular-nums text-slate-400">
+              <span className="text-[11px] font-medium tabular-nums text-zinc-500">
                 {progressLabel} · {pct}%
               </span>
               {/* Tiny progress track under the header */}
-              <span className="ml-auto h-1 w-14 overflow-hidden rounded-full bg-slate-200/80">
+              <span className="ml-auto h-1 w-14 overflow-hidden rounded-full bg-white/10">
                 <span
-                  className="block h-full rounded-full bg-gradient-to-r from-indigo-400 to-emerald-400 transition-all duration-700"
+                  className="block h-full rounded-full bg-emerald-400 transition-all duration-700"
                   style={{ width: `${pct}%` }}
                 />
               </span>
@@ -634,7 +622,7 @@ export function FloatingTasksCard({
                 onClick={() => toggle(true)}
                 aria-label="Collapse task list"
                 title="Collapse to a strip"
-                className="shrink-0 rounded-full p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                className="shrink-0 rounded-full p-0.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-100"
               >
                 <ChevronDown className="h-3.5 w-3.5 rotate-180" />
               </button>
