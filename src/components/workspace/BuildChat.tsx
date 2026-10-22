@@ -9,7 +9,6 @@ import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { BuildRunOrb, BuildRunSummary } from "@/components/workspace/BuildRun";
-import { ConnectorSuggestionCard } from "@/components/agent/run/ConnectorSuggestionCard";
 import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
@@ -32,6 +31,7 @@ import {
   LiveStatusLine,
   RunDuration,
   LiveRunCards,
+  SettledStepsSummary,
   FloatingTasksCard,
   type AgentTask,
 } from "@/components/workspace/AgentUx";
@@ -133,6 +133,10 @@ function Bubble({
           streaming={streaming}
           hasActions={liveActivity.steps.length > 0}
         />
+        {/* Once settled, the run's steps pull up into one collapsible row
+            at the top — and no suggestion banners or buttons are ever
+            rendered under a response. */}
+        {!streaming && !awaiting && <SettledStepsSummary parts={parts} />}
         {/* Inline file diffs, rendered from the real streamed parts. */}
         <InlineDiffs parts={parts} />
         {/* The card-free flow: a breathing glowing live stream while the agent
@@ -162,10 +166,6 @@ function Bubble({
         ) : (
           <>
             <BuildRunSummary parts={parts} />
-            {/* Suggest connecting a service this run needed but the
-                user has not connected yet — latest run only, never
-                spammed under older messages. */}
-            {isLatest && <ConnectorSuggestionCard parts={parts} />}
             <div className="flex items-center gap-1.5 pt-0.5">
               <CopyMessageButton text={plainText} />
               <RunDuration startedAt={startedAt} />

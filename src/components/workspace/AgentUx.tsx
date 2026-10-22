@@ -437,6 +437,87 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
   );
 }
 
+/**
+ * SettledStepsSummary — the completed run's steps, pulled up into one row.
+ *
+ * The live timeline only exists on the synthetic streaming message; once a
+ * run settles, the chat reloads the persisted message, whose parts carry the
+ * same real steps via collectActivity. This renders them exactly as the spec
+ * asks: one collapsed "Steps · N steps" row the user can pull down or up,
+ * above the agent's own summary text.
+ */
+export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
+  const activity = useMemo(() => collectActivity(parts, false), [parts]);
+  const [open, setOpen] = useState(false);
+  const steps = activity.steps;
+  if (!steps.length) return null;
+  const errored = steps.some((s) => s.status === "error");
+  return (
+    <div className="py-0.5" aria-label="Run steps">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="group flex items-center gap-2 py-1 text-left"
+      >
+        {errored ? (
+          <X className="h-3.5 w-3.5 shrink-0 text-red-400" />
+        ) : (
+          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+        )}
+        <span className="text-[12px] font-medium text-zinc-300 group-hover:text-zinc-100">
+          {errored ? "Finished with an issue" : "Steps"} · {steps.length} step
+          {steps.length === 1 ? "" : "s"}
+        </span>
+        <span className="text-zinc-500 transition-transform group-hover:text-zinc-300">
+          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+        </span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="relative ml-[6px] max-h-72 overflow-y-auto border-l border-white/10 py-1">
+              {steps.map((step) => (
+                <div
+                  key={step.key}
+                  className="relative flex items-start py-1 pl-4 pr-2 text-[12.5px] leading-5"
+                >
+                  <span className="absolute -left-[7px] top-[6px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-black">
+                    {step.status === "done" ? (
+                      <Check className="h-[11px] w-[11px] text-emerald-400" />
+                    ) : step.status === "error" ? (
+                      <X className="h-[11px] w-[11px] text-red-400" />
+                    ) : (
+                      <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={step.status === "error" ? "text-red-300" : "text-zinc-400"}>
+                      {step.label}
+                    </span>
+                    {step.detail && (
+                      <span className="ml-1 truncate text-zinc-600">{step.detail}</span>
+                    )}
+                    {step.status === "error" && step.error && (
+                      <span className="ml-1 text-red-400">{step.error.slice(0, 120)}</span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 function TimelineNode({ status }: { status: TimelineEntryStatus }) {
   if (status === "running")
     return <Loader2 className="h-[11px] w-[11px] animate-spin text-zinc-200" />;
