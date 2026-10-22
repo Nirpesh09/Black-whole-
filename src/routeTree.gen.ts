@@ -52,6 +52,7 @@ import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
+import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsAgentCommandsRouteImport } from './routes/docs.agent-commands'
@@ -309,6 +310,11 @@ const ApiUpdateEmailRoute = ApiUpdateEmailRouteImport.update({
 const AuthGithubRoute = AuthGithubRouteImport.update({
   id: '/auth_/github',
   path: '/auth/github',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthGoogleRoute = AuthGoogleRouteImport.update({
+  id: '/auth_/google',
+  path: '/auth/google',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogSlugRoute = BlogSlugRouteImport.update({
@@ -571,6 +577,7 @@ export interface FileRoutesByFullPath {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
+  '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
@@ -654,6 +661,7 @@ export interface FileRoutesByTo {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
+  '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
@@ -741,6 +749,7 @@ export interface FileRoutesById {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth_/github': typeof AuthGithubRoute
+  '/auth_/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
@@ -828,6 +837,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
+    | '/auth/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
@@ -911,6 +921,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
+    | '/auth/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
@@ -997,6 +1008,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth_/github'
+    | '/auth_/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
@@ -1074,6 +1086,7 @@ export interface RootRouteChildren {
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
+  AuthGoogleRoute: typeof AuthGoogleRoute
   GuidesHowToBuildAWebsiteWithAiRoute: typeof GuidesHowToBuildAWebsiteWithAiRoute
   GuidesVibeCodingToolsRoute: typeof GuidesVibeCodingToolsRoute
   PSlugRoute: typeof PSlugRoute
@@ -1389,6 +1402,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/github'
       fullPath: '/auth/github'
       preLoaderRoute: typeof AuthGithubRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth_/google': {
+      id: '/auth_/google'
+      path: '/auth/google'
+      fullPath: '/auth/google'
+      preLoaderRoute: typeof AuthGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog/$slug': {
@@ -1841,6 +1861,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,
+  AuthGoogleRoute: AuthGoogleRoute,
   GuidesHowToBuildAWebsiteWithAiRoute: GuidesHowToBuildAWebsiteWithAiRoute,
   GuidesVibeCodingToolsRoute: GuidesVibeCodingToolsRoute,
   PSlugRoute: PSlugRoute,
