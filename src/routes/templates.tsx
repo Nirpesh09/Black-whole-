@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { getTemplateUsageCounts } from "@/lib/template-usage.functions";
 import { ArrowRight, LayoutTemplate, Search, Sparkles, X, Eye } from "lucide-react";
 import {
   WEBSITE_CATEGORIES,
@@ -26,7 +28,7 @@ export const Route = createFileRoute("/templates")({
   component: TemplatesPage,
 });
 
-function TemplateCard({ t, onPreview }: { t: WebsiteTemplate; onPreview: (t: WebsiteTemplate) => void }) {
+function TemplateCard({ t, used, onPreview }: { t: WebsiteTemplate; used?: number; onPreview: (t: WebsiteTemplate) => void }) {
   const catName = WEBSITE_CATEGORIES.find((c) => c.id === t.category)?.name ?? t.category;
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors hover:border-fuchsia-400/40">
@@ -42,6 +44,11 @@ function TemplateCard({ t, onPreview }: { t: WebsiteTemplate; onPreview: (t: Web
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-300">{catName}</span>
           <span className="text-[11px] capitalize text-muted-foreground">{t.layout.replace("-", " ")}</span>
+          {used ? (
+            <span className="ml-auto text-[11px] font-medium text-muted-foreground">
+              Used {used} {used === 1 ? "time" : "times"}
+            </span>
+          ) : null}
         </div>
         <h3 className="text-base font-bold text-foreground">{t.name}</h3>
         <p className="text-xs leading-relaxed text-muted-foreground">{t.tagline}</p>
@@ -112,6 +119,21 @@ function TemplatesPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [preview, setPreview] = useState<WebsiteTemplate | null>(null);
+  // Real usage counts (template_use behaviour events) — cards with no
+  // recorded starts simply show no count.
+  const [usage, setUsage] = useState<Record<string, number>>({});
+  const usageFn = useServerFn(getTemplateUsageCounts);
+  useEffect(() => {
+    let alive = true;
+    usageFn()
+      .then((counts) => {
+        if (alive) setUsage(counts as Record<string, number>);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [usageFn]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -190,7 +212,7 @@ function TemplatesPage() {
             <p className="mb-4 text-xs text-muted-foreground">Showing {filtered.length} of {WEBSITE_COUNT} templates</p>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((t) => (
-                <TemplateCard key={t.id} t={t} onPreview={setPreview} />
+                <TemplateCard key={t.id} t={t} used={usage[t.id] ?? 0} onPreview={setPreview} />
               ))}
             </div>
           </>

@@ -12,6 +12,7 @@ import { BuildRunOrb, BuildRunSummary } from "@/components/workspace/BuildRun";
 import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
+import { trackBehavior } from "@/lib/checkpoints.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
@@ -338,6 +339,21 @@ export function BuildChat({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyLoaded, initialPrompt, busy, messages.length]);
+
+  // Template usage — record ONE real "template_use" event when a fresh
+  // template workspace opens (no history yet). The gallery reads these back
+  // as its "Used N times" counts, so the numbers are genuine starts, never
+  // fabricated. Revisits with history do not recount.
+  const trackBehaviorFn = useServerFn(trackBehavior);
+  const templateRecordedRef = useRef(false);
+  useEffect(() => {
+    if (!templateId || !historyLoaded || templateRecordedRef.current) return;
+    if (messages.length > 0) return;
+    templateRecordedRef.current = true;
+    void trackBehaviorFn({
+      data: { eventType: "template_use", eventTarget: templateId, projectId },
+    }).catch(() => {});
+  }, [templateId, historyLoaded, messages.length, projectId, trackBehaviorFn]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
