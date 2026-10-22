@@ -43,7 +43,7 @@ function Section({
       <div className="mb-3 flex items-center gap-3">
         <div
           className="flex h-8 w-8 items-center justify-center rounded-lg"
-          style={{ background: "#FFF7F4", border: "1px solid #FCE8E1" }}
+          style={{ background: "#FFFFFF", border: "1px solid #E7E5E4" }}
         >
           <Icon className="h-4 w-4" style={{ color: "#F2532A" }} />
         </div>
@@ -74,7 +74,7 @@ function AboutPage() {
         <div className="mb-12 text-center">
           <div
             className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"
-            style={{ background: "#FFF7F4", border: "1px solid #FCE8E1" }}
+            style={{ background: "#FFFFFF", border: "1px solid #E7E5E4" }}
           >
             <Sparkles className="h-7 w-7" style={{ color: "#F2532A" }} />
           </div>

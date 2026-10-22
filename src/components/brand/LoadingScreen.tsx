@@ -127,7 +127,7 @@ export function LoadingScreen() {
           {/* wordless progress shimmer */}
           <div className="h-px w-44 overflow-hidden rounded-full bg-white/10">
             <motion.div
-              className="h-full w-1/2 bg-gradient-to-r from-transparent via-fuchsia-300 to-transparent"
+              className="h-full w-1/2 bg-gradient-to-r from-transparent via-zinc-300 to-transparent"
               animate={reduceMotion ? undefined : { x: ["-110%", "220%"] }}
               transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
             />
