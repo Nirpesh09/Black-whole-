@@ -21,6 +21,7 @@ import {
   tavilySearch,
   checkSiteOnline,
   classifyIntent,
+  geminiModel,
   type IntentClass,
 } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
