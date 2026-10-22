@@ -54,5 +54,6 @@
 - [ ] Confirm the studio's full build view for an account that owns a game
 
 ## Agent capabilities (2026-10-22)
-- [ ] Teach the SuperAgent the debugging and code-analysis working methods it lacks
-- [ ] Give it reusable skills and the ability to run focused sub-agents
+- [x] Teach the SuperAgent the debugging and code-analysis working methods it lacks
+- [x] Give it reusable skills and the ability to run focused sub-agents
+- [ ] Prove a live agent run actually loads a playbook and dispatches a sub-agent
