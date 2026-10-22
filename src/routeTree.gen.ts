@@ -52,6 +52,7 @@ import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
+import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsAgentCommandsRouteImport } from './routes/docs.agent-commands'
@@ -92,7 +93,7 @@ import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
-import { Route as AuthenticatedAgentGamesBuildProjectIdRouteImport } from './routes/_authenticated/agent.games.build.$projectId'
+import { Route as AuthenticatedAgentGamesBuildProjectIdRouteImport } from './routes/_authenticated/agent_.games.build.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -311,6 +312,11 @@ const AuthGithubRoute = AuthGithubRouteImport.update({
   path: '/auth/github',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthGoogleRoute = AuthGoogleRouteImport.update({
+  id: '/auth_/google',
+  path: '/auth/google',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogSlugRoute = BlogSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -523,9 +529,9 @@ const LovableEmailTransactionalPreviewRoute =
   } as any)
 const AuthenticatedAgentGamesBuildProjectIdRoute =
   AuthenticatedAgentGamesBuildProjectIdRouteImport.update({
-    id: '/build/$projectId',
-    path: '/build/$projectId',
-    getParentRoute: () => AuthenticatedAgentGamesRoute,
+    id: '/agent_/games/build/$projectId',
+    path: '/agent/games/build/$projectId',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -571,6 +577,7 @@ export interface FileRoutesByFullPath {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
+  '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
@@ -601,7 +608,7 @@ export interface FileRoutesByFullPath {
   '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
-  '/agent/games': typeof AuthenticatedAgentGamesRouteWithChildren
+  '/agent/games': typeof AuthenticatedAgentGamesRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -654,6 +661,7 @@ export interface FileRoutesByTo {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
+  '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
@@ -684,7 +692,7 @@ export interface FileRoutesByTo {
   '/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/agent/files': typeof AuthenticatedAgentFilesRoute
-  '/agent/games': typeof AuthenticatedAgentGamesRouteWithChildren
+  '/agent/games': typeof AuthenticatedAgentGamesRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -741,6 +749,7 @@ export interface FileRoutesById {
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth_/github': typeof AuthGithubRoute
+  '/auth_/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
@@ -771,7 +780,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/commands': typeof AuthenticatedAgentCommandsRoute
   '/_authenticated/agent/connectors': typeof AuthenticatedAgentConnectorsRoute
   '/_authenticated/agent/files': typeof AuthenticatedAgentFilesRoute
-  '/_authenticated/agent/games': typeof AuthenticatedAgentGamesRouteWithChildren
+  '/_authenticated/agent/games': typeof AuthenticatedAgentGamesRoute
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
@@ -781,7 +790,7 @@ export interface FileRoutesById {
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
-  '/_authenticated/agent/games/build/$projectId': typeof AuthenticatedAgentGamesBuildProjectIdRoute
+  '/_authenticated/agent_/games/build/$projectId': typeof AuthenticatedAgentGamesBuildProjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -828,6 +837,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
+    | '/auth/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
@@ -911,6 +921,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
+    | '/auth/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
@@ -997,6 +1008,7 @@ export interface FileRouteTypes {
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth_/github'
+    | '/auth_/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
@@ -1037,7 +1049,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
-    | '/_authenticated/agent/games/build/$projectId'
+    | '/_authenticated/agent_/games/build/$projectId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1074,6 +1086,7 @@ export interface RootRouteChildren {
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
+  AuthGoogleRoute: typeof AuthGoogleRoute
   GuidesHowToBuildAWebsiteWithAiRoute: typeof GuidesHowToBuildAWebsiteWithAiRoute
   GuidesVibeCodingToolsRoute: typeof GuidesVibeCodingToolsRoute
   PSlugRoute: typeof PSlugRoute
@@ -1391,6 +1404,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthGithubRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth_/google': {
+      id: '/auth_/google'
+      path: '/auth/google'
+      fullPath: '/auth/google'
+      preLoaderRoute: typeof AuthGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/$slug': {
       id: '/blog/$slug'
       path: '/$slug'
@@ -1671,37 +1691,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/agent/games/build/$projectId': {
-      id: '/_authenticated/agent/games/build/$projectId'
-      path: '/build/$projectId'
+    '/_authenticated/agent_/games/build/$projectId': {
+      id: '/_authenticated/agent_/games/build/$projectId'
+      path: '/agent/games/build/$projectId'
       fullPath: '/agent/games/build/$projectId'
       preLoaderRoute: typeof AuthenticatedAgentGamesBuildProjectIdRouteImport
-      parentRoute: typeof AuthenticatedAgentGamesRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
-
-interface AuthenticatedAgentGamesRouteChildren {
-  AuthenticatedAgentGamesBuildProjectIdRoute: typeof AuthenticatedAgentGamesBuildProjectIdRoute
-}
-
-const AuthenticatedAgentGamesRouteChildren: AuthenticatedAgentGamesRouteChildren =
-  {
-    AuthenticatedAgentGamesBuildProjectIdRoute:
-      AuthenticatedAgentGamesBuildProjectIdRoute,
-  }
-
-const AuthenticatedAgentGamesRouteWithChildren =
-  AuthenticatedAgentGamesRoute._addFileChildren(
-    AuthenticatedAgentGamesRouteChildren,
-  )
 
 interface AuthenticatedAgentRouteChildren {
   AuthenticatedAgentChatRoute: typeof AuthenticatedAgentChatRoute
   AuthenticatedAgentCommandsRoute: typeof AuthenticatedAgentCommandsRoute
   AuthenticatedAgentConnectorsRoute: typeof AuthenticatedAgentConnectorsRoute
   AuthenticatedAgentFilesRoute: typeof AuthenticatedAgentFilesRoute
-  AuthenticatedAgentGamesRoute: typeof AuthenticatedAgentGamesRouteWithChildren
+  AuthenticatedAgentGamesRoute: typeof AuthenticatedAgentGamesRoute
   AuthenticatedAgentMemoryRoute: typeof AuthenticatedAgentMemoryRoute
   AuthenticatedAgentSettingsRoute: typeof AuthenticatedAgentSettingsRoute
   AuthenticatedAgentIndexRoute: typeof AuthenticatedAgentIndexRoute
@@ -1712,7 +1717,7 @@ const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
   AuthenticatedAgentCommandsRoute: AuthenticatedAgentCommandsRoute,
   AuthenticatedAgentConnectorsRoute: AuthenticatedAgentConnectorsRoute,
   AuthenticatedAgentFilesRoute: AuthenticatedAgentFilesRoute,
-  AuthenticatedAgentGamesRoute: AuthenticatedAgentGamesRouteWithChildren,
+  AuthenticatedAgentGamesRoute: AuthenticatedAgentGamesRoute,
   AuthenticatedAgentMemoryRoute: AuthenticatedAgentMemoryRoute,
   AuthenticatedAgentSettingsRoute: AuthenticatedAgentSettingsRoute,
   AuthenticatedAgentIndexRoute: AuthenticatedAgentIndexRoute,
@@ -1736,6 +1741,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminWatcherRoute: typeof AuthenticatedAdminWatcherRoute
   AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRoute
+  AuthenticatedAgentGamesBuildProjectIdRoute: typeof AuthenticatedAgentGamesBuildProjectIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1753,6 +1759,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminWatcherRoute: AuthenticatedAdminWatcherRoute,
   AuthenticatedWorkspaceProjectIdRoute: AuthenticatedWorkspaceProjectIdRoute,
+  AuthenticatedAgentGamesBuildProjectIdRoute:
+    AuthenticatedAgentGamesBuildProjectIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1841,6 +1849,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,
+  AuthGoogleRoute: AuthGoogleRoute,
   GuidesHowToBuildAWebsiteWithAiRoute: GuidesHowToBuildAWebsiteWithAiRoute,
   GuidesVibeCodingToolsRoute: GuidesVibeCodingToolsRoute,
   PSlugRoute: PSlugRoute,

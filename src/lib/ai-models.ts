@@ -8,8 +8,10 @@
 // Runs are charged in build credits (credits.server.ts), not per mode.
 
 export type WarpModel = {
-  /** Mode id persisted in localStorage and sent to the build API. */
-  id: "power" | "max" | "glm" | "xkiro";
+  /** Mode id persisted in localStorage and sent to the build API. "ultra" is
+   *  the reserved Premium class — the picker renders its badge and quota copy
+   *  for it, so the id stays in the union even while no row lists it yet. */
+  id: "power" | "max" | "glm" | "xkiro" | "ultra";
   label: string;
   hint: string;
   /** Pro-only when true (owner bypasses). */

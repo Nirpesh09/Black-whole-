@@ -17,8 +17,13 @@ import type { BuiltSite } from "@/components/workspace/BuildChat";
  * the project switcher there lists website projects, and the URL made games
  * look like ordinary projects. This route is the game world's own workspace:
  * game projects live, build and publish here, and only here.
+ *
+ * The `_` on the `agent_` segment keeps this page a full-screen sibling of the
+ * Game Builder gallery rather than nesting inside it: the gallery renders no
+ * <Outlet />, so a nested child would never mount and the URL would keep
+ * showing the gallery. The address bar still reads /agent/games/build/<id>.
  */
-export const Route = createFileRoute("/_authenticated/agent/games/build/$projectId")({
+export const Route = createFileRoute("/_authenticated/agent_/games/build/$projectId")({
   validateSearch: (s: Record<string, unknown>): { fresh?: boolean; template?: string } => ({
     fresh: s.fresh === true || s.fresh === "true",
     template: typeof s.template === "string" ? s.template : undefined,

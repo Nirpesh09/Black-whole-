@@ -48,3 +48,12 @@
 - [x] Sync GitHub main through 28e8204 without reverting features
 - [x] Apply four requested database changes in order
 - [ ] Verify current preview compilation and repair remaining errors
+
+## Game studio route (2026-10-22)
+- [x] Make the game studio page open instead of the game gallery
+- [ ] Confirm the studio's full build view for an account that owns a game
+
+## Agent capabilities (2026-10-22)
+- [x] Teach the SuperAgent the debugging and code-analysis working methods it lacks
+- [x] Give it reusable skills and the ability to run focused sub-agents
+- [ ] Prove a live agent run actually loads a playbook and dispatches a sub-agent
