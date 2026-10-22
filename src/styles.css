@@ -3233,12 +3233,14 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 }
 .fx-aurora::before {
   top: -18%; left: -10%;
-  background: radial-gradient(closest-side, rgba(94, 234, 212, 0.13), transparent 70%);
+  /* Pure black workspace (owner rule, 2026-10-22): no teal/indigo colour
+     washes behind the agent — the aurora blobs render nothing. */
+  background: none;
   animation: fx-aurora 16s ease-in-out infinite;
 }
 .fx-aurora::after {
   bottom: -22%; right: -12%;
-  background: radial-gradient(closest-side, rgba(129, 140, 248, 0.12), transparent 70%);
+  background: none;
   animation: fx-aurora 21s ease-in-out infinite reverse;
 }
 
