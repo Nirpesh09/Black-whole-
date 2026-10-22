@@ -27,7 +27,7 @@ const STEPS = [
     badge: "Step 3 · Model Intelligence",
     title: "Select your AI models & reasoning",
     body: "Choose between standard, deep, and expert reasoning models. Connect your own provider keys anytime or use built-in models.",
-    color: "from-purple-500 to-indigo-600",
+    color: "from-zinc-700 to-zinc-700",
     accent: "rgb(168 85 247)",
   },
   {
@@ -70,7 +70,7 @@ function Confetti() {
       {Array.from({ length: 40 }).map((_, i) => (
         <motion.div
           key={i}
-          className={`absolute w-2 h-2 rounded-sm ${["bg-indigo-500", "bg-sky-500", "bg-purple-500", "bg-emerald-500", "bg-yellow-400"][i % 5]}`}
+          className={`absolute w-2 h-2 rounded-sm ${["bg-zinc-300", "bg-zinc-400", "bg-zinc-500", "bg-zinc-600", "bg-zinc-200"][i % 5]}`}
           initial={{ 
             left: "50%", 
             top: "100%", 

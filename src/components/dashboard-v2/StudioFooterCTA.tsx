@@ -12,7 +12,7 @@ const particles = Array.from({ length: 7 }).map((_, i) => ({
   size: Math.random() * 6 + 4,
   left: `${15 + Math.random() * 70}%`,
   top: `${10 + Math.random() * 80}%`,
-  color: ["bg-indigo-400", "bg-sky-400", "bg-purple-400"][i % 3],
+  color: ["bg-zinc-300", "bg-zinc-400", "bg-zinc-500"][i % 3],
   delay: Math.random() * 2,
   duration: Math.random() * 3 + 4,
 }));

@@ -113,7 +113,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Vortex Runner",
     genre: "Arcade",
     emoji: "🌀",
-    gradient: "from-violet-500 to-fuchsia-500",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: true,
     created_at: "",
@@ -125,7 +125,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Crystal Caverns",
     genre: "Adventure",
     emoji: "💎",
-    gradient: "from-teal-500 to-cyan-500",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: true,
     created_at: "",
@@ -137,7 +137,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Shadow Protocol",
     genre: "Shooter",
     emoji: "🎯",
-    gradient: "from-rose-500 to-red-700",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: true,
     created_at: "",
@@ -149,7 +149,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Neon Highway",
     genre: "Racing",
     emoji: "🏎️",
-    gradient: "from-fuchsia-500 to-pink-600",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: true,
     created_at: "",
@@ -161,7 +161,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Pixel Farm",
     genre: "Cozy",
     emoji: "🌻",
-    gradient: "from-lime-500 to-green-600",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: true,
     created_at: "",
@@ -172,7 +172,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Deep Siege",
     genre: "Strategy",
     emoji: "♟️",
-    gradient: "from-sky-500 to-blue-700",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: true,
     created_at: "",
@@ -183,7 +183,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Rogue Light",
     genre: "Roguelike",
     emoji: "🕯️",
-    gradient: "from-amber-500 to-orange-600",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: true,
     created_at: "",
@@ -194,7 +194,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Star Salvage",
     genre: "Survival",
     emoji: "🚀",
-    gradient: "from-indigo-500 to-violet-700",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: true,
     created_at: "",
@@ -205,7 +205,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Orbit Kicker",
     genre: "Sports",
     emoji: "⚽",
-    gradient: "from-emerald-500 to-teal-600",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: false,
     created_at: "",
@@ -216,7 +216,7 @@ const DEMO_GAMES: GameRow[] = [
     title: "Dungeon of Echoes",
     genre: "RPG",
     emoji: "⚔️",
-    gradient: "from-purple-500 to-indigo-700",
+    gradient: "bg-zinc-800",
     plays: 0,
     featured: false,
     created_at: "",
@@ -340,7 +340,7 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
       : g.status === "plan_ready"
         ? { label: "Plan ready", cls: "bg-sky-400/10 text-sky-300 border-sky-400/20" }
         : g.status === "building"
-          ? { label: "Building…", cls: "bg-violet-400/10 text-violet-300 border-violet-400/20" }
+          ? { label: "Building…", cls: "bg-white/10 text-zinc-300 border-white/15" }
           : g.published
             ? {
                 label: "Published",
@@ -352,7 +352,7 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
     <motion.div
       whileHover={{ y: -4 }}
       transition={{ type: "spring", stiffness: 300, damping: 22 }}
-      className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#181818] transition hover:border-violet-400/40 hover:shadow-xl hover:shadow-violet-950/40"
+      className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#181818] transition hover:border-white/30 hover:shadow-xl hover:shadow-black/40"
     >
       {/* Cover art */}
       <Link
@@ -417,7 +417,7 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
                 <Link
                   to="/agent/games/build/$projectId"
                   params={{ projectId: g.project_id }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:border-violet-400/40 hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white"
                 >
                   <PenLine className="h-3 w-3" /> Edit in studio
                 </Link>
@@ -431,7 +431,7 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
           <button
             onClick={togglePublish}
             disabled={busy || (!g.project_id && !g.published)}
-            className="ml-auto rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:border-violet-400/40 hover:text-white disabled:opacity-40"
+            className="ml-auto rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-zinc-300 transition hover:border-white/30 hover:text-white disabled:opacity-40"
           >
             {busy ? "…" : g.published ? "Unpublish" : "Publish"}
           </button>
@@ -628,7 +628,7 @@ export function GameBuilderPage() {
       <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#111111]/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-6">
           <Link to="/dashboard" className="flex shrink-0 items-center gap-2">
-            <Gamepad2 className="h-5 w-5 text-violet-400" />
+            <Gamepad2 className="h-5 w-5 text-zinc-300" />
             <span className="text-sm font-bold uppercase tracking-wider">Game Builder</span>
           </Link>
           <nav className="mx-auto flex items-center gap-1 rounded-full border border-white/[0.07] bg-[#1a1a1a] px-1.5 py-1">
@@ -817,7 +817,7 @@ export function GameBuilderPage() {
                 onClick={() => setGenre(genre === c.label ? "All" : c.label)}
                 className={`flex items-center gap-3 rounded-2xl border p-4 transition ${
                   genre === c.label
-                    ? "border-violet-400/50 bg-violet-500/10"
+                    ? "border-white/30 bg-white/10"
                     : "border-white/[0.08] bg-[#181818] hover:border-white/25"
                 }`}
               >
@@ -909,7 +909,7 @@ export function GameBuilderPage() {
                     {g.title}
                   </span>
                   <span className="mt-0.5 flex flex-wrap gap-1">
-                    <span className="rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">
+                    <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300">
                       Trending
                     </span>
                     <span className="truncate text-[10.5px] text-zinc-500">
@@ -925,7 +925,7 @@ export function GameBuilderPage() {
 
         {/* ── CTA banner ── */}
         <motion.section {...enterProps} className="mt-12">
-          <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-violet-400/20 bg-gradient-to-r from-violet-500/[0.14] to-fuchsia-500/[0.10] px-6 py-5 sm:flex-row">
+          <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-5 sm:flex-row">
             <p className="text-center text-[14px] font-medium text-zinc-100 sm:text-left">
               Sign up to create your own games — build by chatting with AI and publish straight to
               the gallery.
@@ -971,7 +971,7 @@ export function GameBuilderPage() {
               },
             ].map((s) => (
               <div key={s.tag} className="rounded-2xl border border-white/[0.07] bg-[#161616] p-5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-300">
                   {s.tag}
                 </p>
                 <p className="mt-2 text-[14px] font-semibold text-white">{s.label}</p>
@@ -1034,14 +1034,14 @@ export function GameBuilderPage() {
                 onChange={(e) => setPrompt(e.target.value)}
                 rows={3}
                 placeholder="A neon platformer where a robot collects power cores while dodging drones…"
-                className="w-full resize-none rounded-2xl border border-white/10 bg-[#111111] px-4 py-3.5 text-sm text-white placeholder-zinc-600 outline-none transition focus:border-violet-400/60"
+                className="w-full resize-none rounded-2xl border border-white/10 bg-[#111111] px-4 py-3.5 text-sm text-white placeholder-zinc-600 outline-none transition focus:border-white/40"
               />
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <p className="w-full text-[12px] text-zinc-500">
                   Try:{" "}
                   <button
                     onClick={() => setPrompt(`Build me a ${example.toLowerCase()} game`)}
-                    className="font-medium text-violet-300 underline"
+                    className="font-medium text-zinc-300 underline"
                   >
                     {example}
                   </button>

@@ -237,7 +237,7 @@ function ProjectsPage() {
                           )}
                         >
                           <motion.div
-                            className="pointer-events-none absolute inset-0 bg-gradient-to-br from-indigo-500/[0.09] via-transparent to-purple-500/[0.07] opacity-0"
+                            className="pointer-events-none absolute inset-0 bg-white/[0.04] opacity-0"
                             whileHover={{ opacity: 1 }}
                           />
                           <div className={view === "list" ? "min-w-0 flex-1" : ""}>

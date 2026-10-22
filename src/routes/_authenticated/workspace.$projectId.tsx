@@ -286,10 +286,10 @@ function Workspace() {
             <>
               <Link
                 to="/agent/games"
-                className="flex shrink-0 items-center gap-2 rounded-full border border-violet-400/30 bg-violet-500/10 px-3 py-1.5 transition hover:bg-violet-500/20"
+                className="flex shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 transition hover:bg-white/10"
               >
-                <Gamepad2 className="h-4 w-4 text-violet-300" />
-                <span className="text-[12px] font-bold tracking-[0.14em] text-violet-200">
+                <Gamepad2 className="h-4 w-4 text-zinc-300" />
+                <span className="text-[12px] font-bold tracking-[0.14em] text-zinc-100">
                   GAME BUILDER
                 </span>
               </Link>

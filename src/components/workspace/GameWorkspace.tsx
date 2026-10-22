@@ -265,15 +265,15 @@ export function GameWorkspace({
       )}
 
       {/* ── Violet GAME BUILDER Top Bar Chrome ── */}
-      <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between border-b border-violet-500/25 bg-[#0e0e12]/90 px-3 backdrop-blur-xl sm:px-4">
+      <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#0e0e12]/90 px-3 backdrop-blur-xl sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             to="/agent/games"
-            className="flex shrink-0 items-center gap-2 rounded-full border border-violet-400/35 bg-violet-500/15 px-3 py-1.5 transition hover:bg-violet-500/25 shadow-[0_0_15px_rgba(139,92,246,0.2)]"
+            className="flex shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 transition hover:bg-white/10"
             title="Black Whole Game Builder Arcade"
           >
-            <Gamepad2 className="h-4 w-4 text-violet-300" />
-            <span className="text-[12px] font-bold tracking-[0.14em] text-violet-200">
+            <Gamepad2 className="h-4 w-4 text-zinc-300" />
+            <span className="text-[12px] font-bold tracking-[0.14em] text-zinc-100">
               GAME BUILDER
             </span>
           </Link>
@@ -296,7 +296,7 @@ export function GameWorkspace({
               className="flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
               title="Plan or build another game"
             >
-              <Sparkles className="h-3 w-3 text-violet-400" /> Create
+              <Sparkles className="h-3 w-3 text-zinc-300" /> Create
             </Link>
             <Link
               to="/dashboard"
@@ -314,13 +314,13 @@ export function GameWorkspace({
         {/* Right header actions */}
         <div className="flex shrink-0 items-center gap-2">
           {/* Mobile Tab Switcher (< lg) */}
-          <div className="flex items-center rounded-lg border border-violet-500/30 bg-violet-950/40 p-0.5 lg:hidden">
+          <div className="flex items-center rounded-lg border border-white/15 bg-white/5 p-0.5 lg:hidden">
             <button
               type="button"
               onClick={() => setMobileTab("preview")}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
                 mobileTab === "preview"
-                  ? "bg-violet-600 text-white shadow-sm"
+                  ? "bg-white text-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
@@ -331,19 +331,19 @@ export function GameWorkspace({
               onClick={() => setMobileTab("chat")}
               className={`relative flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
                 mobileTab === "chat"
-                  ? "bg-violet-600 text-white shadow-sm"
+                  ? "bg-white text-black shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" /> Chat
-              {busy && <span className="h-1.5 w-1.5 rounded-full bg-violet-300 animate-ping" />}
+              {busy && <span className="h-1.5 w-1.5 rounded-full bg-zinc-300 animate-ping" />}
             </button>
           </div>
 
           {/* Working indicator */}
           {busy && (
-            <span className="mr-1 hidden items-center gap-2 rounded-full border border-violet-400/30 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-200 xl:flex shadow-[0_0_12px_rgba(139,92,246,0.15)]">
-              <span className="h-2 w-2 rounded-full bg-violet-400 animate-pulse" />
+            <span className="mr-1 hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-100 xl:flex">
+              <span className="h-2 w-2 rounded-full bg-zinc-300 animate-pulse" />
               <span>{activity?.phase ? activity.phase.note : "Game agent working…"}</span>
             </span>
           )}
@@ -359,7 +359,7 @@ export function GameWorkspace({
               className={
                 isPublished
                   ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                  : "bg-violet-600 hover:bg-violet-500 text-white shadow-[0_0_15px_rgba(139,92,246,0.3)]"
+                  : "bg-white hover:bg-zinc-200 text-black"
               }
               title={isPublished ? "Game is published to arcade" : "Publish game to public arcade"}
             >
@@ -419,7 +419,7 @@ export function GameWorkspace({
               <span className="truncate text-xs font-semibold text-zinc-200">
                 {game?.title || projectName}
               </span>
-              <span className="rounded-full border border-violet-500/25 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-300">
+              <span className="rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
                 {game?.genre ?? "Arcade"}
               </span>
               {isPublished && (
@@ -433,8 +433,8 @@ export function GameWorkspace({
             <div className="flex items-center gap-1.5">
               {/* Subtle building shimmer indicator */}
               {busy && renderedHtml && (
-                <div className="flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/15 px-2.5 py-1 text-[11px] font-medium text-violet-200 shadow-sm">
-                  <Sparkles className="h-3 w-3 animate-spin text-violet-300" />
+                <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-100 shadow-sm">
+                  <Sparkles className="h-3 w-3 animate-spin text-zinc-300" />
                   <span className="hidden sm:inline">Building update…</span>
                 </div>
               )}
@@ -496,8 +496,8 @@ export function GameWorkspace({
           <div className="relative min-h-0 flex-1 bg-[#09090c]">
             {/* Mid-build subtle shimmer line across top of canvas */}
             {busy && renderedHtml && (
-              <div className="absolute inset-x-0 top-0 z-30 h-1 overflow-hidden bg-violet-950/60">
-                <div className="h-full w-full bg-gradient-to-r from-violet-500 via-fuchsia-400 to-violet-500 animate-[shimmer_1.5s_infinite]" />
+              <div className="absolute inset-x-0 top-0 z-30 h-1 overflow-hidden bg-white/10">
+                <div className="h-full w-full bg-zinc-400 animate-[shimmer_1.5s_infinite]" />
               </div>
             )}
 
@@ -514,9 +514,9 @@ export function GameWorkspace({
             ) : (
               /* First-run state: stylish placeholder */
               <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-                <div className="relative mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-violet-400/40 bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-300 shadow-[0_0_60px_rgba(139,92,246,0.35)]">
+                <div className="relative mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-white/20 bg-white/5 text-zinc-300">
                   <Gamepad2 className="h-10 w-10 animate-pulse" />
-                  <span className="absolute -inset-1 rounded-3xl border border-violet-400/20 animate-ping opacity-30" />
+                  <span className="absolute -inset-1 rounded-3xl border border-white/15 animate-ping opacity-30" />
                 </div>
                 <h2 className="font-display text-lg font-bold text-white sm:text-xl">
                   Your game is being built
@@ -527,8 +527,8 @@ export function GameWorkspace({
                 </p>
 
                 {game?.plan?.concept && (
-                  <div className="mt-6 max-w-md rounded-2xl border border-violet-500/20 bg-violet-950/20 p-4 text-left">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-400">
+                  <div className="mt-6 max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                       Game Plan Concept
                     </p>
                     <p className="mt-1 text-xs text-zinc-300">{game.plan.concept}</p>
@@ -537,7 +537,7 @@ export function GameWorkspace({
                         {game.plan.mechanics.slice(0, 4).map((m, i) => (
                           <span
                             key={i}
-                            className="rounded-full border border-violet-400/20 bg-violet-500/10 px-2 py-0.5 text-[10px] text-violet-300"
+                            className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] text-zinc-300"
                           >
                             {m}
                           </span>
@@ -548,7 +548,7 @@ export function GameWorkspace({
                 )}
 
                 <div className="mt-6 flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-500">
-                  <Sparkles className="h-3.5 w-3.5 text-violet-400 animate-spin" />
+                  <Sparkles className="h-3.5 w-3.5 text-zinc-300 animate-spin" />
                   <span>Agent standing by in chat</span>
                 </div>
               </div>
@@ -567,13 +567,13 @@ export function GameWorkspace({
             aria-orientation="vertical"
             aria-valuenow={splitRatio}
             aria-label="Resize workspace panes"
-            className="group relative hidden w-2 shrink-0 cursor-col-resize select-none items-center justify-center bg-[#0d0d10] transition-colors hover:bg-violet-600/30 lg:flex"
+            className="group relative hidden w-2 shrink-0 cursor-col-resize select-none items-center justify-center bg-[#0d0d10] transition-colors hover:bg-white/10 lg:flex"
           >
             {/* Visual hair-line border */}
-            <div className="absolute inset-y-0 left-1/2 w-[1px] -translate-x-1/2 bg-white/[0.12] group-hover:bg-violet-400/60" />
+            <div className="absolute inset-y-0 left-1/2 w-[1px] -translate-x-1/2 bg-white/[0.12] group-hover:bg-white/40" />
 
             {/* Grab handle indicator */}
-            <div className="z-10 flex h-8 w-4 items-center justify-center rounded-full border border-white/15 bg-[#181820] text-zinc-400 shadow-md transition group-hover:border-violet-400 group-hover:text-white">
+            <div className="z-10 flex h-8 w-4 items-center justify-center rounded-full border border-white/15 bg-[#181820] text-zinc-400 shadow-md transition group-hover:border-white/40 group-hover:text-white">
               <GripVertical className="h-3 w-3" />
             </div>
           </div>
@@ -585,7 +585,7 @@ export function GameWorkspace({
             <button
               type="button"
               onClick={() => setCollapsedPane("none")}
-              className="flex h-full w-8 items-center justify-center text-zinc-400 transition hover:bg-violet-600/20 hover:text-white"
+              className="flex h-full w-8 items-center justify-center text-zinc-400 transition hover:bg-white/10 hover:text-white"
               title="Expand game preview"
             >
               <PanelLeftOpen className="h-4 w-4" />
@@ -612,9 +612,9 @@ export function GameWorkspace({
           {/* Chat Toolbar Header */}
           <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#111116] px-3 sm:px-4">
             <div className="flex items-center gap-2">
-              <Gamepad2 className="h-4 w-4 text-violet-400" />
+              <Gamepad2 className="h-4 w-4 text-zinc-300" />
               <span className="text-xs font-semibold text-white">Game Agent Chat</span>
-              <span className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2 py-0.5 text-[10px] font-medium text-violet-300">
+              <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
                 Specialist
               </span>
             </div>
@@ -678,7 +678,7 @@ export function GameWorkspace({
             <button
               type="button"
               onClick={() => setCollapsedPane("none")}
-              className="flex h-full w-8 items-center justify-center text-zinc-400 transition hover:bg-violet-600/20 hover:text-white"
+              className="flex h-full w-8 items-center justify-center text-zinc-400 transition hover:bg-white/10 hover:text-white"
               title="Expand agent chat"
             >
               <PanelRightOpen className="h-4 w-4" />

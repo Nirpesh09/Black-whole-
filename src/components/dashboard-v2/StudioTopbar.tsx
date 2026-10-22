@@ -306,7 +306,7 @@ export function StudioTopbar({ ultraRuns, showUltra, loading }: StudioTopbarProp
       <GithubDialog open={ghOpen} onOpenChange={setGhOpen} />
       {/* Scroll progress hairline */}
       <motion.div
-        className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-gradient-to-r from-indigo-600 via-sky-500 to-purple-500"
+        className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-zinc-300"
         style={{ scaleX: progressScale, opacity: useTransform(scrollY, [0, 40], [0, 1]) }}
       />
     </motion.header>

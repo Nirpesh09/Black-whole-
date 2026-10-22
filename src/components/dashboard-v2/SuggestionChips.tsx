@@ -208,7 +208,7 @@ export function SuggestionChips({ onPick, disabled = false }: SuggestionChipsPro
                 className="group relative inline-flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-700 shadow-sm transition-colors duration-200 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
               >
                 {/* Gradient Border on Hover */}
-                <div className="absolute inset-[-1px] rounded-full bg-gradient-to-r from-indigo-300 via-purple-300 to-pink-300 opacity-0 group-hover:opacity-100 transition-opacity duration-300 -z-10 [mask-image:linear-gradient(#fff,#fff)_content-box,linear-gradient(#fff,#fff)] [mask-composite:exclude] p-[1px]" />
+                <div className="absolute inset-[-1px] rounded-full bg-white/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 -z-10 [mask-image:linear-gradient(#fff,#fff)_content-box,linear-gradient(#fff,#fff)] [mask-composite:exclude] p-[1px]" />
                 <div className="absolute inset-0 rounded-full bg-white -z-10" />
 
                 {/* Selection Ripple */}

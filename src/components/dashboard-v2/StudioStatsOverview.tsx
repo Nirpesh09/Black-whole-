@@ -157,7 +157,7 @@ function StatCard({ card, loading, creditPercent }: { card: any, loading: boolea
                 initial={{ scale: 1 }}
                 animate={isNumInView && !reduceMotion ? { scale: [1, 1.08, 1] } : { scale: 1 }}
                 transition={{ duration: 1, times: [0, 0.2, 1], type: "spring", bounce: 0.4 }}
-                className="font-display text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-indigo-600 tracking-tight origin-left"
+                className="font-display text-2xl sm:text-3xl font-black text-zinc-900 tracking-tight origin-left"
               >
                 {card.planDisplay}
               </motion.p>
@@ -221,8 +221,8 @@ export function StudioStatsOverview({
       value: null,
       planDisplay: planLabel,
       detail: "Renews monthly · Full capability",
-      accent: "from-purple-500 to-indigo-600",
-      pillBg: "bg-purple-50 text-purple-700 border-purple-200",
+      accent: "from-zinc-700 to-zinc-700",
+      pillBg: "bg-zinc-100 text-zinc-700 border-zinc-200",
       to: "/pricing" as const,
     },
   ];

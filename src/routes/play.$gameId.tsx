@@ -90,7 +90,7 @@ function PlayGamePage() {
         </Link>
         <button
           onClick={() => navigate({ to: "/dashboard" })}
-          className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/25 bg-violet-500/[0.12] px-4 py-2 text-xs font-semibold text-violet-200 transition hover:bg-violet-500/20"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/10"
         >
           <Gamepad2 className="h-3.5 w-3.5" /> Build your own game
         </button>
@@ -136,7 +136,7 @@ function PlayGamePage() {
             ) : (
               <button
                 onClick={() => setStarted(true)}
-                className="relative flex h-[70vh] w-full items-center justify-center bg-gradient-to-br from-violet-500/[0.08] to-fuchsia-500/[0.08]"
+                className="relative flex h-[70vh] w-full items-center justify-center bg-black"
               >
                 <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-black shadow-[0_0_60px_rgba(255,255,255,0.35)] transition hover:scale-105">
                   <Play className="h-8 w-8 translate-x-0.5" />
@@ -168,7 +168,7 @@ function PlayGamePage() {
 
         <p className="mt-6 text-center text-[13px] text-zinc-500">
           Built with Black Whole's AI Game Builder —{" "}
-          <Link to="/dashboard" className="font-semibold text-violet-300 hover:text-violet-200">
+          <Link to="/dashboard" className="font-semibold text-white hover:text-zinc-200">
             describe a game and watch it build itself
           </Link>
           .

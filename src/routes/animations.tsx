@@ -41,7 +41,7 @@ function Preview({ t, replayKey }: { t: AnimationTemplate; replayKey: number }) 
     <span
       key={replayKey}
       className={cn(
-        "block h-16 w-16 rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400",
+        "block h-16 w-16 rounded-2xl bg-zinc-800",
         t.className,
       )}
       aria-hidden
@@ -72,7 +72,7 @@ function TemplateCard({ t }: { t: AnimationTemplate }) {
 
   return (
     <div
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors hover:border-fuchsia-400/40"
+      className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors hover:border-white/30"
       onMouseEnter={replay}
     >
       <button
@@ -93,7 +93,7 @@ function TemplateCard({ t }: { t: AnimationTemplate }) {
             type="button"
             onClick={copyClass}
             aria-label={`Copy class ${t.className}`}
-            className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-[11px] text-foreground/80 transition-colors hover:border-fuchsia-400/50 hover:text-foreground"
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-[11px] text-foreground/80 transition-colors hover:border-white/40 hover:text-foreground"
           >
             {copied ? <Check className="h-3 w-3 text-green-400" /> : <Copy className="h-3 w-3" />}
             {copied ? "copied" : t.className}
@@ -102,7 +102,7 @@ function TemplateCard({ t }: { t: AnimationTemplate }) {
         <p className="text-xs text-muted-foreground">{t.description}</p>
         <div className="mt-auto flex items-center gap-2 pt-1 text-[11px] text-muted-foreground">
           <span className="rounded-full bg-white/5 px-2 py-0.5">{t.duration}</span>
-          {t.loop && <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-fuchsia-300">loops</span>}
+          {t.loop && <span className="rounded-full bg-white/10 px-2 py-0.5 text-zinc-300">loops</span>}
         </div>
       </div>
     </div>
@@ -134,7 +134,7 @@ function AnimationsPage() {
             <WarpLogo size={40} animated={false} />
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                <Sparkles className="h-6 w-6 text-fuchsia-400" />
+                <Sparkles className="h-6 w-6 text-white" />
                 Animation Templates
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -149,7 +149,7 @@ function AnimationsPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search animations… (try “bounce”, “glitch”, “spin”)"
-                className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-fuchsia-400/60 focus:outline-none"
+                className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-white/40 focus:outline-none"
               />
             </label>
           </div>
@@ -160,7 +160,7 @@ function AnimationsPage() {
               className={cn(
                 "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
                 category === "all"
-                  ? "bg-fuchsia-500 text-white"
+                  ? "bg-white text-black"
                   : "border border-white/10 bg-white/5 text-foreground/70 hover:text-foreground",
               )}
             >
@@ -174,7 +174,7 @@ function AnimationsPage() {
                 className={cn(
                   "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
                   category === c.id
-                    ? "bg-fuchsia-500 text-white"
+                    ? "bg-white text-black"
                     : "border border-white/10 bg-white/5 text-foreground/70 hover:text-foreground",
                 )}
               >

@@ -37,8 +37,6 @@ function PricingPage() {
 
   return (
     <main id="main-content" className="workspace-root min-h-screen overflow-hidden bg-background px-4 py-6 text-foreground sm:px-6 sm:py-10">
-      <div className="pointer-events-none fixed inset-0 studio-grid opacity-60" />
-      <div className="pointer-events-none fixed left-1/2 top-0 h-[520px] w-[800px] -translate-x-1/2 rounded-full bg-primary/10 blur-[150px]" />
       <header className="mx-auto mb-12 flex max-w-5xl items-center justify-between">
         <Link to="/">
           <WarpWordmark />

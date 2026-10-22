@@ -72,7 +72,7 @@ function BlogIndex() {
                 <span
                   key={t}
                   className="rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
-                  style={{ background: "rgba(242,83,42,0.10)", color: P.orange }}
+                  style={{ background: "rgba(0,0,0,0.06)", color: P.orange }}
                 >
                   {t}
                 </span>

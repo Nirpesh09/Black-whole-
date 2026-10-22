@@ -483,7 +483,7 @@ export function GamePlanWizard({
               )}
               {plan?.mechanics?.length ? (
                 <div className="mt-4 rounded-2xl border border-white/[0.08] bg-[#161616] p-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
                     Core mechanics
                   </p>
                   <ul className="mt-2 space-y-1 text-[13px] text-zinc-300">
@@ -503,7 +503,7 @@ export function GamePlanWizard({
                   { label: "Mode", value: answers.mode || "AI's choice" },
                 ].map((r) => (
                   <div key={r.label} className="rounded-2xl border border-white/[0.08] bg-[#161616] p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
                       {r.label}
                     </p>
                     <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-200">{r.value}</p>

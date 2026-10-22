@@ -139,12 +139,12 @@ function relativeTime(iso?: string | null): string {
 }
 
 const CARD_GRADIENTS = [
-  "from-indigo-600 via-violet-600 to-purple-700",
-  "from-cyan-500 via-blue-600 to-indigo-700",
-  "from-fuchsia-600 via-pink-600 to-rose-700",
-  "from-emerald-500 via-teal-600 to-cyan-700",
-  "from-amber-500 via-orange-600 to-red-700",
-  "from-violet-600 via-purple-700 to-indigo-900",
+  "bg-zinc-800",
+  "bg-zinc-700",
+  "bg-neutral-800",
+  "bg-stone-800",
+  "bg-zinc-900",
+  "bg-neutral-700",
 ];
 
 function gradientFor(id: string): string {
@@ -212,7 +212,7 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
         aria-label="Account menu"
         aria-expanded={open}
         className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-semibold text-white ring-2 ring-transparent transition-shadow",
+          "flex h-9 w-9 items-center justify-center rounded-full bg-zinc-700 text-sm font-semibold text-white ring-2 ring-transparent transition-shadow",
           open && "ring-indigo-400/60",
         )}
       >
@@ -434,7 +434,7 @@ function TemplateCard({
       className="group w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
     >
       {/* Real generated preview thumbnail (graceful gradient fallback until JPGs are uploaded) */}
-      <div className="relative h-36 overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-700 to-purple-900">
+      <div className="relative h-36 overflow-hidden bg-zinc-800">
         <img
           src={`/templates/thumbs/${template.category}.jpg`}
           alt={`${template.name} preview`}

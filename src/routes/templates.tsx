@@ -31,7 +31,7 @@ export const Route = createFileRoute("/templates")({
 function TemplateCard({ t, used, onPreview }: { t: WebsiteTemplate; used?: number; onPreview: (t: WebsiteTemplate) => void }) {
   const catName = WEBSITE_CATEGORIES.find((c) => c.id === t.category)?.name ?? t.category;
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors hover:border-fuchsia-400/40">
+    <div className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors hover:border-white/30">
       <button type="button" onClick={() => onPreview(t)} className="relative block p-3 pb-0 text-left cursor-pointer">
         <TemplatePreview t={t} />
         <span className="absolute inset-3 bottom-0 flex items-center justify-center rounded-xl bg-black/0 opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
@@ -42,7 +42,7 @@ function TemplateCard({ t, used, onPreview }: { t: WebsiteTemplate; used?: numbe
       </button>
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-300">{catName}</span>
+          <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-zinc-300">{catName}</span>
           <span className="text-[11px] capitalize text-muted-foreground">{t.layout.replace("-", " ")}</span>
           {used ? (
             <span className="ml-auto text-[11px] font-medium text-muted-foreground">
@@ -55,7 +55,7 @@ function TemplateCard({ t, used, onPreview }: { t: WebsiteTemplate; used?: numbe
         <Link
           to="/"
           search={{ template: t.id }}
-          className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_24px_rgba(217,70,239,0.3)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition-transform hover:scale-[1.02] active:scale-[0.98]"
         >
           <Sparkles className="h-3.5 w-3.5" />
           Use this template
@@ -82,7 +82,7 @@ function PreviewModal({ t, onClose }: { t: WebsiteTemplate; onClose: () => void 
         </button>
         <div className="mb-4 pr-10">
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-300">{catName}</span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-zinc-300">{catName}</span>
             <span className="text-[11px] capitalize text-muted-foreground">{t.layout.replace("-", " ")} layout</span>
           </div>
           <h2 className="mt-2 text-xl font-bold text-white">{t.name}</h2>
@@ -93,7 +93,7 @@ function PreviewModal({ t, onClose }: { t: WebsiteTemplate; onClose: () => void 
           <Link
             to="/"
             search={{ template: t.id }}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-6 py-3 text-sm font-semibold text-white shadow-[0_6px_24px_rgba(217,70,239,0.3)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-6 py-3 text-sm font-semibold text-black transition-transform hover:scale-[1.02] active:scale-[0.98]"
           >
             <Sparkles className="h-4 w-4" />
             Start with this template
@@ -156,7 +156,7 @@ function TemplatesPage() {
             <WarpLogo size={40} animated={false} />
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                <LayoutTemplate className="h-6 w-6 text-fuchsia-400" />
+                <LayoutTemplate className="h-6 w-6 text-white" />
                 Website Templates
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -170,7 +170,7 @@ function TemplatesPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search templates… (try “restaurant”, “portfolio”, “saas”)"
-              className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-fuchsia-400/60 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-white/40 focus:outline-none"
             />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -179,7 +179,7 @@ function TemplatesPage() {
               onClick={() => setCategory("all")}
               className={cn(
                 "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
-                category === "all" ? "bg-fuchsia-500 text-white" : "border border-white/10 bg-white/5 text-foreground/70 hover:text-foreground",
+                category === "all" ? "bg-white text-black" : "border border-white/10 bg-white/5 text-foreground/70 hover:text-foreground",
               )}
             >
               All · {WEBSITE_COUNT}
@@ -191,7 +191,7 @@ function TemplatesPage() {
                 onClick={() => setCategory(c.id)}
                 className={cn(
                   "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
-                  category === c.id ? "bg-fuchsia-500 text-white" : "border border-white/10 bg-white/5 text-foreground/70 hover:text-foreground",
+                  category === c.id ? "bg-white text-black" : "border border-white/10 bg-white/5 text-foreground/70 hover:text-foreground",
                 )}
               >
                 {c.name} · {c.count}

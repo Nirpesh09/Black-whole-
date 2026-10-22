@@ -79,7 +79,7 @@ export function VerbBadge({ kind, done }: { kind: VerbKind; done: boolean }) {
   return (
     <span
       className={`inline-flex h-[18px] shrink-0 items-center rounded-[5px] border px-1.5 text-[10px] font-semibold tracking-wide ${
-        done ? v.chip : "border-violet-200 bg-violet-50 text-violet-700"
+        done ? v.chip : "border-zinc-300 bg-zinc-100 text-zinc-700"
       }`}
     >
       {done ? v.done : `${v.live}`}
@@ -99,7 +99,7 @@ export function ProgressRail({
     return (
       <div className="h-[3px] w-full overflow-hidden rounded-full bg-slate-100">
         <motion.div
-          className="h-full w-1/3 rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-indigo-500"
+          className="h-full w-1/3 rounded-full bg-zinc-500"
           animate={{ x: ["-40%", "340%"] }}
           transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
         />
@@ -109,7 +109,7 @@ export function ProgressRail({
   return (
     <div className="h-[3px] w-full overflow-hidden rounded-full bg-slate-100">
       <motion.div
-        className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+        className="h-full rounded-full bg-zinc-500"
         initial={{ width: 0 }}
         animate={{ width: `${Math.min(100, Math.max(0, value ?? 0))}%` }}
         transition={{ type: "spring", stiffness: 120, damping: 20 }}

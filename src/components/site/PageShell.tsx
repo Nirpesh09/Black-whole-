@@ -2,8 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { WarpLogo } from "@/components/WarpLogo";
 
 export const P = {
-  bg: "#F2EDE7",
-  card: "#FBF9F6",
+  bg: "#FFFFFF",
+  card: "#FFFFFF",
   text: "#1C1917",
   muted: "#6B6357",
   border: "rgba(28,25,23,0.10)",
@@ -60,7 +60,7 @@ export function PageShell({
           position: "sticky",
           top: 0,
           zIndex: 40,
-          background: "rgba(242,237,231,0.82)",
+          background: "rgba(255,255,255,0.85)",
           backdropFilter: "blur(18px) saturate(160%)",
           borderBottom: `1px solid ${P.border}`,
         }}
