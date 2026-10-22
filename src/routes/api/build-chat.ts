@@ -47,6 +47,12 @@ import {
   runSkillScript,
 } from "@/lib/superagent-browser.server";
 import { SKILLS, getSkill, skillListForPrompt } from "@/lib/superagent-skills.server";
+import {
+  DEBUG_PLAYBOOKS,
+  getPlaybook,
+  playbookListForPrompt,
+  playbookText,
+} from "@/lib/agent-debug-playbooks";
 // Type-only: erased at compile time, so the E2B SDK itself is still loaded
 // dynamically at runtime and never reaches the client bundle.
 import type { SandboxSession, CommandResult } from "@/lib/agent-sandbox.server";
@@ -773,6 +779,9 @@ export const Route = createFileRoute("/api/build-chat")({
           `- remember / recall_memory: durable long-term memory shared with your Superagent. Save durable facts, preferences and decisions with remember; recall_memory when the user references earlier context.`,
           `- run_skill: run one of your prebuilt skills (ready-made Python scripts on your cloud machine). Available skills:\n` +
             skillListForPrompt(),
+          `- use_playbook: load a debugging / analysis playbook — the exact ordered method a senior engineer follows for that kind of problem. Call it BEFORE you start debugging anything serious. Available playbooks:\n` +
+            playbookListForPrompt(),
+          `- spawn_agent: hand a focused question to a sub-agent that reads the code read-only and returns a short report with file:line evidence. Use it whenever understanding something would otherwise flood your own context with file dumps.`,
           `- list_projects: list the user's other Black Whole projects.`,
           ``,
           planMode
