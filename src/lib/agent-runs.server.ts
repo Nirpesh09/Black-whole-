@@ -52,7 +52,7 @@ export type AgentRunPatch = Partial<
   >
 >;
 
-const STALE_AFTER_MS = 24 * 60 * 60 * 1000; // runs with no update for 24h are abandoned
+const STALE_AFTER_MS = 20 * 60 * 1000; // a live drain heartbeats constantly; 20 silent minutes = dead
 const ACTIVE_AFTER_MS = 5 * 60 * 1000; // "active" = updated within 5m
 // Note: a run that stopped heartbeating is usually just PAUSED (tab closed,
 // request cut) — not dead. The drain lease (progress.drainClaimedAt, 90s)
@@ -136,7 +136,7 @@ export async function markStaleRunsFailed(): Promise<number> {
     .from("agent_runs")
     .update({
       status: "failed",
-      error: "The run was abandoned (no progress for 24 hours).",
+      error: "The run stopped responding. Please try again.",
       completed_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })

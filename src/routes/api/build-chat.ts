@@ -260,21 +260,42 @@ function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
 
 /** Validated envelope for the POST body; unknown extra fields are ignored. */
 /** Tolerant tool-input helpers: pool models often emit a plain string (or a
- *  comma/newline list) where an array belongs, or a number where a string
- *  belongs. Rejecting those calls fed argument errors back to the model,
- *  which then retried build_website in a loop instead of building. Coerce
- *  instead of rejecting. */
+ *  comma/newline list) where an array belongs, a number where a string
+ *  belongs, or — the killer — a nested JSON object where a plain string
+ *  belongs (prompt arriving as {"prompt": "…"}). Rejecting those calls fed
+ *  argument errors back to the model, which then retried build_website in
+ *  a loop instead of building. Coerce ANY shape instead of rejecting. */
+const coerceToString = (v: unknown): string | undefined => {
+  if (v == null) return undefined;
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) return v.map((x) => coerceToString(x) ?? "").filter(Boolean).join("\n");
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    for (const k of ["prompt", "text", "value", "description", "content", "name"]) {
+      if (typeof o[k] === "string" && (o[k] as string).trim()) return o[k] as string;
+    }
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return undefined;
+    }
+  }
+  return String(v);
+};
 const looseStringList = z
-  .union([z.array(z.string()), z.string(), z.number()])
-  .transform((v) =>
-    (typeof v === "string" || typeof v === "number" ? String(v).split(/[,\n]/) : v)
-      .map((s) => String(s).trim())
-      .filter(Boolean),
-  )
+  .unknown()
+  .transform((v) => {
+    if (v == null) return undefined;
+    if (Array.isArray(v))
+      return v.map((x) => (coerceToString(x) ?? "").trim()).filter(Boolean);
+    const s = coerceToString(v);
+    return s ? s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) : undefined;
+  })
   .nullish();
 const looseString = z
-  .union([z.string(), z.number()])
-  .transform((v) => String(v))
+  .unknown()
+  .transform((v) => coerceToString(v))
   .nullish();
 
 const chatBodySchema = z.object({
@@ -2702,8 +2723,8 @@ export const Route = createFileRoute("/api/build-chat")({
               "Build or modify the real website immediately from the internal plan. Writes every file, self-reviews the result and updates the live preview.",
             inputSchema: z.object({
               prompt: z
-                .union([z.string(), z.number()])
-                .transform((v) => String(v))
+                .unknown()
+                .transform((v) => coerceToString(v) ?? "")
                 .describe("What to build or change, in detail"),
               name: looseString,
               design_direction: looseString,

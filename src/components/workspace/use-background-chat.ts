@@ -16,6 +16,7 @@ import type { UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { reportWatcherError } from "@/lib/watcher.functions";
+import { sanitizeUserText } from "@/lib/ai-errors";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -56,11 +57,34 @@ export function withoutDanglingToolCalls(messages: UIMessage[]): UIMessage[] {
   );
 }
 
+/** History loads straight from the DB, bypassing the server-side message
+ *  scrub — so legacy rows written before the sanitizer existed can still
+ *  carry raw provider text ("(model: vercel)", "AI gateway", "*_API_KEY").
+ *  Rewrite ONLY strings carrying those leak markers; every other string —
+ *  prose, code, file content — passes through byte-identical. */
+const LEAK_MARKERS = /\(model:|AI gateway|_API_KEY/;
+function scrubHistoryText(s: string): string {
+  return LEAK_MARKERS.test(s) ? sanitizeUserText(s, 500) : s;
+}
+function scrubHistoryValue(value: unknown): unknown {
+  if (typeof value === "string") return scrubHistoryText(value);
+  if (Array.isArray(value)) return value.map(scrubHistoryValue);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>))
+      out[k] = scrubHistoryValue(v);
+    return out;
+  }
+  return value;
+}
+
 export function toUIMessages(rows: HistoryRow[]): UIMessage[] {
   return rows.map((r) => {
     const p = (r.parts ?? {}) as { ui?: AnyPart[] };
     const parts =
-      Array.isArray(p.ui) && p.ui.length ? p.ui : [{ type: "text", text: r.content ?? "" }];
+      Array.isArray(p.ui) && p.ui.length
+        ? (scrubHistoryValue(p.ui) as AnyPart[])
+        : [{ type: "text", text: scrubHistoryText(r.content ?? "") }];
     return { id: r.id, role: r.role === "user" ? "user" : "assistant", parts } as UIMessage;
   });
 }
