@@ -29,6 +29,8 @@ const FOOTER: { label: string; to: string }[] = [
   { label: "Build a website with AI", to: "/guides/how-to-build-a-website-with-ai" },
   { label: "Blog", to: "/blog" },
   { label: "FAQ", to: "/faq" },
+  { label: "Help", to: "/help" },
+  { label: "Changelog", to: "/changelog" },
   { label: "Pricing", to: "/pricing" },
   { label: "Contact", to: "/contact" },
   { label: "Privacy Policy", to: "/privacy" },
