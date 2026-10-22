@@ -259,6 +259,24 @@ function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
 }
 
 /** Validated envelope for the POST body; unknown extra fields are ignored. */
+/** Tolerant tool-input helpers: pool models often emit a plain string (or a
+ *  comma/newline list) where an array belongs, or a number where a string
+ *  belongs. Rejecting those calls fed argument errors back to the model,
+ *  which then retried build_website in a loop instead of building. Coerce
+ *  instead of rejecting. */
+const looseStringList = z
+  .union([z.array(z.string()), z.string(), z.number()])
+  .transform((v) =>
+    (typeof v === "string" || typeof v === "number" ? String(v).split(/[,\n]/) : v)
+      .map((s) => String(s).trim())
+      .filter(Boolean),
+  )
+  .nullish();
+const looseString = z
+  .union([z.string(), z.number()])
+  .transform((v) => String(v))
+  .nullish();
+
 const chatBodySchema = z.object({
   messages: z.array(z.unknown()).max(200).optional(),
   projectId: z.string().min(1).max(100).optional(),
@@ -2683,12 +2701,15 @@ export const Route = createFileRoute("/api/build-chat")({
             description:
               "Build or modify the real website immediately from the internal plan. Writes every file, self-reviews the result and updates the live preview.",
             inputSchema: z.object({
-              prompt: z.string().describe("What to build or change, in detail"),
-              name: z.string().nullish().describe("A short name for the site"),
-              design_direction: z.string().nullish(),
-              pages: z.array(z.string()).nullish(),
-              sections: z.array(z.string()).nullish(),
-              steps: z.array(z.string()).nullish(),
+              prompt: z
+                .union([z.string(), z.number()])
+                .transform((v) => String(v))
+                .describe("What to build or change, in detail"),
+              name: looseString,
+              design_direction: looseString,
+              pages: looseStringList,
+              sections: looseStringList,
+              steps: looseStringList,
             }),
             execute: async ({
               prompt,

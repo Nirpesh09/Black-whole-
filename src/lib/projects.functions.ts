@@ -16,13 +16,16 @@ function scrubLegacyErrorParts(parts: unknown): unknown {
     return looksLegacy(parts) ? sanitizeUserText(parts, 500) : parts;
   }
   if (Array.isArray(parts)) {
-    return parts.map((p) => {
-      if (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") {
-        const text = (p as { text: string }).text;
-        return looksLegacy(text) ? { ...p, text: sanitizeUserText(text, 500) } : p;
-      }
-      return p;
-    });
+    return parts.map((p) => scrubLegacyErrorParts(p));
+  }
+  // Stored parts can be a nested object (e.g. { ui: [{ data: { text } }] }) —
+  // recurse so the legacy string is scrubbed wherever it actually lives.
+  if (parts && typeof parts === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(parts as Record<string, unknown>)) {
+      out[k] = scrubLegacyErrorParts(v);
+    }
+    return out;
   }
   return parts;
 }

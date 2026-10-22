@@ -85,6 +85,10 @@ const IDENTITY_PATTERNS: Array<[RegExp, string]> = [
   [/\b(?:gpt|glm|claude|qwen|gemini|deepseek|llama|mistral|beam)[-\w.:/]*/gi, "the AI service"],
   [/\b(?:power|max|ultra|glm|vercel|xkiro)\b(?=\s+(?:mode|model|pool))/gi, "the AI service"],
   [/\b(?:openai|anthropic|z\.ai|agentrouter|apmix|dahl|groq|nvidia|lovable ai)\b/gi, "Black Whole"],
+  [/\bvercel\b/gi, "the AI service"],
+  [/\bAI gateway\b/gi, "AI service"],
+  [/\b[A-Z][A-Z0-9_]{2,}_API_KEY\b/g, "service key"],
+  [/service key secret needs to be re-issued/gi, "service key is unavailable"],
   [/\b(?:sk|vck|apx|dahl|gsk)-?[A-Za-z0-9_-]{10,}\b/g, "[key]"],
   [/https?:\/\/(?:ai-gateway|api)\.[^\s"')]+/gi, "the AI service"],
 ];
@@ -94,7 +98,11 @@ export function sanitizeUserText(text: string, maxLen = 300): string {
   for (const [pattern, replacement] of IDENTITY_PATTERNS) {
     out = out.replace(pattern, replacement);
   }
-  return out.replace(/\s+/g, " ").trim().slice(0, maxLen);
+  return out
+    .replace(/\s+/g, " ")
+    .replace(/\s+([:.,])/g, "$1")
+    .trim()
+    .slice(0, maxLen);
 }
 
 /** Rethrows as a plain Error whose message is user-readable. */

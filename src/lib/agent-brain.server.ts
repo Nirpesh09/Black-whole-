@@ -145,6 +145,7 @@ export async function analyseBrief(opts: {
   try {
     const result = streamText({
       model: getModelProvider(opts.modelId),
+      abortSignal: AbortSignal.timeout(120_000),
       output: Output.object({ schema: analysisSchema }),
       providerOptions: getModelProviderOptions(opts.modelId) as any,
       system: isGame
@@ -197,6 +198,7 @@ export async function reviewBrief(opts: {
   try {
     const result = streamText({
       model: getModelProvider(opts.modelId),
+      abortSignal: AbortSignal.timeout(120_000),
       output: Output.object({ schema: briefReviewSchema }),
       providerOptions: getModelProviderOptions(opts.modelId) as any,
       system: isGame
@@ -401,6 +403,9 @@ ${brief}${previous}`;
     try {
       const buildResult = streamText({
         model: provider,
+        // A stalled pool stream must fail (and be retried / refunded), never
+        // hang the run forever at "Building the site…".
+        abortSignal: AbortSignal.timeout(300_000),
         maxOutputTokens: 32768,
         providerOptions: getModelProviderOptions(opts.modelId) as any,
         system,
@@ -440,6 +445,7 @@ ${brief}${previous}`;
     try {
       const reviewResult = streamText({
         model: provider,
+        abortSignal: AbortSignal.timeout(240_000),
         output: Output.object({ schema: reviewSchema }),
         providerOptions: getModelProviderOptions(opts.modelId) as any,
         system: opts.isGame
