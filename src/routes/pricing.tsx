@@ -54,7 +54,7 @@ function PricingPage() {
        <div className="relative mx-auto max-w-3xl text-center">
          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-primary"><Sparkles className="h-3.5 w-3.5" /> Plans that scale with your build</span>
          <h1 className="mt-6 font-display text-4xl font-bold tracking-[-.04em] sm:text-6xl">Build free. Upgrade for <span className="text-primary">more power.</span></h1>
-         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">No fake balances and no hidden claims. Free uses your provider key; paid plans unlock Black Whole-hosted building.</p>
+         <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">Every plan builds on Black Whole — no API key, no card to start. Free includes 25 build credits a month; Pro and Premium include more, and top-up credits never expire.</p>
       </div>
 
       <div className="mx-auto mt-12 grid max-w-6xl gap-6 md:grid-cols-3">

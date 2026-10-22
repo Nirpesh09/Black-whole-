@@ -54,7 +54,9 @@ export const listWorkspaceFunctions = createServerFn({ method: "GET" }).handler(
   },
 );
 
-// ".agents" folder → the agent's real config as reference files.
+// ".agents" folder → the agent's real config as reference files, plus any
+// reference files the user uploaded for this agent (stored in agent_memory
+// with memory_type "reference_file", content "FILE: <name>\n<body>").
 export const listWorkspaceDotAgents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { agentId: string }) =>
@@ -69,11 +71,59 @@ export const listWorkspaceDotAgents = createServerFn({ method: "GET" })
       .eq("user_id", userId)
       .maybeSingle();
     if (!agent) return [];
+    const { data: uploads } = await supabase
+      .from("agent_memory")
+      .select("content, created_at")
+      .eq("agent_id", data.agentId)
+      .eq("user_id", userId)
+      .eq("memory_type", "reference_file")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    const uploaded = (uploads ?? []).map((u) => {
+      const raw = String(u.content ?? "");
+      const nl = raw.indexOf("\n");
+      const name =
+        raw.startsWith("FILE: ") && nl > 6 ? raw.slice(6, nl).trim() : "reference.txt";
+      const body = nl >= 0 ? raw.slice(nl + 1) : raw;
+      return { name, detail: body.slice(0, 120) || "(empty)" };
+    });
     return [
       { name: "instructions.md", detail: (agent.instructions ?? "").slice(0, 120) || "(empty)" },
       { name: "persona.json", detail: `${agent.personality ?? "professional"} · ${agent.reasoning_level ?? "advanced"}` },
       { name: "skills.json", detail: (agent.enabled_skills ?? []).join(", ") || "(none)" },
+      ...uploaded,
     ];
+  });
+
+// "Add New" on the Files page → store a real reference file for the agent.
+export const addReferenceFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { agentId: string; name: string; content: string }) =>
+    z
+      .object({
+        agentId: z.string().uuid(),
+        name: z.string().min(1).max(120),
+        content: z.string().min(1).max(20_000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const name = data.name.trim().replace(/[\r\n]/g, " ");
+    const { data: row, error } = await supabase
+      .from("agent_memory")
+      .insert({
+        agent_id: data.agentId,
+        user_id: userId,
+        kind: "note",
+        memory_type: "reference_file",
+        content: `FILE: ${name}\n${data.content}`,
+        importance: 3,
+      })
+      .select("id, created_at")
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
   });
 
 /* =========================================================================
