@@ -1400,6 +1400,141 @@ export const Route = createFileRoute("/api/build-chat")({
         }
 
         const baseTools: ToolSet = {
+          // ---- Procedure skills: the method a senior engineer follows ----
+          use_playbook: tool({
+            description:
+              "Load the full ordered method for a kind of problem BEFORE you start work on it. Call this first whenever you are debugging a failure, investigating a bug, reading unfamiliar code, or about to claim something is fixed. Pass the playbook name exactly as listed in your instructions.",
+            inputSchema: z.object({
+              playbook: z
+                .string()
+                .describe("One of the playbook names listed in your instructions"),
+            }),
+            execute: async ({ playbook }) => {
+              const found = getPlaybook(playbook);
+              if (!found) {
+                return {
+                  ok: false,
+                  error: `Unknown playbook "${playbook}".`,
+                  available: DEBUG_PLAYBOOKS.map((p) => p.name),
+                  summary: `Playbook "${playbook}" does not exist.`,
+                };
+              }
+              setPhase("plan", `Following the ${found.name} method`);
+              return {
+                ok: true,
+                playbook: found.name,
+                method: playbookText(found),
+                summary: `Loaded the ${found.name} method. Follow its steps in order; do not report the job done until its proof condition holds.`,
+              };
+            },
+          }),
+
+          // ---- Sub-agents: a focused helper that keeps your context clean ----
+          spawn_agent: tool({
+            description:
+              "Hand a focused question to a read-only sub-agent. It searches and reads the project, then returns a short report with file:line evidence. Use it when understanding something would otherwise flood your context with file dumps, or when two independent questions need investigating. It cannot change files — you still make every edit yourself.",
+            inputSchema: z.object({
+              task: z
+                .string()
+                .min(8)
+                .max(600)
+                .describe(
+                  "A self-contained question, e.g. 'Where is the post-login redirect decided, and what happens for a user whose staff_role is moderator?'",
+                ),
+              focus: z
+                .string()
+                .max(200)
+                .nullish()
+                .describe("Optional hint: a file, symbol, route or URL to start from"),
+            }),
+            execute: async ({ task, focus }) => {
+              const id = crypto.randomUUID().slice(0, 8);
+              const label = task.length > 70 ? `${task.slice(0, 70)}…` : task;
+              emitStep({ id, label: `Sub-agent: ${label}`, status: "running", phase: "plan" });
+              setPhase("plan", "A sub-agent is investigating");
+
+              // Read-only by construction: a sub-agent may look, never touch.
+              const READ_ONLY = new Set([
+                "project_map",
+                "search_code",
+                "find_references",
+                "read_file",
+                "list_files",
+                "run_checks",
+                "diagnose",
+                "web_search",
+                "browse_website",
+                "fetch_url",
+                "check_site_online",
+                "read_sandbox_file",
+                "machine_status",
+              ]);
+              const subTools = Object.fromEntries(
+                Object.entries(baseTools).filter(([name]) => READ_ONLY.has(name)),
+              );
+
+              const brief = [
+                `QUESTION: ${task}`,
+                focus ? `START FROM: ${focus}` : "",
+                ``,
+                `You are a focused investigation sub-agent inside the Black Whole builder.`,
+                `Investigate with the tools you have — map the project, search the code, follow references, read the real files, and check the live page or the real error text when that is the surface in question.`,
+                `Then answer in under 400 words:`,
+                `1. ANSWER — the direct response to the question.`,
+                `2. EVIDENCE — every claim with its file:line, quoted briefly.`,
+                `3. WATCH OUT — anything else you found that the main agent must know before editing.`,
+                `Never speculate about code you did not read. Never propose a patch. If you could not establish something, say exactly what you checked and what is still unknown.`,
+              ]
+                .filter(Boolean)
+                .join("\n");
+
+              let model;
+              try {
+                model = geminiModel("flash");
+              } catch {
+                model = getModelProvider(modelId);
+              }
+
+              try {
+                const run = streamText({
+                  model,
+                  prompt: brief,
+                  tools: subTools,
+                  stopWhen: stepCountIs(8),
+                  maxOutputTokens: 1200,
+                  abortSignal: AbortSignal.timeout(180_000),
+                });
+                const text = await run.text;
+                const report = text.trim().slice(0, 4000);
+                emitStep({
+                  id,
+                  label: `Sub-agent: ${label}`,
+                  status: "done",
+                  phase: "plan",
+                });
+                return {
+                  ok: report.length > 0,
+                  report: report || "The sub-agent returned nothing.",
+                  summary: report
+                    ? "Sub-agent report received — verify the claims you act on."
+                    : "The sub-agent returned no findings.",
+                };
+              } catch (error) {
+                emitStep({
+                  id,
+                  label: `Sub-agent: ${label}`,
+                  status: "failed",
+                  phase: "plan",
+                });
+                return {
+                  ok: false,
+                  error: error instanceof Error ? error.message : "Sub-agent run failed.",
+                  summary: "The sub-agent could not finish; investigate directly instead.",
+                };
+              }
+            },
+          }),
+
           ...createProjectTools({ supabase, pid, uid, emitStep: emitStep as never }),
           review_brief: tool({
             description:
