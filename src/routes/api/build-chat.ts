@@ -1533,7 +1533,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 emitStep({
                   id,
                   label: `Sub-agent: ${label}`,
-                  status: "failed",
+                  status: "error",
                   phase: "plan",
                 });
                 return {
