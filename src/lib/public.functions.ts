@@ -40,7 +40,19 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
 
-  return projects.map((p) => ({
+  // Unlisted projects (Tools → Publishing → Visibility) stay reachable by
+  // their direct link but leave the public showcase.
+  const { data: visRows } = await supabaseAdmin
+    .from("project_configs")
+    .select("project_id, value")
+    .eq("key", "VISIBILITY")
+    .eq("value", "unlisted")
+    .in("project_id", projects.map((p) => p.id));
+  const unlisted = new Set((visRows ?? []).map((r) => r.project_id));
+
+  return projects
+    .filter((p) => !unlisted.has(p.id))
+    .map((p) => ({
     id: p.id,
     name: p.name,
     slug: p.slug,

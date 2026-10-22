@@ -89,7 +89,7 @@ export function ToolsPanel({ projectId, projectName }: { projectId: string; proj
                   {section === "database" && <DatabaseSection projectId={projectId} />}
                   {section === "monitoring" && <MonitoringSection />}
                   {section === "security" && <SecuritySection />}
-                  {section === "publishing" && <PublishingSection />}
+                  {section === "publishing" && <PublishingSection projectId={projectId} />}
                   {section === "integrations" && <IntegrationsSection />}
                 </div>
               </div>
@@ -548,10 +548,99 @@ function SecuritySection() {
 }
 
 // ─── Publishing ─────────────────────────────────────────────────────────────
+// Domain and visibility are REAL project settings, stored in project_configs
+// (CUSTOM_DOMAIN / VISIBILITY) and read back on open. The showcase excludes
+// unlisted projects; unlisted sites stay reachable by their direct link.
+// DNS verification is a live DNS-over-HTTPS lookup, done in the browser.
 
-function PublishingSection() {
+type DnsStatus =
+  | { state: "idle" }
+  | { state: "checking" }
+  | { state: "found"; records: string[] }
+  | { state: "none" }
+  | { state: "error" };
+
+function PublishingSection({ projectId }: { projectId: string }) {
+  const listFn = useServerFn(listConfigs);
+  const upsertFn = useServerFn(upsertConfig);
+  const qc = useQueryClient();
   const [domain, setDomain] = useState("");
   const [visibility, setVisibility] = useState<"public" | "unlisted">("public");
+  const [savingDomain, setSavingDomain] = useState(false);
+  const [dns, setDns] = useState<DnsStatus>({ state: "idle" });
+
+  const { data } = useQuery({
+    queryKey: ["project-configs", projectId],
+    queryFn: () => listFn({ data: { projectId } }),
+  });
+  const configs = ((data as any)?.configs ?? []) as { key: string; value: string }[];
+
+  useEffect(() => {
+    const d = configs.find((c) => c.key === "CUSTOM_DOMAIN")?.value;
+    if (d) setDomain(d);
+    const v = configs.find((c) => c.key === "VISIBILITY")?.value;
+    if (v === "unlisted" || v === "public") setVisibility(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["project-configs", projectId] });
+
+  const saveDomain = async () => {
+    const d = domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!d || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) {
+      toast.error("Enter a domain like www.example.com");
+      return;
+    }
+    setSavingDomain(true);
+    try {
+      await upsertFn({ data: { projectId, key: "CUSTOM_DOMAIN", value: d } });
+      setDomain(d);
+      setDns({ state: "idle" });
+      invalidate();
+      toast.success("Domain saved. Now set the DNS records below, then verify.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save the domain");
+    } finally {
+      setSavingDomain(false);
+    }
+  };
+
+  const saveVisibility = async (v: "public" | "unlisted") => {
+    setVisibility(v);
+    try {
+      await upsertFn({ data: { projectId, key: "VISIBILITY", value: v } });
+      invalidate();
+      toast.success(
+        v === "unlisted"
+          ? "Unlisted: hidden from the public showcase, still reachable by direct link."
+          : "Public: listed in the showcase once published.",
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save visibility");
+    }
+  };
+
+  const verifyDns = async () => {
+    const d = domain.trim().toLowerCase();
+    if (!d) return;
+    setDns({ state: "checking" });
+    try {
+      const found: string[] = [];
+      for (const type of ["CNAME", "A", "AAAA"]) {
+        const res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(d)}&type=${type}`);
+        const json = (await res.json()) as { Answer?: { type: number; data: string }[] };
+        for (const a of json.Answer ?? []) {
+          found.push(`${type} → ${a.data}`);
+        }
+      }
+      setDns(found.length ? { state: "found", records: found } : { state: "none" });
+    } catch {
+      setDns({ state: "error" });
+    }
+  };
+
+  const savedDomain = configs.find((c) => c.key === "CUSTOM_DOMAIN")?.value ?? "";
+  const isApex = savedDomain ? savedDomain.split(".").length === 2 : false;
 
   return (
     <div>
@@ -562,11 +651,62 @@ function PublishingSection() {
           <label className="text-xs font-medium text-zinc-300">Custom domain</label>
           <div className="mt-1.5 flex gap-2">
             <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="www.example.com" className="bg-white/5 font-mono text-xs" />
-            <Button size="sm" onClick={() => domain.trim() ? toast.success("Domain saved — DNS verification pending") : toast.error("Enter a domain")}>
-              <Globe className="h-3.5 w-3.5" />
+            <Button size="sm" onClick={() => void saveDomain()} disabled={savingDomain}>
+              {savingDomain ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             </Button>
           </div>
-          <p className="mt-1 text-[11px] text-zinc-600">Point a CNAME to your publish target, then verify.</p>
+          {savedDomain && (
+            <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-[11px] font-medium text-zinc-300">
+                Set these records at your registrar, then verify:
+              </p>
+              <div className="mt-2 space-y-1 font-mono text-[11px] text-zinc-400">
+                {isApex ? (
+                  <p>
+                    <span className="text-zinc-200">{savedDomain}</span> — add the A / ALIAS record
+                    your host specifies for apex domains (see the domains guide).
+                  </p>
+                ) : (
+                  <p>
+                    CNAME&nbsp;&nbsp;<span className="text-zinc-200">{savedDomain}</span> →{" "}
+                    <span className="text-zinc-200">blackwhole.online</span>
+                  </p>
+                )}
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => void verifyDns()} disabled={dns.state === "checking"}>
+                  {dns.state === "checking" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  <span className="ml-1.5">Verify DNS</span>
+                </Button>
+                <Link to="/docs/domains" className="text-[11px] font-medium text-zinc-300 underline hover:text-white">
+                  Domains guide
+                </Link>
+              </div>
+              {dns.state === "found" && (
+                <div className="mt-2 font-mono text-[11px] text-emerald-300">
+                  Records live now:
+                  {dns.records.map((r) => (
+                    <div key={r}>{r}</div>
+                  ))}
+                </div>
+              )}
+              {dns.state === "none" && (
+                <p className="mt-2 text-[11px] text-amber-300">
+                  No records found yet — either not set, or still propagating (can take a few
+                  minutes, occasionally up to a day).
+                </p>
+              )}
+              {dns.state === "error" && (
+                <p className="mt-2 text-[11px] text-red-300">
+                  The DNS lookup itself failed. Check your connection and try again.
+                </p>
+              )}
+            </div>
+          )}
         </div>
         <div>
           <label className="text-xs font-medium text-zinc-300">Visibility</label>
@@ -574,7 +714,7 @@ function PublishingSection() {
             {(["public", "unlisted"] as const).map((v) => (
               <button
                 key={v}
-                onClick={() => { setVisibility(v); toast.success(`Visibility: ${v}`); }}
+                onClick={() => void saveVisibility(v)}
                 className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                   visibility === v ? "border-indigo-500/50 bg-indigo-500/15 text-indigo-200" : "border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white"
                 }`}
@@ -593,7 +733,6 @@ function PublishingSection() {
     </div>
   );
 }
-
 // ─── Integrations ───────────────────────────────────────────────────────────
 
 function IntegrationsSection() {
