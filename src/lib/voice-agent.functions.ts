@@ -33,8 +33,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // ---------------------------------------------------------------------------
 
 const GEMINI_MODEL = "gemini-2.5-flash";
-/** Separate quota bucket, used only when the primary model stays limited. */
-const GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
+/** Separate quota bucket, used only when the primary model stays limited.
+ *  (gemini-2.0-flash and 2.5-flash-lite are retired for this key — verified
+ *  live 2026-10-23: 3.5-flash answers, the others 404.) */
+const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash";
 
 export type VoiceAction =
   | { type: "build"; prompt: string }
@@ -305,14 +307,14 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
       let res = await callGemini(GEMINI_MODEL);
       if (!res.ok && (res.status === 429 || res.status >= 500)) {
         console.error(`[voice-agent] Gemini ${res.status} — backing off and retrying`);
-        await new Promise((r) => setTimeout(r, 3000));
+        await new Promise((r) => setTimeout(r, 5000));
         res = await callGemini(GEMINI_MODEL);
       }
       if (!res.ok && (res.status === 429 || res.status >= 500)) {
         console.error(
           `[voice-agent] Gemini still ${res.status} — falling back to ${GEMINI_FALLBACK_MODEL}`,
         );
-        await new Promise((r) => setTimeout(r, 4000));
+        await new Promise((r) => setTimeout(r, 8000));
         res = await callGemini(GEMINI_FALLBACK_MODEL);
       }
       if (!res.ok) {
