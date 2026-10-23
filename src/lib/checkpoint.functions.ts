@@ -205,12 +205,20 @@ export const applyCheckpointContext = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: row } = await supabase
+    // context_snapshot is added by a pending migration; until the generated
+    // types include it, read the row through an explicit shape.
+    const { data: raw } = await supabase
       .from("project_checkpoints")
-      .select("id, project_id, created_at, context_snapshot")
+      .select("id, project_id, created_at, context_snapshot" as "*")
       .eq("user_id", userId)
       .eq("id", data.checkpointId)
       .maybeSingle();
+    const row = raw as unknown as {
+      id: string;
+      project_id: string;
+      created_at: string;
+      context_snapshot: unknown;
+    } | null;
     if (!row) throw new Error("Checkpoint not found");
     if (!isCheckpointContextSnapshot(row.context_snapshot)) {
       return { ok: true as const, has_context: false, messages: 0, memories: 0 };
