@@ -3006,6 +3006,40 @@ export const Route = createFileRoute("/api/build-chat")({
               // never a degraded single-file result presented as success.
               let analysis: Awaited<ReturnType<typeof analyseBrief>>;
               let built: Awaited<ReturnType<typeof buildPremiumSite>>;
+              // Incremental persistence: site files are generated one at
+              // a time and the brain hands each to onFile the moment it
+              // exists, so it lands in project storage under THIS tool
+              // call's file_set_id right away. A stream cut mid-build
+              // then keeps every finished file instead of losing the
+              // whole set to one monolithic generation call. The
+              // end-of-tool insert below only writes files whose final
+              // content never landed here (the game flow, or a file the
+              // Power Mode review rewrote after it was saved).
+              const fileSetId = crypto.randomUUID();
+              const persistedFiles = new Map<string, string>();
+              const persistGeneratedFile = async (file: {
+                path: string;
+                content: string;
+              }) => {
+                const path = normaliseProjectPath(file.path);
+                const { error } = await supabase.from("messages").insert({
+                  project_id: projectId,
+                  user_id: userId,
+                  role: "file",
+                  content: null,
+                  parts: {
+                    project_file: {
+                      file_set_id: fileSetId,
+                      path,
+                      content: file.content,
+                    },
+                  },
+                });
+                if (error) {
+                  throw new Error(`Writing project files failed: ${error.message}`);
+                }
+                persistedFiles.set(path, file.content);
+              };
               try {
                 analysis = await analyseBrief({
                   prompt: [
@@ -3048,6 +3082,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   fallbackModelIds: runChain.slice(1),
                   powerMode,
                   isGame: isGameProject,
+                  onFile: persistGeneratedFile,
                   onStage: (stage, status, detail) => {
                     if (stage === "draft" && !powerMode) return;
                     emitStep({
@@ -3086,27 +3121,32 @@ export const Route = createFileRoute("/api/build-chat")({
                 path: normaliseProjectPath(file.path),
                 content: file.content,
               }));
-              const fileSetId = crypto.randomUUID();
 
               // A successful tool result is emitted only after every file has been
               // written to durable storage. If an insert fails, the tool throws and
               // the AI SDK emits output-error instead of a fake checkmark.
-              const fileRows = normalisedFiles.map((file) => ({
-                project_id: projectId,
-                user_id: userId,
-                // File records are intentionally not assistant messages. This keeps
-                // durable code out of the chat transcript while retaining the
-                // existing RLS/ownership boundary.
-                role: "file",
-                content: null,
-                parts: {
-                  project_file: {
-                    file_set_id: fileSetId,
-                    path: file.path,
-                    content: file.content,
+              // Site files normally already landed via onFile during
+              // generation (same file_set_id, tracked in persistedFiles);
+              // insert only what is not there yet, or whose final content
+              // changed after it was saved (Power Mode review rewrites).
+              const fileRows = normalisedFiles
+                .filter((file) => persistedFiles.get(file.path) !== file.content)
+                .map((file) => ({
+                  project_id: projectId,
+                  user_id: userId,
+                  // File records are intentionally not assistant messages. This keeps
+                  // durable code out of the chat transcript while retaining the
+                  // existing RLS/ownership boundary.
+                  role: "file",
+                  content: null,
+                  parts: {
+                    project_file: {
+                      file_set_id: fileSetId,
+                      path: file.path,
+                      content: file.content,
+                    },
                   },
-                },
-              }));
+                }));
               emitStep({
                 id: `${runId}-write`,
                 label: "Writing files",
@@ -3115,7 +3155,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 group: "write",
                 phase: "build",
               });
-              const { error: fileWriteError } = await supabase.from("messages").insert(fileRows);
+              const { error: fileWriteError } = fileRows.length
+                ? await supabase.from("messages").insert(fileRows)
+                : { error: null };
               if (fileWriteError) {
                 emitStep({
                   id: `${runId}-write`,
@@ -3268,12 +3310,21 @@ export const Route = createFileRoute("/api/build-chat")({
                 allFiles: normalisedFiles,
                 operations,
                 review: built.issues,
+                // Files that failed generation on every provider. What
+                // exists was still persisted and previewed; the model is
+                // told plainly (here and in the summary) to write these
+                // itself with write_file in this same run.
+                missingFiles: built.failedFiles,
                 summary: `Wrote ${normalisedFiles.length} file${
                   normalisedFiles.length === 1 ? "" : "s"
                 } to durable project storage: ${normalisedFiles.map((f) => f.path).join(", ")}.${
                   built.issues.length
                     ? ` Self-review fixed: ${built.issues.slice(0, 4).join("; ")}.`
                     : " Self-review passed."
+                }${
+                  built.failedFiles.length
+                    ? ` MISSING — these files failed to generate and are NOT in the project yet: ${built.failedFiles.join(", ")}. Write each of them now with write_file so the site is complete.`
+                    : ""
                 }`,
               };
             },

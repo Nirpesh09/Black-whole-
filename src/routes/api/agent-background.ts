@@ -379,6 +379,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let currentStep = opts.resumeTimeline?.length ? "Resuming…" : "Starting…";
   let lastFlush = 0;
   let sawSummary = false;
+  /** Shape of the latest data-summary: files changed + commands run. */
+  let summaryFiles = 0;
+  let summaryCommands = 0;
   let runError: string | null = null;
 
   const pushLine = (line: string) => {
@@ -428,13 +431,28 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let continuationRounds = 0;
   let runProjectId: string | null = null;
   let runUserId: string | null = null;
+  let runRouteClass: string | null = null;
   try {
     const existing = await getAgentRun(runId);
     runProjectId = existing?.project_id ?? null;
     runUserId = existing?.user_id ?? null;
+    runRouteClass = existing?.route_class ?? null;
   } catch {
     /* continuation needs the ids; without them fall back to pause */
   }
+
+  // An EMPTY summary (no files changed, no commands run) on a build/game
+  // run means the agent stopped before doing any of the work — the exact
+  // shape of the old "settled completed with 0 files" failure. It never
+  // counts as a finished round: the drain treats the round as unfinished
+  // and nudges the agent to continue, and with the nudges exhausted the
+  // run pauses instead of completing. Ask/edit/deep runs are untouched —
+  // for them an empty summary is a legitimate finished answer.
+  const isEmptyBuildSummary = () =>
+    sawSummary &&
+    (runRouteClass === "build" || runRouteClass === "game") &&
+    summaryFiles === 0 &&
+    summaryCommands === 0;
 
   for (;;) {
     let res: Response;
@@ -491,7 +509,13 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           if (evt?.type === "reasoning-delta" && typeof evt.delta === "string") {
             reasoningText = (reasoningText + evt.delta).slice(-MAX_REASONING_CHARS);
           }
-          if (evt?.type === "data-summary") sawSummary = true;
+          if (evt?.type === "data-summary") {
+            sawSummary = true;
+            const d = (evt.data ?? {}) as Record<string, unknown>;
+            summaryFiles =
+              Number(d.added ?? 0) + Number(d.modified ?? 0) + Number(d.removed ?? 0);
+            summaryCommands = Number(d.commandsRun ?? 0);
+          }
           // The agent's real task list (update_tasks): keep it on the run
           // record so the floating task card above the prompt bar renders
           // the live state, not a text approximation.
@@ -533,16 +557,20 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     if (reasoningText) progress.reasoning = reasoningText;
 
     const terminal =
-      sawSummary || runError || streamDropped
+      (sawSummary && !isEmptyBuildSummary()) || runError || streamDropped
         ? true
         : // A stream that ended cleanly but with no summary and no error means
           // the agent stopped mid-task — nudge it to finish (Lovable/Replit
-          // behaviour: the task keeps going until it is really done).
+          // behaviour: the task keeps going until it is really done). An
+          // empty build summary lands here too: the nudge tells the agent
+          // it stopped before finishing, which is exactly what happened.
           continuationRounds >= MAX_CONTINUATION_ROUNDS || !runProjectId || !runUserId;
     if (terminal) break;
 
     continuationRounds++;
     sawSummary = false;
+    summaryFiles = 0;
+    summaryCommands = 0;
     runError = null;
     pushLine(`↻ Continuing — the task is not finished yet (round ${continuationRounds + 1})`);
     await flush(true);
@@ -566,7 +594,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     if (!continued) break;
   }
 
-  if (sawSummary) {
+  if (sawSummary && !isEmptyBuildSummary()) {
     pushLine("✓ Run complete");
     await settleRunCredits(runId);
     await updateAgentRun(runId, {

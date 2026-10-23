@@ -301,6 +301,19 @@ const reviewSchema = z.object({
 });
 
 /**
+ * Per-file replies must be the file's raw content; models still sometimes
+ * wrap it in a code fence. Strip a wrapping fence and normalise the
+ * trailing newline the way parseDelimitedFiles does for block replies.
+ */
+function stripWrappingCodeFence(text: string): string {
+  const lines = text.replace(/\s+$/, "").split("\n");
+  if (lines[0]?.trim().startsWith("```")) lines.shift();
+  if (lines.length && lines[lines.length - 1]?.trim() === "```") lines.pop();
+  const content = lines.join("\n").replace(/\s+$/, "");
+  return content ? content + "\n" : "";
+}
+
+/**
  * Guarantees a real multi-file project. When the model returns a single HTML
  * document, its inline <style> and <script> blocks are extracted into real
  * styles.css / script.js files and linked from the HTML.
@@ -356,6 +369,13 @@ export type PremiumBuild = {
   /** Notes from the Power Mode refinement pass, when it ran. */
   refineNotes?: string[];
   refineSkipped?: string;
+  /**
+   * Non-game per-file flow only: files that failed BOTH generation attempts
+   * and are missing from `files`. The caller still persists + previews the
+   * partial set and tells the model which files to write itself. Always
+   * empty for game builds and for complete site builds.
+   */
+  failedFiles: string[];
 };
 
 /**
@@ -375,6 +395,13 @@ export async function buildPremiumSite(opts: {
   /** Power Mode: run a second Mistral Codestral refinement pass over the draft. */
   powerMode?: boolean;
   onStage?: (stage: "draft" | "refine", status: "running" | "done", detail?: string) => void;
+  /**
+   * Incremental persistence (non-game flow): invoked the moment each file
+   * has been generated, so the caller can write it to durable storage
+   * immediately instead of waiting for the whole set. A throw is caught and
+   * logged — it never kills generation.
+   */
+  onFile?: (file: { path: string; content: string }) => Promise<void> | void;
 }): Promise<PremiumBuild> {
   // Provider rotation for the draft: the run's fallback chain rides along
   // so a dead or stalled head provider fails over instead of burning the
@@ -427,17 +454,6 @@ Files: ${a.files.join(", ")}`
         .join("\n\n")}`
     : "";
 
-  const system =
-    (opts.isGame
-      ? `You are the Black Whole Game Builder Agent, an elite browser game engineer.
-Return a SINGLE self-contained HTML file ("index.html") as one file block in the output format below, with all CSS inline inside <style> and all JS inline inside <script>.
-ZERO external network assets: NO external CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
-Build a complete, 60fps playable browser game with a fixed-timestep game loop, crisp Canvas 2D rendering, robust keyboard/mouse/touch controls with on-screen mobile controls, sound FX generator, score tracking, levels/difficulty progression, particles, and win/game over states.
-${GAME_BUILD_RULES}`
-      : `You are Black Whole, a senior product engineer who ships premium marketing sites.
-Return a complete MULTI-FILE project as file blocks in the output format below — never a single HTML file. At minimum: index.html, styles.css and script.js as SEPARATE file blocks (all CSS in styles.css, all JS in script.js, no inline <style> or inline <script> blocks), plus one file per additional page. index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>).
-${PREMIUM_BUILD_RULES}`) + FILE_FORMAT_INSTRUCTIONS;
-
   const prompt = `Build "${opts.name}".
 
 Request: """${opts.prompt}"""
@@ -450,51 +466,203 @@ ${brief}${previous}`;
 
   opts.onStage?.("draft", "running", "Drafting the project");
   let files: { path: string; content: string }[] = [];
-  let lastErr: unknown = null;
-  // Up to 3 attempts, rotating across the resolved providers: attempt 0 on
-  // the primary, later attempts on the fallbacks, wrapping back to the
-  // primary when the chain runs out. This loop used to retry twice on the
-  // SAME provider, so one stalled backend burned 2 × 300s inside a single
-  // tool call and the run died with it.
-  for (let attempt = 0; attempt < 3 && files.length === 0; attempt++) {
-    const entry = resolvedProviders[attempt] ?? resolvedProviders[0];
-    try {
-      const buildResult = streamText({
-        model: entry.provider,
-        // A stalled pool stream must fail (and be retried / refunded), never
-        // hang the run forever at "Building the site…".
-        abortSignal: AbortSignal.timeout(300_000),
-        maxOutputTokens: 32768,
-        providerOptions: getModelProviderOptions(entry.modelId) as any,
-        system,
-        prompt:
-          attempt === 0
-            ? prompt
-            : prompt +
-              "\n\nIMPORTANT: the previous reply could not be used. Reply with ONLY the file blocks in the exact ===FILE: <path>=== format from the system instructions — no JSON, no code fences, no commentary.",
-      });
-      const text = await buildResult.text;
-      files = parseDelimitedFiles(text).filter((f) => f.path && f.content);
-      if (files.length === 0) {
-        console.error(
-          `[buildPremiumSite] attempt ${attempt + 1} produced no file blocks (${text.length} chars)`,
-        );
-      } else {
-        // The review pass audits the draft on the provider that made it.
-        provider = entry.provider;
-        draftModelId = entry.modelId;
+  const failedFiles: string[] = [];
+
+  if (opts.isGame) {
+    // ---- Game flow: a game is ONE self-contained index.html, so the
+    // single-call draft below is the right shape for it (300s timeout,
+    // provider rotation included). Sites no longer generate this way —
+    // see the per-file flow in the else branch.
+    const system =
+      `You are the Black Whole Game Builder Agent, an elite browser game engineer.
+Return a SINGLE self-contained HTML file ("index.html") as one file block in the output format below, with all CSS inline inside <style> and all JS inline inside <script>.
+ZERO external network assets: NO external CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
+Build a complete, 60fps playable browser game with a fixed-timestep game loop, crisp Canvas 2D rendering, robust keyboard/mouse/touch controls with on-screen mobile controls, sound FX generator, score tracking, levels/difficulty progression, particles, and win/game over states.
+${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
+    let lastErr: unknown = null;
+    // Up to 3 attempts, rotating across the resolved providers: attempt 0 on
+    // the primary, later attempts on the fallbacks, wrapping back to the
+    // primary when the chain runs out. This loop used to retry twice on the
+    // SAME provider, so one stalled backend burned 2 × 300s inside a single
+    // tool call and the run died with it.
+    for (let attempt = 0; attempt < 3 && files.length === 0; attempt++) {
+      const entry = resolvedProviders[attempt] ?? resolvedProviders[0];
+      try {
+        const buildResult = streamText({
+          model: entry.provider,
+          // A stalled pool stream must fail (and be retried / refunded), never
+          // hang the run forever at "Building the site…".
+          abortSignal: AbortSignal.timeout(300_000),
+          maxOutputTokens: 32768,
+          providerOptions: getModelProviderOptions(entry.modelId) as any,
+          system,
+          prompt:
+            attempt === 0
+              ? prompt
+              : prompt +
+                "\n\nIMPORTANT: the previous reply could not be used. Reply with ONLY the file blocks in the exact ===FILE: <path>=== format from the system instructions — no JSON, no code fences, no commentary.",
+        });
+        const text = await buildResult.text;
+        files = parseDelimitedFiles(text).filter((f) => f.path && f.content);
+        if (files.length === 0) {
+          console.error(
+            `[buildPremiumSite] attempt ${attempt + 1} produced no file blocks (${text.length} chars)`,
+          );
+        } else {
+          // The review pass audits the draft on the provider that made it.
+          provider = entry.provider;
+          draftModelId = entry.modelId;
+        }
+      } catch (err) {
+        lastErr = err;
+        console.error(`[buildPremiumSite] generation attempt ${attempt + 1} failed:`, err);
       }
-    } catch (err) {
-      lastErr = err;
-      console.error(`[buildPremiumSite] generation attempt ${attempt + 1} failed:`, err);
     }
-  }
-  if (files.length === 0) {
-    if (lastErr) return throwDescribedAiError(lastErr, opts.modelId);
-    throw new Error("The build returned no files.");
-  }
-  if (!opts.isGame) {
-    files = splitSingleFile(files);
+    if (files.length === 0) {
+      if (lastErr) return throwDescribedAiError(lastErr, opts.modelId);
+      throw new Error("The build returned no files.");
+    }
+  } else {
+    // ---- Per-file generation (sites) --------------------------------
+    // The monolith this replaces streamed EVERY file in one call with a
+    // 300s timeout. Free-pool providers are SLOW rather than dead, so a
+    // full multi-file draft regularly outlived the caller's 600s stream
+    // cap and EVERYTHING was lost. Generating file by file bounds each
+    // call to 180s, and onFile persists each file the moment it exists —
+    // a cut stream now loses at most the file in flight.
+    const rawList = a?.files?.length
+      ? a.files
+      : ["index.html", "styles.css", "script.js"];
+    const seenPaths = new Set<string>();
+    const orderedPaths: string[] = [];
+    // Entry + shared assets first (index.html, styles.css, script.js),
+    // then the remaining analysis files in their own order, deduped.
+    for (const p of ["index.html", "styles.css", "script.js", ...rawList]) {
+      const path = (p ?? "").trim();
+      if (!path || seenPaths.has(path)) continue;
+      seenPaths.add(path);
+      orderedPaths.push(path);
+    }
+    const entryPath = orderedPaths[0];
+    const indexPath =
+      orderedPaths.find((p) => /(^|\/)index\.html?$/i.test(p)) ?? entryPath;
+    const generated = new Map<string, string>();
+    // Sticky provider cursor: each file starts on the provider that
+    // delivered the previous file (a backend that just worked is the most
+    // likely to work again); its one retry moves to the NEXT provider in
+    // the rotation instead of hammering the same stalled one.
+    let providerIdx = 0;
+    let lastErr: unknown = null;
+
+    const fileSystem = (path: string) =>
+      `You are Black Whole, a senior product engineer who ships premium marketing sites.
+You are writing ONE file of a multi-file project: ${path}. Every other file is written in its own separate step — reply with ONLY the complete raw content of ${path}: no file-block delimiters, no JSON, no code fences, no commentary before or after.
+The project is multi-file: index.html is the entry point and links siblings with relative paths (<link rel="stylesheet" href="styles.css">, <script src="script.js"></script>); all CSS lives in styles.css and all JS lives in script.js — no inline <style> or inline <script> blocks in HTML files.
+${PREMIUM_BUILD_RULES}`;
+
+    for (const path of orderedPaths) {
+      // Sibling context: every later file is written against the finished
+      // index.html so nav, design tokens and class names line up across
+      // the whole set (styles.css and script.js included).
+      const sibling = path !== indexPath ? generated.get(indexPath) : undefined;
+      const filePrompt = `Build "${opts.name}".
+
+Request: """${opts.prompt}"""
+
+Approved plan:
+${(opts.planSteps ?? a?.steps ?? []).map((s, i) => `${i + 1}. ${s}`).join("\n") || "(none)"}
+
+Design brief:
+${brief}${previous}
+
+Project files (the complete set — you are writing ONLY ${path} now): ${orderedPaths.join(", ")}
+${sibling ? `\n${indexPath} has already been written — match its structure, navigation and class names exactly:\n--- ${indexPath} ---\n${sibling.slice(0, 9000)}\n` : ""}
+Write the complete raw content of ${path} now — nothing else.`;
+      let content: string | null = null;
+      for (let attempt = 0; attempt < 2 && content === null; attempt++) {
+        const entry =
+          resolvedProviders[(providerIdx + attempt) % resolvedProviders.length] ??
+          resolvedProviders[0];
+        try {
+          const result = streamText({
+            model: entry.provider,
+            // One file is a bounded unit of work: 180s is generous for a
+            // single file and keeps a stalled provider from eating the
+            // caller's whole budget the way the 300s monolith did.
+            abortSignal: AbortSignal.timeout(180_000),
+            maxOutputTokens: 32768,
+            providerOptions: getModelProviderOptions(entry.modelId) as any,
+            system: fileSystem(path),
+            prompt:
+              attempt === 0
+                ? filePrompt
+                : filePrompt +
+                  `\n\nIMPORTANT: the previous reply could not be used. Reply with ONLY the raw content of ${path} — no file-block delimiters, no JSON, no code fences, no commentary.`,
+          });
+          const text = await result.text;
+          // Tolerate a model that answers in the old block format anyway.
+          let cleaned: string;
+          if (text.includes("===FILE:")) {
+            const blocks = parseDelimitedFiles(text);
+            cleaned =
+              (blocks.find((b) => b.path === path) ?? blocks[0])?.content ?? "";
+          } else {
+            cleaned = stripWrappingCodeFence(text);
+          }
+          if (cleaned.trim()) {
+            content = cleaned;
+            providerIdx = resolvedProviders.indexOf(entry);
+            // The review pass audits the build on the provider that made
+            // the last file.
+            provider = entry.provider;
+            draftModelId = entry.modelId;
+          } else {
+            console.error(
+              `[buildPremiumSite] ${path}: attempt ${attempt + 1} returned no usable content (${text.length} chars)`,
+            );
+          }
+        } catch (err) {
+          lastErr = err;
+          console.error(
+            `[buildPremiumSite] ${path}: attempt ${attempt + 1} failed:`,
+            err,
+          );
+        }
+      }
+      if (content === null) {
+        if (path === entryPath) {
+          // No entry file means no site at all: fail exactly like the old
+          // total-generation failure instead of shipping a headless set.
+          if (lastErr) return throwDescribedAiError(lastErr, opts.modelId);
+          throw new Error("The build returned no files.");
+        }
+        // One missing file must not kill the whole build: record it and
+        // move on — the caller persists the partial set and the agent is
+        // told to write the missing files itself.
+        failedFiles.push(path);
+        console.error(
+          `[buildPremiumSite] ${path}: failed on every provider — continuing without it`,
+        );
+        continue;
+      }
+      const file = { path, content };
+      files.push(file);
+      generated.set(path, content);
+      if (opts.onFile) {
+        try {
+          await opts.onFile(file);
+        } catch (err) {
+          // LOUD on purpose: this file now exists only in the returned
+          // set, not in durable storage — the caller's end-of-build path
+          // no longer re-inserts files onFile accepted, so a silent
+          // failure here would lose the file without a trace.
+          console.error(
+            `[buildPremiumSite] onFile persistence FAILED for ${path} — file is NOT in durable storage:`,
+            err,
+          );
+        }
+      }
+    }
   }
   opts.onStage?.("draft", "done", `${files.length} file(s) drafted`);
 
@@ -556,5 +724,5 @@ Return the corrected FULL content in fixedFiles for every file that needed a cha
     );
   }
 
-  return { files, html: assembleHtml(files), issues, refineNotes, refineSkipped };
+  return { files, html: assembleHtml(files), issues, refineNotes, refineSkipped, failedFiles };
 }
