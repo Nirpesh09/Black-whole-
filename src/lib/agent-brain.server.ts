@@ -139,15 +139,17 @@ export async function analyseBrief(opts: {
   existingFiles?: string[];
   projectName?: string;
   modelId?: string;
+  /** The run's fallback chain (primary excluded): one retry rides the first. */
+  fallbackModelIds?: string[];
   isGame?: boolean;
 }): Promise<BriefAnalysis> {
   const isGame = !!opts.isGame;
-  try {
+  const runAnalysis = async (modelId?: string): Promise<BriefAnalysis> => {
     const result = streamText({
-      model: getModelProvider(opts.modelId),
+      model: getModelProvider(modelId),
       abortSignal: AbortSignal.timeout(120_000),
       output: Output.object({ schema: analysisSchema }),
-      providerOptions: getModelProviderOptions(opts.modelId) as any,
+      providerOptions: getModelProviderOptions(modelId) as any,
       system: isGame
         ? `You are the Game Builder Agent analysing a browser game brief before any code is written.
 Extract what the game really needs: product type ("browser game"), audience ("players"), tone ("fast-paced / engaging"), a specific design direction (visual theme, retro pixel or sleek 2D vector, particle colors), a concrete hex palette, the pages (["index.html"]), the sections (["start_screen", "hud", "game_canvas", "game_over"]), the files (["index.html"]) and 3-7 game development build steps.
@@ -162,7 +164,24 @@ Project name: ${opts.projectName ?? "(none)"}
 Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "(none — this is a new build)"}`,
     });
     return await result.output;
+  };
+  try {
+    return await runAnalysis(opts.modelId);
   } catch (err) {
+    // A dead or rate-limited head provider used to degrade every build to
+    // the canned FALLBACK analysis below. When the caller supplied the
+    // run's fallback chain, retry ONCE on its first provider before
+    // giving up — this analysis shapes the whole build.
+    const fallback = (opts.fallbackModelIds ?? []).find(
+      (id) => !!id && id !== opts.modelId,
+    );
+    if (fallback) {
+      try {
+        return await runAnalysis(fallback);
+      } catch (fallbackErr) {
+        console.error("[analyseBrief] fallback provider also failed:", fallbackErr);
+      }
+    }
     console.error("[analyseBrief] failed:", err);
     return { ...FALLBACK, title: opts.projectName ?? FALLBACK.title };
   }
@@ -350,12 +369,45 @@ export async function buildPremiumSite(opts: {
   previousFiles?: GeneratedFile[];
   name: string;
   modelId?: string;
+  /** The run's fallback chain (primary excluded): draft attempts rotate onto these. */
+  fallbackModelIds?: string[];
   isGame?: boolean;
   /** Power Mode: run a second Mistral Codestral refinement pass over the draft. */
   powerMode?: boolean;
   onStage?: (stage: "draft" | "refine", status: "running" | "done", detail?: string) => void;
 }): Promise<PremiumBuild> {
-  const provider = getModelProvider(opts.modelId);
+  // Provider rotation for the draft: the run's fallback chain rides along
+  // so a dead or stalled head provider fails over instead of burning the
+  // whole build budget on one backend. Candidates are deduped and capped
+  // at 3. The PRIMARY resolves eagerly — a throw there fails the build
+  // loudly, exactly as before; an unresolvable FALLBACK id is skipped,
+  // never fatal.
+  const candidateIds: Array<string | undefined> = [];
+  for (const id of [opts.modelId, ...(opts.fallbackModelIds ?? [])]) {
+    if (id !== undefined && candidateIds.includes(id)) continue;
+    candidateIds.push(id);
+    if (candidateIds.length >= 3) break;
+  }
+  const resolvedProviders: Array<{
+    modelId: string | undefined;
+    provider: ReturnType<typeof getModelProvider>;
+  }> = [];
+  for (const id of candidateIds) {
+    if (resolvedProviders.length === 0) {
+      resolvedProviders.push({ modelId: id, provider: getModelProvider(id) });
+    } else {
+      try {
+        resolvedProviders.push({ modelId: id, provider: getModelProvider(id) });
+      } catch (err) {
+        console.error("[buildPremiumSite] skipping unresolvable fallback provider:", err);
+      }
+    }
+  }
+  // The provider that produced the draft — the Power Mode review pass
+  // below stays on it. Starts as the primary; updated on a successful
+  // attempt.
+  let provider = resolvedProviders[0].provider;
+  let draftModelId = opts.modelId;
   const a = opts.analysis;
 
   const brief = a
@@ -399,15 +451,21 @@ ${brief}${previous}`;
   opts.onStage?.("draft", "running", "Drafting the project");
   let files: { path: string; content: string }[] = [];
   let lastErr: unknown = null;
-  for (let attempt = 0; attempt < 2 && files.length === 0; attempt++) {
+  // Up to 3 attempts, rotating across the resolved providers: attempt 0 on
+  // the primary, later attempts on the fallbacks, wrapping back to the
+  // primary when the chain runs out. This loop used to retry twice on the
+  // SAME provider, so one stalled backend burned 2 × 300s inside a single
+  // tool call and the run died with it.
+  for (let attempt = 0; attempt < 3 && files.length === 0; attempt++) {
+    const entry = resolvedProviders[attempt] ?? resolvedProviders[0];
     try {
       const buildResult = streamText({
-        model: provider,
+        model: entry.provider,
         // A stalled pool stream must fail (and be retried / refunded), never
         // hang the run forever at "Building the site…".
         abortSignal: AbortSignal.timeout(300_000),
         maxOutputTokens: 32768,
-        providerOptions: getModelProviderOptions(opts.modelId) as any,
+        providerOptions: getModelProviderOptions(entry.modelId) as any,
         system,
         prompt:
           attempt === 0
@@ -421,6 +479,10 @@ ${brief}${previous}`;
         console.error(
           `[buildPremiumSite] attempt ${attempt + 1} produced no file blocks (${text.length} chars)`,
         );
+      } else {
+        // The review pass audits the draft on the provider that made it.
+        provider = entry.provider;
+        draftModelId = entry.modelId;
       }
     } catch (err) {
       lastErr = err;
@@ -447,7 +509,7 @@ ${brief}${previous}`;
         model: provider,
         abortSignal: AbortSignal.timeout(240_000),
         output: Output.object({ schema: reviewSchema }),
-        providerOptions: getModelProviderOptions(opts.modelId) as any,
+        providerOptions: getModelProviderOptions(draftModelId) as any,
         system: opts.isGame
           ? `You are a strict game quality and feel reviewer. Audit the game code against this contract and list only real problems in the code.
 ${GAME_BUILD_RULES}

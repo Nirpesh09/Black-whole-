@@ -436,15 +436,24 @@ export const Route = createFileRoute("/api/build-chat")({
         // prompt and picks the serving mode server-side (the client's model
         // field is ignored for house runs; BYOK passes through untouched).
         const priorTurns = countUserTurns(body.messages);
-        let modelId = isGameProject
-          ? NVIDIA_GAME_MODEL_ID
+        const routed = isGameProject
+          ? null
           : resolveRoutedModelId(routedBody, {
               prompt: routedLastUserText(body.messages),
               isGame: false,
               hasFiles: priorTurns > 1,
               priorTurns,
               access: { isPro, isOwner: !!isOwner, isPremium },
-            }).modelId;
+            });
+        let modelId = isGameProject ? NVIDIA_GAME_MODEL_ID : routed!.modelId;
+        // The run's ordered fallback chain: chain[0] IS the primary modelId;
+        // later entries are only ever tried when the head provider fails
+        // (the main-stream fallback loop and the brain's provider rotation
+        // below). An empty router chain means every candidate was filtered
+        // and modelId fell back to the default — a single-candidate chain.
+        // Game runs never route: they serve on the NVIDIA game brain alone.
+        let runChain: string[] =
+          routed && routed.chain.length ? [...routed.chain] : [modelId];
         let byokRelease: (() => void) | null = null;
         // Game Builder with user's own NVIDIA key: route through their BYOK
         // connection instead of the platform key.
@@ -524,6 +533,11 @@ export const Route = createFileRoute("/api/build-chat")({
             { status: 402 },
           );
         }
+
+        // The BYOK overrides above replaced modelId with a token for the
+        // user's own key: those runs serve on that key ONLY, so the house
+        // fallback chain must not sit behind them.
+        if (byokRelease) runChain = [modelId];
 
         // (The legacy per-run Ultra metering that used to sit here is
         // retired: every house run is charged in build credits, reserved
@@ -3005,6 +3019,10 @@ export const Route = createFileRoute("/api/build-chat")({
                   projectName: project.name,
                   existingFiles: filesBeforeBuild.map((f) => f.path),
                   modelId,
+                  // The rest of this run's chain: if the primary provider
+                  // is dead, the brain retries on the next pool instead of
+                  // degrading the build. Empty for BYOK (own key only).
+                  fallbackModelIds: runChain.slice(1),
                   isGame: isGameProject,
                 });
                 emitStep({
@@ -3025,6 +3043,9 @@ export const Route = createFileRoute("/api/build-chat")({
                   previousFiles: filesBeforeBuild,
                   name: name ?? project.name,
                   modelId,
+                  // Draft attempts rotate across these when the primary
+                  // provider stalls or returns nothing usable.
+                  fallbackModelIds: runChain.slice(1),
                   powerMode,
                   isGame: isGameProject,
                   onStage: (stage, status, detail) => {
@@ -3545,125 +3566,188 @@ export const Route = createFileRoute("/api/build-chat")({
                 /* the stream may already be closed — never fail a real build over UI */
               }
             }, 20_000);
-            let provider;
-            try {
-              provider = getModelProvider(modelId);
-            } catch (err) {
-              noteProviderFailure(modelId);
-              throw new Error(describeAiError(err, modelId).message);
-            }
-            const result = streamText({
-              model: provider,
-              maxOutputTokens: 32768,
-              system,
-              messages: mergeSameRole<ModelMessage>(
-                withoutEmptyTurns<ModelMessage>(
-                  await convertToModelMessages(
-                    sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
-                  ),
+            // ---- Main stream, with provider fallback ----------------------
+            // The router hands this run an ordered chain of providers, but
+            // the stream used to run ONCE on chain[0] alone: a dead or
+            // rate-limited head provider ended the run in seconds. The
+            // stream is now attempted on up to the first 3 candidates. A
+            // retry happens only when the attempt failed FAST (< 120s) and
+            // nothing durable landed yet (no file diffs, no machine
+            // commands): text/steps already emitted stay in the UI and the
+            // next attempt re-runs from the same messages. A failure after
+            // real work landed, or a slow failure, is never retried — the
+            // end-of-run block below reports it honestly instead.
+            const modelMessages = mergeSameRole<ModelMessage>(
+              withoutEmptyTurns<ModelMessage>(
+                await convertToModelMessages(
+                  sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
                 ),
               ),
-              tools,
-              stopWhen: stepCountIs(60),
-              providerOptions: getModelProviderOptions(modelId, body.reasoning) as never,
-              abortSignal: AbortSignal.timeout(600_000),
-              onError: ({ error }: { error: unknown }) => {
-                console.error("[build-chat] streamText error", error);
-              },
-            });
-            await writer.merge(
-              result.toUIMessageStream({
-                onError: (error: unknown) => {
-                  noteProviderFailure(modelId);
-                  const described = describeAiError(error, modelId).message;
-                  // Keep it for onFinish: an errored run still gets an assistant
-                  // record, so history never shows a bare prompt with no outcome.
-                  streamErrorMessage = described;
-                  return described;
-                },
-              }),
             );
-
-            // ---- The full end-of-run summary -------------------------------
-            // Assembled only from things the tools really recorded: the classified
-            // intent, the final task list, the real per-file diffs, the commands
-            // that actually ran with their true exit codes, the last verification
-            // verdict, and whether the live preview was genuinely proven to answer.
-            // A model is never asked to summarise its own run, because that is how
-            // agents end up claiming work they did not do.
-            try {
-              const finalFiles = await loadFiles();
-              const succeeded = commandLog.filter((c) => c.exitCode === 0).length;
-              const failedCommands = commandLog.filter((c) => c.exitCode !== 0);
-              const changed = [...runDiffs.entries()];
-              writer.write({
-                type: "data-summary",
-                data: {
-                  intent,
-                  confidence,
-                  intentLabel: intentLabel[intent],
-                  durationMs: Date.now() - runStartedAt,
-                  tasks: runTasks,
-                  filesChanged: changed.map(([path, d]) => ({ path, ...d })),
-                  added: changed.filter(([, d]) => d.status === "added").length,
-                  modified: changed.filter(([, d]) => d.status === "modified").length,
-                  removed: changed.filter(([, d]) => d.status === "removed").length,
-                  projectFiles: finalFiles.map((f) => ({ path: f.path, bytes: f.content.length })),
-                  commandsRun: commandLog.length,
-                  commandsSucceeded: succeeded,
-                  commandsFailed: failedCommands.length,
-                  failedCommands: failedCommands.map((c) => ({
-                    command: c.command,
-                    exitCode: c.exitCode,
-                    stderr: c.stderr.slice(0, 800),
-                  })),
-                  checksOk: lastChecksOk,
-                  checksSummary: lastCheckSummary,
-                  repairRoundsUsed: failedCheckRounds,
-                  preview: previewState
-                    ? {
-                        ready: previewState.ready,
-                        url: previewState.url,
-                        kind: previewState.kind,
-                        httpStatus: previewState.httpStatus,
-                        error: previewState.error,
-                      }
-                    : null,
-                  machine: machineSession
-                    ? { sandboxId: machineSession.sandboxId, reused: machineSession.reused }
-                    : null,
-                  ts: Date.now(),
-                },
-              });
-            } catch (e) {
-              console.error("build-chat summary error", e);
+            const candidates = runChain.slice(0, 3);
+            // The FINAL attempt's abort signal: the end-of-run block reads
+            // it to tell our own 600s timeout (the drain auto-continues
+            // the run) apart from a real provider error (the drain settles
+            // the run failed and refunds).
+            let streamAbort: AbortSignal | null = null;
+            for (let attempt = 0; attempt < candidates.length; attempt++) {
+              const attemptModelId = candidates[attempt];
+              const attemptStartedAt = Date.now();
+              streamAbort = AbortSignal.timeout(600_000);
+              let provider;
+              try {
+                provider = getModelProvider(attemptModelId);
+              } catch (err) {
+                // A provider that cannot even be constructed counts as a
+                // fast failure of this candidate, same as a dead stream.
+                streamErrorMessage = describeAiError(err, attemptModelId).message;
+              }
+              if (provider) {
+                const result = streamText({
+                  model: provider,
+                  maxOutputTokens: 32768,
+                  system,
+                  messages: modelMessages,
+                  tools,
+                  stopWhen: stepCountIs(60),
+                  providerOptions: getModelProviderOptions(
+                    attemptModelId,
+                    body.reasoning,
+                  ) as never,
+                  abortSignal: streamAbort,
+                  onError: ({ error }: { error: unknown }) => {
+                    console.error("[build-chat] streamText error", error);
+                  },
+                });
+                await writer.merge(
+                  result.toUIMessageStream({
+                    onError: (error: unknown) => {
+                      const described = describeAiError(error, attemptModelId).message;
+                      // Keep it for onFinish: an errored run still gets an assistant
+                      // record, so history never shows a bare prompt with no outcome.
+                      streamErrorMessage = described;
+                      return described;
+                    },
+                  }),
+                );
+              }
+              if (!streamErrorMessage) break;
+              // The attempt failed. Note it against THIS candidate (every
+              // failure used to be noted against the primary modelId, so a
+              // healthy primary absorbed its fallbacks' failures), then
+              // retry on the next candidate only for a fast, work-free
+              // failure — anything else ends the run here.
+              noteProviderFailure(attemptModelId);
+              const failedFast = Date.now() - attemptStartedAt < 120_000;
+              const noDurableWork = runDiffs.size === 0 && commandLog.length === 0;
+              const hasNextCandidate = attempt < candidates.length - 1;
+              if (!(failedFast && noDurableWork && hasNextCandidate)) break;
+              console.error(
+                `[build-chat] provider ${attemptModelId} failed fast (${streamErrorMessage}); retrying on ${candidates[attempt + 1]}`,
+              );
+              streamErrorMessage = null;
             }
 
-            // The real record of what this run did on the machine. Nothing here is
-            // inferred or summarised by a model: it is the transcript the tools
-            // actually produced, so the UI can show a genuine terminal.
-            if (commandLog.length || machineSession) {
-              const failed = commandLog.filter((c) => c.exitCode !== 0);
+            // ---- Honest end-of-run signalling ------------------------------
+            // The drain settles a run from what this stream ends with, so the
+            // ending must tell the truth:
+            //  - a real provider/API error (streamErrorMessage set, and NOT our
+            //    own 600s abort) → a data-run-error part and NO summary: the
+            //    drain settles the run failed and refunds it. This block used
+            //    to write the summary unconditionally, which is how errored
+            //    runs settled "completed" with 0 files.
+            //  - our own 600s timeout mid-work (streamAbort fired) → NEITHER
+            //    part: the drain auto-continues the run (max 2 rounds), then
+            //    leaves it paused/resumable instead of failed.
+            //  - a clean finish → the summary (and machine record) exactly as
+            //    before.
+            if (streamErrorMessage && !streamAbort?.aborted) {
               writer.write({
-                type: "data-machine",
-                data: {
-                  sandboxId: machineSession?.sandboxId ?? null,
-                  reused: machineSession?.reused ?? false,
-                  synced: machineSession?.synced ?? false,
-                  commands: commandLog.map((c) => ({
-                    command: c.command,
-                    cwd: c.cwd,
-                    exitCode: c.exitCode,
-                    durationMs: c.durationMs,
-                    stdout: c.stdout,
-                    stderr: c.stderr,
-                    truncated: c.truncated,
-                  })),
-                  summary: `${commandLog.length} command(s) ran on the project machine${
-                    failed.length ? `, ${failed.length} failed` : ", all exit 0"
-                  }.`,
-                },
+                type: "data-run-error",
+                data: { message: streamErrorMessage },
               });
+            } else if (!streamErrorMessage) {
+              // ---- The full end-of-run summary -------------------------------
+              // Assembled only from things the tools really recorded: the classified
+              // intent, the final task list, the real per-file diffs, the commands
+              // that actually ran with their true exit codes, the last verification
+              // verdict, and whether the live preview was genuinely proven to answer.
+              // A model is never asked to summarise its own run, because that is how
+              // agents end up claiming work they did not do.
+              try {
+                const finalFiles = await loadFiles();
+                const succeeded = commandLog.filter((c) => c.exitCode === 0).length;
+                const failedCommands = commandLog.filter((c) => c.exitCode !== 0);
+                const changed = [...runDiffs.entries()];
+                writer.write({
+                  type: "data-summary",
+                  data: {
+                    intent,
+                    confidence,
+                    intentLabel: intentLabel[intent],
+                    durationMs: Date.now() - runStartedAt,
+                    tasks: runTasks,
+                    filesChanged: changed.map(([path, d]) => ({ path, ...d })),
+                    added: changed.filter(([, d]) => d.status === "added").length,
+                    modified: changed.filter(([, d]) => d.status === "modified").length,
+                    removed: changed.filter(([, d]) => d.status === "removed").length,
+                    projectFiles: finalFiles.map((f) => ({ path: f.path, bytes: f.content.length })),
+                    commandsRun: commandLog.length,
+                    commandsSucceeded: succeeded,
+                    commandsFailed: failedCommands.length,
+                    failedCommands: failedCommands.map((c) => ({
+                      command: c.command,
+                      exitCode: c.exitCode,
+                      stderr: c.stderr.slice(0, 800),
+                    })),
+                    checksOk: lastChecksOk,
+                    checksSummary: lastCheckSummary,
+                    repairRoundsUsed: failedCheckRounds,
+                    preview: previewState
+                      ? {
+                          ready: previewState.ready,
+                          url: previewState.url,
+                          kind: previewState.kind,
+                          httpStatus: previewState.httpStatus,
+                          error: previewState.error,
+                        }
+                      : null,
+                    machine: machineSession
+                      ? { sandboxId: machineSession.sandboxId, reused: machineSession.reused }
+                      : null,
+                    ts: Date.now(),
+                  },
+                });
+              } catch (e) {
+                console.error("build-chat summary error", e);
+              }
+
+              // The real record of what this run did on the machine. Nothing here is
+              // inferred or summarised by a model: it is the transcript the tools
+              // actually produced, so the UI can show a genuine terminal.
+              if (commandLog.length || machineSession) {
+                const failed = commandLog.filter((c) => c.exitCode !== 0);
+                writer.write({
+                  type: "data-machine",
+                  data: {
+                    sandboxId: machineSession?.sandboxId ?? null,
+                    reused: machineSession?.reused ?? false,
+                    synced: machineSession?.synced ?? false,
+                    commands: commandLog.map((c) => ({
+                      command: c.command,
+                      cwd: c.cwd,
+                      exitCode: c.exitCode,
+                      durationMs: c.durationMs,
+                      stdout: c.stdout,
+                      stderr: c.stderr,
+                      truncated: c.truncated,
+                    })),
+                    summary: `${commandLog.length} command(s) ran on the project machine${
+                      failed.length ? `, ${failed.length} failed` : ", all exit 0"
+                    }.`,
+                  },
+                });
+              }
             }
           },
           onError: (error: unknown) => {

@@ -256,15 +256,24 @@ export function routeRequest(ctx: RouteContext): RouteResult {
 /**
  * Resolve the serving mode for a chat request. BYOK (`connection:...`)
  * requests pass through untouched — the caller's BYOK block rewrites them.
+ * The full ordered `chain` rides along so the caller can fall back to the
+ * next candidate when the head provider fails; `modelId` stays chain[0]
+ * exactly as before.
  */
 export function resolveRoutedModelId(
   body: { model?: string | null; mode?: string; reasoning?: string },
   ctx: Omit<RouteContext, "requestedModel" | "access"> & {
     access: RouteContext["access"];
   },
-): { modelId: string; routeClass: RouteClass } {
+): { modelId: string; routeClass: RouteClass; chain: string[] } {
   if (isOwnKeyModel(body.model)) {
-    return { modelId: body.model as string, routeClass: "build" };
+    // Own-key runs serve on the user's key only: the chain is the model
+    // itself, so no house provider ever sits behind it as a fallback.
+    return {
+      modelId: body.model as string,
+      routeClass: "build",
+      chain: [body.model as string],
+    };
   }
   const result = routeRequest({
     ...ctx,
@@ -272,7 +281,7 @@ export function resolveRoutedModelId(
     reasoning: body.reasoning,
     requestedModel: body.model ?? null,
   });
-  return { modelId: result.modelId, routeClass: result.routeClass };
+  return { modelId: result.modelId, routeClass: result.routeClass, chain: result.chain };
 }
 
 /** Extract the latest user message's text from a UIMessage-ish array. */
