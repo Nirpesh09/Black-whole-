@@ -1437,6 +1437,7 @@ export type Database = {
       }
       project_checkpoints: {
         Row: {
+          context_snapshot: Json | null
           created_at: string
           files_changed: Json
           html_snapshot: string | null
@@ -1448,6 +1449,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          context_snapshot?: Json | null
           created_at?: string
           files_changed?: Json
           html_snapshot?: string | null
@@ -1459,6 +1461,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          context_snapshot?: Json | null
           created_at?: string
           files_changed?: Json
           html_snapshot?: string | null

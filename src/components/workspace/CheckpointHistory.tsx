@@ -14,6 +14,7 @@ import {
   listCheckpoints,
   getCheckpoint,
   deleteCheckpoint,
+  applyCheckpointContext,
   type CheckpointFile,
 } from "@/lib/checkpoint.functions";
 
@@ -22,6 +23,10 @@ type CheckpointRow = {
   summary: string;
   files_changed?: any;
   created_at: string;
+  has_context?: boolean;
+  message_count?: number;
+  memory_count?: number;
+  prompt_excerpt?: string | null;
 };
 
 function timeAgo(iso: string): string {
@@ -35,6 +40,22 @@ function timeAgo(iso: string): string {
   return `${days}d ago`;
 }
 
+function fileCount(row: CheckpointRow): number {
+  return Array.isArray(row.files_changed) ? row.files_changed.length : 0;
+}
+
+function restoreCountsLabel(row: CheckpointRow): string {
+  const files = fileCount(row);
+  const parts = [`${files} file${files === 1 ? "" : "s"}`];
+  if (row.has_context) {
+    const messages = row.message_count ?? 0;
+    const memories = row.memory_count ?? 0;
+    parts.push(`${messages} message${messages === 1 ? "" : "s"}`);
+    parts.push(`${memories} memor${memories === 1 ? "y" : "ies"}`);
+  }
+  return parts.join(" · ");
+}
+
 export function CheckpointHistory({
   projectId,
   onRestore,
@@ -46,9 +67,11 @@ export function CheckpointHistory({
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<CheckpointRow[]>([]);
   const [restoring, setRestoring] = useState<string | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<CheckpointRow | null>(null);
   const listFn = useServerFn(listCheckpoints);
   const getFn = useServerFn(getCheckpoint);
   const delFn = useServerFn(deleteCheckpoint);
+  const applyContextFn = useServerFn(applyCheckpointContext);
 
   async function refresh() {
     setLoading(true);
@@ -72,7 +95,13 @@ export function CheckpointHistory({
     try {
       const cp = await getFn({ data: { checkpointId: row.id } });
       onRestore(cp.files, cp.summary);
+      // Checkpoints v2: roll the conversation + agent memory back too.
+      // Files-only checkpoints (saved before v2) skip this step entirely.
+      if (cp.has_context) {
+        await applyContextFn({ data: { checkpointId: row.id } });
+      }
       toast.success(`Restored "${row.summary}"`);
+      setPendingRestore(null);
       setOpen(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Restore failed");
@@ -111,7 +140,7 @@ export function CheckpointHistory({
           onClick={() => setOpen(false)}
         >
           <div
-            className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#141416] shadow-2xl"
+            className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -162,12 +191,12 @@ export function CheckpointHistory({
                         <div
                           className={`relative z-10 mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border ${
                             i === 0
-                              ? "border-emerald-400/30 bg-emerald-400/10"
-                              : "border-white/10 bg-[#1c1c1e]"
+                              ? "border-white/30 bg-white/10"
+                              : "border-white/10 bg-black"
                           }`}
                         >
                           {i === 0 ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            <Check className="h-3.5 w-3.5 text-white" />
                           ) : (
                             <div className="h-1.5 w-1.5 rounded-full bg-white/30" />
                           )}
@@ -179,11 +208,15 @@ export function CheckpointHistory({
                               <p className="truncate text-sm font-medium text-white">
                                 {row.summary}
                               </p>
+                              {row.prompt_excerpt && (
+                                <p className="mt-0.5 line-clamp-2 text-xs text-white/50">
+                                  Prompt: &ldquo;{row.prompt_excerpt}&rdquo;
+                                </p>
+                              )}
                               <p className="mt-0.5 text-xs text-white/40">
-                                {timeAgo(row.created_at)} · {(row.files_changed as any[])?.length || 0} file
-                                {(Array.isArray(row.files_changed) ? row.files_changed.length : 0) === 1 ? "" : "s"}
+                                {timeAgo(row.created_at)} · {restoreCountsLabel(row)}
                                 {i === 0 && (
-                                  <span className="ml-1.5 rounded-full bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                                  <span className="ml-1.5 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                                     Latest
                                   </span>
                                 )}
@@ -191,27 +224,56 @@ export function CheckpointHistory({
                             </div>
                             <button
                               onClick={() => void handleDelete(row)}
-                              className="rounded-md p-1.5 text-white/30 transition hover:bg-white/10 hover:text-red-400"
+                              className="rounded-md p-1.5 text-white/30 transition hover:bg-white/10 hover:text-white"
                               aria-label="Delete checkpoint"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
-                          <button
-                            onClick={() => void handleRestore(row)}
-                            disabled={restoring === row.id}
-                            className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
-                          >
-                            {restoring === row.id ? (
-                              <>
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Restoring…
-                              </>
-                            ) : (
-                              <>
-                                <RotateCcw className="h-3.5 w-3.5" /> Restore this version
-                              </>
-                            )}
-                          </button>
+                          {pendingRestore?.id === row.id ? (
+                            <div className="mt-2.5 rounded-lg border border-white/15 bg-black p-3">
+                              <p className="text-xs font-medium text-white">
+                                Restore this version?
+                              </p>
+                              <p className="mt-1 text-xs leading-relaxed text-white/60">
+                                {row.has_context
+                                  ? `This will restore ${restoreCountsLabel(row)}. Anything created after this checkpoint will be rolled back.`
+                                  : `This will restore ${restoreCountsLabel(row)} only. This checkpoint was saved before conversation and memory snapshots existed, so the chat and memory stay as they are.`}
+                              </p>
+                              <div className="mt-2.5 flex items-center gap-2">
+                                <button
+                                  onClick={() => void handleRestore(row)}
+                                  disabled={restoring === row.id}
+                                  className="flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-black transition hover:bg-white/85 disabled:opacity-50"
+                                >
+                                  {restoring === row.id ? (
+                                    <>
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Restoring…
+                                    </>
+                                  ) : (
+                                    <>
+                                      <RotateCcw className="h-3.5 w-3.5" /> Restore
+                                    </>
+                                  )}
+                                </button>
+                                <button
+                                  onClick={() => setPendingRestore(null)}
+                                  disabled={restoring === row.id}
+                                  className="rounded-lg px-3 py-2 text-xs font-medium text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setPendingRestore(row)}
+                              disabled={restoring === row.id}
+                              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" /> Restore this version
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -223,6 +285,8 @@ export function CheckpointHistory({
             <div className="border-t border-white/10 px-5 py-3">
               <p className="text-[11px] text-white/30">
                 Restoring replaces your current files with the checkpoint snapshot.
+                Checkpoints with a message and memory count also roll back the
+                conversation and agent memory.
               </p>
             </div>
           </div>

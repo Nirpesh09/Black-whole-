@@ -1158,6 +1158,48 @@ export const Route = createFileRoute("/api/build-chat")({
           }
         }
 
+        /**
+         * Checkpoints v2 — inserts a checkpoint row, attaching the
+         * conversation + agent-memory snapshot captured at this moment
+         * (context_snapshot) when the column exists. Falls back to the
+         * original files-only row if anything about the snapshot fails, so
+         * checkpoint creation behaves exactly as before until the migration
+         * that adds the column has been applied.
+         */
+        async function insertCheckpointRow(row: {
+          project_id: string;
+          user_id: string;
+          summary: string;
+          files_changed: never;
+          html_snapshot: string;
+        }) {
+          let snapshot: unknown = null;
+          try {
+            const { captureCheckpointContext } = await import(
+              "@/lib/checkpoint-context.server"
+            );
+            snapshot = await captureCheckpointContext(supabase as never, {
+              projectId: row.project_id,
+              userId: row.user_id,
+            });
+          } catch {
+            snapshot = null;
+          }
+          if (snapshot) {
+            const attempt = await supabase
+              .from("project_checkpoints")
+              .insert({ ...row, context_snapshot: snapshot as never })
+              .select("id")
+              .maybeSingle();
+            if (!attempt.error) return attempt;
+          }
+          return supabase
+            .from("project_checkpoints")
+            .insert(row)
+            .select("id")
+            .maybeSingle();
+        }
+
         /** Writes a complete new file set, refreshes the preview and saves a restorable checkpoint. */
         async function persistFileSet(
           files: CodeFile[],
@@ -1214,7 +1256,7 @@ export const Route = createFileRoute("/api/build-chat")({
               /* best effort */
             }
           }
-          await supabase.from("project_checkpoints").insert({
+          await insertCheckpointRow({
             project_id: projectId!,
             user_id: userId,
             summary: summary.slice(0, 300),
@@ -3159,23 +3201,19 @@ export const Route = createFileRoute("/api/build-chat")({
 
               // A12: a real, restorable checkpoint row — the preview HTML and the
               // real file list written in this step.
-              const { data: checkpointRow } = await supabase
-                .from("project_checkpoints")
-                .insert({
-                  project_id: projectId,
-                  user_id: userId,
-                  summary:
-                    built.issues.length > 0
-                      ? `${normalisedFiles.length} file(s) written · self-review fixed ${built.issues.length} issue(s)`
-                      : `${normalisedFiles.length} file(s) written · self-review passed`,
-                  files_changed: normalisedFiles.map((f) => ({
-                    path: f.path,
-                    bytes: f.content.length,
-                  })) as never,
-                  html_snapshot: built.html,
-                })
-                .select("id")
-                .maybeSingle();
+              const { data: checkpointRow } = await insertCheckpointRow({
+                project_id: projectId,
+                user_id: userId,
+                summary:
+                  built.issues.length > 0
+                    ? `${normalisedFiles.length} file(s) written · self-review fixed ${built.issues.length} issue(s)`
+                    : `${normalisedFiles.length} file(s) written · self-review passed`,
+                files_changed: normalisedFiles.map((f) => ({
+                  path: f.path,
+                  bytes: f.content.length,
+                })) as never,
+                html_snapshot: built.html,
+              });
 
               emitStep({
                 id: `${runId}-checkpoint`,
