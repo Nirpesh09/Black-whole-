@@ -33,6 +33,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // ---------------------------------------------------------------------------
 
 const GEMINI_MODEL = "gemini-2.5-flash";
+/** Separate quota bucket, used only when the primary model stays limited. */
+const GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
 
 export type VoiceAction =
   | { type: "build"; prompt: string }
@@ -279,11 +281,12 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
     ];
 
     try {
-      // One automatic retry on a rate limit or a transient Gemini error —
-      // the free tier throws brief 429/503s that a single retry clears.
-      const callGemini = () =>
+      // The free tier rate-limits in bursts (per-minute quota): back off
+      // and retry, and if the primary model stays limited, fall back to
+      // the second model, which carries its own quota bucket.
+      const callGemini = (model: string) =>
         fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -299,11 +302,18 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
             signal: AbortSignal.timeout(30_000),
           },
         );
-      let res = await callGemini();
+      let res = await callGemini(GEMINI_MODEL);
       if (!res.ok && (res.status === 429 || res.status >= 500)) {
-        console.error(`[voice-agent] Gemini ${res.status} — retrying once`);
-        await new Promise((r) => setTimeout(r, 1200));
-        res = await callGemini();
+        console.error(`[voice-agent] Gemini ${res.status} — backing off and retrying`);
+        await new Promise((r) => setTimeout(r, 3000));
+        res = await callGemini(GEMINI_MODEL);
+      }
+      if (!res.ok && (res.status === 429 || res.status >= 500)) {
+        console.error(
+          `[voice-agent] Gemini still ${res.status} — falling back to ${GEMINI_FALLBACK_MODEL}`,
+        );
+        await new Promise((r) => setTimeout(r, 4000));
+        res = await callGemini(GEMINI_FALLBACK_MODEL);
       }
       if (!res.ok) {
         console.error(`[voice-agent] Gemini failed with status ${res.status}`);
