@@ -62,13 +62,48 @@ export const getShowcase = createServerFn({ method: "GET" }).handler(async () =>
   }));
 });
 
+/**
+ * First-party pageview beacon for published sites. Injected at serve time —
+ * never stored in published_html — so it applies to every already-published
+ * site with no republish, and it is only ever added here (the one place
+ * published HTML is served first-party), never to the app's own pages or to
+ * the owner-only preview. The snippet reports the page path (hash routes like
+ * #/about count as their own page; the srcDoc frame's own URL is meaningless)
+ * and fires exactly once per page load via an Image request to
+ * /api/site-view, which validates the project and records the view.
+ */
+function injectViewBeacon(html: string, projectId: string, origin: string): string {
+  if (!html || html.includes("/api/site-view")) return html;
+  const beacon =
+    `<script>(function(){try{var p="/";var h=window.location.hash||"";` +
+    `if(h.indexOf("#/")===0){p=h.slice(1).split("?")[0]||"/";}` +
+    `else if(window.location.pathname&&window.location.pathname!=="/"&&window.location.pathname.indexOf("srcdoc")===-1){p=window.location.pathname;}` +
+    `var i=new Image();i.src="${origin}/api/site-view?p=${projectId}&path="+encodeURIComponent(p)+` +
+    `"&ref="+encodeURIComponent(document.referrer||"");}catch(e){}})();</script>`;
+  const bodyClose = html.search(/<\/body\s*>/i);
+  if (bodyClose >= 0) return html.slice(0, bodyClose) + beacon + html.slice(bodyClose);
+  const htmlClose = html.search(/<\/html\s*>/i);
+  if (htmlClose >= 0) return html.slice(0, htmlClose) + beacon + html.slice(htmlClose);
+  return html + beacon;
+}
+
+/** Absolute origin of this app for the beacon URL (falls back to production). */
+async function appOrigin(): Promise<string> {
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    return new URL(getRequest().url).origin;
+  } catch {
+    return "https://blackwhole.online";
+  }
+}
+
 export const getPublishedSite = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(60) }).parse(d))
   .handler(async ({ data }) => {
     const supabase = publicClient();
     const { data: project } = await supabase
       .from("projects")
-      .select("name, slug, published_html, user_id, published")
+      .select("id, name, slug, published_html, user_id, published")
       .eq("slug", data.slug)
       .eq("published", true)
       .maybeSingle();
@@ -86,7 +121,9 @@ export const getPublishedSite = createServerFn({ method: "GET" })
       owner_plan,
       name: project.name,
       slug: project.slug,
-      html: project.published_html,
+      html: project.published_html
+        ? injectViewBeacon(project.published_html, project.id, await appOrigin())
+        : project.published_html,
       owner_id: project.user_id,
     };
   });

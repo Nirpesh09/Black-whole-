@@ -15,6 +15,7 @@ import {
   listSecrets, addSecret, updateSecret, deleteSecret,
   listConfigs, upsertConfig, deleteConfig,
 } from "@/lib/project-secrets.functions";
+import { getSiteVisitors } from "@/lib/site-analytics.functions";
 
 type Section = "secrets" | "configs" | "database" | "monitoring" | "security" | "publishing" | "integrations";
 
@@ -87,7 +88,7 @@ export function ToolsPanel({ projectId, projectName }: { projectId: string; proj
                   {section === "secrets" && <SecretsSection projectId={projectId} />}
                   {section === "configs" && <ConfigsSection projectId={projectId} />}
                   {section === "database" && <DatabaseSection projectId={projectId} />}
-                  {section === "monitoring" && <MonitoringSection />}
+                  {section === "monitoring" && <MonitoringSection projectId={projectId} />}
                   {section === "security" && <SecuritySection />}
                   {section === "publishing" && <PublishingSection projectId={projectId} />}
                   {section === "integrations" && <IntegrationsSection />}
@@ -458,7 +459,7 @@ function DatabaseSection({ projectId }: { projectId: string }) {
 
 // ─── Monitoring ─────────────────────────────────────────────────────────────
 
-function MonitoringSection() {
+function MonitoringSection({ projectId }: { projectId: string }) {
   const [checking, setChecking] = useState(false);
   const [latency, setLatency] = useState<number | null>(null);
 
@@ -494,6 +495,61 @@ function MonitoringSection() {
         <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} /> Re-check
       </Button>
       <p className="mt-3 text-[11px] text-zinc-600">Full 24/7 monitoring runs automatically and alerts on failures.</p>
+      <VisitorsCard projectId={projectId} />
+    </div>
+  );
+}
+
+// ─── Visitors (published-site pageviews) ──────────────────────────────────
+
+function VisitorsCard({ projectId }: { projectId: string }) {
+  const visitorsFn = useServerFn(getSiteVisitors);
+  const { data, isLoading } = useQuery({
+    queryKey: ["site-visitors", projectId],
+    queryFn: () => visitorsFn({ data: { projectId } }),
+  });
+
+  return (
+    <div className="mt-6 border-t border-white/10 pt-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+        <Eye className="h-4 w-4 text-zinc-400" /> Visitors
+      </h3>
+      <p className="mt-1 text-xs text-zinc-500">Visits to your published site.</p>
+      {isLoading || !data ? (
+        <p className="mt-4 flex items-center gap-2 text-xs text-zinc-500">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading visits…
+        </p>
+      ) : data.total === 0 ? (
+        <p className="mt-4 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-zinc-400">
+          No visits yet — visits are counted automatically once your site is published.
+        </p>
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-[11px] uppercase tracking-wide text-zinc-500">Total views</p>
+              <p className="mt-1 text-sm font-medium text-white">{data.total.toLocaleString()}</p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-[11px] uppercase tracking-wide text-zinc-500">Last 7 days</p>
+              <p className="mt-1 text-sm font-medium text-white">{data.last7Days.toLocaleString()}</p>
+            </div>
+          </div>
+          {data.topPages.length > 0 && (
+            <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-[11px] uppercase tracking-wide text-zinc-500">Top pages</p>
+              <div className="mt-2 space-y-1.5">
+                {data.topPages.map((page) => (
+                  <div key={page.path} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate font-mono text-xs text-zinc-200">{page.path}</span>
+                    <span className="shrink-0 text-xs font-medium text-white">{page.views.toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
