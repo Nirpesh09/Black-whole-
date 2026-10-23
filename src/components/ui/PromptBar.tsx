@@ -15,6 +15,7 @@ import {
   Lightbulb,
   Hammer,
   ListChecks,
+  Orbit,
   type LucideIcon,
 } from "lucide-react";
 import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hooks/use-build-preferences";
@@ -90,6 +91,8 @@ export interface PromptBarProps {
   onReasoningChange?: (level: ReasoningLevel) => void;
   /** Optional external textarea ref (the dashboard focuses it after renders). */
   externalTextareaRef?: React.RefObject<HTMLTextAreaElement | null>;
+  /** When set, an orb button appears beside the mic and opens the voice agent. */
+  onOrbClick?: () => void;
   className?: string;
 }
 
@@ -114,6 +117,7 @@ export function PromptBar({
   reasoning: reasoningOverride,
   onReasoningChange,
   externalTextareaRef,
+  onOrbClick,
   className,
 }: PromptBarProps) {
   const [openPanel, setOpenPanel] = useState<PanelId>(null);
@@ -457,6 +461,19 @@ export function PromptBar({
                 </div>
               )}
             </div>
+
+            {/* Orb — opens the voice agent. */}
+            {onOrbClick && (
+              <button
+                type="button"
+                aria-label="Talk with the voice agent"
+                title="Talk with the voice agent"
+                onClick={onOrbClick}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Orbit size={18} />
+              </button>
+            )}
 
             {/* Mic — real speech recognition where supported. */}
             <button

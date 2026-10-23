@@ -18,6 +18,8 @@
     "@babel/parser": "^7.29.9",
     "@e2b/code-interpreter": "^2.8.0",
     "@fontsource/dm-sans": "^5.3.0",
+    "@react-three/drei": "^10.7.4",
+    "@react-three/fiber": "^9.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@fontsource/inter": "^5.2.8",
     "@fontsource/newsreader": "^5.3.0",

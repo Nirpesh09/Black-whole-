@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
-import { Globe, Paperclip, X, Gamepad2 } from "lucide-react";
+import { Globe, Paperclip, X, Gamepad2, Orbit } from "lucide-react";
+import { VoiceOrb } from "@/components/voice/VoiceOrb";
 import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
@@ -238,6 +239,20 @@ export function BuildChat({
   const resumedRef = useRef(false);
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
   const { mode: buildMode, setMode: setBuildMode, reasoning } = useBuildPreferences();
+
+  /* Voice agent (orb): opened from the composer button, or carried over
+     from the dashboard when a voice-created project lands here. */
+  const [orbOpen, setOrbOpen] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("bw.orb.open") === "1") {
+        sessionStorage.removeItem("bw.orb.open");
+        setOrbOpen(true);
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
   const lastSiteRef = useRef<string>("");
@@ -733,6 +748,17 @@ export function BuildChat({
                     setAttachments((current) => [...current, ...files].slice(0, 8))
                   }
                 />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setOrbOpen(true)}
+                  aria-label="Talk with the voice agent"
+                  title="Talk with the voice agent"
+                  className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                >
+                  <Orbit className="h-4 w-4" />
+                </Button>
               </PromptInputTools>
               <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />
             </PromptInputFooter>
@@ -740,6 +766,26 @@ export function BuildChat({
         </div>
 
       </div>
+      <VoiceOrb
+        open={orbOpen}
+        onClose={() => setOrbOpen(false)}
+        projectId={projectId}
+        contextLabel="Voice agent · this project"
+        busy={busy}
+        steps={latestTasks.map((t) => ({
+          label: t.title,
+          state:
+            t.status === "done"
+              ? ("done" as const)
+              : t.status === "running"
+                ? ("active" as const)
+                : ("pending" as const),
+        }))}
+        onBuild={(text) => {
+          setRunStart(Date.now());
+          void sendMessage({ text });
+        }}
+      />
     </>
   );
 }

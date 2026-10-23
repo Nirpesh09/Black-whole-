@@ -25,6 +25,7 @@ import { GameBuilderPage } from "./agent.games";
 import { useSubscription } from "@/hooks/useSubscription";
 import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
 import { PromptBar } from "@/components/ui/PromptBar";
+import { VoiceOrb } from "@/components/voice/VoiceOrb";
 import { SilkBackground } from "@/components/ui/silk-background";
 import { CommandPalette, openCommandPalette } from "@/components/dashboard-v3/command-palette";
 import { WarpLogo } from "@/components/WarpLogo";
@@ -466,6 +467,7 @@ function DashboardHome() {
   const reduceMotion = useReducedMotion();
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
+  const [orbOpen, setOrbOpen] = useState(false);
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
   const makeProject = useServerFn(createProject);
@@ -563,6 +565,19 @@ function DashboardHome() {
         gameLocked={!subLoading && !isPro}
       />
       <CommandPalette />
+      <VoiceOrb
+        open={orbOpen}
+        onClose={() => setOrbOpen(false)}
+        contextLabel="Voice agent"
+        onBuild={(p) => {
+          try {
+            sessionStorage.setItem("bw.orb.open", "1");
+          } catch {
+            /* storage blocked — the workspace orb just stays closed */
+          }
+          void startBuild(p);
+        }}
+      />
 
       <main className="relative z-10 mx-auto max-w-6xl px-6">
         {/* ── Hero: prompt-first ── */}
@@ -587,6 +602,7 @@ function DashboardHome() {
               maxLength={4000}
               defaultLayout="wide"
               externalTextareaRef={promptRef}
+              onOrbClick={() => setOrbOpen(true)}
               placeholder="Describe the app you want to build…"
             />
           </div>
