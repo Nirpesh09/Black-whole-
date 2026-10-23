@@ -57,3 +57,4 @@
 - [x] Teach the SuperAgent the debugging and code-analysis working methods it lacks
 - [x] Give it reusable skills and the ability to run focused sub-agents
 - [ ] Prove a live agent run actually loads a playbook and dispatches a sub-agent
+      (blocked: needs a real model call in the workspace chat — the Cloud allowance is spent)
