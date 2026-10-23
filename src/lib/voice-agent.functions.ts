@@ -56,7 +56,7 @@ const TurnInput = z.object({
   projectId: z.string().uuid().nullish(),
 });
 
-type ProjectLite = { id: string; name: string; status: string };
+type ProjectLite = { id: string; name: string; status: string; prompt: string };
 
 async function loadContext(
   supabase: SupabaseClient<Database>,
@@ -120,19 +120,26 @@ async function loadContext(
   try {
     const { data } = await supabase
       .from("projects")
-      .select("id, name, status, updated_at")
+      .select("id, name, prompt, status, updated_at")
       .order("updated_at", { ascending: false })
       .limit(12);
     projects = (data ?? []).map((p) => ({
       id: p.id,
       name: p.name ?? "Untitled",
       status: p.status ?? "draft",
+      prompt: typeof p.prompt === "string" ? p.prompt : "",
     }));
     lines.push(
       `The user has ${projects.length} recent project(s): ` +
         (projects.length
           ? projects
-              .map((p) => `"${p.name}" [id: ${p.id}] (status: ${p.status})`)
+              .map((p) => {
+                const excerpt = p.prompt.trim().replace(/\s+/g, " ").slice(0, 140);
+                return (
+                  `"${p.name}" [id: ${p.id}] (status: ${p.status})` +
+                  (excerpt ? ` — original request: "${excerpt}"` : "")
+                );
+              })
               .join("; ")
           : "none yet"),
     );
@@ -228,7 +235,7 @@ You can DO things for the user by setting "action":
 - CREATE a brand-new website/project: {"type":"build","prompt":"..."} — prompt is a complete, self-contained instruction for the website builder agent, distilled from everything the user said (site type, sections, style, details).
 - CHANGE / ADD TO / FIX an existing project: {"type":"edit","projectId":"<the exact id from the context list>","prompt":"..."} — use this when the user names a project, refers to one ("the coffee site", "my portfolio"), or wants a change to the currently open project (use the open project's id). prompt is the complete change instruction for the builder agent.
 - OPEN / SHOW a project without changing it: {"type":"open","projectId":"<the exact id from the context list>"}.
-In "say", briefly confirm what you are starting. Only use project ids that appear in the context. If the user names a project that is not in the context, do not guess an id: set action to null and ask which of their projects they mean, naming the closest ones.
+In "say", briefly confirm what you are starting. Only use project ids that appear in the context. Users usually refer to a project by the SITE's name or topic ("Chai Point", "the coffee site"), which often appears in the project's original request rather than its title — a project can still be titled "New Project" long after it was built. Always match what the user says against BOTH the title and the original request before concluding a project does not exist. If nothing matches either, do not guess an id: set action to null and ask which of their projects they mean, naming the closest ones.
 
 You never build anything yourself — the real build agent does the work, spending the user's normal credits, so nothing can exceed their plan. If the context says the user has 0 credits and they ask for a build or an edit, do not set an action; explain in "say" that their credits are used up for now.
 

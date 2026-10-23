@@ -290,6 +290,18 @@ const coerceToString = (v: unknown): string | undefined => {
   }
   return String(v);
 };
+/** A finished site's own <title> is the reliable name source when no tool
+ *  named the project: "Chai Point — Authentic Street Chai" → "Chai Point".
+ *  Returns null when there is no usable title. */
+const siteNameFromHtml = (html: string | null | undefined): string | null => {
+  if (!html) return null;
+  const title = html.match(/<title[^>]*>([^<]{1,160})<\/title>/i)?.[1]?.trim();
+  if (!title) return null;
+  const head = title.split(/\s*[|·]\s*|\s+[—–-]\s+/)[0]?.trim();
+  const candidate = head && head.length >= 2 ? head : title;
+  const cleaned = candidate.replace(/\s+/g, " ").trim().slice(0, 120);
+  return cleaned && cleaned.toLowerCase() !== "new project" ? cleaned : null;
+};
 const looseStringList = z
   .unknown()
   .transform((v) => {
@@ -3235,12 +3247,20 @@ export const Route = createFileRoute("/api/build-chat")({
                 status: "running",
                 phase: "build",
               });
+              // Name the project: the model's name argument wins, but it
+              // often omits it — the finished site's own <title> is the
+              // fallback, so a built project never stays "New Project".
+              const resolvedName =
+                project.name === "New Project"
+                  ? (name?.trim() ? name.trim().slice(0, 120) : siteNameFromHtml(built.html)) ??
+                    project.name
+                  : project.name;
               const { error: projectUpdateError } = await supabase
                 .from("projects")
                 .update({
                   preview_html: built.html,
                   status: "built",
-                  name: project.name === "New Project" && name ? name.slice(0, 120) : project.name,
+                  name: resolvedName,
                 })
                 .eq("id", projectId)
                 .eq("user_id", userId);
@@ -3727,6 +3747,28 @@ export const Route = createFileRoute("/api/build-chat")({
               // agents end up claiming work they did not do.
               try {
                 const finalFiles = await loadFiles();
+                // A cleanly finished run should never leave its project
+                // called "New Project" (builds completed through
+                // write_file rounds never pass the rename site in
+                // build_website): name it from the finished site's own
+                // <title>, in the files or the stored preview.
+                if (project.name === "New Project") {
+                  try {
+                    const fromFiles = siteNameFromHtml(
+                      finalFiles.find((f) => f.path.endsWith("index.html"))?.content,
+                    );
+                    const newName = fromFiles ?? siteNameFromHtml(project.preview_html);
+                    if (newName) {
+                      await supabase
+                        .from("projects")
+                        .update({ name: newName })
+                        .eq("id", projectId)
+                        .eq("user_id", userId);
+                    }
+                  } catch {
+                    /* naming is best-effort */
+                  }
+                }
                 const succeeded = commandLog.filter((c) => c.exitCode === 0).length;
                 const failedCommands = commandLog.filter((c) => c.exitCode !== 0);
                 const changed = [...runDiffs.entries()];
