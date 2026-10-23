@@ -520,6 +520,26 @@ function DashboardHome() {
     }
   };
 
+  // Voice agent "create new" dispatched from inside a workspace lands here:
+  // the workspace stashes the brief and navigates to the dashboard, which
+  // runs it through the exact same startBuild path as a typed prompt.
+  const orbBuildHandledRef = useRef(false);
+  useEffect(() => {
+    if (orbBuildHandledRef.current) return;
+    let brief: string | null = null;
+    try {
+      brief = sessionStorage.getItem("bw.orb.build");
+      if (brief) sessionStorage.removeItem("bw.orb.build");
+    } catch {
+      /* storage unavailable */
+    }
+    if (brief) {
+      orbBuildHandledRef.current = true;
+      void startBuild(brief);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const useTemplate = async (t: WebsiteTemplate) => {
     if (starting) return;
     setStarting(true);
@@ -569,13 +589,33 @@ function DashboardHome() {
         open={orbOpen}
         onClose={() => setOrbOpen(false)}
         contextLabel="Voice agent"
-        onBuild={(p) => {
-          try {
-            sessionStorage.setItem("bw.orb.open", "1");
-          } catch {
-            /* storage blocked — the workspace orb just stays closed */
+        onAction={(action) => {
+          // Every voice action lands in a workspace and runs through the
+          // normal build agent — the same credit-checked pipeline as typing.
+          if (action.type === "build") {
+            try {
+              sessionStorage.setItem("bw.orb.open", "1");
+            } catch {
+              /* storage blocked — the workspace orb just stays closed */
+            }
+            void startBuild(action.prompt);
+          } else if (action.type === "edit") {
+            try {
+              sessionStorage.setItem("bw.orb.open", "1");
+              sessionStorage.setItem("bw.orb.prompt", action.prompt);
+            } catch {
+              /* storage blocked */
+            }
+            navigate({
+              to: "/workspace/$projectId",
+              params: { projectId: action.projectId },
+            });
+          } else {
+            navigate({
+              to: "/workspace/$projectId",
+              params: { projectId: action.projectId },
+            });
           }
-          void startBuild(p);
         }}
       />
 

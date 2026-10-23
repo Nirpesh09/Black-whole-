@@ -7,8 +7,8 @@ import {
   useState,
 } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Loader2, Mic, Volume2, VolumeX, X } from "lucide-react";
-import { voiceAgentTurn } from "@/lib/voice-agent.functions";
+import { Check, Loader2, Mic, SendHorizontal, Volume2, VolumeX, X } from "lucide-react";
+import { voiceAgentTurn, type VoiceAction } from "@/lib/voice-agent.functions";
 import type { GeometricOrbConfig } from "./GeometricOrb";
 
 // The 3D orb (three.js) is heavy — load it only when the voice agent opens.
@@ -79,16 +79,19 @@ const PHASE_LABEL: Record<Phase, string> = {
 export function VoiceOrb({
   open,
   onClose,
-  onBuild,
+  onAction,
   projectId,
   contextLabel,
   steps = [],
   busy = false,
+  runError,
 }: {
   open: boolean;
   onClose: () => void;
-  /** Dispatch a build/change instruction into the real build agent. */
-  onBuild: (prompt: string) => void;
+  /** Dispatch a voice-decided action (build / edit / open) into the app.
+      Execution always runs through the normal, credit-checked agent
+      pipeline — the orb itself never bypasses the user's plan. */
+  onAction: (action: NonNullable<VoiceAction>) => void;
   /** When set, the agent answers about this open project too. */
   projectId?: string;
   contextLabel?: string;
@@ -96,6 +99,8 @@ export function VoiceOrb({
   steps?: VoiceStep[];
   /** True while the build agent is running. */
   busy?: boolean;
+  /** Latest run error message, so the completion speech stays honest. */
+  runError?: string | null;
 }) {
   const turn = useServerFn(voiceAgentTurn);
   const [phase, setPhase] = useState<Phase>("starting");
@@ -104,21 +109,24 @@ export function VoiceOrb({
   const [say, setSay] = useState("");
   const [history, setHistory] = useState<Turn[]>([]);
   const [muted, setMuted] = useState(false);
-  const [dispatched, setDispatched] = useState(false);
+  const [dispatchedKind, setDispatchedKind] = useState<"build" | "edit" | null>(null);
+  const [typed, setTyped] = useState("");
 
   const recRef = useRef<RecognitionLike | null>(null);
   const sessionRef = useRef(0);
   const phaseRef = useRef<Phase>("starting");
   const mutedRef = useRef(false);
   const busyRef = useRef(false);
-  const dispatchedRef = useRef(false);
+  const dispatchedKindRef = useRef<"build" | "edit" | null>(null);
+  const runErrorRef = useRef<string | null>(null);
   const wasBusyRef = useRef(false);
   const historyRef = useRef<Turn[]>([]);
 
   phaseRef.current = phase;
   mutedRef.current = muted;
   busyRef.current = busy;
-  dispatchedRef.current = dispatched;
+  dispatchedKindRef.current = dispatchedKind;
+  runErrorRef.current = runError ?? null;
   historyRef.current = history;
 
   const setPhaseBoth = useCallback((p: Phase) => {
@@ -224,7 +232,7 @@ export function VoiceOrb({
       stopListening();
       setHeard(transcript === "(session started)" ? "" : transcript);
       setPhaseBoth("thinking");
-      let reply: { say: string; action: { type: "build"; prompt: string } | null };
+      let reply: { say: string; action: VoiceAction };
       try {
         reply = await turn({
           data: {
@@ -237,6 +245,18 @@ export function VoiceOrb({
         reply = { say: "I could not think just then. Please say that once more.", action: null };
       }
       if (sessionRef.current !== session) return;
+      // One run at a time: never stack a second build/edit dispatch on top
+      // of a live run — ask the user to repeat it once this one settles.
+      if (
+        reply.action &&
+        (reply.action.type === "build" || reply.action.type === "edit") &&
+        busyRef.current
+      ) {
+        reply = {
+          say: "I'm still working on the current one. Say that again as soon as it finishes and I'll start it right away.",
+          action: null,
+        };
+      }
       const nextHistory: Turn[] = [
         ...historyRef.current,
         ...(transcript === "(session started)"
@@ -246,9 +266,11 @@ export function VoiceOrb({
       ].slice(-10);
       setHistory(nextHistory);
       setSay(reply.say);
-      if (reply.action?.type === "build") {
-        setDispatched(true);
-        onBuild(reply.action.prompt);
+      if (reply.action) {
+        if (reply.action.type === "build" || reply.action.type === "edit") {
+          setDispatchedKind(reply.action.type);
+        }
+        onAction(reply.action);
         speak(reply.say, session, () => {
           if (sessionRef.current !== session) return;
           setPhaseBoth(busyRef.current ? "building" : "listening");
@@ -262,7 +284,7 @@ export function VoiceOrb({
         startListening();
       });
     },
-    [onBuild, projectId, setPhaseBoth, speak, startListening, stopListening, turn],
+    [onAction, projectId, setPhaseBoth, speak, startListening, stopListening, turn],
   );
   const submitRef = useRef(submitTurn);
   submitRef.current = submitTurn;
@@ -276,7 +298,8 @@ export function VoiceOrb({
     setHeard("");
     setInterim("");
     setSay("");
-    setDispatched(false);
+    setDispatchedKind(null);
+    setTyped("");
     setPhaseBoth("starting");
     void submitTurn("(session started)");
     return () => {
@@ -295,13 +318,19 @@ export function VoiceOrb({
     if (!open) return;
     if (busy) {
       wasBusyRef.current = true;
-      if (dispatchedRef.current && phaseRef.current !== "speaking" && phaseRef.current !== "thinking") {
+      if (dispatchedKindRef.current && phaseRef.current !== "speaking" && phaseRef.current !== "thinking") {
         setPhaseBoth("building");
       }
-    } else if (wasBusyRef.current && dispatchedRef.current) {
+    } else if (wasBusyRef.current && dispatchedKindRef.current) {
       wasBusyRef.current = false;
+      const kind = dispatchedKindRef.current;
+      setDispatchedKind(null);
       const session = sessionRef.current;
-      const line = "Done — your site is ready. Tell me what to change, or what to build next.";
+      const line = runErrorRef.current
+        ? "That run hit a problem — the details are in the chat. Tell me how you'd like to retry."
+        : kind === "edit"
+          ? "Done — the change is finished. Tell me what to adjust, or what to build next."
+          : "Done — your site is ready. Tell me what to change, or what to build next.";
       setSay(line);
       speak(line, session, () => {
         if (sessionRef.current !== session) return;
@@ -440,6 +469,35 @@ export function VoiceOrb({
               ))}
             </div>
           )}
+
+          {/* Typed fallback — same brain, same pipeline, for when the mic
+              is unavailable or denied. */}
+          <form
+            className="mt-3 flex items-center gap-2 border-t border-white/10 pt-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const text = typed.trim();
+              if (!text || phase === "thinking") return;
+              setTyped("");
+              void submitTurn(text);
+            }}
+          >
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="…or type a command here"
+              aria-label="Type a command for the voice agent"
+              className="h-9 min-w-0 flex-1 rounded-full border border-white/12 bg-white/5 px-3.5 text-[13px] text-white placeholder:text-white/35 focus:border-white/30 focus:outline-none"
+            />
+            <button
+              type="submit"
+              aria-label="Send command"
+              disabled={!typed.trim() || phase === "thinking"}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-40"
+            >
+              <SendHorizontal size={15} />
+            </button>
+          </form>
         </div>
       </div>
     </div>
