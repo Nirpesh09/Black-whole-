@@ -9,7 +9,7 @@ import {
   playbookText,
 } from "./agent-debug-playbooks";
 
-assert.equal(DEBUG_PLAYBOOKS.length, 12, "expected 12 playbooks");
+assert.equal(DEBUG_PLAYBOOKS.length, 20, "expected 20 playbooks");
 assert.equal(
   new Set(DEBUG_PLAYBOOKS.map((p) => p.name)).size,
   DEBUG_PLAYBOOKS.length,
