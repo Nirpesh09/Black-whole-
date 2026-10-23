@@ -13,6 +13,7 @@ import { assertMethod } from "@/lib/api";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifyPreviewToken } from "@/lib/preview-token.server";
 import { injectXray } from "@/components/workspace/xray";
+import { assembleHtml, type GeneratedFile } from "@/lib/cosmic-agent.server";
 
 export const Route = createFileRoute("/api/preview/$projectId")({
   server: {
@@ -45,11 +46,43 @@ export const Route = createFileRoute("/api/preview/$projectId")({
           .eq("id", projectId)
           .maybeSingle();
         if (error) return new Response("Preview unavailable", { status: 500 });
-        if (!project || project.user_id !== userId || !project.preview_html) {
+        if (!project || project.user_id !== userId) {
           return new Response("Preview unavailable", { status: 404 });
         }
 
-        const html = xray ? injectXray(project.preview_html) : project.preview_html;
+        let rawHtml = project.preview_html;
+        if (!rawHtml) {
+          // The build has written real files but no completed build_website
+          // call has stamped preview_html yet (still building, or a run
+          // paused mid-way). Serve the latest file set assembled exactly
+          // the way a finished build would, so the Preview tab always
+          // shows the site as it currently exists instead of a dead 404.
+          const { data: rows } = await supabaseAdmin
+            .from("messages")
+            .select("parts, created_at")
+            .eq("project_id", projectId)
+            .eq("role", "file")
+            .order("created_at", { ascending: false })
+            .limit(200);
+          const latestByPath = new Map<string, string>();
+          for (const row of rows ?? []) {
+            const pf = (row.parts as { project_file?: { path?: string; content?: string } } | null)
+              ?.project_file;
+            if (pf?.path && typeof pf.content === "string" && !latestByPath.has(pf.path)) {
+              latestByPath.set(pf.path, pf.content);
+            }
+          }
+          const files: GeneratedFile[] = [...latestByPath.entries()].map(([path, content]) => ({
+            path,
+            content,
+          }));
+          if (files.length) rawHtml = assembleHtml(files);
+        }
+        if (!rawHtml) {
+          return new Response("Preview unavailable", { status: 404 });
+        }
+
+        const html = xray ? injectXray(rawHtml) : rawHtml;
 
         return new Response(html, {
           status: 200,

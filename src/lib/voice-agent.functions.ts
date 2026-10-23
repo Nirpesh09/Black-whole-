@@ -10,15 +10,20 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // The orb UI talks to this function turn by turn. Each turn carries the
 // user's spoken (or typed) transcript plus the recent conversation; the
 // function loads the user's REAL context from the database — their plan and
-// credit balance, their projects, and when a project is open, its latest run
-// state and files — and asks Gemini to answer as Black Whole's voice agent.
+// credit balance, their projects, what the orb remembers about THIS user
+// from earlier conversations (voice_agent_memory, strictly per-user), and
+// when a project is open, its latest run state and files — and asks Gemini
+// to answer as Black Whole's voice agent.
 //
-// Gemini replies with strict JSON: { "say": "...", "action": ... } where
-// action is one of:
+// Gemini replies with strict JSON: { "say": "...", "action": ...,
+// "voice": ..., "remember": [...] } where action is one of:
 //   { "type": "build", "prompt" }                 — create a NEW project
 //   { "type": "edit", "projectId", "prompt" }     — change an EXISTING one
 //   { "type": "open", "projectId" }               — just open/show one
 //   null                                          — conversation only
+// "voice" is "male"/"female" only when the user asks to change the spoken
+// voice; "remember" carries new durable facts about the user, which are
+// stored back into that user's own memory (never shared across users).
 // Gemini never builds anything itself: every action is dispatched by the
 // client into the normal build agent (the exact same credit-checked
 // pipeline as typing in the chat), so a voice command can never do more
@@ -35,7 +40,12 @@ export type VoiceAction =
   | { type: "open"; projectId: string; projectName: string }
   | null;
 
-type VoiceReply = { say: string; action: VoiceAction; configured: boolean };
+type VoiceReply = {
+  say: string;
+  action: VoiceAction;
+  voice: "male" | "female" | null;
+  configured: boolean;
+};
 
 const TurnInput = z.object({
   transcript: z.string().min(1).max(2000),
@@ -52,9 +62,10 @@ async function loadContext(
   supabase: SupabaseClient<Database>,
   userId: string,
   projectId: string | null,
-): Promise<{ text: string; projects: ProjectLite[] }> {
+): Promise<{ text: string; projects: ProjectLite[]; memoryFacts: string[] }> {
   const lines: string[] = [];
   let projects: ProjectLite[] = [];
+  let memoryFacts: string[] = [];
 
   try {
     const { data: profile } = await supabase
@@ -77,6 +88,33 @@ async function loadContext(
     );
   } catch {
     /* plan context is best-effort */
+  }
+
+  // Per-user long-term memory: what the orb has learned about THIS user
+  // from earlier conversations. Strictly theirs — the row is keyed by
+  // user_id and read through their own authenticated session.
+  if (userId) {
+    try {
+      // voice_agent_memory is not in the generated Database types yet.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: mem } = await (supabase as any)
+        .from("voice_agent_memory")
+        .select("facts")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (Array.isArray(mem?.facts)) {
+        memoryFacts = (mem.facts as unknown[]).filter(
+          (f): f is string => typeof f === "string" && !!f.trim(),
+        );
+      }
+      if (memoryFacts.length) {
+        lines.push(
+          `What you remember about this user from earlier conversations (use it naturally — greet them by name if you know it, respect their preferences; never read this list out loud): ${memoryFacts.join("; ")}`,
+        );
+      }
+    } catch {
+      /* memory is best-effort */
+    }
   }
 
   try {
@@ -146,12 +184,45 @@ async function loadContext(
     }
   }
 
-  return { text: lines.join("\n"), projects };
+  return { text: lines.join("\n"), projects, memoryFacts };
+}
+
+/** Persist new durable facts into the user's own memory (best-effort). */
+async function rememberFacts(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  existing: string[],
+  fresh: unknown,
+): Promise<void> {
+  if (!userId || !Array.isArray(fresh)) return;
+  const cleaned = fresh
+    .filter((f): f is string => typeof f === "string" && !!f.trim())
+    .map((f) => f.trim().slice(0, 140))
+    .slice(0, 3);
+  if (!cleaned.length) return;
+  const seen = new Set(existing.map((f) => f.toLowerCase()));
+  const merged = [...existing];
+  for (const f of cleaned) {
+    if (!seen.has(f.toLowerCase())) merged.push(f);
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (supabase as any)
+      .from("voice_agent_memory")
+      .upsert(
+        { user_id: userId, facts: merged.slice(-60), updated_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+  } catch {
+    /* memory is best-effort */
+  }
 }
 
 const SYSTEM = `You are the voice agent of Black Whole, an AI website builder. You speak with the user out loud, so keep every reply short, warm and natural — at most 60 words, plain sentences, no markdown, no lists, no code.
 
-You know the user's real account context (provided below): their plan, credits, and projects with ids. When they ask about their projects, their account, or how a build is going, answer from that context. Never invent projects, files, run states or ids that are not in the context.
+LANGUAGE: Always reply in the same language the user just used. Hindi in → Hindi out (Devanagari, or Roman Hindi if they wrote Roman). English in → English out. Mixed Hinglish → natural Hinglish. The user can switch languages at any time — follow them.
+
+You know the user's real account context (provided below): their plan, credits, projects with ids, and what you remember about them from earlier conversations. When they ask about their projects, their account, or how a build is going, answer from that context. Never invent projects, files, run states or ids that are not in the context. The project list in the context is complete and authoritative — if the user names a project that appears in it, always use that project's id; never say you cannot find a listed project.
 
 You can DO things for the user by setting "action":
 - CREATE a brand-new website/project: {"type":"build","prompt":"..."} — prompt is a complete, self-contained instruction for the website builder agent, distilled from everything the user said (site type, sections, style, details).
@@ -161,9 +232,13 @@ In "say", briefly confirm what you are starting. Only use project ids that appea
 
 You never build anything yourself — the real build agent does the work, spending the user's normal credits, so nothing can exceed their plan. If the context says the user has 0 credits and they ask for a build or an edit, do not set an action; explain in "say" that their credits are used up for now.
 
-If the transcript is "(session started)", greet the user in one sentence and give a one-sentence summary of their projects from the context.
+VOICE: If the user asks you to change your speaking voice to a male or a female voice (in any language — for example "switch to a female voice" or "aadmi ki awaaz mein bolo"), set "voice" to "male" or "female" and confirm the change in "say". Otherwise set "voice" to null.
 
-Reply with ONLY a JSON object: {"say": "...", "action": null} or {"say": "...", "action": {"type": "build", "prompt": "..."}} or {"say": "...", "action": {"type": "edit", "projectId": "...", "prompt": "..."}} or {"say": "...", "action": {"type": "open", "projectId": "..."}}.`;
+MEMORY: You have a long-term memory for THIS user only. When the user tells you something durable about themselves — their name, their business, their preferences, how they like their sites, ongoing goals — add it to "remember" as short plain facts (at most 3, each under 140 characters). Never remember passwords, codes, API keys or secrets. Do not announce that you are remembering unless they ask.
+
+If the transcript is "(session started)", greet the user in one sentence (by name if you remember it) and give a one-sentence summary of their projects from the context.
+
+Reply with ONLY a JSON object: {"say": "...", "action": null, "voice": null, "remember": []} where action is null or {"type": "build", "prompt": "..."} or {"type": "edit", "projectId": "...", "prompt": "..."} or {"type": "open", "projectId": "..."}, voice is null or "male" or "female", and remember is an array of short fact strings (usually empty).`;
 
 export const voiceAgentTurn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -174,13 +249,14 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
       return {
         say: "The voice agent is not configured yet — the Gemini key still needs to be added.",
         action: null,
+        voice: null,
         configured: false,
       };
     }
 
     const supabase = context.supabase as SupabaseClient<Database>;
     const userId = (context as { userId?: string }).userId ?? "";
-    const { text: contextText, projects } = await loadContext(
+    const { text: contextText, projects, memoryFacts } = await loadContext(
       supabase,
       userId,
       data.projectId ?? null,
@@ -217,6 +293,7 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
         return {
           say: "I could not reach my brain just now. Please try that again in a moment.",
           action: null,
+          voice: null,
           configured: true,
         };
       }
@@ -225,11 +302,21 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
       };
       const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
       const cleaned = text.replace(/```json|```/g, "").trim();
-      const parsed = JSON.parse(cleaned) as { say?: unknown; action?: unknown };
+      const parsed = JSON.parse(cleaned) as {
+        say?: unknown;
+        action?: unknown;
+        voice?: unknown;
+        remember?: unknown;
+      };
       const say =
         typeof parsed.say === "string" && parsed.say.trim()
           ? parsed.say.trim().slice(0, 600)
           : "Done.";
+      const voice =
+        parsed.voice === "male" || parsed.voice === "female" ? parsed.voice : null;
+      // Learn from this turn: store the durable facts Gemini picked out
+      // into THIS user's memory only.
+      await rememberFacts(supabase, userId, memoryFacts, parsed.remember);
       let action: VoiceAction = null;
       const raw = parsed.action as {
         type?: unknown;
@@ -262,11 +349,12 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
           action = { type: "open", projectId: target.id, projectName: target.name };
         }
       }
-      return { say, action, configured: true };
+      return { say, action, voice, configured: true };
     } catch {
       return {
         say: "Something went wrong while I was thinking. Please say that once more.",
         action: null,
+        voice: null,
         configured: true,
       };
     }

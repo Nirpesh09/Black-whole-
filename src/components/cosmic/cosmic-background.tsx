@@ -259,6 +259,9 @@ export function LiveClock() {
 
   return (
     <div
+      // Hidden on phones/tablets: the fixed clock used to sit on top of the
+      // workspace header's right-side buttons and clip them off-screen.
+      className="max-md:hidden"
       style={{
         position: "fixed",
         top: 14,

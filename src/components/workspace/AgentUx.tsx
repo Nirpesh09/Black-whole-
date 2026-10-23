@@ -413,13 +413,13 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
                       )}
                     </span>
                     <span
-                      className={
+                      className={`min-w-0 break-words ${
                         e.status === "error"
                           ? "text-red-300"
                           : isLive
                             ? "font-medium text-zinc-100"
                             : "text-zinc-400"
-                      }
+                      }`}
                     >
                       {timelineLabel(e.text)}
                       {isLive && <span className="ml-0.5 animate-pulse text-zinc-500">…</span>}

@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Loader2, Mic, SendHorizontal, Volume2, VolumeX, X } from "lucide-react";
+import { Check, Loader2, SendHorizontal, Volume2, VolumeX, X } from "lucide-react";
 import { voiceAgentTurn, type VoiceAction } from "@/lib/voice-agent.functions";
 import type { GeometricOrbConfig } from "./GeometricOrb";
 
@@ -68,13 +68,41 @@ const ORB_BY_PHASE: Record<string, GeometricOrbConfig> = {
 
 const PHASE_LABEL: Record<Phase, string> = {
   starting: "Waking up…",
-  listening: "Listening — speak now",
+  listening: "Listening — Hindi or English",
   thinking: "Thinking…",
   speaking: "Speaking…",
   building: "Building your project…",
-  "needs-tap": "Tap the mic and speak",
-  unsupported: "Voice is not supported in this browser",
+  "needs-tap": "Tap here to allow the microphone",
+  unsupported: "Voice is not supported in this browser — type below",
 };
+
+type VoiceGender = "female" | "male";
+
+function storedVoiceGender(): VoiceGender {
+  try {
+    return localStorage.getItem("bw.orb.voice") === "male" ? "male" : "female";
+  } catch {
+    return "female";
+  }
+}
+
+/** Pick a TTS voice for the gender, preferring Hindi / Indian English. */
+function pickTtsVoice(gender: VoiceGender): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+  const femaleName =
+    /female|samantha|zira|veena|lekha|heera|priya|aditi|raveena|kajal|zira|microsoft neha/i;
+  const maleName = /male|david|daniel|rishi|arjun|microsoft ravi|hemant/i;
+  const genderOk = (v: SpeechSynthesisVoice) =>
+    gender === "female" ? !maleName.test(v.name) : maleName.test(v.name) || !femaleName.test(v.name);
+  const byLang = (prefix: string) => voices.filter((v) => v.lang?.toLowerCase().startsWith(prefix));
+  for (const pool of [byLang("hi"), byLang("en-in"), byLang("en")]) {
+    const hit = pool.find((v) => genderOk(v)) ?? pool[0];
+    if (hit) return hit;
+  }
+  return voices.find((v) => genderOk(v)) ?? voices[0] ?? null;
+}
 
 export function VoiceOrb({
   open,
@@ -109,6 +137,7 @@ export function VoiceOrb({
   const [say, setSay] = useState("");
   const [history, setHistory] = useState<Turn[]>([]);
   const [muted, setMuted] = useState(false);
+  const [voiceGender, setVoiceGender] = useState<VoiceGender>(() => storedVoiceGender());
   const [dispatchedKind, setDispatchedKind] = useState<"build" | "edit" | null>(null);
   const [typed, setTyped] = useState("");
 
@@ -119,6 +148,7 @@ export function VoiceOrb({
   const busyRef = useRef(false);
   const dispatchedKindRef = useRef<"build" | "edit" | null>(null);
   const runErrorRef = useRef<string | null>(null);
+  const voiceGenderRef = useRef<VoiceGender>(voiceGender);
   const wasBusyRef = useRef(false);
   const historyRef = useRef<Turn[]>([]);
 
@@ -127,6 +157,7 @@ export function VoiceOrb({
   busyRef.current = busy;
   dispatchedKindRef.current = dispatchedKind;
   runErrorRef.current = runError ?? null;
+  voiceGenderRef.current = voiceGender;
   historyRef.current = history;
 
   const setPhaseBoth = useCallback((p: Phase) => {
@@ -152,11 +183,11 @@ export function VoiceOrb({
       setPhaseBoth("speaking");
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 1.02;
-      const voices = window.speechSynthesis.getVoices();
-      const voice =
-        voices.find((v) => v.lang?.toLowerCase().startsWith("en") && /female|samantha|zira/i.test(v.name)) ??
-        voices.find((v) => v.lang?.toLowerCase().startsWith("en"));
-      if (voice) utterance.voice = voice;
+      const voice = pickTtsVoice(voiceGenderRef.current);
+      if (voice) {
+        utterance.voice = voice;
+        if (voice.lang) utterance.lang = voice.lang;
+      }
       utterance.onend = () => {
         if (sessionRef.current !== session) return;
         after?.();
@@ -180,9 +211,12 @@ export function VoiceOrb({
     }
     stopListening();
     const rec = new Ctor();
-    rec.continuous = false;
+    // Always-on listening: continuous recognition that understands both
+    // Hindi and English (hi-IN handles the mix Indian users actually
+    // speak). It restarts itself whenever the browser ends a session.
+    rec.continuous = true;
     rec.interimResults = true;
-    rec.lang = typeof navigator !== "undefined" ? navigator.language || "en-US" : "en-US";
+    rec.lang = "hi-IN";
     rec.onresult = (e) => {
       if (sessionRef.current !== session) return;
       let finalText = "";
@@ -232,7 +266,7 @@ export function VoiceOrb({
       stopListening();
       setHeard(transcript === "(session started)" ? "" : transcript);
       setPhaseBoth("thinking");
-      let reply: { say: string; action: VoiceAction };
+      let reply: { say: string; action: VoiceAction; voice?: VoiceGender | null };
       try {
         reply = await turn({
           data: {
@@ -242,7 +276,7 @@ export function VoiceOrb({
           },
         });
       } catch {
-        reply = { say: "I could not think just then. Please say that once more.", action: null };
+        reply = { say: "I could not think just then. Please say that once more.", action: null, voice: null };
       }
       if (sessionRef.current !== session) return;
       // One run at a time: never stack a second build/edit dispatch on top
@@ -256,6 +290,18 @@ export function VoiceOrb({
           say: "I'm still working on the current one. Say that again as soon as it finishes and I'll start it right away.",
           action: null,
         };
+      }
+      // A spoken "switch to a male / female voice" lands here: apply and
+      // persist it BEFORE speaking, so the confirmation itself is spoken
+      // in the voice the user just asked for.
+      if (reply.voice === "male" || reply.voice === "female") {
+        voiceGenderRef.current = reply.voice;
+        setVoiceGender(reply.voice);
+        try {
+          localStorage.setItem("bw.orb.voice", reply.voice);
+        } catch {
+          /* private mode — the choice lasts this session */
+        }
       }
       const nextHistory: Turn[] = [
         ...historyRef.current,
@@ -301,6 +347,10 @@ export function VoiceOrb({
     setDispatchedKind(null);
     setTyped("");
     setPhaseBoth("starting");
+    // Warm the TTS voice list (browsers load it asynchronously).
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
     void submitTurn("(session started)");
     return () => {
       sessionRef.current = session + 1;
@@ -387,7 +437,13 @@ export function VoiceOrb({
       <div className="pointer-events-none flex justify-center px-3 pb-5">
         <div className="pointer-events-auto w-[min(700px,94vw)] rounded-[28px] border border-white/12 bg-black/55 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:p-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-[13px] font-medium text-white">
+            <div
+              className={`flex items-center gap-2 text-[13px] font-medium text-white ${
+                phase === "needs-tap" ? "cursor-pointer" : ""
+              }`}
+              onClick={phase === "needs-tap" ? () => startListening() : undefined}
+              title={phase === "needs-tap" ? "Allow the microphone" : undefined}
+            >
               <span
                 className={`h-2 w-2 rounded-full ${
                   phase === "listening"
@@ -401,6 +457,8 @@ export function VoiceOrb({
               />
               {PHASE_LABEL[phase]}
             </div>
+            {/* The only voice control: mute / unmute the spoken replies.
+                Listening is always on — there is no mic button. */}
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -416,25 +474,6 @@ export function VoiceOrb({
                 className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
               >
                 {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (phase === "listening") {
-                    stopListening();
-                    setPhaseBoth("needs-tap");
-                  } else {
-                    startListening();
-                  }
-                }}
-                aria-label={phase === "listening" ? "Stop listening" : "Start listening"}
-                className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-                  phase === "listening"
-                    ? "bg-emerald-400/20 text-emerald-300"
-                    : "bg-white/10 text-white hover:bg-white/20"
-                }`}
-              >
-                <Mic size={17} />
               </button>
             </div>
           </div>

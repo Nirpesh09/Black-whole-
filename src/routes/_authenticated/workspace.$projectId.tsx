@@ -279,8 +279,9 @@ function Workspace() {
     >
       <div aria-hidden className="fx-aurora" />
       <LiveClock />
-      {/* Top bar */}
-      <header className="relative z-[70] flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-4">
+      {/* Top bar — wraps to a second row on phones instead of squeezing
+          every control into one line and clipping the ends off-screen. */}
+      <header className="relative z-[70] flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-y-1 border-b border-border bg-card px-3 py-1.5 sm:px-4 md:flex-nowrap md:py-0">
         <div className="flex min-w-0 items-center gap-2">
           {gameMode ? (
             <>

@@ -4,7 +4,6 @@ import {
   LayoutGrid,
   Palette,
   ChevronDown,
-  Mic,
   ArrowUp,
   File,
   Image as ImageIcon,
@@ -23,31 +22,9 @@ import { cn } from "@/lib/utils";
 
 type PanelId = "add" | "layout" | "color" | "mode" | "reasoning" | null;
 
-/* ── Speech recognition (guarded, client-only) ────────────────────────── */
-
-type SpeechRecognitionLike = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  start: () => void;
-  stop: () => void;
-  onresult:
-    | ((event: {
-        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
-      }) => void)
-    | null;
-  onend: (() => void) | null;
-  onerror: (() => void) | null;
-};
-
-function getSpeechRecognition(): (new () => SpeechRecognitionLike) | null {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as {
-    SpeechRecognition?: new () => SpeechRecognitionLike;
-    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
+// No dictation mic here: voice belongs to the orb agent (the Orbit button),
+// which listens continuously in Hindi and English. A second mic in the bar
+// only confused the two.
 
 const REASONING_META: Record<ReasoningLevel, LucideIcon> = {
   standard: Zap,
@@ -123,14 +100,10 @@ export function PromptBar({
   const [openPanel, setOpenPanel] = useState<PanelId>(null);
   const [layout, setLayout] = useState<"compact" | "wide">(defaultLayout);
   const [accent, setAccent] = useState(DEFAULT_ACCENTS[0]);
-  const [speechSupported, setSpeechSupported] = useState(false);
-  const [listening, setListening] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const recRef = useRef<SpeechRecognitionLike | null>(null);
-  const baseRef = useRef("");
   const [acceptImagesOnly, setAcceptImagesOnly] = useState(false);
 
   const prefs = useBuildPreferences();
@@ -168,20 +141,12 @@ export function PromptBar({
     };
   }, []);
 
-  /* Speech recognition availability + teardown. */
-  useEffect(() => {
-    setSpeechSupported(!!getSpeechRecognition());
-    return () => recRef.current?.stop();
-  }, []);
-
   const togglePanel = (id: PanelId) =>
     setOpenPanel((current) => (current === id ? null : id));
 
   const handleSubmit = () => {
     if (!ready) return;
     onSubmit(trimmed);
-    setListening(false);
-    recRef.current?.stop();
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -209,38 +174,6 @@ export function PromptBar({
     el.style.height = `${Math.min(Math.max(el.scrollHeight, 26), 300)}px`;
   }, []);
   useEffect(grow, [value, grow]);
-
-  function toggleVoice() {
-    if (listening) {
-      recRef.current?.stop();
-      return;
-    }
-    const Ctor = getSpeechRecognition();
-    if (!Ctor) return;
-    const rec = new Ctor();
-    rec.lang = navigator.language || "en-US";
-    rec.continuous = true;
-    rec.interimResults = true;
-    baseRef.current = value ? `${value.trimEnd()} ` : "";
-    rec.onresult = (event) => {
-      let transcript = "";
-      for (let i = 0; i < event.results.length; i++) {
-        transcript += event.results[i]![0]!.transcript;
-      }
-      update(baseRef.current + transcript);
-    };
-    rec.onend = () => {
-      setListening(false);
-      recRef.current = null;
-    };
-    rec.onerror = () => {
-      setListening(false);
-      recRef.current = null;
-    };
-    recRef.current = rec;
-    setListening(true);
-    rec.start();
-  }
 
   /* "Add" panel — a real file picker; picked files are referenced in the prompt. */
   const openFilePicker = (imagesOnly: boolean) => {
@@ -474,31 +407,6 @@ export function PromptBar({
                 <Orbit size={18} />
               </button>
             )}
-
-            {/* Mic — real speech recognition where supported. */}
-            <button
-              type="button"
-              aria-label="Voice input"
-              aria-pressed={listening}
-              disabled={!speechSupported}
-              title={
-                speechSupported
-                  ? listening
-                    ? "Stop dictation"
-                    : "Dictate your prompt"
-                  : "Voice input is not supported in this browser"
-              }
-              onClick={toggleVoice}
-              className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                !speechSupported && "cursor-not-allowed opacity-40",
-                listening
-                  ? "prompt-bar-mic-recording bg-destructive/10 text-destructive"
-                  : "text-foreground hover:bg-foreground/10",
-              )}
-            >
-              <Mic size={18} />
-            </button>
 
             {/* Send */}
             <button
