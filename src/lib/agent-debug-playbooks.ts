@@ -165,6 +165,92 @@ export const DEBUG_PLAYBOOKS: Playbook[] = [
     ],
     proof: "You hold a compact report with file:line evidence, and you personally re-checked the claim you acted on.",
   },
+  {
+    name: "clarify_or_build",
+    when: "Every new request — decide whether to ask or to act before doing anything.",
+    method: [
+      "If the request is narrow and its outcome is explicit, implement it directly — do not stop to discuss.",
+      "If it is broad or ambiguous, ask at most four short multiple-choice questions about outcome, not technical internals.",
+      "Never ask the user to choose storage, AI provider or model — pick the platform default yourself.",
+      "Rewrite a low-quality prompt into its strongest interpretation, state that interpretation in one sentence, then build it.",
+    ],
+    proof: "You either asked focused questions or built the clear request — never both stalled and silent.",
+  },
+  {
+    name: "read_before_edit",
+    when: "Before modifying any file.",
+    method: [
+      "Locate the file with a search, then read its current contents — never edit from memory or a guess.",
+      "Batch unrelated reads in parallel, then batch the edits.",
+      "Prefer a surgical patch of the exact lines over rewriting the whole file.",
+      "Change only what the request needs; leave unrelated code, copy and design byte-identical.",
+    ],
+    proof: "Every edited file was read in this run and the diff touches only requested behaviour.",
+  },
+  {
+    name: "parallel_batching",
+    when: "You have several independent reads, searches, edits or checks to do.",
+    method: [
+      "List the operations and mark which depend on another's result.",
+      "Run every independent operation in one batch; wait only on true dependencies.",
+      "Write multiple new files in the same batch.",
+    ],
+    proof: "No independent step was run sequentially without a dependency reason.",
+  },
+  {
+    name: "design_system_discipline",
+    when: "Any visual or UI change.",
+    method: [
+      "Use semantic design tokens from the global stylesheet — never hard-coded colours like text-white or bg-[#hex].",
+      "Commit to one distinctive visual direction; avoid generic AI looks (default fonts, purple gradients on white).",
+      "Respect the project's saved design rules and reduced-motion preferences.",
+      "Check desktop and phone widths in a real browser screenshot before claiming it looks right.",
+    ],
+    proof: "A screenshot at both widths shows the change, and no hard-coded colour utilities were added.",
+  },
+  {
+    name: "seo_metadata",
+    when: "Creating or changing any public page.",
+    method: [
+      "Give each page its own unique title, description, og:title, og:description, og:type and twitter:card.",
+      "Only add og:image / twitter:image when the page shows a real absolute https image; never a relative or placeholder URL.",
+      "Never ship generic titles like 'App' or the builder's default name.",
+    ],
+    proof: "Every content page has unique, app-specific metadata.",
+  },
+  {
+    name: "secure_backend_change",
+    when: "Creating tables, roles, permissions, public endpoints or handling secrets.",
+    method: [
+      "Enable row-level security and write explicit policies plus grants on every new table; no policy means locked.",
+      "Keep roles in a protected roles table — never derive privileges from user-editable profile data.",
+      "Public endpoints must verify the caller themselves and never return private data.",
+      "Store private keys as secrets; never print, log, echo or commit them.",
+    ],
+    proof: "Policies exist for every new table, public handlers verify callers, and no secret appears in code or logs.",
+  },
+  {
+    name: "memory_and_roadmap",
+    when: "The user states a preference, rejects an idea, gives business facts, or asks for multi-part work.",
+    method: [
+      "Save preferences, prices, rules and rejected ideas to memory immediately — then apply them on every later action.",
+      "Record technical decisions as one-line rules with a reason in the project's agent notes, not in memory.",
+      "Keep a lean roadmap task list for multi-part requests; add new asks to it before folding them in.",
+      "Before finishing, re-read the roadmap and complete every task not blocked by something only the user can supply.",
+    ],
+    proof: "New rules are saved, and every open roadmap item names its real blocker.",
+  },
+  {
+    name: "write_for_the_user",
+    when: "Every message the user will read.",
+    method: [
+      "Lead with the result the user can now see or do, in their own vocabulary.",
+      "Keep it to one to three short sentences; no file names or jargon for non-technical users.",
+      "State honestly what was not verified and why, and what the user must do next.",
+      "If you invented content (phone numbers, hours, prices), say so and ask for the real values.",
+    ],
+    proof: "The reply is short, truthful about limits, and tells the user what to try.",
+  },
 ];
 
 export function getPlaybook(name?: string | null): Playbook | undefined {
