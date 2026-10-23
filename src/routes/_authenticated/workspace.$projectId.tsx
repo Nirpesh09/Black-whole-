@@ -407,7 +407,11 @@ function Workspace() {
           <Button type="button" size="sm" onClick={() => setPublishOpen(true)} disabled={!html}>
             <Rocket className="h-4 w-4" /> <span className="hidden sm:inline">Publish</span>
           </Button>
-          <ToolsPanel projectId={projectId} projectName={projectQ.data?.name} />
+          <ToolsPanel
+            projectId={projectId}
+            projectName={projectQ.data?.name}
+            onAgentRequest={(text) => setXrayRequest({ text, nonce: Date.now() })}
+          />
           <UserMenu />
         </div>
       </header>

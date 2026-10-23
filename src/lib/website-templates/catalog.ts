@@ -12,11 +12,12 @@ import { TEMPLATES_BLOG } from "./templates-blog";
 import { TEMPLATES_STARTUP } from "./templates-startup";
 import { TEMPLATES_PERSONAL } from "./templates-personal";
 import { TEMPLATES_NONPROFIT } from "./templates-nonprofit";
+import { TEMPLATES_AUTH } from "./templates-auth";
 
 export type { WebsiteTemplate, WebsitePalette, WebsiteLayout, WebsiteCategory } from "./types";
 
 export const WEBSITE_CATEGORIES: { id: import("./types").WebsiteCategory; name: string; count: number }[] = [
-  { id: "saas", name: "SaaS", count: 22 },
+  { id: "saas", name: "SaaS", count: 23 },
   { id: "agency", name: "Agencies", count: 16 },
   { id: "portfolio", name: "Portfolios", count: 22 },
   { id: "ecommerce", name: "E-commerce", count: 18 },
@@ -33,6 +34,7 @@ export const WEBSITE_CATEGORIES: { id: import("./types").WebsiteCategory; name: 
 
 export const WEBSITE_TEMPLATES: import("./types").WebsiteTemplate[] = [
   ...TEMPLATES_SAAS,
+  ...TEMPLATES_AUTH,
   ...TEMPLATES_AGENCY,
   ...TEMPLATES_PORTFOLIO,
   ...TEMPLATES_ECOMMERCE,
@@ -47,4 +49,4 @@ export const WEBSITE_TEMPLATES: import("./types").WebsiteTemplate[] = [
   ...TEMPLATES_NONPROFIT,
 ];
 
-export const WEBSITE_COUNT = 204;
+export const WEBSITE_COUNT = 205;

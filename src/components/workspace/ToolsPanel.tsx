@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Wrench, KeyRound, Settings2, Database, Activity, ShieldCheck,
   Rocket, Plug, X, Plus, Pencil, Trash2, Eye, EyeOff, Copy, Check,
-  RefreshCw, Globe, Lock, ChevronRight, ExternalLink, Loader2,
+  RefreshCw, Globe, Lock, ChevronRight, ExternalLink, Loader2, LogIn,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,21 +15,33 @@ import {
   listSecrets, addSecret, updateSecret, deleteSecret,
   listConfigs, upsertConfig, deleteConfig,
 } from "@/lib/project-secrets.functions";
+import { buildAddLoginBrief } from "@/lib/site-auth-brief";
 import { getSiteVisitors } from "@/lib/site-analytics.functions";
 
-type Section = "secrets" | "configs" | "database" | "monitoring" | "security" | "publishing" | "integrations";
+type Section = "secrets" | "configs" | "database" | "login" | "monitoring" | "security" | "publishing" | "integrations";
 
 const SECTIONS: { id: Section; label: string; icon: typeof KeyRound }[] = [
   { id: "secrets", label: "Secrets", icon: KeyRound },
   { id: "configs", label: "Configurations", icon: Settings2 },
   { id: "database", label: "Database", icon: Database },
+  { id: "login", label: "Login", icon: LogIn },
   { id: "monitoring", label: "Monitoring", icon: Activity },
   { id: "security", label: "Security", icon: ShieldCheck },
   { id: "publishing", label: "Publishing", icon: Rocket },
   { id: "integrations", label: "Integrations", icon: Plug },
 ];
 
-export function ToolsPanel({ projectId, projectName }: { projectId: string; projectName?: string }) {
+export function ToolsPanel({
+  projectId,
+  projectName,
+  onAgentRequest,
+}: {
+  projectId: string;
+  projectName?: string;
+  /** Sends a prompt into the workspace chat as the next agent run — the same
+   *  channel the X-Ray picker uses (workspace state → BuildChat sendMessage). */
+  onAgentRequest: (text: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<Section>("secrets");
 
@@ -88,6 +100,15 @@ export function ToolsPanel({ projectId, projectName }: { projectId: string; proj
                   {section === "secrets" && <SecretsSection projectId={projectId} />}
                   {section === "configs" && <ConfigsSection projectId={projectId} />}
                   {section === "database" && <DatabaseSection projectId={projectId} />}
+                  {section === "login" && (
+                    <LoginSection
+                      projectId={projectId}
+                      onAddLogin={(brief) => {
+                        onAgentRequest(brief);
+                        setOpen(false);
+                      }}
+                    />
+                  )}
                   {section === "monitoring" && <MonitoringSection projectId={projectId} />}
                   {section === "security" && <SecuritySection />}
                   {section === "publishing" && <PublishingSection projectId={projectId} />}
@@ -453,6 +474,98 @@ function DatabaseSection({ projectId }: { projectId: string }) {
         ))}
       </div>
       <p className="mt-3 text-[11px] text-zinc-600">Row-level security is enabled on all user tables. Only you can read your rows.</p>
+    </div>
+  );
+}
+
+// ─── Login ──────────────────────────────────────────────────────────────────
+// Sign-in for the generated site. Connection state is read from exactly the
+// same source as the Database section (SUPABASE_URL config + SUPABASE_ANON_KEY
+// secret, same react-query keys, so both sections always agree). The button
+// sends the canonical brief from @/lib/site-auth-brief into the workspace
+// chat through onAgentRequest — the X-Ray channel into BuildChat's
+// sendMessage — so it starts a real agent run, never a local fake action.
+
+function LoginSection({
+  projectId,
+  onAddLogin,
+}: {
+  projectId: string;
+  onAddLogin: (brief: string) => void;
+}) {
+  const listSecretsFn = useServerFn(listSecrets);
+  const listConfigsFn = useServerFn(listConfigs);
+
+  const { data: secretsData, isLoading: secretsLoading } = useQuery({
+    queryKey: ["project-secrets", projectId],
+    queryFn: () => listSecretsFn({ data: { projectId } }),
+  });
+  const { data: configsData, isLoading: configsLoading } = useQuery({
+    queryKey: ["project-configs", projectId],
+    queryFn: () => listConfigsFn({ data: { projectId } }),
+  });
+
+  const secretKeys = new Set(((secretsData as any)?.secrets ?? []).map((s: { key: string }) => s.key));
+  const configMap = new Map(((configsData as any)?.configs ?? []).map((c: { key: string; value: string; id: string }) => [c.key, c]));
+  const connectedUrl = (configMap.get("SUPABASE_URL") as { value: string } | undefined)?.value ?? null;
+  const isConnected = !!connectedUrl && secretKeys.has("SUPABASE_ANON_KEY");
+  const isLoading = secretsLoading || configsLoading;
+
+  const doAddLogin = () => {
+    onAddLogin(buildAddLoginBrief({ hasDatabase: isConnected }));
+    toast.success("Sent to the agent — it will add sign-in to your site");
+  };
+
+  return (
+    <div>
+      <h3 className="text-sm font-semibold text-white">Login</h3>
+      <p className="mt-1 text-xs text-zinc-500">
+        User accounts for your published site — sign-up, sign-in and sign-out, powered by Supabase Auth in your own database.
+      </p>
+
+      <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Database className="h-4 w-4 text-zinc-300" />
+            <span className="text-xs font-semibold text-white">Database for accounts</span>
+          </div>
+          {isLoading ? (
+            <span className="text-[11px] text-zinc-500">Checking…</span>
+          ) : isConnected ? (
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-200">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" /> Connected
+            </span>
+          ) : (
+            <span className="text-[11px] text-zinc-500">Not connected</span>
+          )}
+        </div>
+        {isConnected && connectedUrl && (
+          <p className="mt-2 truncate font-mono text-[11px] text-zinc-400">{connectedUrl}</p>
+        )}
+        {!isLoading && !isConnected && (
+          <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
+            No database connected yet. The agent will start with the connect step
+            (Tools → Database), then add sign-in.
+          </p>
+        )}
+      </div>
+
+      <Button size="sm" className="mt-4 w-full" onClick={doAddLogin} disabled={isLoading}>
+        <LogIn className="h-3.5 w-3.5" /> Add sign-in to this site
+      </Button>
+      <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">
+        This sends the sign-in build brief to the agent in the chat — the run starts there,
+        with your site's current design. Your site's users live in your own Supabase project
+        (Supabase → Authentication → Users), separate from your Black Whole account.
+      </p>
+
+      <Link
+        to="/docs/authentication"
+        className="mt-4 flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs text-zinc-300 hover:text-white"
+      >
+        <span>How sign-in works for your site</span>
+        <ChevronRight className="h-4 w-4" />
+      </Link>
     </div>
   );
 }
