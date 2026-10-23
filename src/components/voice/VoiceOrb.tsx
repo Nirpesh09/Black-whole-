@@ -53,7 +53,7 @@ const PHASE_LABEL: Record<Phase, string> = {
   thinking: "Thinking…",
   speaking: "Speaking…",
   building: "Building your project…",
-  "needs-tap": "Tap here to allow the microphone",
+  "needs-tap": "Microphone is off — you can type below",
   unsupported: "Voice is not supported in this browser — type below",
 };
 
@@ -85,6 +85,37 @@ function pickTtsVoice(gender: VoiceGender): SpeechSynthesisVoice | null {
   return voices.find((v) => genderOk(v)) ?? voices[0] ?? null;
 }
 
+/* The browser's microphone pop-up is the FIRST thing a user meets: the
+   moment the app loads, ask for the microphone once. After the user
+   allows it, the agent simply listens — nobody taps anything to enable
+   listening. The probe stream is stopped immediately; it only secures
+   the permission grant. If the user denies it, the typed box still
+   works and nothing asks again. */
+let micPrimed = false;
+function primeMicrophone() {
+  if (micPrimed) return;
+  micPrimed = true;
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+  const ask = () => {
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((s) => s.getTracks().forEach((t) => t.stop()))
+      .catch(() => {
+        /* denied or dismissed — typing still works */
+      });
+  };
+  if (navigator.permissions?.query) {
+    navigator.permissions
+      .query({ name: "microphone" as PermissionName })
+      .then((st) => {
+        if (st.state === "prompt") ask();
+      })
+      .catch(ask);
+  } else {
+    ask();
+  }
+}
+
 export function VoiceOrb({
   open,
   onClose,
@@ -112,6 +143,10 @@ export function VoiceOrb({
   runError?: string | null;
 }) {
   const turn = useServerFn(voiceAgentTurn);
+  // Ask for the microphone up front, on page load (see primeMicrophone).
+  useEffect(() => {
+    primeMicrophone();
+  }, []);
   const [phase, setPhase] = useState<Phase>("starting");
   const [heard, setHeard] = useState("");
   const [interim, setInterim] = useState("");
@@ -487,13 +522,7 @@ export function VoiceOrb({
       <div className="pointer-events-none flex justify-center px-3 pb-5">
         <div className="pointer-events-auto w-[min(700px,94vw)] rounded-[28px] border border-white/12 bg-black/55 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:p-5">
           <div className="flex items-center justify-between gap-3">
-            <div
-              className={`flex items-center gap-2 text-[13px] font-medium text-white ${
-                phase === "needs-tap" ? "cursor-pointer" : ""
-              }`}
-              onClick={phase === "needs-tap" ? () => startListening() : undefined}
-              title={phase === "needs-tap" ? "Allow the microphone" : undefined}
-            >
+            <div className="flex items-center gap-2 text-[13px] font-medium text-white">
               <span
                 className={`h-2 w-2 rounded-full ${
                   phase === "listening"
