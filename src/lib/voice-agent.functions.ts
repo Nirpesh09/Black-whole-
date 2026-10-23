@@ -49,6 +49,9 @@ type VoiceReply = {
   action: VoiceAction;
   voice: "male" | "female" | null;
   configured: boolean;
+  /** True when the brain failed on a rate limit / transient error and the
+   *  client should quietly retry the same turn after a pause. */
+  retryable?: boolean;
 };
 
 const TurnInput = z.object({
@@ -138,7 +141,7 @@ async function loadContext(
         (projects.length
           ? projects
               .map((p) => {
-                const excerpt = p.prompt.trim().replace(/\s+/g, " ").slice(0, 140);
+                const excerpt = p.prompt.trim().replace(/\s+/g, " ").slice(0, 100);
                 return (
                   `"${p.name}" [id: ${p.id}] (status: ${p.status})` +
                   (excerpt ? ` — original request: "${excerpt}"` : "")
@@ -324,6 +327,7 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
           action: null,
           voice: null,
           configured: true,
+          retryable: res.status === 429 || res.status >= 500,
         };
       }
       const json = (await res.json()) as {
@@ -385,6 +389,7 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
         action: null,
         voice: null,
         configured: true,
+        retryable: true,
       };
     }
   });

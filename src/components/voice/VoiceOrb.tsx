@@ -357,17 +357,37 @@ export function VoiceOrb({
       stopListening();
       setHeard(transcript === "(session started)" ? "" : transcript);
       setPhaseBoth("thinking");
-      let reply: { say: string; action: VoiceAction; voice?: VoiceGender | null };
-      try {
-        reply = await turn({
+      let reply: {
+        say: string;
+        action: VoiceAction;
+        voice?: VoiceGender | null;
+        retryable?: boolean;
+      };
+      const askBrain = () =>
+        turn({
           data: {
             transcript,
             history: historyRef.current.slice(-8),
             projectId: projectId ?? null,
           },
         });
+      try {
+        reply = await askBrain();
       } catch {
-        reply = { say: "I could not think just then. Please say that once more.", action: null, voice: null };
+        reply = { say: "I could not think just then. Please say that once more.", action: null, voice: null, retryable: true };
+      }
+      // The free brain rate-limits in bursts (about one full turn a
+      // minute): instead of failing the turn, wait out the window and
+      // ask once more — the user just sees a longer "Thinking…".
+      if (reply.retryable && sessionRef.current === session) {
+        setSay("One moment — the brain is busy, still trying…");
+        await new Promise((r) => setTimeout(r, 20_000));
+        if (sessionRef.current !== session) return;
+        try {
+          reply = await askBrain();
+        } catch {
+          reply = { say: "I could not think just then. Please say that once more.", action: null, voice: null };
+        }
       }
       if (sessionRef.current !== session) return;
       // One run at a time: never stack a second build/edit dispatch on top
