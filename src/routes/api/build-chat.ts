@@ -3106,7 +3106,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   error: message,
                   phase: "build",
                 });
-                throw new Error(`Build failed — no files were written. ${message}`);
+                throw new Error(`Build failed — no files were written. ${message} Do not call build_website again in this run — write the site yourself with write_file, one file per call, starting with index.html, then styles.css, then script.js.`);
               }
 
               emitStep({

@@ -370,8 +370,9 @@ export type PremiumBuild = {
   refineNotes?: string[];
   refineSkipped?: string;
   /**
-   * Non-game per-file flow only: files that failed BOTH generation attempts
-   * and are missing from `files`. The caller still persists + previews the
+   * Non-game per-file flow only: files that failed generation on every
+   * attempt (or were deferred when the whole-draft budget ran out) and
+   * are missing from `files`. The caller still persists + previews the
    * partial set and tells the model which files to write itself. Always
    * empty for game builds and for complete site builds.
    */
@@ -528,8 +529,11 @@ ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     // 300s timeout. Free-pool providers are SLOW rather than dead, so a
     // full multi-file draft regularly outlived the caller's 600s stream
     // cap and EVERYTHING was lost. Generating file by file bounds each
-    // call to 180s, and onFile persists each file the moment it exists —
-    // a cut stream now loses at most the file in flight.
+    // attempt to 150s, and onFile persists each file the moment it
+    // exists — a cut stream now loses at most the file in flight. A
+    // whole-draft budget (below) also bounds the loop itself: when it is
+    // spent, the remaining files are deferred to the caller's write_file
+    // follow-ups instead of burning the rest of the stream in here.
     const rawList = a?.files?.length
       ? a.files
       : ["index.html", "styles.css", "script.js"];
@@ -553,6 +557,16 @@ ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     // the rotation instead of hammering the same stalled one.
     let providerIdx = 0;
     let lastErr: unknown = null;
+    // Whole-draft wall-clock budget. The caller's stream is capped at
+    // ~600s and the analysis step has already spent part of it; if slow
+    // providers burn the rest inside this one tool call, the run is cut
+    // with nothing to show. Once the budget is spent, every remaining
+    // non-entry file is reported via failedFiles and the partial set
+    // (already persisted through onFile) ships — the agent writes the
+    // missing files itself in the same run. The entry file is exempt:
+    // without it there is no site at all, so it always gets its attempts.
+    const genStart = Date.now();
+    const GEN_BUDGET_MS = 360_000;
 
     const fileSystem = (path: string) =>
       `You are Black Whole, a senior product engineer who ships premium marketing sites.
@@ -561,6 +575,13 @@ The project is multi-file: index.html is the entry point and links siblings with
 ${PREMIUM_BUILD_RULES}`;
 
     for (const path of orderedPaths) {
+      if (path !== entryPath && Date.now() - genStart > GEN_BUDGET_MS) {
+        failedFiles.push(path);
+        console.error(
+          `[buildPremiumSite] ${path}: generation budget spent — deferring to the agent's own write_file`,
+        );
+        continue;
+      }
       // Sibling context: every later file is written against the finished
       // index.html so nav, design tokens and class names line up across
       // the whole set (styles.css and script.js included).
@@ -579,17 +600,30 @@ Project files (the complete set — you are writing ONLY ${path} now): ${ordered
 ${sibling ? `\n${indexPath} has already been written — match its structure, navigation and class names exactly:\n--- ${indexPath} ---\n${sibling.slice(0, 9000)}\n` : ""}
 Write the complete raw content of ${path} now — nothing else.`;
       let content: string | null = null;
-      for (let attempt = 0; attempt < 2 && content === null; attempt++) {
+      // The entry file is existential (no entry, no site), so it gets a
+      // third attempt across the rotation; every other file gets two.
+      const maxAttempts = path === entryPath ? 3 : 2;
+      for (let attempt = 0; attempt < maxAttempts && content === null; attempt++) {
+        if (
+          attempt > 0 &&
+          path !== entryPath &&
+          Date.now() - genStart > GEN_BUDGET_MS
+        ) {
+          console.error(
+            `[buildPremiumSite] ${path}: generation budget spent before retry — deferring to the agent's own write_file`,
+          );
+          break;
+        }
         const entry =
           resolvedProviders[(providerIdx + attempt) % resolvedProviders.length] ??
           resolvedProviders[0];
         try {
           const result = streamText({
             model: entry.provider,
-            // One file is a bounded unit of work: 180s is generous for a
+            // One file is a bounded unit of work: 150s is generous for a
             // single file and keeps a stalled provider from eating the
             // caller's whole budget the way the 300s monolith did.
-            abortSignal: AbortSignal.timeout(180_000),
+            abortSignal: AbortSignal.timeout(150_000),
             maxOutputTokens: 32768,
             providerOptions: getModelProviderOptions(entry.modelId) as any,
             system: fileSystem(path),
