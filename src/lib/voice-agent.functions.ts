@@ -272,24 +272,34 @@ export const voiceAgentTurn = createServerFn({ method: "POST" })
     ];
 
     try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: `${SYSTEM}\n\nACCOUNT CONTEXT:\n${contextText}` }] },
-            contents,
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.6,
-              maxOutputTokens: 800,
-            },
-          }),
-          signal: AbortSignal.timeout(30_000),
-        },
-      );
+      // One automatic retry on a rate limit or a transient Gemini error —
+      // the free tier throws brief 429/503s that a single retry clears.
+      const callGemini = () =>
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: `${SYSTEM}\n\nACCOUNT CONTEXT:\n${contextText}` }] },
+              contents,
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0.6,
+                maxOutputTokens: 800,
+              },
+            }),
+            signal: AbortSignal.timeout(30_000),
+          },
+        );
+      let res = await callGemini();
+      if (!res.ok && (res.status === 429 || res.status >= 500)) {
+        console.error(`[voice-agent] Gemini ${res.status} — retrying once`);
+        await new Promise((r) => setTimeout(r, 1200));
+        res = await callGemini();
+      }
       if (!res.ok) {
+        console.error(`[voice-agent] Gemini failed with status ${res.status}`);
         return {
           say: "I could not reach my brain just now. Please try that again in a moment.",
           action: null,

@@ -1,18 +1,9 @@
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useMotionValue } from "motion/react";
 import { Check, Loader2, SendHorizontal, Volume2, VolumeX, X } from "lucide-react";
+import { VoiceOrb as VoiceOrbVisual } from "@/components/ui/voice-orb";
 import { voiceAgentTurn, type VoiceAction } from "@/lib/voice-agent.functions";
-import type { GeometricOrbConfig } from "./GeometricOrb";
-
-// The 3D orb (three.js) is heavy — load it only when the voice agent opens.
-const GeometricOrb = lazy(() => import("./GeometricOrb"));
 
 export type VoiceStep = { label: string; state: "done" | "active" | "pending" };
 
@@ -55,16 +46,6 @@ function getRecognitionCtor(): (new () => RecognitionLike) | null {
   };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
-
-const ORB_BY_PHASE: Record<string, GeometricOrbConfig> = {
-  starting: { color: "#eeeeee", speed: 20 },
-  listening: { color: "#4fd1a5", speed: 7, squiggleAmount: 0.07, squiggleSpeed: 3.5 },
-  thinking: { color: "#5c8dff", speed: 5, squiggleAmount: 0.05 },
-  speaking: { color: "#eeeeee", speed: 10, squiggleAmount: 0.1, squiggleSpeed: 4 },
-  building: { color: "#ffb86b", speed: 12, squiggleAmount: 0.06 },
-  "needs-tap": { color: "#eeeeee", speed: 20 },
-  unsupported: { color: "#eeeeee", speed: 20 },
-};
 
 const PHASE_LABEL: Record<Phase, string> = {
   starting: "Waking up…",
@@ -159,6 +140,81 @@ export function VoiceOrb({
   runErrorRef.current = runError ?? null;
   voiceGenderRef.current = voiceGender;
   historyRef.current = history;
+
+  /* ── Orb activity feed ────────────────────────────────────────────────
+     The beui liquid orb takes a 0–1 activity level. While listening it is
+     driven by the user's REAL mic level (a private analyser — the visual
+     component itself never touches the microphone); while speaking it
+     follows a voice-like envelope; otherwise a slow, calm pulse. */
+  const orbActivity = useMotionValue(0);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let stream: MediaStream | null = null;
+    let ctx: AudioContext | null = null;
+    let cancelled = false;
+    if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((s) => {
+          if (cancelled) {
+            s.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          stream = s;
+          const AC =
+            window.AudioContext ??
+            (window as unknown as { webkitAudioContext?: typeof AudioContext })
+              .webkitAudioContext;
+          if (!AC) return;
+          ctx = new AC();
+          const src = ctx.createMediaStreamSource(s);
+          const an = ctx.createAnalyser();
+          an.fftSize = 512;
+          src.connect(an);
+          analyserRef.current = an;
+        })
+        .catch(() => {
+          /* mic level unavailable — the orb animates from the phase alone */
+        });
+    }
+    return () => {
+      cancelled = true;
+      analyserRef.current = null;
+      stream?.getTracks().forEach((t) => t.stop());
+      void ctx?.close().catch(() => {});
+    };
+  }, [open ]);
+
+  useEffect(() => {
+    if (!open) return;
+    let raf = 0;
+    const buf = new Uint8Array(new ArrayBuffer(512));
+    const tick = (t: number) => {
+      const p = phaseRef.current;
+      let v = 0.07 + 0.03 * Math.sin(t / 1400);
+      if (p === "speaking") {
+        v = 0.5 + 0.26 * Math.sin(t / 130) * Math.sin(t / 457) + 0.1 * Math.sin(t / 61);
+      } else if (p === "thinking" || p === "building") {
+        v = 0.22 + 0.07 * Math.sin(t / 300);
+      } else if (p === "listening") {
+        const an = analyserRef.current;
+        if (an) {
+          an.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (const b of buf) sum += ((b - 128) / 128) ** 2;
+          v = Math.sqrt(sum / buf.length) * 3.2;
+        } else {
+          v = 0.3 + 0.12 * Math.sin(t / 700);
+        }
+      }
+      orbActivity.set(Math.max(0, Math.min(1, v)));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [open, orbActivity]);
 
   const setPhaseBoth = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -401,8 +457,6 @@ export function VoiceOrb({
 
   if (!open) return null;
 
-  const orbConfig = ORB_BY_PHASE[phase] ?? ORB_BY_PHASE.starting;
-
   return (
     <div className="fixed inset-0 z-[90] flex flex-col bg-black">
       {/* Close */}
@@ -420,17 +474,13 @@ export function VoiceOrb({
         </div>
       )}
 
-      {/* Orb */}
-      <div className="relative min-h-0 flex-1">
-        <Suspense
-          fallback={
-            <div className="flex h-full items-center justify-center">
-              <div className="h-40 w-40 animate-pulse rounded-full border border-white/25" />
-            </div>
-          }
-        >
-          <GeometricOrb config={{ ...orbConfig, enableZoom: false }} />
-        </Suspense>
+      {/* Orb — the beui liquid sphere, fed the live activity level */}
+      <div className="relative flex min-h-0 flex-1 items-center justify-center" aria-hidden>
+        <VoiceOrbVisual
+          activity={orbActivity}
+          aria-label="Voice agent"
+          className="w-[min(62vw,320px)]"
+        />
       </div>
 
       {/* Glass panel — transcript, reply and live build steps */}
