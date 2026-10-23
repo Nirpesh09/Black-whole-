@@ -284,6 +284,22 @@ export async function enforceAdminGate(args: {
   const intel = await ipIntel(ip);
   if (intel.vpn || intel.proxy || intel.tor) {
     const kind = [intel.vpn && "VPN", intel.proxy && "proxy", intel.tor && "Tor"].filter(Boolean).join("/");
+    if (args.isOwner) {
+      // The owner is never hard-locked out of their own console by an
+      // IP-intelligence flag: carrier CGNAT ranges are routinely mis-flagged
+      // as proxy/VPN exits. A flagged owner is routed through the bootstrap
+      // trust path instead — the biometric path still demands a verified
+      // passkey before a grant is minted, and the code path still demands
+      // the emailed step-up. Everyone else keeps the hard block below.
+      const fingerprint = fingerprintOf(args.headers, args.clientSignal);
+      if (log) {
+        await admin.logAttempt({
+          userId: args.userId, email: args.email, ip, ua, outcome: "denied",
+          detail: `ALERT: owner on flagged ${kind} exit — routed to step-up${intel.country ? ` · ${intel.country}` : ""}${intel.city ? `, ${intel.city}` : ""}`,
+        });
+      }
+      return { ok: true, bootstrap: true, intel, fingerprint };
+    }
     if (log) {
       await admin.logAttempt({
         userId: args.userId, email: args.email, ip, ua, outcome: "blocked",

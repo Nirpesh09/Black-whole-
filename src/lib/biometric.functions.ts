@@ -205,8 +205,10 @@ export const finishBiometricVerification = createServerFn({ method: "POST" })
       });
       if (!gate.ok) return { ok: false as const, error: gate.error };
       if (gate.bootstrap) {
-        // Owner's first browser: a verified platform biometric (Face ID / fingerprint)
-        // on the correct domain, with no VPN, is strong enough to trust this browser.
+        // Owner's first browser (or an owner on an IP-flagged connection): a
+        // verified platform biometric (Face ID / fingerprint) on the correct
+        // domain is strong enough to trust this browser. The entry is logged
+        // and an alert email is sent below.
         await device.rememberDevice(context.userId, gate.fingerprint, ua, ip, gate.intel.country);
         try {
           const { sendTemplateEmail } = await import("./email-templates/send-email");

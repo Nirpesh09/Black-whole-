@@ -261,6 +261,11 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const gisNonceRef = useRef<string | null>(null);
   const gisReadyRef = useRef(false);
   const [gisReady, setGisReady] = useState(false);
+  // True only once Google's button has actually rendered inside the overlay.
+  // Until then the overlay must not capture taps — an empty invisible layer
+  // over the styled button would swallow every click and the button would
+  // look dead (the styled button's own bridge fallback handles the tap).
+  const [gisRendered, setGisRendered] = useState(false);
   const googleBusyRef = useRef(false);
   const googleWrapRef = useRef<HTMLDivElement | null>(null);
   const googleGisRef = useRef<HTMLDivElement | null>(null);
@@ -358,15 +363,34 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     if (!gisReady || authStep !== "email") return;
     const host = googleGisRef.current;
     const wrap = googleWrapRef.current;
-    if (!host || !wrap || host.childElementCount > 0) return;
+    if (!host || !wrap) return;
+    if (host.childElementCount > 0) {
+      setGisRendered(true);
+      return;
+    }
     if (!window.google?.accounts?.id) return;
-    window.google.accounts.id.renderButton(host, {
-      theme: "filled_black",
-      size: "large",
-      text: "signin_with",
-      shape: "pill",
-      width: Math.max(wrap.clientWidth, 120),
+    setGisRendered(false);
+    // The SDK normally injects its iframe during renderButton; observe as a
+    // belt-and-braces so the overlay only starts capturing taps once the
+    // button is really there.
+    const observer = new MutationObserver(() => {
+      if (host.childElementCount > 0) setGisRendered(true);
     });
+    observer.observe(host, { childList: true });
+    try {
+      window.google.accounts.id.renderButton(host, {
+        theme: "filled_black",
+        size: "large",
+        text: "signin_with",
+        shape: "pill",
+        width: Math.max(wrap.clientWidth, 120),
+      });
+      if (host.childElementCount > 0) setGisRendered(true);
+    } catch {
+      // GIS failed to render — leave the overlay click-through so the
+      // styled button's bridge fallback stays reachable.
+    }
+    return () => observer.disconnect();
   }, [gisReady, authStep]);
   const confettiRef = useRef<ConfettiRef>(null);
 
@@ -707,7 +731,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                         <BlurFade delay={0.25 * 3}><div className="flex items-center justify-center gap-4 w-full">
                             <div ref={googleWrapRef} className="relative">
                                 <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
-                                <div ref={googleGisRef} className="absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full" />
+                                <div ref={googleGisRef} className={`absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full ${gisRendered ? "" : "pointer-events-none"}`} />
                             </div>
                             <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading}><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
                         </div></BlurFade>
