@@ -16,11 +16,13 @@ import { Route as AdsensePolicyRouteImport } from './routes/adsense-policy'
 import { Route as AnimationsRouteImport } from './routes/animations'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BlogRouteImport } from './routes/blog'
+import { Route as ChangelogRouteImport } from './routes/changelog'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as IssueRouteImport } from './routes/issue'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PeopleRouteImport } from './routes/people'
@@ -49,6 +51,7 @@ import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
 import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
+import { Route as ApiSiteViewRouteImport } from './routes/api/site-view'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
@@ -57,14 +60,18 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsAgentCommandsRouteImport } from './routes/docs.agent-commands'
 import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
+import { Route as DocsAuthenticationRouteImport } from './routes/docs.authentication'
 import { Route as DocsCheckpointsRouteImport } from './routes/docs.checkpoints'
 import { Route as DocsConnectorsRouteImport } from './routes/docs.connectors'
 import { Route as DocsCreditsRouteImport } from './routes/docs.credits'
+import { Route as DocsDatabaseRouteImport } from './routes/docs.database'
+import { Route as DocsDomainsRouteImport } from './routes/docs.domains'
 import { Route as DocsEditingRouteImport } from './routes/docs.editing'
 import { Route as DocsFaqRouteImport } from './routes/docs.faq'
 import { Route as DocsGettingStartedRouteImport } from './routes/docs.getting-started'
 import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
 import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
+import { Route as DocsSecretsRouteImport } from './routes/docs.secrets'
 import { Route as DocsSecurityRouteImport } from './routes/docs.security'
 import { Route as DocsToolsRouteImport } from './routes/docs.tools'
 import { Route as DocsTroubleshootingRouteImport } from './routes/docs.troubleshooting'
@@ -129,6 +136,11 @@ const BlogRoute = BlogRouteImport.update({
   path: '/blog',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChangelogRoute = ChangelogRouteImport.update({
+  id: '/changelog',
+  path: '/changelog',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -152,6 +164,11 @@ const FaqRoute = FaqRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IssueRoute = IssueRouteImport.update({
@@ -297,6 +314,11 @@ const ApiSiteAlertRoute = ApiSiteAlertRouteImport.update({
   path: '/api/site-alert',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSiteViewRoute = ApiSiteViewRouteImport.update({
+  id: '/api/site-view',
+  path: '/api/site-view',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSuperagentChatRoute = ApiSuperagentChatRouteImport.update({
   id: '/api/superagent-chat',
   path: '/api/superagent-chat',
@@ -337,6 +359,11 @@ const DocsApiKeysRoute = DocsApiKeysRouteImport.update({
   path: '/api-keys',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsAuthenticationRoute = DocsAuthenticationRouteImport.update({
+  id: '/authentication',
+  path: '/authentication',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsCheckpointsRoute = DocsCheckpointsRouteImport.update({
   id: '/checkpoints',
   path: '/checkpoints',
@@ -350,6 +377,16 @@ const DocsConnectorsRoute = DocsConnectorsRouteImport.update({
 const DocsCreditsRoute = DocsCreditsRouteImport.update({
   id: '/credits',
   path: '/credits',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsDatabaseRoute = DocsDatabaseRouteImport.update({
+  id: '/database',
+  path: '/database',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsDomainsRoute = DocsDomainsRouteImport.update({
+  id: '/domains',
+  path: '/domains',
   getParentRoute: () => DocsRoute,
 } as any)
 const DocsEditingRoute = DocsEditingRouteImport.update({
@@ -375,6 +412,11 @@ const DocsPromptingRoute = DocsPromptingRouteImport.update({
 const DocsPublishingRoute = DocsPublishingRouteImport.update({
   id: '/publishing',
   path: '/publishing',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsSecretsRoute = DocsSecretsRouteImport.update({
+  id: '/secrets',
+  path: '/secrets',
   getParentRoute: () => DocsRoute,
 } as any)
 const DocsSecurityRoute = DocsSecurityRouteImport.update({
@@ -541,11 +583,13 @@ export interface FileRoutesByFullPath {
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
   '/blog': typeof BlogRouteWithChildren
+  '/changelog': typeof ChangelogRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
   '/docs': typeof DocsRouteWithChildren
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
   '/issue': typeof IssueRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
@@ -574,6 +618,7 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
+  '/api/site-view': typeof ApiSiteViewRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
@@ -581,14 +626,18 @@ export interface FileRoutesByFullPath {
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
   '/docs/credits': typeof DocsCreditsRoute
+  '/docs/database': typeof DocsDatabaseRoute
+  '/docs/domains': typeof DocsDomainsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/secrets': typeof DocsSecretsRoute
   '/docs/security': typeof DocsSecurityRoute
   '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
@@ -627,10 +676,12 @@ export interface FileRoutesByTo {
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
   '/blog': typeof BlogRouteWithChildren
+  '/changelog': typeof ChangelogRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
   '/issue': typeof IssueRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
@@ -658,6 +709,7 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
+  '/api/site-view': typeof ApiSiteViewRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
@@ -665,14 +717,18 @@ export interface FileRoutesByTo {
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
   '/docs/credits': typeof DocsCreditsRoute
+  '/docs/database': typeof DocsDatabaseRoute
+  '/docs/domains': typeof DocsDomainsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/secrets': typeof DocsSecretsRoute
   '/docs/security': typeof DocsSecurityRoute
   '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
@@ -713,11 +769,13 @@ export interface FileRoutesById {
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
   '/blog': typeof BlogRouteWithChildren
+  '/changelog': typeof ChangelogRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
   '/docs': typeof DocsRouteWithChildren
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
   '/issue': typeof IssueRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
@@ -746,6 +804,7 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
+  '/api/site-view': typeof ApiSiteViewRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth_/github': typeof AuthGithubRoute
@@ -753,14 +812,18 @@ export interface FileRoutesById {
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
   '/docs/api-keys': typeof DocsApiKeysRoute
+  '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
   '/docs/credits': typeof DocsCreditsRoute
+  '/docs/database': typeof DocsDatabaseRoute
+  '/docs/domains': typeof DocsDomainsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/secrets': typeof DocsSecretsRoute
   '/docs/security': typeof DocsSecurityRoute
   '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
@@ -801,11 +864,13 @@ export interface FileRouteTypes {
     | '/animations'
     | '/auth'
     | '/blog'
+    | '/changelog'
     | '/contact'
     | '/cookies'
     | '/docs'
     | '/faq'
     | '/forgot-password'
+    | '/help'
     | '/issue'
     | '/mcp'
     | '/people'
@@ -834,6 +899,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/report-error'
     | '/api/site-alert'
+    | '/api/site-view'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
@@ -841,14 +907,18 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
+    | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
     | '/docs/credits'
+    | '/docs/database'
+    | '/docs/domains'
     | '/docs/editing'
     | '/docs/faq'
     | '/docs/getting-started'
     | '/docs/prompting'
     | '/docs/publishing'
+    | '/docs/secrets'
     | '/docs/security'
     | '/docs/tools'
     | '/docs/troubleshooting'
@@ -887,10 +957,12 @@ export interface FileRouteTypes {
     | '/animations'
     | '/auth'
     | '/blog'
+    | '/changelog'
     | '/contact'
     | '/cookies'
     | '/faq'
     | '/forgot-password'
+    | '/help'
     | '/issue'
     | '/mcp'
     | '/people'
@@ -918,6 +990,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/report-error'
     | '/api/site-alert'
+    | '/api/site-view'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth/github'
@@ -925,14 +998,18 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
+    | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
     | '/docs/credits'
+    | '/docs/database'
+    | '/docs/domains'
     | '/docs/editing'
     | '/docs/faq'
     | '/docs/getting-started'
     | '/docs/prompting'
     | '/docs/publishing'
+    | '/docs/secrets'
     | '/docs/security'
     | '/docs/tools'
     | '/docs/troubleshooting'
@@ -972,11 +1049,13 @@ export interface FileRouteTypes {
     | '/animations'
     | '/auth'
     | '/blog'
+    | '/changelog'
     | '/contact'
     | '/cookies'
     | '/docs'
     | '/faq'
     | '/forgot-password'
+    | '/help'
     | '/issue'
     | '/mcp'
     | '/people'
@@ -1005,6 +1084,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/report-error'
     | '/api/site-alert'
+    | '/api/site-view'
     | '/api/superagent-chat'
     | '/api/update-email'
     | '/auth_/github'
@@ -1012,14 +1092,18 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/docs/agent-commands'
     | '/docs/api-keys'
+    | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
     | '/docs/credits'
+    | '/docs/database'
+    | '/docs/domains'
     | '/docs/editing'
     | '/docs/faq'
     | '/docs/getting-started'
     | '/docs/prompting'
     | '/docs/publishing'
+    | '/docs/secrets'
     | '/docs/security'
     | '/docs/tools'
     | '/docs/troubleshooting'
@@ -1060,11 +1144,13 @@ export interface RootRouteChildren {
   AnimationsRoute: typeof AnimationsRoute
   AuthRoute: typeof AuthRoute
   BlogRoute: typeof BlogRouteWithChildren
+  ChangelogRoute: typeof ChangelogRoute
   ContactRoute: typeof ContactRoute
   CookiesRoute: typeof CookiesRoute
   DocsRoute: typeof DocsRouteWithChildren
   FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  HelpRoute: typeof HelpRoute
   IssueRoute: typeof IssueRoute
   McpRoute: typeof McpRoute
   PeopleRoute: typeof PeopleRoute
@@ -1083,6 +1169,7 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiReportErrorRoute: typeof ApiReportErrorRoute
   ApiSiteAlertRoute: typeof ApiSiteAlertRoute
+  ApiSiteViewRoute: typeof ApiSiteViewRoute
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
@@ -1152,6 +1239,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/changelog': {
+      id: '/changelog'
+      path: '/changelog'
+      fullPath: '/changelog'
+      preLoaderRoute: typeof ChangelogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -1185,6 +1279,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/issue': {
@@ -1383,6 +1484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSiteAlertRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/site-view': {
+      id: '/api/site-view'
+      path: '/api/site-view'
+      fullPath: '/api/site-view'
+      preLoaderRoute: typeof ApiSiteViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/superagent-chat': {
       id: '/api/superagent-chat'
       path: '/api/superagent-chat'
@@ -1439,6 +1547,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsApiKeysRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/authentication': {
+      id: '/docs/authentication'
+      path: '/authentication'
+      fullPath: '/docs/authentication'
+      preLoaderRoute: typeof DocsAuthenticationRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/checkpoints': {
       id: '/docs/checkpoints'
       path: '/checkpoints'
@@ -1458,6 +1573,20 @@ declare module '@tanstack/react-router' {
       path: '/credits'
       fullPath: '/docs/credits'
       preLoaderRoute: typeof DocsCreditsRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/database': {
+      id: '/docs/database'
+      path: '/database'
+      fullPath: '/docs/database'
+      preLoaderRoute: typeof DocsDatabaseRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/domains': {
+      id: '/docs/domains'
+      path: '/domains'
+      fullPath: '/docs/domains'
+      preLoaderRoute: typeof DocsDomainsRouteImport
       parentRoute: typeof DocsRoute
     }
     '/docs/editing': {
@@ -1493,6 +1622,13 @@ declare module '@tanstack/react-router' {
       path: '/publishing'
       fullPath: '/docs/publishing'
       preLoaderRoute: typeof DocsPublishingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/secrets': {
+      id: '/docs/secrets'
+      path: '/secrets'
+      fullPath: '/docs/secrets'
+      preLoaderRoute: typeof DocsSecretsRouteImport
       parentRoute: typeof DocsRoute
     }
     '/docs/security': {
@@ -1779,14 +1915,18 @@ const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
 interface DocsRouteChildren {
   DocsAgentCommandsRoute: typeof DocsAgentCommandsRoute
   DocsApiKeysRoute: typeof DocsApiKeysRoute
+  DocsAuthenticationRoute: typeof DocsAuthenticationRoute
   DocsCheckpointsRoute: typeof DocsCheckpointsRoute
   DocsConnectorsRoute: typeof DocsConnectorsRoute
   DocsCreditsRoute: typeof DocsCreditsRoute
+  DocsDatabaseRoute: typeof DocsDatabaseRoute
+  DocsDomainsRoute: typeof DocsDomainsRoute
   DocsEditingRoute: typeof DocsEditingRoute
   DocsFaqRoute: typeof DocsFaqRoute
   DocsGettingStartedRoute: typeof DocsGettingStartedRoute
   DocsPromptingRoute: typeof DocsPromptingRoute
   DocsPublishingRoute: typeof DocsPublishingRoute
+  DocsSecretsRoute: typeof DocsSecretsRoute
   DocsSecurityRoute: typeof DocsSecurityRoute
   DocsToolsRoute: typeof DocsToolsRoute
   DocsTroubleshootingRoute: typeof DocsTroubleshootingRoute
@@ -1797,14 +1937,18 @@ interface DocsRouteChildren {
 const DocsRouteChildren: DocsRouteChildren = {
   DocsAgentCommandsRoute: DocsAgentCommandsRoute,
   DocsApiKeysRoute: DocsApiKeysRoute,
+  DocsAuthenticationRoute: DocsAuthenticationRoute,
   DocsCheckpointsRoute: DocsCheckpointsRoute,
   DocsConnectorsRoute: DocsConnectorsRoute,
   DocsCreditsRoute: DocsCreditsRoute,
+  DocsDatabaseRoute: DocsDatabaseRoute,
+  DocsDomainsRoute: DocsDomainsRoute,
   DocsEditingRoute: DocsEditingRoute,
   DocsFaqRoute: DocsFaqRoute,
   DocsGettingStartedRoute: DocsGettingStartedRoute,
   DocsPromptingRoute: DocsPromptingRoute,
   DocsPublishingRoute: DocsPublishingRoute,
+  DocsSecretsRoute: DocsSecretsRoute,
   DocsSecurityRoute: DocsSecurityRoute,
   DocsToolsRoute: DocsToolsRoute,
   DocsTroubleshootingRoute: DocsTroubleshootingRoute,
@@ -1822,11 +1966,13 @@ const rootRouteChildren: RootRouteChildren = {
   AnimationsRoute: AnimationsRoute,
   AuthRoute: AuthRoute,
   BlogRoute: BlogRouteWithChildren,
+  ChangelogRoute: ChangelogRoute,
   ContactRoute: ContactRoute,
   CookiesRoute: CookiesRoute,
   DocsRoute: DocsRouteWithChildren,
   FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  HelpRoute: HelpRoute,
   IssueRoute: IssueRoute,
   McpRoute: McpRoute,
   PeopleRoute: PeopleRoute,
@@ -1846,6 +1992,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiReportErrorRoute: ApiReportErrorRoute,
   ApiSiteAlertRoute: ApiSiteAlertRoute,
+  ApiSiteViewRoute: ApiSiteViewRoute,
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,
