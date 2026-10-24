@@ -36,7 +36,8 @@ const GEMINI_MODEL = "gemini-2.5-flash";
 /** Separate quota bucket, used only when the primary model stays limited.
  *  (gemini-2.0-flash and 2.5-flash-lite are retired for this key — verified
  *  live 2026-10-23: 3.5-flash answers, the others 404.) */
-const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash";
+// Must be a model the Gemini API actually serves; a wrong id returns 404.
+const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash-lite";
 
 export type VoiceAction =
   | { type: "build"; prompt: string }
