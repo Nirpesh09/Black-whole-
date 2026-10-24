@@ -686,15 +686,199 @@ export async function runSkillScript(
 // Public API
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// E2B fallback driver (edge-safe: only fetch + the E2B SDK).
+//
+// The HyperBrowser driver imports playwright-core, which cannot load in the
+// Lovable edge server runtime ("No such module 'node:process'"), so the real
+// browser never starts there. This dispatcher drives the SAME browser actions
+// through the warm E2B sandbox machine instead: its Python control server
+// (BROWSER_SERVER_SOURCE, already in this file) runs real Playwright Chromium
+// on the sandbox, and we talk to it over plain HTTPS — no Node-only modules.
+// Used as a fallback when the HyperBrowser driver cannot start; page-level
+// refusals (e.g. the SSRF guard) are NOT retried here.
+// ---------------------------------------------------------------------------
+
+function isDriverFailure(error: string | undefined): boolean {
+  if (!error) return false;
+  return /No such module|connection failed|CDP|WebSocket|connectOverCDP/i.test(error);
+}
+
+function normalizePressKey(key: string): string {
+  const map: Record<string, string> = {
+    enter: "Enter",
+    escape: "Escape",
+    esc: "Escape",
+    tab: "Tab",
+    arrowdown: "ArrowDown",
+    arrowup: "ArrowUp",
+    arrowleft: "ArrowLeft",
+    arrowright: "ArrowRight",
+    pagedown: "PageDown",
+    pageup: "PageUp",
+    backspace: "Backspace",
+  };
+  return map[key.toLowerCase()] ?? key;
+}
+
+async function postAct(
+  host: string,
+  action: string,
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const res = await fetch(`${host}/act`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, params }),
+    signal: AbortSignal.timeout(ACT_TIMEOUT_MS),
+  });
+  return (await res.json().catch(() => ({}))) as Record<string, unknown>;
+}
+
+async function e2bBrowserAct(
+  userId: string,
+  action: "open" | "screenshot" | "click" | "type" | "press" | "scroll" | "back" | "extract",
+  params: Record<string, unknown>,
+): Promise<BrowserActResult> {
+  // Same URL guard as the HyperBrowser path.
+  if (action === "open") {
+    const raw = String(params.url ?? "");
+    try {
+      params = { ...params, url: (await safeWebsiteUrl(raw)).toString() };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { ok: false, error: message, summary: `Refused to open ${raw}: ${message}` };
+    }
+  }
+
+  let session: BrowserSession;
+  try {
+    session = await acquireSession(userId);
+    if (!(await isHealthy(session.host))) {
+      const boot = await bootstrap(session);
+      if (!boot.ok) {
+        return {
+          ok: false,
+          error: boot.detail,
+          summary: `Browser machine failed to start: ${boot.detail}`,
+        };
+      }
+      if (!(await isHealthy(session.host))) {
+        return {
+          ok: false,
+          error: "Browser control server did not become ready.",
+          summary: "Browser control server did not become ready.",
+        };
+      }
+    }
+  } catch (err) {
+    if (err instanceof BrowserUnavailableError) throw err;
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: message, summary: `Browser unavailable: ${message}` };
+  }
+
+  // Translate tool params to the Python server's contract:
+  // - element indices are 0-based in tools, 1-based in the Python server;
+  // - scroll direction is inverted in the Python server (its "up" scrolls down);
+  // - press keys are normalized to the Python allow-list.
+  const actParams: Record<string, unknown> = { ...params };
+  if (typeof actParams.element === "number") {
+    actParams.element = actParams.element + 1;
+  }
+  if (action === "scroll") {
+    actParams.direction = params.direction === "up" ? "down" : "up";
+  }
+  if (action === "press") {
+    actParams.key = normalizePressKey(String(params.key ?? "Enter"));
+  }
+
+  // The Python screenshot action requires a url; when the tool did not pass
+  // one, learn the current page first via extract.
+  if (action === "screenshot" && !actParams.url) {
+    const cur = await postAct(session.host, "extract", {});
+    if (!cur.ok || !cur.url) {
+      return {
+        ok: false,
+        error: (cur.error as string | undefined) ?? "Could not determine the current page.",
+        summary: "Could not determine the current page for a screenshot.",
+      };
+    }
+    actParams.url = cur.url;
+  }
+
+  const raw = await postAct(session.host, action, actParams);
+  if (!raw.ok) {
+    const message = (raw.error as string | undefined) ?? "Browser action failed.";
+    return { ok: false, error: message, summary: `Browser action failed: ${message}` };
+  }
+
+  // Map the Python result onto the shared BrowserActResult shape:
+  // 1-based element indices back to 0-based, links derived from elements,
+  // and /shots/<file> paths fetched and inlined as data URLs (best-effort).
+  const elements: BrowserElement[] | undefined = Array.isArray(raw.elements)
+    ? (raw.elements as Array<Record<string, unknown>>).map((e, i) => ({
+        index: typeof e.index === "number" ? e.index - 1 : i,
+        tag: String(e.tag ?? ""),
+        type: (e.type as string | null) ?? null,
+        text: (e.text as string | null) ?? null,
+        href: (e.href as string | null) ?? null,
+        name: (e.name as string | null) ?? null,
+      }))
+    : undefined;
+  const links =
+    (raw.links as Array<{ text?: string | null; href: string }> | undefined) ??
+    elements
+      ?.filter((e) => e.href)
+      .slice(0, 40)
+      .map((e) => ({ text: e.text, href: e.href as string }));
+
+  let screenshot: string | null = null;
+  if (typeof raw.screenshot === "string" && raw.screenshot.startsWith("/shots/")) {
+    try {
+      const res = await fetch(`${session.host}${raw.screenshot}`, {
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.ok) {
+        const buf = Buffer.from(await res.arrayBuffer());
+        screenshot = `data:image/png;base64,${buf.toString("base64")}`;
+      }
+    } catch {
+      screenshot = null;
+    }
+  }
+
+  const body: Partial<BrowserActResult> = {
+    url: raw.url as string | undefined,
+    title: raw.title as string | undefined,
+    text: raw.text as string | undefined,
+    elements,
+    links,
+    screenshot,
+  };
+  return {
+    ok: true,
+    url: body.url,
+    title: body.title,
+    text: body.text,
+    elements: body.elements,
+    links: body.links,
+    screenshot: body.screenshot,
+    summary: describe(action, params, body),
+  };
+}
+
 export async function browserAct(
   userId: string,
   action: "open" | "screenshot" | "click" | "type" | "press" | "scroll" | "back" | "extract",
   params: Record<string, unknown>,
 ): Promise<BrowserActResult> {
-  // HyperBrowser-backed. Same interface as before — all agent tools keep working.
+  // HyperBrowser first; when its driver cannot even start in this runtime
+  // (playwright-core cannot load on the edge server), fall back to driving
+  // the same actions through the E2B sandbox machine. Page-level failures
+  // (e.g. SSRF-guard refusals) are reported honestly, not retried.
   try {
     const result = await hbBrowserAct(userId, action, params);
-    return {
+    const mapped: BrowserActResult = {
       ok: result.ok,
       error: result.error,
       url: result.url,
@@ -713,9 +897,18 @@ export async function browserAct(
       liveUrl: result.liveUrl,
       summary: result.summary,
     };
+    if (result.ok) return mapped;
+    if (isDriverFailure(result.error)) return e2bBrowserAct(userId, action, params);
+    return mapped;
   } catch (err) {
     if (err instanceof HyperBrowserUnavailableError) {
-      throw new BrowserUnavailableError(err.message);
+      try {
+        return await e2bBrowserAct(userId, action, params);
+      } catch (e2) {
+        if (e2 instanceof BrowserUnavailableError) throw e2;
+        const message = e2 instanceof Error ? e2.message : String(e2);
+        return { ok: false, error: message, summary: `Browser action failed: ${message}` };
+      }
     }
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: message, summary: `Browser action failed: ${message}` };
