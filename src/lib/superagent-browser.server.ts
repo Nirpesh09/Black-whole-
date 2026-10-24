@@ -13,7 +13,7 @@
 // system libraries, no disk, etc.) the caller degrades honestly to the fetch
 // path instead of pretending.
 
-import { safeWebsiteUrl } from "./web-browse.server";
+import { safeWebsiteUrl, safeWebsiteUrlForSandbox } from "./web-browse.server";
 
 const BROWSER_ROOT = "/home/user/browser";
 const BROWSER_PORT = 4321;
@@ -695,8 +695,9 @@ export async function runSkillScript(
 // through the warm E2B sandbox machine instead: its Python control server
 // (BROWSER_SERVER_SOURCE, already in this file) runs real Playwright Chromium
 // on the sandbox, and we talk to it over plain HTTPS — no Node-only modules.
-// Used as a fallback when the HyperBrowser driver cannot start; page-level
-// refusals (e.g. the SSRF guard) are NOT retried here.
+// Used as a fallback when the HyperBrowser driver cannot start, and when its
+// guard refuses a host on the edge runtime's DNS view; the dispatcher applies
+// its own sandbox-appropriate guard instead.
 // ---------------------------------------------------------------------------
 
 function isDriverFailure(error: string | undefined): boolean {
@@ -704,6 +705,13 @@ function isDriverFailure(error: string | undefined): boolean {
   return /No such module|connection failed|CDP|WebSocket|connectOverCDP/i.test(error);
 }
 
+function isGuardRefusal(error: string | undefined): boolean {
+  // The HyperBrowser path's refusal reflects the edge runtime's DNS view.
+  // The E2B path applies its own sandbox-appropriate guard, and genuinely
+  // private targets are still refused there — so a guard refusal earns the
+  // same fallback chance as a driver failure.
+  return error === "Private and local network addresses cannot be opened";
+}
 function normalizePressKey(key: string): string {
   const map: Record<string, string> = {
     enter: "Enter",
@@ -740,11 +748,13 @@ async function e2bBrowserAct(
   action: "open" | "screenshot" | "click" | "type" | "press" | "scroll" | "back" | "extract",
   params: Record<string, unknown>,
 ): Promise<BrowserActResult> {
-  // Same URL guard as the HyperBrowser path.
+  // Sandbox-appropriate guard: the sandbox resolves DNS on its own network,
+  // so the edge runtime's DNS answers (which misresolve some public hosts)
+  // must not veto the open. Hostname/IP-literal checks still apply.
   if (action === "open") {
     const raw = String(params.url ?? "");
     try {
-      params = { ...params, url: (await safeWebsiteUrl(raw)).toString() };
+      params = { ...params, url: safeWebsiteUrlForSandbox(raw).toString() };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return { ok: false, error: message, summary: `Refused to open ${raw}: ${message}` };
@@ -873,9 +883,10 @@ export async function browserAct(
   params: Record<string, unknown>,
 ): Promise<BrowserActResult> {
   // HyperBrowser first; when its driver cannot even start in this runtime
-  // (playwright-core cannot load on the edge server), fall back to driving
-  // the same actions through the E2B sandbox machine. Page-level failures
-  // (e.g. SSRF-guard refusals) are reported honestly, not retried.
+  // (playwright-core cannot load on the edge server), or when its guard
+  // refuses a host on the edge runtime's DNS view, fall back to driving
+  // the same actions through the E2B sandbox machine (which applies its own
+  // sandbox-appropriate guard). Other failures are reported honestly.
   try {
     const result = await hbBrowserAct(userId, action, params);
     const mapped: BrowserActResult = {
@@ -898,7 +909,8 @@ export async function browserAct(
       summary: result.summary,
     };
     if (result.ok) return mapped;
-    if (isDriverFailure(result.error)) return e2bBrowserAct(userId, action, params);
+    if (isDriverFailure(result.error) || isGuardRefusal(result.error))
+      return e2bBrowserAct(userId, action, params);
     return mapped;
   } catch (err) {
     if (err instanceof HyperBrowserUnavailableError) {

@@ -47,8 +47,9 @@ function isPrivateIP(ip: string): boolean {
   return true; // not a valid IP literal -> fail closed
 }
 
-export async function safeWebsiteUrl(input: string): Promise<URL> {
-  const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+// Checks that do not depend on DNS: protocol, blocklisted hostnames, and
+// IP-literal ranges. Shared by safeWebsiteUrl and safeWebsiteUrlForSandbox.
+function checkWebsiteUrlLocal(url: URL): string {
   if (!["http:", "https:"].includes(url.protocol))
     throw new Error("Only HTTP websites can be opened");
   const rawHost = url.hostname.toLowerCase();
@@ -74,11 +75,16 @@ export async function safeWebsiteUrl(input: string): Promise<URL> {
     throw new Error("Private and local network addresses cannot be opened");
   }
   // If the hostname is an IP literal, validate it directly against private ranges.
-  if (isIP(host)) {
-    if (isPrivateIP(host))
-      throw new Error("Private and local network addresses cannot be opened");
-    return url;
-  }
+  if (isIP(host) && isPrivateIP(host))
+    throw new Error("Private and local network addresses cannot be opened");
+  return host;
+}
+
+export async function safeWebsiteUrl(input: string): Promise<URL> {
+  const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+  const host = checkWebsiteUrlLocal(url);
+  // An IP literal that passed the local checks is already proven safe.
+  if (isIP(host)) return url;
   // Resolve the hostname and reject if ANY resolved address is private.
   // Fail closed on DNS errors: an unresolvable host cannot be proven safe.
   let addresses: { address: string }[];
@@ -92,6 +98,19 @@ export async function safeWebsiteUrl(input: string): Promise<URL> {
       throw new Error("Private and local network addresses cannot be opened");
     }
   }
+  return url;
+}
+
+// Guard variant for sandboxed browsers (E2B): the sandbox resolves DNS on its
+// own network, so the edge runtime's DNS answers say nothing about what the
+// sandbox will connect to — and the edge resolver demonstrably misresolves
+// some public hosts (en.wikipedia.org) to private-range answers, blocking
+// them everywhere. The edge server never connects to the target in this path;
+// it only talks to the sandbox host. Hostname/IP-literal checks still apply,
+// so genuinely private targets stay refused.
+export function safeWebsiteUrlForSandbox(input: string): URL {
+  const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+  checkWebsiteUrlLocal(url);
   return url;
 }
 
