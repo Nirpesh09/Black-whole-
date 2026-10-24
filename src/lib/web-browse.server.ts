@@ -132,7 +132,7 @@ export async function browsePage(url: string) {
   let consentDetected = false;
   let error: string | undefined;
   try {
-    target = safeWebsiteUrl(url).toString();
+    target = (await safeWebsiteUrl(url)).toString();
     // Manual redirect handling: each hop is validated by safeWebsiteUrl so a
     // redirect to a private/internal address cannot bypass the SSRF check.
     let current = target;
@@ -151,7 +151,7 @@ export async function browsePage(url: string) {
       const location = r.headers.get("location");
       if (r.status >= 300 && r.status < 400 && location) {
         await r.arrayBuffer().catch(() => null); // drain
-        current = safeWebsiteUrl(new URL(location, current).toString()).toString();
+        current = (await safeWebsiteUrl(new URL(location, current).toString())).toString();
         target = current;
         continue;
       }
