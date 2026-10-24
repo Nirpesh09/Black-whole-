@@ -193,12 +193,10 @@ export async function restoreCheckpointContext(
   }
 
   // --- Agent memory ---
+  // Memory is shared across every project and the Superagent, and snapshots
+  // are capped, so a rollback must never delete memories. It only re-adds
+  // snapshot memories that have since gone missing.
   const snapshotMemoryIds = snapshot.memories.map((m) => m.id);
-  let deleteQuery = supabase.from("agent_memory").delete().eq("user_id", args.userId);
-  if (snapshotMemoryIds.length > 0) {
-    deleteQuery = deleteQuery.not("id", "in", `(${snapshotMemoryIds.join(",")})`);
-  }
-  await deleteQuery;
 
   if (snapshot.memories.length > 0) {
     const { data: existing } = await supabase

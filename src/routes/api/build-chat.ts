@@ -588,7 +588,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 path: parts.project_file?.path ?? "",
                 content: parts.project_file?.content ?? "",
               }))
-              .filter((f) => f.path && typeof f.content === "string");
+              .filter((f) => f.path && typeof f.content === "string")
+              // Rows are newest-first; keep only the newest row per path.
+              .filter((f, i, all) => all.findIndex((o) => o.path === f.path) === i);
             if (files.length) return files;
           }
 
@@ -3052,6 +3054,32 @@ export const Route = createFileRoute("/api/build-chat")({
                 }
                 persistedFiles.set(path, file.content);
               };
+              // Carry the previous files into the new set first, so a
+              // failed, skipped or cut-off file keeps its old content
+              // instead of vanishing (loadFiles keeps the newest row per path).
+              if (filesBeforeBuild.length) {
+                const { error: seedError } = await supabase.from("messages").insert(
+                  filesBeforeBuild.map((file) => ({
+                    project_id: projectId,
+                    user_id: userId,
+                    role: "file",
+                    content: null,
+                    parts: {
+                      project_file: {
+                        file_set_id: fileSetId,
+                        path: normaliseProjectPath(file.path),
+                        content: file.content,
+                      },
+                    },
+                  })),
+                );
+                if (seedError) {
+                  throw new Error(`Preparing project files failed: ${seedError.message}`);
+                }
+                for (const file of filesBeforeBuild) {
+                  persistedFiles.set(normaliseProjectPath(file.path), file.content);
+                }
+              }
               try {
                 analysis = await analyseBrief({
                   prompt: [
