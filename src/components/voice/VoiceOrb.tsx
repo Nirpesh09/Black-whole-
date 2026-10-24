@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMotionValue } from "motion/react";
 import { Check, Loader2, SendHorizontal, Volume2, VolumeX, X } from "lucide-react";
-import { VoiceOrb as VoiceOrbVisual } from "@/components/ui/voice-orb";
+import { Dot } from "@/components/ui/dot";
+import {
+  DOT_LABEL,
+  DOT_STATUS_CLASS,
+  resolveDotState,
+  stepsProgress,
+  type DotState,
+} from "@/components/voice/dot-state";
 import { voiceAgentTurn, type VoiceAction } from "@/lib/voice-agent.functions";
 
 export type VoiceStep = { label: string; state: "done" | "active" | "pending" };
@@ -46,16 +53,6 @@ function getRecognitionCtor(): (new () => RecognitionLike) | null {
   };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
-
-const PHASE_LABEL: Record<Phase, string> = {
-  starting: "Waking up…",
-  listening: "Listening — Hindi or English",
-  thinking: "Thinking…",
-  speaking: "Speaking…",
-  building: "Building your project…",
-  "needs-tap": "Microphone is off — you can type below",
-  unsupported: "Voice is not supported in this browser — type below",
-};
 
 type VoiceGender = "female" | "male";
 
@@ -156,6 +153,7 @@ export function VoiceOrb({
   const [voiceGender, setVoiceGender] = useState<VoiceGender>(() => storedVoiceGender());
   const [dispatchedKind, setDispatchedKind] = useState<"build" | "edit" | null>(null);
   const [typed, setTyped] = useState("");
+  const [dotOverride, setDotOverride] = useState<DotState | null>(null);
 
   const recRef = useRef<RecognitionLike | null>(null);
   const sessionRef = useRef(0);
@@ -167,6 +165,7 @@ export function VoiceOrb({
   const voiceGenderRef = useRef<VoiceGender>(voiceGender);
   const wasBusyRef = useRef(false);
   const historyRef = useRef<Turn[]>([]);
+  const dotStateRef = useRef<DotState>("starting");
 
   phaseRef.current = phase;
   mutedRef.current = muted;
@@ -175,14 +174,19 @@ export function VoiceOrb({
   runErrorRef.current = runError ?? null;
   voiceGenderRef.current = voiceGender;
   historyRef.current = history;
+  const dotState = resolveDotState(phase, dotOverride);
+  dotStateRef.current = dotState;
 
-  /* ── Orb activity feed ────────────────────────────────────────────────
-     The beui liquid orb takes a 0–1 activity level. While listening it is
-     driven by the user's REAL mic level (a private analyser — the visual
-     component itself never touches the microphone); while speaking it
-     follows a voice-like envelope; otherwise a slow, calm pulse. */
+  /* ── Dot activity feed ────────────────────────────────────────────────
+     The Dot takes a 0–1 activity level plus a 0–1 tone value (share of
+     high-frequency energy). Listening is real mic RMS with fast attack
+     and slow release; speaking pulses on real TTS word boundaries; every
+     other state has its own honest shape — nothing runs on a timer
+     pretending to be audio. */
   const orbActivity = useMotionValue(0);
+  const orbTone = useMotionValue(0.5);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const boundaryPulseRef = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -225,31 +229,58 @@ export function VoiceOrb({
   useEffect(() => {
     if (!open) return;
     let raf = 0;
-    const buf = new Uint8Array(new ArrayBuffer(512));
+    let smoothed = 0.1;
+    const timeBuf = new Uint8Array(new ArrayBuffer(512));
+    const freqBuf = new Uint8Array(new ArrayBuffer(256));
     const tick = (t: number) => {
-      const p = phaseRef.current;
+      const s = dotStateRef.current;
       let v = 0.07 + 0.03 * Math.sin(t / 1400);
-      if (p === "speaking") {
-        v = 0.5 + 0.26 * Math.sin(t / 130) * Math.sin(t / 457) + 0.1 * Math.sin(t / 61);
-      } else if (p === "thinking" || p === "building") {
+      let toneV = 0.5;
+      if (s === "speaking") {
+        // Word-boundary pulses: the level jumps when a word actually
+        // starts, then falls — it never pretends to be the TTS waveform.
+        boundaryPulseRef.current *= 0.92;
+        v = 0.32 + boundaryPulseRef.current * 0.6 + 0.05 * Math.sin(t / 300);
+      } else if (s === "thinking") {
         v = 0.22 + 0.07 * Math.sin(t / 300);
-      } else if (p === "listening") {
+      } else if (s === "working") {
+        v = 0.3 + 0.08 * Math.sin(t / 450);
+      } else if (s === "reconnecting") {
+        v = 0.25 + 0.12 * Math.sin(t / 900);
+      } else if (s === "error") {
+        v = 0.18;
+      } else if (s === "complete") {
+        v = 0.4;
+      } else if (s === "listening") {
         const an = analyserRef.current;
         if (an) {
-          an.getByteTimeDomainData(buf);
+          an.getByteTimeDomainData(timeBuf);
           let sum = 0;
-          for (const b of buf) sum += ((b - 128) / 128) ** 2;
-          v = Math.sqrt(sum / buf.length) * 3.2;
+          for (const b of timeBuf) sum += ((b - 128) / 128) ** 2;
+          const rms = Math.sqrt(sum / timeBuf.length) * 3.2;
+          // Fast attack, slow release: the Dot jumps with the voice and
+          // falls gracefully instead of snapping shut.
+          smoothed += (rms - smoothed) * (rms > smoothed ? 0.5 : 0.08);
+          v = smoothed;
+          an.getByteFrequencyData(freqBuf);
+          let low = 0;
+          let high = 0;
+          for (let i = 0; i < freqBuf.length; i++) {
+            if (i < freqBuf.length / 3) low += freqBuf[i];
+            else if (i > (freqBuf.length * 2) / 3) high += freqBuf[i];
+          }
+          toneV = low + high > 0 ? high / (low + high) : 0.5;
         } else {
           v = 0.3 + 0.12 * Math.sin(t / 700);
         }
       }
       orbActivity.set(Math.max(0, Math.min(1, v)));
+      orbTone.set(Math.max(0, Math.min(1, toneV)));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [open, orbActivity]);
+  }, [open, orbActivity, orbTone]);
 
   const setPhaseBoth = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -274,6 +305,11 @@ export function VoiceOrb({
       setPhaseBoth("speaking");
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 1.02;
+      // Word boundaries drive the Dot's speaking pulse — real speech
+      // timing, not a timer pretending to be audio.
+      utterance.onboundary = () => {
+        boundaryPulseRef.current = 1;
+      };
       const voice = pickTtsVoice(voiceGenderRef.current);
       if (voice) {
         utterance.voice = voice;
@@ -371,6 +407,7 @@ export function VoiceOrb({
             projectId: projectId ?? null,
           },
         });
+      let turnFailed = false;
       try {
         reply = await askBrain();
       } catch {
@@ -378,15 +415,19 @@ export function VoiceOrb({
       }
       // The free brain rate-limits in bursts (about one full turn a
       // minute): instead of failing the turn, wait out the window and
-      // ask once more — the user just sees a longer "Thinking…".
+      // ask once more — the user just sees a longer "Thinking…", and
+      // the Dot shows its distinct reconnecting state meanwhile.
       if (reply.retryable && sessionRef.current === session) {
         setSay("One moment — the brain is busy, still trying…");
+        setDotOverride("reconnecting");
         await new Promise((r) => setTimeout(r, 20_000));
+        setDotOverride(null);
         if (sessionRef.current !== session) return;
         try {
           reply = await askBrain();
         } catch {
           reply = { say: "I could not think just then. Please say that once more.", action: null, voice: null };
+          turnFailed = true;
         }
       }
       if (sessionRef.current !== session) return;
@@ -423,6 +464,7 @@ export function VoiceOrb({
       ].slice(-10);
       setHistory(nextHistory);
       setSay(reply.say);
+      if (turnFailed) setDotOverride("error");
       if (reply.action) {
         if (reply.action.type === "build" || reply.action.type === "edit") {
           setDispatchedKind(reply.action.type);
@@ -430,6 +472,7 @@ export function VoiceOrb({
         onAction(reply.action);
         speak(reply.say, session, () => {
           if (sessionRef.current !== session) return;
+          setDotOverride(null);
           setPhaseBoth(busyRef.current ? "building" : "listening");
           if (!busyRef.current) startListening();
         });
@@ -437,6 +480,7 @@ export function VoiceOrb({
       }
       speak(reply.say, session, () => {
         if (sessionRef.current !== session) return;
+        setDotOverride(null);
         setPhaseBoth("listening");
         startListening();
       });
@@ -456,6 +500,7 @@ export function VoiceOrb({
     setInterim("");
     setSay("");
     setDispatchedKind(null);
+    setDotOverride(null);
     setTyped("");
     setPhaseBoth("starting");
     // Warm the TTS voice list (browsers load it asynchronously).
@@ -493,8 +538,10 @@ export function VoiceOrb({
           ? "Done — the change is finished. Tell me what to adjust, or what to build next."
           : "Done — your site is ready. Tell me what to change, or what to build next.";
       setSay(line);
+      setDotOverride(runErrorRef.current ? "error" : "complete");
       speak(line, session, () => {
         if (sessionRef.current !== session) return;
+        setDotOverride(null);
         setPhaseBoth("listening");
         startListening();
       });
@@ -529,10 +576,13 @@ export function VoiceOrb({
         </div>
       )}
 
-      {/* Orb — the beui liquid sphere, fed the live activity level */}
+      {/* The Dot — canvas orb fed live activity, tone and state */}
       <div className="relative flex min-h-0 flex-1 items-center justify-center" aria-hidden>
-        <VoiceOrbVisual
+        <Dot
           activity={orbActivity}
+          tone={orbTone}
+          state={dotState}
+          progress={stepsProgress(steps)}
           aria-label="Voice agent"
           className="w-[min(62vw,320px)]"
         />
@@ -543,18 +593,8 @@ export function VoiceOrb({
         <div className="pointer-events-auto w-[min(700px,94vw)] rounded-[28px] border border-white/12 bg-black/55 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-[13px] font-medium text-white">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  phase === "listening"
-                    ? "animate-pulse bg-emerald-400"
-                    : phase === "building"
-                      ? "animate-pulse bg-amber-400"
-                      : phase === "thinking"
-                        ? "animate-pulse bg-sky-400"
-                        : "bg-white/40"
-                }`}
-              />
-              {PHASE_LABEL[phase]}
+              <span className={`h-2 w-2 rounded-full ${DOT_STATUS_CLASS[dotState]}`} />
+              {DOT_LABEL[dotState]}
             </div>
             {/* The only voice control: mute / unmute the spoken replies.
                 Listening is always on — there is no mic button. */}
