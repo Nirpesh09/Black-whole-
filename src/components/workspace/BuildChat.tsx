@@ -773,7 +773,7 @@ export function BuildChat({
                     setInput(followUps[0]);
                   }
                 }}
-                placeholder="Ask Black Whole to build or change anything…"
+                placeholder={busy ? "Anything else while you wait?" : "Ask Black Whole to build or change anything…"}
                 className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
               />
             </div>

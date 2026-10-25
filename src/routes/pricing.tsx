@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Sparkles, Loader2, Crown, ShieldCheck, Zap } from "lucide-react";
+import { ArrowLeft, Check, Sparkles, Loader2, Crown, ShieldCheck, Zap, ChevronDown } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -30,6 +31,76 @@ export const Route = createFileRoute("/pricing")({
   }),
   component: PricingPage,
 });
+
+
+/** Billing FAQ — the questions the pricing page actually gets asked. */
+const PRICING_FAQ: { q: string; a: string }[] = [
+  {
+    q: "What is a build credit?",
+    a: "Every agent run costs credits by the kind of work: a question or small edit is 1 credit, a new build is 2, and a deep build is 4. If a run fails, its credits come back to you.",
+  },
+  {
+    q: "Do monthly credits roll over?",
+    a: "No — the monthly allotment refreshes each cycle. Top-up credits are different: they never expire and are never taken away by the monthly refresh.",
+  },
+  {
+    q: "Can I use my own AI provider key?",
+    a: "Yes. Connecting your own provider key is an opt-in under Settings → AI Providers on every plan, including Free.",
+  },
+  {
+    q: "What happens if I cancel?",
+    a: "Your sites stay live and your account drops back to the Free plan at the end of the billing cycle. Top-up credits you bought stay on the account.",
+  },
+  {
+    q: "How does publishing work?",
+    a: "Every plan publishes to a Black Whole subdomain. Custom-domain publishing is available on paid plans.",
+  },
+  {
+    q: "How do payments work?",
+    a: "Subscriptions and top-ups are one-time or recurring Stripe checkout sessions. Cancel anytime from Settings — no lock-in, no hidden fees.",
+  },
+];
+
+function PricingFaq() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <section className="mx-auto mt-14 max-w-3xl">
+      <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
+        Pricing questions, answered
+      </h2>
+      <div className="mt-8 space-y-2.5">
+        {PRICING_FAQ.map((item, i) => {
+          const isOpen = open === i;
+          return (
+            <div
+              key={item.q}
+              className="studio-panel overflow-hidden rounded-2xl"
+            >
+              <button
+                type="button"
+                onClick={() => setOpen(isOpen ? null : i)}
+                aria-expanded={isOpen}
+                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
+              >
+                <span className="text-sm font-semibold sm:text-[15px]">{item.q}</span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 opacity-60 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+              <div
+                className={`grid transition-[grid-template-rows] duration-200 ease-out ${isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+              >
+                <div className="overflow-hidden">
+                  <p className="px-5 pb-4 text-sm leading-6 text-muted-foreground">{item.a}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function PricingPage() {
   const { startCheckout, loading, pending } = useCheckout();
@@ -148,7 +219,9 @@ function PricingPage() {
         </button>
       </div>
 
-      <p className="mt-6 text-center text-xs opacity-50">
+      <PricingFaq />
+
+      <p className="mt-10 text-center text-xs opacity-50">
         Cancel anytime. Payments secured by Stripe.
       </p>
     </main>
