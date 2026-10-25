@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { DocTitle, Lead, H2, H3, P, OL, UL, Note } from "@/components/docs/doc-ui";
+import { DocTitle, Lead, H2, H3, P, OL, UL, Note, DocVideo, Callout } from "@/components/docs/doc-ui";
 
 export const Route = createFileRoute("/docs/getting-started")({
   head: () => ({
@@ -31,6 +31,12 @@ function GettingStarted() {
         want, answering the agent's questions, and reading the preview. It takes about ten minutes
         end to end, and most of that is you deciding what the site should say.
       </Lead>
+      <DocVideo
+        src="/docs/video/getting-started-demo.mp4"
+        poster="/docs/video/getting-started-demo.jpg"
+        title="The whole loop in a few seconds"
+        caption="Plan, write, verify, publish. The rest of this page walks through each step."
+      />
 
       <H2 id="account">1. Create your account</H2>
       <P>
@@ -45,24 +51,24 @@ function GettingStarted() {
         the server and your password is never sent anywhere in readable form.
       </P>
 
-      <H2 id="key">2. Connect a provider key, or upgrade</H2>
+      <H2 id="key">2. Start on the free plan</H2>
       <P>
-        Every build runs on a large language model, and that model costs money to run. Black Whole gives
-        you two honest ways to pay for it:
+        Every build runs on a large language model, and that model costs money to run. Your free
+        account comes with a monthly credit allowance, and every account builds on Black Whole's own
+        hosted models. There is no provider account to open and no key to paste.
       </P>
       <UL>
         <li>
-          <strong>Use your own key.</strong> Connect an API key from OpenAI, Anthropic, Google AI
-          Studio, Mistral, OpenRouter, DeepSeek, Together, or a custom endpoint. You pay your
-          provider directly at their rates, and Black Whole's builder is free. See{" "}
-          <Link to="/docs/api-keys" className="font-medium text-[#B23A18] underline">
-            Connecting your API key
-          </Link>
-          .
+          <strong>Free.</strong> A monthly credit allowance that covers real builds, plus the whole
+          editor, checkpoints, publishing, and custom domains.
         </li>
         <li>
-          <strong>Upgrade to Pro.</strong> Pro unlocks Black Whole's own hosted Power and Max modes, so you
-          do not need any provider account at all. Billing runs through Stripe.
+          <strong>Pro.</strong> More credits each month and Black Whole's hosted Power and Max modes for
+          heavier work. Billing runs through Stripe. See{" "}
+          <Link to="/docs/credits" className="font-medium text-[#B23A18] underline">
+            Credits and plans
+          </Link>
+          .
         </li>
       </UL>
 

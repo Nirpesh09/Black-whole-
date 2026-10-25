@@ -59,7 +59,6 @@ import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsAgentCommandsRouteImport } from './routes/docs.agent-commands'
-import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
 import { Route as DocsAuthenticationRouteImport } from './routes/docs.authentication'
 import { Route as DocsCheckpointsRouteImport } from './routes/docs.checkpoints'
 import { Route as DocsConnectorsRouteImport } from './routes/docs.connectors'
@@ -68,13 +67,20 @@ import { Route as DocsDatabaseRouteImport } from './routes/docs.database'
 import { Route as DocsDomainsRouteImport } from './routes/docs.domains'
 import { Route as DocsEditingRouteImport } from './routes/docs.editing'
 import { Route as DocsFaqRouteImport } from './routes/docs.faq'
+import { Route as DocsGamesRouteImport } from './routes/docs.games'
 import { Route as DocsGettingStartedRouteImport } from './routes/docs.getting-started'
 import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
+import { Route as DocsPublicityRouteImport } from './routes/docs.publicity'
 import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
+import { Route as DocsRewardsRouteImport } from './routes/docs.rewards'
 import { Route as DocsSecretsRouteImport } from './routes/docs.secrets'
 import { Route as DocsSecurityRouteImport } from './routes/docs.security'
+import { Route as DocsShowcaseRouteImport } from './routes/docs.showcase'
+import { Route as DocsSuperagentRouteImport } from './routes/docs.superagent'
 import { Route as DocsToolsRouteImport } from './routes/docs.tools'
 import { Route as DocsTroubleshootingRouteImport } from './routes/docs.troubleshooting'
+import { Route as DocsVideosRouteImport } from './routes/docs.videos'
+import { Route as DocsVoiceRouteImport } from './routes/docs.voice'
 import { Route as DocsWatcherRouteImport } from './routes/docs.watcher'
 import { Route as GuidesHowToBuildAWebsiteWithAiRouteImport } from './routes/guides.how-to-build-a-website-with-ai'
 import { Route as GuidesVibeCodingToolsRouteImport } from './routes/guides.vibe-coding-tools'
@@ -354,11 +360,6 @@ const DocsAgentCommandsRoute = DocsAgentCommandsRouteImport.update({
   path: '/agent-commands',
   getParentRoute: () => DocsRoute,
 } as any)
-const DocsApiKeysRoute = DocsApiKeysRouteImport.update({
-  id: '/api-keys',
-  path: '/api-keys',
-  getParentRoute: () => DocsRoute,
-} as any)
 const DocsAuthenticationRoute = DocsAuthenticationRouteImport.update({
   id: '/authentication',
   path: '/authentication',
@@ -399,6 +400,11 @@ const DocsFaqRoute = DocsFaqRouteImport.update({
   path: '/faq',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsGamesRoute = DocsGamesRouteImport.update({
+  id: '/games',
+  path: '/games',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsGettingStartedRoute = DocsGettingStartedRouteImport.update({
   id: '/getting-started',
   path: '/getting-started',
@@ -409,9 +415,19 @@ const DocsPromptingRoute = DocsPromptingRouteImport.update({
   path: '/prompting',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsPublicityRoute = DocsPublicityRouteImport.update({
+  id: '/publicity',
+  path: '/publicity',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsPublishingRoute = DocsPublishingRouteImport.update({
   id: '/publishing',
   path: '/publishing',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsRewardsRoute = DocsRewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
   getParentRoute: () => DocsRoute,
 } as any)
 const DocsSecretsRoute = DocsSecretsRouteImport.update({
@@ -424,6 +440,16 @@ const DocsSecurityRoute = DocsSecurityRouteImport.update({
   path: '/security',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsShowcaseRoute = DocsShowcaseRouteImport.update({
+  id: '/showcase',
+  path: '/showcase',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsSuperagentRoute = DocsSuperagentRouteImport.update({
+  id: '/superagent',
+  path: '/superagent',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsToolsRoute = DocsToolsRouteImport.update({
   id: '/tools',
   path: '/tools',
@@ -432,6 +458,16 @@ const DocsToolsRoute = DocsToolsRouteImport.update({
 const DocsTroubleshootingRoute = DocsTroubleshootingRouteImport.update({
   id: '/troubleshooting',
   path: '/troubleshooting',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsVideosRoute = DocsVideosRouteImport.update({
+  id: '/videos',
+  path: '/videos',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsVoiceRoute = DocsVoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
   getParentRoute: () => DocsRoute,
 } as any)
 const DocsWatcherRoute = DocsWatcherRouteImport.update({
@@ -625,7 +661,6 @@ export interface FileRoutesByFullPath {
   '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
-  '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
@@ -634,13 +669,20 @@ export interface FileRoutesByFullPath {
   '/docs/domains': typeof DocsDomainsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
+  '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/rewards': typeof DocsRewardsRoute
   '/docs/secrets': typeof DocsSecretsRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/showcase': typeof DocsShowcaseRoute
+  '/docs/superagent': typeof DocsSuperagentRoute
   '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/docs/videos': typeof DocsVideosRoute
+  '/docs/voice': typeof DocsVoiceRoute
   '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
@@ -716,7 +758,6 @@ export interface FileRoutesByTo {
   '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
-  '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
@@ -725,13 +766,20 @@ export interface FileRoutesByTo {
   '/docs/domains': typeof DocsDomainsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
+  '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/rewards': typeof DocsRewardsRoute
   '/docs/secrets': typeof DocsSecretsRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/showcase': typeof DocsShowcaseRoute
+  '/docs/superagent': typeof DocsSuperagentRoute
   '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/docs/videos': typeof DocsVideosRoute
+  '/docs/voice': typeof DocsVoiceRoute
   '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
@@ -811,7 +859,6 @@ export interface FileRoutesById {
   '/auth_/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
-  '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
@@ -820,13 +867,20 @@ export interface FileRoutesById {
   '/docs/domains': typeof DocsDomainsRoute
   '/docs/editing': typeof DocsEditingRoute
   '/docs/faq': typeof DocsFaqRoute
+  '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/prompting': typeof DocsPromptingRoute
+  '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
+  '/docs/rewards': typeof DocsRewardsRoute
   '/docs/secrets': typeof DocsSecretsRoute
   '/docs/security': typeof DocsSecurityRoute
+  '/docs/showcase': typeof DocsShowcaseRoute
+  '/docs/superagent': typeof DocsSuperagentRoute
   '/docs/tools': typeof DocsToolsRoute
   '/docs/troubleshooting': typeof DocsTroubleshootingRoute
+  '/docs/videos': typeof DocsVideosRoute
+  '/docs/voice': typeof DocsVoiceRoute
   '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
@@ -906,7 +960,6 @@ export interface FileRouteTypes {
     | '/auth/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
-    | '/docs/api-keys'
     | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
@@ -915,13 +968,20 @@ export interface FileRouteTypes {
     | '/docs/domains'
     | '/docs/editing'
     | '/docs/faq'
+    | '/docs/games'
     | '/docs/getting-started'
     | '/docs/prompting'
+    | '/docs/publicity'
     | '/docs/publishing'
+    | '/docs/rewards'
     | '/docs/secrets'
     | '/docs/security'
+    | '/docs/showcase'
+    | '/docs/superagent'
     | '/docs/tools'
     | '/docs/troubleshooting'
+    | '/docs/videos'
+    | '/docs/voice'
     | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
@@ -997,7 +1057,6 @@ export interface FileRouteTypes {
     | '/auth/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
-    | '/docs/api-keys'
     | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
@@ -1006,13 +1065,20 @@ export interface FileRouteTypes {
     | '/docs/domains'
     | '/docs/editing'
     | '/docs/faq'
+    | '/docs/games'
     | '/docs/getting-started'
     | '/docs/prompting'
+    | '/docs/publicity'
     | '/docs/publishing'
+    | '/docs/rewards'
     | '/docs/secrets'
     | '/docs/security'
+    | '/docs/showcase'
+    | '/docs/superagent'
     | '/docs/tools'
     | '/docs/troubleshooting'
+    | '/docs/videos'
+    | '/docs/voice'
     | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
@@ -1091,7 +1157,6 @@ export interface FileRouteTypes {
     | '/auth_/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
-    | '/docs/api-keys'
     | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
@@ -1100,13 +1165,20 @@ export interface FileRouteTypes {
     | '/docs/domains'
     | '/docs/editing'
     | '/docs/faq'
+    | '/docs/games'
     | '/docs/getting-started'
     | '/docs/prompting'
+    | '/docs/publicity'
     | '/docs/publishing'
+    | '/docs/rewards'
     | '/docs/secrets'
     | '/docs/security'
+    | '/docs/showcase'
+    | '/docs/superagent'
     | '/docs/tools'
     | '/docs/troubleshooting'
+    | '/docs/videos'
+    | '/docs/voice'
     | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
@@ -1540,13 +1612,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsAgentCommandsRouteImport
       parentRoute: typeof DocsRoute
     }
-    '/docs/api-keys': {
-      id: '/docs/api-keys'
-      path: '/api-keys'
-      fullPath: '/docs/api-keys'
-      preLoaderRoute: typeof DocsApiKeysRouteImport
-      parentRoute: typeof DocsRoute
-    }
     '/docs/authentication': {
       id: '/docs/authentication'
       path: '/authentication'
@@ -1603,6 +1668,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsFaqRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/games': {
+      id: '/docs/games'
+      path: '/games'
+      fullPath: '/docs/games'
+      preLoaderRoute: typeof DocsGamesRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/getting-started': {
       id: '/docs/getting-started'
       path: '/getting-started'
@@ -1617,11 +1689,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsPromptingRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/publicity': {
+      id: '/docs/publicity'
+      path: '/publicity'
+      fullPath: '/docs/publicity'
+      preLoaderRoute: typeof DocsPublicityRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/publishing': {
       id: '/docs/publishing'
       path: '/publishing'
       fullPath: '/docs/publishing'
       preLoaderRoute: typeof DocsPublishingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/rewards': {
+      id: '/docs/rewards'
+      path: '/rewards'
+      fullPath: '/docs/rewards'
+      preLoaderRoute: typeof DocsRewardsRouteImport
       parentRoute: typeof DocsRoute
     }
     '/docs/secrets': {
@@ -1638,6 +1724,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsSecurityRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/showcase': {
+      id: '/docs/showcase'
+      path: '/showcase'
+      fullPath: '/docs/showcase'
+      preLoaderRoute: typeof DocsShowcaseRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/superagent': {
+      id: '/docs/superagent'
+      path: '/superagent'
+      fullPath: '/docs/superagent'
+      preLoaderRoute: typeof DocsSuperagentRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/tools': {
       id: '/docs/tools'
       path: '/tools'
@@ -1650,6 +1750,20 @@ declare module '@tanstack/react-router' {
       path: '/troubleshooting'
       fullPath: '/docs/troubleshooting'
       preLoaderRoute: typeof DocsTroubleshootingRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/videos': {
+      id: '/docs/videos'
+      path: '/videos'
+      fullPath: '/docs/videos'
+      preLoaderRoute: typeof DocsVideosRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/voice': {
+      id: '/docs/voice'
+      path: '/voice'
+      fullPath: '/docs/voice'
+      preLoaderRoute: typeof DocsVoiceRouteImport
       parentRoute: typeof DocsRoute
     }
     '/docs/watcher': {
@@ -1914,7 +2028,6 @@ const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
 
 interface DocsRouteChildren {
   DocsAgentCommandsRoute: typeof DocsAgentCommandsRoute
-  DocsApiKeysRoute: typeof DocsApiKeysRoute
   DocsAuthenticationRoute: typeof DocsAuthenticationRoute
   DocsCheckpointsRoute: typeof DocsCheckpointsRoute
   DocsConnectorsRoute: typeof DocsConnectorsRoute
@@ -1923,20 +2036,26 @@ interface DocsRouteChildren {
   DocsDomainsRoute: typeof DocsDomainsRoute
   DocsEditingRoute: typeof DocsEditingRoute
   DocsFaqRoute: typeof DocsFaqRoute
+  DocsGamesRoute: typeof DocsGamesRoute
   DocsGettingStartedRoute: typeof DocsGettingStartedRoute
   DocsPromptingRoute: typeof DocsPromptingRoute
+  DocsPublicityRoute: typeof DocsPublicityRoute
   DocsPublishingRoute: typeof DocsPublishingRoute
+  DocsRewardsRoute: typeof DocsRewardsRoute
   DocsSecretsRoute: typeof DocsSecretsRoute
   DocsSecurityRoute: typeof DocsSecurityRoute
+  DocsShowcaseRoute: typeof DocsShowcaseRoute
+  DocsSuperagentRoute: typeof DocsSuperagentRoute
   DocsToolsRoute: typeof DocsToolsRoute
   DocsTroubleshootingRoute: typeof DocsTroubleshootingRoute
+  DocsVideosRoute: typeof DocsVideosRoute
+  DocsVoiceRoute: typeof DocsVoiceRoute
   DocsWatcherRoute: typeof DocsWatcherRoute
   DocsIndexRoute: typeof DocsIndexRoute
 }
 
 const DocsRouteChildren: DocsRouteChildren = {
   DocsAgentCommandsRoute: DocsAgentCommandsRoute,
-  DocsApiKeysRoute: DocsApiKeysRoute,
   DocsAuthenticationRoute: DocsAuthenticationRoute,
   DocsCheckpointsRoute: DocsCheckpointsRoute,
   DocsConnectorsRoute: DocsConnectorsRoute,
@@ -1945,13 +2064,20 @@ const DocsRouteChildren: DocsRouteChildren = {
   DocsDomainsRoute: DocsDomainsRoute,
   DocsEditingRoute: DocsEditingRoute,
   DocsFaqRoute: DocsFaqRoute,
+  DocsGamesRoute: DocsGamesRoute,
   DocsGettingStartedRoute: DocsGettingStartedRoute,
   DocsPromptingRoute: DocsPromptingRoute,
+  DocsPublicityRoute: DocsPublicityRoute,
   DocsPublishingRoute: DocsPublishingRoute,
+  DocsRewardsRoute: DocsRewardsRoute,
   DocsSecretsRoute: DocsSecretsRoute,
   DocsSecurityRoute: DocsSecurityRoute,
+  DocsShowcaseRoute: DocsShowcaseRoute,
+  DocsSuperagentRoute: DocsSuperagentRoute,
   DocsToolsRoute: DocsToolsRoute,
   DocsTroubleshootingRoute: DocsTroubleshootingRoute,
+  DocsVideosRoute: DocsVideosRoute,
+  DocsVoiceRoute: DocsVoiceRoute,
   DocsWatcherRoute: DocsWatcherRoute,
   DocsIndexRoute: DocsIndexRoute,
 }

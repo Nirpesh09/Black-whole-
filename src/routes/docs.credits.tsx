@@ -72,14 +72,6 @@ function Credits() {
         are one-time payments, land immediately, and never expire.
       </P>
 
-      <H2 id="byok">Building on your own key</H2>
-      <P>
-        Prefer your own provider account? Connect a key in Settings → AI Providers and turn on
-        &ldquo;Use my own keys for builds&rdquo;. Runs on your keys don&rsquo;t use build credits
-        at all — your provider bills that usage to you directly. It&rsquo;s off by default, so
-        nothing ever runs on your key unless you choose it.
-      </P>
-
       <Note title="Which capacity serves a run?">
         Black Whole picks it automatically from your prompt — a quick question and a full build
         don&rsquo;t need the same capacity. The choice is ours to manage, so the price of a run

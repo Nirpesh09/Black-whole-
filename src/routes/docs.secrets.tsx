@@ -8,7 +8,7 @@ export const Route = createFileRoute("/docs/secrets")({
       {
         name: "description",
         content:
-          "How secrets work in Black Whole: storing API keys for your project in the Tools panel, how the agent uses them without exposing them, and how they differ from your own provider keys.",
+          "How secrets work in Black Whole: storing API keys for your project in the Tools panel, how the agent uses them without exposing them to the browser, and when a project actually needs one.",
       },
       { property: "og:title", content: "Secrets and environment values — Black Whole docs" },
       {
@@ -54,13 +54,13 @@ function Secrets() {
         <li>Deleting a secret takes effect immediately; code that reads it will fail until you add a replacement.</li>
       </UL>
 
-      <H2 id="vs-byok">Project secrets vs your provider keys</H2>
+      <H2 id="vs-account">Project secrets vs your account</H2>
       <P>
-        These are different things. Project secrets belong to the site being built — its Stripe
-        key, its email provider key. Your own AI provider keys (the optional bring-your-own-key
-        setting under Settings, then AI Providers) belong to your Black Whole account and decide
-        whose AI capacity your builds run on. Building never requires either: every account
-        builds on Black Whole's own capacity with monthly credits.
+        Project secrets belong to the site being built: its Stripe key, its email provider key, and
+        anything else the code needs at runtime. Your Black Whole account is separate. Builds run on
+        Black Whole's own hosted models using your monthly credits, so building a site never requires
+        a secret of any kind. Add project secrets only when the site you are building actually calls
+        an outside service.
       </P>
       <Note title="Never paste keys into the prompt">
         Anything typed into the chat becomes part of the conversation. Secrets have a dedicated

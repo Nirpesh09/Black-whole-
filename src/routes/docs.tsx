@@ -12,7 +12,9 @@ const NAV: { to: string; label: string; blurb: string }[] = [
   { to: "/docs/getting-started", label: "Getting started", blurb: "Your first build, step by step" },
   { to: "/guides/how-to-build-a-website-with-ai", label: "AI website guide", blurb: "From prompt to published site" },
   { to: "/docs/prompting", label: "Writing good prompts", blurb: "Get the site you actually pictured" },
-  { to: "/docs/api-keys", label: "Connecting your API key", blurb: "Build for free with your own provider" },
+  { to: "/docs/games", label: "Games", blurb: "Build, publish, and share a playable game" },
+  { to: "/docs/superagent", label: "The super agent", blurb: "The assistant beside the builder" },
+  { to: "/docs/showcase", label: "Showcase and templates", blurb: "Start from real, working examples" },
   { to: "/docs/editing", label: "Editing and iterating", blurb: "Refining a build after the first pass" },
   { to: "/docs/tools", label: "Tools panel", blurb: "Secrets, database, monitoring, and more" },
   { to: "/docs/agent-commands", label: "Agent commands", blurb: "Manage your project by talking to the agent" },
@@ -25,9 +27,13 @@ const NAV: { to: string; label: string; blurb: string }[] = [
   { to: "/docs/authentication", label: "Login for your site", blurb: "User accounts on the site you build" },
   { to: "/docs/credits", label: "Credits and plans", blurb: "What each action costs" },
   { to: "/docs/security", label: "Security and privacy", blurb: "How your account and keys are protected" },
+  { to: "/docs/voice", label: "Voice assistant", blurb: "Build by talking instead of typing" },
   { to: "/docs/watcher", label: "Watcher", blurb: "24/7 monitoring, alerts, and user bans" },
+  { to: "/docs/rewards", label: "Badges and issue reports", blurb: "Milestones, tiers, and getting a fix" },
   { to: "/docs/troubleshooting", label: "Troubleshooting", blurb: "Fixes for the most common problems" },
   { to: "/docs/faq", label: "FAQ", blurb: "Short answers to frequent questions" },
+  { to: "/docs/videos", label: "Video guides", blurb: "Watch each part of the product" },
+  { to: "/docs/publicity", label: "Publicity and press", blurb: "The launch article and where to publish" },
 ];
 
 function DocsLayout() {

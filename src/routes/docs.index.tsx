@@ -12,7 +12,7 @@ export const Route = createFileRoute("/docs/")({
       {
         name: "description",
         content:
-          "Complete documentation for Black Whole: how the AI builder works, writing prompts, connecting your own API key, editing, publishing, credits, and security.",
+          "Complete documentation for Black Whole: the AI website builder, the super agent, games, writing prompts, editing, publishing, credits, and security.",
       },
       { property: "og:title", content: "Black Whole Documentation — Build websites with AI" },
       {
@@ -71,7 +71,7 @@ function DocsOverview() {
         concept in front of someone within an hour. Developers use it as a first draft they then
         take into their own editor through GitHub.
       </P>
-      <div className="my-8 grid gap-4 sm:grid-cols-2"><figure className="overflow-hidden rounded-2xl border border-border bg-card"><img src={publishImage} alt="Code project syncing to GitHub and publishing to the web" loading="lazy" width={1600} height={900} className="aspect-video w-full object-cover" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Sync code and publish when the result is ready.</figcaption></figure><figure className="overflow-hidden rounded-2xl border border-border bg-card"><img src={securityImage} alt="Encrypted provider keys protected by account security" loading="lazy" width={1600} height={900} className="aspect-video w-full object-cover" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Provider keys remain encrypted and access-controlled.</figcaption></figure></div>
+      <div className="my-8 grid gap-4 sm:grid-cols-2"><figure className="overflow-hidden rounded-2xl border border-border bg-card"><img src={publishImage} alt="Code project syncing to GitHub and publishing to the web" loading="lazy" width={1600} height={900} className="aspect-video w-full object-cover" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Sync code and publish when the result is ready.</figcaption></figure><figure className="overflow-hidden rounded-2xl border border-border bg-card"><img src={securityImage} alt="Account security and encrypted project secrets" loading="lazy" width={1600} height={900} className="aspect-video w-full object-cover" /><figcaption className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Your account stays encrypted, access-controlled, and private.</figcaption></figure></div>
       <P>
         You do not need to know HTML or CSS to get a finished result. If you do know them, nothing
         is hidden from you: every file the agent writes is yours, readable, and exportable.
@@ -92,10 +92,16 @@ function DocsOverview() {
           — the single biggest factor in the quality of a build.
         </li>
         <li>
-          <Link to="/docs/api-keys" className="font-medium text-primary underline">
-            Connecting your API key
+          <Link to="/docs/games" className="font-medium text-primary underline">
+            Games
           </Link>{" "}
-          — how free accounts build using their own provider account.
+          — build, publish, and share a playable game.
+        </li>
+        <li>
+          <Link to="/docs/superagent" className="font-medium text-primary underline">
+            The super agent
+          </Link>{" "}
+          — the assistant beside the builder, with memory and files.
         </li>
         <li>
           <Link to="/docs/publishing" className="font-medium text-primary underline">

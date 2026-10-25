@@ -41,11 +41,11 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "Can I really use Black Whole for free?",
-    a: "Yes. Connect your own AI provider key and the builder is free — you pay your provider directly for the model calls. Free accounts also get a daily credit allowance for Black Whole's hosted models.",
+    a: "Yes. A free account comes with a monthly credit allowance that covers real builds, and it includes the whole editor, checkpoints, publishing, and custom domains. Pro adds more credits and the hosted Power and Max modes.",
   },
   {
-    q: "How much does a build cost on my own key?",
-    a: "It depends entirely on the model you pick. A single-page build is typically a few cents on a mid-tier model and noticeably more on a frontier one. Your provider's dashboard is the authoritative record.",
+    q: "How much does a build cost?",
+    a: "It depends on the kind of work. A small edit uses a fraction of the credits a full build does, and your usage page lists what each run cost. The capacity that serves a run is chosen for you, so you never pay more for the same job.",
   },
   {
     q: "Can I use my own domain?",
@@ -65,7 +65,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "What happens to my sites if I cancel Pro?",
-    a: "Nothing is deleted. Your projects, files, and published sites remain. The account returns to the free plan, so the hosted Power and Max modes are no longer available unless you connect your own key.",
+    a: "Nothing is deleted. Your projects, files, and published sites remain, and they keep working. The account returns to the free plan, so the hosted Power and Max modes and the larger monthly allowance are no longer included.",
   },
   {
     q: "Why does the agent ask me questions instead of just building?",

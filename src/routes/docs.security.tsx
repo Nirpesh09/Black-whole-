@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { DocTitle, Lead, H2, H3, P, UL, Table, Note } from "@/components/docs/doc-ui";
+import { DocTitle, Lead, H2, H3, P, UL, Table, Note, DocVideo } from "@/components/docs/doc-ui";
 
 export const Route = createFileRoute("/docs/security")({
   head: () => ({
@@ -32,6 +32,12 @@ function Security() {
         you connect to it. This page describes, concretely, what protects each of them — and what
         Black Whole does and does not do with the content you create.
       </Lead>
+      <DocVideo
+        src="/docs/video/security-demo.mp4"
+        poster="/docs/video/security-demo.jpg"
+        title="Security in one clip"
+        caption="Encrypted, access-controlled, and private by default."
+      />
 
       <H2 id="accounts">Account protection</H2>
       <Table
@@ -97,7 +103,7 @@ function Security() {
         <li>Your prompts and generated files belong to you.</li>
         <li>Projects are private until you choose to publish them.</li>
         <li>Content is sent to the model provider you selected, in order to fulfil your request, and to no one else.</li>
-        <li>When you use your own key, the provider's own data policy for your account applies to those calls.</li>
+        <li>Model calls run on Black Whole's hosted capacity. Your prompts and files are not sold, and are used only to serve your own work.</li>
       </UL>
       <P>
         Full terms are in the{" "}
