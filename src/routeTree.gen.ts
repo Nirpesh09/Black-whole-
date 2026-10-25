@@ -45,6 +45,7 @@ import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSecureAdminAccessRouteImport } from './routes/_authenticated/secure-admin-access'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
+import { Route as AuthenticatedWarRoomRouteImport } from './routes/_authenticated/war-room'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiAgentBackgroundRouteImport } from './routes/api/agent-background'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
@@ -102,6 +103,7 @@ import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as ApiPreviewProjectIdRouteImport } from './routes/api/preview.$projectId'
+import { Route as ApiWarRoomMessagesRouteImport } from './routes/api/war-room/messages'
 import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -288,6 +290,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
 const AuthenticatedUsageRoute = AuthenticatedUsageRouteImport.update({
   id: '/usage',
   path: '/usage',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWarRoomRoute = AuthenticatedWarRoomRouteImport.update({
+  id: '/war-room',
+  path: '/war-room',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedWarpMasterRoute = AuthenticatedWarpMasterRouteImport.update({
@@ -584,6 +591,11 @@ const ApiPreviewProjectIdRoute = ApiPreviewProjectIdRouteImport.update({
   path: '/api/preview/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWarRoomMessagesRoute = ApiWarRoomMessagesRouteImport.update({
+  id: '/api/war-room/messages',
+  path: '/api/war-room/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicVercelCallbackRoute = ApiPublicVercelCallbackRouteImport.update({
   id: '/api/public/vercel/callback',
   path: '/api/public/vercel/callback',
@@ -648,6 +660,7 @@ export interface FileRoutesByFullPath {
   '/secure-admin-access': typeof AuthenticatedSecureAdminAccessRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
+  '/war-room': typeof AuthenticatedWarRoomRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
@@ -704,6 +717,7 @@ export interface FileRoutesByFullPath {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -745,6 +759,7 @@ export interface FileRoutesByTo {
   '/secure-admin-access': typeof AuthenticatedSecureAdminAccessRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
+  '/war-room': typeof AuthenticatedWarRoomRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
@@ -801,6 +816,7 @@ export interface FileRoutesByTo {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -846,6 +862,7 @@ export interface FileRoutesById {
   '/_authenticated/secure-admin-access': typeof AuthenticatedSecureAdminAccessRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
+  '/_authenticated/war-room': typeof AuthenticatedWarRoomRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
@@ -902,6 +919,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -947,6 +965,7 @@ export interface FileRouteTypes {
     | '/secure-admin-access'
     | '/settings'
     | '/usage'
+    | '/war-room'
     | '/warp-master'
     | '/api/agent-background'
     | '/api/build-chat'
@@ -1003,6 +1022,7 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/messages'
     | '/agent/'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
@@ -1044,6 +1064,7 @@ export interface FileRouteTypes {
     | '/secure-admin-access'
     | '/settings'
     | '/usage'
+    | '/war-room'
     | '/warp-master'
     | '/api/agent-background'
     | '/api/build-chat'
@@ -1100,6 +1121,7 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/messages'
     | '/agent'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
@@ -1144,6 +1166,7 @@ export interface FileRouteTypes {
     | '/_authenticated/secure-admin-access'
     | '/_authenticated/settings'
     | '/_authenticated/usage'
+    | '/_authenticated/war-room'
     | '/_authenticated/warp-master'
     | '/api/agent-background'
     | '/api/build-chat'
@@ -1200,6 +1223,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/settings'
     | '/_authenticated/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/messages'
     | '/_authenticated/agent/'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
@@ -1254,6 +1278,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPreviewProjectIdRoute: typeof ApiPreviewProjectIdRoute
+  ApiWarRoomMessagesRoute: typeof ApiWarRoomMessagesRoute
   ApiPublicVercelCallbackRoute: typeof ApiPublicVercelCallbackRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -1512,6 +1537,13 @@ declare module '@tanstack/react-router' {
       path: '/usage'
       fullPath: '/usage'
       preLoaderRoute: typeof AuthenticatedUsageRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/war-room': {
+      id: '/_authenticated/war-room'
+      path: '/war-room'
+      fullPath: '/war-room'
+      preLoaderRoute: typeof AuthenticatedWarRoomRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/warp-master': {
@@ -1913,6 +1945,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPreviewProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/war-room/messages': {
+      id: '/api/war-room/messages'
+      path: '/api/war-room/messages'
+      fullPath: '/api/war-room/messages'
+      preLoaderRoute: typeof ApiWarRoomMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/vercel/callback': {
       id: '/api/public/vercel/callback'
       path: '/api/public/vercel/callback'
@@ -1986,6 +2025,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSecureAdminAccessRoute: typeof AuthenticatedSecureAdminAccessRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
+  AuthenticatedWarRoomRoute: typeof AuthenticatedWarRoomRoute
   AuthenticatedWarpMasterRoute: typeof AuthenticatedWarpMasterRoute
   AuthenticatedAdminIssuesRoute: typeof AuthenticatedAdminIssuesRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
@@ -2004,6 +2044,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSecureAdminAccessRoute: AuthenticatedSecureAdminAccessRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
+  AuthenticatedWarRoomRoute: AuthenticatedWarRoomRoute,
   AuthenticatedWarpMasterRoute: AuthenticatedWarpMasterRoute,
   AuthenticatedAdminIssuesRoute: AuthenticatedAdminIssuesRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
@@ -2131,6 +2172,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPreviewProjectIdRoute: ApiPreviewProjectIdRoute,
+  ApiWarRoomMessagesRoute: ApiWarRoomMessagesRoute,
   ApiPublicVercelCallbackRoute: ApiPublicVercelCallbackRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
