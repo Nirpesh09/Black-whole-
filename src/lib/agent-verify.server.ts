@@ -138,12 +138,62 @@ async function fetchPage(
   }
 }
 
+/** Run one declared user flow against already-rendered HTML (no HTTP round-trip). */
+export function auditHtml(
+  check: FlowCheck,
+  html: string,
+  status = 200,
+): FlowResult {
+  const issues: string[] = [];
+  if (status !== 200) issues.push(`expected HTTP 200, got ${status}`);
+  const text = stripToText(html);
+  if (text.length < 40) issues.push("page rendered almost no visible text");
+  const lower = text.toLowerCase();
+  for (const needle of check.mustContain ?? []) {
+    if (!lower.includes(needle.toLowerCase()))
+      issues.push(`expected visible text not found: "${needle}"`);
+  }
+  for (const banned of check.mustNotContain ?? []) {
+    if (lower.includes(banned.toLowerCase()))
+      issues.push(`forbidden text found on page: "${banned}"`);
+  }
+  for (const frag of check.mustSeeHtml ?? []) {
+    if (!html.toLowerCase().includes(frag.toLowerCase()))
+      issues.push(`expected HTML fragment not found: ${frag}`);
+  }
+  if (check.wiredForms) {
+    const { issues: formIssues } = analyzeForms(html);
+    issues.push(...formIssues);
+  }
+  if (check.auditLinks) {
+    for (const link of extractLinks(html)) {
+      if (link.href === "#" || /^javascript:/i.test(link.href) || link.href === "") {
+        issues.push(
+          `dead link: "${link.label}" points at "${link.href || "(empty)"}" — it goes nowhere`,
+        );
+      }
+    }
+  }
+  return {
+    name: check.name,
+    path: check.path,
+    status,
+    passed: issues.length === 0,
+    issues: issues.slice(0, 10),
+    evidence: `HTTP ${status} · ${text.length} chars visible · title "${(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim().slice(0, 80)}"`,
+  };
+}
+
+/** Run declared user flows against already-rendered HTML (preview verification). */
+export function verifyHtmlFlows(html: string, checks: FlowCheck[]): FlowResult[] {
+  return checks.slice(0, 8).map((check) => auditHtml(check, html));
+}
+
 /** Run declared user flows against a live base URL. Every fail carries evidence. */
 export async function verifyFlows(base: string, checks: FlowCheck[]): Promise<FlowResult[]> {
   const results: FlowResult[] = [];
   for (const check of checks.slice(0, 8)) {
     const { html, status, error } = await fetchPage(base, check.path || "/");
-    const issues: string[] = [];
     if (error) {
       results.push({
         name: check.name,
@@ -155,43 +205,7 @@ export async function verifyFlows(base: string, checks: FlowCheck[]): Promise<Fl
       });
       continue;
     }
-    if (status !== 200) issues.push(`expected HTTP 200, got ${status}`);
-    const text = stripToText(html);
-    if (text.length < 40) issues.push("page rendered almost no visible text");
-    const lower = text.toLowerCase();
-    for (const needle of check.mustContain ?? []) {
-      if (!lower.includes(needle.toLowerCase()))
-        issues.push(`expected visible text not found: "${needle}"`);
-    }
-    for (const banned of check.mustNotContain ?? []) {
-      if (lower.includes(banned.toLowerCase()))
-        issues.push(`forbidden text found on page: "${banned}"`);
-    }
-    for (const frag of check.mustSeeHtml ?? []) {
-      if (!html.toLowerCase().includes(frag.toLowerCase()))
-        issues.push(`expected HTML fragment not found: ${frag}`);
-    }
-    if (check.wiredForms) {
-      const { issues: formIssues } = analyzeForms(html);
-      issues.push(...formIssues);
-    }
-    if (check.auditLinks) {
-      for (const link of extractLinks(html)) {
-        if (link.href === "#" || /^javascript:/i.test(link.href) || link.href === "") {
-          issues.push(
-            `dead link: "${link.label}" points at "${link.href || "(empty)"}" — it goes nowhere`,
-          );
-        }
-      }
-    }
-    results.push({
-      name: check.name,
-      path: check.path,
-      status,
-      passed: issues.length === 0,
-      issues: issues.slice(0, 10),
-      evidence: `HTTP ${status} · ${text.length} chars visible · title "${(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim().slice(0, 80)}"`,
-    });
+    results.push(auditHtml(check, html, status));
   }
   return results;
 }

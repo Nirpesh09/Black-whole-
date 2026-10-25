@@ -871,7 +871,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
           `- Honesty: never describe work as done unless a tool result confirms it.`,
           `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
-          `- Live check: after writes pass checks, call verify_preview once; if it reports a problem, repair it like a failed check.`,
+          `- Self-verification ritual: after the writes of a build pass their checks, ALWAYS call verify_preview once before saying anything is done. It verifies the real rendered preview (content, form wiring, dead links); if it reports problems, fix them and re-verify before finishing.`,
           `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
           ``,
           `RULES:`,
@@ -1775,34 +1775,115 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           verify_preview: tool({
             description:
-              "Open THIS project's live page after a change and confirm it really loads: HTTP status, title, visible text, screenshot. Only works once the project has been published; otherwise it says so honestly.",
+              "Verify THIS project's real rendered preview after a change — no publish needed. Confirms it renders real content, then audits every form for real wiring and every link for dead ends (the Potemkin-interface check). Call once after writes pass checks; if it reports problems, repair them like failed checks.",
             inputSchema: z.object({}),
             execute: async () => {
-              setPhase("verify", "Verifying the live preview");
-              const id = `verify-${Date.now()}`;
-              emitStep({ id, label: "Checking the live page", status: "running" });
-              if (!project.published || !project.slug) {
-                emitStep({ id, label: "Live page not published yet", status: "done" });
-                return {
-                  verified: false,
-                  reason:
-                    "Project is not published, so there is no live page to open. Static checks are the verification for now.",
-                };
+              setPhase("verify", "Verifying the preview");
+              const { assembleHtml } = await import("@/lib/cosmic-agent.server");
+              const verifyMod = await import("@/lib/agent-verify.server");
+              const verifyHtmlFlows = verifyMod.verifyHtmlFlows;
+              type FlowCheck = import("@/lib/agent-verify.server").FlowCheck;
+              const stamp = Date.now();
+
+              // Assemble the exact HTML the preview tab serves right now —
+              // latest file set, not a stale snapshot.
+              const files = await loadFiles();
+              let html = project.preview_html ?? "";
+              if (files.length > 0) {
+                const normalised = files.map((f: CodeFile) => ({
+                  path: normaliseProjectPath(f.path),
+                  content: f.content,
+                }));
+                html = assembleHtml(normalised as never);
               }
-              const page = await browsePage(`https://blackwhole.online/p/${project.slug}`);
-              const empty = !page.error && page.text.trim().length < 40;
-              const ok = !page.error && !empty;
+
+              // Step 1 of the ritual: does the page actually render?
+              const renderId = `verify-render-${stamp}`;
               emitStep({
-                id,
-                label: ok ? "Live page loads" : "Live page problem",
-                detail:
-                  page.error ??
-                  (empty
-                    ? "Page rendered almost no visible text"
-                    : `HTTP ${page.status} · "${page.title}"`),
-                status: ok ? "done" : "error",
+                id: renderId,
+                label: "Checking the preview renders",
+                status: "running",
+                phase: "verify",
               });
-              return { verified: ok, emptyPage: empty, ...page, text: page.text.slice(0, 3000) };
+              const title =
+                (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim().slice(0, 80) ||
+                "(no title)";
+              const visibleChars = html
+                .replace(/<script[\s\S]*?<\/script>/gi, " ")
+                .replace(/<style[\s\S]*?<\/style>/gi, " ")
+                .replace(/<[^>]+>/g, " ")
+                .replace(/\s+/g, " ")
+                .trim().length;
+              const rendersOk = visibleChars >= 40 && html.length > 0;
+              emitStep({
+                id: renderId,
+                label: rendersOk ? "Preview renders" : "Preview problem",
+                detail: `${visibleChars} chars visible · title "${title}"`,
+                status: rendersOk ? "done" : "error",
+                phase: "verify",
+              });
+
+              // Step 2: the deep audit — real wiring, not just "did it load".
+              const checks: FlowCheck[] = [
+                {
+                  name: "content renders",
+                  path: "/",
+                  mustNotContain: ["something went wrong", "unexpected error"],
+                },
+                { name: "forms submit for real", path: "/", wiredForms: true },
+                { name: "links resolve", path: "/", auditLinks: true },
+              ];
+              const results = verifyHtmlFlows(html, checks);
+              const issues = results.flatMap((r) =>
+                r.passed ? [] : r.issues.map((i) => `${r.name}: ${i}`),
+              );
+              const tested = results.map((r) => r.name).join(", ");
+              const auditId = `verify-audit-${stamp}`;
+              emitStep({
+                id: auditId,
+                label:
+                  issues.length === 0
+                    ? `Verified the app — Testing ${tested}`
+                    : `Verification found ${issues.length} issue${issues.length === 1 ? "" : "s"}`,
+                detail: issues.length === 0 ? "All checks passed" : issues.join("\n"),
+                status: issues.length === 0 ? "done" : "error",
+                phase: "verify",
+              });
+
+              // Bonus: if the project is also published, check the live page too.
+              let live: { verified: boolean; status?: number; title?: string; error?: string } | null =
+                null;
+              if (project.published && project.slug) {
+                const page = await browsePage(`https://blackwhole.online/p/${project.slug}`);
+                live = {
+                  verified: !page.error && page.text.trim().length >= 40,
+                  status: page.status,
+                  title: page.title,
+                  error: page.error,
+                };
+                emitStep({
+                  id: `verify-live-${stamp}`,
+                  label: live.verified ? "Live page loads" : "Live page problem",
+                  detail:
+                    page.error ??
+                    `HTTP ${page.status} · "${page.title}"`,
+                  status: live.verified ? "done" : "error",
+                  phase: "verify",
+                });
+              }
+
+              return {
+                verified: rendersOk && issues.length === 0,
+                rendersOk,
+                tested,
+                issues,
+                results,
+                live,
+                summary:
+                  issues.length === 0
+                    ? `Verified the preview: ${tested} — all passed.`
+                    : `Verification found ${issues.length} issue${issues.length === 1 ? "" : "s"}: ${issues.join("; ")}`,
+              };
             },
           }),
           fetch_url: tool({

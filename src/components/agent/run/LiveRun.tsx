@@ -307,7 +307,7 @@ function groupSteps(activity: Activity): Groups {
     else if (s.group === "write") writes.push(s);
     else rest.push(s);
   }
-  const wrotePaths = writes.map((s) => s.path).filter(Boolean);
+  const wrotePaths = writes.map((s) => s.path).filter((x): x is string => Boolean(x));
   for (const d of activity.diffs) {
     if (!wrotePaths.includes(d.path)) wrotePaths.push(d.path);
   }
