@@ -38,6 +38,11 @@ import {
   FloatingTasksCard,
   type AgentTask,
 } from "@/components/workspace/AgentUx";
+import {
+  FollowUpChips,
+  GhostSuggestion,
+  useFollowUps,
+} from "@/components/workspace/FollowUpSuggestions";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import {
   PlanCard,
@@ -313,6 +318,14 @@ export function BuildChat({
   // Show while the run works, or while something is still open; hide once
   // everything is genuinely closed and the run has settled.
   const showTasks = latestTasks.length > 0 && (busy || hasOpenTasks);
+  // Base44-style contextual follow-up suggestions: derived from the agent's
+  // real last message, offered as chips + a Tab-to-accept ghost when idle.
+  const followUps = useFollowUps({
+    messages,
+    tasks: latestTasks,
+    busy,
+    projectFresh: messages.length === 0,
+  });
 
   const activityChangeRef = useRef(onActivityChange);
   activityChangeRef.current = onActivityChange;
@@ -718,6 +731,15 @@ export function BuildChat({
             <FloatingTasksCard tasks={latestTasks} busy={busy} projectId={projectId} />
           </div>
         )}
+        {followUps.length > 0 && !busy && (
+          <FollowUpChips
+            items={followUps}
+            onPick={(t) => {
+              setInput(t);
+              inputRef.current?.focus();
+            }}
+          />
+        )}
         <div className="prompt-bar-glow rounded-[24px] p-[2px]">
           <PromptInput
             onSubmit={() => submit()}
@@ -726,11 +748,31 @@ export function BuildChat({
             }`}
           >
             <div className="relative">
+              <GhostSuggestion
+                text={followUps[0] ?? ""}
+                active={!busy && messages.length > 0}
+                input={input}
+                onAccept={() => {
+                  setInput(followUps[0] ?? "");
+                }}
+              />
               <UrlHighlightOverlay value={input} />
               <PromptInputTextarea
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Tab" &&
+                    !e.shiftKey &&
+                    !busy &&
+                    !input.trim() &&
+                    followUps[0]
+                  ) {
+                    e.preventDefault();
+                    setInput(followUps[0]);
+                  }
+                }}
                 placeholder="Ask Black Whole to build or change anything…"
                 className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
               />
