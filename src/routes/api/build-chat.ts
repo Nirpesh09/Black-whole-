@@ -2821,8 +2821,26 @@ export const Route = createFileRoute("/api/build-chat")({
                 /* stream closed */
               }
               const open = tasks.filter((t) => t.status === "pending" || t.status === "running");
+              // Honesty guard: "all tasks done" on an empty project means
+              // the build never actually wrote anything (e.g. build_website
+              // failed on every provider and the agent closes its tasks
+              // anyway). Return an explicit warning so the next turn writes
+              // the files itself instead of ending the run with zero files.
+              let emptyProjectWarning: string | undefined;
+              if (!planMode && open.length === 0) {
+                try {
+                  const projectFiles = await loadFiles();
+                  if (projectFiles.length === 0) {
+                    emptyProjectWarning =
+                      "The project still has NO files, so the build is not done. If build_website failed, do not end the run and do not mark tasks done: write the site yourself right now with write_file, one file per call (index.html, then styles.css, then script.js), then verify it.";
+                  }
+                } catch {
+                  /* file check is advisory only */
+                }
+              }
               return {
                 open: open.length,
+                ...(emptyProjectWarning ? { warning: emptyProjectWarning } : {}),
                 summary: open.length
                   ? `${open.length} task(s) still open: ${open.map((t) => t.title).join("; ")}`
                   : "All tasks closed.",

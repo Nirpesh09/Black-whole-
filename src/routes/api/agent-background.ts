@@ -181,12 +181,15 @@ function extractPromptText(messages: unknown[]): string {
 }
 
 /** Map a UIMessageStream SSE event to a human-readable timeline line. */
-function mapStreamEvent(evt: {
-  type?: string;
-  data?: unknown;
-  toolName?: string;
-  input?: unknown;
-}): string | null {
+function mapStreamEvent(
+  evt: {
+    type?: string;
+    data?: unknown;
+    toolName?: string;
+    input?: unknown;
+  },
+  toolCallNames: Map<string, string>,
+): string | null {
   const t = evt?.type;
   if (!t) return null;
   const d = (evt.data ?? {}) as Record<string, unknown>;
@@ -214,6 +217,13 @@ function mapStreamEvent(evt: {
       return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
     case "tool-output-available":
       return formatToolDone(String(evt.toolName ?? "tool"));
+    case "tool-output-error": {
+      const e = (evt as { toolCallId?: string; errorText?: string }) ?? {};
+      const name = (e.toolCallId ? toolCallNames.get(e.toolCallId) : null) ?? "Tool";
+      return `⚠ ${name} failed — ${sanitizeUserText(String(e.errorText ?? "unknown error"), 160)}`;
+    }
+    case "tool-output-denied":
+      return "⚠ Tool call rejected by policy";
     default:
       return null;
   }
@@ -527,6 +537,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     const decoder = new TextDecoder();
     let buf = "";
     let streamDropped = false;
+    // toolCallId -> tool name so a tool-output-error line can say WHICH
+    // tool failed (the SDK error part carries only the call id).
+    const toolCallNames = new Map<string, string>();
     try {
       for (;;) {
         const { done, value } = await reader.read();
@@ -630,15 +643,18 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             const d = (evt.data ?? {}) as { message?: string };
             runError = sanitizeUserText(String(d.message ?? "The run hit an error"), 500);
           }
-          // Track files the agent starts writing/editing for done/left summaries.
-          if (
-            evt?.type === "tool-input-available" &&
-            (evt.toolName === "write_file" || evt.toolName === "apply_patch")
-          ) {
-            const p = (evt.input as { path?: unknown } | undefined)?.path;
-            if (typeof p === "string" && p && filesTouched.size < 50) filesTouched.add(p);
+          // Track files the agent starts writing/editing for done/left summaries,
+          // and toolCallId -> tool name so a tool-output-error line can say
+          // WHICH tool failed (the SDK error part carries only the call id).
+          if (evt?.type === "tool-input-available") {
+            if (evt.toolName === "write_file" || evt.toolName === "apply_patch") {
+              const p = (evt.input as { path?: unknown } | undefined)?.path;
+              if (typeof p === "string" && p && filesTouched.size < 50) filesTouched.add(p);
+            }
+            const e = evt as { toolCallId?: string; toolName?: string };
+            if (e.toolCallId && e.toolName) toolCallNames.set(e.toolCallId, e.toolName);
           }
-          const mapped = mapStreamEvent(evt);
+          const mapped = mapStreamEvent(evt, toolCallNames);
           if (mapped) pushLine(mapped);
           await flush();
         }
@@ -687,6 +703,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           continuationRounds >= MAX_CONTINUATION_ROUNDS || !runProjectId || !runUserId;
     if (terminal) break;
 
+    const emptyBuildRound = isEmptyBuildSummary();
     continuationRounds++;
     sawSummary = false;
     summaryFiles = 0;
@@ -703,7 +720,20 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           ...b,
           messages: [
             ...history,
-            { role: "user", parts: [{ type: "text", text: CONTINUE_PREAMBLE }] },
+            {
+              role: "user",
+              parts: [
+                {
+                  type: "text",
+                  text: emptyBuildRound
+                    ? CONTINUE_PREAMBLE +
+                      `
+
+IMPORTANT: the last round ended with ZERO files written — the project is still empty. If build_website failed, do not call it again and do not end the run: write the site yourself right now with write_file, one file per call (index.html first, then styles.css, then script.js). Do not mark your tasks done until the files exist.`
+                    : CONTINUE_PREAMBLE,
+                },
+              ],
+            },
           ],
         };
         continued = true;

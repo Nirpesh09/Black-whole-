@@ -7,6 +7,7 @@
 import { Output, streamText } from "ai";
 import { z } from "zod";
 import { getModelProvider, getModelProviderOptions } from "./ai-gateway.server";
+import { geminiModel } from "./agent-ai.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
 import { throwDescribedAiError } from "./ai-errors";
 
@@ -431,6 +432,19 @@ export async function buildPremiumSite(opts: {
       }
     }
   }
+  // Guaranteed-alive last leg: the flash model served this run's classify
+  // step moments ago, so it is live right now. When the routed deep/pro
+  // model and every pool fallback are dead (deprecated preview ids at the
+  // gateway, expired pool keys), generation still completes on flash
+  // instead of the run dying at "Building the site…" with zero files.
+  try {
+    const flash = geminiModel("flash");
+    if (!resolvedProviders.some((p) => p.provider === flash)) {
+      resolvedProviders.push({ modelId: "flash", provider: flash });
+    }
+  } catch (err) {
+    console.error("[buildPremiumSite] flash fallback leg unavailable:", err);
+  }
   // The provider that produced the draft — the Power Mode review pass
   // below stays on it. Starts as the primary; updated on a successful
   // attempt.
@@ -486,8 +500,12 @@ ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     // primary when the chain runs out. This loop used to retry twice on the
     // SAME provider, so one stalled backend burned 2 × 300s inside a single
     // tool call and the run died with it.
-    for (let attempt = 0; attempt < 3 && files.length === 0; attempt++) {
-      const entry = resolvedProviders[attempt] ?? resolvedProviders[0];
+    for (
+      let attempt = 0;
+      attempt < Math.min(resolvedProviders.length, 4) && files.length === 0;
+      attempt++
+    ) {
+      const entry = resolvedProviders[attempt % resolvedProviders.length];
       try {
         const buildResult = streamText({
           model: entry.provider,
@@ -602,7 +620,7 @@ Write the complete raw content of ${path} now — nothing else.`;
       let content: string | null = null;
       // The entry file is existential (no entry, no site), so it gets a
       // third attempt across the rotation; every other file gets two.
-      const maxAttempts = path === entryPath ? 3 : 2;
+      const maxAttempts = path === entryPath ? Math.min(resolvedProviders.length, 4) : 2;
       for (let attempt = 0; attempt < maxAttempts && content === null; attempt++) {
         if (
           attempt > 0 &&
