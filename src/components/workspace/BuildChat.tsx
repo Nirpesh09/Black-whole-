@@ -32,10 +32,12 @@ import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
   CopyMessageButton,
   InlineDiffs,
+  ImageArtifacts,
   LiveStatusLine,
   RunDuration,
   LiveRunCards,
   SettledStepsSummary,
+  SkillsArmed,
   FloatingTasksCard,
   type AgentTask,
 } from "@/components/workspace/AgentUx";
@@ -132,6 +134,9 @@ function Bubble({
         {/* What the agent understood, and its real reasoning stream — both
             honest, both streamed from the server, never fabricated. */}
         <IntentFrame parts={parts} />
+        {/* The skillbook: the professional methods this run armed, streamed
+            from the server as each one is picked up. */}
+        <SkillsArmed parts={parts} streaming={streaming} />
         <ThinkingStream
           parts={parts}
           streaming={streaming}
@@ -143,6 +148,8 @@ function Bubble({
         {!streaming && !awaiting && <SettledStepsSummary parts={parts} />}
         {/* Inline file diffs, rendered from the real streamed parts. */}
         <InlineDiffs parts={parts} />
+        {/* Real generated images, shown the moment they are ready. */}
+        <ImageArtifacts parts={parts} />
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
         {streaming ? (

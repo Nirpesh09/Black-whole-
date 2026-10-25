@@ -28,6 +28,10 @@ import {
   Check,
   X,
   SquareTerminal,
+  GraduationCap,
+  ImageIcon,
+  ExternalLink,
+  Sparkles,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
@@ -752,5 +756,261 @@ export function FloatingTasksCard({
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// SkillsArmed — the shelf of professional methods the agent picked up.
+//
+// Every entry is a real `data-skill` part the server streamed when it armed
+// the skill for this run (or when the agent armed more mid-run with
+// use_skills). Nothing here is decorative: the armed methods are the ones
+// actually written into the agent's system prompt for this run.
+// ---------------------------------------------------------------------------
+
+export function SkillsArmed({ parts, streaming }: { parts: AnyPart[]; streaming?: boolean }) {
+  const skills = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { id: string; name: string; categoryLabel?: string; teaches: string; midRun?: boolean }[] = [];
+    for (const p of parts ?? []) {
+      if (p?.type !== "data-skill" || !p?.data?.id) continue;
+      const d = p.data as { id: string; name: string; categoryLabel?: string; teaches: string; midRun?: boolean };
+      if (seen.has(d.id)) continue;
+      seen.add(d.id);
+      out.push(d);
+    }
+    return out;
+  }, [parts]);
+
+  const [open, setOpen] = useState(false);
+  if (!skills.length) return null;
+
+  return (
+    <div className="min-w-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="group flex w-full items-center gap-2 py-1 text-left"
+      >
+        <GraduationCap className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+        <span className="text-[12.5px] font-medium text-muted-foreground group-hover:text-foreground">
+          {skills.length} skill{skills.length === 1 ? "" : "s"} armed
+        </span>
+        <span className="agent-skill-rail flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+          {skills.slice(0, 4).map((s, i) => (
+            <span
+              key={s.id}
+              className="agent-skill-chip"
+              style={{ animationDelay: `${i * 70}ms` }}
+              title={s.teaches}
+            >
+              {s.name}
+            </span>
+          ))}
+          {skills.length > 4 && <span className="agent-skill-chip">+{skills.length - 4}</span>}
+        </span>
+        <span className="ml-auto shrink-0 text-muted-foreground transition-transform group-hover:text-foreground">
+          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+        </span>
+      </button>
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+          >
+            <ul className="mt-1 mb-1 space-y-1">
+              {skills.map((s, i) => (
+                <motion.li
+                  key={s.id}
+                  initial={{ opacity: 0, x: -4 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: Math.min(i * 0.03, 0.18), duration: 0.2 }}
+                  className="flex items-baseline gap-2 text-[12px] leading-5"
+                >
+                  <CheckDraw className="h-3 w-3 translate-y-[2px] text-foreground/70" />
+                  <span className="shrink-0 font-medium text-foreground">{s.name}</span>
+                  {s.categoryLabel && (
+                    <span className="shrink-0 text-[10.5px] uppercase tracking-wide text-muted-foreground/70">
+                      {s.categoryLabel}
+                    </span>
+                  )}
+                  {s.midRun && (
+                    <span className="agent-live-chip" data-live={streaming ? "true" : "false"}>
+                      mid-run
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1 text-muted-foreground">{s.teaches}</span>
+                </motion.li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ImageArtifact — a real generated image, shown to the user the moment it is
+// ready, with the exact art direction that produced it.
+// ---------------------------------------------------------------------------
+
+export function ImageArtifacts({ parts }: { parts: AnyPart[] }) {
+  const images = useMemo(() => {
+    const out: { url: string; prompt: string; aspect?: string; model?: string; purpose?: string | null }[] = [];
+    for (const p of parts ?? []) {
+      if (!String(p?.type ?? "").startsWith("tool-")) continue;
+      const o = p?.output;
+      if (o?.ok && typeof o.url === "string" && typeof o.prompt === "string") {
+        out.push({ url: o.url, prompt: o.prompt, aspect: o.aspect, model: o.model, purpose: o.purpose });
+      }
+    }
+    return out;
+  }, [parts]);
+
+  if (!images.length) return null;
+
+  return (
+    <div className="space-y-2">
+      {images.map((img, i) => (
+        <motion.figure
+          key={`${img.url}-${i}`}
+          initial={{ opacity: 0, y: 8, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+          className="agent-image-card min-w-0 overflow-hidden rounded-xl border border-border bg-muted/40"
+        >
+          <div className="flex items-center gap-2 border-b border-border bg-muted/60 px-3 py-1.5">
+            <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="truncate text-[11px] font-medium text-foreground">
+              {img.purpose ? `Generated · ${img.purpose}` : "Generated image"}
+            </span>
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {img.model && (
+                <span className="font-mono text-[10.5px] text-muted-foreground">{img.model}</span>
+              )}
+              {img.aspect && (
+                <span className="rounded border border-border px-1 py-px font-mono text-[10px] text-muted-foreground">
+                  {img.aspect}
+                </span>
+              )}
+              <a
+                href={img.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-muted-foreground transition-colors hover:text-foreground"
+                title="Open the full image"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </span>
+          </div>
+          <div className="agent-image-reveal bg-background">
+            <img
+              src={img.url}
+              alt={img.purpose ? `Generated image for ${img.purpose}` : "Generated image"}
+              loading="lazy"
+              className="mx-auto block max-h-[420px] w-full object-contain"
+            />
+          </div>
+          <figcaption className="border-t border-border px-3 py-1.5 text-[11px] leading-4 text-muted-foreground">
+            <Sparkles className="mr-1 inline h-3 w-3 align-[-1px]" />
+            {img.prompt}
+          </figcaption>
+        </motion.figure>
+      ))}
+    </div>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// CodeWorkLedger — every file the agent touched this run, with its real
+// added/removed counts. The red/green is not decoration: it is the actual
+// diff arithmetic the server returned, drawn as one proportional bar per file.
+// ---------------------------------------------------------------------------
+
+export function CodeWorkLedger({ parts }: { parts: AnyPart[] }) {
+  const activity = useMemo(() => collectActivity(parts, false), [parts]);
+  const [open, setOpen] = useState(false);
+
+  const files = activity.diffs;
+  if (!files.length) return null;
+
+  const totalAdd = files.reduce((n, f) => n + f.added, 0);
+  const totalDel = files.reduce((n, f) => n + f.removed, 0);
+  const shown = open ? files : files.slice(0, 4);
+
+  return (
+    <div className="agent-glass min-w-0 overflow-hidden rounded-xl">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left"
+      >
+        <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <span className="text-[12.5px] font-semibold text-foreground">
+          Code work · {files.length} file{files.length === 1 ? "" : "s"}
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-2 font-mono text-[11px] font-semibold tabular-nums">
+          <span className="text-foreground">+{totalAdd}</span>
+          <span className="text-muted-foreground/60">−{totalDel}</span>
+        </span>
+        <span className="shrink-0 text-muted-foreground">
+          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+        </span>
+      </button>
+
+      <ul className="space-y-1 px-3 pb-2.5">
+        {shown.map((f, i) => {
+          const total = Math.max(1, f.added + f.removed);
+          const addPct = (f.added / total) * 100;
+          return (
+            <motion.li
+              key={f.path}
+              initial={{ opacity: 0, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: Math.min(i * 0.025, 0.15), duration: 0.2 }}
+              className="flex items-center gap-2"
+            >
+              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
+                {f.path}
+              </span>
+              <span className="agent-code-bar" aria-hidden="true">
+                <span
+                  className="agent-code-bar-add"
+                  style={{ width: `${addPct}%` }}
+                />
+                <span
+                  className="agent-code-bar-del"
+                  style={{ width: `${100 - addPct}%` }}
+                />
+              </span>
+              <span className="w-[74px] shrink-0 text-right font-mono text-[10.5px] tabular-nums">
+                <span className="text-foreground">+{f.added}</span>{" "}
+                <span className="text-muted-foreground/60">−{f.removed}</span>
+              </span>
+            </motion.li>
+          );
+        })}
+      </ul>
+      {files.length > 4 && !open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="w-full border-t border-border bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          Show {files.length - 4} more file{files.length - 4 === 1 ? "" : "s"}
+        </button>
+      )}
+    </div>
   );
 }

@@ -4427,3 +4427,128 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
 }
 
 .normal-agent-pane .agent-transcript-control:hover { background: var(--muted); }
+
+/* ---------------------------------------------------------------------------
+   Skillbook + generated-image surfaces (premium agent run, monochrome).
+   All motion is transform/opacity only, and every animation is switched off
+   under prefers-reduced-motion.
+--------------------------------------------------------------------------- */
+
+.agent-skill-rail {
+  mask-image: linear-gradient(90deg, #000 88%, transparent);
+}
+
+.agent-skill-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(3px) scale(0.96);
+  animation: agent-skill-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes agent-skill-in {
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.agent-image-card {
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--foreground) 5%, transparent),
+    0 18px 44px -22px color-mix(in srgb, var(--foreground) 22%, transparent);
+  transition: box-shadow 0.35s ease, border-color 0.35s ease;
+}
+
+.agent-image-card:hover {
+  border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+  box-shadow:
+    0 2px 4px color-mix(in srgb, var(--foreground) 7%, transparent),
+    0 26px 60px -24px color-mix(in srgb, var(--foreground) 30%, transparent);
+}
+
+.agent-image-reveal {
+  position: relative;
+  overflow: hidden;
+}
+
+/* A single light sweep across the frame as the image lands — never a loop. */
+.agent-image-reveal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--foreground) 7%, transparent) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: agent-image-sweep 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.08s 1 both;
+  pointer-events: none;
+}
+
+@keyframes agent-image-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The thinking rail breathes a touch harder while the model is reasoning. */
+.agent-think-live .agent-rail {
+  border-left-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-skill-chip,
+  .agent-image-reveal::after {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Code-work ledger: one proportional add/del bar per file. */
+.agent-code-bar {
+  display: inline-flex;
+  width: 72px;
+  height: 5px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+.agent-code-bar-add {
+  height: 100%;
+  background: color-mix(in srgb, var(--foreground) 72%, transparent);
+  transform-origin: left;
+  animation: agent-bar-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.agent-code-bar-del {
+  height: 100%;
+  background: color-mix(in srgb, var(--foreground) 26%, transparent);
+}
+
+@keyframes agent-bar-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-code-bar-add {
+    animation: none;
+  }
+}

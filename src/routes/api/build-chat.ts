@@ -48,6 +48,7 @@ import {
   runSkillScript,
 } from "@/lib/superagent-browser.server";
 import { SKILLS, getSkill, skillListForPrompt } from "@/lib/superagent-skills.server";
+import { armSkills, getSkill as getSkillbookSkill, skillPromptBlock, CATEGORY_LABEL } from "@/lib/agent-skillbook";
 import {
   DEBUG_PLAYBOOKS,
   getPlaybook,
@@ -618,6 +619,13 @@ export const Route = createFileRoute("/api/build-chat")({
           code_generation: "code_generation",
         };
 
+        // ---- The skillbook -------------------------------------------------
+        // Read the request and arm the professional methods it actually needs.
+        // Armed skills are injected into the system prompt below AND streamed
+        // to the UI, so the user watches the agent pick up its tools.
+        const armedSkills = armSkills(lastUserText);
+        const armedIds = new Set(armedSkills.map((skill) => skill.id));
+
         const planMode = body.mode === "plan" && intent !== "conversation";
 
         // A Normal Agent conversation must not get a code-writing tool merely because
@@ -772,6 +780,7 @@ export const Route = createFileRoute("/api/build-chat")({
             existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
           }.`,
           ...(connections ? [connRule] : []),
+          ...(armedSkills.length ? [``, skillPromptBlock(armedSkills)] : []),
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
           `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 and returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps. Advisory only — it NEVER blocks the build.`,
@@ -1480,6 +1489,151 @@ export const Route = createFileRoute("/api/build-chat")({
         }
 
         const baseTools: ToolSet = {
+          // ---- The skillbook: the agent can arm more skills mid-run ------
+          use_skills: tool({
+            description:
+              "Arm more of your professional skills when the task turns out to need one you were not given. Pass skill ids from the skillbook in your instructions (e.g. \"accessibility\", \"seo\", \"debugging\"). The armed method is added to this run and shown to the user. Use it at most twice per run.",
+            inputSchema: z.object({
+              skills: z.array(z.string()).min(1).max(4).describe("Skill ids from the skillbook"),
+              reason: z.string().max(160).optional().describe("Why this run needs them"),
+            }),
+            execute: async ({ skills, reason }: { skills: string[]; reason?: string }) => {
+              const added: { id: string; name: string; teaches: string }[] = [];
+              const unknown: string[] = [];
+              for (const raw of skills) {
+                const id = String(raw ?? "").trim().toLowerCase();
+                const found = getSkillbookSkill(id);
+                if (!found) {
+                  unknown.push(id);
+                  continue;
+                }
+                if (armedIds.has(found.id)) continue;
+                armedIds.add(found.id);
+                armedSkills.push(found);
+                added.push({ id: found.id, name: found.name, teaches: found.teaches });
+                try {
+                  streamWriter?.write({
+                    type: "data-skill",
+                    id: `skill-${found.id}`,
+                    data: {
+                      id: found.id,
+                      name: found.name,
+                      category: found.category,
+                      categoryLabel: CATEGORY_LABEL[found.category],
+                      teaches: found.teaches,
+                      ts: Date.now(),
+                      midRun: true,
+                    },
+                  });
+                } catch {
+                  /* stream closed */
+                }
+              }
+              if (added.length) {
+                emitStep({
+                  id: `skills-more-${crypto.randomUUID().slice(0, 6)}`,
+                  label: `Armed ${added.length} more skill${added.length === 1 ? "" : "s"}`,
+                  detail: added.map((skill) => skill.name).join(" · "),
+                  status: "done",
+                  phase: "plan",
+                });
+              }
+              return {
+                ok: added.length > 0,
+                armed: added,
+                unknown,
+                methods: added.length
+                  ? skillPromptBlock(armedSkills.filter((skill) => added.some((a) => a.id === skill.id)))
+                  : "",
+                summary: added.length
+                  ? `Armed ${added.map((a) => a.name).join(", ")}. Follow their method and proof requirements.`
+                  : `No new skills armed${unknown.length ? ` (unknown: ${unknown.join(", ")})` : ""}.`,
+              };
+            },
+          }),
+
+          // ---- Image generation (Gemini) ---------------------------------
+          generate_image: tool({
+            description:
+              "Create a REAL image for the user's app with the platform image model (Gemini), art-directed from a written brief. Use it whenever the app needs hero art, an illustration, a texture, an icon set, a logo mark, or an Open Graph/social card — and whenever the user asks for an image. The finished image is shown to the user in the run and returns a public URL you can place in the app (or set as og:image). Prefer this over describing an image in words.",
+            inputSchema: z.object({
+              prompt: z
+                .string()
+                .min(4)
+                .max(1500)
+                .describe(
+                  "Full art direction: subject, composition, lighting, palette, style, and what to avoid. No text in the image unless asked.",
+                ),
+              aspect: z
+                .enum(["16:9", "1:1", "9:16", "4:3", "3:4"])
+                .optional()
+                .describe("Aspect ratio; default 16:9."),
+              purpose: z
+                .string()
+                .max(120)
+                .optional()
+                .describe("Where it will be used, e.g. 'hero background', 'og:image', 'feature icon'."),
+            }),
+            execute: async ({
+              prompt,
+              aspect,
+              purpose,
+            }: {
+              prompt: string;
+              aspect?: string;
+              purpose?: string;
+            }) => {
+              const id = `img-${crypto.randomUUID().slice(0, 8)}`;
+              emitStep({
+                id,
+                label: purpose ? `Generating image · ${purpose}` : "Generating image",
+                detail: prompt.slice(0, 120),
+                status: "running",
+                phase: "build",
+              });
+              try {
+                const { generateAgentImage } = await import("@/lib/agent-image.server");
+                const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+                const result = await generateAgentImage({ prompt, aspect, supabaseAdmin, ownerId: uid });
+                if (!result.ok) {
+                  emitStep({
+                    id,
+                    label: "Image generation failed",
+                    detail: result.error,
+                    status: "error",
+                    phase: "build",
+                  });
+                  return {
+                    ok: false,
+                    error: result.error,
+                    summary: `Image generation failed: ${result.error}. Report this honestly and do not claim an image exists.`,
+                  };
+                }
+                emitStep({
+                  id,
+                  label: "Image ready",
+                  detail: `${result.model ?? "image model"} · ${aspect ?? "16:9"}`,
+                  status: "done",
+                  phase: "build",
+                });
+                return {
+                  ok: true,
+                  url: result.url,
+                  prompt: result.prompt,
+                  model: result.model,
+                  provider: result.provider,
+                  aspect: aspect ?? "16:9",
+                  purpose: purpose ?? null,
+                  summary: `Generated the image (${result.model}). It is already shown to the user. Use this exact URL in the app: ${result.url}`,
+                };
+              } catch (e) {
+                const message = e instanceof Error ? e.message : String(e);
+                emitStep({ id, label: "Image generation failed", detail: message, status: "error", phase: "build" });
+                return { ok: false, error: message, summary: `Image generation failed: ${message}` };
+              }
+            },
+          }),
+
           // ---- Procedure skills: the method a senior engineer follows ----
           use_playbook: tool({
             description:
@@ -3749,6 +3903,37 @@ export const Route = createFileRoute("/api/build-chat")({
               type: "data-classify",
               data: { intent, confidence, path: intentLabel[intent] },
             });
+
+            // The skillbook: publish every armed skill so the UI can show the
+            // shelf the agent just picked up, and one compact step so the
+            // timeline stays inside its limits.
+            for (const skill of armedSkills) {
+              try {
+                writer.write({
+                  type: "data-skill",
+                  id: `skill-${skill.id}`,
+                  data: {
+                    id: skill.id,
+                    name: skill.name,
+                    category: skill.category,
+                    categoryLabel: CATEGORY_LABEL[skill.category],
+                    teaches: skill.teaches,
+                    ts: Date.now(),
+                  },
+                });
+              } catch {
+                /* stream closed — never fail a real build over UI */
+              }
+            }
+            if (armedSkills.length) {
+              emitStep({
+                id: "skills-armed",
+                label: `Armed ${armedSkills.length} skill${armedSkills.length === 1 ? "" : "s"}`,
+                detail: armedSkills.map((skill) => skill.name).join(" · "),
+                status: "done",
+                phase: "plan",
+              });
+            }
             // Heartbeat: long tool executions (site generation, installs) can
             // go quiet for minutes with no stream chunks. Ping every 20s so the
             // client's stall watchdog sees the run is alive and never kills a

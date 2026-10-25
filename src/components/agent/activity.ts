@@ -39,12 +39,35 @@ export type ActivityDiff = {
 
 export type ActivityTask = { title: string; status: string; note?: string | null };
 
+/** A professional skill the agent armed for this run (real `data-skill` part). */
+export type ActivitySkill = {
+  id: string;
+  name: string;
+  category: string;
+  categoryLabel?: string;
+  teaches: string;
+  midRun?: boolean;
+};
+
+/** A real image the agent generated (from a generate_image tool result). */
+export type ActivityImage = {
+  url: string;
+  prompt: string;
+  aspect?: string;
+  model?: string;
+  purpose?: string | null;
+};
+
 export type Activity = {
   steps: ActivityStep[];
   /** Real per-file diffs returned by build_website / apply_patch (latest wins per file). */
   diffs: ActivityDiff[];
   /** Latest tracked task list streamed by update_tasks. */
   tasks: ActivityTask[];
+  /** The professional skills armed for this run, in arm order. */
+  skills: ActivitySkill[];
+  /** Real images the agent generated this run. */
+  images: ActivityImage[];
   running: boolean;
   files: { path: string; bytes: number }[];
   searches: number;
@@ -92,6 +115,8 @@ const TOOL_PHASE: Record<string, AgentPhase | undefined> = {
   browser_extract: "research",
   take_screenshot: "research",
   run_skill: "command",
+  use_skills: "plan",
+  generate_image: "build",
   remember: "plan",
   recall_memory: "understand",
   list_projects: "understand",
@@ -143,6 +168,16 @@ function toolLabel(part: AnyPart): { label: string; detail?: string } {
       return { label: "Taking a screenshot", detail: input?.url };
     case "run_skill":
       return { label: "Running skill", detail: input?.skill };
+    case "use_skills":
+      return {
+        label: "Arming skills",
+        detail: Array.isArray(input?.skills) ? input.skills.join(", ") : undefined,
+      };
+    case "generate_image":
+      return {
+        label: input?.purpose ? `Generating image · ${input.purpose}` : "Generating image",
+        detail: input?.prompt ? String(input.prompt).slice(0, 110) : undefined,
+      };
     case "remember":
       return { label: "Saving to memory", detail: input?.content };
     case "recall_memory":
@@ -212,6 +247,9 @@ function outputDetail(part: AnyPart): string | undefined {
   if (name === "browse_website" && out.title) return String(out.title).slice(0, 80);
   if (name === "build_website" && Array.isArray(out.files))
     return `${out.files.length} files written`;
+  if (name === "generate_image" && out.ok)
+    return `${out.model ?? "image"} · ${out.aspect ?? "16:9"}`;
+  if (name === "generate_image" && out.error) return `failed: ${String(out.error).slice(0, 60)}`;
   if (typeof out.summary === "string") return out.summary.slice(0, 120);
   return undefined;
 }
@@ -224,6 +262,9 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
   const screenshots: string[] = [];
   let searches = 0;
   const diffMap = new Map<string, ActivityDiff>();
+  const skills: ActivitySkill[] = [];
+  const seenSkills = new Set<string>();
+  const images: ActivityImage[] = [];
   let tasks: ActivityTask[] = [];
   let checkpoint: Activity["checkpoint"] = null;
   let currentPhase: Activity["phase"] = null;
@@ -243,6 +284,22 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
       const phase = p.data as { phase: AgentPhase; note: string; ts: number };
       phases.push(phase);
       currentPhase = phase;
+      continue;
+    }
+
+    if (type === "data-skill" && p.data?.id) {
+      const d = p.data as ActivitySkill;
+      if (!seenSkills.has(d.id)) {
+        seenSkills.add(d.id);
+        skills.push({
+          id: d.id,
+          name: d.name,
+          category: d.category,
+          categoryLabel: d.categoryLabel,
+          teaches: d.teaches,
+          midRun: d.midRun,
+        });
+      }
       continue;
     }
 
@@ -314,6 +371,15 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
       }
       if (type === "tool-web_search") searches += 1;
       if (typeof out.screenshot === "string") screenshots.push(out.screenshot);
+      if (out.ok && typeof out.url === "string" && typeof out.prompt === "string") {
+        images.push({
+          url: out.url,
+          prompt: out.prompt,
+          aspect: out.aspect,
+          model: out.model,
+          purpose: out.purpose ?? null,
+        });
+      }
       if (out.checkpoint?.id) checkpoint = out.checkpoint;
       if (Array.isArray(out.diffs)) for (const d of out.diffs) if (d?.path) diffMap.set(d.path, d);
       if (type === "tool-update_tasks" && Array.isArray(p.input?.tasks) && !tasks.length)
@@ -326,6 +392,8 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
     steps,
     diffs: [...diffMap.values()],
     tasks,
+    skills,
+    images,
     running,
     files,
     searches,
@@ -395,6 +463,8 @@ export function summaryLine(a: Activity): string {
   if (a.searches) bits.push(`${a.searches} search${a.searches === 1 ? "" : "es"}`);
   if (a.screenshots.length)
     bits.push(`${a.screenshots.length} page${a.screenshots.length === 1 ? "" : "s"} opened`);
+  if (a.images?.length)
+    bits.push(`${a.images.length} image${a.images.length === 1 ? "" : "s"} generated`);
   bits.push(`${a.steps.length} step${a.steps.length === 1 ? "" : "s"}`);
   if (a.checkpoint?.seconds) bits.push(`${a.checkpoint.seconds}s`);
   else if (a.seconds) bits.push(`${a.seconds}s`);
