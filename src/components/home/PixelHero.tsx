@@ -335,7 +335,23 @@ export function PixelHero({
   }, []);
 
   return (
-    <div className="relative w-full min-h-[100dvh] bg-background flex flex-col justify-between md:justify-center md:gap-6 py-8 md:py-0 px-2 sm:px-6 overflow-hidden select-none isolate">
+    <div
+      className="relative w-full min-h-[100dvh] bg-background flex flex-col justify-between md:justify-center md:gap-6 py-8 md:py-0 px-2 sm:px-6 overflow-hidden select-none isolate"
+      style={{
+        // The Tahoe template this hero comes from is a dark design: the
+        // headline is a white glass gradient, logos are white-filled, and the
+        // canvas vignette fades to --background. Outside a dark scope (the
+        // app default is a light theme) all of that renders invisible.
+        // Scope the dark palette to this component so it looks right in any
+        // theme without touching the global theme.
+        "--background": "#060609",
+        "--foreground": "#f4f4f5",
+        "--muted-foreground": "#a1a1aa",
+        "--card": "#131318",
+        "--card-foreground": "#f4f4f5",
+        "--border": "rgba(255,255,255,0.12)",
+      } as React.CSSProperties}
+    >
       <style>{`
         @keyframes marquee {
           0% { transform: translateX(0%); }
