@@ -191,7 +191,7 @@ function HomePage() {
         aria-label="Orbs"
         className="relative flex min-h-[100dvh] flex-col items-center justify-center gap-14 overflow-x-clip px-6 py-24"
       >
-        <style>{`@keyframes orb-float { from { transform: translateY(-10px); } to { transform: translateY(12px); } }`}</style>
+        <style>{`@keyframes orb-float { from { transform: translateY(-10px); } to { transform: translateY(12px); } } @keyframes orb-glow { from { filter: drop-shadow(0 0 2px rgba(255,224,172,0.15)); } to { filter: drop-shadow(0 0 26px rgba(255,224,172,0.4)); } }`}</style>
         {/* 3D decorative spheres filling the black space. */}
         <div
           aria-hidden="true"
@@ -200,7 +200,7 @@ function HomePage() {
             background:
               "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.95), rgba(255,224,172,0.6) 45%, rgba(232,117,77,0.3) 75%, rgba(232,117,77,0))",
             boxShadow: "0 24px 48px rgba(0,0,0,0.6), inset -12px -18px 32px rgba(0,0,0,0.45)",
-            animation: "orb-float 6s ease-in-out infinite alternate",
+            animation: "orb-float 6s ease-in-out infinite alternate, orb-glow 4s ease-in-out infinite alternate",
           }}
         />
         <div
@@ -210,7 +210,7 @@ function HomePage() {
             background:
               "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.9), rgba(52,107,82,0.65) 45%, rgba(52,107,82,0.25) 75%, rgba(52,107,82,0))",
             boxShadow: "0 20px 40px rgba(0,0,0,0.6), inset -10px -14px 26px rgba(0,0,0,0.45)",
-            animation: "orb-float 7.5s ease-in-out infinite alternate",
+            animation: "orb-float 7.5s ease-in-out infinite alternate, orb-glow 5s ease-in-out infinite alternate",
             animationDelay: "1s",
           }}
         />
@@ -221,7 +221,7 @@ function HomePage() {
             background:
               "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.85), rgba(255,255,255,0.35) 45%, rgba(255,255,255,0.08) 75%, rgba(255,255,255,0))",
             boxShadow: "0 28px 56px rgba(0,0,0,0.6), inset -14px -20px 36px rgba(0,0,0,0.5)",
-            animation: "orb-float 9s ease-in-out infinite alternate",
+            animation: "orb-float 9s ease-in-out infinite alternate, orb-glow 6s ease-in-out infinite alternate",
             animationDelay: "0.5s",
           }}
         />
@@ -260,6 +260,45 @@ function HomePage() {
         </div>
       </section>
 
+      {/* How our agent works: animated video, step by step. */}
+      <section aria-label="How our agent works" className="relative px-6 py-24">
+        <div className="mx-auto max-w-3xl">
+          <h2 className="text-center font-serif text-4xl italic sm:text-5xl">How our agent works</h2>
+          <p className="mt-4 text-center text-muted-foreground">
+            Watch it go from plain words to a real website.
+          </p>
+          <div className="mt-10 overflow-hidden rounded-2xl border border-white/10 bg-black shadow-[0_0_80px_rgba(255,255,255,0.08)]">
+            <video
+              controls
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className="block w-full"
+              src="/agent-how-it-works.mp4"
+            >
+              Your browser does not support the video.
+            </video>
+          </div>
+          <ol className="mt-10 grid gap-6 sm:grid-cols-5">
+            {[
+              { n: "01", title: "Describe", text: "Tell it what you want in plain words." },
+              { n: "02", title: "Plan", text: "The agent plans the pages and the build." },
+              { n: "03", title: "Write", text: "It writes the code and designs the site." },
+              { n: "04", title: "Verify", text: "It checks the work before showing it." },
+              { n: "05", title: "Publish", text: "A real website goes live. Keep the files." },
+            ].map((step) => (
+              <li key={step.n} className="border-t border-white/10 pt-4">
+                <p className="font-serif text-2xl italic text-foreground/90">{step.n}</p>
+                <p className="mt-2 font-medium">{step.title}</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
       {/* FAQ: fills the page after the orbs. */}
       <section id="faq" aria-label="Frequently asked questions" className="px-6 py-24">
         <div className="mx-auto max-w-2xl">
@@ -292,7 +331,7 @@ function HomePage() {
             background:
               "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.9), rgba(255,224,172,0.5) 45%, rgba(232,117,77,0.2) 75%, rgba(232,117,77,0))",
             boxShadow: "0 20px 40px rgba(0,0,0,0.6), inset -10px -14px 26px rgba(0,0,0,0.45)",
-            animation: "orb-float 7s ease-in-out infinite alternate",
+            animation: "orb-float 7s ease-in-out infinite alternate, orb-glow 4.5s ease-in-out infinite alternate",
           }}
         />
         <div
@@ -302,7 +341,7 @@ function HomePage() {
             background:
               "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.85), rgba(52,107,82,0.55) 45%, rgba(52,107,82,0.2) 75%, rgba(52,107,82,0))",
             boxShadow: "0 18px 36px rgba(0,0,0,0.6), inset -8px -12px 22px rgba(0,0,0,0.45)",
-            animation: "orb-float 8s ease-in-out infinite alternate",
+            animation: "orb-float 8s ease-in-out infinite alternate, orb-glow 5.5s ease-in-out infinite alternate",
             animationDelay: "1.5s",
           }}
         />
