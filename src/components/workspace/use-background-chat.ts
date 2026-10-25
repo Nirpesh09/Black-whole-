@@ -206,7 +206,14 @@ export function useBackgroundChat(opts: {
   const runRef = useRef(run);
   runRef.current = run;
   const pollTimer = useRef<number | null>(null);
-  const lastServerUpdateRef = useRef(0);
+  // Stall detection watches the RECORD's freshness, not poll success: a dead
+  // drain still answers polls fine, which used to mask the stall forever
+  // (frozen UI, no resume, while the user was still on the page). The drain
+  // heartbeats updated_at/drainClaimedAt every ~20s while alive, so a stamp
+  // unchanged for STALL_AFTER_MS means the drain really died. Comparing
+  // stamps (not wall clocks) keeps this immune to device clock skew.
+  const recordStampRef = useRef(0);
+  const recordChangeRef = useRef(0);
   const stallReportedRef = useRef(false);
   const stallResumeAttemptsRef = useRef(0);
   const getBodyRef = useRef(getBody);
@@ -280,7 +287,7 @@ export function useBackgroundChat(opts: {
   }, []);
 
   const finishRun = useCallback(
-    async (finalStatus: string, serverError?: string | null) => {
+    async (finalStatus: string, serverError?: string | null, summary?: string | null) => {
       stopPolling();
       setRun(null);
       clearProgressMessage();
@@ -305,6 +312,22 @@ export function useBackgroundChat(opts: {
         if (hasAssistant || attempt === 2) break;
         await new Promise((r) => setTimeout(r, 2000));
       }
+      // STOPPED / FAILED: show the done + left summary as a real message
+      // instead of leaving only an error line (completed runs already carry
+      // the model's own final summary in history, so they skip this).
+      if ((finalStatus === "stopped" || finalStatus === "failed") && summary) {
+        const text = summary.trim();
+        if (text) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `run-summary-${Date.now()}`,
+              role: "assistant",
+              parts: [{ type: "text", text }],
+            } as UIMessage,
+          ]);
+        }
+      }
     },
     [projectId, loadHistory, stopPolling, clearProgressMessage],
   );
@@ -324,10 +347,24 @@ export function useBackgroundChat(opts: {
     }
     const s = json.run;
     if (!s) return;
-    lastServerUpdateRef.current = Date.now();
     const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
     // The drain accumulates the model's real thinking on progress.reasoning.
     const progress = (s.progress ?? {}) as Record<string, unknown>;
+    // Record freshness (see recordStampRef): a changed stamp means the drain
+    // is alive; an unchanged stamp for STALL_AFTER_MS means it died, even
+    // though polls keep succeeding.
+    const updatedMs = Date.parse((s as { updated_at?: string }).updated_at ?? "") || 0;
+    const claimedMs =
+      typeof progress.drainClaimedAt === "number" ? progress.drainClaimedAt : 0;
+    const stamp = Math.max(updatedMs, claimedMs);
+    if (stamp > 0) {
+      if (stamp !== recordStampRef.current) {
+        recordStampRef.current = stamp;
+        recordChangeRef.current = Date.now();
+      }
+    } else {
+      recordChangeRef.current = Date.now();
+    }
     const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
     const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
     setRun((prev) =>
@@ -336,7 +373,11 @@ export function useBackgroundChat(opts: {
     renderProgress(timeline, reasoning, runTasks);
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
-      await finishRun(s.status, s.error ?? null);
+      await finishRun(
+        s.status,
+        s.error ?? null,
+        (s as { result_summary?: string }).result_summary ?? null,
+      );
     }
   }, [renderProgress, finishRun]);
 
@@ -344,7 +385,8 @@ export function useBackgroundChat(opts: {
     (init: { runId: string; prompt: string; startedAt: number }) => {
       stallReportedRef.current = false;
       stallResumeAttemptsRef.current = 0;
-      lastServerUpdateRef.current = Date.now();
+      recordStampRef.current = 0;
+      recordChangeRef.current = Date.now();
       setRun({ ...init, currentStep: "Starting…" });
       renderProgress(["▶ Agent started — working in background"]);
       stopPolling();
@@ -362,7 +404,7 @@ export function useBackgroundChat(opts: {
     if (!run) return;
     const t = window.setInterval(() => {
       if (!runRef.current) return;
-      if (Date.now() - lastServerUpdateRef.current <= STALL_AFTER_MS) return;
+      if (Date.now() - recordChangeRef.current <= STALL_AFTER_MS) return;
       if (!stallReportedRef.current) {
         stallReportedRef.current = true;
         // Self-heal first: a quiet-but-running record gets a fresh drain and
@@ -480,16 +522,32 @@ export function useBackgroundChat(opts: {
     setRun(null);
     clearProgressMessage();
     if (r) {
+      let stoppedSummary: string | null = null;
       try {
-        await fetch(`/api/agent-background?runId=${r.runId}`, {
+        const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
           method: "PATCH",
           headers: authHeaders(),
           body: JSON.stringify({ status: "stopped" }),
         });
+        const j = (await res.json().catch(() => null)) as { summary?: string } | null;
+        if (j && typeof j.summary === "string" && j.summary.trim()) {
+          stoppedSummary = j.summary;
+        }
       } catch {
         /* noop */
       }
       await loadHistory();
+      // Show what got done and what is left — never just a blank stop.
+      if (stoppedSummary) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `run-summary-${Date.now()}`,
+            role: "assistant",
+            parts: [{ type: "text", text: stoppedSummary as string }],
+          } as UIMessage,
+        ]);
+      }
     }
   }, [authHeaders, loadHistory, stopPolling, clearProgressMessage]);
 
@@ -575,7 +633,7 @@ export function useBackgroundChat(opts: {
       const drainAlive = claimedAt > 0 && Date.now() - claimedAt < DRAIN_LEASE_CLIENT_MS;
       if (!drainAlive) {
         await resumeRun(run);
-        lastServerUpdateRef.current = Date.now();
+        recordChangeRef.current = Date.now();
         stallReportedRef.current = false;
         return true;
       }
@@ -606,6 +664,33 @@ export function useBackgroundChat(opts: {
           // Honest: the run died while away. Show the error; the next send
           // starts fresh (history and files persist).
           setError(new Error(cleanErrorMessage(String(latest.error), "The run failed.")));
+          // ...plus what it got done and what was left, when recorded.
+          const s = (latest as { result_summary?: string }).result_summary;
+          if (typeof s === "string" && s.trim()) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `run-summary-${Date.now()}`,
+                role: "assistant",
+                parts: [{ type: "text", text: s }],
+              } as UIMessage,
+            ]);
+          }
+          return;
+        }
+        if (latest.status === "stopped") {
+          // A run stopped earlier still reports its done + left summary.
+          const s = (latest as { result_summary?: string }).result_summary;
+          if (typeof s === "string" && s.trim()) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `run-summary-${Date.now()}`,
+                role: "assistant",
+                parts: [{ type: "text", text: s }],
+              } as UIMessage,
+            ]);
+          }
           return;
         }
         if (latest.status !== "running") return;

@@ -38,6 +38,8 @@ import {
   listProjectRuns,
   markStaleRunsFailed,
   agentRunsDb,
+  formatProgressSummary,
+  formatFinalSummary,
 } from "@/lib/agent-runs.server";
 import { sanitizeUserText } from "@/lib/ai-errors";
 import { classifyRoute, ROUTE_PRICES } from "@/lib/ai-router.server";
@@ -361,6 +363,18 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   if (opts.cookie) headers["cookie"] = opts.cookie;
   if (opts.authorization) headers["authorization"] = opts.authorization;
 
+  /** Task list from the last data-tasks event (for plan + done/left summaries). */
+  let prevTasks: Array<{ title: string; status: string }> = [];
+  /** Set once the plan line is pushed (never re-pushed on resume). */
+  let planPushed = (opts.resumeTimeline?.length ?? 0) > 0;
+  /** Unique file paths the agent started writing/editing (for done/left summaries). */
+  const filesTouched = new Set<string>();
+  /** Trimmed copy of the latest data-summary payload (for the final summary). */
+  let lastSummary: Record<string, unknown> | null = null;
+  /** Set when a status check finds the run no longer "running" (user stopped it). */
+  let runStopped = false;
+  let lastStatusCheck = 0;
+
   const progress: Record<string, unknown> = { drainId, drainClaimedAt: Date.now() };
   // On resume, keep the previous run's progress fields (e.g. reasoning so far).
   try {
@@ -370,6 +384,16 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     progress.drainClaimedAt = Date.now();
   } catch {
     /* best-effort */
+  }
+  // Seed the task/file baselines from the restored record so resume diffs
+  // report only genuinely new transitions, not the whole old task list.
+  if (Array.isArray(progress.tasks)) {
+    prevTasks = (progress.tasks as Array<{ title?: unknown; status?: unknown }>)
+      .filter((t) => typeof t.title === "string")
+      .map((t) => ({ title: t.title as string, status: String(t.status ?? "") }));
+  }
+  if (Array.isArray(progress.filesTouched)) {
+    for (const f of progress.filesTouched) if (typeof f === "string") filesTouched.add(f);
   }
 
   const timeline: string[] = opts.resumeTimeline?.length
@@ -397,6 +421,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     lastFlush = Date.now();
     progress.drainClaimedAt = Date.now();
     if (reasoningText) progress.reasoning = reasoningText;
+    // Persist the facts the done/left summaries read (tasks are set on
+    // data-tasks events; files/summary facts are drain locals).
+    progress.filesTouched = [...filesTouched].slice(0, 50);
+    progress.summaryFiles = summaryFiles;
+    progress.summaryCommands = summaryCommands;
+    if (lastSummary) progress.lastSummary = lastSummary;
     try {
       await updateAgentRun(runId, {
         current_step: currentStep,
@@ -409,6 +439,14 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   };
 
   await flush(true);
+
+  // Heartbeat independent of stream traffic: a silently-thinking model sends
+  // no chunks, and without this the run record goes quiet even though the
+  // drain is alive — which used to trip the client's stall watchdog and
+  // freeze the UI at the last step. 20s keeps the 90s lease fresh.
+  const hb = setInterval(() => {
+    void flush(true);
+  }, 20_000);
 
   // Build the build-chat body. On resume, append a "continue, don't restart"
   // preamble so the agent picks up where the stalled run stopped.
@@ -455,6 +493,13 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     summaryCommands === 0;
 
   for (;;) {
+    // A stop that landed between rounds must end the drain now, not after
+    // another full model turn (the terminal guard below also refuses to
+    // overwrite a stopped record).
+    if (continuationRounds > 0) {
+      const cur = await getAgentRun(runId).catch(() => null);
+      if (cur && cur.status !== "running") break;
+    }
     let res: Response;
     try {
       res = await fetch(`${origin}/api/build-chat`, {
@@ -467,12 +512,14 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         signal: AbortSignal.timeout(620_000),
       });
     } catch (e) {
+      clearInterval(hb);
       throw new Error(
         `Could not reach the agent: ${String((e as Error)?.message ?? e).slice(0, 200)}`,
       );
     }
     if (!res.ok || !res.body) {
       const text = await res.text().catch(() => "");
+      clearInterval(hb);
       throw new Error(`Agent request failed (${res.status}): ${text.slice(0, 300)}`);
     }
 
@@ -515,6 +562,27 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             summaryFiles =
               Number(d.added ?? 0) + Number(d.modified ?? 0) + Number(d.removed ?? 0);
             summaryCommands = Number(d.commandsRun ?? 0);
+            // Trimmed copy for the final summary written to the run record.
+            lastSummary = {
+              tasks: Array.isArray(d.tasks) ? d.tasks : [],
+              filesChanged: Array.isArray(d.filesChanged) ? d.filesChanged.slice(0, 30) : [],
+              added: d.added ?? 0,
+              modified: d.modified ?? 0,
+              removed: d.removed ?? 0,
+              commandsRun: d.commandsRun ?? 0,
+              commandsSucceeded: d.commandsSucceeded ?? 0,
+              commandsFailed: d.commandsFailed ?? 0,
+              failedCommands: Array.isArray(d.failedCommands) ? d.failedCommands.slice(0, 5) : [],
+              checksOk: d.checksOk ?? null,
+              checksSummary: d.checksSummary ?? null,
+              preview:
+                d.preview && typeof d.preview === "object"
+                  ? {
+                      ready: (d.preview as { ready?: unknown }).ready ?? false,
+                      url: (d.preview as { url?: unknown }).url ?? null,
+                    }
+                  : null,
+            };
           }
           // The agent's real task list (update_tasks): keep it on the run
           // record so the floating task card above the prompt bar renders
@@ -523,12 +591,52 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             evt?.type === "data-tasks" &&
             Array.isArray((evt.data as { tasks?: unknown })?.tasks)
           ) {
-            progress.tasks = (evt.data as { tasks: unknown }).tasks;
-            pushLine("→ Task list updated");
+            const newTasks = (evt.data as { tasks: Array<{ title: string; status: string }> })
+              .tasks;
+            progress.tasks = newTasks;
+            if (!planPushed) {
+              // START SUMMARY: the plan, once, as the agent itself laid it out.
+              planPushed = true;
+              pushLine(
+                `📋 Plan — ${newTasks.length} tasks: ${newTasks.map((t) => t.title).join(" · ")}`,
+              );
+            } else {
+              // SMALL IN-BETWEEN SUMMARIES: one line per task that just closed.
+              const doneCount = newTasks.filter((t) => t.status === "done").length;
+              const openCount = newTasks.filter(
+                (t) => t.status === "pending" || t.status === "running",
+              ).length;
+              for (const t of newTasks) {
+                const prev = prevTasks.find((p) => p.title === t.title);
+                if (!prev || prev.status === t.status) continue;
+                if (t.status === "done") {
+                  pushLine(
+                    `✓ ${t.title} done — ${doneCount} of ${newTasks.length} tasks done · ${filesTouched.size} files touched so far`,
+                  );
+                } else if (t.status === "failed") {
+                  pushLine(
+                    `⚠ ${t.title} failed — ${doneCount} of ${newTasks.length} done · ${openCount} left`,
+                  );
+                } else if (t.status === "skipped") {
+                  pushLine(
+                    `→ ${t.title} skipped — ${doneCount} of ${newTasks.length} done · ${openCount} left`,
+                  );
+                }
+              }
+            }
+            prevTasks = newTasks.map((t) => ({ title: t.title, status: t.status }));
           }
           if (evt?.type === "data-run-error") {
             const d = (evt.data ?? {}) as { message?: string };
             runError = sanitizeUserText(String(d.message ?? "The run hit an error"), 500);
+          }
+          // Track files the agent starts writing/editing for done/left summaries.
+          if (
+            evt?.type === "tool-input-available" &&
+            (evt.toolName === "write_file" || evt.toolName === "apply_patch")
+          ) {
+            const p = (evt.input as { path?: unknown } | undefined)?.path;
+            if (typeof p === "string" && p && filesTouched.size < 50) filesTouched.add(p);
           }
           const mapped = mapStreamEvent(evt);
           if (mapped) pushLine(mapped);
@@ -537,6 +645,16 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         // Heartbeat the run record even when the agent is silently thinking,
         // so the client (and stale-sweeper) know the drain is alive.
         await flush();
+        // If the user stopped the run mid-round, quit draining now instead
+        // of burning another model turn (checked at most every 30s).
+        if (Date.now() - lastStatusCheck >= 30_000) {
+          lastStatusCheck = Date.now();
+          const cur = await getAgentRun(runId).catch(() => null);
+          if (cur && cur.status !== "running") {
+            runStopped = true;
+            break;
+          }
+        }
       }
     } catch {
       // The stream dropped mid-round (network blip, timeout): do NOT mark
@@ -551,6 +669,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       }
     }
 
+    // A mid-round stop skips the wait and the continuation logic entirely.
+    if (runStopped) break;
     // build-chat's onFinish persists the messages; give it a moment.
     await new Promise((r) => setTimeout(r, 2500));
     progress.drainClaimedAt = Date.now();
@@ -594,40 +714,57 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     if (!continued) break;
   }
 
-  if (sawSummary && !isEmptyBuildSummary()) {
-    pushLine("✓ Run complete");
-    await settleRunCredits(runId);
-    await updateAgentRun(runId, {
-      status: "completed",
-      current_step: "Done",
-      timeline: [...timeline],
-      completed_at: new Date().toISOString(),
-      progress: { ...progress },
-    }).catch(() => null);
-  } else if (runError) {
-    pushLine(`✕ ${runError}`);
-    await refundRunCredits(runId);
-    await updateAgentRun(runId, {
-      status: "failed",
-      error: runError,
-      current_step: "Failed",
-      timeline: [...timeline],
-      completed_at: new Date().toISOString(),
-      progress: { ...progress },
-    }).catch(() => null);
-  } else {
-    // Cut off before the agent finished (timeout, tab closed, platform killed
-    // the request, or continuation nudges exhausted): leave the run
-    // "running" — paused, not failed — so the next resume continues the
-    // SAME run instead of starting over.
-    if (!timeline[timeline.length - 1]?.startsWith("⏸")) {
-      pushLine("⏸ Paused — the run will continue where it left off");
+  clearInterval(hb);
+  // Fresh facts for the terminal writes (the last flush may predate them).
+  progress.filesTouched = [...filesTouched].slice(0, 50);
+  progress.summaryFiles = summaryFiles;
+  progress.summaryCommands = summaryCommands;
+  if (lastSummary) progress.lastSummary = lastSummary;
+  // A stop that landed while this drain was alive wins: never overwrite a
+  // stopped (or otherwise terminal) record with completed/failed/paused.
+  const current = await getAgentRun(runId).catch(() => null);
+  if (!current || current.status === "running") {
+    if (sawSummary && !isEmptyBuildSummary()) {
+      pushLine("✓ Run complete");
+      await settleRunCredits(runId);
+      await updateAgentRun(runId, {
+        status: "completed",
+        current_step: "Done",
+        timeline: [...timeline],
+        completed_at: new Date().toISOString(),
+        result_summary: lastSummary
+          ? formatFinalSummary(lastSummary)
+          : formatProgressSummary(progress),
+        progress: { ...progress },
+      }).catch(() => null);
+    } else if (runError) {
+      pushLine(`✕ ${runError}`);
+      await refundRunCredits(runId);
+      await updateAgentRun(runId, {
+        status: "failed",
+        error: runError,
+        current_step: "Failed",
+        timeline: [...timeline],
+        completed_at: new Date().toISOString(),
+        // FULL SUMMARY ON FAILURE TOO: what got done and what is left,
+        // instead of only the error line.
+        result_summary: `${formatProgressSummary(progress)} Error: ${runError}`,
+        progress: { ...progress },
+      }).catch(() => null);
+    } else {
+      // Cut off before the agent finished (timeout, tab closed, platform killed
+      // the request, or continuation nudges exhausted): leave the run
+      // "running" — paused, not failed — so the next resume continues the
+      // SAME run instead of starting over.
+      if (!timeline[timeline.length - 1]?.startsWith("⏸")) {
+        pushLine("⏸ Paused — the run will continue where it left off");
+      }
+      await updateAgentRun(runId, {
+        current_step: "Paused",
+        timeline: [...timeline],
+        progress: { ...progress },
+      }).catch(() => null);
     }
-    await updateAgentRun(runId, {
-      current_step: "Paused",
-      timeline: [...timeline],
-      progress: { ...progress },
-    }).catch(() => null);
   }
 }
 
@@ -664,17 +801,22 @@ function sseRunResponse(
           await drain;
         } catch (e) {
           console.error("[agent-background] drain failed", e);
-          try {
-            await updateAgentRun(runId, {
-              status: "failed",
-              error: sanitizeUserText(String((e as Error)?.message ?? e), 500),
-              completed_at: new Date().toISOString(),
-            });
-            await refundRunCredits(runId);
-          } catch {
-            /* noop */
+          // A user stop that landed while the drain was dying must win:
+          // never overwrite "stopped" with "failed" (the old stop→failed bug).
+          const cur = await getAgentRun(runId).catch(() => null);
+          if (!cur || cur.status === "running") {
+            try {
+              await updateAgentRun(runId, {
+                status: "failed",
+                error: sanitizeUserText(String((e as Error)?.message ?? e), 500),
+                completed_at: new Date().toISOString(),
+              });
+              await refundRunCredits(runId);
+            } catch {
+              /* noop */
+            }
+            send({ error: "The run failed on the server." });
           }
-          send({ error: "The run failed on the server." });
         }
       }
       try {
@@ -960,12 +1102,39 @@ export const Route = createFileRoute("/api/agent-background")({
           const raw = await readJsonBody<{ status?: string }>(request);
           if (!raw.ok) return raw.response;
           if (raw.body?.status === "stopped" && run.status === "running") {
+            // STOP SUMMARY (not a failure): what got done and what is left,
+            // computed from the real task list + files touched so far.
+            const summary = formatProgressSummary(
+              (run.progress ?? {}) as Record<string, unknown>,
+            );
+            const timeline = Array.isArray(run.timeline) ? [...(run.timeline as string[])] : [];
+            timeline.push(`■ Stopped — ${summary}`);
+            if (timeline.length > 120) timeline.splice(0, timeline.length - 120);
             await updateAgentRun(runId, {
               status: "stopped",
+              current_step: "Stopped",
+              timeline,
+              result_summary: summary,
               completed_at: new Date().toISOString(),
             });
+            // Persist the summary as a chat message too, so it survives a
+            // reload (best-effort: the returned summary still renders locally).
+            try {
+              await agentRunsDb()
+                .from("messages")
+                .insert({
+                  project_id: run.project_id,
+                  user_id: run.user_id,
+                  role: "assistant",
+                  content: summary,
+                  parts: { ui: [{ type: "text", text: summary }] },
+                });
+            } catch {
+              /* best-effort */
+            }
+            return Response.json({ ok: true, summary });
           }
-          return Response.json({ ok: true });
+          return Response.json({ ok: true, summary: run.result_summary ?? null });
         } catch (e) {
           console.error("[agent-background] PATCH failed:", e);
           return err("server_error", "Could not update the run. Please try again.", 500);

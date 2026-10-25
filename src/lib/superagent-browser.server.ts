@@ -14,6 +14,7 @@
 // path instead of pretending.
 
 import { safeWebsiteUrl, safeWebsiteUrlForSandbox } from "./web-browse.server";
+import { supabaseAdmin } from "../integrations/supabase/client.server";
 
 const BROWSER_ROOT = "/home/user/browser";
 const BROWSER_PORT = 4321;
@@ -712,6 +713,51 @@ function isGuardRefusal(error: string | undefined): boolean {
   // same fallback chance as a driver failure.
   return error === "Private and local network addresses cannot be opened";
 }
+
+const MODEL_ELEMENT_LIMIT = 150;
+
+async function withModelLimits(
+  userId: string,
+  result: BrowserActResult,
+): Promise<BrowserActResult> {
+  // The live panel renders result.screenshot through <img>, so a public URL
+  // works exactly like a data URL there — but a multi-MB base64 screenshot
+  // inside the model-facing tool result silently kills the agent's turn on
+  // rich pages (tiny pages answer, Wikipedia-sized pages stall). Store the
+  // shot in the same `screenshots` bucket the take_screenshot tool uses and
+  // hand both the panel and the model the short public URL instead. The
+  // sandbox browser holds no user session and only ever reaches public
+  // pages, so these shots contain nothing private. On upload failure, drop
+  // the shot rather than re-injecting megabytes: the agent can still answer
+  // from the page text. Elements are capped for the same reason; the panel
+  // never reads them, so capping cannot break it.
+  let screenshot = result.screenshot ?? null;
+  if (screenshot?.startsWith("data:image/")) {
+    try {
+      const base64 = screenshot.slice(screenshot.indexOf(",") + 1);
+      const bytes = new Uint8Array(Buffer.from(base64, "base64"));
+      const path = `browser/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+      const { error } = await supabaseAdmin.storage
+        .from("screenshots")
+        .upload(path, bytes, { contentType: "image/png" });
+      if (!error) {
+        const { data } = supabaseAdmin.storage.from("screenshots").getPublicUrl(path);
+        screenshot = data?.publicUrl ?? null;
+      } else {
+        screenshot = null;
+      }
+    } catch {
+      screenshot = null;
+    }
+  }
+  const totalElements = result.elements?.length ?? 0;
+  const elements = result.elements?.slice(0, MODEL_ELEMENT_LIMIT);
+  const summary =
+    totalElements > MODEL_ELEMENT_LIMIT
+      ? `${result.summary ? `${result.summary} ` : ""}(elements list truncated to the first ${MODEL_ELEMENT_LIMIT} of ${totalElements})`
+      : result.summary;
+  return { ...result, screenshot, elements, summary };
+}
 function normalizePressKey(key: string): string {
   const map: Record<string, string> = {
     enter: "Enter",
@@ -908,14 +954,14 @@ export async function browserAct(
       liveUrl: result.liveUrl,
       summary: result.summary,
     };
-    if (result.ok) return mapped;
+    if (result.ok) return withModelLimits(userId, mapped);
     if (isDriverFailure(result.error) || isGuardRefusal(result.error))
-      return e2bBrowserAct(userId, action, params);
+      return withModelLimits(userId, await e2bBrowserAct(userId, action, params));
     return mapped;
   } catch (err) {
     if (err instanceof HyperBrowserUnavailableError) {
       try {
-        return await e2bBrowserAct(userId, action, params);
+        return withModelLimits(userId, await e2bBrowserAct(userId, action, params));
       } catch (e2) {
         if (e2 instanceof BrowserUnavailableError) throw e2;
         const message = e2 instanceof Error ? e2.message : String(e2);

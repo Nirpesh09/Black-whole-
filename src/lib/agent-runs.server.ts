@@ -52,7 +52,7 @@ export type AgentRunPatch = Partial<
   >
 >;
 
-const STALE_AFTER_MS = 20 * 60 * 1000; // a live drain heartbeats constantly; 20 silent minutes = dead
+const STALE_AFTER_MS = 24 * 60 * 60 * 1000; // 24h: a paused run (drain killed by a platform timeout, tab backgrounded on a phone) must stay resumable all day. Only a run silent for a full day is abandoned. (Was 20 minutes: that permanently failed paused runs the user still intended to resume — the "paused, never resumes, then failed try again" bug.)
 const ACTIVE_AFTER_MS = 5 * 60 * 1000; // "active" = updated within 5m
 // Note: a run that stopped heartbeating is usually just PAUSED (tab closed,
 // request cut) — not dead. The drain lease (progress.drainClaimedAt, 90s)
@@ -127,6 +127,78 @@ export async function listProjectRuns(
     .limit(limit);
   if (error) throw new Error(`listProjectRuns: ${error.message}`);
   return (data as AgentRun[]) ?? [];
+}
+
+type ProgressTaskLike = { title?: unknown; status?: unknown };
+
+/**
+ * Done + left summary from a run's recorded progress (task list + files
+ * touched). Pure observation — no model text, so a stopped or failed run can
+ * report honestly what got done and what is still open instead of only an
+ * error line.
+ */
+export function formatProgressSummary(progress: Record<string, unknown>): string {
+  const tasks = (Array.isArray(progress.tasks) ? progress.tasks : []) as ProgressTaskLike[];
+  const title = (t: ProgressTaskLike) =>
+    typeof t.title === "string" && t.title ? t.title : "task";
+  const done = tasks.filter((t) => t.status === "done");
+  const open = tasks.filter((t) => t.status === "pending" || t.status === "running");
+  const failed = tasks.filter((t) => t.status === "failed");
+  const skipped = tasks.filter((t) => t.status === "skipped");
+  const files = (Array.isArray(progress.filesTouched) ? progress.filesTouched : []).filter(
+    (f): f is string => typeof f === "string",
+  );
+  const bits: string[] = [];
+  if (done.length) bits.push(`Done (${done.length}): ${done.map(title).join("; ")}`);
+  if (failed.length) bits.push(`Failed (${failed.length}): ${failed.map(title).join("; ")}`);
+  if (skipped.length) bits.push(`Skipped (${skipped.length}): ${skipped.map(title).join("; ")}`);
+  if (open.length) bits.push(`Left (${open.length}): ${open.map(title).join("; ")}`);
+  if (!tasks.length) bits.push("No task list was recorded yet.");
+  if (files.length) bits.push(`Files touched (${files.length}): ${files.slice(0, 20).join(", ")}`);
+  return bits.join(" ");
+}
+
+/**
+ * Full final summary from a trimmed data-summary payload (the completed-run
+ * record): files changed with names, tasks done, commands, verification and
+ * preview state. All fields are server-observed, never model claims.
+ */
+export function formatFinalSummary(s: Record<string, unknown>): string {
+  const tasks = (Array.isArray(s.tasks) ? s.tasks : []) as ProgressTaskLike[];
+  const title = (t: ProgressTaskLike) =>
+    typeof t.title === "string" && t.title ? t.title : "task";
+  const done = tasks.filter((t) => t.status === "done").length;
+  const filesChanged = (Array.isArray(s.filesChanged) ? s.filesChanged : []) as Array<{
+    path?: unknown;
+  }>;
+  const bits: string[] = [];
+  bits.push(
+    `Built: ${Number(s.added ?? 0)} added, ${Number(s.modified ?? 0)} modified, ${Number(s.removed ?? 0)} removed across ${filesChanged.length} files`,
+  );
+  if (filesChanged.length) {
+    bits.push(
+      `Files: ${filesChanged
+        .slice(0, 20)
+        .map((f) => (typeof f.path === "string" ? f.path : "file"))
+        .join(", ")}`,
+    );
+  }
+  if (tasks.length) bits.push(`Tasks: ${done} of ${tasks.length} done`);
+  bits.push(
+    `Commands: ${Number(s.commandsRun ?? 0)} run, ${Number(s.commandsSucceeded ?? 0)} ok, ${Number(s.commandsFailed ?? 0)} failed`,
+  );
+  if (typeof s.checksSummary === "string" && s.checksSummary) {
+    bits.push(`Verification: ${s.checksSummary}`);
+  }
+  const preview = s.preview as { ready?: unknown; url?: unknown } | null;
+  if (preview) {
+    bits.push(
+      preview.ready
+        ? `Preview: live${typeof preview.url === "string" && preview.url ? ` (${preview.url})` : ""}`
+        : "Preview: not proven live",
+    );
+  }
+  return bits.join(" ");
 }
 
 /** Mark runs abandoned long ago as failed. Returns the count. */
