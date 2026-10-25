@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +22,8 @@ import {
   Bot,
 } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
+import { getUsageStats } from "@/lib/user.functions";
+import { PLAN_BUILD_ALLOTMENTS } from "@/lib/plans";
 import { cleanSignOut } from "@/lib/sign-out";
 import { Button } from "@/components/ui/button";
 
@@ -38,6 +40,20 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
   const paid = plan === "pro" || plan === "premium";
   const isPremium = plan === "premium";
   const buildCredits = me?.credits?.balance ?? 0;
+
+  // Account-menu credits widget: live balance vs the plan allotment.
+  const { data: stats } = useQuery({
+    queryKey: ["usage-stats"],
+    queryFn: () => getUsageStats(),
+    enabled: !!me && !me.isOwner,
+    staleTime: 60_000,
+  });
+  const allotment = PLAN_BUILD_ALLOTMENTS[plan] ?? PLAN_BUILD_ALLOTMENTS.free;
+  const widgetBalance = stats?.balance ?? buildCredits;
+  const widgetPct = allotment > 0 ? Math.min(100, Math.round((widgetBalance / allotment) * 100)) : 0;
+  const renews = stats?.nextReset
+    ? new Date(stats.nextReset).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    : null;
 
   function signOut() {
     void cleanSignOut(qc, (opts) => navigate(opts as never));
@@ -85,6 +101,36 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
               )}
             </span>
           </DropdownMenuLabel>
+          {!!me && !me.isOwner && (
+            <div className="mx-2 mb-1 rounded-xl border border-border/60 bg-muted/40 p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Build credits</span>
+                <span className="text-xs tabular-nums">
+                  <span className="font-semibold text-foreground">{widgetBalance}</span>
+                  <span className="text-muted-foreground"> / {allotment} this month</span>
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/70" role="progressbar" aria-valuenow={widgetPct} aria-valuemin={0} aria-valuemax={100} aria-label={`${widgetBalance} of ${allotment} monthly build credits left`}>
+                <div
+                  className="h-full rounded-full bg-accent transition-[width] duration-500"
+                  style={{ width: `${widgetPct}%` }}
+                />
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                {renews && (
+                  <span className="text-[11px] text-muted-foreground">Renews {renews}</span>
+                )}
+                {!paid && (
+                  <Link
+                    to="/pricing"
+                    className="flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground transition hover:brightness-110"
+                  >
+                    <Sparkles className="h-3 w-3" /> Upgrade
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link to="/agent" className="cursor-pointer">
