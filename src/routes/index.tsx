@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type CSSProperties } from "react";
-import { MoreVertical } from "lucide-react";
+import { Menu } from "lucide-react";
 import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
 import { VoiceOrb } from "@/components/ui/voice-orb";
@@ -71,6 +71,7 @@ function HomePage() {
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bigOrb, setBigOrb] = useState<string | null>(null);
 
   const goStudio = () =>
     user
@@ -119,84 +120,138 @@ function HomePage() {
     }
   }
 
-  const menuItem =
-    "block w-full px-4 py-2.5 text-left text-sm text-foreground/85 transition-colors hover:bg-white/10 hover:text-white";
+  const stripItem =
+    "block w-full border-b border-white/5 py-4 text-left text-2xl font-medium text-foreground/90 transition-colors hover:bg-white/5 hover:text-white last:border-b-0";
 
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
-      {/* Upper-side menu: three dots, everything else lives inside it. */}
+      {/* Upper-side menu: three lines, opening downward as a big strip. */}
       <div className="fixed right-4 top-4 z-50 sm:right-6 sm:top-6">
-        {menuOpen && (
-          <button
-            aria-label="Close menu"
-            className="fixed inset-0 z-40 cursor-default bg-transparent"
-            onClick={() => setMenuOpen(false)}
-          />
-        )}
         <button
           type="button"
           aria-label="Menu"
           aria-expanded={menuOpen}
           aria-haspopup="menu"
           onClick={() => setMenuOpen((open) => !open)}
-          className="relative z-50 rounded-full border border-white/15 bg-black/60 p-2.5 text-white backdrop-blur transition-colors hover:bg-white/10"
+          className="rounded-full border border-white/15 bg-black/60 p-2.5 text-white backdrop-blur transition-colors hover:bg-white/10"
         >
-          <MoreVertical className="h-5 w-5" />
+          <Menu className="h-5 w-5" />
         </button>
-        {menuOpen && (
+      </div>
+      {menuOpen && (
+        <>
+          <button
+            aria-label="Close menu"
+            className="fixed inset-0 z-30 cursor-default bg-transparent"
+            onClick={() => setMenuOpen(false)}
+          />
           <div
             role="menu"
-            className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-white/15 bg-[#0a0a0a] py-2 shadow-2xl shadow-black"
+            className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#0a0a0a]/95 px-6 pb-6 pt-20 backdrop-blur sm:px-10"
           >
-            <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenuOpen(false); goSignUp(); }}>
+            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); goSignUp(); }}>
               Sign up
             </button>
-            <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenuOpen(false); goStudio(); }}>
+            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); goStudio(); }}>
               Open Studio
             </button>
-            <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenuOpen(false); navigate({ to: "/pricing" }); }}>
+            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); navigate({ to: "/pricing" }); }}>
               Pricing
             </button>
-            <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenuOpen(false); navigate({ to: "/docs" }); }}>
+            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); navigate({ to: "/docs" }); }}>
               Docs
             </button>
-            <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenuOpen(false); navigate({ to: "/showcase" }); }}>
+            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); navigate({ to: "/showcase" }); }}>
               Showcase
             </button>
             <div className="my-2 border-t border-white/10" />
-            <button type="button" role="menuitem" className={menuItem} onClick={() => jumpTo("orbs")}>
+            <button type="button" role="menuitem" className={stripItem} onClick={() => jumpTo("orbs")}>
               Orbs
             </button>
-            <button type="button" role="menuitem" className={menuItem} onClick={() => jumpTo("faq")}>
+            <button type="button" role="menuitem" className={stripItem} onClick={() => jumpTo("faq")}>
               FAQ
             </button>
-            <button type="button" role="menuitem" className={menuItem} onClick={() => jumpTo("start")}>
+            <button type="button" role="menuitem" className={stripItem} onClick={() => jumpTo("start")}>
               Start building
             </button>
           </div>
-        )}
-      </div>
+        </>
+      )}
 
-      <PixelHero word1="Black" word2="Hole." onPrimaryClick={goStudio} />
+      <PixelHero word1="Black" word2="Hole." hidePrimary />
 
-      {/* Scroll down: the orbs, full view first. */}
+      {/* Scroll down: the orbs, full view first. Tap any orb to make it bigger. */}
       <section
         id="orbs"
         aria-label="Orbs"
-        className="relative flex min-h-[100dvh] flex-col items-center justify-center gap-14 px-6 py-24"
+        className="relative flex min-h-[100dvh] flex-col items-center justify-center gap-14 overflow-x-clip px-6 py-24"
       >
-        <div className="flex flex-col items-center gap-4">
-          <VoiceOrb activity={0.4} className="w-72 sm:w-96" aria-label="Voice orb" />
+        <style>{`@keyframes orb-float { from { transform: translateY(-10px); } to { transform: translateY(12px); } }`}</style>
+        {/* 3D decorative spheres filling the black space. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[6%] top-[10%] h-24 w-24 rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.95), rgba(255,224,172,0.6) 45%, rgba(232,117,77,0.3) 75%, rgba(232,117,77,0))",
+            boxShadow: "0 24px 48px rgba(0,0,0,0.6), inset -12px -18px 32px rgba(0,0,0,0.45)",
+            animation: "orb-float 6s ease-in-out infinite alternate",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[8%] top-[28%] h-16 w-16 rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.9), rgba(52,107,82,0.65) 45%, rgba(52,107,82,0.25) 75%, rgba(52,107,82,0))",
+            boxShadow: "0 20px 40px rgba(0,0,0,0.6), inset -10px -14px 26px rgba(0,0,0,0.45)",
+            animation: "orb-float 7.5s ease-in-out infinite alternate",
+            animationDelay: "1s",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[12%] left-[14%] h-32 w-32 rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.85), rgba(255,255,255,0.35) 45%, rgba(255,255,255,0.08) 75%, rgba(255,255,255,0))",
+            boxShadow: "0 28px 56px rgba(0,0,0,0.6), inset -14px -20px 36px rgba(0,0,0,0.5)",
+            animation: "orb-float 9s ease-in-out infinite alternate",
+            animationDelay: "0.5s",
+          }}
+        />
+        <div className="relative z-10 flex flex-col items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setBigOrb(bigOrb === "voice" ? null : "voice")}
+            aria-label="Voice orb, tap to make it bigger"
+            className={`cursor-pointer bg-transparent transition-transform duration-500 ${bigOrb === "voice" ? "scale-125" : "scale-100"}`}
+          >
+            <VoiceOrb activity={0.4} className="w-72 sm:w-96" aria-label="Voice orb" />
+          </button>
           <p className="text-sm text-muted-foreground">Voice orb</p>
         </div>
-        <div className="flex flex-col items-center gap-5">
+        <div className="relative z-10 flex flex-col items-center gap-5">
           <div className="flex items-end gap-6 sm:gap-10">
-            <AgentOrb state="working" size={64} />
-            <AgentOrb state="searching" size={64} />
-            <AgentOrb state="solving" size={64} />
-            <AgentOrb state="shaping" size={64} />
+            {(["working", "searching", "solving", "shaping"] as const).map((state) => {
+              const key = `agent-${state}`;
+              const big = bigOrb === key;
+              const dimmed = bigOrb !== null && !big;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setBigOrb(big ? null : key)}
+                  aria-label={`Agent orb ${state}, tap to make it bigger`}
+                  className={`cursor-pointer bg-transparent transition-all duration-500 ${big ? "z-10 scale-150" : "scale-100"} ${dimmed ? "opacity-50" : ""}`}
+                >
+                  <AgentOrb state={state} size={64} />
+                </button>
+              );
+            })}
           </div>
           <p className="text-sm text-muted-foreground">Agent orbs</p>
+          <p className="text-xs text-muted-foreground">Tap any orb to make it bigger, tap again to shrink it.</p>
         </div>
       </section>
 
@@ -223,17 +278,38 @@ function HomePage() {
       <section
         id="start"
         aria-label="Start building"
-        className="flex flex-col items-center justify-center gap-8 px-6 py-24"
+        className="relative flex flex-col items-center justify-center gap-8 overflow-x-clip px-6 py-24"
       >
-        <h2 className="text-center font-serif text-4xl italic sm:text-5xl">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[10%] top-[14%] h-20 w-20 rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.9), rgba(255,224,172,0.5) 45%, rgba(232,117,77,0.2) 75%, rgba(232,117,77,0))",
+            boxShadow: "0 20px 40px rgba(0,0,0,0.6), inset -10px -14px 26px rgba(0,0,0,0.45)",
+            animation: "orb-float 7s ease-in-out infinite alternate",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[16%] left-[8%] h-14 w-14 rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.85), rgba(52,107,82,0.55) 45%, rgba(52,107,82,0.2) 75%, rgba(52,107,82,0))",
+            boxShadow: "0 18px 36px rgba(0,0,0,0.6), inset -8px -12px 22px rgba(0,0,0,0.45)",
+            animation: "orb-float 8s ease-in-out infinite alternate",
+            animationDelay: "1.5s",
+          }}
+        />
+        <h2 className="relative z-10 text-center font-serif text-4xl italic sm:text-5xl">
           What will you make of it?
         </h2>
-        <div className="max-w-xl space-y-2 text-center font-serif text-lg leading-relaxed text-foreground/85">
+        <div className="relative z-10 max-w-xl space-y-2 text-center font-serif text-lg leading-relaxed text-foreground/85">
           <p>Describe it in plain words.</p>
           <p>The agent plans, writes, verifies and publishes a real website.</p>
           <p>Keep the files. Take the code. Free to start.</p>
         </div>
-        <div className="w-full max-w-xl">
+        <div className="relative z-10 w-full max-w-xl">
           <PromptBar
             value={prompt}
             onChange={setPrompt}

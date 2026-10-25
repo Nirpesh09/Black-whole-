@@ -296,6 +296,7 @@ interface PixelHeroProps {
   primaryCta?: string;
   primaryCtaMobile?: string;
   onPrimaryClick?: () => void;
+  hidePrimary?: boolean;
 }
 
 export function PixelHero({
@@ -305,6 +306,7 @@ export function PixelHero({
   primaryCta = "Explore Design",
   primaryCtaMobile = "Explore",
   onPrimaryClick,
+  hidePrimary = false,
 }: PixelHeroProps) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [themeColors, setThemeColors] = useState<string[]>([]);
@@ -385,7 +387,8 @@ export function PixelHero({
         </div>
       </div>
 
-      {/* Bottom Container: CTA Row */}
+      {/* Bottom Container: CTA Row (hidden when hidePrimary is set) */}
+      {!hidePrimary && (
       <div
         className={cn("pointer-events-auto flex flex-row items-center justify-center gap-3 mt-4 md:mt-10 mb-4 md:mb-0 order-4 md:order-3 transition-all duration-1000 transform px-1", isLoaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8")}
         style={{ transitionDelay: "450ms" }}
@@ -396,6 +399,7 @@ export function PixelHero({
           <ArrowRight className="w-3.5 h-3.5 md:w-4 md:h-4" />
         </button>
       </div>
+      )}
 
       {/* Desktop-only Marquee Block */}
       <div
