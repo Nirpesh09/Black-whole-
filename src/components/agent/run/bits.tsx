@@ -69,17 +69,82 @@ export function ArcSpinner({ color = "#4F46E5", size = 13 }: { color?: string; s
 }
 
 /** Three-dot wave — the thinking pulse. Staggered, never a static "…". */
-export function DotWave({ color = "#4F46E5", size = 3 }: { color?: string; size?: number }) {
+export function DotWave({
+  color = "#4F46E5",
+  size = 3,
+  active = true,
+}: {
+  color?: string;
+  size?: number;
+  /** When false the dots rest instead of looping forever. */
+  active?: boolean;
+}) {
   return (
     <span className="agent-dot-wave inline-flex items-center gap-[3px]" aria-hidden="true">
       {[0, 1, 2].map((i) => (
         <span
           key={i}
           className="agent-dot-wave-dot"
-          style={{ width: size, height: size, backgroundColor: color, animationDelay: `${i * 140}ms` }}
+          style={{
+            width: size,
+            height: size,
+            backgroundColor: color,
+            animationDelay: `${i * 140}ms`,
+            animationPlayState: active ? "running" : "paused",
+            opacity: active ? undefined : 0.35,
+          }}
         />
       ))}
     </span>
+  );
+}
+
+/**
+ * DotGrid — the 3x3 thinking grid. A light wave crosses the cells while the
+ * model warms up, then the cells rest. This is the indicator Base44 shows in
+ * place of a plain "Thinking…" label.
+ */
+export function DotGrid({ active = true, color }: { active?: boolean; color?: string }) {
+  return (
+    <span
+      className="agent-dot-grid shrink-0"
+      data-active={active}
+      style={color ? { color } : undefined}
+      aria-hidden="true"
+    >
+      {Array.from({ length: 9 }, (_, i) => (
+        <span key={i} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * MorphCheck — the spinner-to-check as one drawn gesture.
+ *
+ * A ring retracts while a check path draws itself on the same SVG, so the
+ * node reads as morphing rather than swapping two icons.
+ */
+export function MorphCheck({ color = "#059669", size = 14 }: { color?: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" aria-hidden="true">
+      <circle
+        cx="12"
+        cy="12"
+        r="8.5"
+        stroke={color}
+        strokeOpacity="0.22"
+        strokeWidth="2.2"
+      />
+      <path
+        className="agent-morph-check"
+        d="M7.6 12.4l3 3 5.8-6.4"
+        stroke={color}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

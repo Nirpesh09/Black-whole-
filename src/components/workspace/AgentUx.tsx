@@ -178,6 +178,12 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
   if (!lines.length) return null;
 
   const visible = expanded ? lines : lines.slice(0, DIFF_PREVIEW_LINES);
+  // Reveal the lines in sequence the first time this diff appears.
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setRevealed(true), 20);
+    return () => clearTimeout(t);
+  }, []);
   const hidden = lines.length - visible.length;
   const adds = lines.filter((l) => l.kind === "add").length;
   const dels = lines.filter((l) => l.kind === "del").length;
@@ -207,7 +213,11 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
       </div>
       <pre className="overflow-x-auto bg-background py-1 font-mono text-[11px] leading-5">
         {visible.map((l, i) => (
-          <div key={i} className={`whitespace-pre px-3 ${lineClass(l.kind)}`}>
+          <div
+            key={i}
+            className={`agent-diff-line whitespace-pre px-3 ${lineClass(l.kind)}`}
+            style={revealed ? { animationDelay: `${Math.min(i * 22, 420)}ms` } : { animation: "none" }}
+          >
             {l.text || " "}
           </div>
         ))}
@@ -603,6 +613,28 @@ function TaskStatusIcon({ status }: { status: AgentTaskStatus }) {
   }
 }
 
+/** CountUp — the percentage ticks to its new value instead of jumping. */
+function CountUp({ value, duration = 420 }: { value: number; duration?: number }) {
+  const [shown, setShown] = useState(value);
+  const fromRef = useRef(value);
+  useEffect(() => {
+    const from = fromRef.current;
+    if (from === value) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / duration);
+      const eased = 1 - Math.pow(1 - k, 3);
+      setShown(Math.round(from + (value - from) * eased));
+      if (k < 1) raf = requestAnimationFrame(step);
+      else fromRef.current = value;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, duration]);
+  return <span className="tabular-nums">{shown}</span>;
+}
+
 /** One task row with the smooth animated strikethrough on completion. */
 function TaskRow({ task }: { task: AgentTask }) {
   const cut = task.status === "done" || task.status === "skipped";
@@ -732,7 +764,7 @@ export function FloatingTasksCard({
                 Agent tasks
               </span>
               <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
-                {progressLabel} · {pct}%
+                {progressLabel} · <CountUp value={pct} />%
               </span>
               <Button variant="ghost"
                 type="button"
@@ -745,7 +777,12 @@ export function FloatingTasksCard({
               </Button>
             </div>
             <div className="agent-progress mb-2">
-              <span className="agent-progress-fill" style={{ width: `${pct}%` }} />
+              <motion.span
+                className="agent-progress-fill block h-full"
+                initial={{ width: 0 }}
+                animate={{ width: `${pct}%` }}
+                transition={{ type: "spring", stiffness: 120, damping: 22, mass: 0.7 }}
+              />
             </div>
             <ul className="space-y-0.5">
               {tasks.map((task, i) => (
@@ -885,7 +922,7 @@ export function ImageArtifacts({ parts }: { parts: AnyPart[] }) {
           initial={{ opacity: 0, y: 8, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-          className="agent-image-card min-w-0 overflow-hidden rounded-xl border border-border bg-muted/40"
+          className="agent-image-card agent-image-sweep min-w-0 overflow-hidden rounded-xl border border-border bg-muted/40"
         >
           <div className="flex items-center gap-2 border-b border-border bg-muted/60 px-3 py-1.5">
             <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />

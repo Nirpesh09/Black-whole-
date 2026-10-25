@@ -4,6 +4,7 @@
 // Disappears the moment the run finishes. Always solid ink on the light bar.
 // ---------------------------------------------------------------------------
 
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { LiveDot, Ellipsis } from "./bits";
 import { PHASE_ACCENT, PHASE_TEXT } from "./tokens";
@@ -19,6 +20,13 @@ export function StatusLine({
   startedAt?: number;
 }) {
   const label = phase?.note ?? PHASE_LABEL[phase?.phase ?? "plan"];
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!streaming) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [streaming]);
+  const elapsed = startedAt ? Math.max(0, (now - startedAt) / 1000) : 0;
   return (
     <AnimatePresence>
       {streaming && (
@@ -43,6 +51,13 @@ export function StatusLine({
               <span />
             </span>
             <Ellipsis color={phase ? PHASE_ACCENT[phase.phase] : PHASE_ACCENT.plan} />
+            {elapsed > 0.9 && (
+              <span className="ml-auto shrink-0 text-[10.5px] tabular-nums text-muted-foreground/70">
+                {elapsed < 60
+                  ? `${Math.floor(elapsed)}s`
+                  : `${Math.floor(elapsed / 60)}m ${Math.floor(elapsed % 60)}s`}
+              </span>
+            )}
           </div>
         </motion.div>
       )}

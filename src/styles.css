@@ -4715,3 +4715,151 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
     transform: none !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Premium run motion, pass 3 — closing the audit gaps.
+--------------------------------------------------------------------------- */
+
+/* 1. The 3x3 thinking grid: a light wave crossing the cells, like Base44's
+   working indicator. Only animates while data-active. */
+.agent-dot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  width: 13px;
+  height: 13px;
+}
+
+.agent-dot-grid > span {
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.25;
+}
+
+.agent-dot-grid[data-active="true"] > span {
+  animation: agent-dot-grid-wave 1.25s ease-in-out infinite;
+}
+
+.agent-dot-grid > span:nth-child(1) { animation-delay: 0ms; }
+.agent-dot-grid > span:nth-child(2) { animation-delay: 90ms; }
+.agent-dot-grid > span:nth-child(3) { animation-delay: 180ms; }
+.agent-dot-grid > span:nth-child(4) { animation-delay: 90ms; }
+.agent-dot-grid > span:nth-child(5) { animation-delay: 180ms; }
+.agent-dot-grid > span:nth-child(6) { animation-delay: 270ms; }
+.agent-dot-grid > span:nth-child(7) { animation-delay: 180ms; }
+.agent-dot-grid > span:nth-child(8) { animation-delay: 270ms; }
+.agent-dot-grid > span:nth-child(9) { animation-delay: 360ms; }
+
+@keyframes agent-dot-grid-wave {
+  0%, 70%, 100% { opacity: 0.22; }
+  35% { opacity: 1; }
+}
+
+/* 2. Spinner -> check as one drawn gesture: the arc retracts while the check
+   draws itself, on the same node. */
+.agent-morph-check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: agent-morph-draw 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes agent-morph-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* 3. Diff lines reveal in sequence, add/del bars sweep in. */
+.agent-diff-line {
+  animation: agent-diff-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes agent-diff-in {
+  from { opacity: 0; transform: translateX(-4px); }
+}
+
+/* 4. Task completion: an animated strike that draws left to right. */
+.agent-task-strike {
+  position: relative;
+}
+
+.agent-task-strike::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 1px;
+  width: 100%;
+  background: currentColor;
+  opacity: 0.45;
+  transform-origin: left center;
+  animation: agent-strike 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes agent-strike {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* 5. Composer stop control: a pulsing halo while a run is live. */
+.agent-stop-halo {
+  position: relative;
+}
+
+.agent-stop-halo::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  opacity: 0;
+  animation: agent-stop-halo 1.7s ease-out infinite;
+}
+
+@keyframes agent-stop-halo {
+  0% { transform: scale(0.9); opacity: 0.5; }
+  70%, 100% { transform: scale(1.25); opacity: 0; }
+}
+
+/* 6. Generated image: a light sweep across the card as it lands, then a
+   soft resting glow. */
+.agent-image-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.agent-image-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: agent-image-sweep 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+  pointer-events: none;
+}
+
+@keyframes agent-image-sweep {
+  to { transform: translateX(120%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-dot-grid[data-active="true"] > span,
+  .agent-morph-check path,
+  .agent-diff-line,
+  .agent-task-strike::after,
+  .agent-stop-halo::after,
+  .agent-image-sweep::after {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* The live working block sits on a soft gray surface with black marks —
+   the monochrome treatment, so the run reads as ink on gray. */
+.agent-live-run {
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  border-radius: 14px;
+  padding: 10px 12px;
+  transition: background 0.4s ease;
+}

@@ -49,7 +49,7 @@ import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 import { WorkingMark } from "@/components/agent/WorkingMark";
 import { CheckDraw } from "@/components/workspace/AgentUx";
-import { LiveDuration } from "./bits";
+import { LiveDuration, DotGrid, MorphCheck } from "./bits";
 import { Button } from "@/components/ui/button";
 
 /** Chat ink — Base44's quiet zinc neutrals on the dark chat pane. */
@@ -82,7 +82,7 @@ function Collapse({ open, children }: { open: boolean; children: React.ReactNode
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.2, ease: "easeOut" }}
+          transition={{ type: "spring", stiffness: 320, damping: 32, mass: 0.7 }}
           style={{ overflow: "hidden" }}
         >
           {children}
@@ -130,6 +130,7 @@ function ThoughtAccordion({
         <WorkingMark active={live} className="agent-working-mark-small" />
         {live ? (
           <span className="flex min-w-0 flex-1 items-center gap-2">
+            <DotGrid active={live} />
             <span className="agent-live-label text-[13px] font-semibold">Thinking</span>
             {typeof chars === "number" && chars > 0 && (
               <span className="agent-live-chip" data-live="true">
@@ -259,7 +260,7 @@ function StepRow({
                 transition={{ type: "spring", stiffness: 560, damping: 20 }}
                 className="absolute inset-0 grid place-items-center"
               >
-                <CheckDraw className="h-3.5 w-3.5" style={{ color: OK }} />
+                <MorphCheck color={OK} size={14} />
               </motion.span>
             )}
           </AnimatePresence>

@@ -16,53 +16,54 @@ export const INK = {
   faint: "text-slate-400",
 } as const;
 
-/** Phase accents that stay readable on white. */
+/** Phase accents — monochrome. The run reads as ink on a gray surface, the
+ *  way Base44's agent does; intensity carries the phase, not hue. */
 export const PHASE_ACCENT: Record<AgentPhase, string> = {
-  understand: "#0EA5E9",
-  plan: "#7C3AED",
-  research: "#0284C7",
-  build: "#4F46E5",
-  verify: "#059669",
-  debug: "#D97706",
-  command: "#0891B2",
-  deploy: "#DC2626",
+  understand: "#52525B",
+  plan: "#18181B",
+  research: "#3F3F46",
+  build: "#18181B",
+  verify: "#27272A",
+  debug: "#3F3F46",
+  command: "#27272A",
+  deploy: "#18181B",
 };
 
 export const PHASE_TEXT: Record<AgentPhase, string> = {
-  understand: "text-sky-700",
-  plan: "text-violet-700",
-  research: "text-sky-800",
-  build: "text-indigo-700",
-  verify: "text-emerald-700",
-  debug: "text-amber-700",
-  command: "text-cyan-800",
-  deploy: "text-rose-700",
+  understand: "text-zinc-600",
+  plan: "text-zinc-900",
+  research: "text-zinc-700",
+  build: "text-zinc-900",
+  verify: "text-zinc-800",
+  debug: "text-zinc-700",
+  command: "text-zinc-800",
+  deploy: "text-zinc-900",
 };
 
-/** Chip backgrounds — 8–12% tint of the accent. */
+/** Chip backgrounds — neutral gray tints, one family. */
 export const PHASE_TINT: Record<AgentPhase, string> = {
-  understand: "bg-sky-100/70 border-sky-200",
-  plan: "bg-violet-100/70 border-violet-200",
-  research: "bg-sky-50 border-sky-200",
-  build: "bg-indigo-100/70 border-indigo-200",
-  verify: "bg-emerald-100/70 border-emerald-200",
-  debug: "bg-amber-100/70 border-amber-200",
-  command: "bg-cyan-100/70 border-cyan-200",
-  deploy: "bg-rose-100/70 border-rose-200",
+  understand: "bg-zinc-100 border-zinc-200",
+  plan: "bg-zinc-100 border-zinc-300",
+  research: "bg-zinc-100 border-zinc-200",
+  build: "bg-zinc-100 border-zinc-300",
+  verify: "bg-zinc-100 border-zinc-200",
+  debug: "bg-zinc-100 border-zinc-200",
+  command: "bg-zinc-100 border-zinc-300",
+  deploy: "bg-zinc-100 border-zinc-300",
 };
 
 /** Verb badges for work rows, Base44 wording. */
 export type VerbKind = "write" | "edit" | "read" | "search" | "command" | "check" | "research" | "think";
 
 export const VERB: Record<VerbKind, { live: string; done: string; chip: string }> = {
-  write: { live: "Writing", done: "Wrote", chip: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  edit: { live: "Editing", done: "Edited", chip: "bg-amber-50 text-amber-700 border-amber-200" },
-  read: { live: "Reading", done: "Read", chip: "bg-slate-100 text-slate-600 border-slate-200" },
-  search: { live: "Searching", done: "Searched", chip: "bg-sky-50 text-sky-700 border-sky-200" },
-  command: { live: "Running", done: "Ran", chip: "bg-slate-900 text-slate-100 border-slate-900" },
-  check: { live: "Checking", done: "Checked", chip: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-  research: { live: "Opening", done: "Opened", chip: "bg-cyan-50 text-cyan-800 border-cyan-200" },
-  think: { live: "Thinking", done: "Thought", chip: "bg-violet-50 text-violet-700 border-violet-200" },
+  write: { live: "Writing", done: "Wrote", chip: "bg-zinc-900 text-zinc-50 border-zinc-900" },
+  edit: { live: "Editing", done: "Edited", chip: "bg-zinc-100 text-zinc-700 border-zinc-300" },
+  read: { live: "Reading", done: "Read", chip: "bg-zinc-100 text-zinc-600 border-zinc-200" },
+  search: { live: "Searching", done: "Searched", chip: "bg-zinc-100 text-zinc-700 border-zinc-200" },
+  command: { live: "Running", done: "Ran", chip: "bg-zinc-900 text-zinc-100 border-zinc-900" },
+  check: { live: "Checking", done: "Checked", chip: "bg-zinc-100 text-zinc-700 border-zinc-200" },
+  research: { live: "Opening", done: "Opened", chip: "bg-zinc-100 text-zinc-700 border-zinc-200" },
+  think: { live: "Thinking", done: "Thought", chip: "bg-zinc-100 text-zinc-700 border-zinc-300" },
 };
 
 /** Card surface used by every run surface. */

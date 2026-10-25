@@ -1,5 +1,6 @@
 "use client";
 
+import { ArcSpinner } from "@/components/agent/run/bits";
 import {
   Command,
   CommandEmpty,
@@ -1228,7 +1229,7 @@ export const PromptInputSubmit = ({
   let Icon = <CornerDownLeftIcon className="size-4" />;
 
   if (status === "submitted") {
-    Icon = <Spinner />;
+    Icon = <ArcSpinner color="currentColor" size={16} />;
   } else if (status === "streaming") {
     Icon = <SquareIcon className="size-4" />;
   } else if (status === "error") {
@@ -1250,7 +1251,7 @@ export const PromptInputSubmit = ({
   return (
     <InputGroupButton
       aria-label={isGenerating ? "Stop" : "Submit"}
-      className={cn(className)}
+      className={cn(isGenerating && onStop ? "agent-stop-halo" : undefined, className)}
       onClick={handleClick}
       size={size}
       type={isGenerating && onStop ? "button" : "submit"}

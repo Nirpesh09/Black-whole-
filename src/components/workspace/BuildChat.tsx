@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
@@ -152,8 +153,15 @@ function Bubble({
         <ImageArtifacts parts={parts} />
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
+        <AnimatePresence mode="wait" initial={false}>
         {streaming ? (
-          <>
+          <motion.div
+            key="live"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, y: -5 }}
+            transition={{ type: "spring", stiffness: 300, damping: 32, mass: 0.7 }}
+          >
             {/* Base44-style live run: thought accordion, grouped step rows,
                 shimmering status line — everything from the real parts. */}
             <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} />
@@ -161,22 +169,33 @@ function Bubble({
                 server-side step becomes a card in the chat the moment it
                 happens (data-timeline part on the synthetic run message). */}
             <LiveRunCards parts={parts} streaming={streaming} />
-          </>
+          </motion.div>
         ) : awaiting ? (
-          plainText && (
-            <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]">
-              {plainText}
-            </div>
-          )
+          <motion.div
+            key="awaiting"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 30 }}
+            className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]"
+          >
+            {plainText}
+          </motion.div>
         ) : (
-          <>
+          <motion.div
+            key="settled"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 30, mass: 0.7 }}
+          >
             <BuildRunSummary parts={parts} />
             <div className="flex items-center gap-1.5 pt-0.5">
               <CopyMessageButton text={plainText} />
               <RunDuration startedAt={startedAt} />
             </div>
-          </>
+          </motion.div>
         )}
+        </AnimatePresence>
 
         {plans
           .filter(({ plan }) => plan.awaiting_approval === true)
@@ -405,7 +424,13 @@ export function BuildChat({
   }, [templateId, historyLoaded, messages.length, projectId, trackBehaviorFn]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    const el = scrollRef.current;
+    if (!el) return;
+    // Only follow the stream when the reader is already at the bottom, so a
+    // manual scroll up is never yanked back down.
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+    if (!nearBottom) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, status]);
 
   // Keep the separate Activity view in sync with the same streamed parts as chat.
