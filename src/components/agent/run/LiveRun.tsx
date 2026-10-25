@@ -1,104 +1,91 @@
 // ---------------------------------------------------------------------------
-// LiveRun + RunSummaryMessage — the Codex-style terminal run experience.
+// LiveRun + RunSummaryMessage — the Base44-style run experience.
 //
-// Mirrors OpenAI Codex CLI (v0.160) frame by frame, same to same:
-//   • "• Thinking…" pulse before anything streams
-//   • bold "•" bullet lines for the live intent + each running step
-//   • dim "└" sub-lines for outputs, "+ N lines" collapse hints
-//   • real diffs: dim line numbers, green "+" lines on dark-green cells,
-//     "└ file.ts (+58 -0)" per-file summary rows
-//   • braille spinner + "Working (Xs)" status row while live
-//   • on finish ONE summary message remains with the transcript,
-//     the per-file diffs and the dim "Worked for Xm Ys" footer.
+// An original implementation built from an Oct 2026 audit of how Base44's
+// builder agent presents a live run (observed on a real build; no Base44
+// code or assets are used):
 //
-// Palette: Catppuccin Mocha (Codex's own):
-//   base #11111b · text #cdd6f4 · dim #6c7086 · blue #89b4fa ·
-//   green #a6e3a1 · red #f38ba8 · amber #f9e2af · dark-green bg #005f00.
-// Every value comes from real streamed parts — nothing is simulated.
+//   • "Thinking…" shimmer while the model warms up, then a collapsed
+//     "Thought for Ns" accordion holding the model's plan sentence
+//   • Step rows: icon + verb + object ("Read index", "Wrote styles…"),
+//     spinner while running, quiet check when done
+//   • Grouped file operations: "Read 3 files" / "Updated the index, styles,
+//     and 13 more" with the per-file rows folded inside
+//   • A live status line with the pulsing activity grid + shimmer text for
+//     the current phase ("Planning the look & feel…", "Verifying your site…")
+//     and a live char counter while reasoning streams
+//   • On finish, a compact summary transcript replaces the live block:
+//     folded step groups, per-file diffs, "Worked for Xs" footer
+//
+// Palette (chat): ink #E4E4E7 · muted #A1A1AA · faint #52525B ·
+// accent #F97316 (running) · ok #34D399 (verified) · err #F87171.
+// Everything renders from the real streamed parts — nothing is simulated.
 // ---------------------------------------------------------------------------
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { Check, ExternalLink, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Brain,
+  Check,
+  ChevronDown,
+  Clock,
+  ExternalLink,
+  FileText,
+  Globe,
+  PenLine,
+  RotateCcw,
+  Search,
+  Sparkles,
+  SquareTerminal,
+  ThumbsDown,
+  ThumbsUp,
+  Wrench,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { collectActivity, type Activity, type ActivityDiff, type AnyPart } from "@/components/agent/activity";
+import { collectActivity, type Activity, type ActivityStep, type AnyPart } from "@/components/agent/activity";
 import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent-run-summary";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
+import { ActivityGrid } from "@/components/agent/ThinkingIndicator";
 
-/** Theme-safe chat ink for summary text */
-const BLACK = "text-foreground dark:text-slate-100";
-const BLACK_META = "text-muted-foreground";
+/** Chat ink — Base44's quiet zinc neutrals on the dark chat pane. */
+const INK = "#E4E4E7";
+const MUTED = "#A1A1AA";
+const FAINT = "#52525B";
+const ACCENT = "#F97316";
+const OK = "#34D399";
+const ERR = "#F87171";
 
-/* --------------------------- codex terminal bits -------------------------- */
+/* ------------------------------ primitives ------------------------------- */
 
-/** Codex's braille spinner frames, cycling while the run is live. */
-const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-
-function useSpinnerFrame(active: boolean): number {
-  const [frame, setFrame] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    const t = setInterval(() => setFrame((f) => f + 1), 80);
-    return () => clearInterval(t);
-  }, [active]);
-  return frame;
-}
-
-function Spinner({ frame, className = "" }: { frame: number; className?: string }) {
-  return <span className={`tabular-nums text-[#89b4fa] ${className}`}>{SPINNER[frame % SPINNER.length]}</span>;
-}
-
-/** The dark terminal block itself — sleek obsidian surface with Replit header bar. */
-function TerminalBlock({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+function Chevron({ open }: { open: boolean }) {
   return (
-    <div
-      className={`overflow-hidden rounded-xl border border-white/10 bg-[#0d1219] font-mono text-[12.5px] leading-[1.45] text-[#cdd6f4] shadow-lg ${className}`}
+    <motion.span
+      animate={{ rotate: open ? 0 : -90 }}
+      transition={{ duration: 0.18, ease: "easeOut" }}
+      className="shrink-0"
     >
-      <div className="flex items-center justify-between border-b border-white/5 bg-black/40 px-3 py-1.5 text-[11px] text-muted-foreground select-none">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#ff5f56]/70" />
-            <span className="h-2 w-2 rounded-full bg-[#ffbd2e]/70" />
-            <span className="h-2 w-2 rounded-full bg-[#27c93f]/70" />
-          </div>
-          <span className="font-semibold text-slate-300">Superagent Telemetry</span>
-        </div>
-        <span className="flex items-center gap-1 text-[10px] text-emerald-400">
-          <span className="replit-beacon bg-emerald-400 rounded-full" />
-          Sandbox VM
-        </span>
-      </div>
-      <div className="px-3.5 py-2.5 space-y-1">{children}</div>
-    </div>
+      <ChevronDown className="h-3.5 w-3.5" style={{ color: FAINT }} />
+    </motion.span>
   );
 }
 
-/** "• Line" — Codex's bold bullet row. */
-function Bullet({
-  children,
-  tone = "bright",
-}: {
-  children: React.ReactNode;
-  tone?: "bright" | "dim" | "error";
-}) {
-  const toneClass =
-    tone === "bright" ? "font-semibold text-[#cdd6f4]" : tone === "error" ? "text-[#f38ba8]" : "text-[#9399b2]";
+function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
   return (
-    <div className={`whitespace-pre-wrap break-words ${toneClass}`}>
-      <span className="mr-1.5 inline-block w-2 shrink-0">•</span>
-      <span className="whitespace-pre-wrap break-words">{children}</span>
-    </div>
-  );
-}
-
-/** "└ sub-line" — Codex's dim indented detail row. */
-function SubLine({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="whitespace-pre-wrap break-words pl-4 text-[#6c7086]">
-      <span className="mr-1.5 inline-block w-2 shrink-0">└</span>
-      <span className="whitespace-pre-wrap break-words">{children}</span>
-    </div>
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          style={{ overflow: "hidden" }}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -107,50 +94,227 @@ function basename(path: string): string {
   return clean.length > 46 ? `${clean.slice(0, 43)}…` : clean;
 }
 
-/** A snippet of added lines from a real patch, Codex-style: dim gutter, green +. */
-function DiffPreview({ diff, maxLines = 5 }: { diff: ActivityDiff; maxLines?: number }) {
-  const added = useMemo(() => {
-    const lines = String(diff.patch ?? "")
-      .split("\n")
-      .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
-      .map((l) => l.slice(1).trimEnd())
-      .filter(Boolean);
-    return lines.slice(0, maxLines);
-  }, [diff.patch, maxLines]);
+/* --------------------------- thought accordion ---------------------------- */
 
-  if (added.length === 0) return null;
+/**
+ * Base44's reasoning accordion: while the model warms up it reads
+ * "Thinking…" with the pulsing grid; once the first real event lands it
+ * collapses to "Thought for Ns" and holds the plan sentence inside.
+ */
+function ThoughtAccordion({
+  live,
+  seconds,
+  chars,
+  children,
+}: {
+  live: boolean;
+  seconds: number;
+  chars?: number;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (!live) setOpen(false);
+  }, [live]);
 
   return (
-    <div className="py-0.5 pl-4">
-      {added.map((line, i) => (
-        <div key={i} className="flex gap-1.5">
-          <span className="w-4 shrink-0 select-none text-right text-[#585b70]">{i + 1}</span>
-          <span className="rounded-[3px] bg-[#005f00]/60 px-1 text-[#a6e3a1]">+</span>
-          <span className="min-w-0 break-all text-[#cdd6f4]">{line.slice(0, 120)}</span>
+    <div className="text-[13px]">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-1.5 py-0.5 text-left"
+      >
+        <Brain className="h-3.5 w-3.5 shrink-0" style={{ color: live ? ACCENT : MUTED }} />
+        {live ? (
+          <span className="bw-text-shimmer flex-1 text-[13px] font-medium">
+            Thinking…
+            {typeof chars === "number" && chars > 0
+              ? ` ${chars > 999 ? `${(chars / 1000).toFixed(1)}k` : chars} chars`
+              : ""}
+          </span>
+        ) : (
+          <span className="flex-1 text-[13px]" style={{ color: MUTED }}>
+            Thought for {seconds}s
+          </span>
+        )}
+        {!live && <Chevron open={open} />}
+      </button>
+      <Collapse open={open}>
+        <div
+          className="max-w-none whitespace-pre-wrap py-1 pl-5 pr-2 text-[13px] leading-relaxed"
+          style={{ color: INK }}
+        >
+          {children}
         </div>
-      ))}
+      </Collapse>
     </div>
   );
 }
 
-/** "└ todo.ts (+58 -0)" — Codex's per-file row. */
-function DiffSummary({ diff }: { diff: ActivityDiff }) {
+/* -------------------------------- step row ------------------------------- */
+
+const KIND_ICON: Record<string, typeof FileText> = {
+  read: FileText,
+  write: PenLine,
+  search: Search,
+  browse: Globe,
+  command: SquareTerminal,
+  skill: Sparkles,
+  verify: Check,
+  build: Wrench,
+};
+
+function kindOf(step: ActivityStep): keyof typeof KIND_ICON {
+  if (step.group === "read") return "read";
+  if (step.group === "write" || step.kind === "tool" && /patch|build|write/i.test(step.key)) return "write";
+  if (step.phase === "verify") return "verify";
+  if (step.phase === "research") return "search";
+  if (step.phase === "command") return "command";
+  if (step.phase === "build") return "build";
+  return "read";
+}
+
+/**
+ * One Base44 step row: icon + verb + object. Running rows shimmer with an
+ * accent icon; done rows settle to a quiet check; errors stay loud.
+ */
+function StepRow({
+  step,
+  indent = false,
+  onToggle,
+  expandable,
+  open,
+}: {
+  step: ActivityStep;
+  indent?: boolean;
+  expandable?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
+}) {
+  const Icon = KIND_ICON[kindOf(step)] ?? FileText;
+  const obj = step.path ? basename(step.path) : step.detail ? String(step.detail).slice(0, 80) : "";
+  const running = step.status === "running";
+  const errored = step.status === "error";
+
   return (
-    <SubLine>
-      <span className="text-[#cdd6f4]">{basename(diff.path)}</span>{" "}
-      <span className="text-[#a6e3a1]">(+{diff.added})</span>{" "}
-      <span className="text-[#f38ba8]">-{diff.removed}</span>
-    </SubLine>
+    <motion.div
+      layout="position"
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.16, ease: "easeOut" }}
+      className={indent ? "pl-5" : ""}
+    >
+      <button
+        type="button"
+        onClick={expandable ? onToggle : undefined}
+        className={`flex w-full items-center gap-2 py-[3px] text-left ${expandable ? "" : "cursor-default"}`}
+      >
+        {running ? (
+          <motion.span
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1.1, ease: "linear", repeat: Infinity }}
+            className="shrink-0"
+          >
+            <Icon className="h-3.5 w-3.5" style={{ color: ACCENT }} />
+          </motion.span>
+        ) : errored ? (
+          <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERR }} />
+        ) : (
+          <Check className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
+        )}
+        <span
+          className={`flex-1 truncate text-[13px] ${running ? "bw-text-shimmer font-medium" : ""}`}
+          style={{ color: errored ? ERR : running ? INK : MUTED }}
+        >
+          {step.label}
+          {obj && !step.label.toLowerCase().includes(obj.toLowerCase()) && (
+            <span style={{ color: FAINT }}> {obj}</span>
+          )}
+        </span>
+        {expandable && <Chevron open={!!open} />}
+      </button>
+      {expandable && (
+        <Collapse open={!!open}>
+          <div
+            className="ml-5 mr-2 mb-1 whitespace-pre-wrap rounded-md px-2 py-1 font-mono text-[11px]"
+            style={{ background: "rgba(255,255,255,0.04)", color: MUTED }}
+          >
+            {String(step.detail ?? step.error ?? step.input ?? "").slice(0, 400)}
+          </div>
+        </Collapse>
+      )}
+    </motion.div>
   );
 }
 
-/* -------------------------------- live run ------------------------------- */
-
-/** The live sentence for a step, Codex verb style. */
-function stepLine(step: Activity["steps"][number]): string {
-  if (step.path) return `${step.status === "running" ? "Working on" : step.status === "error" ? "Failed" : "Edited"} ${basename(step.path)}`;
-  return step.label;
+/** "Read 3 files" / "Updated the index, styles, and 13 more" — Base44's
+ *  collapsed file-operation groups. */
+function GroupRow({
+  title,
+  children,
+  defaultOpen = false,
+}: {
+  title: string;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-1.5 py-[3px] text-left"
+      >
+        <Check className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
+        <span className="flex-1 truncate text-[13px]" style={{ color: MUTED }}>
+          {title}
+        </span>
+        <Chevron open={open} />
+      </button>
+      <Collapse open={open}>
+        <div className="space-y-0">{children}</div>
+      </Collapse>
+    </div>
+  );
 }
+
+/** "Updated the index, styles, and 13 more" — Base44's exact phrasing. */
+function wroteTitle(paths: string[]): string {
+  if (paths.length === 0) return "Edited files";
+  if (paths.length === 1) return `Updated the ${basename(paths[0])}`;
+  if (paths.length === 2)
+    return `Updated the ${basename(paths[0])} and ${basename(paths[1])}`;
+  const rest = paths.length - 2;
+  return `Updated the ${basename(paths[0])}, ${basename(paths[1])}, and ${rest} more`;
+}
+
+/* ------------------------------ grouping -------------------------------- */
+
+type Groups = {
+  reads: ActivityStep[];
+  writes: ActivityStep[];
+  rest: ActivityStep[];
+  wrotePaths: string[];
+};
+
+function groupSteps(activity: Activity): Groups {
+  const reads: ActivityStep[] = [];
+  const writes: ActivityStep[] = [];
+  const rest: ActivityStep[] = [];
+  for (const s of activity.steps) {
+    if (s.group === "read") reads.push(s);
+    else if (s.group === "write") writes.push(s);
+    else rest.push(s);
+  }
+  const wrotePaths = writes.map((s) => s.path).filter(Boolean);
+  for (const d of activity.diffs) {
+    if (!wrotePaths.includes(d.path)) wrotePaths.push(d.path);
+  }
+  return { reads, writes, rest, wrotePaths };
+}
+
+/* -------------------------------- live run ------------------------------- */
 
 export function LiveRun({
   parts,
@@ -162,156 +326,108 @@ export function LiveRun({
   startedAt?: number;
 }) {
   const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
-  const spinnerFrame = useSpinnerFrame(streaming);
+  const { reads, writes, rest, wrotePaths } = useMemo(() => groupSteps(activity), [activity]);
 
-  // The short intent line: the model's first streamed sentence before the tools.
+  // The model's first streamed sentence — Base44 parks it in the Thought block.
   const lead = useMemo(() => {
     for (const p of parts ?? []) {
       if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) {
-        return p.text.trim().split(/\n+/)[0].slice(0, 240);
+        return p.text.trim().slice(0, 600);
       }
     }
     return "";
   }, [parts]);
 
-  // Real elapsed seconds, ticking while the run is live.
+  // Thinking seconds: run start → first real event; ticks live until then.
+  const firstTs = activity.steps[0]?.ts;
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    if (!streaming || !startedAt) return;
-    setElapsed(Math.round((Date.now() - startedAt) / 1000));
-    const t = setInterval(() => setElapsed(Math.round((Date.now() - startedAt) / 1000)), 1000);
+    if (!streaming) return;
+    const base = startedAt ?? Date.now();
+    setElapsed(Math.max(0, Math.round((Date.now() - base) / 1000)));
+    const t = setInterval(() => setElapsed(Math.max(0, Math.round((Date.now() - base) / 1000))), 1000);
     return () => clearInterval(t);
   }, [streaming, startedAt]);
+  const thoughtSeconds =
+    firstTs && startedAt ? Math.max(1, Math.round((firstTs - startedAt) / 1000)) : elapsed;
 
-  // Stale-activity detector: how long since the stream last moved.
-  const lastSigRef = useRef("");
-  const lastAtRef = useRef(Date.now());
-  const [staleSec, setStaleSec] = useState(0);
+  const thinking = streaming && activity.steps.length === 0 && !activity.phase;
+  const lastRef = useRef("");
+  const [openStep, setOpenStep] = useState<string | null>(null);
   useEffect(() => {
-    if (!streaming) return;
-    const sig = `${parts.length}:${parts.map((p) => p?.type).join(",")}`;
-    if (sig !== lastSigRef.current) {
-      lastSigRef.current = sig;
-      lastAtRef.current = Date.now();
+    const run = rest.find((s) => s.status === "running") ?? [...writes].reverse().find((s) => s.status === "running");
+    if (run && run.key !== lastRef.current) {
+      lastRef.current = run.key;
+      setOpenStep(run.key);
     }
-  }, [parts, streaming]);
-  useEffect(() => {
-    if (!streaming) return;
-    const t = setInterval(() => setStaleSec(Math.round((Date.now() - lastAtRef.current) / 1000)), 1000);
-    return () => clearInterval(t);
-  }, [streaming]);
+  }, [rest, writes]);
 
   if (!streaming) return null;
-
-  const steps = activity.steps;
-  const visible = steps.slice(-6);
-  const hidden = steps.length - visible.length;
-  const hasEvents = steps.length > 0 || !!activity.phase || !!lead;
-  const liveDiff = activity.diffs.at(-1);
+  const runningStep = rest.find((s) => s.status === "running");
+  const verifying = activity.phase?.phase === "verify";
 
   return (
-    <TerminalBlock>
-      {/* Agent Mission Stage Pipeline */}
-      <div className="mb-2 flex items-center gap-1 overflow-x-auto pb-1 text-[10px] select-none text-muted-foreground border-b border-white/5 pt-0.5">
-        <span
-          className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
-            !hasEvents
-              ? "bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30"
-              : "text-slate-400"
-          }`}
+    <div className="space-y-1.5 py-1">
+      {/* Thought accordion — plan sentence while thinking, folded after. */}
+      {(lead || thinking) && (
+        <ThoughtAccordion
+          live={thinking}
+          seconds={thoughtSeconds}
+          chars={thinking ? lead.length : undefined}
         >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              !hasEvents ? "bg-cyan-400 animate-ping" : "bg-slate-500"
-            }`}
-          />
-          1. Plan
-        </span>
-        <span className="text-white/20">➔</span>
-        <span
-          className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
-            steps.some((s) => s.status === "running")
-              ? "bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/30"
-              : "text-slate-400"
-          }`}
-        >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              steps.some((s) => s.status === "running")
-                ? "bg-amber-400 animate-ping"
-                : "bg-slate-500"
-            }`}
-          />
-          2. Execute & Research
-        </span>
-        <span className="text-white/20">➔</span>
-        <span className="flex items-center gap-1 rounded px-1.5 py-0.5 text-slate-400">
-          <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
-          3. Synthesize
-        </span>
-      </div>
-
-      {/* Thinking — First line while the model warms up. */}
-      {!hasEvents && (
-        <div className="flex items-center gap-2 py-1 text-cyan-300">
-          <Spinner frame={spinnerFrame} className="text-cyan-400" />
-          <span className="animate-pulse font-semibold">Formulating execution strategy…</span>
-        </div>
+          {lead || "Working out the plan…"}
+        </ThoughtAccordion>
       )}
 
-      {/* The short intent sentence, bold bullet. */}
-      {lead && <Bullet tone="bright">{lead}</Bullet>}
+      {/* Grouped reads — "Read 3 files". */}
+      {reads.length > 0 && (
+        <GroupRow title={reads.length === 1 ? `Read the ${basename(reads[0].path ?? "")}` : `Read ${reads.length} files`}>
+          {reads.map((s) => (
+            <StepRow key={s.key} step={s} indent />
+          ))}
+        </GroupRow>
+      )}
 
-      {hidden > 0 && <SubLine>+{hidden} earlier steps</SubLine>}
-
-      {visible.map((step) => (
-        <motion.div
-          layout="position"
-          initial={{ opacity: 0, y: 2 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18 }}
-          key={step.key}
-        >
-          {step.status === "running" ? (
-            <div className="flex items-start gap-2 whitespace-pre-wrap break-words rounded bg-white/[0.04] p-1.5 font-semibold text-[#cdd6f4] border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.12)]">
-              <span className="relative flex h-2 w-2 mt-1 mr-0.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
-              </span>
-              <span className="animate-pulse whitespace-pre-wrap break-words text-amber-200">
-                {stepLine(step)}
-              </span>
-            </div>
-          ) : step.status === "error" ? (
-            <Bullet tone="error">
-              Failed {stepLine(step)}
-              {step.error ? ` — ${String(step.error).slice(0, 90)}` : ""}
-            </Bullet>
-          ) : (
-            <Bullet tone="dim">✓ {stepLine(step)}</Bullet>
-          )}
-          {step.detail && step.status === "running" && (
-            <SubLine>{String(step.detail).slice(0, 110)}</SubLine>
-          )}
-        </motion.div>
+      {/* Loose steps — searches, commands, skills, verify… */}
+      {rest.map((s) => (
+        <StepRow
+          key={s.key}
+          step={s}
+          expandable={!!s.detail || !!s.error}
+          open={openStep === s.key}
+          onToggle={() => setOpenStep(openStep === s.key ? null : s.key)}
+        />
       ))}
 
-      {/* Real streamed diff — added lines in green-on-dark cells. */}
-      {liveDiff && <DiffPreview diff={liveDiff} />}
-      {liveDiff && <DiffSummary diff={liveDiff} />}
+      {/* Grouped writes — "Updated the index, styles, and 13 more". */}
+      {(writes.length > 0 || activity.diffs.length > 0) && (
+        <GroupRow title={wroteTitle(wrotePaths)}>
+          {(writes.length > 0 ? writes : activity.diffs.map((d) => ({
+            key: `d-${d.path}`,
+            label: `Wrote ${basename(d.path)}`,
+            status: "done" as const,
+            kind: "step" as const,
+            path: d.path,
+          }))).map((s: ActivityStep) => (
+            <StepRow key={s.key} step={s} indent />
+          ))}
+        </GroupRow>
+      )}
 
-      {/* The status row: spinner + live seconds, exactly like Codex's footer. */}
-      <div className="mt-1 flex items-center justify-between gap-3 border-t border-[#1e1e2e] pt-1.5 text-[#6c7086]">
-        <span className="flex items-center gap-1.5 tabular-nums">
-          <Spinner frame={spinnerFrame} className="text-[#6c7086]" />
-          Working ({elapsed}s)
-        </span>
-        {staleSec > 45 && (
-          <span className="text-[#f9e2af]">no new activity for {staleSec}s — still on it, but you can cancel and retry</span>
+      {/* Live status line: grid pulse + shimmer label for the current phase. */}
+      <div className="flex items-center gap-2.5 pt-1">
+        {runningStep || verifying || activity.phase ? (
+          <span className="bw-text-shimmer text-[13px] font-medium">
+            {verifying ? "Verifying your site…" : runningStep?.label ?? "Working…"}
+          </span>
+        ) : (
+          <span className="bw-text-shimmer text-[13px] font-medium">Working…</span>
         )}
-        {activity.diffs.length > 1 && <span>{activity.diffs.length} files changed</span>}
       </div>
-    </TerminalBlock>
+      <div className="pt-0.5">
+        <ActivityGrid state="working" size="lg" />
+      </div>
+    </div>
   );
 }
 
@@ -334,18 +450,19 @@ function RunSummaryMessage({
 }) {
   const summary = useMemo(() => summaryFromParts(parts), [parts]);
   const activity = useMemo(() => collectActivity(parts, false), [parts]);
+  const { reads, writes, rest, wrotePaths } = useMemo(() => groupSteps(activity), [activity]);
 
-  // The model's closing text is the summary body — take the last text chunk
-  // (the first one is the pre-build intent sentence).
+  // The model's closing text is the summary body.
   const body = useMemo(() => {
-    const texts = (parts ?? []).filter((p) => p?.type === "text" && typeof p.text === "string" && p.text.trim()).map((p) => p.text.trim());
+    const texts = (parts ?? [])
+      .filter((p) => p?.type === "text" && typeof p.text === "string" && p.text.trim())
+      .map((p) => p.text.trim());
     return texts.at(-1) ?? "";
   }, [parts]);
 
   const verdict = summary ? summaryVerdict(summary) : null;
   const rate = useServerFn(rateAgentMessage);
   const [rating, setRating] = useState<1 | -1 | null>(null);
-  // Ratings and undo only make sense inside a project chat.
   const canRate = !!projectId;
   const submitRating = useCallback(
     async (value: 1 | -1) => {
@@ -364,12 +481,6 @@ function RunSummaryMessage({
 
   if (!body && !summary) return null;
 
-  // The transcript tail, Codex-style "• Ran / Edited" rows.
-  const steps = activity.steps;
-  const tail = steps.slice(-5);
-  const hiddenSteps = steps.length - tail.length;
-  const diffs = activity.diffs;
-
   const facts: string[] = [];
   if (summary) {
     if (summary.added) facts.push(`${summary.added} file${summary.added === 1 ? "" : "s"} created`);
@@ -384,51 +495,70 @@ function RunSummaryMessage({
     if (summary.checksOk === true) facts.push("checks passed");
     if (summary.checksOk === false) facts.push("checks found problems");
   }
+  const hasTranscript = reads.length + writes.length + rest.length > 0 || activity.diffs.length > 0;
 
   return (
     <div className="min-w-0 space-y-2">
       {!hideBody && body && (
-        <div className={`whitespace-pre-wrap text-[13.5px] leading-6 ${BLACK}`}>{body}</div>
+        <div className="whitespace-pre-wrap text-[13.5px] leading-6 text-foreground">{body}</div>
       )}
 
-      {/* Codex transcript block: what was actually run, edited, and written. */}
-      {(tail.length > 0 || diffs.length > 0 || verdict?.ok === false) && (
-        <TerminalBlock>
-          {tail.map((step) =>
-            step.status === "error" ? (
-              <Bullet key={step.key} tone="error">
-                Failed {stepLine(step)}
-              </Bullet>
-            ) : (
-              <Bullet key={step.key} tone="dim">
-                {stepLine(step)}
-              </Bullet>
-            ),
+      {/* Base44 transcript: folded groups, quiet checks, dim footer. */}
+      {hasTranscript && (
+        <div className="space-y-1 rounded-xl border border-white/10 bg-black/30 p-3 text-[13px]">
+          {reads.length > 0 && (
+            <GroupRow
+              title={reads.length === 1 ? `Read the ${basename(reads[0].path ?? "")}` : `Read ${reads.length} files`}
+            >
+              {reads.map((s) => (
+                <StepRow key={s.key} step={s} indent />
+              ))}
+            </GroupRow>
           )}
-          {hiddenSteps > 0 && <SubLine>+{hiddenSteps} earlier steps</SubLine>}
-
-          {diffs.map((d) => (
-            <DiffSummary key={d.path} diff={d} />
-          ))}
-
+          {rest
+            .filter((s) => s.status !== "error")
+            .map((s) => (
+              <StepRow key={s.key} step={s} />
+            ))}
+          {rest
+            .filter((s) => s.status === "error")
+            .map((s) => (
+              <StepRow key={s.key} step={s} />
+            ))}
+          {(writes.length > 0 || activity.diffs.length > 0) && (
+            <GroupRow title={wroteTitle(wrotePaths)}>
+              {(writes.length > 0
+                ? writes
+                : activity.diffs.map((d) => ({
+                    key: `d-${d.path}`,
+                    label: `Wrote ${basename(d.path)}`,
+                    status: "done" as const,
+                    kind: "step" as const,
+                    path: d.path,
+                  }))
+              ).map((s: ActivityStep) => (
+                <StepRow key={s.key} step={s} indent />
+              ))}
+            </GroupRow>
+          )}
           {verdict && !verdict.ok && (
-            <div className="whitespace-pre-wrap break-words text-[#f9e2af]">
-              <span className="mr-1.5 inline-block w-2 shrink-0">⚠</span>
-              {verdict.reasons.join(" · ")}
+            <div className="whitespace-pre-wrap break-words pt-1 text-[12px]" style={{ color: ERR }}>
+              ⚠ {verdict.reasons.join(" · ")}
             </div>
           )}
-
-          {/* Codex's dim closing line. */}
           {summary?.durationMs != null && summary.durationMs > 0 && (
-            <div className="mt-1 border-t border-[#1e1e2e] pt-1.5 text-[#6c7086] tabular-nums">
-              Worked for {formatRunDuration(summary.durationMs)}
+            <div
+              className="flex items-center gap-1.5 border-t border-white/5 pt-1.5 text-[12px] tabular-nums"
+              style={{ color: FAINT }}
+            >
+              <Clock className="h-3 w-3" /> Worked for {formatRunDuration(summary.durationMs)}
             </div>
           )}
-        </TerminalBlock>
+        </div>
       )}
 
       {facts.length > 0 && (
-        <p className={`text-[12px] leading-5 ${BLACK_META}`}>{facts.join(" · ")}</p>
+        <p className="text-[12px] leading-5 text-muted-foreground">{facts.join(" · ")}</p>
       )}
 
       {summary?.preview?.ready && summary.preview.url && (
@@ -445,32 +575,36 @@ function RunSummaryMessage({
       {/* Light actions — plain text buttons, no card chrome. */}
       <div className="flex items-center gap-3 pt-0.5">
         {canRate && (
-        <>
-        <button
-          type="button"
-          onClick={() => submitRating(1)}
-          className={`flex items-center gap-1 text-[11.5px] transition-colors ${
-            rating === 1 ? "font-semibold text-[color:var(--run-ok-strong,#047857)]" : `${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`
-          }`}
-        >
-          <ThumbsUp className="h-3 w-3" /> Good
-        </button>
-        <button
-          type="button"
-          onClick={() => submitRating(-1)}
-          className={`flex items-center gap-1 text-[11.5px] transition-colors ${
-            rating === -1 ? "font-semibold text-[color:var(--run-err,#dc2626)]" : `${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`
-          }`}
-        >
-          <ThumbsDown className="h-3 w-3" /> Needs work
-        </button>
-        </>
+          <>
+            <button
+              type="button"
+              onClick={() => submitRating(1)}
+              className={`flex items-center gap-1 text-[11.5px] transition-colors ${
+                rating === 1
+                  ? "font-semibold text-[color:var(--run-ok-strong,#047857)]"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ThumbsUp className="h-3 w-3" /> Good
+            </button>
+            <button
+              type="button"
+              onClick={() => submitRating(-1)}
+              className={`flex items-center gap-1 text-[11.5px] transition-colors ${
+                rating === -1
+                  ? "font-semibold text-[color:var(--run-err,#dc2626)]"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ThumbsDown className="h-3 w-3" /> Needs work
+            </button>
+          </>
         )}
         {onUndo && (
           <button
             type="button"
             onClick={onUndo}
-            className={`flex items-center gap-1 text-[11.5px] transition-colors ${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`}
+            className="flex items-center gap-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
           >
             <RotateCcw className="h-3 w-3" /> Undo
           </button>
@@ -479,7 +613,7 @@ function RunSummaryMessage({
           <button
             type="button"
             onClick={() => onOpenActivity(activity, parts)}
-            className={`flex items-center gap-1 text-[11.5px] transition-colors ${BLACK_META} hover:text-[color:var(--run-ink,#0A0A0A)]`}
+            className="flex items-center gap-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
           >
             <Check className="h-3 w-3" /> Full timeline
           </button>

@@ -10,6 +10,7 @@ import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { AgentOrb } from "@/components/agent/AgentOrb";
+import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
 import { toast } from "sonner";
 import {
   PromptInput,
@@ -305,8 +306,8 @@ function SuperagentChat() {
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-foreground">
-                  Superagent Session
+                <span className="text-sm font-semibold text-foreground">
+                  Superagent
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.2 text-[10px] font-mono text-emerald-400">
                   <span className="replit-beacon bg-emerald-400 rounded-full" />
@@ -374,20 +375,18 @@ function SuperagentChat() {
                 {text && (
                   <Message from={message.role === "user" ? "user" : "assistant"}>
                     {message.role === "assistant" ? (
-                      <div className="w-full rounded-xl border border-white/10 bg-[#0d131c] p-4 text-foreground shadow-lg space-y-3">
-                        <div className="flex items-center justify-between pb-2 border-b border-white/5 font-mono text-[11px] text-muted-foreground select-none">
+                      <div className="w-full space-y-2 text-foreground">
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground select-none">
                           <div className="flex items-center gap-2">
                             <AgentOrb
-                              size={18}
+                              size={14}
                               state={
                                 busy && message.id === messages[messages.length - 1]?.id
                                   ? "working"
                                   : "idle"
                               }
                             />
-                            <span className="font-semibold text-primary">Superagent</span>
-                            <span className="text-white/20">·</span>
-                            <span className="text-[10px] text-emerald-400">Autonomous Core</span>
+                            <span className="font-medium text-foreground">Superagent</span>
                           </div>
                           <button
                             type="button"
@@ -395,7 +394,7 @@ function SuperagentChat() {
                               navigator.clipboard.writeText(text);
                               toast.success("Output copied to clipboard");
                             }}
-                            className="flex items-center gap-1 rounded bg-white/5 px-2 py-0.5 text-[10px] text-muted-foreground transition hover:bg-white/10 hover:text-foreground border border-white/5"
+                            className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-muted-foreground transition hover:bg-white/5 hover:text-foreground"
                             title="Copy output"
                           >
                             <Copy className="h-3 w-3" />
@@ -429,7 +428,7 @@ function SuperagentChat() {
                         )}
                       </div>
                     ) : (
-                      <MessageContent className="bg-primary text-primary-foreground font-medium rounded-xl px-4 py-2.5 text-xs sm:text-sm shadow-md">
+                      <MessageContent className="bg-zinc-800/90 text-zinc-100 font-medium rounded-2xl px-4 py-2.5 text-xs sm:text-sm">
                         <div className="whitespace-pre-wrap">{text}</div>
                       </MessageContent>
                     )}
@@ -475,22 +474,34 @@ function SuperagentChat() {
                 : "border-white/10 bg-[#0d1219] focus-within:border-primary/50"
             }
           >
+            {busy && (
+              <div className="px-1 pb-2">
+                <ThinkingIndicator
+                  text={
+                    runningTool
+                      ? (toolLabel(runningTool.type)?.label ?? "Working…")
+                      : "Thinking…"
+                  }
+                />
+              </div>
+            )}
             <PromptInputTextarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask Superagent anything — she will search, code, browse and run it..."
-              className="font-mono text-xs sm:text-sm"
+              placeholder={
+                busy
+                  ? "Anything else while you wait?"
+                  : "Ask Superagent anything — she will search, code, browse and run it..."
+              }
+              className="text-xs sm:text-sm"
             />
             <PromptInputFooter className="flex items-center justify-between pt-2">
-              <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground/70">
-                <span className="hidden sm:inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 border border-white/5">
-                  🌐 Web
+              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/70">
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1">
+                  <Sparkles className="h-3 w-3 text-[#F97316]" /> Auto
                 </span>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 border border-white/5">
-                  🖥️ VM
-                </span>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 border border-white/5">
-                  ⚡ Bash
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1">
+                  <Zap className="h-3 w-3 text-[#F97316]" /> Build
                 </span>
               </div>
               <PromptInputSubmit

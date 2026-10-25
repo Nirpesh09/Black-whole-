@@ -10,7 +10,8 @@ import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { BuildRunOrb, BuildRunSummary } from "@/components/workspace/BuildRun";
+import { BuildRunSummary } from "@/components/workspace/BuildRun";
+import { LiveRun } from "@/components/agent/run/LiveRun";
 import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
@@ -30,7 +31,6 @@ import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
   CopyMessageButton,
   InlineDiffs,
-  LiveActivityFeed,
   LiveStatusLine,
   RunDuration,
   LiveRunCards,
@@ -151,19 +151,13 @@ function Bubble({
             works, and ONE full summary message when it finishes. */}
         {streaming ? (
           <>
-            <BuildRunOrb
-              parts={parts}
-              streaming={streaming}
-              startedAt={startedAt}
-              onStop={onStop}
-            />
+            {/* Base44-style live run: thought accordion, grouped step rows,
+                shimmering status line — everything from the real parts. */}
+            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} />
             {/* Live step-by-step cards for background runs — every real
                 server-side step becomes a card in the chat the moment it
                 happens (data-timeline part on the synthetic run message). */}
             <LiveRunCards parts={parts} streaming={streaming} />
-            {/* Live step-by-step feed — every file write, command, and tool
-                call appears here the moment it happens. */}
-            <LiveActivityFeed parts={parts} streaming={streaming} />
           </>
         ) : awaiting ? (
           plainText && (

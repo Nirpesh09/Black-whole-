@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
+import { BuildLoader } from "@/components/workspace/BuildLoader";
 import { GameSwitcher } from "@/components/workspace/GameSwitcher";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
 import { UserMenu } from "@/components/cosmic/user-menu";
@@ -514,6 +515,21 @@ export function GameWorkspace({
             ) : (
               /* First-run state: stylish placeholder */
               <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                {busy ? (
+                  <div className="w-full max-w-md -mt-16">
+                    <BuildLoader
+                      title="Building your game"
+                      mark={<Gamepad2 className="h-6 w-6 text-zinc-200" />}
+                      hints={[
+                        "Ask for changes in the chat while the build runs",
+                        "The first playable preview appears here",
+                        "The Game Builder agent is assembling the loop, controls, audio and physics",
+                        "You can steer the build at any time — it re-runs safely",
+                      ]}
+                    />
+                  </div>
+                ) : (
+                <>
                 <div className="relative mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-white/20 bg-white/5 text-zinc-300">
                   <Gamepad2 className="h-10 w-10 animate-pulse" />
                   <span className="absolute -inset-1 rounded-3xl border border-white/15 animate-ping opacity-30" />
@@ -525,6 +541,8 @@ export function GameWorkspace({
                   The first playable preview appears here. The Game Builder agent is assembling the
                   game loop, controls, audio, and physics.
                 </p>
+                </>
+                )}
 
                 {game?.plan?.concept && (
                   <div className="mt-6 max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
