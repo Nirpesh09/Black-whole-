@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Github } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* -----------------------------------------------------------------------------
@@ -295,11 +295,7 @@ interface PixelHeroProps {
   description?: string;
   primaryCta?: string;
   primaryCtaMobile?: string;
-  secondaryCta?: string;
-  secondaryCtaMobile?: string;
   onPrimaryClick?: () => void;
-  onSecondaryClick?: () => void;
-  githubUrl?: string;
 }
 
 export function PixelHero({
@@ -308,11 +304,7 @@ export function PixelHero({
   description = "Minimalist interfaces driven by refined motion. Every calculated detail delivers an elevated digital experience.",
   primaryCta = "Explore Design",
   primaryCtaMobile = "Explore",
-  secondaryCta = "View GitHub",
-  secondaryCtaMobile = "GitHub",
   onPrimaryClick,
-  onSecondaryClick,
-  githubUrl = "https://github.com",
 }: PixelHeroProps) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [themeColors, setThemeColors] = useState<string[]>([]);
@@ -403,11 +395,6 @@ export function PixelHero({
           <span className="hidden md:inline">{primaryCta}</span>
           <ArrowRight className="w-3.5 h-3.5 md:w-4 md:h-4" />
         </button>
-        <a href={githubUrl} target="_blank" rel="noopener noreferrer" onClick={onSecondaryClick} className="relative inline-flex h-10 md:h-12 items-center justify-center gap-1.5 md:gap-2 rounded-xl bg-gradient-to-b from-card/80 to-card px-4 md:px-8 text-xs md:text-sm font-semibold text-card-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),0_2px_4px_rgba(0,0,0,0.05),0_12px_24px_rgba(0,0,0,0.05)] ring-1 ring-border/50 backdrop-blur-md transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer">
-          <Github className="w-3.5 h-3.5 md:w-4 md:h-4" />
-          <span className="inline md:hidden">{secondaryCtaMobile}</span>
-          <span className="hidden md:inline">{secondaryCta}</span>
-        </a>
       </div>
 
       {/* Desktop-only Marquee Block */}
