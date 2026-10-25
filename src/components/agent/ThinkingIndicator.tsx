@@ -53,7 +53,7 @@ export function ActivityGrid({
       {CELL_DELAYS.map((delay, i) => (
         <span
           key={i}
-          className={cn("rounded-full bg-white", cell)}
+          className={cn("rounded-full bg-foreground", cell)}
           style={
             reduceMotion
               ? { opacity: state === "working" ? 0.5 : 0.2 }

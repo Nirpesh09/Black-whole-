@@ -5,7 +5,8 @@ import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
 import { Globe, Paperclip, X, Gamepad2, Orbit } from "lucide-react";
 import { VoiceOrb } from "@/components/voice/VoiceOrb";
-import { AgentOrb } from "@/components/ui/ThinkingOrb";
+import { WorkingMark } from "@/components/agent/WorkingMark";
+import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
@@ -68,9 +69,11 @@ function Bubble({
   startedAt,
   onStop,
   isLatest,
+  monochrome,
 }: {
   message: UIMessage;
   isLatest?: boolean;
+  monochrome?: boolean;
   streaming: boolean;
   onSend: (text: string) => void;
   onApprovePlan: (plan: import("@/components/agent/PlanCard").AgentPlan) => void;
@@ -120,17 +123,10 @@ function Bubble({
 
   return (
     <div className="flex gap-2.5">
-      <div
-        className={`mt-0.5 h-6 w-6 shrink-0 ${streaming ? "run-chip-breathe" : ""}`}
-        style={streaming ? ({ "--run-accent": "#e4e4e7" } as React.CSSProperties) : undefined}
-      >
-        <AgentBot
-          state={streaming ? "working" : "idle"}
-          size={24}
-          type={avatar.type}
-          seed={avatar.seed}
-          showLabel={false}
-        />
+      <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center">
+        {monochrome ? <WorkingMark active={streaming} /> : (
+          <AgentBot state={streaming ? "working" : "idle"} size={24} type={avatar.type} seed={avatar.seed} showLabel={false} />
+        )}
       </div>
       <div className="min-w-0 flex-1 space-y-3">
         {/* What the agent understood, and its real reasoning stream — both
@@ -514,13 +510,6 @@ export function BuildChat({
     setAttachments([]);
   }, [input, attachments, busy, sendMessage]);
 
-  // One neutral white glow for the breathing effects — no per-phase colour
-  // washes over the black panels.
-  const glowStyle = useMemo(
-    () => ({ "--agent-glow": "#e4e4e7" }) as React.CSSProperties,
-    [],
-  );
-
   /** Parts for the live status line pinned above the composer. */
   const liveParts = useMemo(() => {
     const last = messages[messages.length - 1];
@@ -529,10 +518,10 @@ export function BuildChat({
 
   return (
     <>
+      <div className={`${isGame ? "contents" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}`}>
       <div
         ref={scrollRef}
         className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
-        style={glowStyle}
       >
         {isGame && (
           <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-zinc-200">
@@ -640,6 +629,7 @@ export function BuildChat({
             onOpenActivity={(a, p) => onOpenActivity?.(a, p)}
             activityOpen={!!activityOpen}
             projectId={projectId}
+            monochrome={!isGame}
             onUndo={undoFor(m.id)}
             // Only the latest run gets a "Worked for …" duration — older
             // messages keep no stale timer.
@@ -654,10 +644,7 @@ export function BuildChat({
             (m) => m.role === "assistant" && m.id === messages[messages.length - 1]?.id,
           ) && (
             <div className="flex items-center gap-2.5 py-1 pl-8">
-              <AgentOrb state="solving" size={32} />
-              <span className="text-[13px] font-medium text-[color:var(--run-ink-meta,#9aa5ad)]">
-                Thinking…
-              </span>
+              <ThinkingIndicator />
             </div>
           )}
 
@@ -825,6 +812,7 @@ export function BuildChat({
           </PromptInput>
         </div>
 
+      </div>
       </div>
       <VoiceOrb
         open={orbOpen}

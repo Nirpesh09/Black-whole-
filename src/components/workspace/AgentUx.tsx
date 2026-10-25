@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
+import { WorkingMark } from "@/components/agent/WorkingMark";
+import { Button } from "@/components/ui/button";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
 export function formatDuration(ms: number): string {
@@ -73,24 +75,24 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
 
   const lineClass = (kind: DiffLine["kind"]) =>
     kind === "add"
-      ? "bg-emerald-400/10 text-emerald-300"
+      ? "bg-foreground/10 text-foreground"
       : kind === "del"
-        ? "bg-red-400/10 text-red-300"
+        ? "bg-red-400/10 text-foreground"
         : kind === "hunk"
-          ? "bg-white/5 font-semibold text-zinc-300"
+          ? "bg-muted font-semibold text-muted-foreground"
           : kind === "file"
-            ? "font-semibold text-zinc-200"
+            ? "font-semibold text-muted-foreground"
             : kind === "meta"
-              ? "italic text-zinc-500"
-              : "text-zinc-400";
+              ? "italic text-muted-foreground"
+              : "text-muted-foreground";
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border border-white/10">
-      <div className="flex items-center gap-2 border-b border-white/10 bg-zinc-950 px-3 py-1.5">
-        <SquareTerminal className="h-3.5 w-3.5 text-zinc-500" />
-        <span className="truncate font-mono text-[11px] font-medium text-zinc-300">{path}</span>
+    <div className="min-w-0 overflow-hidden rounded-lg border border-border">
+      <div className="flex items-center gap-2 border-b border-border bg-zinc-950 px-3 py-1.5">
+        <SquareTerminal className="h-3.5 w-3.5 text-muted-foreground" />
+        <span className="truncate font-mono text-[11px] font-medium text-muted-foreground">{path}</span>
       </div>
-      <pre className="overflow-x-auto bg-black px-0 py-1 font-mono text-[11px] leading-5">
+      <pre className="overflow-x-auto bg-background px-0 py-1 font-mono text-[11px] leading-5">
         {visible.map((l, i) => (
           <div key={i} className={`whitespace-pre px-3 ${lineClass(l.kind)}`}>
             {l.text || " "}
@@ -98,24 +100,24 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
         ))}
       </pre>
       {hidden > 0 && (
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={() => setExpanded(true)}
-          className="flex w-full items-center justify-center gap-1 border-t border-white/10 bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
+          className="flex w-full items-center justify-center gap-1 border-t border-border bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-zinc-900 hover:text-muted-foreground"
         >
           <ChevronDown className="h-3.5 w-3.5" />
           Show {hidden} more line{hidden === 1 ? "" : "s"}
-        </button>
+        </Button>
       )}
       {expanded && lines.length > DIFF_PREVIEW_LINES && (
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={() => setExpanded(false)}
-          className="flex w-full items-center justify-center gap-1 border-t border-white/10 bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
+          className="flex w-full items-center justify-center gap-1 border-t border-border bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-zinc-900 hover:text-muted-foreground"
         >
           <ChevronRight className="h-3.5 w-3.5 -rotate-90" />
           Show less
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -158,19 +160,19 @@ export function CopyMessageButton({ text }: { text: string }) {
     window.setTimeout(() => setCopied(false), 1600);
   };
   return (
-    <button
+    <Button variant="ghost"
       type="button"
       onClick={copy}
       title={copied ? "Copied" : "Copy message"}
       aria-label="Copy message"
-      className="rounded-md p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-200"
+      className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground"
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-emerald-400" />
+        <Check className="h-3.5 w-3.5 text-foreground" />
       ) : (
         <Copy className="h-3.5 w-3.5" />
       )}
-    </button>
+    </Button>
   );
 }
 
@@ -188,14 +190,10 @@ export function LiveStatusLine({ parts, busy }: { parts: AnyPart[]; busy: boolea
   const detail = runningStep?.label ?? activity.phase?.note;
   return (
     <div className="flex items-center gap-2 px-1 pb-2" aria-live="polite">
-      <span className="relative flex h-2 w-2">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-zinc-300 opacity-60" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-zinc-100" />
-      </span>
-      <Brain className="h-3.5 w-3.5 text-zinc-300" />
-      <span className="truncate text-[12px] font-medium text-zinc-200">
+      <WorkingMark active className="agent-working-mark-small" />
+      <span className="truncate text-[12px] font-medium text-muted-foreground">
         {label}
-        {detail && label !== detail ? <span className="text-zinc-500"> — {detail}</span> : null}
+        {detail && label !== detail ? <span className="text-muted-foreground"> — {detail}</span> : null}
         <span className="animate-pulse">…</span>
       </span>
     </div>
@@ -211,7 +209,7 @@ export function RunDuration({ startedAt }: { startedAt?: number }) {
   const [endedAt] = useState(() => Date.now());
   if (!startedAt || endedAt <= startedAt) return null;
   return (
-    <span className="text-[11px] tabular-nums text-zinc-500">
+    <span className="text-[11px] tabular-nums text-muted-foreground">
       Worked for {formatDuration(endedAt - startedAt)}
     </span>
   );
@@ -232,9 +230,9 @@ export function RunDuration({ startedAt }: { startedAt?: number }) {
 
 function stepIcon(status: "running" | "done" | "error") {
   if (status === "running")
-    return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-zinc-200" />;
-  if (status === "done") return <Check className="h-3 w-3 shrink-0 text-emerald-400" />;
-  return <X className="h-3 w-3 shrink-0 text-red-400" />;
+    return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />;
+  if (status === "done") return <Check className="h-3 w-3 shrink-0 text-foreground" />;
+  return <X className="h-3 w-3 shrink-0 text-foreground" />;
 }
 
 export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
@@ -261,13 +259,13 @@ export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; strea
         <div key={step.key} className="flex items-start gap-2 text-[12px] leading-5">
           <span className="mt-1">{stepIcon(step.status)}</span>
           <span className="min-w-0">
-            <span className={step.status === "error" ? "text-red-300" : "text-zinc-200"}>
+            <span className={step.status === "error" ? "text-foreground" : "text-muted-foreground"}>
               {step.label}
             </span>
-            {step.detail && <span className="ml-1 truncate text-zinc-500">{step.detail}</span>}
-            {step.status === "running" && <span className="animate-pulse text-zinc-500">…</span>}
+            {step.detail && <span className="ml-1 truncate text-muted-foreground">{step.detail}</span>}
+            {step.status === "running" && <span className="animate-pulse text-muted-foreground">…</span>}
             {step.status === "error" && step.error && (
-              <span className="ml-1 text-red-400">{step.error.slice(0, 120)}</span>
+              <span className="ml-1 text-foreground">{step.error.slice(0, 120)}</span>
             )}
           </span>
         </div>
@@ -345,28 +343,28 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
   };
 
   return (
-    <div className="py-0.5" aria-live="polite" aria-label="Agent steps">
-      <button
+    <div className="agent-background-steps py-0.5" aria-live="polite" aria-label="Agent steps">
+      <Button variant="ghost"
         type="button"
         onClick={toggle}
         aria-expanded={open}
         className="group flex items-center gap-2 py-1 text-left"
       >
         {streaming ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-zinc-200" />
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
         ) : errored ? (
-          <X className="h-3.5 w-3.5 shrink-0 text-red-400" />
+          <X className="h-3.5 w-3.5 shrink-0 text-foreground" />
         ) : (
-          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+          <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
         )}
-        <span className="text-[12px] font-medium text-zinc-300 group-hover:text-zinc-100">
+        <span className="text-[12px] font-medium text-muted-foreground group-hover:text-muted-foreground">
           {streaming ? "Working" : errored ? "Finished with an issue" : "Steps"} · {entries.length}{" "}
           step{entries.length === 1 ? "" : "s"}
         </span>
-        <span className="text-zinc-500 transition-transform group-hover:text-zinc-300">
+        <span className="text-muted-foreground transition-transform group-hover:text-muted-foreground">
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </span>
-      </button>
+      </Button>
 
       <AnimatePresence initial={false}>
         {open && (
@@ -379,7 +377,7 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
           >
             <div
               ref={scrollRef}
-              className="relative ml-[6px] max-h-72 overflow-y-auto border-l border-white/10 py-1"
+              className="relative ml-[6px] max-h-72 overflow-y-auto border-l border-border py-1"
             >
               {parsed.map((e, i) => {
                 const isLive =
@@ -402,11 +400,11 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
                     transition={{ duration: 0.2, ease: "easeOut" }}
                     className="relative flex items-start py-1 pl-4 pr-2 text-[12.5px] leading-5"
                   >
-                    <span className="absolute -left-[7px] top-[6px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-black">
+                    <span className="absolute -left-[7px] top-[6px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-background">
                       {isLive ? (
                         <span className="relative flex h-2 w-2">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-zinc-100 opacity-60" />
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-zinc-100" />
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-foreground opacity-60" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-foreground" />
                         </span>
                       ) : (
                         <TimelineNode status={nodeStatus} />
@@ -415,14 +413,14 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
                     <span
                       className={`min-w-0 break-words ${
                         e.status === "error"
-                          ? "text-red-300"
+                          ? "text-foreground"
                           : isLive
-                            ? "font-medium text-zinc-100"
-                            : "text-zinc-400"
+                            ? "font-medium text-muted-foreground"
+                            : "text-muted-foreground"
                       }`}
                     >
                       {timelineLabel(e.text)}
-                      {isLive && <span className="ml-0.5 animate-pulse text-zinc-500">…</span>}
+                      {isLive && <span className="ml-0.5 animate-pulse text-muted-foreground">…</span>}
                     </span>
                   </motion.div>
                 );
@@ -453,26 +451,26 @@ export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
   if (!steps.length) return null;
   const errored = steps.some((s) => s.status === "error");
   return (
-    <div className="py-0.5" aria-label="Run steps">
-      <button
+    <div className="agent-settled-steps py-0.5" aria-label="Run steps">
+      <Button variant="ghost"
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="group flex items-center gap-2 py-1 text-left"
       >
         {errored ? (
-          <X className="h-3.5 w-3.5 shrink-0 text-red-400" />
+          <X className="h-3.5 w-3.5 shrink-0 text-foreground" />
         ) : (
-          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+          <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
         )}
-        <span className="text-[12px] font-medium text-zinc-300 group-hover:text-zinc-100">
+        <span className="text-[12px] font-medium text-muted-foreground group-hover:text-muted-foreground">
           {errored ? "Finished with an issue" : "Steps"} · {steps.length} step
           {steps.length === 1 ? "" : "s"}
         </span>
-        <span className="text-zinc-500 transition-transform group-hover:text-zinc-300">
+        <span className="text-muted-foreground transition-transform group-hover:text-muted-foreground">
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </span>
-      </button>
+      </Button>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -482,30 +480,30 @@ export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="relative ml-[6px] max-h-72 overflow-y-auto border-l border-white/10 py-1">
+            <div className="relative ml-[6px] max-h-72 overflow-y-auto border-l border-border py-1">
               {steps.map((step) => (
                 <div
                   key={step.key}
                   className="relative flex items-start py-1 pl-4 pr-2 text-[12.5px] leading-5"
                 >
-                  <span className="absolute -left-[7px] top-[6px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-black">
+                  <span className="absolute -left-[7px] top-[6px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-background">
                     {step.status === "done" ? (
-                      <Check className="h-[11px] w-[11px] text-emerald-400" />
+                      <Check className="h-[11px] w-[11px] text-foreground" />
                     ) : step.status === "error" ? (
-                      <X className="h-[11px] w-[11px] text-red-400" />
+                      <X className="h-[11px] w-[11px] text-foreground" />
                     ) : (
-                      <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                     )}
                   </span>
                   <span className="min-w-0">
-                    <span className={step.status === "error" ? "text-red-300" : "text-zinc-400"}>
+                    <span className={step.status === "error" ? "text-foreground" : "text-muted-foreground"}>
                       {step.label}
                     </span>
                     {step.detail && (
-                      <span className="ml-1 truncate text-zinc-600">{step.detail}</span>
+                      <span className="ml-1 truncate text-muted-foreground">{step.detail}</span>
                     )}
                     {step.status === "error" && step.error && (
-                      <span className="ml-1 text-red-400">{step.error.slice(0, 120)}</span>
+                      <span className="ml-1 text-foreground">{step.error.slice(0, 120)}</span>
                     )}
                   </span>
                 </div>
@@ -520,12 +518,12 @@ export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
 
 function TimelineNode({ status }: { status: TimelineEntryStatus }) {
   if (status === "running")
-    return <Loader2 className="h-[11px] w-[11px] animate-spin text-zinc-200" />;
-  if (status === "done") return <Check className="h-[11px] w-[11px] text-emerald-400" />;
-  if (status === "error") return <X className="h-[11px] w-[11px] text-red-400" />;
-  if (status === "paused") return <SquareTerminal className="h-[11px] w-[11px] text-amber-400" />;
-  if (status === "start") return <Brain className="h-[11px] w-[11px] text-zinc-300" />;
-  return <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />;
+    return <Loader2 className="h-[11px] w-[11px] animate-spin text-muted-foreground" />;
+  if (status === "done") return <Check className="h-[11px] w-[11px] text-foreground" />;
+  if (status === "error") return <X className="h-[11px] w-[11px] text-foreground" />;
+  if (status === "paused") return <SquareTerminal className="h-[11px] w-[11px] text-foreground" />;
+  if (status === "start") return <Brain className="h-[11px] w-[11px] text-muted-foreground" />;
+  return <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />;
 }
 
 // ---------------------------------------------------------------------------
@@ -550,13 +548,13 @@ const TASKS_COLLAPSE_KEY = (projectId: string) => `bw-taskbar-collapsed:${projec
 function TaskStatusIcon({ status }: { status: AgentTaskStatus }) {
   switch (status) {
     case "running":
-      return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-zinc-100" />;
+      return <WorkingMark active className="agent-working-mark-small" />;
     case "done":
-      return <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />;
+      return <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />;
     case "failed":
-      return <X className="h-3.5 w-3.5 shrink-0 text-red-400" />;
+      return <X className="h-3.5 w-3.5 shrink-0 text-foreground" />;
     case "skipped":
-      return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-zinc-500" />;
+      return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />;
     default:
       return <span className="h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px] border-zinc-600" />;
   }
@@ -574,7 +572,7 @@ function TaskRow({ task }: { task: AgentTask }) {
       transition={{ duration: 0.2, ease: "easeOut" }}
       className={
         "flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] leading-5 transition-colors " +
-        (running ? "bg-white/5" : "")
+        (running ? "bg-muted" : "")
       }
     >
       <TaskStatusIcon status={task.status} />
@@ -582,7 +580,7 @@ function TaskRow({ task }: { task: AgentTask }) {
         <span
           className={
             "transition-colors duration-500 " +
-            (cut ? "text-zinc-500" : running ? "font-medium text-zinc-100" : "text-zinc-300")
+            (cut ? "text-muted-foreground" : running ? "font-medium text-muted-foreground" : "text-muted-foreground")
           }
         >
           {task.title}
@@ -591,12 +589,12 @@ function TaskRow({ task }: { task: AgentTask }) {
         <span
           aria-hidden
           className={
-            "absolute left-0 top-1/2 h-[1.5px] w-full origin-left bg-zinc-500 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] " +
+            "absolute left-0 top-1/2 h-[1.5px] w-full origin-left bg-muted-foreground transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] " +
             (cut ? "scale-x-100" : "scale-x-0")
           }
         />
         {task.note && (
-          <span className="ml-1.5 truncate text-[11px] text-zinc-500">{task.note}</span>
+          <span className="ml-1.5 truncate text-[11px] text-muted-foreground">{task.note}</span>
         )}
       </span>
     </motion.li>
@@ -650,27 +648,27 @@ export function FloatingTasksCard({
           transition={{ duration: 0.25, ease: "easeOut" }}
           className="flex items-center justify-center"
         >
-          <div className="task-glass flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-black/80 px-3 py-1 backdrop-blur-xl">
+          <div className="agent-task-surface flex max-w-full items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 backdrop-blur-xl">
             <span className="flex h-4 w-4 shrink-0 items-center justify-center">
               {busy && runningTask ? (
-                <Loader2 className="h-3 w-3 animate-spin text-zinc-100" />
+                <WorkingMark active className="agent-working-mark-small" />
               ) : (
-                <Check className="h-3 w-3 text-emerald-400" />
+                <Check className="h-3 w-3 text-foreground" />
               )}
             </span>
-            <span className="truncate text-[11.5px] font-medium text-zinc-200">
+            <span className="truncate text-[11.5px] font-medium text-muted-foreground">
               {runningTask ? runningTask.title : `${closedCount}/${tasks.length} tasks closed`}
-              <span className="ml-1.5 font-normal text-zinc-500">({progressLabel})</span>
+              <span className="ml-1.5 font-normal text-muted-foreground">({progressLabel})</span>
             </span>
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => toggle(false)}
               aria-label="Expand task list"
               title="Show the task list"
-              className="ml-1 shrink-0 rounded-full p-0.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-100"
+              className="ml-1 shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground"
             >
               <ChevronDown className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
         </motion.div>
       ) : (
@@ -682,31 +680,31 @@ export function FloatingTasksCard({
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto w-full max-w-2xl"
         >
-          <div className="task-glass rounded-2xl border border-white/10 bg-black/85 p-2.5 backdrop-blur-xl">
+          <div className="agent-task-surface rounded-lg border border-border bg-muted p-2.5">
             <div className="mb-1.5 flex items-center gap-2 px-1.5">
-              <Brain className="h-3.5 w-3.5 text-zinc-400" />
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <Brain className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Agent tasks
               </span>
-              <span className="text-[11px] font-medium tabular-nums text-zinc-500">
+              <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
                 {progressLabel} · {pct}%
               </span>
               {/* Tiny progress track under the header */}
-              <span className="ml-auto h-1 w-14 overflow-hidden rounded-full bg-white/10">
+              <span className="ml-auto h-1 w-14 overflow-hidden rounded-full bg-muted">
                 <span
-                  className="block h-full rounded-full bg-emerald-400 transition-all duration-700"
+                  className="block h-full rounded-full bg-foreground transition-all duration-700"
                   style={{ width: `${pct}%` }}
                 />
               </span>
-              <button
+              <Button variant="ghost"
                 type="button"
                 onClick={() => toggle(true)}
                 aria-label="Collapse task list"
                 title="Collapse to a strip"
-                className="shrink-0 rounded-full p-0.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-100"
+                className="shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground"
               >
                 <ChevronDown className="h-3.5 w-3.5 rotate-180" />
-              </button>
+              </Button>
             </div>
             <ul className="max-h-40 space-y-0.5 overflow-y-auto pr-0.5">
               {tasks.map((t, i) => (

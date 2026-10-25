@@ -4126,3 +4126,91 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
   color: var(--bw-shimmer-base);
     background-image: none;
 }
+
+/* Normal agent: neutral working canvas, ink details, motion from live state. */
+.normal-agent-pane {
+  --background: oklch(0.965 0 0);
+  --foreground: oklch(0.16 0 0);
+  --card: oklch(0.965 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.99 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary: oklch(0.92 0 0);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.925 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.16 0 0 / 12%);
+  --input: oklch(0.16 0 0 / 18%);
+  --ring: var(--foreground);
+  --workspace-rail: var(--background);
+  --run-ink: var(--foreground);
+  --run-ink-meta: var(--muted-foreground);
+  --run-ok: var(--foreground);
+  --run-ok-strong: var(--foreground);
+  --run-err: var(--foreground);
+  --agent-glow: var(--foreground);
+  color: var(--foreground);
+  background: var(--background);
+  color-scheme: light;
+}
+.agent-working-mark {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--foreground);
+}
+.agent-working-mark > span {
+  background: currentColor;
+  border-radius: 2px;
+  transform-origin: center;
+}
+.agent-working-mark[data-active="true"] > span {
+  animation: agent-ink-tile 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.agent-working-mark > span:nth-child(2) { animation-delay: 0.12s; }
+.agent-working-mark > span:nth-child(4) { animation-delay: 0.24s; }
+.agent-working-mark > span:nth-child(3) { animation-delay: 0.36s; }
+.agent-working-mark-small { width: 14px; height: 14px; gap: 2px; margin-top: 3px; }
+@keyframes agent-ink-tile {
+  0%, 65%, 100% { transform: translateY(0) scale(1); opacity: 1; }
+  30% { transform: translateY(-2px) scale(0.72); opacity: 0.35; }
+}
+.normal-agent-pane .bw-text-shimmer {
+  background-image: linear-gradient(90deg, var(--foreground) 35%, var(--muted-foreground) 50%, var(--foreground) 65%);
+  animation-duration: 1.8s;
+}
+.normal-agent-pane .agent-step-row[data-running="true"] {
+  background: var(--muted);
+  box-shadow: inset 2px 0 var(--foreground);
+}
+.normal-agent-pane .agent-step-row { border-radius: 6px !important; min-height: 34px; }
+.normal-agent-pane .agent-working-status { border-top: 1px solid var(--border); margin-top: 12px; }
+.normal-agent-pane .prompt-bar-glow { background: transparent; padding: 0; }
+.normal-agent-pane .prompt-bar-glow::before,
+.normal-agent-pane .prompt-bar-glow::after { display: none; }
+.normal-agent-pane .agent-breathe { animation: none; }
+.normal-agent-pane .agent-task-surface { box-shadow: none; }
+.normal-agent-pane :is(.text-zinc-100,.text-zinc-200,.text-zinc-300,.text-slate-500) { color: var(--foreground); }
+.normal-agent-pane :is(.text-zinc-400,.text-zinc-500,.text-zinc-600,.text-slate-400) { color: var(--muted-foreground); }
+.normal-agent-pane :is(.border-white\/10,.border-white\/5) { border-color: var(--border); }
+.normal-agent-pane :is(.bg-black,.bg-zinc-950) { background: var(--muted); }
+.normal-agent-pane :is(.bg-zinc-100,.bg-zinc-300) { background: var(--foreground); }
+.normal-agent-pane .animate-ping { display: none; }
+.normal-agent-pane :is(.text-emerald-300,.text-red-300,.text-red-400) { color: var(--foreground); }
+.normal-agent-pane :is(.bg-emerald-400\/10,.bg-red-400\/10) { background: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .agent-working-mark[data-active="true"] > span { animation: none; }
+  .normal-agent-pane .bw-text-shimmer { animation: none; background: none; color: var(--foreground); }
+  .normal-agent-pane :is(.animate-spin,.animate-pulse) { animation: none; }
+}
+
+.normal-agent-pane :is(.agent-transcript-control,.agent-step-row) { box-shadow: none; background-image: none; }
+.normal-agent-pane :is(.agent-transcript-control,.agent-step-row)::after { display: none; }
+.normal-agent-pane .agent-transcript-control:hover { background: var(--muted); }
