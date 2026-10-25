@@ -28,7 +28,7 @@
 - [x] Verify homepage prompt, navigation, and phone/desktop layouts
 
 ## Open
-- [ ] Redesign normal agent working animation in gray and black; verify narrow and desktop displays
+- [x] Redesign normal agent working animation in gray and black; verify narrow and desktop displays (isolated real components; live model execution not exercised)
 - [x] Set up email infrastructure for notify.blackwhole.online (user request 10:42 UTC)
 
 ## Welcome emails (2026-10-11)

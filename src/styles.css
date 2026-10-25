@@ -4210,3 +4210,7 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
   .normal-agent-pane .bw-text-shimmer { animation: none; background: none; color: var(--foreground); }
   .normal-agent-pane :is(.animate-spin,.animate-pulse) { animation: none; }
 }
+
+.normal-agent-pane :is(.agent-transcript-control,.agent-step-row) { box-shadow: none; background-image: none; }
+.normal-agent-pane :is(.agent-transcript-control,.agent-step-row)::after { display: none; }
+.normal-agent-pane .agent-transcript-control:hover { background: var(--muted); }

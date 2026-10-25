@@ -123,7 +123,7 @@ function ThoughtAccordion({
       <Button variant="ghost"
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1.5 py-0.5 text-left"
+        className="agent-transcript-control flex h-auto w-full items-center justify-start gap-1.5 px-0 py-1 text-left"
       >
         <Brain className="h-3.5 w-3.5 shrink-0" style={{ color: live ? ACCENT : MUTED }} />
         {live ? (
@@ -260,7 +260,7 @@ function GroupRow({
       <Button variant="ghost"
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1.5 py-[3px] text-left"
+        className="agent-transcript-control flex h-auto w-full items-center justify-start gap-1.5 px-0 py-1 text-left"
       >
         <Check className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
         <span className="min-w-0 flex-1 whitespace-normal break-words text-[13px]" style={{ color: MUTED }}>

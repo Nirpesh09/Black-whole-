@@ -548,7 +548,7 @@ const TASKS_COLLAPSE_KEY = (projectId: string) => `bw-taskbar-collapsed:${projec
 function TaskStatusIcon({ status }: { status: AgentTaskStatus }) {
   switch (status) {
     case "running":
-      return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />;
+      return <WorkingMark active className="agent-working-mark-small" />;
     case "done":
       return <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />;
     case "failed":
@@ -651,7 +651,7 @@ export function FloatingTasksCard({
           <div className="agent-task-surface flex max-w-full items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 backdrop-blur-xl">
             <span className="flex h-4 w-4 shrink-0 items-center justify-center">
               {busy && runningTask ? (
-                <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                <WorkingMark active className="agent-working-mark-small" />
               ) : (
                 <Check className="h-3 w-3 text-foreground" />
               )}
