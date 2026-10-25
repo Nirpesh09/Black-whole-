@@ -48,6 +48,7 @@ import { collectActivity, type Activity, type ActivityStep, type AnyPart } from 
 import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent-run-summary";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 import { WorkingMark } from "@/components/agent/WorkingMark";
+import { CheckDraw } from "@/components/workspace/AgentUx";
 import { Button } from "@/components/ui/button";
 
 /** Chat ink — Base44's quiet zinc neutrals on the dark chat pane. */
@@ -123,18 +124,21 @@ function ThoughtAccordion({
       <Button variant="ghost"
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="agent-transcript-control flex h-auto w-full items-center justify-start gap-1.5 px-0 py-1 text-left"
+        className="agent-transcript-control flex h-auto w-full items-center justify-start gap-2 px-0 py-1 text-left"
       >
-        <Brain className="h-3.5 w-3.5 shrink-0" style={{ color: live ? ACCENT : MUTED }} />
+        <WorkingMark active={live} className="agent-working-mark-small" />
         {live ? (
-          <span className="bw-text-shimmer flex-1 text-[13px] font-medium">
-            Thinking…
-            {typeof chars === "number" && chars > 0
-              ? ` ${chars > 999 ? `${(chars / 1000).toFixed(1)}k` : chars} chars`
-              : ""}
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="agent-live-label text-[13px] font-semibold">Thinking</span>
+            {typeof chars === "number" && chars > 0 && (
+              <span className="agent-live-chip" data-live="true">
+                {chars > 999 ? `${(chars / 1000).toFixed(1)}k` : chars} chars
+              </span>
+            )}
           </span>
         ) : (
-          <span className="flex-1 text-[13px]" style={{ color: MUTED }}>
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]" style={{ color: MUTED }}>
+            <CheckDraw className="h-3 w-3" />
             Thought for {seconds}s
           </span>
         )}
@@ -217,7 +221,7 @@ function StepRow({
         ) : errored ? (
           <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERR }} />
         ) : (
-          <Check className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
+          <CheckDraw className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
         )}
         <span
           className={`min-w-0 flex-1 whitespace-normal break-words text-[13px] ${running ? "bw-text-shimmer font-medium" : ""}`}
@@ -262,7 +266,7 @@ function GroupRow({
         onClick={() => setOpen((v) => !v)}
         className="agent-transcript-control flex h-auto w-full items-center justify-start gap-1.5 px-0 py-1 text-left"
       >
-        <Check className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
+        <CheckDraw className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
         <span className="min-w-0 flex-1 whitespace-normal break-words text-[13px]" style={{ color: MUTED }}>
           {title}
         </span>
@@ -413,13 +417,9 @@ export function LiveRun({
       {/* Live status line: grid pulse + shimmer label for the current phase. */}
       <div className="agent-working-status flex items-center gap-2.5 pt-3" role="status">
         <WorkingMark active />
-        {runningStep || verifying || activity.phase ? (
-          <span className="bw-text-shimmer text-[13px] font-medium">
-            {verifying ? "Verifying your site…" : runningStep?.label ?? "Working…"}
-          </span>
-        ) : (
-          <span className="bw-text-shimmer text-[13px] font-medium">Working…</span>
-        )}
+        <span className="agent-live-label text-[13px] font-semibold">
+          {verifying ? "Verifying your site" : runningStep?.label ?? "Working"}
+        </span>
       </div>
 
     </div>

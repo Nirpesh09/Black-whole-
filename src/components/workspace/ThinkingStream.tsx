@@ -1,21 +1,20 @@
 // ---------------------------------------------------------------------------
-// ThinkingStream — the agent's real reasoning, shown honestly.
+// ThinkingStream — the agent's real reasoning, shown honestly and beautifully.
 //
-// While the agent thinks: auto-expanded pull-down with live reasoning text
-// and a caret, auto-scrolling. The moment the live action stream starts
-// (first tool call), the pull-down auto-collapses ("pulls up") so the
-// activity feed takes focus.
-// When the run settles: collapsed to a quiet "Thinking" row — the user's
-// explicit expand/collapse choice is never overridden.
+// While the agent thinks: an open, auto-scrolling reasoning view with a
+// shimmering live label, a live character counter, and a breathing caret.
+// A vertical hairline rail frames the text like a code gutter. The moment
+// the live action stream starts (first tool call), the view pulls itself up
+// into the header row. When the run settles: a quiet "Thought process" row.
+// The user's explicit expand/collapse choice is never overridden.
 //
-// Rendered as clean inline text — no card, no border, no background box.
-// Renders nothing when the model streamed no reasoning — it never fabricates
-// plausible-looking thoughts.
+// Renders nothing when the model streamed no reasoning — never fabricated.
 // ---------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { WorkingMark } from "@/components/agent/WorkingMark";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -25,6 +24,16 @@ function reasoningText(parts: AnyPart[]): string {
     .filter((p) => p?.type === "reasoning" && typeof p?.text === "string")
     .map((p) => p.text)
     .join("");
+}
+
+function CharCount({ chars }: { chars: number }) {
+  const label =
+    chars > 999 ? `${(chars / 1000).toFixed(1)}k` : `${chars}`;
+  return (
+    <span className="agent-live-chip" data-live="true" title={`${chars} characters of reasoning`}>
+      {label} chars
+    </span>
+  );
 }
 
 export function ThinkingStream({
@@ -69,15 +78,18 @@ export function ThinkingStream({
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="group flex items-center gap-1.5 px-0 py-0.5 text-left"
+        className="group flex w-full items-center gap-2 px-0 py-1 text-left"
       >
-        <span className="text-[12px] text-zinc-400 group-hover:text-zinc-200">
-          {streaming ? "Thinking" : "Thought process"}
-        </span>
-        {streaming && (
-          <span className="inline-block h-3 w-[2px] animate-pulse bg-zinc-100" aria-hidden />
+        <WorkingMark active={streaming} className="agent-working-mark-small" />
+        {streaming ? (
+          <span className="agent-live-label text-[12.5px] font-semibold">Thinking</span>
+        ) : (
+          <span className="text-[12.5px] font-medium text-muted-foreground group-hover:text-foreground">
+            Thought process
+          </span>
         )}
-        <span className="text-zinc-500 transition-transform group-hover:text-zinc-300">
+        {streaming && <CharCount chars={text.length} />}
+        <span className="ml-auto text-muted-foreground transition-transform group-hover:text-foreground">
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </span>
       </button>
@@ -88,19 +100,21 @@ export function ThinkingStream({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div
-              ref={scrollRef}
-              className="mt-1 max-h-56 overflow-y-auto text-[12.5px] leading-6 text-zinc-400"
-            >
-              <p className="whitespace-pre-wrap">
-                {text}
-                {streaming && (
-                  <span className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-zinc-100 align-[-2px]" aria-hidden />
-                )}
-              </p>
+            <div className="agent-rail ml-[7px] mt-0.5 mb-1 pl-3.5">
+              <div
+                ref={scrollRef}
+                className="max-h-56 overflow-y-auto text-[13px] leading-[1.7] text-muted-foreground"
+              >
+                <p className="whitespace-pre-wrap">
+                  {text}
+                  {streaming && (
+                    <span className="agent-caret ml-0.5 align-[-2px]" aria-hidden />
+                  )}
+                </p>
+              </div>
             </div>
           </motion.div>
         )}

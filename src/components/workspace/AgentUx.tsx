@@ -1,15 +1,19 @@
 // ---------------------------------------------------------------------------
-// AgentUx — Replit-style agent chat UX for the Black Whole build chat.
+// AgentUx — premium agent chat UX for the Black Whole build chat.
 //
-//  - InlineDiff: unified diff rendered INLINE in the chat, Replit-style
-//    ("--- path/to/file", "@@" hunk headers, -/+ lines) with a
-//    "Show N more lines" expander for long patches.
+// An original monochrome system built to the quality bar of Replit Agent
+// and Base44 Agent (observed live, Oct 2026; no proprietary code or assets):
+//
+//  - InlineDiff: unified diff inline in the chat with a stats chip
+//    ("+12 −4"), monochrome add/del washes and a smooth expander.
 //  - CopyMessageButton: copy the agent's message text.
-//  - LiveStatusLine: streaming status text pinned above the composer while
-//    the agent works ("Working — Editing files…").
-//  - LiveActivityFeed: live scrolling feed of every agent step as it happens
-//    ("Writing src/App.tsx..." → "Wrote src/App.tsx") — clean inline text.
-//  - RunDuration: "Worked for N minutes" summary after a run completes.
+//  - LiveStatusLine: orbit mark + shimmer phase label + live step chip
+//    pinned above the composer while the agent works.
+//  - LiveActivityFeed: live scrolling feed of every agent step.
+//  - LiveRunCards / SettledStepsSummary: the run's steps as a timeline with
+//    an animated gradient rail, spinner→drawn-check node morphs, a live
+//    elapsed timer and human phrasing ("Wrote src/App.tsx", not codes).
+//  - FloatingTasksCard: glass task list with gradient progress + glow head.
 //
 // Everything renders from the real streamed parts via collectActivity —
 // nothing is fabricated.
@@ -18,13 +22,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Brain,
-  Check,
   ChevronDown,
   ChevronRight,
   Copy,
-  Loader2,
-  SquareTerminal,
+  Check,
   X,
+  SquareTerminal,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { collectActivity, type AnyPart } from "@/components/agent/activity";
@@ -44,7 +47,107 @@ export function formatDuration(ms: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// InlineDiff — unified diff rendered inline, Replit-style.
+// Primitives — the shared motion vocabulary of the run experience.
+// ---------------------------------------------------------------------------
+
+/** A check that draws itself in, Base44-style. */
+export function CheckDraw({
+  className = "",
+  style,
+}: {
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={`agent-check-draw shrink-0 ${className}`}
+      style={style}
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M3.2 8.6l3.4 3.4L12.9 5.1"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** One node of the run: orbit spinner while running, drawn check when done. */
+function StepNode({
+  status,
+}: {
+  status: "running" | "done" | "error" | "idle";
+}) {
+  if (status === "running")
+    return <WorkingMark active className="agent-working-mark-small" />;
+  if (status === "done")
+    return <CheckDraw className="h-3.5 w-3.5 text-foreground" />;
+  if (status === "error") return <X className="h-3.5 w-3.5 shrink-0 text-foreground" />;
+  return <span className="h-1.5 w-1.5 rounded-full border border-zinc-500 bg-transparent" />;
+}
+
+/** Live elapsed timer, ticking every second while the run is live. */
+function useElapsed(active: boolean): number | null {
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [active]);
+  return active ? now - start : null;
+}
+
+function LiveChip({ steps, elapsed }: { steps: number; elapsed: number | null }) {
+  return (
+    <span className="agent-live-chip" data-live="true">
+      {steps} step{steps === 1 ? "" : "s"}
+      {elapsed != null ? ` · ${formatDuration(elapsed)}` : ""}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Human phrasing — raw server lines become warm, specific step text.
+// ---------------------------------------------------------------------------
+
+function humanize(raw: string): string {
+  let t = (raw || "").trim().replace(/^[✓✕⚠⏸▶→↻]\s*/, "");
+  const rules: [RegExp, string | ((matched: string) => string)][] = [
+    [/^Understood:\s*\w+/i, "Understood the request"],
+    [/^Agent started — working in background$/i, "Started working"],
+    [/^Agent started.*background$/i, "Started working"],
+    [/^Finished — (\d+) files? changed · (\d+) commands?$/i, (matched) => {
+      const parts = matched.match(/(\d+)/g) ?? ["0", "0"];
+      const [f, c] = parts;
+      return `Finished the pass · ${f} file${f === "1" ? "" : "s"} touched · ${c} command${c === "1" ? "" : "s"}`;
+    }],
+    [/^Finished.*files? changed.*commands?/i, "Finished the pass"],
+    [/^Reviewing the brief…?$/i, "Reviewing the brief"],
+    [/^Running propose_plan…?$/i, "Planning the approach"],
+    [/^Updating the task list…?$/i, "Laying out the task list"],
+    [/^Building the site…?$/i, "Building the site"],
+    [/^Uploading to the sandbox…?$/i, "Preparing the sandbox"],
+    [/^Deploying.*preview…?$/i, "Deploying the preview"],
+  ];
+  for (const [re, to] of rules) {
+    const matched = t.match(re);
+    if (matched) {
+      t = typeof to === "function" ? to(t) : t.replace(re, to);
+      break;
+    }
+  }
+  t = t.replace(/…+$/, "");
+  return t;
+}
+
+// ---------------------------------------------------------------------------
+// InlineDiff — unified diff rendered inline, with a stats chip.
 // ---------------------------------------------------------------------------
 
 const DIFF_PREVIEW_LINES = 14;
@@ -72,27 +175,33 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
 
   const visible = expanded ? lines : lines.slice(0, DIFF_PREVIEW_LINES);
   const hidden = lines.length - visible.length;
+  const adds = lines.filter((l) => l.kind === "add").length;
+  const dels = lines.filter((l) => l.kind === "del").length;
 
   const lineClass = (kind: DiffLine["kind"]) =>
     kind === "add"
-      ? "bg-foreground/10 text-foreground"
+      ? "bg-foreground/[0.07] text-foreground"
       : kind === "del"
-        ? "bg-red-400/10 text-foreground"
+        ? "bg-foreground/[0.03] text-muted-foreground line-through decoration-foreground/20"
         : kind === "hunk"
-          ? "bg-muted font-semibold text-muted-foreground"
+          ? "text-[10.5px] font-medium text-muted-foreground/70"
           : kind === "file"
             ? "font-semibold text-muted-foreground"
             : kind === "meta"
-              ? "italic text-muted-foreground"
-              : "text-muted-foreground";
+              ? "italic text-muted-foreground/60"
+              : "text-muted-foreground/80";
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border border-border">
-      <div className="flex items-center gap-2 border-b border-border bg-zinc-950 px-3 py-1.5">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-border shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
+      <div className="flex items-center gap-2 border-b border-border bg-muted/60 px-3 py-1.5">
         <SquareTerminal className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="truncate font-mono text-[11px] font-medium text-muted-foreground">{path}</span>
+        <span className="truncate font-mono text-[11px] font-medium text-foreground">{path}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-1 font-mono text-[10.5px] font-semibold tabular-nums">
+          <span className="text-foreground">+{adds}</span>
+          <span className="text-muted-foreground/60">−{dels}</span>
+        </span>
       </div>
-      <pre className="overflow-x-auto bg-background px-0 py-1 font-mono text-[11px] leading-5">
+      <pre className="overflow-x-auto bg-background py-1 font-mono text-[11px] leading-5">
         {visible.map((l, i) => (
           <div key={i} className={`whitespace-pre px-3 ${lineClass(l.kind)}`}>
             {l.text || " "}
@@ -103,7 +212,7 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
         <Button variant="ghost"
           type="button"
           onClick={() => setExpanded(true)}
-          className="flex w-full items-center justify-center gap-1 border-t border-border bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-zinc-900 hover:text-muted-foreground"
+          className="flex w-full items-center justify-center gap-1 border-t border-border bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <ChevronDown className="h-3.5 w-3.5" />
           Show {hidden} more line{hidden === 1 ? "" : "s"}
@@ -113,7 +222,7 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
         <Button variant="ghost"
           type="button"
           onClick={() => setExpanded(false)}
-          className="flex w-full items-center justify-center gap-1 border-t border-border bg-zinc-950 px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-zinc-900 hover:text-muted-foreground"
+          className="flex w-full items-center justify-center gap-1 border-t border-border bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <ChevronRight className="h-3.5 w-3.5 -rotate-90" />
           Show less
@@ -148,7 +257,6 @@ export function CopyMessageButton({ text }: { text: string }) {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // Fallback for older browsers.
       const ta = document.createElement("textarea");
       ta.value = text;
       document.body.appendChild(ta);
@@ -165,10 +273,10 @@ export function CopyMessageButton({ text }: { text: string }) {
       onClick={copy}
       title={copied ? "Copied" : "Copy message"}
       aria-label="Copy message"
-      className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground"
+      className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-foreground" />
+        <CheckDraw className="h-3.5 w-3.5 text-foreground" />
       ) : (
         <Copy className="h-3.5 w-3.5" />
       )}
@@ -177,25 +285,25 @@ export function CopyMessageButton({ text }: { text: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// LiveStatusLine — streaming status text pinned above the composer while the
-// agent works: "Working — Editing files…".
+// LiveStatusLine — streaming status pinned above the composer.
 // ---------------------------------------------------------------------------
 
 export function LiveStatusLine({ parts, busy }: { parts: AnyPart[]; busy: boolean }) {
   const activity = useMemo(() => collectActivity(parts, busy), [parts, busy]);
+  const elapsed = useElapsed(busy);
   if (!busy) return null;
   const phase = activity.phase?.phase as AgentPhase | undefined;
   const label = phase ? PHASE_LABEL[phase] : "Thinking";
   const runningStep = [...activity.steps].reverse().find((s) => s.status === "running");
   const detail = runningStep?.label ?? activity.phase?.note;
   return (
-    <div className="flex items-center gap-2 px-1 pb-2" aria-live="polite">
+    <div className="flex items-center gap-2.5 px-1 pb-2" aria-live="polite">
       <WorkingMark active className="agent-working-mark-small" />
-      <span className="truncate text-[12px] font-medium text-muted-foreground">
+      <span className="agent-live-label truncate text-[12.5px] font-semibold">
         {label}
-        {detail && label !== detail ? <span className="text-muted-foreground"> — {detail}</span> : null}
-        <span className="animate-pulse">…</span>
+        {detail && label !== detail ? ` — ${detail}` : ""}
       </span>
+      <LiveChip steps={activity.steps.length} elapsed={elapsed} />
     </div>
   );
 }
@@ -205,11 +313,11 @@ export function LiveStatusLine({ parts, busy }: { parts: AnyPart[]; busy: boolea
 // ---------------------------------------------------------------------------
 
 export function RunDuration({ startedAt }: { startedAt?: number }) {
-  // Capture the settle time on mount — the run just finished.
   const [endedAt] = useState(() => Date.now());
   if (!startedAt || endedAt <= startedAt) return null;
   return (
-    <span className="text-[11px] tabular-nums text-muted-foreground">
+    <span className="flex items-center gap-1 text-[11px] font-medium tabular-nums text-muted-foreground">
+      <CheckDraw className="h-3 w-3 text-foreground" />
       Worked for {formatDuration(endedAt - startedAt)}
     </span>
   );
@@ -217,36 +325,16 @@ export function RunDuration({ startedAt }: { startedAt?: number }) {
 
 // ---------------------------------------------------------------------------
 // LiveActivityFeed — live scrolling feed of every agent step.
-//
-// While the agent works, every step (file writes, commands, tool calls) is
-// rendered as a clean inline text line the moment it arrives. No cards,
-// no boxes — just the honest live stream of what the agent is doing:
-//
-//   ✎ Writing src/components/Hero.tsx...
-//   ✓ Wrote src/components/Hero.tsx
-//   ⚙ Running npm run build...
-//   ✓ Build passed in 4.2s
 // ---------------------------------------------------------------------------
-
-function stepIcon(status: "running" | "done" | "error") {
-  if (status === "running")
-    return <Loader2 className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />;
-  if (status === "done") return <Check className="h-3 w-3 shrink-0 text-foreground" />;
-  return <X className="h-3 w-3 shrink-0 text-foreground" />;
-}
 
 export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
   const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const stepCount = activity.steps.length;
 
-  // Auto-scroll to the latest step as new ones arrive.
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [stepCount]);
-
-  if (!streaming || !activity.steps.length) return null;
+  }, [activity.steps.length]);
 
   return (
     <div
@@ -256,14 +344,15 @@ export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; strea
       aria-label="Live agent activity"
     >
       {activity.steps.map((step) => (
-        <div key={step.key} className="flex items-start gap-2 text-[12px] leading-5">
-          <span className="mt-1">{stepIcon(step.status)}</span>
+        <div key={step.key} className="flex items-start gap-2 text-[12.5px] leading-5">
+          <span className="mt-0.5">
+            <StepNode status={step.status === "running" ? "running" : step.status === "error" ? "error" : "done"} />
+          </span>
           <span className="min-w-0">
-            <span className={step.status === "error" ? "text-foreground" : "text-muted-foreground"}>
+            <span className={step.status === "error" ? "font-medium text-foreground" : "text-muted-foreground"}>
               {step.label}
             </span>
-            {step.detail && <span className="ml-1 truncate text-muted-foreground">{step.detail}</span>}
-            {step.status === "running" && <span className="animate-pulse text-muted-foreground">…</span>}
+            {step.detail && <span className="ml-1 truncate text-muted-foreground/70">{step.detail}</span>}
             {step.status === "error" && step.error && (
               <span className="ml-1 text-foreground">{step.error.slice(0, 120)}</span>
             )}
@@ -275,19 +364,10 @@ export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; strea
 }
 
 // ---------------------------------------------------------------------------
-// LiveRunCards — the background run's steps as a black vertical timeline.
-//
-// Steps stack one by one down a hairline rail on the left, each with its own
-// node on the line. The live step breathes (a soft ping on its node) while
-// it runs. When the run settles, the whole timeline pulls up into one
-// summary header row ("Steps · N steps") that the user can pull down or up
-// again — the agent's own closing summary renders below it as plain text.
-// No cards, no colour washes: pure black, hairline white, zinc text.
+// LiveRunCards — the background run's steps as a premium vertical timeline.
 // ---------------------------------------------------------------------------
 
 type TimelineEntryStatus = "start" | "running" | "done" | "error" | "paused" | "info";
-
-type TimelineEntry = { text: string; status: TimelineEntryStatus; isLast: boolean };
 
 function classifyTimelineLine(line: string): TimelineEntryStatus {
   const t = (line || "").trim();
@@ -300,11 +380,6 @@ function classifyTimelineLine(line: string): TimelineEntryStatus {
   return "info";
 }
 
-/** Strip the status prefix so the step shows a clean human label. */
-function timelineLabel(line: string): string {
-  return (line || "").trim().replace(/^[✓✕⚠⏸▶→↻]\s*/, "");
-}
-
 export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
   const timelinePart = (parts ?? []).find((p) => p?.type === "data-timeline");
   const entries: string[] = timelinePart
@@ -315,14 +390,12 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
   const [open, setOpen] = useState(true);
   const [userToggled, setUserToggled] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const elapsed = useElapsed(streaming);
 
-  // Open while the agent works; pulls up into the summary the moment the
-  // run settles — unless the user toggled it themselves, never overridden.
   useEffect(() => {
     if (!userToggled) setOpen(streaming);
   }, [streaming, userToggled]);
 
-  // Keep the newest step in view as steps arrive.
   useEffect(() => {
     const el = scrollRef.current;
     if (el && open) el.scrollTop = el.scrollHeight;
@@ -330,12 +403,12 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
 
   if (!entries.length) return null;
 
-  const parsed: TimelineEntry[] = entries.map((text, i) => ({
+  const parsed = entries.map((text) => ({
     text,
     status: classifyTimelineLine(text),
-    isLast: i === entries.length - 1,
   }));
   const errored = parsed.some((e) => e.status === "error");
+  const doneCount = parsed.filter((e) => e.status === "done").length;
 
   const toggle = () => {
     setUserToggled(true);
@@ -343,25 +416,34 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
   };
 
   return (
-    <div className="agent-background-steps py-0.5" aria-live="polite" aria-label="Agent steps">
+    <div className="py-0.5" aria-live="polite" aria-label="Agent steps">
       <Button variant="ghost"
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="group flex items-center gap-2 py-1 text-left"
+        className="group flex h-auto items-center gap-2.5 px-0 py-1.5 text-left"
       >
         {streaming ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
+          <WorkingMark active className="agent-working-mark-small" />
         ) : errored ? (
           <X className="h-3.5 w-3.5 shrink-0 text-foreground" />
         ) : (
-          <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
+          <CheckDraw className="h-3.5 w-3.5 text-foreground" />
         )}
-        <span className="text-[12px] font-medium text-muted-foreground group-hover:text-muted-foreground">
-          {streaming ? "Working" : errored ? "Finished with an issue" : "Steps"} · {entries.length}{" "}
-          step{entries.length === 1 ? "" : "s"}
-        </span>
-        <span className="text-muted-foreground transition-transform group-hover:text-muted-foreground">
+        {streaming ? (
+          <span className="agent-live-label text-[12.5px] font-semibold">Working</span>
+        ) : (
+          <span className="text-[12.5px] font-semibold text-foreground">
+            {errored ? "Finished with an issue" : "All steps complete"}
+          </span>
+        )}
+        <LiveChip steps={entries.length} elapsed={elapsed} />
+        {!streaming && doneCount > 0 && (
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+            {doneCount} verified
+          </span>
+        )}
+        <span className="ml-1 text-muted-foreground transition-transform group-hover:text-foreground">
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </span>
       </Button>
@@ -372,55 +454,48 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
             <div
               ref={scrollRef}
-              className="relative ml-[6px] max-h-72 overflow-y-auto border-l border-border py-1"
+              className="agent-rail ml-[7px] max-h-72 overflow-y-auto py-1"
             >
               {parsed.map((e, i) => {
-                const isLive =
-                  streaming &&
-                  e.isLast &&
-                  (e.status === "running" || e.status === "start" || e.status === "info");
-                // A "running" line that is no longer the live step has settled.
-                const nodeStatus: TimelineEntryStatus = isLive
+                const isLast = i === parsed.length - 1;
+                const isLive = streaming && isLast && e.status !== "done" && e.status !== "error";
+                const nodeStatus: "running" | "done" | "error" | "idle" = isLive
                   ? "running"
-                  : e.isLast
-                    ? e.status
-                    : e.status === "running"
+                  : e.status === "error"
+                    ? "error"
+                    : e.status === "done" || !streaming || !isLast
                       ? "done"
-                      : e.status;
+                      : "idle";
+                const label = humanize(e.text);
                 return (
                   <motion.div
                     key={`${i}-${e.text}`}
-                    initial={{ opacity: 0, x: -4 }}
+                    initial={{ opacity: 0, x: -6 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="relative flex items-start py-1 pl-4 pr-2 text-[12.5px] leading-5"
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative flex items-start gap-2.5 py-1 pl-4 pr-2 text-[12.5px] leading-5"
                   >
-                    <span className="absolute -left-[7px] top-[6px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-background">
-                      {isLive ? (
-                        <span className="relative flex h-2 w-2">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-foreground opacity-60" />
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-foreground" />
-                        </span>
-                      ) : (
-                        <TimelineNode status={nodeStatus} />
-                      )}
+                    <span className="absolute -left-[7px] top-[5px] flex h-4 w-4 items-center justify-center rounded-full bg-background">
+                      <StepNode status={nodeStatus} />
                     </span>
                     <span
-                      className={`min-w-0 break-words ${
+                      className={
                         e.status === "error"
-                          ? "text-foreground"
+                          ? "min-w-0 break-words font-medium text-foreground"
                           : isLive
-                            ? "font-medium text-muted-foreground"
-                            : "text-muted-foreground"
-                      }`}
+                            ? "min-w-0 break-words font-medium text-foreground"
+                            : "min-w-0 break-words text-muted-foreground"
+                      }
                     >
-                      {timelineLabel(e.text)}
-                      {isLive && <span className="ml-0.5 animate-pulse text-muted-foreground">…</span>}
+                      {label}
+                      {isLive && (
+                        <span className="agent-caret ml-0.5 align-[-1px]" aria-hidden />
+                      )}
                     </span>
                   </motion.div>
                 );
@@ -429,7 +504,6 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
           </motion.div>
         )}
       </AnimatePresence>
-      {/* Screen-reader + no-JS-friendly honest fallback: the full timeline. */}
       <span className="sr-only">{entries.join("\n")}</span>
     </div>
   );
@@ -437,12 +511,6 @@ export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming
 
 /**
  * SettledStepsSummary — the completed run's steps, pulled up into one row.
- *
- * The live timeline only exists on the synthetic streaming message; once a
- * run settles, the chat reloads the persisted message, whose parts carry the
- * same real steps via collectActivity. This renders them exactly as the spec
- * asks: one collapsed "Steps · N steps" row the user can pull down or up,
- * above the agent's own summary text.
  */
 export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
   const activity = useMemo(() => collectActivity(parts, false), [parts]);
@@ -451,23 +519,25 @@ export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
   if (!steps.length) return null;
   const errored = steps.some((s) => s.status === "error");
   return (
-    <div className="agent-settled-steps py-0.5" aria-label="Run steps">
+    <div className="py-0.5" aria-label="Run steps">
       <Button variant="ghost"
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="group flex items-center gap-2 py-1 text-left"
+        className="group flex h-auto items-center gap-2.5 px-0 py-1.5 text-left"
       >
         {errored ? (
           <X className="h-3.5 w-3.5 shrink-0 text-foreground" />
         ) : (
-          <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
+          <CheckDraw className="h-3.5 w-3.5 text-foreground" />
         )}
-        <span className="text-[12px] font-medium text-muted-foreground group-hover:text-muted-foreground">
-          {errored ? "Finished with an issue" : "Steps"} · {steps.length} step
-          {steps.length === 1 ? "" : "s"}
+        <span className="text-[12.5px] font-semibold text-foreground">
+          {errored ? "Finished with an issue" : "All steps complete"}
         </span>
-        <span className="text-muted-foreground transition-transform group-hover:text-muted-foreground">
+        <span className="agent-live-chip" data-live="false">
+          {steps.length} step{steps.length === 1 ? "" : "s"}
+        </span>
+        <span className="ml-1 text-muted-foreground transition-transform group-hover:text-foreground">
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </span>
       </Button>
@@ -477,33 +547,22 @@ export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="relative ml-[6px] max-h-72 overflow-y-auto border-l border-border py-1">
+            <div className="agent-rail ml-[7px] max-h-72 overflow-y-auto py-1">
               {steps.map((step) => (
                 <div
                   key={step.key}
-                  className="relative flex items-start py-1 pl-4 pr-2 text-[12.5px] leading-5"
+                  className="relative flex items-start gap-2.5 py-1 pl-4 pr-2 text-[12.5px] leading-5"
                 >
-                  <span className="absolute -left-[7px] top-[6px] flex h-[13px] w-[13px] items-center justify-center rounded-full bg-background">
-                    {step.status === "done" ? (
-                      <Check className="h-[11px] w-[11px] text-foreground" />
-                    ) : step.status === "error" ? (
-                      <X className="h-[11px] w-[11px] text-foreground" />
-                    ) : (
-                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
-                    )}
+                  <span className="absolute -left-[7px] top-[5px] flex h-4 w-4 items-center justify-center rounded-full bg-background">
+                    <StepNode status={step.status === "error" ? "error" : "done"} />
                   </span>
-                  <span className="min-w-0">
-                    <span className={step.status === "error" ? "text-foreground" : "text-muted-foreground"}>
-                      {step.label}
-                    </span>
+                  <span className="min-w-0 break-words text-muted-foreground">
+                    {step.label}
                     {step.detail && (
-                      <span className="ml-1 truncate text-muted-foreground">{step.detail}</span>
-                    )}
-                    {step.status === "error" && step.error && (
-                      <span className="ml-1 text-foreground">{step.error.slice(0, 120)}</span>
+                      <span className="ml-1 text-muted-foreground/70">{step.detail}</span>
                     )}
                   </span>
                 </div>
@@ -516,28 +575,8 @@ export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
   );
 }
 
-function TimelineNode({ status }: { status: TimelineEntryStatus }) {
-  if (status === "running")
-    return <Loader2 className="h-[11px] w-[11px] animate-spin text-muted-foreground" />;
-  if (status === "done") return <Check className="h-[11px] w-[11px] text-foreground" />;
-  if (status === "error") return <X className="h-[11px] w-[11px] text-foreground" />;
-  if (status === "paused") return <SquareTerminal className="h-[11px] w-[11px] text-foreground" />;
-  if (status === "start") return <Brain className="h-[11px] w-[11px] text-muted-foreground" />;
-  return <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />;
-}
-
 // ---------------------------------------------------------------------------
-// FloatingTasksCard — the agent's real task list, floating above the prompt
-// bar as a transparent glass card.
-//
-// Data is the REAL agent state: the `update_tasks` tool writes a data-tasks
-// part ({ tasks: [{ title, status, note }] }) on every change, and this
-// component renders the latest one. As the agent closes each task, the title
-// gets cut with a smooth animated strikethrough; running tasks breathe.
-//
-// The card collapses into a thin strip (a single glassy line above the
-// prompt bar) with buttons both ways — collapse up on the card, expand
-// down on the strip. State persists across reloads per project.
+// FloatingTasksCard — the agent's real task list as a glass card.
 // ---------------------------------------------------------------------------
 
 export type AgentTaskStatus = "pending" | "running" | "done" | "failed" | "skipped";
@@ -550,13 +589,13 @@ function TaskStatusIcon({ status }: { status: AgentTaskStatus }) {
     case "running":
       return <WorkingMark active className="agent-working-mark-small" />;
     case "done":
-      return <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />;
+      return <CheckDraw className="h-3.5 w-3.5 text-foreground" />;
     case "failed":
       return <X className="h-3.5 w-3.5 shrink-0 text-foreground" />;
     case "skipped":
       return <SquareTerminal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />;
     default:
-      return <span className="h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px] border-zinc-600" />;
+      return <span className="h-3 w-3 shrink-0 rounded-full border-[1.5px] border-zinc-500" />;
   }
 }
 
@@ -569,10 +608,10 @@ function TaskRow({ task }: { task: AgentTask }) {
       layout
       initial={{ opacity: 0, x: -6 }}
       animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className={
-        "flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] leading-5 transition-colors " +
-        (running ? "bg-muted" : "")
+        "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] leading-5 transition-colors " +
+        (running ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.03]")
       }
     >
       <TaskStatusIcon status={task.status} />
@@ -580,21 +619,24 @@ function TaskRow({ task }: { task: AgentTask }) {
         <span
           className={
             "transition-colors duration-500 " +
-            (cut ? "text-muted-foreground" : running ? "font-medium text-muted-foreground" : "text-muted-foreground")
+            (cut
+              ? "text-muted-foreground"
+              : running
+                ? "agent-live-label font-semibold"
+                : "text-foreground/90")
           }
         >
           {task.title}
         </span>
-        {/* The smooth cut: a line that draws itself left→right when done. */}
         <span
           aria-hidden
           className={
-            "absolute left-0 top-1/2 h-[1.5px] w-full origin-left bg-muted-foreground transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] " +
+            "absolute left-0 top-1/2 h-[1.5px] w-full origin-left bg-foreground/50 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] " +
             (cut ? "scale-x-100" : "scale-x-0")
           }
         />
         {task.note && (
-          <span className="ml-1.5 truncate text-[11px] text-muted-foreground">{task.note}</span>
+          <span className="ml-1.5 truncate text-[11px] text-muted-foreground/70">{task.note}</span>
         )}
       </span>
     </motion.li>
@@ -632,7 +674,6 @@ export function FloatingTasksCard({
   const pct = tasks.length ? Math.round((closedCount / tasks.length) * 100) : 0;
   const runningTask = tasks.find((t) => t.status === "running");
 
-  // Hide once the run has settled and everything is genuinely closed.
   if (!tasks.length) return null;
 
   const progressLabel = `${doneCount}/${tasks.length} done`;
@@ -648,15 +689,15 @@ export function FloatingTasksCard({
           transition={{ duration: 0.25, ease: "easeOut" }}
           className="flex items-center justify-center"
         >
-          <div className="agent-task-surface flex max-w-full items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 backdrop-blur-xl">
+          <div className="agent-glass flex max-w-full items-center gap-2.5 rounded-full px-3.5 py-1.5">
             <span className="flex h-4 w-4 shrink-0 items-center justify-center">
               {busy && runningTask ? (
                 <WorkingMark active className="agent-working-mark-small" />
               ) : (
-                <Check className="h-3 w-3 text-foreground" />
+                <CheckDraw className="h-3 w-3 text-foreground" />
               )}
             </span>
-            <span className="truncate text-[11.5px] font-medium text-muted-foreground">
+            <span className="truncate text-[11.5px] font-medium text-foreground">
               {runningTask ? runningTask.title : `${closedCount}/${tasks.length} tasks closed`}
               <span className="ml-1.5 font-normal text-muted-foreground">({progressLabel})</span>
             </span>
@@ -665,7 +706,7 @@ export function FloatingTasksCard({
               onClick={() => toggle(false)}
               aria-label="Expand task list"
               title="Show the task list"
-              className="ml-1 shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground"
+              className="ml-1 shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
             >
               <ChevronDown className="h-3.5 w-3.5" />
             </Button>
@@ -680,35 +721,31 @@ export function FloatingTasksCard({
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto w-full max-w-2xl"
         >
-          <div className="agent-task-surface rounded-lg border border-border bg-muted p-2.5">
-            <div className="mb-1.5 flex items-center gap-2 px-1.5">
-              <Brain className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="agent-glass rounded-xl p-3">
+            <div className="mb-2 flex items-center gap-2 px-1">
+              <WorkingMark active={busy && !!runningTask} className="agent-working-mark-small" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground">
                 Agent tasks
               </span>
-              <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+              <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
                 {progressLabel} · {pct}%
-              </span>
-              {/* Tiny progress track under the header */}
-              <span className="ml-auto h-1 w-14 overflow-hidden rounded-full bg-muted">
-                <span
-                  className="block h-full rounded-full bg-foreground transition-all duration-700"
-                  style={{ width: `${pct}%` }}
-                />
               </span>
               <Button variant="ghost"
                 type="button"
                 onClick={() => toggle(true)}
                 aria-label="Collapse task list"
                 title="Collapse to a strip"
-                className="shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground"
+                className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
               >
-                <ChevronDown className="h-3.5 w-3.5 rotate-180" />
+                <ChevronDown className="h-3.5 w-3.5" />
               </Button>
             </div>
-            <ul className="max-h-40 space-y-0.5 overflow-y-auto pr-0.5">
-              {tasks.map((t, i) => (
-                <TaskRow key={`${i}-${t.title}`} task={t} />
+            <div className="agent-progress mb-2">
+              <span className="agent-progress-fill" style={{ width: `${pct}%` }} />
+            </div>
+            <ul className="space-y-0.5">
+              {tasks.map((task, i) => (
+                <TaskRow key={`${task.title}-${i}`} task={task} />
               ))}
             </ul>
           </div>
