@@ -179,7 +179,7 @@ export async function verifySiteVisitor(data: { token: string }) {
         const kind = [intel.vpn && "VPN", intel.proxy && "proxy", intel.tor && "Tor"]
           .filter(Boolean)
           .join(" / ");
-        return { ok: false as const, reason: "network" as const, message: `${kind} detected. Turn it off and reload to enter Black Hole.` };
+        return { ok: false as const, reason: "network" as const, message: `${kind} detected. Turn it off and reload to enter Black Whole.` };
       }
     }
 

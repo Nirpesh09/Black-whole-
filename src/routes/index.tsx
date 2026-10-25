@@ -178,7 +178,12 @@ function HomePage() {
         </>
       )}
 
-      <PixelHero word1="Black" word2="Hole." hidePrimary />
+      <PixelHero
+        word1="Black"
+        word2="Whole."
+        description="Describe the website you want in plain words. The agent plans it, writes the real files, verifies its own work, and publishes it. Free to start, and the code is yours."
+        hidePrimary
+      />
 
       {/* Scroll down: the orbs, full view first. Tap any orb to make it bigger. */}
       <section
@@ -324,7 +329,7 @@ function HomePage() {
       {/* All rights: copyright, docs and small buttons. */}
       <footer className="border-t border-white/10 px-6 py-10">
         <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
-          <p className="font-serif text-xl italic">Black Hole.</p>
+          <p className="font-serif text-xl italic">Black Whole.</p>
           <p className="text-sm text-muted-foreground">
             © 2026 Black Whole. All rights reserved.
           </p>
