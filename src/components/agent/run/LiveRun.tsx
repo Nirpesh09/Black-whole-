@@ -47,15 +47,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { collectActivity, type Activity, type ActivityStep, type AnyPart } from "@/components/agent/activity";
 import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent-run-summary";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
-import { ActivityGrid } from "@/components/agent/ThinkingIndicator";
+import { WorkingMark } from "@/components/agent/WorkingMark";
+import { Button } from "@/components/ui/button";
 
 /** Chat ink — Base44's quiet zinc neutrals on the dark chat pane. */
-const INK = "#E4E4E7";
-const MUTED = "#A1A1AA";
-const FAINT = "#52525B";
-const ACCENT = "#F97316";
-const OK = "#34D399";
-const ERR = "#F87171";
+const INK = "var(--run-ink, var(--foreground))";
+const MUTED = "var(--run-ink-meta, var(--muted-foreground))";
+const FAINT = "var(--muted-foreground)";
+const ACCENT = "var(--foreground)";
+const OK = "var(--run-ok, var(--success))";
+const ERR = "var(--run-err, var(--destructive))";
 
 /* ------------------------------ primitives ------------------------------- */
 
@@ -119,7 +120,7 @@ function ThoughtAccordion({
 
   return (
     <div className="text-[13px]">
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center gap-1.5 py-0.5 text-left"
@@ -138,7 +139,7 @@ function ThoughtAccordion({
           </span>
         )}
         {!live && <Chevron open={open} />}
-      </button>
+      </Button>
       <Collapse open={open}>
         <div
           className="max-w-none whitespace-pre-wrap py-1 pl-5 pr-2 text-[13px] leading-relaxed"
@@ -204,26 +205,22 @@ function StepRow({
       transition={{ duration: 0.16, ease: "easeOut" }}
       className={indent ? "pl-5" : ""}
     >
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={expandable ? onToggle : undefined}
-        className={`flex w-full items-center gap-2 py-[3px] text-left ${expandable ? "" : "cursor-default"}`}
+        className={`agent-step-row flex h-auto w-full items-start justify-start gap-2 px-2 py-2 text-left ${expandable ? "" : "cursor-default"}`}
+        data-running={running}
+        aria-expanded={expandable ? open : undefined}
       >
         {running ? (
-          <motion.span
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1.1, ease: "linear", repeat: Infinity }}
-            className="shrink-0"
-          >
-            <Icon className="h-3.5 w-3.5" style={{ color: ACCENT }} />
-          </motion.span>
+          <WorkingMark active className="agent-working-mark-small" />
         ) : errored ? (
           <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERR }} />
         ) : (
           <Check className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
         )}
         <span
-          className={`flex-1 truncate text-[13px] ${running ? "bw-text-shimmer font-medium" : ""}`}
+          className={`min-w-0 flex-1 whitespace-normal break-words text-[13px] ${running ? "bw-text-shimmer font-medium" : ""}`}
           style={{ color: errored ? ERR : running ? INK : MUTED }}
         >
           {step.label}
@@ -232,12 +229,11 @@ function StepRow({
           )}
         </span>
         {expandable && <Chevron open={!!open} />}
-      </button>
+      </Button>
       {expandable && (
         <Collapse open={!!open}>
           <div
-            className="ml-5 mr-2 mb-1 whitespace-pre-wrap rounded-md px-2 py-1 font-mono text-[11px]"
-            style={{ background: "rgba(255,255,255,0.04)", color: MUTED }}
+            className="agent-step-detail ml-5 mr-2 mb-1 whitespace-pre-wrap break-words rounded-md bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground"
           >
             {String(step.detail ?? step.error ?? step.input ?? "").slice(0, 400)}
           </div>
@@ -261,17 +257,17 @@ function GroupRow({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div>
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center gap-1.5 py-[3px] text-left"
       >
         <Check className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
-        <span className="flex-1 truncate text-[13px]" style={{ color: MUTED }}>
+        <span className="min-w-0 flex-1 whitespace-normal break-words text-[13px]" style={{ color: MUTED }}>
           {title}
         </span>
         <Chevron open={open} />
-      </button>
+      </Button>
       <Collapse open={open}>
         <div className="space-y-0">{children}</div>
       </Collapse>
@@ -367,7 +363,7 @@ export function LiveRun({
   const verifying = activity.phase?.phase === "verify";
 
   return (
-    <div className="space-y-1.5 py-1">
+    <div className="agent-live-run space-y-1.5 py-1" aria-label="Live agent work">
       {/* Thought accordion — plan sentence while thinking, folded after. */}
       {(lead || thinking) && (
         <ThoughtAccordion
@@ -415,7 +411,8 @@ export function LiveRun({
       )}
 
       {/* Live status line: grid pulse + shimmer label for the current phase. */}
-      <div className="flex items-center gap-2.5 pt-1">
+      <div className="agent-working-status flex items-center gap-2.5 pt-3" role="status">
+        <WorkingMark active />
         {runningStep || verifying || activity.phase ? (
           <span className="bw-text-shimmer text-[13px] font-medium">
             {verifying ? "Verifying your site…" : runningStep?.label ?? "Working…"}
@@ -424,9 +421,7 @@ export function LiveRun({
           <span className="bw-text-shimmer text-[13px] font-medium">Working…</span>
         )}
       </div>
-      <div className="pt-0.5">
-        <ActivityGrid state="working" size="lg" />
-      </div>
+
     </div>
   );
 }
@@ -505,7 +500,7 @@ function RunSummaryMessage({
 
       {/* Base44 transcript: folded groups, quiet checks, dim footer. */}
       {hasTranscript && (
-        <div className="space-y-1 rounded-xl border border-white/10 bg-black/30 p-3 text-[13px]">
+        <div className="space-y-1 border-t border-border py-3 text-[13px]">
           {reads.length > 0 && (
             <GroupRow
               title={reads.length === 1 ? `Read the ${basename(reads[0].path ?? "")}` : `Read ${reads.length} files`}
@@ -576,7 +571,7 @@ function RunSummaryMessage({
       <div className="flex items-center gap-3 pt-0.5">
         {canRate && (
           <>
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => submitRating(1)}
               className={`flex items-center gap-1 text-[11.5px] transition-colors ${
@@ -586,8 +581,8 @@ function RunSummaryMessage({
               }`}
             >
               <ThumbsUp className="h-3 w-3" /> Good
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost"
               type="button"
               onClick={() => submitRating(-1)}
               className={`flex items-center gap-1 text-[11.5px] transition-colors ${
@@ -597,26 +592,26 @@ function RunSummaryMessage({
               }`}
             >
               <ThumbsDown className="h-3 w-3" /> Needs work
-            </button>
+            </Button>
           </>
         )}
         {onUndo && (
-          <button
+          <Button variant="ghost"
             type="button"
             onClick={onUndo}
             className="flex items-center gap-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
           >
             <RotateCcw className="h-3 w-3" /> Undo
-          </button>
+          </Button>
         )}
         {onOpenActivity && activity.steps.length > 0 && (
-          <button
+          <Button variant="ghost"
             type="button"
             onClick={() => onOpenActivity(activity, parts)}
             className="flex items-center gap-1 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
           >
             <Check className="h-3 w-3" /> Full timeline
-          </button>
+          </Button>
         )}
       </div>
     </div>
