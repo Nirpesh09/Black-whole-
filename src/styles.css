@@ -4552,3 +4552,166 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Premium run motion, pass 2.
+   The stock spinner is gone: every "working" affordance is now a drawn arc,
+   a staggered dot wave, or a breathing rail. Transform/opacity only.
+--------------------------------------------------------------------------- */
+
+.agent-arc-spinner {
+  animation: agent-arc-spin 0.9s linear infinite;
+  transform-origin: 50% 50%;
+}
+
+.agent-arc-spinner-head {
+  stroke-dasharray: 14 40;
+  animation: agent-arc-dash 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes agent-arc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes agent-arc-dash {
+  0% {
+    stroke-dasharray: 8 44;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 34 18;
+    stroke-dashoffset: -8;
+  }
+  100% {
+    stroke-dasharray: 8 44;
+    stroke-dashoffset: -52;
+  }
+}
+
+.agent-dot-wave-dot {
+  display: inline-block;
+  border-radius: 9999px;
+  transform-origin: 50% 100%;
+  animation: agent-dot-wave 1.05s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes agent-dot-wave {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(0.85);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-3px) scale(1);
+    opacity: 1;
+  }
+}
+
+/* The step node: a small pop as the mark becomes a check. */
+.agent-node {
+  will-change: transform;
+}
+
+/* Status line: three bars breathing in sequence, next to the label. */
+.agent-status-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+
+.agent-status-bars > span {
+  display: block;
+  width: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.5;
+  animation: agent-status-bar 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.agent-status-bars > span:nth-child(1) {
+  height: 5px;
+  animation-delay: 0ms;
+}
+.agent-status-bars > span:nth-child(2) {
+  height: 10px;
+  animation-delay: 130ms;
+}
+.agent-status-bars > span:nth-child(3) {
+  height: 7px;
+  animation-delay: 260ms;
+}
+
+@keyframes agent-status-bar {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+    opacity: 0.4;
+  }
+  45% {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+}
+
+/* Terminal transcript: lines land in sequence, with a live caret at the end. */
+.agent-term-line {
+  animation: agent-term-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.agent-term-line:nth-child(1) { animation-delay: 0ms; }
+.agent-term-line:nth-child(2) { animation-delay: 28ms; }
+.agent-term-line:nth-child(3) { animation-delay: 56ms; }
+.agent-term-line:nth-child(4) { animation-delay: 84ms; }
+.agent-term-line:nth-child(5) { animation-delay: 112ms; }
+.agent-term-line:nth-child(6) { animation-delay: 140ms; }
+.agent-term-line:nth-child(7) { animation-delay: 168ms; }
+.agent-term-line:nth-child(8) { animation-delay: 196ms; }
+.agent-term-line:nth-child(n + 9) { animation-delay: 220ms; }
+
+@keyframes agent-term-in {
+  from {
+    opacity: 0;
+    transform: translateX(-3px);
+  }
+}
+
+.agent-term-caret {
+  display: inline-block;
+  width: 6px;
+  height: 12px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: currentColor;
+  opacity: 0.75;
+  animation: agent-caret-breathe 1.05s steps(2, end) infinite;
+}
+
+/* The live assistant line gets a breathing caret while it streams. */
+.agent-stream-caret {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: currentColor;
+  opacity: 0.6;
+  animation: agent-caret-breathe 1.05s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-arc-spinner,
+  .agent-arc-spinner-head,
+  .agent-dot-wave-dot,
+  .agent-status-bars > span,
+  .agent-term-line,
+  .agent-term-caret,
+  .agent-stream-caret {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

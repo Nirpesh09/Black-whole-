@@ -34,7 +34,15 @@ export function StatusLine({
             <span className={`text-[11px] font-medium ${PHASE_TEXT[phase?.phase ?? "plan"]}`}>
               {phase ? label : startedAt ? "Thinking..." : "Working..."}
             </span>
-            <Ellipsis />
+            <span
+              className={`agent-status-bars ${PHASE_TEXT[phase?.phase ?? "plan"]}`}
+              aria-hidden="true"
+            >
+              <span />
+              <span />
+              <span />
+            </span>
+            <Ellipsis color={phase ? PHASE_ACCENT[phase.phase] : PHASE_ACCENT.plan} />
           </div>
         </motion.div>
       )}

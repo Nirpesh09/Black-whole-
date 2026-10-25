@@ -49,6 +49,7 @@ import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 import { WorkingMark } from "@/components/agent/WorkingMark";
 import { CheckDraw } from "@/components/workspace/AgentUx";
+import { LiveDuration } from "./bits";
 import { Button } from "@/components/ui/button";
 
 /** Chat ink — Base44's quiet zinc neutrals on the dark chat pane. */
@@ -189,24 +190,35 @@ function StepRow({
   onToggle,
   expandable,
   open,
+  index = 0,
 }: {
   step: ActivityStep;
   indent?: boolean;
   expandable?: boolean;
   open?: boolean;
   onToggle?: () => void;
+  /** Position in its group — drives the stagger. */
+  index?: number;
 }) {
   const Icon = KIND_ICON[kindOf(step)] ?? FileText;
   const obj = step.path ? basename(step.path) : step.detail ? String(step.detail).slice(0, 80) : "";
   const running = step.status === "running";
   const errored = step.status === "error";
+  // Real clock for this row: the step's own timestamp while it runs.
+  const startedAt = running ? (step.ts ?? undefined) : undefined;
 
   return (
     <motion.div
       layout="position"
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, ease: "easeOut" }}
+      initial={{ opacity: 0, y: 6, scale: 0.995 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{
+        type: "spring",
+        stiffness: 420,
+        damping: 34,
+        mass: 0.6,
+        delay: Math.min(index * 0.035, 0.28),
+      }}
       className={indent ? "pl-5" : ""}
     >
       <Button variant="ghost"
@@ -216,13 +228,42 @@ function StepRow({
         data-running={running}
         aria-expanded={expandable ? open : undefined}
       >
-        {running ? (
-          <WorkingMark active className="agent-working-mark-small" />
-        ) : errored ? (
-          <X className="h-3.5 w-3.5 shrink-0" style={{ color: ERR }} />
-        ) : (
-          <CheckDraw className="h-3.5 w-3.5 shrink-0" style={{ color: OK }} />
-        )}
+        <span className="agent-node relative grid h-3.5 w-3.5 shrink-0 place-items-center">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {running ? (
+              <motion.span
+                key="run"
+                initial={{ opacity: 0, scale: 0.7 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.6 }}
+                transition={{ duration: 0.18 }}
+                className="absolute inset-0 grid place-items-center"
+              >
+                <WorkingMark active className="agent-working-mark-small" />
+              </motion.span>
+            ) : errored ? (
+              <motion.span
+                key="err"
+                initial={{ opacity: 0, scale: 0.6, rotate: -8 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 500, damping: 22 }}
+                className="absolute inset-0 grid place-items-center"
+              >
+                <X className="h-3.5 w-3.5" style={{ color: ERR }} />
+              </motion.span>
+            ) : (
+              <motion.span
+                key="done"
+                initial={{ opacity: 0, scale: 0.5 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 560, damping: 20 }}
+                className="absolute inset-0 grid place-items-center"
+              >
+                <CheckDraw className="h-3.5 w-3.5" style={{ color: OK }} />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
         <span
           className={`min-w-0 flex-1 whitespace-normal break-words text-[13px] ${running ? "bw-text-shimmer font-medium" : ""}`}
           style={{ color: errored ? ERR : running ? INK : MUTED }}
@@ -232,6 +273,9 @@ function StepRow({
             <span style={{ color: FAINT }}> {obj}</span>
           )}
         </span>
+        {(running || step.ts) && (
+          <LiveDuration startedAt={startedAt} running={running} />
+        )}
         {expandable && <Chevron open={!!open} />}
       </Button>
       {expandable && (
@@ -382,17 +426,18 @@ export function LiveRun({
       {/* Grouped reads — "Read 3 files". */}
       {reads.length > 0 && (
         <GroupRow title={reads.length === 1 ? `Read the ${basename(reads[0].path ?? "")}` : `Read ${reads.length} files`}>
-          {reads.map((s) => (
-            <StepRow key={s.key} step={s} indent />
+          {reads.map((s, i) => (
+            <StepRow key={s.key} step={s} indent index={i} />
           ))}
         </GroupRow>
       )}
 
       {/* Loose steps — searches, commands, skills, verify… */}
-      {rest.map((s) => (
+      {rest.map((s, i) => (
         <StepRow
           key={s.key}
           step={s}
+          index={i}
           expandable={!!s.detail || !!s.error}
           open={openStep === s.key}
           onToggle={() => setOpenStep(openStep === s.key ? null : s.key)}
@@ -408,8 +453,8 @@ export function LiveRun({
             status: "done" as const,
             kind: "step" as const,
             path: d.path,
-          }))).map((s: ActivityStep) => (
-            <StepRow key={s.key} step={s} indent />
+          }))).map((s: ActivityStep, i: number) => (
+            <StepRow key={s.key} step={s} indent index={i} />
           ))}
         </GroupRow>
       )}
@@ -505,20 +550,20 @@ function RunSummaryMessage({
             <GroupRow
               title={reads.length === 1 ? `Read the ${basename(reads[0].path ?? "")}` : `Read ${reads.length} files`}
             >
-              {reads.map((s) => (
-                <StepRow key={s.key} step={s} indent />
+              {reads.map((s, i) => (
+                <StepRow key={s.key} step={s} indent index={i} />
               ))}
             </GroupRow>
           )}
           {rest
             .filter((s) => s.status !== "error")
-            .map((s) => (
-              <StepRow key={s.key} step={s} />
+            .map((s, i) => (
+              <StepRow key={s.key} step={s} index={i} />
             ))}
           {rest
             .filter((s) => s.status === "error")
-            .map((s) => (
-              <StepRow key={s.key} step={s} />
+            .map((s, i) => (
+              <StepRow key={s.key} step={s} index={i} />
             ))}
           {(writes.length > 0 || activity.diffs.length > 0) && (
             <GroupRow title={wroteTitle(wrotePaths)}>
@@ -531,8 +576,8 @@ function RunSummaryMessage({
                     kind: "step" as const,
                     path: d.path,
                   }))
-              ).map((s: ActivityStep) => (
-                <StepRow key={s.key} step={s} indent />
+              ).map((s: ActivityStep, i: number) => (
+                <StepRow key={s.key} step={s} indent index={i} />
               ))}
             </GroupRow>
           )}

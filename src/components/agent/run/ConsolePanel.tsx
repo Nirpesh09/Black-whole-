@@ -10,17 +10,31 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Activity, buildTree, asText } from "@/components/agent/activity";
 import { terminalFromParts, formatDuration } from "@/lib/agent-terminal";
 import { Check, ChevronDown, ChevronRight, Clock, FileCode2, Globe, Search, Terminal as TerminalIcon, X, Zap } from "lucide-react";
-import { LiveDot, ProgressRail, StepChip, Duration, Ellipsis } from "./bits";
+import { LiveDot, ProgressRail, StepChip, LiveDuration, Ellipsis } from "./bits";
 import { ConnectorSuggestionCard } from "./ConnectorSuggestionCard";
 import { CARD, INK, PHASE_ACCENT, PHASE_TINT, TERMINAL } from "./tokens";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 
-function StepRow({ step, children }: { step: Activity["steps"][number]; children?: React.ReactNode }) {
+function StepRow({
+  step,
+  children,
+  index = 0,
+}: {
+  step: Activity["steps"][number];
+  children?: React.ReactNode;
+  index?: number;
+}) {
   const [open, setOpen] = useState(false);
   const detail = asText(step.input, 600) || asText(step.output, 600);
   const accent = step.phase ? PHASE_ACCENT[step.phase] : PHASE_ACCENT.build;
+  const running = step.status === "running";
   return (
-    <div>
+    <motion.div
+      layout="position"
+      initial={{ opacity: 0, y: 5 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: "spring", stiffness: 420, damping: 34, mass: 0.6, delay: Math.min(index * 0.03, 0.24) }}
+    >
       <button
         type="button"
         disabled={!step.input && !step.output}
@@ -38,8 +52,10 @@ function StepRow({ step, children }: { step: Activity["steps"][number]; children
             <span className={`text-[12.5px] leading-5 ${step.status === "running" ? "font-semibold text-slate-900" : "font-medium text-slate-800"}`}>
               {step.label}
             </span>
-            {step.status === "running" && <Ellipsis />}
-            {step.ts && <Duration seconds={0} key={step.ts} />}
+            {step.status === "running" && <Ellipsis color={accent} />}
+            {(running || step.ts) && (
+              <LiveDuration startedAt={running ? step.ts ?? undefined : undefined} running={running} />
+            )}
           </div>
           {(step.detail || step.path) && (
             <p className={`truncate text-[11px] leading-4 ${step.status === "running" ? "text-slate-500" : "text-slate-400"}`}>
@@ -65,7 +81,7 @@ function StepRow({ step, children }: { step: Activity["steps"][number]; children
         )}
       </AnimatePresence>
       {children}
-    </div>
+    </motion.div>
   );
 }
 
@@ -97,8 +113,8 @@ function PhaseSection({ phase, label, steps, running }: { phase: AgentPhase; lab
             className="overflow-hidden"
           >
             <div className="space-y-0.5">
-              {steps.map((step) => (
-                <StepRow key={step.key} step={step} />
+              {steps.map((step, i) => (
+                <StepRow key={step.key} step={step} index={i} />
               ))}
             </div>
           </motion.div>
@@ -225,10 +241,20 @@ export function ConsolePanel({
                           {cmd.durationMs ? <span className="text-[9.5px] tabular-nums text-slate-500">{formatDuration(cmd.durationMs)}</span> : null}
                         </div>
                         {(cmd.stdout || cmd.stderr) && (
-                          <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words border-l border-slate-800 pl-2 font-mono text-[10.5px] leading-[1.5] text-slate-400">
-                            {cmd.stdout}
-                            {cmd.stderr && <span className="text-red-300">{cmd.stderr}</span>}
-                          </pre>
+                          <div className="mt-1 max-h-32 overflow-auto border-l border-slate-800 pl-2 font-mono text-[10.5px] leading-[1.5] text-slate-400">
+                            {(cmd.stdout || "").split("\n").map((line, i) => (
+                              <div key={`o-${i}`} className="agent-term-line whitespace-pre-wrap break-words">
+                                {line || " "}
+                              </div>
+                            ))}
+                            {cmd.stderr &&
+                              cmd.stderr.split("\n").map((line, i) => (
+                                <div key={`e-${i}`} className="agent-term-line whitespace-pre-wrap break-words text-red-300">
+                                  {line || " "}
+                                </div>
+                              ))}
+                            {cmd.running && <span className="agent-term-caret text-slate-300" aria-hidden />}
+                          </div>
                         )}
                       </div>
                     ))}

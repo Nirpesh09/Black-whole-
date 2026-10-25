@@ -3,8 +3,9 @@
 // Every piece is solid and readable on the light workspace.
 // ---------------------------------------------------------------------------
 
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, AlertTriangle, Loader2 } from "lucide-react";
+import { Check, AlertTriangle } from "lucide-react";
 import { VERB, type VerbKind } from "./tokens";
 
 /** Pulsing status dot. The glow is a shadow, not the text. */
@@ -38,6 +39,85 @@ export function LiveDot({
   );
 }
 
+/**
+ * ArcSpinner — the agent's own spinner.
+ *
+ * A single drawn arc that rotates on a spring-less linear loop with a
+ * breathing stroke length. Deliberately NOT a stock icon font glyph: the
+ * stock spinner is the loudest "cheap" tell in an agent UI.
+ */
+export function ArcSpinner({ color = "#4F46E5", size = 13 }: { color?: string; size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className="agent-arc-spinner shrink-0"
+      aria-hidden="true"
+      fill="none"
+    >
+      <circle cx="12" cy="12" r="8.5" stroke={color} strokeOpacity="0.16" strokeWidth="2.4" />
+      <path
+        d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"
+        stroke={color}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        className="agent-arc-spinner-head"
+      />
+    </svg>
+  );
+}
+
+/** Three-dot wave — the thinking pulse. Staggered, never a static "…". */
+export function DotWave({ color = "#4F46E5", size = 3 }: { color?: string; size?: number }) {
+  return (
+    <span className="agent-dot-wave inline-flex items-center gap-[3px]" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="agent-dot-wave-dot"
+          style={{ width: size, height: size, backgroundColor: color, animationDelay: `${i * 140}ms` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * LiveDuration — a genuinely ticking per-step timer.
+ *
+ * The old Duration returned null at 0s, so a running step showed no clock at
+ * all. This one counts up from the moment the step started, in tabular
+ * digits so the row never jitters.
+ */
+export function LiveDuration({
+  startedAt,
+  running,
+  seconds,
+}: {
+  startedAt?: number;
+  running?: boolean;
+  seconds?: number;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running || !startedAt) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [running, startedAt]);
+
+  const secs = running && startedAt ? (now - startedAt) / 1000 : (seconds ?? 0);
+  if (!secs || secs < 0.4) return null;
+  return (
+    <span
+      className="shrink-0 text-[10px] tabular-nums text-slate-400"
+      title={running ? "Running for" : "Took"}
+    >
+      {secs < 60 ? `${secs.toFixed(secs < 10 ? 1 : 0)}s` : `${Math.round(secs / 60)}m ${Math.round(secs % 60)}s`}
+    </span>
+  );
+}
+
 /** Icon chip for a step row. Solid tint + crisp icon. */
 export function StepChip({
   status,
@@ -63,7 +143,7 @@ export function StepChip({
       }
     >
       {status === "running" ? (
-        <Loader2 className="h-3 w-3 animate-spin" style={{ color: accent }} />
+        <ArcSpinner color={accent} size={13} />
       ) : status === "error" ? (
         <AlertTriangle className="h-3 w-3" />
       ) : (
@@ -125,6 +205,10 @@ export function Duration({ seconds }: { seconds?: number }) {
 }
 
 /** Animated trailing dots for live sentences: "Building index.html…" */
-export function Ellipsis() {
-  return <span className="agent-ellipsis" aria-hidden />;
+export function Ellipsis({ color }: { color?: string }) {
+  return (
+    <span className="agent-ellipsis" aria-hidden>
+      <DotWave color={color} />
+    </span>
+  );
 }
