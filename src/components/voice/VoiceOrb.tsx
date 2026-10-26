@@ -357,15 +357,24 @@ export function VoiceOrb({
       stopListening();
       setHeard(transcript === "(session started)" ? "" : transcript);
       setPhaseBoth("thinking");
-      let reply: { say: string; action: VoiceAction; voice?: VoiceGender | null };
-      try {
-        reply = await turn({
+      let reply: { say: string; action: VoiceAction; voice?: VoiceGender | null; retryable?: boolean };
+      const ask = () =>
+        turn({
           data: {
             transcript,
             history: historyRef.current.slice(-8),
             projectId: projectId ?? null,
           },
-        });
+        }) as Promise<typeof reply>;
+      try {
+        reply = await ask();
+        if (reply.retryable && sessionRef.current === session) {
+          // The free brain rate-limits briefly — wait once, then retry.
+          setHeard("One moment — the brain is busy…");
+          await new Promise((r) => setTimeout(r, 20000));
+          if (sessionRef.current !== session) return;
+          reply = await ask();
+        }
       } catch {
         reply = { say: "I could not think just then. Please say that once more.", action: null, voice: null };
       }

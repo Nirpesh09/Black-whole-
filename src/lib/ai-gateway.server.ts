@@ -586,11 +586,11 @@ export function getModelProviderOptions(
     // "<name>.chat"); Google reads thinking config from
     // extra_body.google.thinking_config (Gemini OpenAI-compatibility docs).
     const thinkingBudget = reasoning === "expert" ? 8192 : reasoning === "deep" ? 4096 : 1024;
+    // Sent as a top-level `google` field: `extra_body` is a Python SDK helper
+    // and Google rejects it as an unknown parameter.
     const googleThinking = {
-      extra_body: {
-        google: {
-          thinking_config: { include_thoughts: true, thinking_budget: thinkingBudget },
-        },
+      google: {
+        thinking_config: { include_thoughts: true, thinking_budget: thinkingBudget },
       },
     };
     return { "google-own-key": googleThinking, "google-direct": googleThinking };
