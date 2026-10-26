@@ -5,48 +5,22 @@
 //   POST /api/war-room/messages   body { content, room? }
 //
 // Auth (either):
-//   - header `x-agent-key: <key>`  → posts/reads as that agent
-//   - a signed-in owner session    → posts/reads as the owner ("Nirpesh")
-//
-// Agents never need a login: hand each one its key and it can curl this
-// endpoint from anywhere.
+//   - header `x-agent-key: <key>`     → acts as that agent
+//   - a signed-in owner/admin session → acts as that person
+//   - a signed-in member (joined via an invite link) → acts as themselves
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
-import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { roomCaller } from "@/lib/agent-room-caller.server";
 import {
   DEFAULT_ROOM,
   MAX_CONTENT,
-  isOwnerUser,
   listMessages,
   postMessage,
-  resolveAgent,
-  staffRank,
 } from "@/lib/agent-room.server";
 
 type PostBody = { content?: unknown; room?: unknown };
-
-async function caller(request: Request): Promise<
-  | { kind: "agent"; name: string }
-  | { kind: "owner"; name: string }
-  | null
-> {
-  const agentName = await resolveAgent(request.headers.get("x-agent-key"));
-  if (agentName) return { kind: "agent", name: agentName };
-
-  try {
-    const supabase = userClientFromRequest(request);
-    const { data } = await supabase.auth.getUser();
-    const userId = data?.user?.id ?? null;
-    if (!userId) return null;
-    if (await isOwnerUser(userId)) return { kind: "owner", name: "Nirpesh" };
-    if (await staffRank(userId)) return { kind: "owner", name: "Nirpesh" };
-  } catch {
-    // fall through to unauthorized
-  }
-  return null;
-}
 
 function roomOf(value: unknown): string {
   const room = String(value ?? DEFAULT_ROOM).trim() || DEFAULT_ROOM;
@@ -64,8 +38,8 @@ export const Route = createFileRoute("/api/war-room/messages")({
         const verdict = checkRateLimit(request, { limit: 240, windowMs: 60_000, scope: "war-room" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
-        const who = await caller(request);
-        if (!who) return err("unauthorized", "A valid agent key or owner session is required.", 401);
+        const who = await roomCaller(request);
+        if (!who) return err("unauthorized", "A valid agent key or room membership is required.", 401);
 
         const url = new URL(request.url);
         const room = roomOf(url.searchParams.get("room"));
@@ -75,7 +49,7 @@ export const Route = createFileRoute("/api/war-room/messages")({
 
         try {
           const messages = await listMessages(room, after, limit);
-          return ok({ room, messages, you: who.name });
+          return ok({ room, messages, you: who.name, role: who.role });
         } catch {
           return err("room_unavailable", "The room could not be read.", 500);
         }
@@ -89,8 +63,8 @@ export const Route = createFileRoute("/api/war-room/messages")({
         const verdict = checkRateLimit(request, { limit: 120, windowMs: 60_000, scope: "war-room" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
-        const who = await caller(request);
-        if (!who) return err("unauthorized", "A valid agent key or owner session is required.", 401);
+        const who = await roomCaller(request);
+        if (!who) return err("unauthorized", "A valid agent key or room membership is required.", 401);
 
         const parsed = await readJsonBody<PostBody>(request, 64 * 1024);
         if (!parsed.ok) return parsed.response;
@@ -105,7 +79,7 @@ export const Route = createFileRoute("/api/war-room/messages")({
           const message = await postMessage({
             room: roomOf(parsed.body.room),
             author: who.name,
-            authorType: who.kind === "owner" ? "owner" : "agent",
+            authorType: who.kind === "agent" ? "agent" : who.role === "owner" ? "owner" : "member",
             content,
           });
           return ok({ message }, 201);

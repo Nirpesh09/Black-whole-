@@ -24,6 +24,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as IssueRouteImport } from './routes/issue'
+import { Route as JoinRoomRouteImport } from './routes/join-room'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -103,7 +104,10 @@ import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as ApiPreviewProjectIdRouteImport } from './routes/api/preview.$projectId'
+import { Route as ApiWarRoomInviteRouteImport } from './routes/api/war-room/invite'
+import { Route as ApiWarRoomJoinRouteImport } from './routes/api/war-room/join'
 import { Route as ApiWarRoomMessagesRouteImport } from './routes/api/war-room/messages'
+import { Route as ApiWarRoomStateRouteImport } from './routes/api/war-room/state'
 import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -182,6 +186,11 @@ const HelpRoute = HelpRouteImport.update({
 const IssueRoute = IssueRouteImport.update({
   id: '/issue',
   path: '/issue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoomRoute = JoinRoomRouteImport.update({
+  id: '/join-room',
+  path: '/join-room',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -591,9 +600,24 @@ const ApiPreviewProjectIdRoute = ApiPreviewProjectIdRouteImport.update({
   path: '/api/preview/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWarRoomInviteRoute = ApiWarRoomInviteRouteImport.update({
+  id: '/api/war-room/invite',
+  path: '/api/war-room/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWarRoomJoinRoute = ApiWarRoomJoinRouteImport.update({
+  id: '/api/war-room/join',
+  path: '/api/war-room/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWarRoomMessagesRoute = ApiWarRoomMessagesRouteImport.update({
   id: '/api/war-room/messages',
   path: '/api/war-room/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWarRoomStateRoute = ApiWarRoomStateRouteImport.update({
+  id: '/api/war-room/state',
+  path: '/api/war-room/state',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicVercelCallbackRoute = ApiPublicVercelCallbackRouteImport.update({
@@ -639,6 +663,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/issue': typeof IssueRoute
+  '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
@@ -717,7 +742,10 @@ export interface FileRoutesByFullPath {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/invite': typeof ApiWarRoomInviteRoute
+  '/api/war-room/join': typeof ApiWarRoomJoinRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
+  '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -739,6 +767,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/issue': typeof IssueRoute
+  '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
@@ -816,7 +845,10 @@ export interface FileRoutesByTo {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/invite': typeof ApiWarRoomInviteRoute
+  '/api/war-room/join': typeof ApiWarRoomJoinRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
+  '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -841,6 +873,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/issue': typeof IssueRoute
+  '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
@@ -919,7 +952,10 @@ export interface FileRoutesById {
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/invite': typeof ApiWarRoomInviteRoute
+  '/api/war-room/join': typeof ApiWarRoomJoinRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
+  '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -944,6 +980,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/help'
     | '/issue'
+    | '/join-room'
     | '/mcp'
     | '/people'
     | '/pricing'
@@ -1022,7 +1059,10 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/invite'
+    | '/api/war-room/join'
     | '/api/war-room/messages'
+    | '/api/war-room/state'
     | '/agent/'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
@@ -1044,6 +1084,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/help'
     | '/issue'
+    | '/join-room'
     | '/mcp'
     | '/people'
     | '/pricing'
@@ -1121,7 +1162,10 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/invite'
+    | '/api/war-room/join'
     | '/api/war-room/messages'
+    | '/api/war-room/state'
     | '/agent'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
@@ -1145,6 +1189,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/help'
     | '/issue'
+    | '/join-room'
     | '/mcp'
     | '/people'
     | '/pricing'
@@ -1223,7 +1268,10 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/settings'
     | '/_authenticated/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/invite'
+    | '/api/war-room/join'
     | '/api/war-room/messages'
+    | '/api/war-room/state'
     | '/_authenticated/agent/'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
@@ -1248,6 +1296,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
   IssueRoute: typeof IssueRoute
+  JoinRoomRoute: typeof JoinRoomRoute
   McpRoute: typeof McpRoute
   PeopleRoute: typeof PeopleRoute
   PricingRoute: typeof PricingRoute
@@ -1278,7 +1327,10 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPreviewProjectIdRoute: typeof ApiPreviewProjectIdRoute
+  ApiWarRoomInviteRoute: typeof ApiWarRoomInviteRoute
+  ApiWarRoomJoinRoute: typeof ApiWarRoomJoinRoute
   ApiWarRoomMessagesRoute: typeof ApiWarRoomMessagesRoute
+  ApiWarRoomStateRoute: typeof ApiWarRoomStateRoute
   ApiPublicVercelCallbackRoute: typeof ApiPublicVercelCallbackRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -1390,6 +1442,13 @@ declare module '@tanstack/react-router' {
       path: '/issue'
       fullPath: '/issue'
       preLoaderRoute: typeof IssueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join-room': {
+      id: '/join-room'
+      path: '/join-room'
+      fullPath: '/join-room'
+      preLoaderRoute: typeof JoinRoomRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -1945,11 +2004,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPreviewProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/war-room/invite': {
+      id: '/api/war-room/invite'
+      path: '/api/war-room/invite'
+      fullPath: '/api/war-room/invite'
+      preLoaderRoute: typeof ApiWarRoomInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/war-room/join': {
+      id: '/api/war-room/join'
+      path: '/api/war-room/join'
+      fullPath: '/api/war-room/join'
+      preLoaderRoute: typeof ApiWarRoomJoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/war-room/messages': {
       id: '/api/war-room/messages'
       path: '/api/war-room/messages'
       fullPath: '/api/war-room/messages'
       preLoaderRoute: typeof ApiWarRoomMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/war-room/state': {
+      id: '/api/war-room/state'
+      path: '/api/war-room/state'
+      fullPath: '/api/war-room/state'
+      preLoaderRoute: typeof ApiWarRoomStateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/vercel/callback': {
@@ -2141,6 +2221,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,
   IssueRoute: IssueRoute,
+  JoinRoomRoute: JoinRoomRoute,
   McpRoute: McpRoute,
   PeopleRoute: PeopleRoute,
   PricingRoute: PricingRoute,
@@ -2172,7 +2253,10 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPreviewProjectIdRoute: ApiPreviewProjectIdRoute,
+  ApiWarRoomInviteRoute: ApiWarRoomInviteRoute,
+  ApiWarRoomJoinRoute: ApiWarRoomJoinRoute,
   ApiWarRoomMessagesRoute: ApiWarRoomMessagesRoute,
+  ApiWarRoomStateRoute: ApiWarRoomStateRoute,
   ApiPublicVercelCallbackRoute: ApiPublicVercelCallbackRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,

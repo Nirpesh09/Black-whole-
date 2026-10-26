@@ -1,0 +1,70 @@
+// ---------------------------------------------------------------------------
+// Invite links.
+//   POST /api/war-room/invite  → create an invite, returns the join link
+//   GET  /api/war-room/invite  → list recent invites
+// Only the owner and admins can invite. Members joining through a link are the
+// only way in besides being the owner.
+// ---------------------------------------------------------------------------
+import { createFileRoute } from "@tanstack/react-router";
+import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
+import { canInvite, roomCaller } from "@/lib/agent-room-caller.server";
+import { createInvite, listInvites, type RoomRole } from "@/lib/agent-room.server";
+
+type Body = { role?: unknown; maxUses?: unknown; ttlDays?: unknown };
+
+function joinLink(token: string): string {
+  return `https://blackwhole.online/join-room?t=${token}`;
+}
+
+export const Route = createFileRoute("/api/war-room/invite")({
+  server: {
+    handlers: {
+      async GET({ request }: { request: Request }) {
+        const methodError = assertMethod(request, "GET");
+        if (methodError) return methodError;
+        const who = await roomCaller(request);
+        if (!who) return err("unauthorized", "Sign in to the room first.", 401);
+        if (!canInvite(who)) return err("forbidden", "Only the owner or an admin can invite.", 403);
+        try {
+          const invites = await listInvites();
+          return ok({ invites: invites.map((i) => ({ ...i, link: joinLink(i.token) })) });
+        } catch {
+          return err("room_unavailable", "Invites could not be read.", 500);
+        }
+      },
+
+      async POST({ request }: { request: Request }) {
+        const methodError = assertMethod(request, "POST");
+        if (methodError) return methodError;
+
+        sweepRateLimitBuckets();
+        const verdict = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "war-room" });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+
+        const who = await roomCaller(request);
+        if (!who) return err("unauthorized", "Sign in to the room first.", 401);
+        if (!canInvite(who)) return err("forbidden", "Only the owner or an admin can invite.", 403);
+
+        const parsed = await readJsonBody<Body>(request, 4 * 1024);
+        if (!parsed.ok) return parsed.response;
+
+        const role: RoomRole = parsed.body.role === "admin" ? "admin" : "member";
+        const maxUses = Number(parsed.body.maxUses);
+        const ttlDays = Number(parsed.body.ttlDays);
+
+        try {
+          const invite = await createInvite({
+            createdBy: who.name,
+            role,
+            maxUses: Number.isFinite(maxUses) ? maxUses : 50,
+            ttlDays: Number.isFinite(ttlDays) ? ttlDays : 30,
+          });
+          return ok({ invite: { ...invite, link: joinLink(invite.token) } }, 201);
+        } catch {
+          return err("invite_failed", "The invite could not be created.", 500);
+        }
+      },
+    },
+  },
+});

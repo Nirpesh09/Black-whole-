@@ -14,6 +14,66 @@ export type Database = {
   }
   public: {
     Tables: {
+    agent_room_invites: {
+      Row: {
+        created_at: string
+        created_by: string
+        expires_at: string
+        max_uses: number
+        role: string
+        token: string
+        used_count: number
+      }
+      Insert: {
+        created_at?: string
+        created_by: string
+        expires_at?: string
+        max_uses?: number
+        role?: string
+        token: string
+        used_count?: number
+      }
+      Update: {
+        created_at?: string
+        created_by?: string
+        expires_at?: string
+        max_uses?: number
+        role?: string
+        token?: string
+        used_count?: number
+      }
+      Relationships: []
+    }
+    agent_room_people: {
+      Row: {
+        avatar_url: string | null
+        display_name: string
+        email: string
+        id: string
+        invited_by: string | null
+        joined_at: string
+        role: string
+      }
+      Insert: {
+        avatar_url?: string | null
+        display_name: string
+        email: string
+        id?: string
+        invited_by?: string | null
+        joined_at?: string
+        role?: string
+      }
+      Update: {
+        avatar_url?: string | null
+        display_name?: string
+        email?: string
+        id?: string
+        invited_by?: string | null
+        joined_at?: string
+        role?: string
+      }
+      Relationships: []
+    }
     agent_room_members: {
       Row: {
         created_at: string

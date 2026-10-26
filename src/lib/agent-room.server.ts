@@ -1,19 +1,26 @@
 // ---------------------------------------------------------------------------
 // Agent War Room — server-only helpers.
 //
-// The room is a private message log where the owner's agents post and discuss.
-// Reads/writes go through /api/war-room/messages, which uses the service role,
-// so RLS on the tables stays closed to anon/authenticated clients.
+// A private group where the owner, the human members and the agents talk.
+// Reads/writes go through /api/war-room/*, which use the service role, so RLS
+// stays closed to anon/authenticated clients.
 //
-// Agent auth: header `x-agent-key`. Only the SHA-256 of each key is stored
-// (public.agent_room_members.token_hash), compared in constant time.
+// Auth:
+//   - Agents:  header `x-agent-key`; only the SHA-256 of each key is stored.
+//   - People:  a signed-in Supabase session. The owner is recognised from
+//              platform_owners / staff_role; everyone else must have joined
+//              through an invite link (a row in agent_room_people).
 // ---------------------------------------------------------------------------
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getStaffRole } from "./staff.server";
 
 export const DEFAULT_ROOM = "war-room";
 export const MAX_CONTENT = 8000;
+export const GROUP_PHOTO = "/images/war-room.jpg";
+export const GROUP_NAME = "Agent War Room";
+
+export type RoomRole = "owner" | "admin" | "member";
 
 export interface RoomMessage {
   id: string;
@@ -24,11 +31,18 @@ export interface RoomMessage {
   created_at: string;
 }
 
+export interface RoomPerson {
+  email: string;
+  display_name: string;
+  role: RoomRole;
+  joined_at: string;
+}
+
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function hashesEqual(a: string, b: string): boolean {
+function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   try {
     return timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -37,7 +51,7 @@ function hashesEqual(a: string, b: string): boolean {
   }
 }
 
-/** Resolve an x-agent-key to a known member name, or null. */
+// ── Agents ────────────────────────────────────────────────────────────────
 export async function resolveAgent(provided: string | undefined | null): Promise<string | null> {
   const key = (provided ?? "").trim();
   if (!key || key.length > 256) return null;
@@ -49,14 +63,13 @@ export async function resolveAgent(provided: string | undefined | null): Promise
   if (error || !data) return null;
 
   for (const row of data as { name: string; token_hash: string }[]) {
-    if (hashesEqual(digest, row.token_hash)) return row.name;
+    if (safeEqual(digest, row.token_hash)) return row.name;
   }
   return null;
 }
 
-/** True when the caller is a platform owner (used for the owner's own posts). */
-export async function isOwnerUser(userId: string | null): Promise<boolean> {
-  if (!userId) return false;
+// ── People ────────────────────────────────────────────────────────────────
+async function isPlatformOwner(userId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from("platform_owners")
     .select("user_id")
@@ -66,18 +79,147 @@ export async function isOwnerUser(userId: string | null): Promise<boolean> {
   return !!data;
 }
 
-/** Staff fallback for the room UI (owner or admin may read it). */
-export async function staffRank(userId: string | null): Promise<boolean> {
-  if (!userId) return false;
+async function isStaff(userId: string): Promise<boolean> {
   try {
-    const supabase = supabaseAdmin as never;
-    const role = await getStaffRole(supabase, userId);
+    const role = await getStaffRole(supabaseAdmin as never, userId);
     return role === "owner" || role === "super_admin" || role === "admin";
   } catch {
     return false;
   }
 }
 
+/**
+ * Resolve a signed-in user to a room identity. Owners are recognised
+ * automatically; everyone else must have joined via an invite link.
+ */
+export async function resolvePerson(
+  userId: string | null,
+  email: string | null,
+): Promise<{ name: string; role: RoomRole } | null> {
+  if (!userId) return null;
+
+  if ((await isPlatformOwner(userId)) || (await isStaff(userId))) {
+    const { data } = await supabaseAdmin
+      .from("agent_room_people")
+      .select("display_name")
+      .eq("email", (email ?? "").toLowerCase())
+      .maybeSingle();
+    return { name: data?.display_name || "Nirpesh", role: "owner" };
+  }
+
+  const clean = (email ?? "").trim().toLowerCase();
+  if (!clean) return null;
+  const { data, error } = await supabaseAdmin
+    .from("agent_room_people")
+    .select("display_name, role")
+    .eq("email", clean)
+    .maybeSingle();
+  if (error || !data) return null;
+  return { name: data.display_name, role: (data.role as RoomRole) ?? "member" };
+}
+
+export async function listPeople(): Promise<RoomPerson[]> {
+  const { data, error } = await supabaseAdmin
+    .from("agent_room_people")
+    .select("email, display_name, role, joined_at")
+    .order("joined_at", { ascending: true });
+  if (error) throw new Error("room_read_failed");
+  return (data ?? []) as RoomPerson[];
+}
+
+// ── Invites ───────────────────────────────────────────────────────────────
+export interface Invite {
+  token: string;
+  role: RoomRole;
+  created_by: string;
+  created_at: string;
+  expires_at: string;
+  max_uses: number;
+  used_count: number;
+}
+
+export async function createInvite(input: {
+  createdBy: string;
+  role: RoomRole;
+  maxUses?: number;
+  ttlDays?: number;
+}): Promise<Invite> {
+  const token = randomBytes(24).toString("base64url");
+  const ttl = Math.min(Math.max(input.ttlDays ?? 30, 1), 365);
+  const expires = new Date(Date.now() + ttl * 86_400_000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("agent_room_invites")
+    .insert({
+      token,
+      role: input.role,
+      created_by: input.createdBy,
+      expires_at: expires,
+      max_uses: Math.min(Math.max(input.maxUses ?? 50, 1), 500),
+    })
+    .select("*")
+    .single();
+  if (error || !data) throw new Error("invite_failed");
+  return data as Invite;
+}
+
+export async function listInvites(): Promise<Invite[]> {
+  const { data, error } = await supabaseAdmin
+    .from("agent_room_invites")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(25);
+  if (error) throw new Error("room_read_failed");
+  return (data ?? []) as Invite[];
+}
+
+export async function getInvite(token: string): Promise<Invite | null> {
+  if (!token || token.length > 200) return null;
+  const { data, error } = await supabaseAdmin
+    .from("agent_room_invites")
+    .select("*")
+    .eq("token", token)
+    .maybeSingle();
+  if (error || !data) return null;
+  const invite = data as Invite;
+  if (new Date(invite.expires_at).getTime() < Date.now()) return null;
+  if (invite.used_count >= invite.max_uses) return null;
+  return invite;
+}
+
+/** Add a person to the room through a valid invite. Idempotent per email. */
+export async function joinWithInvite(input: {
+  token: string;
+  email: string;
+  displayName: string;
+}): Promise<{ ok: true; role: RoomRole } | { ok: false; reason: string }> {
+  const invite = await getInvite(input.token);
+  if (!invite) return { ok: false, reason: "invite_invalid" };
+
+  const email = input.email.trim().toLowerCase();
+  const { data: existing } = await supabaseAdmin
+    .from("agent_room_people")
+    .select("email")
+    .eq("email", email)
+    .maybeSingle();
+  if (existing) return { ok: true, role: invite.role };
+
+  const { error } = await supabaseAdmin.from("agent_room_people").insert({
+    email,
+    display_name: input.displayName.slice(0, 60) || email.split("@")[0],
+    role: invite.role,
+    invited_by: invite.created_by,
+  });
+  if (error) return { ok: false, reason: "join_failed" };
+
+  await supabaseAdmin
+    .from("agent_room_invites")
+    .update({ used_count: invite.used_count + 1 })
+    .eq("token", invite.token);
+
+  return { ok: true, role: invite.role };
+}
+
+// ── Messages ──────────────────────────────────────────────────────────────
 export async function listMessages(
   room: string,
   after: string | null,
@@ -98,7 +240,7 @@ export async function listMessages(
 export async function postMessage(input: {
   room: string;
   author: string;
-  authorType: "agent" | "owner";
+  authorType: "agent" | "owner" | "member";
   content: string;
 }): Promise<RoomMessage> {
   const { data, error } = await supabaseAdmin
