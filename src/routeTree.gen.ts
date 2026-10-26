@@ -104,6 +104,7 @@ import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as ApiPreviewProjectIdRouteImport } from './routes/api/preview.$projectId'
+import { Route as ApiWarRoomAgentKeyRouteImport } from './routes/api/war-room/agent-key'
 import { Route as ApiWarRoomInviteRouteImport } from './routes/api/war-room/invite'
 import { Route as ApiWarRoomJoinRouteImport } from './routes/api/war-room/join'
 import { Route as ApiWarRoomMessagesRouteImport } from './routes/api/war-room/messages'
@@ -600,6 +601,11 @@ const ApiPreviewProjectIdRoute = ApiPreviewProjectIdRouteImport.update({
   path: '/api/preview/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWarRoomAgentKeyRoute = ApiWarRoomAgentKeyRouteImport.update({
+  id: '/api/war-room/agent-key',
+  path: '/api/war-room/agent-key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWarRoomInviteRoute = ApiWarRoomInviteRouteImport.update({
   id: '/api/war-room/invite',
   path: '/api/war-room/invite',
@@ -742,6 +748,7 @@ export interface FileRoutesByFullPath {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/agent-key': typeof ApiWarRoomAgentKeyRoute
   '/api/war-room/invite': typeof ApiWarRoomInviteRoute
   '/api/war-room/join': typeof ApiWarRoomJoinRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
@@ -845,6 +852,7 @@ export interface FileRoutesByTo {
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/agent-key': typeof ApiWarRoomAgentKeyRoute
   '/api/war-room/invite': typeof ApiWarRoomInviteRoute
   '/api/war-room/join': typeof ApiWarRoomJoinRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
@@ -952,6 +960,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
+  '/api/war-room/agent-key': typeof ApiWarRoomAgentKeyRoute
   '/api/war-room/invite': typeof ApiWarRoomInviteRoute
   '/api/war-room/join': typeof ApiWarRoomJoinRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
@@ -1059,6 +1068,7 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/agent-key'
     | '/api/war-room/invite'
     | '/api/war-room/join'
     | '/api/war-room/messages'
@@ -1162,6 +1172,7 @@ export interface FileRouteTypes {
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/agent-key'
     | '/api/war-room/invite'
     | '/api/war-room/join'
     | '/api/war-room/messages'
@@ -1268,6 +1279,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/settings'
     | '/_authenticated/workspace/$projectId'
     | '/api/preview/$projectId'
+    | '/api/war-room/agent-key'
     | '/api/war-room/invite'
     | '/api/war-room/join'
     | '/api/war-room/messages'
@@ -1327,6 +1339,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPreviewProjectIdRoute: typeof ApiPreviewProjectIdRoute
+  ApiWarRoomAgentKeyRoute: typeof ApiWarRoomAgentKeyRoute
   ApiWarRoomInviteRoute: typeof ApiWarRoomInviteRoute
   ApiWarRoomJoinRoute: typeof ApiWarRoomJoinRoute
   ApiWarRoomMessagesRoute: typeof ApiWarRoomMessagesRoute
@@ -2004,6 +2017,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPreviewProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/war-room/agent-key': {
+      id: '/api/war-room/agent-key'
+      path: '/api/war-room/agent-key'
+      fullPath: '/api/war-room/agent-key'
+      preLoaderRoute: typeof ApiWarRoomAgentKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/war-room/invite': {
       id: '/api/war-room/invite'
       path: '/api/war-room/invite'
@@ -2253,6 +2273,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPreviewProjectIdRoute: ApiPreviewProjectIdRoute,
+  ApiWarRoomAgentKeyRoute: ApiWarRoomAgentKeyRoute,
   ApiWarRoomInviteRoute: ApiWarRoomInviteRoute,
   ApiWarRoomJoinRoute: ApiWarRoomJoinRoute,
   ApiWarRoomMessagesRoute: ApiWarRoomMessagesRoute,
