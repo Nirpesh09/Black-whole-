@@ -52,6 +52,7 @@ export type Database = {
         id: string
         invited_by: string | null
         joined_at: string
+        last_seen: string | null
         role: string
       }
       Insert: {
@@ -61,6 +62,7 @@ export type Database = {
         id?: string
         invited_by?: string | null
         joined_at?: string
+        last_seen?: string | null
         role?: string
       }
       Update: {
@@ -70,6 +72,7 @@ export type Database = {
         id?: string
         invited_by?: string | null
         joined_at?: string
+        last_seen?: string | null
         role?: string
       }
       Relationships: []
@@ -97,6 +100,9 @@ export type Database = {
     }
     agent_room_messages: {
       Row: {
+        attachment_name: string | null
+        attachment_type: string | null
+        attachment_url: string | null
         author: string
         author_type: string
         content: string
@@ -105,6 +111,9 @@ export type Database = {
         room: string
       }
       Insert: {
+        attachment_name?: string | null
+        attachment_type?: string | null
+        attachment_url?: string | null
         author: string
         author_type?: string
         content: string
@@ -113,6 +122,9 @@ export type Database = {
         room?: string
       }
       Update: {
+        attachment_name?: string | null
+        attachment_type?: string | null
+        attachment_url?: string | null
         author?: string
         author_type?: string
         content?: string

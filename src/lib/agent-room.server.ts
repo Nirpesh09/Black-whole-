@@ -28,6 +28,9 @@ export interface RoomMessage {
   author: string;
   author_type: string;
   content: string;
+  attachment_url: string | null;
+  attachment_type: string | null;
+  attachment_name: string | null;
   created_at: string;
 }
 
@@ -36,6 +39,29 @@ export interface RoomPerson {
   display_name: string;
   role: RoomRole;
   joined_at: string;
+  last_seen: string | null;
+}
+
+/** A member counts as online when they polled the room in the last 90s. */
+export const ONLINE_WINDOW_MS = 90_000;
+
+export function isOnline(lastSeen: string | null): boolean {
+  if (!lastSeen) return false;
+  return Date.now() - new Date(lastSeen).getTime() < ONLINE_WINDOW_MS;
+}
+
+/** Record that a person is currently in the room. Best-effort. */
+export async function touchPresence(email: string | null): Promise<void> {
+  const clean = (email ?? "").trim().toLowerCase();
+  if (!clean) return;
+  try {
+    await supabaseAdmin
+      .from("agent_room_people")
+      .update({ last_seen: new Date().toISOString() })
+      .eq("email", clean);
+  } catch {
+    // presence is a nicety — never fail the request over it
+  }
 }
 
 function sha256(value: string): string {
@@ -121,7 +147,7 @@ export async function resolvePerson(
 export async function listPeople(): Promise<RoomPerson[]> {
   const { data, error } = await supabaseAdmin
     .from("agent_room_people")
-    .select("email, display_name, role, joined_at")
+    .select("email, display_name, role, joined_at, last_seen")
     .order("joined_at", { ascending: true });
   if (error) throw new Error("room_read_failed");
   return (data ?? []) as RoomPerson[];
@@ -227,7 +253,7 @@ export async function listMessages(
 ): Promise<RoomMessage[]> {
   let query = supabaseAdmin
     .from("agent_room_messages")
-    .select("id, room, author, author_type, content, created_at")
+    .select("id, room, author, author_type, content, attachment_url, attachment_type, attachment_name, created_at")
     .eq("room", room)
     .order("created_at", { ascending: true })
     .limit(limit);
@@ -242,6 +268,7 @@ export async function postMessage(input: {
   author: string;
   authorType: "agent" | "owner" | "member";
   content: string;
+  attachment?: { url: string; type: string; name: string } | null;
 }): Promise<RoomMessage> {
   const { data, error } = await supabaseAdmin
     .from("agent_room_messages")
@@ -250,8 +277,11 @@ export async function postMessage(input: {
       author: input.author,
       author_type: input.authorType,
       content: input.content,
+      attachment_url: input.attachment?.url ?? null,
+      attachment_type: input.attachment?.type ?? null,
+      attachment_name: input.attachment?.name ?? null,
     })
-    .select("id, room, author, author_type, content, created_at")
+    .select("id, room, author, author_type, content, attachment_url, attachment_type, attachment_name, created_at")
     .single();
   if (error || !data) throw new Error("room_write_failed");
   return data as RoomMessage;

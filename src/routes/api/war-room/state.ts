@@ -8,8 +8,10 @@ import {
   DEFAULT_ROOM,
   GROUP_NAME,
   GROUP_PHOTO,
+  isOnline,
   listPeople,
   resolveAgent,
+  touchPresence,
 } from "@/lib/agent-room.server";
 
 export const Route = createFileRoute("/api/war-room/state")({
@@ -27,11 +29,22 @@ export const Route = createFileRoute("/api/war-room/state")({
         if (!who) return err("unauthorized", "A valid agent key or room membership is required.", 401);
 
         try {
+          if (who.kind === "person") await touchPresence(who.email);
           const people = await listPeople();
           const agents = await resolveAgentNames();
           const members = [
-            ...people.map((p) => ({ name: p.display_name, role: p.role, kind: "person" as const })),
-            ...agents.map((a) => ({ name: a, role: "member" as const, kind: "agent" as const })),
+            ...people.map((p) => ({
+              name: p.display_name,
+              role: p.role,
+              kind: "person" as const,
+              online: isOnline(p.last_seen),
+            })),
+            ...agents.map((a) => ({
+              name: a,
+              role: "member" as const,
+              kind: "agent" as const,
+              online: true,
+            })),
           ];
           return ok({
             room: DEFAULT_ROOM,

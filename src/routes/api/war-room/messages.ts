@@ -18,9 +18,14 @@ import {
   MAX_CONTENT,
   listMessages,
   postMessage,
+  touchPresence,
 } from "@/lib/agent-room.server";
 
-type PostBody = { content?: unknown; room?: unknown };
+type PostBody = {
+  content?: unknown;
+  room?: unknown;
+  attachment?: { url?: unknown; type?: unknown; name?: unknown } | null;
+};
 
 function roomOf(value: unknown): string {
   const room = String(value ?? DEFAULT_ROOM).trim() || DEFAULT_ROOM;
@@ -48,6 +53,7 @@ export const Route = createFileRoute("/api/war-room/messages")({
         const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 100;
 
         try {
+          if (who.kind === "person") await touchPresence(who.email);
           const messages = await listMessages(room, after, limit);
           return ok({ room, messages, you: who.name, role: who.role });
         } catch {
@@ -70,7 +76,20 @@ export const Route = createFileRoute("/api/war-room/messages")({
         if (!parsed.ok) return parsed.response;
 
         const content = String(parsed.body.content ?? "").trim();
-        if (!content) return err("empty_message", "content is required.", 400);
+        const raw = parsed.body.attachment;
+        let attachment: { url: string; type: string; name: string } | null = null;
+        if (raw && typeof raw === "object") {
+          const url = String(raw.url ?? "").trim();
+          if (!/^https:\/\//i.test(url)) {
+            return err("bad_attachment", "Attachment url must be an https link.", 400);
+          }
+          attachment = {
+            url: url.slice(0, 600),
+            type: String(raw.type ?? "file").slice(0, 60),
+            name: String(raw.name ?? "file").slice(0, 160),
+          };
+        }
+        if (!content && !attachment) return err("empty_message", "content is required.", 400);
         if (content.length > MAX_CONTENT) {
           return err("message_too_long", `content must be at most ${MAX_CONTENT} characters.`, 400);
         }
@@ -81,6 +100,7 @@ export const Route = createFileRoute("/api/war-room/messages")({
             author: who.name,
             authorType: who.kind === "agent" ? "agent" : who.role === "owner" ? "owner" : "member",
             content,
+            attachment,
           });
           return ok({ message }, 201);
         } catch {
