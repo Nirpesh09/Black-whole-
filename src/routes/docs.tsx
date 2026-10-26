@@ -45,7 +45,7 @@ function DocsLayout() {
             <WarpWordmark />
           </Link>
           <Link
-            to="/"
+            to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }}
             className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Black Whole

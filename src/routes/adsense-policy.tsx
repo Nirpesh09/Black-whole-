@@ -158,7 +158,7 @@ function AdsensePolicy() {
         <Link to="/terms" className="text-primary hover:underline">
           Terms of Service
         </Link>
-        <Link to="/" className="text-muted-foreground hover:underline">
+        <Link to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }} className="text-muted-foreground hover:underline">
           Back to Black Whole
         </Link>
       </div>

@@ -62,7 +62,7 @@ function PlayGamePage() {
           workshop stay private until their creator publishes them.
         </p>
         <Link
-          to="/"
+          to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }}
           className="mt-4 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
         >
           Back to Black Whole

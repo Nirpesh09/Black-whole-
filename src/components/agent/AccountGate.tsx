@@ -62,7 +62,7 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
             Sign out
           </button>
           <div className="mt-3">
-            <Link to="/" className="text-sm text-[#6366F1] underline">Back to home</Link>
+            <Link to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }} className="text-sm text-[#6366F1] underline">Back to home</Link>
           </div>
         </div>
       </div>

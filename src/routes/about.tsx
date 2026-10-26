@@ -60,7 +60,7 @@ function AboutPage() {
       <header className="sticky top-0 z-40 border-b border-[#F0EDE8] bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-4 px-6 py-4">
           <Link
-            to="/"
+            to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }}
             className="flex items-center gap-2 text-sm text-[#78716C] transition-colors hover:text-[#1C1917]"
           >
             <ArrowLeft className="h-4 w-4" /> Home

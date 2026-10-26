@@ -46,7 +46,7 @@ function PeoplePage() {
     <div className="min-h-screen bg-background">
       <div className="mx-auto w-full max-w-5xl px-6 py-10">
         <Link
-          to="/"
+          to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }}
           className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" /> Back

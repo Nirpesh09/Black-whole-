@@ -113,7 +113,7 @@ function PricingPage() {
           <WarpWordmark />
         </Link>
         <Link
-          to="/"
+          to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }}
           className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm opacity-70 transition hover:opacity-100"
         >
           <ArrowLeft className="h-4 w-4" /> Home
