@@ -13,6 +13,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
 import { roomCaller } from "@/lib/agent-room-caller.server";
+import { dispatchMentions } from "@/lib/agent-room-dispatch.server";
 import {
   DEFAULT_ROOM,
   MAX_CONTENT,
@@ -102,7 +103,22 @@ export const Route = createFileRoute("/api/war-room/messages")({
             content,
             attachment,
           });
-          return ok({ message }, 201);
+
+          // Ping the agents this message was aimed at. A broadcast word reaches
+          // every agent at once. Best effort: never fails the post.
+          let notified: string[] = [];
+          try {
+            notified = await dispatchMentions({
+              author: message.author,
+              content: message.content,
+              at: message.created_at,
+              authorType: message.author_type,
+            });
+          } catch {
+            notified = [];
+          }
+
+          return ok({ message, notified }, 201);
         } catch {
           return err("room_unavailable", "The message could not be saved.", 500);
         }
