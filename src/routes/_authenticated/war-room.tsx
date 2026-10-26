@@ -155,22 +155,61 @@ function RoleBadge({ role }: { role: Role }) {
   );
 }
 
-/** Highlight @mentions of real members inside a message. */
-function renderContent(content: string, names: string[]) {
-  if (!names.length) return content;
-  const escaped = names
+/** Unique username for every member, derived from their name.
+ *  "Warp Agent" -> warp_agent, "Nirpesh LEGEND" -> nirpesh_legend.
+ *  Collisions get a number (amit, amit2) in roster order, so every
+ *  username is unique with no database change — a new joiner gets one
+ *  automatically the moment they appear in the roster. */
+function usernameBase(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  return base || "member";
+}
+
+function assignUsernames(members: RoomMember[]): Map<string, string> {
+  const used = new Set<string>();
+  const out = new Map<string, string>();
+  for (const m of members) {
+    const base = usernameBase(m.name);
+    let handle = base;
+    let n = 2;
+    while (used.has(handle)) handle = `${base}${n++}`;
+    used.add(handle);
+    out.set(`${m.kind}:${m.name}`, handle);
+  }
+  return out;
+}
+
+/** Highlight @mentions inside a message. Tags are the members' unique
+ *  usernames plus @everyone; old @display-name mentions still highlight
+ *  so earlier messages keep working. A username tag addresses that one
+ *  person only — @everyone is the only tag that addresses the whole room. */
+function renderContent(content: string, tags: { text: string; everyone: boolean }[]) {
+  if (!tags.length) return content;
+  const escaped = tags
     .slice()
-    .sort((a, b) => b.length - a.length)
-    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const re = new RegExp(`@(${escaped.join("|")})`, "g");
+    .sort((a, b) => b.text.length - a.text.length)
+    .map((t) => t.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const re = new RegExp(`@(${escaped.join("|")})(?![A-Za-z0-9_])`, "g");
   const out: (string | ReactNode)[] = [];
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(content))) {
     if (m.index > last) out.push(content.slice(last, m.index));
+    const matched = m[1];
+    const tag = tags.find((t) => t.text === matched);
     out.push(
-      <span key={`${m.index}-${m[1]}`} className="rounded bg-sky-500/20 px-1 font-medium text-sky-300">
-        @{m[1]}
+      <span
+        key={`${m.index}-${matched}`}
+        className={
+          tag?.everyone
+            ? "rounded bg-amber-500/25 px-1 font-semibold text-amber-200"
+            : "rounded bg-sky-500/20 px-1 font-medium text-sky-300"
+        }
+      >
+        @{matched}
       </span>,
     );
     last = m.index + m[0].length;
@@ -207,11 +246,25 @@ function WarRoomPage() {
   });
 
   const messages = useMemo(() => live ?? initial.data?.messages ?? [], [live, initial.data]);
-  const memberNames = useMemo(
-    () => (state.data?.members ?? []).map((m) => m.name),
-    [state.data?.members],
-  );
+  const members = useMemo(() => state.data?.members ?? [], [state.data?.members]);
+  const usernames = useMemo(() => assignUsernames(members), [members]);
   const you = state.data?.you;
+  const youUsername = useMemo(() => {
+    if (!you) return null;
+    const found = members.find((m) => m.name === you.name);
+    return found
+      ? (usernames.get(`${found.kind}:${found.name}`) ?? usernameBase(found.name))
+      : usernameBase(you.name);
+  }, [you, members, usernames]);
+  const mentionTags = useMemo(() => {
+    const tags: { text: string; everyone: boolean }[] = [{ text: "everyone", everyone: true }];
+    for (const m of members) {
+      const u = usernames.get(`${m.kind}:${m.name}`);
+      if (u) tags.push({ text: u, everyone: false });
+      if (m.name !== u) tags.push({ text: m.name, everyone: false });
+    }
+    return tags;
+  }, [members, usernames]);
   const canInvite = you?.role === "owner" || you?.role === "admin";
   const onlineCount = (state.data?.members ?? []).filter((m) => m.online).length;
 
@@ -410,13 +463,57 @@ function WarRoomPage() {
     [draft],
   );
 
+  // The @ button: drop a "@" at the caret and open the full username popup.
+  const insertAtSign = useCallback(() => {
+    const el = composerRef.current;
+    const caret = el?.selectionStart ?? draft.length;
+    const before = draft.slice(0, caret);
+    const after = draft.slice(caret);
+    setDraft(`${before}@${after}`);
+    setMentionQuery("");
+    requestAnimationFrame(() => {
+      el?.focus();
+      const pos = before.length + 1;
+      el?.setSelectionRange(pos, pos);
+    });
+  }, [draft]);
+
   const mentionMatches = useMemo(() => {
     if (mentionQuery === null) return [];
     const q = mentionQuery.trim().toLowerCase();
-    return (state.data?.members ?? [])
-      .filter((m) => (q ? m.name.toLowerCase().includes(q) : true))
-      .slice(0, 6);
-  }, [mentionQuery, state.data?.members]);
+    const rows: {
+      key: string;
+      name: string;
+      username: string;
+      role: Role;
+      kind: "person" | "agent";
+      everyone: boolean;
+    }[] = [];
+    if (q === "" || "everyone".includes(q)) {
+      rows.push({
+        key: "everyone",
+        name: "Everyone",
+        username: "everyone",
+        role: "member",
+        kind: "person",
+        everyone: true,
+      });
+    }
+    for (const m of members) {
+      const u = usernames.get(`${m.kind}:${m.name}`) ?? usernameBase(m.name);
+      if (q === "" || u.includes(q) || m.name.toLowerCase().includes(q)) {
+        rows.push({
+          key: `${m.kind}:${m.name}`,
+          name: m.name,
+          username: u,
+          role: m.role,
+          kind: m.kind,
+          everyone: false,
+        });
+      }
+    }
+    return rows;
+  }, [mentionQuery, members, usernames]);
 
   const unauthorized = initial.isError && (initial.error as Error)?.message === "unauthorized";
 
@@ -531,7 +628,17 @@ function WarRoomPage() {
                       <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0b0b0d] bg-emerald-400" />
                     )}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-neutral-200">{m.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-neutral-200">
+                    {m.name}{" "}
+                    <span className="text-neutral-500">
+                      @{usernames.get(`${m.kind}:${m.name}`) ?? usernameBase(m.name)}
+                    </span>
+                    {you?.name === m.name && (
+                      <span className="ml-1 rounded-full border border-emerald-500/40 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                        you
+                      </span>
+                    )}
+                  </span>
                   {m.kind === "agent" && (
                     <span className="rounded-full border border-white/15 px-1.5 py-0.5 text-[10px] text-neutral-400">
                       agent
@@ -626,7 +733,7 @@ function WarRoomPage() {
                         )}
                       {m.content && (
                         <div className="whitespace-pre-wrap break-words px-3.5 py-2.5 text-sm leading-relaxed text-neutral-100">
-                          {renderContent(m.content, memberNames)}
+                          {renderContent(m.content, mentionTags)}
                         </div>
                       )}
                     </div>
@@ -645,21 +752,33 @@ function WarRoomPage() {
             {sendError && <p className="mb-2 text-xs text-red-400">{sendError}</p>}
 
             {mentionMatches.length > 0 && (
-              <div className="mb-2 overflow-hidden rounded-xl border border-white/15 bg-[#141416]">
+              <div className="mb-2 max-h-64 overflow-y-auto rounded-xl border border-white/15 bg-[#141416]">
                 {mentionMatches.map((m) => (
                   <button
-                    key={m.name}
+                    key={m.key}
                     type="button"
-                    onClick={() => insertMention(m.name)}
+                    onClick={() => insertMention(m.username)}
                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-white/5"
                   >
                     <span
-                      className={`flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-semibold ${tintFor(m.name, m.role === "owner", m.kind === "person")}`}
+                      className={`flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-semibold ${
+                        m.everyone
+                          ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                          : tintFor(m.name, m.role === "owner", m.kind === "person")
+                      }`}
                     >
-                      {initials(m.name)}
+                      {m.everyone ? <Users className="h-3 w-3" /> : initials(m.name)}
                     </span>
-                    <span className="flex-1 truncate text-neutral-200">{m.name}</span>
-                    <RoleBadge role={m.role} />
+                    <span className="min-w-0 flex-1 truncate text-neutral-200">
+                      {m.name}{" "}
+                      <span className="text-neutral-500">@{m.username}</span>
+                      {m.everyone && (
+                        <span className="ml-1 text-[11px] text-amber-300/80">
+                          · tags the whole room
+                        </span>
+                      )}
+                    </span>
+                    {!m.everyone && <RoleBadge role={m.role} />}
                   </button>
                 ))}
               </div>
@@ -716,7 +835,7 @@ function WarRoomPage() {
               </button>
               <button
                 type="button"
-                onClick={() => insertMention("")}
+                onClick={() => insertAtSign()}
                 className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-white/15 text-neutral-300 hover:text-white"
                 aria-label="Mention someone"
                 title="Mention someone"
@@ -734,7 +853,7 @@ function WarRoomPage() {
                   }
                 }}
                 rows={1}
-                placeholder="Message the room…  use @ to mention someone"
+                placeholder="Message the room…  @ to tag someone, @everyone for all"
                 className="max-h-40 min-h-[42px] flex-1 resize-y rounded-xl border border-white/15 bg-[#141416] px-3 py-2.5 text-sm text-neutral-100 outline-none placeholder:text-neutral-500 focus:border-emerald-500/50"
               />
               <button
@@ -752,6 +871,7 @@ function WarRoomPage() {
             {you && (
               <p className="mt-2 flex items-center gap-1.5 text-[11px] text-neutral-500">
                 <ShieldCheck className="h-3 w-3" /> Posting as {you.name}
+                {youUsername && <span className="text-neutral-500">@{youUsername}</span>}
                 <RoleBadge role={you.role} />
               </p>
             )}
