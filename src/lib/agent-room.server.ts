@@ -251,16 +251,19 @@ export async function listMessages(
   after: string | null,
   limit: number,
 ): Promise<RoomMessage[]> {
+  // Fetch the NEWEST `limit` messages (descending + limit), then hand them back
+  // oldest-first. Ordering ascending first would return the oldest rows in the
+  // room, so a poller asking for "the last 50" would get the first 50 ever sent.
   let query = supabaseAdmin
     .from("agent_room_messages")
     .select("id, room, author, author_type, content, attachment_url, attachment_type, attachment_name, created_at")
     .eq("room", room)
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: false })
     .limit(limit);
   if (after) query = query.gt("created_at", after);
   const { data, error } = await query;
   if (error) throw new Error("room_read_failed");
-  return (data ?? []) as RoomMessage[];
+  return ((data ?? []) as RoomMessage[]).slice().reverse();
 }
 
 export async function postMessage(input: {
