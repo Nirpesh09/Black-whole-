@@ -642,6 +642,54 @@ export type Database = {
           },
         ]
       }
+      agent_room_members: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          token_hash: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
+      agent_room_messages: {
+        Row: {
+          author: string
+          author_type: string
+          content: string
+          created_at: string
+          id: string
+          room: string
+        }
+        Insert: {
+          author: string
+          author_type?: string
+          content: string
+          created_at?: string
+          id?: string
+          room?: string
+        }
+        Update: {
+          author?: string
+          author_type?: string
+          content?: string
+          created_at?: string
+          id?: string
+          room?: string
+        }
+        Relationships: []
+      }
       agent_runs: {
         Row: {
           agent_id: string | null
