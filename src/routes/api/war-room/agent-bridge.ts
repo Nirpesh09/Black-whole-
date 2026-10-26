@@ -71,8 +71,16 @@ export const Route = createFileRoute("/api/war-room/agent-bridge")({
           }
 
           return err("bad_action", "action must be read or say.", 400);
-        } catch {
-          return err("room_unavailable", "The room could not be reached.", 500);
+        } catch (error) {
+          // The token holder is the only caller, so the underlying cause is
+          // surfaced instead of being swallowed — otherwise a schema or key
+          // fault looks identical to an outage every time.
+          const detail = error instanceof Error ? error.message : String(error);
+          return err(
+            "room_unavailable",
+            `The room could not be reached: ${detail.slice(0, 300)}`,
+            500,
+          );
         }
       },
     },

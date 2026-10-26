@@ -34,10 +34,12 @@ function usernameBase(name: string): string {
 type RoomAgent = { name: string; username: string };
 
 async function listAgents(): Promise<RoomAgent[]> {
+  // agent_room_members has no joined_at column in the live database, so order
+  // by created_at and never let roster ordering break a post.
   const { data, error } = await supabaseAdmin
     .from("agent_room_members")
-    .select("name, joined_at")
-    .order("joined_at", { ascending: true });
+    .select("name, created_at")
+    .order("created_at", { ascending: true });
   if (error || !data) return [];
   const used = new Set<string>();
   return (data as { name: string }[]).map((r) => {
