@@ -757,7 +757,7 @@ function WarRoomPage() {
                   <button
                     key={m.key}
                     type="button"
-                    onClick={() => insertMention(m.username)}
+                    onClick={() => insertMention(m.everyone ? "everyone" : m.name)}
                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-white/5"
                   >
                     <span

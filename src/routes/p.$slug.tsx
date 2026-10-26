@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getPublishedSite } from "@/lib/public.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,6 +41,7 @@ export const Route = createFileRoute("/p/$slug")({
 
 function PublishedSite() {
   const site = Route.useLoaderData();
+  const router = useRouter();
   const [isOwner, setIsOwner] = useState(false);
   // The badge is removed for paid plans — Premium included, since it is a strict
   // superset of Pro. Resolved for the signed-in viewer, so an owner looking at
@@ -53,8 +54,41 @@ function PublishedSite() {
   }, [site.owner_id]);
 
 
+  // A published site fills the viewport, so without an explicit control the only
+  // way out is the browser's own Back — which lands on whatever the tab opened
+  // with, usually the homepage. Go back through real history when there is any,
+  // and otherwise fall back to the showcase, which is where visitors arrive from.
+  const goBack = () => {
+    if (window.history.length > 1) {
+      router.history.back();
+      return;
+    }
+    router.navigate({ to: "/showcase" });
+  };
+
   return (
     <div className="min-h-screen bg-white">
+      <button
+        type="button"
+        onClick={goBack}
+        aria-label="Back to the previous page"
+        className="fixed left-3 top-3 z-50 flex items-center gap-1.5 rounded-full border border-black/10 bg-white/90 px-3 py-1.5 text-sm font-medium text-neutral-800 shadow-sm backdrop-blur transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-4 w-4"
+        >
+          <path d="M19 12H5" />
+          <path d="m12 19-7-7 7-7" />
+        </svg>
+        Back
+      </button>
       <iframe
         title={site.name ?? "Published site"}
         srcDoc={site.html ?? ""}
