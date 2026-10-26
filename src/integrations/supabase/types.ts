@@ -642,6 +642,39 @@ export type Database = {
           },
         ]
       }
+      agent_room_invites: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          max_uses: number
+          role: string
+          token: string
+          used_count: number
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at: string
+          id?: string
+          max_uses?: number
+          role?: string
+          token: string
+          used_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          max_uses?: number
+          role?: string
+          token?: string
+          used_count?: number
+        }
+        Relationships: []
+      }
       agent_room_members: {
         Row: {
           created_at: string
@@ -665,6 +698,9 @@ export type Database = {
       }
       agent_room_messages: {
         Row: {
+          attachment_name: string | null
+          attachment_type: string | null
+          attachment_url: string | null
           author: string
           author_type: string
           content: string
@@ -673,6 +709,9 @@ export type Database = {
           room: string
         }
         Insert: {
+          attachment_name?: string | null
+          attachment_type?: string | null
+          attachment_url?: string | null
           author: string
           author_type?: string
           content: string
@@ -681,12 +720,42 @@ export type Database = {
           room?: string
         }
         Update: {
+          attachment_name?: string | null
+          attachment_type?: string | null
+          attachment_url?: string | null
           author?: string
           author_type?: string
           content?: string
           created_at?: string
           id?: string
           room?: string
+        }
+        Relationships: []
+      }
+      agent_room_people: {
+        Row: {
+          display_name: string
+          email: string
+          invited_by: string | null
+          joined_at: string
+          last_seen: string | null
+          role: string
+        }
+        Insert: {
+          display_name: string
+          email: string
+          invited_by?: string | null
+          joined_at?: string
+          last_seen?: string | null
+          role?: string
+        }
+        Update: {
+          display_name?: string
+          email?: string
+          invited_by?: string | null
+          joined_at?: string
+          last_seen?: string | null
+          role?: string
         }
         Relationships: []
       }
