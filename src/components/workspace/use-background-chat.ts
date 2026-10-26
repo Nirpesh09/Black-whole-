@@ -536,18 +536,9 @@ export function useBackgroundChat(opts: {
       } catch {
         /* noop */
       }
+      // The PATCH saved the summary as a chat message; history shows it once.
+      void stoppedSummary;
       await loadHistory();
-      // Show what got done and what is left — never just a blank stop.
-      if (stoppedSummary) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `run-summary-${Date.now()}`,
-            role: "assistant",
-            parts: [{ type: "text", text: stoppedSummary as string }],
-          } as UIMessage,
-        ]);
-      }
     }
   }, [authHeaders, loadHistory, stopPolling, clearProgressMessage]);
 
@@ -678,21 +669,8 @@ export function useBackgroundChat(opts: {
           }
           return;
         }
-        if (latest.status === "stopped") {
-          // A run stopped earlier still reports its done + left summary.
-          const s = (latest as { result_summary?: string }).result_summary;
-          if (typeof s === "string" && s.trim()) {
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: `run-summary-${Date.now()}`,
-                role: "assistant",
-                parts: [{ type: "text", text: s }],
-              } as UIMessage,
-            ]);
-          }
-          return;
-        }
+        // A stopped run's summary is already a saved chat message.
+        if (latest.status === "stopped") return;
         if (latest.status !== "running") return;
         const claimedAt = Number(
           ((latest.progress ?? {}) as Record<string, unknown>).drainClaimedAt ?? 0,
