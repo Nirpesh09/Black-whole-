@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { GlassAuth } from "@/components/auth/GlassAuth";
 import { verifyEmailSecure } from "@/lib/security.functions";
+import { appUrl, isMarketingHost } from "@/lib/app-host";
 
 
 export const Route = createFileRoute("/auth")({
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/auth")({
         content: "Describe an idea. Watch it become a real, published website.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://blackwhole.online/auth" }],
+    links: [{ rel: "canonical", href: "https://app.blackwhole.online/auth" }],
   }),
   component: AuthPage,
 });
@@ -48,6 +49,15 @@ function AuthPage() {
   const { redirect: redirectParam, verify, email } = Route.useSearch();
   const target = safeRedirect(redirectParam);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
+
+  // Sign-in lives on the app subdomain: bounce main-site visitors there,
+  // keeping any ?redirect= / ?verify= / ?email= params. Sessions are stored
+  // per origin, so signing in must happen on the same origin as the app.
+  useEffect(() => {
+    if (isMarketingHost()) {
+      window.location.replace(appUrl(`/auth${window.location.search}`));
+    }
+  }, []);
 
 
   // Someone clicked "Verify my email" in their inbox: confirm the code,
