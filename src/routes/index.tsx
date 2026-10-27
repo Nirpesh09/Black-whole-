@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Menu } from "lucide-react";
 import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
@@ -10,6 +10,7 @@ import { PromptBar } from "@/components/ui/PromptBar";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
+import { appUrl, isAppHost, isMarketingHost } from "@/lib/app-host";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
