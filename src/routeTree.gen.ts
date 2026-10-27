@@ -51,6 +51,7 @@ import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authentic
 import { Route as ApiAgentBackgroundRouteImport } from './routes/api/agent-background'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-assets'
 import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
 import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
 import { Route as ApiSiteViewRouteImport } from './routes/api/site-view'
@@ -105,9 +106,12 @@ import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as ApiPreviewProjectIdRouteImport } from './routes/api/preview.$projectId'
 import { Route as ApiWarRoomAgentBridgeRouteImport } from './routes/api/war-room/agent-bridge'
+import { Route as ApiWarRoomAvatarRouteImport } from './routes/api/war-room/avatar'
 import { Route as ApiWarRoomInviteRouteImport } from './routes/api/war-room/invite'
 import { Route as ApiWarRoomJoinRouteImport } from './routes/api/war-room/join'
+import { Route as ApiWarRoomKickRouteImport } from './routes/api/war-room/kick'
 import { Route as ApiWarRoomMessagesRouteImport } from './routes/api/war-room/messages'
+import { Route as ApiWarRoomRoleRouteImport } from './routes/api/war-room/role'
 import { Route as ApiWarRoomStateRouteImport } from './routes/api/war-room/state'
 import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
@@ -325,6 +329,11 @@ const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProjectAssetsRoute = ApiProjectAssetsRouteImport.update({
+  id: '/api/project-assets',
+  path: '/api/project-assets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiReportErrorRoute = ApiReportErrorRouteImport.update({
@@ -606,6 +615,11 @@ const ApiWarRoomAgentBridgeRoute = ApiWarRoomAgentBridgeRouteImport.update({
   path: '/api/war-room/agent-bridge',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWarRoomAvatarRoute = ApiWarRoomAvatarRouteImport.update({
+  id: '/api/war-room/avatar',
+  path: '/api/war-room/avatar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWarRoomInviteRoute = ApiWarRoomInviteRouteImport.update({
   id: '/api/war-room/invite',
   path: '/api/war-room/invite',
@@ -616,9 +630,19 @@ const ApiWarRoomJoinRoute = ApiWarRoomJoinRouteImport.update({
   path: '/api/war-room/join',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWarRoomKickRoute = ApiWarRoomKickRouteImport.update({
+  id: '/api/war-room/kick',
+  path: '/api/war-room/kick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWarRoomMessagesRoute = ApiWarRoomMessagesRouteImport.update({
   id: '/api/war-room/messages',
   path: '/api/war-room/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWarRoomRoleRoute = ApiWarRoomRoleRouteImport.update({
+  id: '/api/war-room/role',
+  path: '/api/war-room/role',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWarRoomStateRoute = ApiWarRoomStateRouteImport.update({
@@ -696,6 +720,7 @@ export interface FileRoutesByFullPath {
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
@@ -749,9 +774,12 @@ export interface FileRoutesByFullPath {
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
+  '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
   '/api/war-room/invite': typeof ApiWarRoomInviteRoute
   '/api/war-room/join': typeof ApiWarRoomJoinRoute
+  '/api/war-room/kick': typeof ApiWarRoomKickRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
+  '/api/war-room/role': typeof ApiWarRoomRoleRoute
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
@@ -800,6 +828,7 @@ export interface FileRoutesByTo {
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
@@ -853,9 +882,12 @@ export interface FileRoutesByTo {
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
+  '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
   '/api/war-room/invite': typeof ApiWarRoomInviteRoute
   '/api/war-room/join': typeof ApiWarRoomJoinRoute
+  '/api/war-room/kick': typeof ApiWarRoomKickRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
+  '/api/war-room/role': typeof ApiWarRoomRoleRoute
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
@@ -908,6 +940,7 @@ export interface FileRoutesById {
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
@@ -961,9 +994,12 @@ export interface FileRoutesById {
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
+  '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
   '/api/war-room/invite': typeof ApiWarRoomInviteRoute
   '/api/war-room/join': typeof ApiWarRoomJoinRoute
+  '/api/war-room/kick': typeof ApiWarRoomKickRoute
   '/api/war-room/messages': typeof ApiWarRoomMessagesRoute
+  '/api/war-room/role': typeof ApiWarRoomRoleRoute
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
@@ -1016,6 +1052,7 @@ export interface FileRouteTypes {
     | '/api/agent-background'
     | '/api/build-chat'
     | '/api/health'
+    | '/api/project-assets'
     | '/api/report-error'
     | '/api/site-alert'
     | '/api/site-view'
@@ -1069,9 +1106,12 @@ export interface FileRouteTypes {
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
     | '/api/war-room/agent-bridge'
+    | '/api/war-room/avatar'
     | '/api/war-room/invite'
     | '/api/war-room/join'
+    | '/api/war-room/kick'
     | '/api/war-room/messages'
+    | '/api/war-room/role'
     | '/api/war-room/state'
     | '/agent/'
     | '/api/public/vercel/callback'
@@ -1120,6 +1160,7 @@ export interface FileRouteTypes {
     | '/api/agent-background'
     | '/api/build-chat'
     | '/api/health'
+    | '/api/project-assets'
     | '/api/report-error'
     | '/api/site-alert'
     | '/api/site-view'
@@ -1173,9 +1214,12 @@ export interface FileRouteTypes {
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
     | '/api/war-room/agent-bridge'
+    | '/api/war-room/avatar'
     | '/api/war-room/invite'
     | '/api/war-room/join'
+    | '/api/war-room/kick'
     | '/api/war-room/messages'
+    | '/api/war-room/role'
     | '/api/war-room/state'
     | '/agent'
     | '/api/public/vercel/callback'
@@ -1227,6 +1271,7 @@ export interface FileRouteTypes {
     | '/api/agent-background'
     | '/api/build-chat'
     | '/api/health'
+    | '/api/project-assets'
     | '/api/report-error'
     | '/api/site-alert'
     | '/api/site-view'
@@ -1280,9 +1325,12 @@ export interface FileRouteTypes {
     | '/_authenticated/workspace/$projectId'
     | '/api/preview/$projectId'
     | '/api/war-room/agent-bridge'
+    | '/api/war-room/avatar'
     | '/api/war-room/invite'
     | '/api/war-room/join'
+    | '/api/war-room/kick'
     | '/api/war-room/messages'
+    | '/api/war-room/role'
     | '/api/war-room/state'
     | '/_authenticated/agent/'
     | '/api/public/vercel/callback'
@@ -1324,6 +1372,7 @@ export interface RootRouteChildren {
   ApiAgentBackgroundRoute: typeof ApiAgentBackgroundRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiProjectAssetsRoute: typeof ApiProjectAssetsRoute
   ApiReportErrorRoute: typeof ApiReportErrorRoute
   ApiSiteAlertRoute: typeof ApiSiteAlertRoute
   ApiSiteViewRoute: typeof ApiSiteViewRoute
@@ -1340,9 +1389,12 @@ export interface RootRouteChildren {
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPreviewProjectIdRoute: typeof ApiPreviewProjectIdRoute
   ApiWarRoomAgentBridgeRoute: typeof ApiWarRoomAgentBridgeRoute
+  ApiWarRoomAvatarRoute: typeof ApiWarRoomAvatarRoute
   ApiWarRoomInviteRoute: typeof ApiWarRoomInviteRoute
   ApiWarRoomJoinRoute: typeof ApiWarRoomJoinRoute
+  ApiWarRoomKickRoute: typeof ApiWarRoomKickRoute
   ApiWarRoomMessagesRoute: typeof ApiWarRoomMessagesRoute
+  ApiWarRoomRoleRoute: typeof ApiWarRoomRoleRoute
   ApiWarRoomStateRoute: typeof ApiWarRoomStateRoute
   ApiPublicVercelCallbackRoute: typeof ApiPublicVercelCallbackRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -1644,6 +1696,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/project-assets': {
+      id: '/api/project-assets'
+      path: '/api/project-assets'
+      fullPath: '/api/project-assets'
+      preLoaderRoute: typeof ApiProjectAssetsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/report-error': {
@@ -2024,6 +2083,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWarRoomAgentBridgeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/war-room/avatar': {
+      id: '/api/war-room/avatar'
+      path: '/api/war-room/avatar'
+      fullPath: '/api/war-room/avatar'
+      preLoaderRoute: typeof ApiWarRoomAvatarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/war-room/invite': {
       id: '/api/war-room/invite'
       path: '/api/war-room/invite'
@@ -2038,11 +2104,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWarRoomJoinRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/war-room/kick': {
+      id: '/api/war-room/kick'
+      path: '/api/war-room/kick'
+      fullPath: '/api/war-room/kick'
+      preLoaderRoute: typeof ApiWarRoomKickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/war-room/messages': {
       id: '/api/war-room/messages'
       path: '/api/war-room/messages'
       fullPath: '/api/war-room/messages'
       preLoaderRoute: typeof ApiWarRoomMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/war-room/role': {
+      id: '/api/war-room/role'
+      path: '/api/war-room/role'
+      fullPath: '/api/war-room/role'
+      preLoaderRoute: typeof ApiWarRoomRoleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/war-room/state': {
@@ -2258,6 +2338,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentBackgroundRoute: ApiAgentBackgroundRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiProjectAssetsRoute: ApiProjectAssetsRoute,
   ApiReportErrorRoute: ApiReportErrorRoute,
   ApiSiteAlertRoute: ApiSiteAlertRoute,
   ApiSiteViewRoute: ApiSiteViewRoute,
@@ -2274,9 +2355,12 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPreviewProjectIdRoute: ApiPreviewProjectIdRoute,
   ApiWarRoomAgentBridgeRoute: ApiWarRoomAgentBridgeRoute,
+  ApiWarRoomAvatarRoute: ApiWarRoomAvatarRoute,
   ApiWarRoomInviteRoute: ApiWarRoomInviteRoute,
   ApiWarRoomJoinRoute: ApiWarRoomJoinRoute,
+  ApiWarRoomKickRoute: ApiWarRoomKickRoute,
   ApiWarRoomMessagesRoute: ApiWarRoomMessagesRoute,
+  ApiWarRoomRoleRoute: ApiWarRoomRoleRoute,
   ApiWarRoomStateRoute: ApiWarRoomStateRoute,
   ApiPublicVercelCallbackRoute: ApiPublicVercelCallbackRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
