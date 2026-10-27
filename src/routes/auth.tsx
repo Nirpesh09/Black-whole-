@@ -50,6 +50,15 @@ function AuthPage() {
   const target = safeRedirect(redirectParam);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
 
+  // Sign-in lives on the app subdomain: bounce main-site visitors there,
+  // keeping any ?redirect= / ?verify= / ?email= params. Sessions are stored
+  // per origin, so signing in must happen on the same origin as the app.
+  useEffect(() => {
+    if (isMarketingHost()) {
+      window.location.replace(appUrl(`/auth${window.location.search}`));
+    }
+  }, []);
+
 
   // Someone clicked "Verify my email" in their inbox: confirm the code,
   // then let them sign in. The params are stripped right away so a page
