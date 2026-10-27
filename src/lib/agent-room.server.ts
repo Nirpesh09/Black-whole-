@@ -97,13 +97,19 @@ export async function resolveAgent(provided: string | undefined | null): Promise
 
 // ── People ────────────────────────────────────────────────────────────────
 async function isPlatformOwner(userId: string): Promise<boolean> {
-  const { data, error } = await supabaseAdmin
-    .from("platform_owners")
-    .select("user_id")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) return false;
-  return !!data;
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("platform_owners")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) return false;
+    return !!data;
+  } catch {
+    // A thrown admin-client error (bad env, bad key) must not turn the
+    // caller into "nobody" — callers fall back to the member lookup below.
+    return false;
+  }
 }
 
 async function isStaff(userId: string): Promise<boolean> {
@@ -126,23 +132,32 @@ export async function resolvePerson(
   if (!userId) return null;
 
   if ((await isPlatformOwner(userId)) || (await isStaff(userId))) {
-    const { data } = await supabaseAdmin
-      .from("agent_room_people")
-      .select("display_name")
-      .eq("email", (email ?? "").toLowerCase())
-      .maybeSingle();
-    return { name: data?.display_name || "Nirpesh", role: "owner" };
+    try {
+      const { data } = await supabaseAdmin
+        .from("agent_room_people")
+        .select("display_name")
+        .eq("email", (email ?? "").toLowerCase())
+        .maybeSingle();
+      return { name: data?.display_name || "Nirpesh", role: "owner" };
+    } catch {
+      // Owner recognised, but the member-row read threw — still owner.
+      return { name: "Nirpesh", role: "owner" };
+    }
   }
 
   const clean = (email ?? "").trim().toLowerCase();
   if (!clean) return null;
-  const { data, error } = await supabaseAdmin
-    .from("agent_room_people")
-    .select("display_name, role")
-    .eq("email", clean)
-    .maybeSingle();
-  if (error || !data) return null;
-  return { name: data.display_name, role: (data.role as RoomRole) ?? "member" };
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("agent_room_people")
+      .select("display_name, role")
+      .eq("email", clean)
+      .maybeSingle();
+    if (error || !data) return null;
+    return { name: data.display_name, role: (data.role as RoomRole) ?? "member" };
+  } catch {
+    return null;
+  }
 }
 
 export async function listPeople(): Promise<RoomPerson[]> {
