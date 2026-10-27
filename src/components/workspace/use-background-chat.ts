@@ -115,6 +115,33 @@ function fileToDataUrl(file: File): Promise<string> {
 }
 
 /**
+ * Slice 3 — durable user assets. Upload a chat image to the project's
+ * Supabase Storage bucket (project-assets) and return its stable public
+ * URL, so the photo survives later edits instead of living only inside
+ * one model's context window. Returns null on ANY failure (bucket not
+ * created yet, network error, non-2xx) — the caller then falls back to
+ * the old data-URL path and sending is never blocked.
+ */
+async function uploadProjectAsset(file: File, projectId: string): Promise<string | null> {
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("projectId", projectId);
+    const res = await fetch("/api/project-assets", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${tokenRef.current}` },
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { url?: unknown };
+    return typeof j.url === "string" && j.url.startsWith("http") ? j.url : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Server 500s return the generic HTML error page ("This page didn't load").
  * The chat used to stuff that raw markup into Error.message, rendering HTML
  * source as chat text. Never let markup reach the user.
@@ -485,11 +512,17 @@ export function useBackgroundChat(opts: {
       if (files && files.length > 0) {
         for (const f of Array.from(files)) {
           try {
+            // Images go to durable storage first: a stable URL the model
+            // must use verbatim (see the USER ASSETS rule in build-chat's
+            // system prompt). Anything else, or any upload failure, keeps
+            // the old data-URL path — sending is never blocked.
+            const durableUrl =
+              f.type.startsWith("image/") ? await uploadProjectAsset(f, projectId) : null;
             parts.push({
               type: "file",
               mediaType: f.type || "application/octet-stream",
               filename: f.name,
-              url: await fileToDataUrl(f),
+              url: durableUrl ?? (await fileToDataUrl(f)),
             });
           } catch {
             /* skip unreadable file */

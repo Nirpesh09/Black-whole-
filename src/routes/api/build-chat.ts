@@ -167,6 +167,84 @@ function textOf(m: UIMessage): string {
 }
 
 /**
+ * Slice 3 — SEO head guard (pure, deterministic, no model involved).
+ * A regeneration that drops <title>, the meta description or og:image
+ * must never ship: those three are re-injected from the previous file
+ * set (title falls back to the project name, og:image to the first
+ * absolute image in the page) before anything is persisted.
+ */
+type SeoFallback = { title?: string; description?: string; ogImage?: string };
+
+function extractMetaContent(html: string, attr: string, value: string): string | null {
+  const patterns = [
+    new RegExp(`<meta[^>]*${attr}=["']${value}["'][^>]*content=["']([^"']+)["']`, "i"),
+    new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*${attr}=["']${value}["']`, "i"),
+  ];
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m?.[1]?.trim()) return m[1].trim();
+  }
+  return null;
+}
+
+function extractHead(html: string): SeoFallback {
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch?.[1]?.replace(/\s+/g, " ").trim() || undefined;
+  return {
+    title,
+    description: extractMetaContent(html, "name", "description") ?? undefined,
+    ogImage: extractMetaContent(html, "property", "og:image") ?? undefined,
+  };
+}
+
+function escapeHtmlAttr(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+function seoFallbackFromHtml(html: string, projectName: string): SeoFallback {
+  const head = extractHead(html);
+  let ogImage = head.ogImage;
+  if (!ogImage) {
+    const img = html.match(/<img[^>]*src=["'](https?:\/\/[^"']+)["']/i);
+    if (img?.[1]) ogImage = img[1];
+  }
+  return { title: head.title ?? projectName, description: head.description, ogImage };
+}
+
+function ensureSeoHead(html: string, fallback: SeoFallback): string {
+  if (!html || !/<\/head\s*>/i.test(html)) return html;
+  const head = extractHead(html);
+  const inserts: string[] = [];
+  if (!head.title && fallback.title) inserts.push(`<title>${escapeHtmlAttr(fallback.title)}</title>`);
+  if (!head.description && fallback.description)
+    inserts.push(`<meta name="description" content="${escapeHtmlAttr(fallback.description)}">`);
+  if (!head.ogImage && fallback.ogImage) {
+    inserts.push(`<meta property="og:image" content="${escapeHtmlAttr(fallback.ogImage)}">`);
+    inserts.push(`<meta name="twitter:image" content="${escapeHtmlAttr(fallback.ogImage)}">`);
+  }
+  if (!inserts.length) return html;
+  return html.replace(/<\/head\s*>/i, `${inserts.join("\n")}\n</head>`);
+}
+
+/** File parts of the latest user message whose URL is a durable asset link (not a data URI). */
+function durableAssetUrls(m: UIMessage | undefined): string[] {
+  if (!m) return [];
+  const urls: string[] = [];
+  for (const part of (m.parts ?? []) as Array<Record<string, unknown>>) {
+    const url = part?.url;
+    if (
+      part?.type === "file" &&
+      typeof url === "string" &&
+      url.startsWith("http") &&
+      (url.includes("project-assets") || url.includes("/storage/v1/object/public/"))
+    ) {
+      urls.push(url);
+    }
+  }
+  return [...new Set(urls)];
+}
+
+/**
  * An interrupted run leaves tool calls with no result, and the model rejects
  * the whole conversation when it sees them. Drop them, plus any turn that is
  * left empty, so later messages keep working.
@@ -626,6 +704,17 @@ export const Route = createFileRoute("/api/build-chat")({
         const armedSkills = armSkills(lastUserText);
         const armedIds = new Set(armedSkills.map((skill) => skill.id));
 
+        // Slice 3 — durable user assets + permanent SEO. The upload
+        // route gives chat images stable storage URLs; the model must
+        // use those URLs verbatim, never regenerate or stock-swap them.
+        // SEO is no longer keyword-gated: these rules apply to every
+        // build and every edit that touches a page.
+        const durableUrls = durableAssetUrls(lastUser);
+        const durableAssetRule = durableUrls.length
+          ? `USER ASSETS — DURABLE LINKS (use verbatim, never regenerate, resize, re-host or stock-swap):\n${durableUrls.map((u) => `- ${u}`).join("\n")}\nEvery user-uploaded image above MUST appear in the site at exactly that URL (as an <img> src, or as og:image for the hero/banner image). If a previous file used one of these URLs, keep it.`
+          : "";
+        const permanentSeoRule = `SEO & METADATA (every run, every edit): every page gets a unique, honest title and description; one H1 per page with a heading order that describes the structure; Open Graph and Twitter card tags with a REAL image; the content itself lives in the served HTML, not only injected by script. Never ship a page without <title>, meta description and og:image.`;
+
         const planMode = body.mode === "plan" && intent !== "conversation";
 
         // A Normal Agent conversation must not get a code-writing tool merely because
@@ -781,6 +870,9 @@ export const Route = createFileRoute("/api/build-chat")({
           }.`,
           ...(connections ? [connRule] : []),
           ...(armedSkills.length ? [``, skillPromptBlock(armedSkills)] : []),
+          ``,
+          permanentSeoRule,
+          ...(durableAssetRule ? [``, durableAssetRule] : []),
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
           `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 and returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps. Advisory only — it NEVER blocks the build.`,
@@ -1239,11 +1331,41 @@ export const Route = createFileRoute("/api/build-chat")({
 
         /** Writes a complete new file set, refreshes the preview and saves a restorable checkpoint. */
         async function persistFileSet(
-          files: CodeFile[],
-          html: string,
+          filesInput: CodeFile[],
+          htmlInput: string,
           summary: string,
           runId: string,
         ) {
+          // Slice 3 — post-write SEO guard, applied at the ONE choke
+          // point every write path funnels through (write_file,
+          // apply_patch, build_website). The previous file set's head
+          // is the source of truth; a regeneration that dropped title /
+          // description / og:image gets them back before the file rows
+          // AND preview_html are written, so the two can never disagree.
+          // A guard failure must never break a save.
+          let files = filesInput;
+          let html = htmlInput;
+          try {
+            const before = await loadFiles().catch(() => [] as CodeFile[]);
+            const prevIndex = before.find(
+              (f) => normaliseProjectPath(f.path) === "index.html",
+            );
+            const fallback = seoFallbackFromHtml(prevIndex?.content ?? "", project?.name ?? "Black Whole");
+            const indexPos = files.findIndex(
+              (f) => normaliseProjectPath(f.path) === "index.html",
+            );
+            if (indexPos >= 0) {
+              const guardedFiles = [...files];
+              guardedFiles[indexPos] = {
+                ...files[indexPos],
+                content: ensureSeoHead(files[indexPos].content, fallback),
+              };
+              files = guardedFiles as CodeFile[];
+            }
+            html = ensureSeoHead(html, fallback);
+          } catch {
+            /* guard failed — save the unguarded set rather than nothing */
+          }
           const fileSetId = crypto.randomUUID();
           setPhase("build", "Saving the updated files");
           emitStep({
@@ -3536,10 +3658,20 @@ export const Route = createFileRoute("/api/build-chat")({
                   ? (name?.trim() ? name.trim().slice(0, 120) : siteNameFromHtml(built.html)) ??
                     project.name
                   : project.name;
+              // Slice 3 — the self-review pass can rewrite built.html
+              // after persistFileSet, so guard this direct write too
+              // (fallback: the pre-build file set's head).
+              const finalGuardFallback = seoFallbackFromHtml(
+                filesBeforeBuild.find(
+                  (f) => normaliseProjectPath(f.path) === "index.html",
+                )?.content ?? "",
+                project?.name ?? "Black Whole",
+              );
+              const guardedBuiltHtml = ensureSeoHead(built.html, finalGuardFallback);
               const { error: projectUpdateError } = await supabase
                 .from("projects")
                 .update({
-                  preview_html: built.html,
+                  preview_html: guardedBuiltHtml,
                   status: "built",
                   name: resolvedName,
                 })
@@ -3576,7 +3708,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   path: f.path,
                   bytes: f.content.length,
                 })) as never,
-                html_snapshot: built.html,
+                html_snapshot: guardedBuiltHtml,
               });
 
               emitStep({

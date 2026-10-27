@@ -31,6 +31,8 @@ CRAFT
 - Fully responsive (mobile-first, no horizontal overflow), keyboard accessible, WCAG-AA contrast, semantic landmarks, alt text on every image.
 - Tasteful motion: hover transitions and scroll reveals via IntersectionObserver in script.js. Nothing that jitters or blocks reading.
 - Complete <head>: title, meta description, OG + Twitter tags, viewport, an inline SVG favicon as a data URI.
+- SEO & METADATA (every page, every edit — not only when the user says "seo"): every page gets a unique, honest title and description; one H1 per page with a heading order that describes the structure; Open Graph and Twitter card tags with a REAL image (never a placeholder) so links preview correctly; the content itself lives in the served HTML, not only injected by script.
+- PROTECTED ASSETS (slice 3): the site's title, meta description, og:image, banner/hero <img> and any user-uploaded image URL are carried over VERBATIM on every edit unless the user explicitly asked to change them. Never regenerate a banner, swap a user photo for a stock photo, or drop the head to "clean it up". If a previous file set exists, its head and hero image are the source of truth.
 - Images from https://images.unsplash.com or https://picsum.photos only. No external JS frameworks or CDNs.
 `.trim();
 
@@ -381,6 +383,22 @@ export type PremiumBuild = {
 };
 
 /**
+ * Slice 3 — previous-file excerpt. The old 9,000-char cut truncated long
+ * index.html files mid-file, so the model never saw the tail — exactly
+ * where banner markup and the SEO head live. This always keeps the FULL
+ * <head> plus the opening of the body (hero section), and the full file
+ * when it fits, bounded so one huge file cannot blow the prompt budget.
+ */
+export function previousFileExcerpt(content: string): string {
+  if (content.length <= 30_000) return content;
+  const headClose = content.search(/<\/head\s*>/i);
+  if (headClose < 0) return content.slice(0, 30_000);
+  const head = content.slice(0, headClose + 7);
+  const bodyStart = content.slice(headClose + 7, headClose + 7 + 12_000);
+  return `${head}\n<!-- … body continues (excerpt) … -->\n${bodyStart}`;
+}
+
+/**
  * Stage 3 + 4 — generate the real multi-file site against the approved plan, then
  * run a self-review pass that rewrites any file that failed the quality contract.
  */
@@ -465,7 +483,7 @@ Files: ${a.files.join(", ")}`
 
   const previous = opts.previousFiles?.length
     ? `\n\nThis is an EDIT of an existing project. Current files (keep what works, apply only the requested change, and return EVERY file the project should end with):\n${opts.previousFiles
-        .map((f) => `--- ${f.path} ---\n${f.content.slice(0, 9000)}`)
+        .map((f) => `--- ${f.path} ---\n${previousFileExcerpt(f.content)}`)
         .join("\n\n")}`
     : "";
 
@@ -615,7 +633,7 @@ Design brief:
 ${brief}${previous}
 
 Project files (the complete set — you are writing ONLY ${path} now): ${orderedPaths.join(", ")}
-${sibling ? `\n${indexPath} has already been written — match its structure, navigation and class names exactly:\n--- ${indexPath} ---\n${sibling.slice(0, 9000)}\n` : ""}
+${sibling ? `\n${indexPath} has already been written — match its structure, navigation and class names exactly:\n--- ${indexPath} ---\n${previousFileExcerpt(sibling)}\n` : ""}
 Write the complete raw content of ${path} now — nothing else.`;
       let content: string | null = null;
       // The entry file is existential (no entry, no site), so it gets a
@@ -739,7 +757,7 @@ Return the corrected FULL content in fixedFiles for every file that needed a cha
 ${PREMIUM_BUILD_RULES}
 Check for: placeholder or lorem copy, missing design tokens, low contrast, empty or duplicated sections, broken relative links between pages, missing meta/OG tags, missing alt text, mobile overflow, dead buttons.
 Return the corrected FULL content in fixedFiles for every file that needed a change. Return an empty fixedFiles array when the project already passes.`,
-        prompt: files.map((f) => `--- ${f.path} ---\n${f.content.slice(0, 12000)}`).join("\n\n"),
+        prompt: files.map((f) => `--- ${f.path} ---\n${previousFileExcerpt(f.content)}`).join("\n\n"),
       });
       const review = await reviewResult.output;
       issues = review.issues ?? [];

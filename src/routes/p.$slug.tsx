@@ -26,15 +26,30 @@ export const Route = createFileRoute("/p/$slug")({
     if (!site) throw notFound();
     return site;
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: loaderData?.name ? `${loaderData.name} — Black Whole` : "Black Whole Site" },
-      { name: "description", content: `${loaderData?.name ?? "A site"} built and published with Black Whole.` },
-      { property: "og:title", content: loaderData?.name ?? "Black Whole Site" },
-      { property: "og:description", content: "Built and published with Black Whole." },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+  // Slice 3 — serve the site's OWN title/description/og:image to
+  // crawlers and link previews. The generic Black Whole text is only
+  // a fallback when the site itself has no head of its own.
+  head: ({ loaderData }) => {
+    const seo = loaderData?.seo;
+    const title = seo?.title ?? (loaderData?.name ? `${loaderData.name} — Black Whole` : "Black Whole Site");
+    const description =
+      seo?.description ?? `${loaderData?.name ?? "A site"} built and published with Black Whole.`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        ...(seo?.ogImage
+          ? [
+              { property: "og:image", content: seo.ogImage },
+              { name: "twitter:image", content: seo.ogImage },
+            ]
+          : []),
+      ],
+    };
+  },
   notFoundComponent: SiteNotFound,
   component: PublishedSite,
 });

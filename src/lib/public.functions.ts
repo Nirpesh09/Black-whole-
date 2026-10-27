@@ -97,6 +97,39 @@ async function appOrigin(): Promise<string> {
   }
 }
 
+/**
+ * Slice 3 — extract the published site's OWN head for the served page.
+ * The old head ignored the site entirely and served Black Whole
+ * boilerplate to crawlers/social, even for a perfectly SEO'd build.
+ * Extraction is regex-only and failure-proof: anything unparseable
+ * yields null fields and the caller falls back to the generic text.
+ */
+function extractMetaContent(html: string, attr: string, value: string): string | null {
+  const patterns = [
+    new RegExp(`<meta[^>]*${attr}=["']${value}["'][^>]*content=["']([^"']+)["']`, "i"),
+    new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*${attr}=["']${value}["']`, "i"),
+  ];
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m?.[1]?.trim()) return m[1].trim();
+  }
+  return null;
+}
+
+export function extractPublishedHead(html: string | null): {
+  title: string | null;
+  description: string | null;
+  ogImage: string | null;
+} {
+  if (!html) return { title: null, description: null, ogImage: null };
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  return {
+    title: titleMatch?.[1]?.replace(/\s+/g, " ").trim() || null,
+    description: extractMetaContent(html, "name", "description"),
+    ogImage: extractMetaContent(html, "property", "og:image"),
+  };
+}
+
 export const getPublishedSite = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(60) }).parse(d))
   .handler(async ({ data }) => {
@@ -117,10 +150,12 @@ export const getPublishedSite = createServerFn({ method: "GET" })
       .maybeSingle();
     const active = sub && ["active", "trialing"].includes(String(sub.status ?? ""));
     const owner_plan = active ? String(sub.plan ?? "free") : "free";
+    const seo = extractPublishedHead(project.published_html);
     return {
       owner_plan,
       name: project.name,
       slug: project.slug,
+      seo,
       html: project.published_html
         ? injectViewBeacon(project.published_html, project.id, await appOrigin())
         : project.published_html,
