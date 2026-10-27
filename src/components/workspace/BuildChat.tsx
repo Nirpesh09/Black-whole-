@@ -36,7 +36,6 @@ import {
   ImageArtifacts,
   LiveStatusLine,
   RunDuration,
-  LiveRunCards,
   SettledStepsSummary,
   SkillsArmed,
   FloatingTasksCard,
@@ -162,13 +161,13 @@ function Bubble({
             exit={{ opacity: 0, y: -5 }}
             transition={{ type: "spring", stiffness: 300, damping: 32, mass: 0.7 }}
           >
-            {/* Base44-style live run: thought accordion, grouped step rows,
-                shimmering status line — everything from the real parts. */}
-            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} />
-            {/* Live step-by-step cards for background runs — every real
-                server-side step becomes a card in the chat the moment it
-                happens (data-timeline part on the synthetic run message). */}
-            <LiveRunCards parts={parts} streaming={streaming} />
+            {/* ONE live surface per running message: the LiveRun step
+                rows + thought accordion. The stacked LiveRunCards block
+                used to render the same run a second time below it; it is
+                gone on purpose — LiveRun now also covers the background
+                run's data-timeline lines (timelineFallback) so no step
+                visibility is lost. */}
+            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback />
           </motion.div>
         ) : awaiting ? (
           <motion.div
@@ -314,6 +313,8 @@ export function BuildChat({
     historyLoaded,
     activeRun,
     busy,
+    queuedPrompt,
+    clearQueuedPrompt,
   } = useBackgroundChat({ projectId, getBody });
 
   // The agent's REAL task list: the latest data-tasks part across all
@@ -528,8 +529,11 @@ export function BuildChat({
 
   const submit = useCallback(() => {
     const text = input.trim();
-    if (!text || busy) return;
-    setRunStart(Date.now());
+    if (!text) return;
+    // While a run is busy, sendMessage queues this prompt (one slot) and
+    // it goes out when the current run finishes — the composer no longer
+    // silently drops what the user typed mid-run.
+    if (!busy) setRunStart(Date.now());
     const fileList = attachments.length
       ? (() => {
           const transfer = new DataTransfer();
@@ -702,6 +706,42 @@ export function BuildChat({
       <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
         {/* Replit-style live status above the composer while the agent works. */}
         <LiveStatusLine parts={liveParts} busy={busy} />
+        {/* One-slot queued prompt: sent while a run was busy, it goes out
+            when that run finishes (or on "Send now" once idle). */}
+        {queuedPrompt && (
+          <div className="mb-2 flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2.5 py-1.5">
+            <span className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground">
+              QUEUED
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
+              {busy
+                ? "Will send when this run finishes — "
+                : "Ready to send — "}
+              {queuedPrompt}
+            </span>
+            {!busy && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRunStart(Date.now());
+                  void sendMessage({ text: queuedPrompt });
+                  clearQueuedPrompt();
+                }}
+                className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-background"
+              >
+                Send now
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={clearQueuedPrompt}
+              aria-label="Discard queued prompt"
+              className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         {detectedUrls.length > 0 && (
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             {detectedUrls.map((u) => (

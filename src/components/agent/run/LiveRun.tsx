@@ -365,23 +365,66 @@ export function LiveRun({
   parts,
   streaming,
   startedAt,
+  timelineFallback = false,
 }: {
   parts: AnyPart[];
   streaming: boolean;
   startedAt?: number;
+  /**
+   * Normal-agent only (BuildChat passes it; the superagent chat does not).
+   * Background runs stream their progress as a data-timeline part, not as
+   * tool parts, so with no tool steps LiveRun would otherwise show only a
+   * bare "Working". With this on, the timeline lines become the live rows
+   * and the last line becomes the status label — the single live surface
+   * after LiveRunCards was removed from BuildChat. Superagent call sites
+   * pass no timeline part and no prop, so their rendering is unchanged.
+   */
+  timelineFallback?: boolean;
 }) {
   const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
   const { reads, writes, rest, wrotePaths } = useMemo(() => groupSteps(activity), [activity]);
+  // Background-run timeline lines (data-timeline part) and the drain's
+  // record stamp (data-heartbeat part, written by use-background-chat's
+  // poll loop). Neither exists on superagent parts.
+  const timelineEntries = useMemo(() => {
+    if (!timelineFallback) return [];
+    const part = (parts ?? []).find((p) => p?.type === "data-timeline");
+    return Array.isArray(part?.entries) ? (part.entries as string[]) : [];
+  }, [parts, timelineFallback]);
+  const cleanTimelineLine = (line: string) =>
+    String(line ?? "").replace(/^[▶✓✕⚠⏸→↻]\s*/, "").trim();
+  const timelineLines = useMemo(
+    () => timelineEntries.map(cleanTimelineLine).filter(Boolean),
+    [timelineEntries],
+  );
+  const heartbeatAt = useMemo(() => {
+    const part = (parts ?? []).find((p) => p?.type === "data-heartbeat");
+    const ms = Number(part?.data?.updatedAt ?? 0);
+    return ms > 0 ? ms : null;
+  }, [parts]);
 
   // The model's first streamed sentence — Base44 parks it in the Thought block.
+  // Timeline-only exception: a background synthetic message's text part is
+  // the timeline itself joined with newlines, not reasoning — parking that
+  // in the Thought block would duplicate the rows below. There, only a
+  // real reasoning part counts as thought; otherwise the rows + status
+  // line are the whole live surface.
   const lead = useMemo(() => {
+    if (timelineFallback && activity.steps.length === 0) {
+      for (const p of parts ?? []) {
+        if (p?.type === "reasoning" && typeof p.text === "string" && p.text.trim()) {
+          return p.text.trim().slice(0, 600);
+        }
+      }
+      return "";
+    }
     for (const p of parts ?? []) {
       if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) {
         return p.text.trim().slice(0, 600);
       }
     }
     return "";
-  }, [parts]);
+  }, [parts, timelineFallback, activity.steps.length]);
 
   // Thinking seconds: run start → first real event; ticks live until then.
   const firstTs = activity.steps[0]?.ts;
@@ -410,11 +453,29 @@ export function LiveRun({
   if (!streaming) return null;
   const runningStep = rest.find((s) => s.status === "running");
   const verifying = activity.phase?.phase === "verify";
+  // Silent-model gap: never fall back to a bare "Working" while there is
+  // real signal — the current phase note, then the last timeline line.
+  // The heartbeat age (recomputed on every 1s elapsed tick) tells a
+  // quiet-but-alive run apart from a frozen one.
+  const statusLabel = verifying
+    ? "Verifying your site"
+    : (runningStep?.label ??
+      activity.phase?.note ??
+      (timelineLines.length ? timelineLines[timelineLines.length - 1] : undefined) ??
+      "Working");
+  const heartbeatAge =
+    heartbeatAt != null ? Math.max(0, Math.round((Date.now() - heartbeatAt) / 1000)) : null;
+  // Timeline-only run (background synthetic message): no tool steps yet,
+  // so the timeline lines are the rows. The "Agent started" opener is
+  // noise — the status line above the composer already says it started.
+  const timelineRows = timelineLines.filter((l) => !/^Agent started/i.test(l));
 
   return (
     <div className="agent-live-run space-y-1.5 py-1" aria-label="Live agent work">
-      {/* Thought accordion — plan sentence while thinking, folded after. */}
-      {(lead || thinking) && (
+      {/* Thought accordion — plan sentence while thinking, folded after.
+          Suppressed for timeline-only runs with no real reasoning, where
+          the timeline rows + status line are already the live surface. */}
+      {(lead || thinking) && !(timelineFallback && activity.steps.length === 0 && !lead) && (
         <ThoughtAccordion
           live={thinking}
           seconds={thoughtSeconds}
@@ -460,12 +521,31 @@ export function LiveRun({
         </GroupRow>
       )}
 
+      {/* Timeline-only rows: shown only when there are no tool steps, so
+          the background run's progress is still visible as rows, not just
+          as one status line. */}
+      {activity.steps.length === 0 && timelineRows.length > 0 && (
+        <div className="space-y-0.5 py-1">
+          {timelineRows.map((line, i) => (
+            <div key={i} className="flex items-start gap-2 px-2 py-1 text-[13px]" style={{ color: MUTED }}>
+              <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full" style={{ background: FAINT }} />
+              <span className="min-w-0 flex-1 whitespace-normal break-words">{line}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Live status line: grid pulse + shimmer label for the current phase. */}
       <div className="agent-working-status flex items-center gap-2.5 pt-3" role="status">
         <WorkingMark active />
         <span className="agent-live-label text-[13px] font-semibold">
-          {verifying ? "Verifying your site" : runningStep?.label ?? "Working"}
+          {statusLabel}
         </span>
+        {heartbeatAge != null && heartbeatAge >= 2 && (
+          <span className="text-[11px] tabular-nums" style={{ color: FAINT }}>
+            · last server update {heartbeatAge}s ago
+          </span>
+        )}
       </div>
 
     </div>

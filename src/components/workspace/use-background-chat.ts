@@ -200,6 +200,26 @@ export function useBackgroundChat(opts: {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [run, setRun] = useState<BgRunView | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  // One-slot queued prompt (slice 1): a prompt typed while a run is busy
+  // waits here instead of being silently dropped, and goes out when the
+  // current run completes. A second prompt while one is queued is refused
+  // with a toast — never an unbounded queue. Files ride along in memory
+  // only; the queued user bubble is appended when it is actually sent,
+  // never twice.
+  type QueuedPrompt = { text: string; files?: FileList; displayText?: string };
+  const [queuedPrompt, setQueuedPrompt] = useState<QueuedPrompt | null>(null);
+  const queuedPromptRef = useRef<QueuedPrompt | null>(null);
+  const setQueued = useCallback((q: QueuedPrompt | null) => {
+    queuedPromptRef.current = q;
+    setQueuedPrompt(q);
+  }, []);
+  const clearQueuedPrompt = useCallback(() => setQueued(null), [setQueued]);
+  // Set by finishRun once a run completes AND its history reload is done;
+  // the flush effect below then sends the queued prompt. This ordering
+  // matters: sending earlier would be wiped by finishRun's loadHistory
+  // setMessages. Failed/stopped runs never set it — the queued prompt
+  // stays visible for a manual "Send now" instead of firing blindly.
+  const [flushQueued, setFlushQueued] = useState(false);
 
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
@@ -252,7 +272,7 @@ export function useBackgroundChat(opts: {
 
   /** Render the run's live timeline as a synthetic assistant message. */
   const renderProgress = useCallback(
-    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null) => {
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
@@ -262,9 +282,16 @@ export function useBackgroundChat(opts: {
       // activity cards render every step as it happens, and the agent's real
       // task list rides along as a data-tasks part so the floating task
       // card above the prompt bar is always the live agent state.
+      // The drain's record stamp rides along as a data-heartbeat part so
+      // the live surface can say "last server update Ns ago" instead of
+      // reading frozen during a quiet-but-alive stretch. The synthetic
+      // message is cleared when the run ends, so this never lands in
+      // persisted history.
       const parts: AnyPart[] = [];
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
       parts.push({ type: "data-timeline", entries: [...timeline] });
+      if (lastServerUpdateMs && lastServerUpdateMs > 0)
+        parts.push({ type: "data-heartbeat", data: { updatedAt: lastServerUpdateMs } });
       if (Array.isArray(tasks) && tasks.length)
         parts.push({ type: "data-tasks", data: { tasks } });
       parts.push({ type: "text", text });
@@ -328,6 +355,8 @@ export function useBackgroundChat(opts: {
           ]);
         }
       }
+      // Completed run + queued prompt: hand over to the flush effect.
+      if (finalStatus === "completed" && queuedPromptRef.current) setFlushQueued(true);
     },
     [projectId, loadHistory, stopPolling, clearProgressMessage],
   );
@@ -370,7 +399,7 @@ export function useBackgroundChat(opts: {
     setRun((prev) =>
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
-    renderProgress(timeline, reasoning, runTasks);
+    renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined);
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(
@@ -436,7 +465,20 @@ export function useBackgroundChat(opts: {
 
   const sendMessage = useCallback(
     async ({ text, files, displayText }: { text: string; files?: FileList; displayText?: string }) => {
-      if (runRef.current) return; // one run at a time; UI disables input while busy
+      if (runRef.current) {
+        // Busy run: queue (one slot) instead of silently dropping the
+        // prompt. The user bubble is NOT appended yet — it is appended
+        // when the queued prompt is actually sent, so it never appears
+        // twice. A second prompt while one is queued is refused, not
+        // stacked: the first queued prompt still goes out first.
+        if (queuedPromptRef.current) {
+          toast.info("One prompt is already queued — it will send first.");
+          return;
+        }
+        setQueued({ text, files, displayText });
+        toast.info("Queued — it will send when this run finishes.");
+        return;
+      }
       setError(null);
 
       const parts: AnyPart[] = [{ type: "text", text }];
@@ -699,6 +741,17 @@ export function useBackgroundChat(opts: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
+  // Flush a queued prompt after the previous run fully finished
+  // (finishRun's history reload included — see the flag's comment).
+  useEffect(() => {
+    if (!flushQueued || run) return;
+    setFlushQueued(false);
+    const q = queuedPromptRef.current;
+    if (!q) return;
+    setQueued(null);
+    void sendMessage(q);
+  }, [flushQueued, run, sendMessage, setQueued]);
+
   return {
     messages,
     setMessages,
@@ -711,5 +764,7 @@ export function useBackgroundChat(opts: {
     historyLoaded,
     loadHistory,
     busy,
+    queuedPrompt: queuedPrompt?.text ?? null,
+    clearQueuedPrompt,
   };
 }
