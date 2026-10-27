@@ -74,19 +74,37 @@ function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bigOrb, setBigOrb] = useState<string | null>(null);
 
-  const goStudio = () =>
-    user
-      ? navigate({ to: "/dashboard" })
-      : navigate({
-          to: "/auth",
-          search: { redirect: "/dashboard", verify: undefined, email: undefined },
-        });
+  // On the app subdomain the homepage IS the app: go straight to the
+  // dashboard (its auth gate bounces signed-out visitors to sign-in).
+  useEffect(() => {
+    if (isAppHost()) window.location.replace("/dashboard");
+  }, []);
 
-  const goSignUp = () =>
+  // From the marketing site, every way into the product crosses to the app
+  // subdomain — sessions are stored per origin, so sign-in must happen there.
+  const goStudio = () => {
+    if (isMarketingHost()) {
+      window.location.assign(appUrl(user ? "/dashboard" : "/auth?redirect=/dashboard"));
+      return;
+    }
+    if (user) navigate({ to: "/dashboard" });
+    else
+      navigate({
+        to: "/auth",
+        search: { redirect: "/dashboard", verify: undefined, email: undefined },
+      });
+  };
+
+  const goSignUp = () => {
+    if (isMarketingHost()) {
+      window.location.assign(appUrl("/auth?redirect=/dashboard"));
+      return;
+    }
     navigate({
       to: "/auth",
       search: { redirect: "/dashboard", verify: undefined, email: undefined },
     });
+  };
 
   const jumpTo = (id: string) => {
     setMenuOpen(false);
@@ -100,6 +118,10 @@ function HomePage() {
 
     if (!user) {
       savePendingPrompt(brief);
+      if (isMarketingHost()) {
+        window.location.assign(appUrl("/auth?redirect=/dashboard"));
+        return;
+      }
       navigate({
         to: "/auth",
         search: { redirect: "/dashboard", verify: undefined, email: undefined },
@@ -110,6 +132,10 @@ function HomePage() {
     setStarting(true);
     try {
       const project = (await makeProject({ data: { prompt: brief } })) as { id: string };
+      if (isMarketingHost()) {
+        window.location.assign(appUrl(`/workspace/${project.id}?fresh=true`));
+        return;
+      }
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },
