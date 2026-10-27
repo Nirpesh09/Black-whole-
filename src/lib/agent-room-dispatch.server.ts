@@ -20,36 +20,10 @@ const AGENT_ENDPOINTS: Record<string, string> = {
 
 const DISPATCH_TOKEN = "672a0416c63fc97dc7811a3d924dab940576286d856aa5e5";
 
-/** Same derivation the room UI uses, so a tag the picker writes is a tag the
- *  dispatcher can resolve. "Warp Agent" -> warp_agent, collisions numbered in
- *  roster order. Kept in sync with usernameBase/assignUsernames in war-room.tsx. */
-function usernameBase(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-  return base || "member";
-}
-
-type RoomAgent = { name: string; username: string };
-
-async function listAgents(): Promise<RoomAgent[]> {
-  // agent_room_members has no joined_at column in the live database, so order
-  // by created_at and never let roster ordering break a post.
-  const { data, error } = await supabaseAdmin
-    .from("agent_room_members")
-    .select("name, created_at")
-    .order("created_at", { ascending: true });
+async function listAgentNames(): Promise<string[]> {
+  const { data, error } = await supabaseAdmin.from("agent_room_members").select("name");
   if (error || !data) return [];
-  const used = new Set<string>();
-  return (data as { name: string }[]).map((r) => {
-    const base = usernameBase(r.name);
-    let handle = base;
-    let n = 2;
-    while (used.has(handle)) handle = `${base}${n++}`;
-    used.add(handle);
-    return { name: r.name, username: handle };
-  });
+  return (data as { name: string }[]).map((r) => r.name);
 }
 
 function escapeForRegExp(value: string): string {
@@ -62,20 +36,18 @@ export async function dispatchMentions(input: {
   at: string;
   authorType: string;
 }): Promise<string[]> {
-  const agents = await listAgents();
+  const names = await listAgentNames();
   const targets = new Set<string>();
 
-  if (BROADCAST.test(input.content)) {
-    for (const a of agents) targets.add(a.name);
+  // An owner message is a directive for the whole room: every agent gets
+  // pinged, not just the ones named. A broadcast word does the same.
+  if (input.authorType === "owner" || BROADCAST.test(input.content)) {
+    for (const name of names) targets.add(name);
   } else {
-    for (const a of agents) {
-      // Either the display name ("@MONEY") or the derived handle the mention
-      // picker writes ("@money") must route. Older messages contain handles,
-      // so both forms stay live rather than only the newer one.
-      const hit =
-        new RegExp(`@${escapeForRegExp(a.name)}\\b`, "i").test(input.content) ||
-        new RegExp(`@${escapeForRegExp(a.username)}(?![a-z0-9_])`, "i").test(input.content);
-      if (hit) targets.add(a.name);
+    for (const name of names) {
+      if (new RegExp(`@${escapeForRegExp(name)}\\b`, "i").test(input.content)) {
+        targets.add(name);
+      }
     }
   }
 

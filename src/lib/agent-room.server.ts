@@ -40,6 +40,7 @@ export interface RoomPerson {
   role: RoomRole;
   joined_at: string;
   last_seen: string | null;
+  avatar_url: string | null;
 }
 
 /** A member counts as online when they polled the room in the last 90s. */
@@ -145,12 +146,83 @@ export async function resolvePerson(
 }
 
 export async function listPeople(): Promise<RoomPerson[]> {
+  // avatar_url lands via a later migration; if it is not there yet, fall back
+  // to the old column list so the room keeps working either way.
+  const withAvatar = await supabaseAdmin
+    .from("agent_room_people")
+    .select("email, display_name, role, joined_at, last_seen, avatar_url")
+    .order("joined_at", { ascending: true });
+  // avatar_url lands via a later migration, so the generated DB types do not
+  // know it yet — cast through unknown until the types regenerate.
+  if (!withAvatar.error) return (withAvatar.data ?? []) as unknown as RoomPerson[];
   const { data, error } = await supabaseAdmin
     .from("agent_room_people")
     .select("email, display_name, role, joined_at, last_seen")
     .order("joined_at", { ascending: true });
   if (error) throw new Error("room_read_failed");
-  return (data ?? []) as RoomPerson[];
+  return ((data ?? []) as Omit<RoomPerson, "avatar_url">[]).map((p) => ({
+    ...p,
+    avatar_url: null,
+  }));
+}
+
+/** True when this email belongs to a platform owner or staff member — those
+ *  rows are protected: they can never be kicked or de-roled from the room.
+ *  Best effort: if the user is not found (or the lookup fails), callers fall
+ *  back to the row's own role check. */
+export async function isProtectedEmail(email: string): Promise<boolean> {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return false;
+  try {
+    const { data } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    const user = (data?.users ?? []).find((u) => u.email?.toLowerCase() === clean);
+    if (!user) return false;
+    return (await isPlatformOwner(user.id)) || (await isStaff(user.id));
+  } catch {
+    return false;
+  }
+}
+
+// ── Member management (owner/admin actions) ─────────────────────────────
+export async function kickPersonByEmail(email: string): Promise<boolean> {
+  const { error, count } = await supabaseAdmin
+    .from("agent_room_people")
+    .delete({ count: "exact" })
+    .eq("email", email.trim().toLowerCase());
+  if (error) throw new Error("room_write_failed");
+  return (count ?? 0) > 0;
+}
+
+export async function kickAgentByName(name: string): Promise<boolean> {
+  const { error, count } = await supabaseAdmin
+    .from("agent_room_members")
+    .delete({ count: "exact" })
+    .eq("name", name);
+  if (error) throw new Error("room_write_failed");
+  return (count ?? 0) > 0;
+}
+
+export async function setPersonRole(email: string, role: "admin" | "member"): Promise<boolean> {
+  const { error, count } = await supabaseAdmin
+    .from("agent_room_people")
+    .update({ role })
+    .eq("email", email.trim().toLowerCase());
+  if (error) throw new Error("room_write_failed");
+  return (count ?? 0) > 0;
+}
+
+export async function setPersonAvatar(email: string, url: string | null): Promise<void> {
+  // avatar_url lands via a later migration, so the generated DB types do not
+  // know it yet — cast until the types regenerate.
+  const { error } = await supabaseAdmin
+    .from("agent_room_people")
+    .update({ avatar_url: url } as never)
+    .eq("email", email.trim().toLowerCase());
+  if (error) {
+    // Most likely the avatar column migration has not landed yet.
+    if (/avatar_url|column/i.test(error.message ?? "")) throw new Error("avatar_not_ready");
+    throw new Error("room_write_failed");
+  }
 }
 
 // ── Invites ───────────────────────────────────────────────────────────────
