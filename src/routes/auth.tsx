@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { GlassAuth } from "@/components/auth/GlassAuth";
 import { verifyEmailSecure } from "@/lib/security.functions";
+import { appUrl, isMarketingHost } from "@/lib/app-host";
 
 
 export const Route = createFileRoute("/auth")({
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/auth")({
         content: "Describe an idea. Watch it become a real, published website.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://blackwhole.online/auth" }],
+    links: [{ rel: "canonical", href: "https://app.blackwhole.online/auth" }],
   }),
   component: AuthPage,
 });
