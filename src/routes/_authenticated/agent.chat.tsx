@@ -10,7 +10,7 @@ import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { AgentOrb } from "@/components/agent/AgentOrb";
-import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
+import { AgentStatusLine } from "@/components/agent/AgentStatusLine";
 import { toast } from "sonner";
 import {
   PromptInput,
@@ -476,8 +476,8 @@ function SuperagentChat() {
           >
             {busy && (
               <div className="px-1 pb-2">
-                <ThinkingIndicator
-                  text={
+                <AgentStatusLine
+                  label={
                     runningTool
                       ? (toolLabel(runningTool.type)?.label ?? "Working…")
                       : "Thinking…"
