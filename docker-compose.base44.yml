@@ -1,0 +1,63 @@
+# Base44 sandbox environment for this repository.
+#
+# One service: the whole app is a single TanStack Start (Vite) server-rendered
+# app — the API lives in the same process as the frontend (src/server.ts), so
+# there is no second process to wire up. It runs FROM THE CLONED SOURCE with
+# Vite's dev server (live reload), never from a prebuilt image.
+#
+#   docker compose -f docker-compose.base44.yml up -d --build
+#
+# Preview: http://localhost:3000  (the web entry point must stay on host 3000)
+#
+# Notes
+#  - node_modules lives in a named volume so the host bind mount cannot shadow
+#    it; the startup command syncs it from package-lock.json with `npm ci`
+#    (skipped when the lockfile hash is unchanged, so restarts are fast).
+#  - The app has no local database: Supabase (auth + data) and the AI providers
+#    are external services. The shipped .env carries the public Supabase
+#    publishable key; anything server-side needs real credentials, which the
+#    platform delivers to /run/base44/app.env (last env_file entry, so a value
+#    set in the Base44 dashboard always wins over repo defaults).
+
+services:
+  web:
+    image: node:22-bookworm
+    working_dir: /app
+    command:
+      - sh
+      - -ec
+      - |
+        LOCK_HASH="$$(md5sum package-lock.json | cut -d' ' -f1)"
+        if [ "$$(cat node_modules/.base44-lock 2>/dev/null)" != "$$LOCK_HASH" ]; then
+          echo "[base44] installing dependencies from package-lock.json (npm ci)…"
+          npm ci --no-audit --no-fund
+          printf '%s' "$$LOCK_HASH" > node_modules/.base44-lock
+        fi
+        exec npm run dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./:/app
+      - node-modules:/app/node_modules
+    environment:
+      # Bare passthrough: the platform sets BASE44_PREVIEW_MODE=1 for sandbox
+      # commands; the app only branches on it when it equals "1" (see AGENTS.md).
+      - BASE44_PREVIEW_MODE
+      - NODE_ENV=development
+    env_file:
+      - /run/base44/app.env
+    labels:
+      base44.project: "Black Whole / Warp"
+      base44.kind: "web"
+      base44.port: "3000"
+    restart: on-failure
+    healthcheck:
+      # Vite dev + SSR: the first request compiles routes, hence the long grace.
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:3000/ || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
+volumes:
+  node-modules:
