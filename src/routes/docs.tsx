@@ -23,6 +23,7 @@ const NAV: { to: string; label: string; blurb: string }[] = [
   { to: "/docs/publishing", label: "Publishing and GitHub", blurb: "Going live and keeping code in sync" },
   { to: "/docs/domains", label: "Custom domains", blurb: "Your address, and putting the site on your own domain" },
   { to: "/docs/secrets", label: "Secrets", blurb: "API keys for your project, stored safely" },
+  { to: "/docs/api-keys", label: "API keys", blurb: "Your own provider keys for builds, and project secrets" },
   { to: "/docs/database", label: "Database", blurb: "The tables behind your site's data" },
   { to: "/docs/authentication", label: "Login for your site", blurb: "User accounts on the site you build" },
   { to: "/docs/credits", label: "Credits and plans", blurb: "What each action costs" },
