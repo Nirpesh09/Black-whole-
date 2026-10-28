@@ -1,0 +1,17 @@
+{
+  "previewPort": 3000,
+  "healthPath": "/",
+  "startCommand": "docker compose -f docker-compose.base44.yml up -d",
+  "secrets": [
+    {
+      "name": "SUPABASE_SERVICE_ROLE_KEY",
+      "description": "Service role key of the live Supabase project (jmzinowvcsffqcqycsuw) — Supabase dashboard → Project Settings → API keys. Required by every privileged server path (showcase author names, publishing, agent runs, credits, watcher, welcome emails). Without it those calls return Supabase 401s; the repo ships the literal string \"placeholder\" instead.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "GEMINI_API_KEY",
+      "description": "Google AI Studio API key (aistudio.google.com → Get API key). Used for AI website generation; without it the app browses fine but cannot build a site. LOVABLE_API_KEY is the automatic fallback if you have one instead.",
+      "requiredAtBoot": false
+    }
+  ]
+}
