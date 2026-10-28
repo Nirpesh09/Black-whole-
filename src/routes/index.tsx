@@ -4,8 +4,6 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Menu } from "lucide-react";
 import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
-import { VoiceOrb } from "@/components/ui/voice-orb";
-import { AgentOrb } from "@/components/ui/ThinkingOrb";
 import { PromptBar } from "@/components/ui/PromptBar";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
@@ -59,10 +57,6 @@ const FAQS = [
     q: "Do I keep my website's code?",
     a: "Yes. The files are yours. Download them, keep them, and take the code wherever you go.",
   },
-  {
-    q: "How does the voice orb work?",
-    a: "Inside the studio, the voice assistant builds with you — talk to it in Hindi or English, and it works through Black Whole's own agents while remembering your preferences.",
-  },
 ];
 
 function HomePage() {
@@ -72,7 +66,6 @@ function HomePage() {
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [bigOrb, setBigOrb] = useState<string | null>(null);
 
   // On the app subdomain the homepage IS the app: go straight to the
   // dashboard (its auth gate bounces signed-out visitors to sign-in).
@@ -192,9 +185,6 @@ function HomePage() {
               Showcase
             </button>
             <div className="my-2 border-t border-white/10" />
-            <button type="button" role="menuitem" className={stripItem} onClick={() => jumpTo("orbs")}>
-              Orbs
-            </button>
             <button type="button" role="menuitem" className={stripItem} onClick={() => jumpTo("faq")}>
               FAQ
             </button>
@@ -211,81 +201,6 @@ function HomePage() {
         description="Describe the website you want in plain words. The agent plans it, writes the real files, verifies its own work, and publishes it. Free to start, and the code is yours."
         hidePrimary
       />
-
-      {/* Scroll down: the orbs, full view first. Tap any orb to make it bigger. */}
-      <section
-        id="orbs"
-        aria-label="Orbs"
-        className="relative flex min-h-[100dvh] flex-col items-center justify-center gap-14 overflow-x-clip px-6 py-24"
-      >
-        <style>{`@keyframes orb-float { from { transform: translateY(-10px); } to { transform: translateY(12px); } } @keyframes orb-glow { from { filter: drop-shadow(0 0 2px rgba(255,224,172,0.15)); } to { filter: drop-shadow(0 0 26px rgba(255,224,172,0.4)); } }`}</style>
-        {/* 3D decorative spheres filling the black space. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-[6%] top-[10%] h-24 w-24 rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.95), rgba(255,224,172,0.6) 45%, rgba(232,117,77,0.3) 75%, rgba(232,117,77,0))",
-            boxShadow: "0 24px 48px rgba(0,0,0,0.6), inset -12px -18px 32px rgba(0,0,0,0.45)",
-            animation: "orb-float 6s ease-in-out infinite alternate, orb-glow 4s ease-in-out infinite alternate",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-[8%] top-[28%] h-16 w-16 rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.9), rgba(52,107,82,0.65) 45%, rgba(52,107,82,0.25) 75%, rgba(52,107,82,0))",
-            boxShadow: "0 20px 40px rgba(0,0,0,0.6), inset -10px -14px 26px rgba(0,0,0,0.45)",
-            animation: "orb-float 7.5s ease-in-out infinite alternate, orb-glow 5s ease-in-out infinite alternate",
-            animationDelay: "1s",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-[12%] left-[14%] h-32 w-32 rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle at 32% 30%, rgba(255,255,255,0.85), rgba(255,255,255,0.35) 45%, rgba(255,255,255,0.08) 75%, rgba(255,255,255,0))",
-            boxShadow: "0 28px 56px rgba(0,0,0,0.6), inset -14px -20px 36px rgba(0,0,0,0.5)",
-            animation: "orb-float 9s ease-in-out infinite alternate, orb-glow 6s ease-in-out infinite alternate",
-            animationDelay: "0.5s",
-          }}
-        />
-        <div className="relative z-10 flex flex-col items-center gap-4">
-          <button
-            type="button"
-            onClick={() => setBigOrb(bigOrb === "voice" ? null : "voice")}
-            aria-label="Voice orb, tap to make it bigger"
-            className={`cursor-pointer bg-transparent transition-transform duration-500 ${bigOrb === "voice" ? "scale-125" : "scale-100"}`}
-          >
-            <VoiceOrb activity={0.4} className="w-72 sm:w-96" aria-label="Voice orb" />
-          </button>
-          <p className="text-sm text-muted-foreground">Voice orb</p>
-        </div>
-        <div className="relative z-10 flex flex-col items-center gap-5">
-          <div className="flex items-end gap-6 sm:gap-10">
-            {(["working", "searching", "solving", "shaping"] as const).map((state) => {
-              const key = `agent-${state}`;
-              const big = bigOrb === key;
-              const dimmed = bigOrb !== null && !big;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setBigOrb(big ? null : key)}
-                  aria-label={`Agent orb ${state}, tap to make it bigger`}
-                  className={`cursor-pointer bg-transparent transition-all duration-500 ${big ? "z-10 scale-150" : "scale-100"} ${dimmed ? "opacity-50" : ""}`}
-                >
-                  <AgentOrb state={state} size={64} />
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-sm text-muted-foreground">Agent orbs</p>
-          <p className="text-xs text-muted-foreground">Tap any orb to make it bigger, tap again to shrink it.</p>
-        </div>
-      </section>
 
       {/* How our agent works: animated video, step by step. */}
       <section aria-label="How our agent works" className="relative px-6 py-24">
@@ -326,7 +241,7 @@ function HomePage() {
         </div>
       </section>
 
-      {/* FAQ: fills the page after the orbs. */}
+      {/* FAQ. */}
       <section id="faq" aria-label="Frequently asked questions" className="px-6 py-24">
         <div className="mx-auto max-w-2xl">
           <h2 className="text-center font-serif text-4xl italic sm:text-5xl">

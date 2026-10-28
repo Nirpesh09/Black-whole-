@@ -4,8 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
-import { Globe, Paperclip, X, Gamepad2, Orbit } from "lucide-react";
-import { VoiceOrb } from "@/components/voice/VoiceOrb";
+import { Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { WorkingMark } from "@/components/agent/WorkingMark";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
@@ -262,29 +261,6 @@ export function BuildChat({
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
   const { mode: buildMode, setMode: setBuildMode, reasoning } = useBuildPreferences();
 
-  /* Voice agent (orb): opened from the composer button, or carried over
-     from the dashboard/another workspace when a voice command lands here.
-     A stashed "bw.orb.prompt" is a voice edit for THIS project — it is
-     auto-sent through the normal sendMessage pipeline (same credits and
-     checks as typing) as soon as history is loaded and no run is busy. */
-  const [orbOpen, setOrbOpen] = useState(false);
-  const [pendingOrbPrompt, setPendingOrbPrompt] = useState<string | null>(null);
-  const orbPromptSentRef = useRef<string | null>(null);
-  useEffect(() => {
-    try {
-      if (sessionStorage.getItem("bw.orb.open") === "1") {
-        sessionStorage.removeItem("bw.orb.open");
-        setOrbOpen(true);
-      }
-      const stashed = sessionStorage.getItem("bw.orb.prompt");
-      if (stashed) {
-        sessionStorage.removeItem("bw.orb.prompt");
-        setPendingOrbPrompt(stashed);
-      }
-    } catch {
-      /* storage unavailable */
-    }
-  }, [projectId]);
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
   const lastSiteRef = useRef<string>("");
@@ -364,18 +340,6 @@ export function BuildChat({
     setRunStart(Date.now());
     void sendMessage({ text: xrayRequest.text });
   }, [xrayRequest, busy, sendMessage]);
-
-  // Voice edit handed over for this project: send it once, through the same
-  // pipeline as a typed message, as soon as the chat is ready and idle.
-  useEffect(() => {
-    if (!pendingOrbPrompt || !historyLoaded || busy) return;
-    const key = `${projectId}:${pendingOrbPrompt}`;
-    if (orbPromptSentRef.current === key) return;
-    orbPromptSentRef.current = key;
-    setPendingOrbPrompt(null);
-    setRunStart(Date.now());
-    void sendMessage({ text: pendingOrbPrompt });
-  }, [pendingOrbPrompt, historyLoaded, busy, projectId, sendMessage]);
 
   // A brand-new project runs its brief automatically. This has to be
   // self-healing: a discarded first mount can leave the brief posted but never
@@ -867,17 +831,6 @@ export function BuildChat({
                     setAttachments((current) => [...current, ...files].slice(0, 8))
                   }
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setOrbOpen(true)}
-                  aria-label="Talk with the voice agent"
-                  title="Talk with the voice agent"
-                  className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-                >
-                  <Orbit className="h-4 w-4" />
-                </Button>
               </PromptInputTools>
               <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />
             </PromptInputFooter>
@@ -886,62 +839,6 @@ export function BuildChat({
 
       </div>
       </div>
-      <VoiceOrb
-        open={orbOpen}
-        onClose={() => setOrbOpen(false)}
-        projectId={projectId}
-        contextLabel="Voice agent · this project"
-        busy={busy}
-        runError={error ? error.message || String(error) : null}
-        steps={latestTasks.map((t) => ({
-          label: t.title,
-          state:
-            t.status === "done"
-              ? ("done" as const)
-              : t.status === "running"
-                ? ("active" as const)
-                : ("pending" as const),
-        }))}
-        onAction={(action) => {
-          // Voice commands execute through the normal agent pipeline —
-          // edits to this project go straight in as a chat message; edits
-          // to another project and new builds hand over via the same
-          // session flags the dashboard uses. Nothing bypasses credits.
-          if (action.type === "edit" && action.projectId === projectId) {
-            setRunStart(Date.now());
-            void sendMessage({ text: action.prompt });
-          } else if (action.type === "edit") {
-            try {
-              sessionStorage.setItem("bw.orb.open", "1");
-              sessionStorage.setItem("bw.orb.prompt", action.prompt);
-            } catch {
-              /* storage blocked */
-            }
-            navigate({
-              to: "/workspace/$projectId",
-              params: { projectId: action.projectId },
-            });
-          } else if (action.type === "build") {
-            try {
-              sessionStorage.setItem("bw.orb.open", "1");
-              sessionStorage.setItem("bw.orb.build", action.prompt);
-            } catch {
-              /* storage blocked */
-            }
-            navigate({ to: "/dashboard" });
-          } else if (action.projectId !== projectId) {
-            try {
-              sessionStorage.setItem("bw.orb.open", "1");
-            } catch {
-              /* storage blocked */
-            }
-            navigate({
-              to: "/workspace/$projectId",
-              params: { projectId: action.projectId },
-            });
-          }
-        }}
-      />
     </>
   );
 }
