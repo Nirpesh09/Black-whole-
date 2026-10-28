@@ -33,8 +33,24 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
     
-    const SUPABASE_URL = process.env.SUPABASE_URL;
-    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+    const envUrl = process.env.SUPABASE_URL;
+    const envKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+
+    // ── Pinned live-project fallback (mirrors client.ts / agent-auth.server.ts) ──
+    // A Lovable-side env rewrite keeps flipping the deployment to the PAUSED
+    // Supabase project (eaeluuiwakbgtcdlytia). The browser client pins to live,
+    // so a paused URL here makes getClaims() reject the live-project session
+    // token as "Invalid token" — and every server function behind this
+    // middleware (createProject, listProjects) then fails. The publishable key
+    // is public by design (it ships in every client bundle), so pinning it
+    // here is safe. NOTE: this file is auto-generated; if Lovable regenerates
+    // it, this pin is lost and must be re-applied.
+    const PAUSED_PROJECT_URL = "https://eaeluuiwakbgtcdlytia.supabase.co";
+    const PINNED_LIVE_URL = "https://jmzinowvcsffqcqycsuw.supabase.co";
+    const PINNED_LIVE_PUBLISHABLE_KEY = "sb_publishable_HUYpoANGU6U_gS6MVjI_jQ_rUTNa7L8";
+    const SUPABASE_URL = envUrl === PAUSED_PROJECT_URL ? PINNED_LIVE_URL : envUrl;
+    const SUPABASE_PUBLISHABLE_KEY =
+      envUrl === PAUSED_PROJECT_URL ? PINNED_LIVE_PUBLISHABLE_KEY : envKey;
 
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
       const missing = [

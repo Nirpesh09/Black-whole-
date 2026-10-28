@@ -32,6 +32,7 @@ import { WarpLogo } from "@/components/WarpLogo";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -515,8 +516,15 @@ function DashboardHome() {
         params: { projectId: project.id },
         search: { fresh: true },
       });
-    } catch {
+    } catch (err) {
+      // Never swallow this silently again: a failed createProject used to look
+      // exactly like a dead Send button (text stays, no error, no project).
       setStarting(false);
+      toast.error(
+        err instanceof Error && err.message
+          ? `Could not start your project: ${err.message}`
+          : "Could not start your project. Please try again.",
+      );
     }
   };
 
@@ -551,8 +559,13 @@ function DashboardHome() {
         params: { projectId: project.id },
         search: { fresh: true, template: t.id },
       });
-    } catch {
+    } catch (err) {
       setStarting(false);
+      toast.error(
+        err instanceof Error && err.message
+          ? `Could not start from this template: ${err.message}`
+          : "Could not start from this template. Please try again.",
+      );
     }
   };
 
