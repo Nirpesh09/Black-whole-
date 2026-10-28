@@ -716,6 +716,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const permanentSeoRule = `SEO & METADATA (every run, every edit): every page gets a unique, honest title and description; one H1 per page with a heading order that describes the structure; Open Graph and Twitter card tags with a REAL image; the content itself lives in the served HTML, not only injected by script. Never ship a page without <title>, meta description and og:image.`;
 
         const planMode = body.mode === "plan" && intent !== "conversation";
+        let clarifyCount = 0;
 
         // A Normal Agent conversation must not get a code-writing tool merely because
         // the user is in a workspace. This is the safety boundary against false claims.
@@ -983,9 +984,10 @@ export const Route = createFileRoute("/api/build-chat")({
           intent === "real_action"
             ? `- This is a real-action request. Use only the non-code tools needed and report their real result. Do not call build_website.`
             : "",
-          `- review_brief is how you ask questions now. Never ask in plain prose, and never use ask_clarification when review_brief is available.`,
+          `- If you are genuinely confused or the request is ambiguous/risky (which service, which page, destructive change), call ask_clarification ONCE with 2-4 concrete options; the user can also type a free answer. Otherwise use sensible defaults and build. Never ask in plain prose.`,
+          `- Publishing: when the user says publish / update the live site / unpublish, call site_status, then publish_site or unpublish_site with confirmed=false first; only call again with confirmed=true after the user explicitly confirms in chat.`,
           `- Before your FIRST tool call, give a brief, concrete understanding in plain language: what the user asked, what you will do, and what you will inspect first. Keep it to 2-3 short sentences; distinguish a question, a connection/setup request, and a code change. Do not promise a site build unless the user asked for one. Do not claim a tool result you have not seen. This opening is shown before the live work stream.`,
-          `- Final reply after real work: English only, 2-4 short bullet lines, each starting with "- ", each naming one thing you actually did (max 14 words). No preamble, no code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
+          `- Final reply after real work: English only. A short summary with these headed bullet groups: **What changed**, **Files**, **Checks** (real results only), **Try next**. Each bullet max 14 words, only things you actually did. No code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
 
         const system = isGameProject ? gameSystem : standardSystem;
@@ -1948,6 +1950,7 @@ export const Route = createFileRoute("/api/build-chat")({
               };
             },
           }),
+          // one question per run
           propose_plan: tool({
             description: planMode
               ? "Record the complete read-only recommendation. No code is written in plan mode."
@@ -1997,6 +2000,13 @@ export const Route = createFileRoute("/api/build-chat")({
               options: string[];
             }) => {
               setPhase("plan", "Clarifying the request");
+              clarifyCount += 1;
+              if (clarifyCount > 1) {
+                return {
+                  awaiting_answer: false,
+                  summary: "Already asked once this run — continue with sensible defaults.",
+                };
+              }
               return {
                 reason,
                 question,
@@ -3976,6 +3986,88 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
 
+
+          site_status: tool({
+            description: "Read this project's real publish status and live URL.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const { data } = await supabase
+                .from("projects")
+                .select("name, slug, published, status")
+                .eq("id", pid)
+                .eq("user_id", userId)
+                .maybeSingle();
+              if (!data) return { summary: "Project not found." };
+              const url = data.slug ? `https://blackwhole.online/p/${data.slug}` : null;
+              return {
+                ...data,
+                url,
+                summary: data.published ? `Live at ${url}.` : "Not published.",
+              };
+            },
+          }),
+          publish_site: tool({
+            description:
+              "Publish or update the live site with the latest preview. Call with confirmed=false first to ask the user; only confirmed=true after they explicitly agree.",
+            inputSchema: z.object({ confirmed: z.boolean() }),
+            execute: async ({ confirmed }: { confirmed: boolean }) => {
+              if (planMode) return { summary: "Plan mode — publishing is disabled until the plan is approved." };
+              if (!confirmed)
+                return {
+                  awaiting_confirmation: true,
+                  question: "Publish the latest version to your live site?",
+                  options: ["Yes, publish it", "Not now"],
+                  awaiting_answer: true,
+                  reason: "Publishing changes what visitors see.",
+                  summary: "Waiting for you to confirm publishing.",
+                };
+              setPhase("verify", "Publishing the site");
+              const { data: p } = await supabase
+                .from("projects")
+                .select("name, slug, published, preview_html")
+                .eq("id", pid)
+                .eq("user_id", userId)
+                .maybeSingle();
+              if (!p) return { summary: "Project not found." };
+              if (!p.preview_html) return { summary: "Nothing to publish yet — build first." };
+              let slug = p.slug;
+              if (!slug) {
+                slug = `${String(p.name || "site").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "site"}-${Math.random().toString(36).slice(2, 6)}`;
+              }
+              const { error } = await supabase
+                .from("projects")
+                .update({ slug, published: true, published_html: p.preview_html, status: "published" })
+                .eq("id", pid)
+                .eq("user_id", userId);
+              if (error) return { summary: `Publish failed: ${error.message}` };
+              const url = `https://blackwhole.online/p/${slug}`;
+              return { url, published: true, summary: `${p.published ? "Updated" : "Published"} — live at ${url}` };
+            },
+          }),
+          unpublish_site: tool({
+            description:
+              "Take the live site offline (work is kept). Call with confirmed=false first; confirmed=true only after the user explicitly agrees.",
+            inputSchema: z.object({ confirmed: z.boolean() }),
+            execute: async ({ confirmed }: { confirmed: boolean }) => {
+              if (planMode) return { summary: "Plan mode — unpublishing is disabled." };
+              if (!confirmed)
+                return {
+                  awaiting_confirmation: true,
+                  question: "Take your live site offline? Your work stays saved.",
+                  options: ["Yes, unpublish it", "Keep it live"],
+                  awaiting_answer: true,
+                  reason: "Visitors will no longer reach the site.",
+                  summary: "Waiting for you to confirm unpublishing.",
+                };
+              const { error } = await supabase
+                .from("projects")
+                .update({ published: false, status: "draft" })
+                .eq("id", pid)
+                .eq("user_id", userId);
+              if (error) return { summary: `Unpublish failed: ${error.message}` };
+              return { published: false, summary: "Site is offline. Your work is kept." };
+            },
+          }),
           // ---- The user's own projects ----
           list_projects: tool({
             description:

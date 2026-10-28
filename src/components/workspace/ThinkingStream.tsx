@@ -14,7 +14,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { WorkingMark } from "@/components/agent/WorkingMark";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -80,7 +79,7 @@ export function ThinkingStream({
         aria-expanded={open}
         className="group flex w-full items-center gap-2 px-0 py-1 text-left"
       >
-        <WorkingMark active={streaming} className="agent-working-mark-small" />
+        <span className="agent-brain" data-live={streaming ? "true" : "false"} aria-hidden="true">🧠</span>
         {streaming ? (
           <span className="agent-live-label text-[12.5px] font-semibold">Thinking</span>
         ) : (

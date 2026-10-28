@@ -23,7 +23,13 @@ export function clarificationFromParts(parts: unknown[]): {
   for (let i = (parts ?? []).length - 1; i >= 0; i--) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const p = parts[i] as any;
-    if (p?.type === "tool-ask_clarification" && p.state === "output-available" && p.output) {
+    if (
+      (p?.type === "tool-ask_clarification" ||
+        ((p?.type === "tool-publish_site" || p?.type === "tool-unpublish_site") &&
+          p?.output?.awaiting_confirmation)) &&
+      p.state === "output-available" &&
+      p.output
+    ) {
       const out = p.output as Partial<Clarification>;
       if (!out.question) return null;
       return {
