@@ -716,6 +716,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const permanentSeoRule = `SEO & METADATA (every run, every edit): every page gets a unique, honest title and description; one H1 per page with a heading order that describes the structure; Open Graph and Twitter card tags with a REAL image; the content itself lives in the served HTML, not only injected by script. Never ship a page without <title>, meta description and og:image.`;
 
         const planMode = body.mode === "plan" && intent !== "conversation";
+        let clarifyCount = 0;
 
         // A Normal Agent conversation must not get a code-writing tool merely because
         // the user is in a workspace. This is the safety boundary against false claims.
