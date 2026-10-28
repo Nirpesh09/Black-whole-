@@ -1,0 +1,68 @@
+# Base44 sandbox runbook for the Black Whole app (TanStack Start + Vite + Supabase).
+#
+# This file is ONLY for the Base44 preview sandbox. It is not used by Lovable,
+# Replit, or the production deployment (see DOCS.md / replit.md for those).
+#
+# Why it looks like this:
+#   - The app is served from the CLONED SOURCE by Vite's dev server (`npm run dev`),
+#     never from a prebuilt image, so every edit in the repo shows up in the preview
+#     (Vite HMR) without an image rebuild.
+#   - There is no local database: the app talks to hosted Supabase, whose keys ship
+#     in the repo's own `.env`. Nothing here needs to be provisioned locally.
+#   - `vite.config.ts` already binds 0.0.0.0 and sets `server.allowedHosts: true`,
+#     so the preview proxy host/origin is accepted without extra configuration.
+#   - `node_modules` lives in a named volume (not the bind mount) so the sandbox
+#     filesystem is never the dependency store; it is installed from the committed
+#     `package-lock.json` at container start, after the mounts exist.
+#
+# Commands:
+#   docker compose -f docker-compose.base44.yml up -d --build
+#   docker compose -f docker-compose.base44.yml ps
+#   docker compose -f docker-compose.base44.yml logs -f web
+name: base44-black-whole
+
+services:
+  web:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    restart: on-failure
+    labels:
+      base44.project: "Black Whole"
+      base44.kind: "web"
+      base44.port: "3000"
+    ports:
+      # The preview iframe always shows host port 3000.
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=development
+      - CI=true
+      # Provided by the platform; passed through as a bare name so the app can gate
+      # sandbox-only behavior on an exact "1" comparison. Unset means normal behavior.
+      - BASE44_PREVIEW_MODE
+    env_file:
+      # Platform-managed secrets (outside the repo). Listed AFTER anything else so a
+      # dashboard value always wins over the repo's defaults; currently empty.
+      - /run/base44/app.env
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    command:
+      - sh
+      - -ec
+      - npm ci --no-audit --no-fund && exec npm run dev
+    healthcheck:
+      # Real responsiveness check of the dev server's HTTP surface (no health-code).
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      # npm ci + first Vite compile of this app takes a while on a cold volume.
+      start_period: 300s
+
+volumes:
+  node_modules:

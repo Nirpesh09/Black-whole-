@@ -20,3 +20,26 @@
 - Website fonts are bundled locally and buttons use shared global finish tokens; this keeps typography reliable and rounds legacy controls without changing their behavior.
 - Browser automation drivers load only inside browser actions with guarded failures; a driver initialization error must never prevent unrelated website pages from opening.
 - The product splits across two hosts via src/lib/app-host.ts: blackwhole.online/www serve pre-signup marketing pages while app.blackwhole.online serves auth and the signed-in app; host checks must return false on previews so single-origin preview behavior never changes.
+
+<!-- BASE44:BEGIN -->
+## Base44 sandbox notes
+
+- The Base44 preview sandbox runs this repo through `docker-compose.base44.yml` only
+  (`docker compose -f docker-compose.base44.yml up -d --build`). Lovable/Replit/production
+  keep using their own workflows; never run the repo's production build for preview.
+- The single service `web` is the Vite dev server on host port 3000, started from the
+  bind-mounted clone so edits hot-reload. `node_modules` lives in a Docker named volume and
+  is installed with `npm ci` from `package-lock.json` at container start — a dependency
+  change therefore needs `docker compose -f docker-compose.base44.yml up -d --force-recreate`.
+- There is no local database or queue: the app talks to hosted Supabase using the keys in the
+  repo's tracked `.env`. `server/db.ts` (Replit leftover, `DATABASE_URL`) is not imported by
+  the app and is not required to boot.
+- Agent/AI calls need provider keys that are NOT in the repo (e.g. `LOVABLE_API_KEY`,
+  `OPENAI_API_KEY`/`AI_INTEGRATIONS_OPENAI_API_KEY`, `GEMINI_API_KEY`, plus Stripe, Resend,
+  GitHub OAuth). The app boots without them; those features fail until they are added as
+  Base44 secrets, which are delivered to `/run/base44/app.env` (wired into the `web` service).
+- Verify the app is alive with
+  `docker compose -f docker-compose.base44.yml exec -T web node -e "fetch('http://127.0.0.1:3000/').then(r=>console.log(r.status))"`.
+  There is no test suite or lint gate wired for the sandbox; `npm run lint` runs ESLint inside
+  the `web` container if needed.
+<!-- BASE44:END -->
