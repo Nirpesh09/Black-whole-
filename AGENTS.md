@@ -38,6 +38,10 @@
   `OPENAI_API_KEY`/`AI_INTEGRATIONS_OPENAI_API_KEY`, `GEMINI_API_KEY`, plus Stripe, Resend,
   GitHub OAuth). The app boots without them; those features fail until they are added as
   Base44 secrets, which are delivered to `/run/base44/app.env` (wired into the `web` service).
+- `src/server.ts` ignores the dev server's generic h3 500 when the client that asked for
+  it has already disconnected (`request.signal.aborted`), so an aborted page load does not
+  log a fake "h3 swallowed SSR error". Seen once in the sandbox when the preview browser
+  replaced a document mid-render; it is a client-disconnect artifact, not an app fault.
 - Verify the app is alive with
   `docker compose -f docker-compose.base44.yml exec -T web node -e "fetch('http://127.0.0.1:3000/').then(r=>console.log(r.status))"`.
   There is no test suite or lint gate wired for the sandbox; `npm run lint` runs ESLint inside
