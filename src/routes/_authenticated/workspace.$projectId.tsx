@@ -497,7 +497,7 @@ function Workspace() {
                 <div className="hidden lg:flex items-center gap-1.5 rounded-md border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-[11px] text-muted-foreground shadow-inner">
                   <span className="text-emerald-400 text-xs">🔒</span>
                   <span className="text-foreground/80 truncate max-w-[200px]">
-                    {projectQ.data?.slug ? `${projectQ.data.slug}.cosmic.host` : `localhost:3000`}
+                    {projectQ.data?.slug ? `/p/${projectQ.data.slug}` : `localhost:3000`}
                   </span>
                 </div>
               )}
@@ -569,7 +569,7 @@ function Workspace() {
                   rel="noreferrer"
                   className="hidden items-center gap-1 text-xs text-accent hover:underline sm:flex"
                 >
-                  {projectQ.data.slug}.cosmic.host <ExternalLink className="h-3 w-3" />
+                  /p/{projectQ.data.slug} <ExternalLink className="h-3 w-3" />
                 </a>
               )}
               <Button
@@ -784,20 +784,35 @@ function PublishDialog({
   existingSlug?: string | null;
   onPublish: (name: string) => Promise<string | null>;
 }) {
+  // Slice 2: the publish button is always rendered — a published site can
+  // be updated, not just visited. The name field keeps the project name
+  // (not the slug): renaming must not overwrite the project name with the
+  // slug string, and the public address is protected separately in
+  // publishProject, so it never moves on republish.
   const [name, setName] = useState(defaultName);
   const [loading, setLoading] = useState(false);
   const [slug, setSlug] = useState<string | null>(existingSlug ?? null);
   const [copied, setCopied] = useState(false);
+  const [host, setHost] = useState<"blackwhole" | "vercel">("blackwhole");
 
   useEffect(() => {
     if (open) {
       setName(defaultName);
       setSlug(existingSlug ?? null);
+      setHost("blackwhole");
     }
   }, [open, defaultName, existingSlug]);
 
   const liveUrl =
     slug && typeof window !== "undefined" ? `${window.location.origin}/p/${slug}` : "";
+  const previewSlug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "site";
+  // A published slug never changes on republish (see publishProject), so
+  // the address shown for a live site is always its existing slug.
+  const shownAddress = slug ? `/p/${slug}` : `/p/${previewSlug}`;
 
   async function publish() {
     if (!name.trim()) return;
@@ -805,7 +820,7 @@ function PublishDialog({
     try {
       const s = await onPublish(name.trim());
       setSlug(s);
-      toast.success("Published! Your site is live.");
+      toast.success(slug ? "Live site updated." : "Published! Your site is live.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Publish failed");
     } finally {
@@ -819,15 +834,61 @@ function PublishDialog({
         <DialogHeader>
           <DialogTitle className="font-display">Publish your site</DialogTitle>
           <DialogDescription>
-            Choose a name. Your site goes live at{" "}
-            <span className="text-accent">name.cosmic.host</span>.
+            Pick a host. Black Whole serves your site right here, at{" "}
+            <span className="text-accent">/p/&lt;slug&gt;</span> — there is no
+            separate cosmic.host address.
           </DialogDescription>
         </DialogHeader>
 
-        <VercelPublish projectId={projectId} />
+        {/* First-class host picker: Black Whole vs Vercel, up front. */}
+        <div role="group" aria-label="Publish host" className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setHost("blackwhole")}
+            aria-pressed={host === "blackwhole"}
+            className={`rounded-xl border p-3 text-left transition-colors ${
+              host === "blackwhole"
+                ? "border-accent/60 bg-accent/10"
+                : "border-border bg-card hover:bg-secondary"
+            }`}
+          >
+            <span className="block text-sm font-semibold">Black Whole</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              Live at {shownAddress} on this site
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setHost("vercel")}
+            aria-pressed={host === "vercel"}
+            className={`rounded-xl border p-3 text-left transition-colors ${
+              host === "vercel"
+                ? "border-accent/60 bg-accent/10"
+                : "border-border bg-card hover:bg-secondary"
+            }`}
+          >
+            <span className="block text-sm font-semibold">Vercel</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              Your connected Vercel account; updates redeploy the same project
+            </span>
+          </button>
+        </div>
 
-        {!slug ? (
+        {host === "blackwhole" ? (
           <div className="space-y-4">
+            {slug && (
+              <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
+                <p className="text-sm text-muted-foreground">Your site is live at</p>
+                <a
+                  href={liveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 block break-all font-display text-lg font-semibold text-foreground hover:underline"
+                >
+                  {liveUrl}
+                </a>
+              </div>
+            )}
             <div>
               <label className="mb-1.5 block text-sm font-medium">Site name</label>
               <Input
@@ -836,14 +897,17 @@ function PublishDialog({
                 placeholder="my-awesome-site"
               />
               <p className="mt-1.5 text-xs text-muted-foreground">
-                Will be published at{" "}
-                <span className="text-foreground">
-                  {name
-                    .toLowerCase()
-                    .replace(/[^a-z0-9]+/g, "-")
-                    .replace(/^-|-$/g, "") || "site"}
-                  .cosmic.host
-                </span>
+                {slug ? (
+                  <>
+                    Public address (unchanged by renaming):{" "}
+                    <span className="text-foreground">{shownAddress}</span>
+                  </>
+                ) : (
+                  <>
+                    Will be published at{" "}
+                    <span className="text-foreground">{shownAddress}</span>
+                  </>
+                )}
               </p>
             </div>
             <button
@@ -856,43 +920,39 @@ function PublishDialog({
               ) : (
                 <Rocket className="h-4 w-4" />
               )}
-              Publish to Black Whole
+              {slug ? "Update live site" : "Publish to Black Whole"}
             </button>
+            {slug && (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(liveUrl);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card py-2.5 text-sm font-medium hover:bg-secondary"
+                >
+                  {copied ? <Check className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />}
+                  {copied ? "Copied" : "Copy link"}
+                </button>
+                <a
+                  href={liveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  <ExternalLink className="h-4 w-4" /> Visit site
+                </a>
+              </div>
+            )}
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
-              <p className="text-sm text-muted-foreground">Your site is live at</p>
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1 block break-all font-display text-lg font-semibold text-foreground hover:underline"
-              >
-                {liveUrl}
-              </a>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(liveUrl);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                }}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card py-2.5 text-sm font-medium hover:bg-secondary"
-              >
-                {copied ? <Check className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />}
-                {copied ? "Copied" : "Copy link"}
-              </button>
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-              >
-                <ExternalLink className="h-4 w-4" /> Visit site
-              </a>
-            </div>
+          <div>
+            <VercelPublish projectId={projectId} />
+            <p className="mt-2 text-xs text-muted-foreground">
+              The first Vercel deploy binds this site to one Vercel project; later
+              deploys reuse that project, so your Vercel address stays the same.
+            </p>
           </div>
         )}
       </DialogContent>

@@ -165,32 +165,43 @@ export const publishProject = createServerFn({ method: "POST" })
     if (!project) throw new Error("Project not found");
     if (!project.preview_html) throw new Error("Nothing to publish yet — build something first.");
 
-    // Build the URL from the owner's chosen name + the project slug:
-    // {owner-name}-{project-name}.cosmic.host
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("display_name")
-      .eq("id", userId)
-      .maybeSingle();
-    const ownerSlug = slugify(profile?.display_name ?? "cosmic");
-    const projectSlug = slugify(data.siteName);
-    const base = projectSlug.startsWith(ownerSlug)
-      ? projectSlug
-      : `${ownerSlug}-${projectSlug}`.slice(0, 50);
-
-    let slug = base;
-    let attempt = 0;
-    // Ensure unique slug
-    while (attempt < 20) {
-      const { data: clash } = await supabase
-        .from("projects")
-        .select("id")
-        .eq("slug", slug)
-        .neq("id", data.projectId)
+    // Slug stability (slice 2): a published project's public address
+    // (/p/<slug> on this site) never changes on republish. If the project
+    // already has a slug and is published, keep it — even if the name typed
+    // in the publish dialog differs. A rename must not silently move the
+    // live URL. Only an explicit rename action may change a published slug,
+    // and no such action exists today.
+    let slug: string;
+    if (project.published && project.slug) {
+      slug = project.slug;
+    } else {
+      // First publish: build the slug from the owner's chosen name +
+      // the project name.
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("id", userId)
         .maybeSingle();
-      if (!clash) break;
-      attempt += 1;
-      slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+      const ownerSlug = slugify(profile?.display_name ?? "cosmic");
+      const projectSlug = slugify(data.siteName);
+      const base = projectSlug.startsWith(ownerSlug)
+        ? projectSlug
+        : `${ownerSlug}-${projectSlug}`.slice(0, 50);
+
+      slug = base;
+      let attempt = 0;
+      // Ensure unique slug
+      while (attempt < 20) {
+        const { data: clash } = await supabase
+          .from("projects")
+          .select("id")
+          .eq("slug", slug)
+          .neq("id", data.projectId)
+          .maybeSingle();
+        if (!clash) break;
+        attempt += 1;
+        slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+      }
     }
 
     const { data: updated, error } = await supabase

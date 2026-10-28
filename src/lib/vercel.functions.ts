@@ -81,6 +81,28 @@ export const deployToVercel = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!project) return { ok: false as const, error: "Project not found." };
 
+    // Slice 2: bind this Black Whole project to one Vercel project so later
+    // deploys hit the SAME Vercel address instead of spinning up a fresh
+    // project each time. The column is read in its own query so that, if
+    // the migration has not been applied yet, this read fails soft and the
+    // deploy falls back to the previous behaviour instead of erroring out.
+    let storedVercelProjectId: string | null = null;
+    try {
+      const { data: vercelRow, error: vercelRowErr } = await supabase
+        .from("projects")
+        .select("vercel_project_id")
+        .eq("id", data.projectId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!vercelRowErr) {
+        storedVercelProjectId =
+          (vercelRow as { vercel_project_id?: string | null } | null)?.vercel_project_id ??
+          null;
+      }
+    } catch {
+      /* vercel_project_id column not migrated yet — deploy unbound, as before */
+    }
+
     // Real project files, as stored by the builder.
     const { data: rows } = await supabase
       .from("messages")
@@ -112,6 +134,11 @@ export const deployToVercel = createServerFn({ method: "POST" })
     const token = decryptSecret(conn.encrypted_token);
     const teamQuery = conn.team_id ? `?teamId=${encodeURIComponent(conn.team_id)}` : "";
 
+    // Redeploy path: targeting the bound project (Vercel's `project` field)
+    // attaches this deployment to that same project, so its production
+    // alias stays stable across updates. NOTE: this is deliberately not a
+    // `deploymentId` redeploy — that would rebuild the OLD deployment's
+    // files, not the new file set built above.
     const res = await fetch(`https://api.vercel.com/v13/deployments${teamQuery}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -120,6 +147,7 @@ export const deployToVercel = createServerFn({ method: "POST" })
           .toLowerCase()
           .replace(/[^a-z0-9-]/g, "-")
           .slice(0, 52),
+        ...(storedVercelProjectId ? { project: storedVercelProjectId } : {}),
         files: payloadFiles,
         target: "production",
         projectSettings: { framework: null },
@@ -128,23 +156,56 @@ export const deployToVercel = createServerFn({ method: "POST" })
     const json = (await res.json()) as {
       id?: string;
       url?: string;
+      projectId?: string;
+      project?: { id?: string };
+      alias?: string[];
       error?: { message?: string };
     };
     if (!res.ok || !json.url) {
       return { ok: false as const, error: json.error?.message ?? `Vercel returned ${res.status}` };
     }
 
-    await supabase
-      .from("projects")
-      .update({
-        vercel_deployment_id: json.id ?? null,
-        vercel_url: `https://${json.url}`,
-        vercel_state: "BUILDING",
-      })
-      .eq("id", project.id)
-      .eq("user_id", userId);
+    // First deploy binds the project: Vercel returns its project id on the
+    // deployment. Keep the production alias as the stored URL when Vercel
+    // gives one — it is the address that stays the same across deploys,
+    // unlike the per-deployment URL.
+    const vercelProjectId =
+      json.projectId ?? json.project?.id ?? storedVercelProjectId;
+    const stableUrl = json.alias?.[0] ? `https://${json.alias[0]}` : `https://${json.url}`;
+    const baseUpdate = {
+      vercel_deployment_id: json.id ?? null,
+      vercel_url: stableUrl,
+      vercel_state: "BUILDING",
+    };
+    if (vercelProjectId) {
+      const { error: bindErr } = await supabase
+        .from("projects")
+        .update({ ...baseUpdate, vercel_project_id: vercelProjectId })
+        .eq("id", project.id)
+        .eq("user_id", userId);
+      if (bindErr && /vercel_project_id|column/i.test(bindErr.message)) {
+        // Column not migrated yet — store everything else, as before, and
+        // let the next deploy re-bind once the migration is applied.
+        await supabase
+          .from("projects")
+          .update(baseUpdate)
+          .eq("id", project.id)
+          .eq("user_id", userId);
+      }
+    } else {
+      await supabase
+        .from("projects")
+        .update(baseUpdate)
+        .eq("id", project.id)
+        .eq("user_id", userId);
+    }
 
-    return { ok: true as const, url: `https://${json.url}`, deploymentId: json.id };
+    return {
+      ok: true as const,
+      url: stableUrl,
+      deploymentId: json.id,
+      vercelProjectId: vercelProjectId ?? null,
+    };
   });
 
 /** Polls the REAL deployment state from Vercel. */

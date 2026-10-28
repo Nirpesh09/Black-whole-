@@ -85,9 +85,18 @@ export function VercelPublish({ projectId }: { projectId: string }) {
       </div>
 
       {!data?.configured ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Vercel publishing needs the app owner to add VERCEL_CLIENT_ID and VERCEL_CLIENT_SECRET.
-        </p>
+        <>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Vercel publishing is not available yet: the app owner still needs to add
+            VERCEL_CLIENT_ID and VERCEL_CLIENT_SECRET. Nothing to connect until then.
+          </p>
+          <button
+            disabled
+            className="mt-2 w-full cursor-not-allowed rounded-lg bg-foreground/40 py-2 text-xs font-semibold text-background opacity-60"
+          >
+            Deploy to Vercel
+          </button>
+        </>
       ) : !data.connected ? (
         <button
           onClick={connect}
