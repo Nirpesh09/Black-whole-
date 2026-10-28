@@ -20,3 +20,12 @@
 - Website fonts are bundled locally and buttons use shared global finish tokens; this keeps typography reliable and rounds legacy controls without changing their behavior.
 - Browser automation drivers load only inside browser actions with guarded failures; a driver initialization error must never prevent unrelated website pages from opening.
 - The product splits across two hosts via src/lib/app-host.ts: blackwhole.online/www serve pre-signup marketing pages while app.blackwhole.online serves auth and the signed-in app; host checks must return false on previews so single-origin preview behavior never changes.
+
+## Running in the Base44 sandbox
+
+- `docker compose -f docker-compose.base44.yml up -d --build` is the whole setup. It runs a plain `node:22-bookworm` service with the repo bind-mounted at `/app` and Vite's dev server (`npm run dev`, `PORT=3000`) serving the cloned source on host port 3000 — never a prebuilt bundle, so edits appear live.
+- Dependencies install on container start, keyed to a hash of `package-lock.json` (npm is the package manager here; the stamp file lives in the `node_modules` named volume). Change `package-lock.json` and the next start reinstalls; otherwise repeat boots skip the install.
+- There is **no local database service and nothing to migrate**. The data layer is a hosted Supabase project, and `src/integrations/supabase/client.ts` plus `client.server.ts` deliberately *redirect* `SUPABASE_URL` away from the paused project in `.env` (`eaeluuiwakbgtcdlytia`) to the pinned live project `jmzinowvcsffqcqycsuw`. That pinned-substitution guard is intentional — do not "fix" the `.env` URL to match, and do not repoint those constants.
+- `supabase/migrations/` are applied to that hosted project with the Supabase CLI, not from this compose file.
+- The server-side admin client throws or 401s without `SUPABASE_SERVICE_ROLE_KEY` (alias `BW_SERVICE_ROLE_KEY`); AI features need `LOVABLE_API_KEY` or `GEMINI_API_KEY`. These come from the user as secrets (`/run/base44/app.env`), so the app boots and renders without them but admin/AI calls fail.
+- Verification helpers: `npm run lint` and `node scripts/run-verification-tests.mjs` (the latter needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` in the environment, so run it inside the `web` container with the secrets file loaded).

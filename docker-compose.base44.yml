@@ -1,0 +1,64 @@
+# Base44 sandbox runbook for Black Whole (TanStack Start + React 19 + Vite, Supabase-backed).
+#
+# Everything runs FROM THE CLONED SOURCE: the repository is bind-mounted into a plain
+# `node:22-bookworm` image and Vite's dev server serves the live files, so edits show up
+# in the preview without rebuilding any image.
+#
+#   docker compose -f docker-compose.base44.yml up -d --build
+#
+# The web entry point is host port 3000. There is no local database service: the app's
+# data layer is Supabase (see AGENTS.md).
+services:
+  web:
+    image: node:22-bookworm
+    working_dir: /app
+    # Install (or re-sync) from the committed lockfile before starting the dev server.
+    # `node_modules` lives in a named volume so the install survives restarts; the
+    # stamp file makes repeat boots skip a full reinstall unless package-lock.json changed.
+    command:
+      - sh
+      - -ec
+      - |
+        stamp=node_modules/.base44-install-stamp
+        want=$$(sha256sum package-lock.json | cut -d' ' -f1)
+        if [ ! -f "$$stamp" ] || [ "$$(cat "$$stamp")" != "$$want" ]; then
+          echo "[base44] installing dependencies from package-lock.json"
+          npm ci --no-audit --no-fund --loglevel=error || npm install --no-audit --no-fund --loglevel=error
+          printf '%s' "$$want" > "$$stamp"
+        fi
+        echo "[base44] starting vite dev server on port ${PORT:-3000}"
+        exec npm run dev
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      # Platform-supplied sandbox flag. Bare entry: the value comes from the sandbox
+      # environment and is never hardcoded here.
+      - BASE44_PREVIEW_MODE
+      # Vite >= 6.1 appends this to server.allowedHosts (the platform sets it), which
+      # keeps the proxied preview host accepted.
+      - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+      - BASE44_PUBLIC_HOST_SUFFIX
+      - BASE44_SANDBOX_HOST_DOMAIN
+    env_file:
+      # Platform-delivered external secrets (Supabase service role, AI provider keys, …).
+      # Listed last so dashboard values always win over anything else.
+      - /run/base44/app.env
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    restart: on-failure
+    healthcheck:
+      # The Vite dev server answers on / once it has compiled the SSR bundle.
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS -o /dev/null --max-time 10 http://127.0.0.1:3000/ || exit 1",
+        ]
+      interval: 15s
+      timeout: 12s
+      retries: 12
+      start_period: 300s
+
+volumes:
+  node_modules:
