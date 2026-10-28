@@ -62,6 +62,7 @@ import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsAgentCommandsRouteImport } from './routes/docs.agent-commands'
+import { Route as DocsApiKeysRouteImport } from './routes/docs.api-keys'
 import { Route as DocsAuthenticationRouteImport } from './routes/docs.authentication'
 import { Route as DocsCheckpointsRouteImport } from './routes/docs.checkpoints'
 import { Route as DocsConnectorsRouteImport } from './routes/docs.connectors'
@@ -384,6 +385,11 @@ const DocsIndexRoute = DocsIndexRouteImport.update({
 const DocsAgentCommandsRoute = DocsAgentCommandsRouteImport.update({
   id: '/agent-commands',
   path: '/agent-commands',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsApiKeysRoute = DocsApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
   getParentRoute: () => DocsRoute,
 } as any)
 const DocsAuthenticationRoute = DocsAuthenticationRouteImport.update({
@@ -730,6 +736,7 @@ export interface FileRoutesByFullPath {
   '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
+  '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
@@ -838,6 +845,7 @@ export interface FileRoutesByTo {
   '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
+  '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
@@ -950,6 +958,7 @@ export interface FileRoutesById {
   '/auth_/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/docs/agent-commands': typeof DocsAgentCommandsRoute
+  '/docs/api-keys': typeof DocsApiKeysRoute
   '/docs/authentication': typeof DocsAuthenticationRoute
   '/docs/checkpoints': typeof DocsCheckpointsRoute
   '/docs/connectors': typeof DocsConnectorsRoute
@@ -1062,6 +1071,7 @@ export interface FileRouteTypes {
     | '/auth/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
+    | '/docs/api-keys'
     | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
@@ -1170,6 +1180,7 @@ export interface FileRouteTypes {
     | '/auth/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
+    | '/docs/api-keys'
     | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
@@ -1281,6 +1292,7 @@ export interface FileRouteTypes {
     | '/auth_/google'
     | '/blog/$slug'
     | '/docs/agent-commands'
+    | '/docs/api-keys'
     | '/docs/authentication'
     | '/docs/checkpoints'
     | '/docs/connectors'
@@ -1775,6 +1787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsAgentCommandsRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/api-keys': {
+      id: '/docs/api-keys'
+      path: '/api-keys'
+      fullPath: '/docs/api-keys'
+      preLoaderRoute: typeof DocsApiKeysRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/authentication': {
       id: '/docs/authentication'
       path: '/authentication'
@@ -2249,6 +2268,7 @@ const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
 
 interface DocsRouteChildren {
   DocsAgentCommandsRoute: typeof DocsAgentCommandsRoute
+  DocsApiKeysRoute: typeof DocsApiKeysRoute
   DocsAuthenticationRoute: typeof DocsAuthenticationRoute
   DocsCheckpointsRoute: typeof DocsCheckpointsRoute
   DocsConnectorsRoute: typeof DocsConnectorsRoute
@@ -2277,6 +2297,7 @@ interface DocsRouteChildren {
 
 const DocsRouteChildren: DocsRouteChildren = {
   DocsAgentCommandsRoute: DocsAgentCommandsRoute,
+  DocsApiKeysRoute: DocsApiKeysRoute,
   DocsAuthenticationRoute: DocsAuthenticationRoute,
   DocsCheckpointsRoute: DocsCheckpointsRoute,
   DocsConnectorsRoute: DocsConnectorsRoute,
