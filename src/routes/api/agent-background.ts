@@ -1006,6 +1006,10 @@ export const Route = createFileRoute("/api/agent-background")({
               model: body.model,
             });
           } catch (e) {
+            // Log the real cause server-side: the user-facing banner must
+            // stay generic, but a swallowed error here once hid a whole
+            // class of DB failures behind "Could not start the background run."
+            console.error("[agent-background] createAgentRun failed:", e);
             return err("run_create_failed", "Could not start the background run.", 500);
           }
 
