@@ -4888,3 +4888,36 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
   padding-left: 14px;
   border-left: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
 }
+
+/* ------------------------------------------------------------------ */
+/* Superagent white theme — the user's own choice (data-sa-theme).     */
+/* The /agent surface hardcodes dark values; these flip the structural */
+/* surfaces to white while keeping the brand accents.                  */
+/* ------------------------------------------------------------------ */
+[data-sa-theme="white"].workspace-root {
+  background: #ffffff;
+  color: #0a0a0a;
+}
+[data-sa-theme="white"] .replit-panel {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 12px 36px -4px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(16px);
+}
+[data-sa-theme="white"] .replit-panel-elevated {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.12);
+}
+[data-sa-theme="white"] .agentic-grid-backdrop {
+  opacity: 0.25;
+}
+[data-sa-theme="white"] .bg-\[\#070a0e\] { background-color: #ffffff !important; }
+[data-sa-theme="white"] .bg-\[\#0c1219\] { background-color: #f4f4f5 !important; }
+[data-sa-theme="white"] .bg-\[\#0d1219\] { background-color: #f4f4f5 !important; }
+[data-sa-theme="white"] .bg-black\/40 { background-color: rgba(0, 0, 0, 0.04) !important; }
+[data-sa-theme="white"] .bg-black\/25 { background-color: rgba(0, 0, 0, 0.03) !important; }
+[data-sa-theme="white"] .border-white\/10 { border-color: rgba(0, 0, 0, 0.1) !important; }
+[data-sa-theme="white"] .bg-white\/5 { background-color: rgba(0, 0, 0, 0.04) !important; }
+[data-sa-theme="white"] .hover\:bg-white\/10:hover { background-color: rgba(0, 0, 0, 0.07) !important; }
+[data-sa-theme="white"] .bg-white\/\[0\.02\] { background-color: rgba(0, 0, 0, 0.02) !important; }

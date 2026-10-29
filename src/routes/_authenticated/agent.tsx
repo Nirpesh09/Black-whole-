@@ -12,6 +12,8 @@ import {
   Sparkles,
   Terminal,
   ExternalLink,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { AgentOrb } from "@/components/agent/AgentOrb";
@@ -23,6 +25,7 @@ import { ensureAgent } from "@/lib/agent-chat.functions";
 import { amIOwner } from "@/lib/admin.functions";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { useSaTheme, type SaTheme } from "@/components/agent/use-sa-theme";
 
 export const Route = createFileRoute("/_authenticated/agent")({
   head: () => ({
@@ -97,7 +100,7 @@ function AgenticGridBackdrop() {
   );
 }
 
-function ReplitTopBar() {
+function ReplitTopBar({ theme, onToggleTheme }: { theme: SaTheme; onToggleTheme: () => void }) {
   const { orbState, activeSteps } = useAgentContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isRunning = orbState !== "idle" || activeSteps > 0;
@@ -188,6 +191,15 @@ function ReplitTopBar() {
             <Layers className="h-3.5 w-3.5 mr-1" /> Studio
           </Link>
         </Button>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          title={theme === "black" ? "Switch to white" : "Switch to black"}
+          aria-label={theme === "black" ? "Switch to white theme" : "Switch to black theme"}
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+        >
+          {theme === "black" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
         <Link
           to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }}
           className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
@@ -203,6 +215,7 @@ function AgentShell() {
   const ensure = useServerFn(ensureAgent);
   const [agentId, setAgentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const { theme, toggle: toggleTheme } = useSaTheme();
 
   useEffect(() => {
     (async () => {
@@ -237,14 +250,15 @@ function AgentShell() {
     <AgentProvider agentId={agentId}>
       <main
         id="main-content"
+        data-sa-theme={theme}
         className="workspace-root agent-workspace replit-workspace relative isolate min-h-screen overflow-hidden bg-[#070a0e] px-3 py-3 text-foreground sm:px-4 md:px-6 md:py-4"
       >
         <AgenticGridBackdrop />
-        <ReplitTopBar />
+        <ReplitTopBar theme={theme} onToggleTheme={toggleTheme} />
 
         <div className="relative z-10 mx-auto flex max-w-7xl gap-3 sm:gap-4">
           <div className="hidden md:block">
-            <AgentSidebar />
+            <AgentSidebar theme={theme} onToggleTheme={toggleTheme} />
           </div>
           <div className="min-w-0 flex-1">
             <div className="mb-3 flex items-center justify-between rounded-xl border border-white/10 bg-white/5 p-2.5 md:hidden">

@@ -4,6 +4,8 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgentContext } from "@/components/agent/agent-context";
+import { useServerFn } from "@tanstack/react-start";
+import { getThreadMessages } from "@/lib/agent-threads.functions";
 import { AgentFace, type FaceState } from "@/components/agent/AgentFace";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
@@ -36,8 +38,9 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/agent/chat")({
-  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { q?: string; thread?: string } => ({
     q: typeof s.q === "string" ? s.q : undefined,
+    thread: typeof s.thread === "string" ? s.thread : undefined,
   }),
   head: () => ({
     meta: [
@@ -171,7 +174,68 @@ function getSources(parts: AnyPart[]): { title: string; url: string }[] {
   return sources;
 }
 
+/**
+ * A past conversation opened from the sidebar — its stored messages become
+ * the chat history. New messages continue in the normal (unthreaded) flow.
+ */
+function threadRowToMessage(row: {
+  id: string;
+  role: string;
+  content: string | null;
+  tool_calls: unknown;
+}): UIMessage {
+  const parts: AnyPart[] = [];
+  const tc = row.tool_calls;
+  if (Array.isArray(tc) && tc.length) {
+    for (const t of tc as Array<{ type?: string; text?: string }>) {
+      if (t && typeof t.text === "string" && t.text.trim()) parts.push({ type: "text", text: t.text });
+    }
+  }
+  if (!parts.length && row.content) parts.push({ type: "text", text: row.content });
+  return { id: row.id, role: row.role === "user" ? "user" : "assistant", parts } as UIMessage;
+}
+
 function SuperagentChat() {
+  const search = Route.useSearch();
+  const threadId = search.thread;
+  const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(threadId ? null : []);
+  const getMessages = useServerFn(getThreadMessages);
+
+  useEffect(() => {
+    if (!threadId) {
+      setInitialMessages([]);
+      return;
+    }
+    let alive = true;
+    setInitialMessages(null);
+    (async () => {
+      try {
+        const rows = (await getMessages({ data: { threadId } })) as Array<{
+          id: string; role: string; content: string | null; tool_calls: unknown;
+        }>;
+        if (alive) setInitialMessages((rows ?? []).map(threadRowToMessage));
+      } catch {
+        if (alive) setInitialMessages([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [threadId, getMessages]);
+
+  if (initialMessages === null) {
+    return (
+      <div className="flex h-[calc(100vh-8.5rem)] min-h-[34rem] items-center justify-center">
+        <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground animate-pulse">
+          Loading conversation…
+        </span>
+      </div>
+    );
+  }
+  return <ChatInner key={threadId ?? "live"} initialMessages={initialMessages} />;
+}
+
+function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
   const { agentId, setPresence } = useAgentContext();
   const search = Route.useSearch();
   const tokenRef = useRef<string>("");
@@ -202,7 +266,7 @@ function SuperagentChat() {
     [agentId],
   );
 
-  const { messages, sendMessage, status, stop } = useChat({ transport });
+  const { messages, sendMessage, status, stop } = useChat({ transport, initialMessages } as never);
 
   const pages = useMemo(() => browsedPages(messages as UIMessage[]), [messages]);
 
