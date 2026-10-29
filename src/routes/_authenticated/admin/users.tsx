@@ -11,6 +11,10 @@ import {
   banVisitor,
   unbanVisitor,
 } from "@/lib/watcher.functions";
+import {
+  getUserActivityStats,
+  type UserActivity,
+} from "@/lib/admin-api-usage.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   component: UsersAdminPage,
@@ -39,6 +43,11 @@ interface UserRow {
   knownAs: string | null;
   signedIn: boolean;
   banned: boolean;
+  /** Build activity, merged in after load (admin-api-usage.functions). */
+  projects?: number;
+  runs?: number;
+  lastRunAt?: string | null;
+  lastRunStatus?: string | null;
 }
 
 const PAGE_SIZE = 50;
@@ -74,7 +83,26 @@ function UsersAdminPage() {
       setIsAdmin(admin.isAdmin);
       if (!admin.isAdmin) return;
       const r = await listAllUsers({ data: { limit: PAGE_SIZE, offset, search, status } });
-      setUsers(r.users as UserRow[]);
+      const rows = r.users as UserRow[];
+      // Merge per-user build activity (projects + agent runs) for signed-in users.
+      try {
+        const ids = rows.map((u) => u.userId).filter((id): id is string => !!id);
+        if (ids.length) {
+          const stats = (await getUserActivityStats({ data: { userIds: ids } })) as Record<string, UserActivity>;
+          for (const u of rows) {
+            const s = u.userId ? stats[u.userId] : undefined;
+            if (s) {
+              u.projects = s.projects;
+              u.runs = s.runs;
+              u.lastRunAt = s.lastRunAt;
+              u.lastRunStatus = s.lastRunStatus;
+            }
+          }
+        }
+      } catch {
+        // Activity stats are additive — the user list must still render if they fail.
+      }
+      setUsers(rows);
       setTotal(r.total);
     } catch (err) {
       setActionMsg(`Load failed: ${err instanceof Error ? err.message : "unknown"}`);
@@ -162,6 +190,9 @@ function UsersAdminPage() {
           <a href="/admin/watcher" style={{ ...btnStyle, textDecoration: "none", display: "inline-block" }}>
             👁️ Watcher
           </a>
+          <a href="/admin/api-usage" style={{ ...btnStyle, textDecoration: "none", display: "inline-block" }}>
+            🔌 API usage
+          </a>
           <button onClick={load} style={btnStyle}>
             Refresh
           </button>
@@ -220,6 +251,9 @@ function UsersAdminPage() {
               <th style={thStyle}>Location</th>
               <th style={thStyle}>Views</th>
               <th style={thStyle}>Last seen</th>
+              <th style={thStyle}>Projects</th>
+              <th style={thStyle}>Runs</th>
+              <th style={thStyle}>Last run</th>
               <th style={thStyle}>Actions</th>
             </tr>
           </thead>
@@ -272,6 +306,11 @@ function UsersAdminPage() {
                 </td>
                 <td style={tdStyle}>{u.pageViews}</td>
                 <td style={tdStyle}>{timeAgo(u.lastSeen)}</td>
+                <td style={tdStyle}>{u.signedIn ? (u.projects ?? "—") : "—"}</td>
+                <td style={tdStyle}>{u.signedIn ? (u.runs ?? "—") : "—"}</td>
+                <td style={tdStyle}>
+                  {u.signedIn ? (u.lastRunAt ? `${timeAgo(u.lastRunAt)}${u.lastRunStatus ? ` · ${u.lastRunStatus}` : ""}` : "—") : "—"}
+                </td>
                 <td style={tdStyle}>
                   {u.banned ? (
                     <button onClick={() => doUnban(u)} style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}>
@@ -290,7 +329,7 @@ function UsersAdminPage() {
             ))}
             {users.length === 0 && (
               <tr>
-                <td colSpan={9} style={{ ...tdStyle, textAlign: "center", color: "#666" }}>
+                <td colSpan={12} style={{ ...tdStyle, textAlign: "center", color: "#666" }}>
                   No users found.
                 </td>
               </tr>

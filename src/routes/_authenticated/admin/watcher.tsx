@@ -177,6 +177,9 @@ function WatcherAdminPage() {
           <a href="/admin/users" style={{ ...btnStyle, textDecoration: "none", display: "inline-block" }}>
             👥 Users
           </a>
+          <a href="/admin/api-usage" style={{ ...btnStyle, textDecoration: "none", display: "inline-block" }}>
+            🔌 API usage
+          </a>
           <button onClick={load} style={btnStyle}>
             Refresh
           </button>
