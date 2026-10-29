@@ -1,26 +1,26 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AgentOrb } from "@/components/ui/ThinkingOrb";
+import { BotAvatar, BOT_AVATAR_TYPES } from "./BotAvatar";
 
 // ─── Full-page loading screen ─────────────────────────────────────────────────
 // Mounted once in the app root. Shows on initial page load, stays for a minimum
 // beat so the animation reads, then fades away. Never traps the user: a hard
 // fallback hides it even if the load event never fires.
 //
-// Visual, per the owner's spec: ONE small normal-agent orb at a time — never
-// a row of orbs. Every time the orb changes (it cycles through the four
-// normal-agent states), it moves: it spins all the way round, jumps twice,
-// slides left, slides right, then lands back in the centre. No ring, no
-// loading strip/bar, no text, no glow. Background is black or white from the
-// user's own theme choice (localStorage "bw.theme", set by onboarding; black
-// is the default until a choice exists).
+// Visual, per the owner's spec: ONE bot avatar at a time — the Libraries.dev
+// BotAvatar, NOT the old normal-agent orb. Every time the avatar changes (it
+// cycles through the bot shapes), it moves: it spins all the way round,
+// jumps twice, slides left, slides right, then lands back in the centre. No
+// ring, no loading strip/bar, no text, no glow. Background is black or white
+// from the user's own theme choice (localStorage "bw.theme", set by
+// onboarding; black is the default until a choice exists).
 
 const MIN_VISIBLE_MS = 1500;
 const FALLBACK_HIDE_MS = 6000;
 
-// The four normal-agent orb states, shown ONE at a time, changing in turn.
-const ORB_STATES = ["working", "searching", "solving", "shaping"] as const;
-// How long each single orb stays before it changes (and moves) to the next.
+// The bot avatar shapes, shown ONE at a time, changing in turn.
+const ORB_STATES = BOT_AVATAR_TYPES;
+// How long each single avatar stays before it changes (and moves) to the next.
 const ORB_CHANGE_MS = 800;
 
 function readUserTheme(): "black" | "white" {
@@ -37,7 +37,7 @@ export function LoadingScreen() {
   const [orbIndex, setOrbIndex] = useState(0);
   const reduceMotion = useReducedMotion();
 
-  // One orb at a time: step through the states, changing on a timer.
+  // One bot avatar at a time: step through the shapes, changing on a timer.
   useEffect(() => {
     if (reduceMotion) return;
     const id = window.setInterval(() => {
@@ -105,7 +105,7 @@ export function LoadingScreen() {
             }
             transition={{ duration: 0.8, ease: "easeInOut" }}
           >
-            <AgentOrb state={ORB_STATES[orbIndex]} size={64} />
+            <BotAvatar type={ORB_STATES[orbIndex]} state="working" size={64} />
           </motion.div>
         </motion.div>
       )}
