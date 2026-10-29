@@ -7,16 +7,21 @@ import { AgentOrb } from "@/components/ui/ThinkingOrb";
 // beat so the animation reads, then fades away. Never traps the user: a hard
 // fallback hides it even if the load event never fires.
 //
-// Visual, per the owner's spec: the small normal-agent orbs ONLY, flipping in
-// sequence — no ring, no loading strip/bar, no text, no glow. Background is
-// black or white from the user's own theme choice (localStorage "bw.theme",
-// set by onboarding; black is the default until a choice exists).
+// Visual, per the owner's spec: ONE small normal-agent orb at a time — never
+// a row of orbs. Every time the orb changes (it cycles through the four
+// normal-agent states), it moves: it spins all the way round, jumps twice,
+// slides left, slides right, then lands back in the centre. No ring, no
+// loading strip/bar, no text, no glow. Background is black or white from the
+// user's own theme choice (localStorage "bw.theme", set by onboarding; black
+// is the default until a choice exists).
 
 const MIN_VISIBLE_MS = 1500;
 const FALLBACK_HIDE_MS = 6000;
 
-// The four normal-agent orb states, small, flipping one after another.
+// The four normal-agent orb states, shown ONE at a time, changing in turn.
 const ORB_STATES = ["working", "searching", "solving", "shaping"] as const;
+// How long each single orb stays before it changes (and moves) to the next.
+const ORB_CHANGE_MS = 800;
 
 function readUserTheme(): "black" | "white" {
   try {
@@ -29,7 +34,17 @@ function readUserTheme(): "black" | "white" {
 export function LoadingScreen() {
   const [visible, setVisible] = useState(true);
   const [theme] = useState<"black" | "white">(readUserTheme);
+  const [orbIndex, setOrbIndex] = useState(0);
   const reduceMotion = useReducedMotion();
+
+  // One orb at a time: step through the states, changing on a timer.
+  useEffect(() => {
+    if (reduceMotion) return;
+    const id = window.setInterval(() => {
+      setOrbIndex((i) => (i + 1) % ORB_STATES.length);
+    }, ORB_CHANGE_MS);
+    return () => window.clearInterval(id);
+  }, [reduceMotion]);
 
   useEffect(() => {
     const startedAt = Date.now();
@@ -73,23 +88,25 @@ export function LoadingScreen() {
           role="img"
           aria-label="Loading"
         >
-          <div className="flex items-center gap-4">
-            {ORB_STATES.map((state, i) => (
-              <motion.div
-                key={state}
-                animate={reduceMotion ? undefined : { rotateY: [0, 180, 360] }}
-                transition={{
-                  duration: 1.4,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                  delay: i * 0.18,
-                }}
-                style={{ transformStyle: "preserve-3d" }}
-              >
-                <AgentOrb state={state} size={32} />
-              </motion.div>
-            ))}
-          </div>
+          {/* key={orbIndex} remounts the wrapper on every change, so the
+              whole move — spin, jumps, slide left, slide right, centre —
+              replays from the start each time the orb changes. */}
+          <motion.div
+            key={orbIndex}
+            initial={reduceMotion ? false : { rotate: 0, y: 0, x: 0 }}
+            animate={
+              reduceMotion
+                ? undefined
+                : {
+                    rotate: [0, 360],
+                    y: [0, -20, 0, -12, 0],
+                    x: [0, -30, 30, 0],
+                  }
+            }
+            transition={{ duration: 0.8, ease: "easeInOut" }}
+          >
+            <AgentOrb state={ORB_STATES[orbIndex]} size={56} />
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
