@@ -105,7 +105,7 @@ export function LoadingScreen() {
             }
             transition={{ duration: 0.8, ease: "easeInOut" }}
           >
-            <AgentOrb state={ORB_STATES[orbIndex]} size={56} />
+            <AgentOrb state={ORB_STATES[orbIndex]} size={64} />
           </motion.div>
         </motion.div>
       )}
