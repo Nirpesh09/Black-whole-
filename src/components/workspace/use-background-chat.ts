@@ -263,6 +263,9 @@ export function useBackgroundChat(opts: {
   const recordChangeRef = useRef(0);
   const stallReportedRef = useRef(false);
   const stallResumeAttemptsRef = useRef(0);
+  // Never-pause: consecutive immediate resumes for a server-"paused" run,
+  // reset whenever the run record shows fresh progress.
+  const pausedResumeAttemptsRef = useRef(0);
   const getBodyRef = useRef(getBody);
   getBodyRef.current = getBody;
 
@@ -417,6 +420,9 @@ export function useBackgroundChat(opts: {
       if (stamp !== recordStampRef.current) {
         recordStampRef.current = stamp;
         recordChangeRef.current = Date.now();
+        // Fresh progress — the run is alive again, so the never-pause
+        // resume budget resets.
+        pausedResumeAttemptsRef.current = 0;
       }
     } else {
       recordChangeRef.current = Date.now();
@@ -427,6 +433,18 @@ export function useBackgroundChat(opts: {
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined);
+
+    // Never-pause: the server marks a run "paused" only when no drain holds
+    // its lease, so reattaching a fresh drain immediately is always safe.
+    // The user never sees a stuck "Paused" state and never taps anything.
+    if (s.status === "paused") {
+      if (pausedResumeAttemptsRef.current < 5) {
+        pausedResumeAttemptsRef.current += 1;
+        recordChangeRef.current = Date.now();
+        void resumeRun(s as AnyPart).catch(() => {});
+      }
+      return; // keep polling; the resumed drain flips the status back
+    }
 
     if (s.status === "completed" || s.status === "failed" || s.status === "stopped") {
       await finishRun(
@@ -441,6 +459,7 @@ export function useBackgroundChat(opts: {
     (init: { runId: string; prompt: string; startedAt: number }) => {
       stallReportedRef.current = false;
       stallResumeAttemptsRef.current = 0;
+      pausedResumeAttemptsRef.current = 0;
       recordStampRef.current = 0;
       recordChangeRef.current = Date.now();
       setRun({ ...init, currentStep: "Starting…" });
