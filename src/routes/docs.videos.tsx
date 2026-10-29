@@ -27,7 +27,7 @@ function Videos() {
     <article>
       <DocTitle
         kicker="Watch"
-        lede="Five short clips, one per part of the product. Each runs under ten seconds, so you can watch the whole set before your first build finishes."
+        lede="Six short clips: a hyper-animated overview first, then one per part of the product. Each runs short, so you can watch the whole set before your first build finishes."
       >
         Video guides
       </DocTitle>
@@ -36,6 +36,17 @@ function Videos() {
         Black Whole is three products in one account: a website builder, a super agent, and a games
         studio. These clips show the shape of each one, in the order you are most likely to meet them.
       </Lead>
+
+      <H2 id="overview">0. The full picture</H2>
+      <P>
+        Start here: a hyper-animated tour of the whole loop — describe anything in plain
+        words and watch the super agent plan, build, verify and publish it.
+      </P>
+      <DocVideo
+        src="/agent-how-it-works.mp4"
+        title="How our agent works"
+        caption="From plain words to a real website, game, or app."
+      />
 
       <H2 id="build">1. The build loop</H2>
       <P>

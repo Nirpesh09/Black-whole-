@@ -79,6 +79,14 @@ const FAQS = [
     q: "Do I keep my website's code?",
     a: "Yes. The files are yours. Download them, keep them, and take the code wherever you go.",
   },
+  {
+    q: "Is Black Whole just a vibe coding tool?",
+    a: "No. Black Whole is a superagent with a real computer — it does not just write code, it operates a computer to plan, build, verify and publish your project end to end.",
+  },
+  {
+    q: "Can Black Whole make games?",
+    a: "Yes. The gamer agent creates real, playable games from your plain-word description — not just websites and apps.",
+  },
 ];
 
 function HomePage() {
@@ -194,7 +202,7 @@ function HomePage() {
       <PixelHero
         word1="Black"
         word2="Whole."
-        description="Describe the website you want in plain words. The agent plans it, writes the real files, verifies its own work, and publishes it. Free to start, and the code is yours."
+        description="Beyond vibe coding: one superagent, a real computer, anything you describe. It builds websites, creates games, and ships apps — free to start, and the code is yours."
         hidePrimary
       />
 

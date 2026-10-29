@@ -90,16 +90,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Black Whole AI — #1 Free Vibe Coding Tool | AI Website Builder" },
+      { title: "Black Whole AI — Superagent with a Real Computer" },
       {
         name: "description",
         content:
-          "Black Whole AI is the free vibe coding tool and AI website builder. Describe your idea in plain English — get a real published website in seconds.",
+          "Beyond vibe coding: one superagent, a real computer, anything you describe. Black Whole builds websites, games and apps from plain words — free to start.",
       },
       {
         name: "keywords",
         content:
-          "Black Whole, Black Whole AI, BlackWhole, BlackHole AI, whole ai, blackwhole ai website builder, vibe coding, vibe coding tool, vibe coding tools, AI website builder, build website with AI, prompt to website, AI app builder, no-code website builder, Lovable alternative, Bolt alternative, v0 alternative",
+          "Black Whole, Black Whole AI, AI superagent, superagent with real computer, AI computer agent, beyond vibe coding, AI website builder, build website with AI, AI game builder, AI game creator, make games with AI, AI app builder, prompt to website, no-code website builder, Lovable alternative, Bolt alternative, v0 alternative",
       },
       { name: "author", content: "Black Whole" },
       { name: "robots", content: "index, follow" },
@@ -110,19 +110,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "google-site-verification", content: "H28q8Ovk6T--KLR6bMNZGvmFiCcfzo6559X_UmJTcN8" },
       // Open Graph
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "Black Whole AI — Vibe Coding & AI Website Builder" },
+      { property: "og:title", content: "Black Whole AI — Superagent with a Real Computer" },
       {
         property: "og:description",
         content:
-          "The free vibe coding tool. Describe your idea — Black Whole AI builds and publishes a real website in seconds.",
+          "Beyond vibe coding: one superagent, a real computer, anything you describe. It builds websites, creates games and ships apps.",
       },
       { property: "og:site_name", content: "Black Whole" },
       { property: "og:locale", content: "en_US" },
       // Twitter / X
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@warpai" },
-      { name: "twitter:title", content: "Black Whole — Build with AI" },
-      { name: "twitter:description", content: "Turn your idea into a website in seconds with Black Whole AI." },
+      { name: "twitter:title", content: "Black Whole AI — Superagent with a Real Computer" },
+      { name: "twitter:description", content: "One superagent with a real computer — websites, games and apps from plain words." },
       // Mobile / PWA
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -159,7 +159,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               name: "Black Whole",
               alternateName: ["BlackHole AI", "Blackwhole AI", "Black Whole AI"],
               description:
-                "Black Whole AI — the free vibe coding tool and AI website builder. Describe an idea, get a real published website.",
+                "Black Whole AI — a superagent with a real computer. Beyond vibe coding: describe anything and get a real published website, game or app.",
               // NOTE: no SearchAction here. The old one targeted /showcase,
               // which robots.txt disallows, so Google would never grant the
               // sitelinks search box for it.
@@ -168,6 +168,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               "@type": "SoftwareApplication",
               name: "Black Whole",
               alternateName: ["BlackHole AI", "Blackwhole AI"],
+              description:
+                "AI superagent with a real computer. Beyond vibe coding: builds websites, creates games and ships apps from plain-word descriptions.",
               applicationCategory: "WebApplication",
               operatingSystem: "Web Browser",
               url: "https://blackwhole.online/",
