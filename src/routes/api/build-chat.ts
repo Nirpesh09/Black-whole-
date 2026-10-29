@@ -25,6 +25,11 @@ import {
   type IntentClass,
 } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
+import {
+  memoryPromptBlock,
+  recallRunMemories,
+  touchRunMemories,
+} from "@/lib/agent-memory.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
@@ -990,7 +995,21 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Final reply after real work: English only. A short summary with these headed bullet groups: **What changed**, **Files**, **Checks** (real results only), **Try next**. Each bullet max 14 words, only things you actually did. No code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
 
-        const system = isGameProject ? gameSystem : standardSystem;
+        // ---- Durable memory, recalled before the model is called ------------
+        // The `remember` tool has been writing facts to agent_memory for a
+        // while, but they only reached the model if it happened to call
+        // recall_memory mid-run — so a preference saved in one run could be
+        // silently ignored in the next. These are the user's real saved rows,
+        // ranked against this request, injected into the prompt and streamed
+        // to the UI so the user can see what the agent already knew. Games keep
+        // their own scope and skip it.
+        const runMemories = isGameProject
+          ? []
+          : await recallRunMemories(supabase, lastUserText, 6);
+
+        const system = isGameProject
+          ? gameSystem
+          : `${standardSystem}${memoryPromptBlock(runMemories)}`;
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.
@@ -4127,6 +4146,26 @@ export const Route = createFileRoute("/api/build-chat")({
               type: "data-classify",
               data: { intent, confidence, path: intentLabel[intent] },
             });
+
+            // The durable memories this run started with — real saved facts,
+            // so the chat can show what the agent already knew about the user
+            // instead of leaving that invisible. Marking them used is
+            // bookkeeping for the Memory page and never blocks the run.
+            if (runMemories.length) {
+              try {
+                writer.write({
+                  type: "data-memory",
+                  id: "memory",
+                  data: { items: runMemories, ts: Date.now() },
+                });
+              } catch {
+                /* stream closed — never fail a real build over UI */
+              }
+              void touchRunMemories(
+                supabase,
+                runMemories.map((memory) => memory.id),
+              );
+            }
 
             // The skillbook: publish every armed skill so the UI can show the
             // shelf the agent just picked up, and one compact step so the
