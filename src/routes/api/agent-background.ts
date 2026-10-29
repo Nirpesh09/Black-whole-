@@ -127,33 +127,38 @@ function guardianSecretOk(request: Request): boolean {
   return diff === 0;
 }
 
-/** Mint a short-lived access token for a user (magic link, never emailed). */
-async function mintGuardianUserToken(userId: string): Promise<string | null> {
+/** Mint a short-lived access token for a user (magic link, never emailed).
+ *  Returns { token } or { step } naming the failed step for diagnostics. */
+async function mintGuardianUserToken(
+  userId: string,
+): Promise<{ token?: string; step?: string }> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const { data: u, error: uErr } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = u?.user?.email;
-    if (!email) return null;
-    const { data: link } = await supabaseAdmin.auth.admin.generateLink({
+    if (uErr || !email) return { step: `getUserById:${uErr?.message ?? "no-email"}` };
+    const { data: link, error: lErr } = await supabaseAdmin.auth.admin.generateLink({
       type: "magiclink",
       email,
     });
     const actionLink = (link?.properties as { action_link?: string } | undefined)?.action_link;
-    if (!actionLink) return null;
+    if (lErr || !actionLink) return { step: `generateLink:${lErr?.message ?? "no-link"}` };
     const url = new URL(actionLink);
     const tokenHash = url.searchParams.get("token_hash");
     const token = url.searchParams.get("token");
     if (tokenHash) {
       const r = await supabaseAdmin.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
-      if (r.data?.session?.access_token) return r.data.session.access_token;
+      if (r.data?.session?.access_token) return { token: r.data.session.access_token };
+      return { step: `verifyOtp-hash:${r.error?.message ?? "no-session"}` };
     }
     if (token) {
       const r = await supabaseAdmin.auth.verifyOtp({ email, token, type: "magiclink" });
-      if (r.data?.session?.access_token) return r.data.session.access_token;
+      if (r.data?.session?.access_token) return { token: r.data.session.access_token };
+      return { step: `verifyOtp-token:${r.error?.message ?? "no-session"}` };
     }
-    return null;
-  } catch {
-    return null;
+    return { step: "no-token-in-link" };
+  } catch (e) {
+    return { step: `threw:${(e as Error)?.message?.slice(0, 120) ?? "unknown"}` };
   }
 }
 
@@ -979,8 +984,10 @@ export const Route = createFileRoute("/api/agent-background")({
             }
             const projectId = run.project_id as string;
             const userId = run.user_id as string;
-            const token = await mintGuardianUserToken(userId);
-            if (!token) return err("server_error", "Could not mint a session for the run owner.", 500);
+            const minted = await mintGuardianUserToken(userId);
+            if (!minted.token)
+              return err("server_error", `Could not mint a session for the run owner (${minted.step}).`, 500);
+            const token = minted.token;
             const history = await loadFreshHistory(projectId, userId).catch(() => []);
             const timeline = Array.isArray(run.timeline) ? (run.timeline as string[]) : [];
             await drainAgentStream({
