@@ -28,6 +28,7 @@ import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { detectTeachIntent, needsApproval, profileBlock, CLARIFY_THRESHOLD, type LearnedRow } from "@/lib/agent-learning";
 import { canUseModel, findModel, isOwnKeyModel } from "@/lib/ai-models";
 import {
   resolveRoutedModelId,
@@ -433,6 +434,36 @@ export const Route = createFileRoute("/api/build-chat")({
         } = await supabase.auth.getUser();
         if (!user) return new Response("Unauthorized", { status: 401 });
         const userId = user.id;
+
+        // ---- What the agent has learned about this user (approved rows only) ----
+        let learnedBlock = "";
+        try {
+          const lastUserText = (() => {
+            const last = [...messages].reverse().find((m) => (m as { role?: string }).role === "user") as
+              | { content?: unknown; parts?: Array<{ type?: string; text?: string }> }
+              | undefined;
+            if (!last) return "";
+            if (typeof last.content === "string") return last.content;
+            return (last.parts ?? []).filter((p) => p.type === "text").map((p) => p.text ?? "").join(" ");
+          })();
+          const intent = detectTeachIntent(lastUserText);
+          if (intent?.type === "remember") {
+            await supabase.from("agent_user_profile").insert({
+              user_id: userId, kind: intent.kind, content: intent.content.slice(0, 500), source: "user", confidence: 1, approved: true,
+            });
+          } else if (intent?.type === "forget") {
+            await supabase.from("agent_user_profile").delete().eq("user_id", userId).ilike("content", `%${intent.content.replace(/[%_]/g, "")}%`);
+          }
+          const { data: learned } = await supabase
+            .from("agent_user_profile")
+            .select("kind, content, source, confidence, approved")
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(60);
+          learnedBlock = profileBlock((learned ?? []) as LearnedRow[]);
+        } catch {
+          learnedBlock = "";
+        }
 
         const { data: project } = await supabase
           .from("projects")
@@ -990,7 +1021,14 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Final reply after real work: English only. A short summary with these headed bullet groups: **What changed**, **Files**, **Checks** (real results only), **Try next**. Each bullet max 14 words, only things you actually did. No code, no file dumps. For a conversation-only reply, answer normally in at most 2 sentences.`,
         ].join("\n");
 
-        const system = isGameProject ? gameSystem : standardSystem;
+        const learningRules = [
+          `UNDERSTANDING THE USER (always):`,
+          `- Silently rate your confidence (0-1) that you know what the user wants. Below ${CLARIFY_THRESHOLD}, call ask_clarification (max 3 short questions with options) instead of guessing.`,
+          `- When the user states a lasting preference, rule or correction, call learn_about_user. When they say forget, call forget_about_user.`,
+          `- At the end of real work, call reflect_on_run with 0-3 short lessons that would make you better for THIS user next time (honest confidence).`,
+          learnedBlock,
+        ].filter(Boolean).join("\n");
+        const system = `${isGameProject ? gameSystem : standardSystem}\n\n${learningRules}`;
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.
@@ -3895,6 +3933,42 @@ export const Route = createFileRoute("/api/build-chat")({
                 instructions:
                   "Screenshot captured. Include it in your answer: write the raw screenshot URL on its own line so the user can open it.",
               };
+            },
+          }),
+
+          // ---- Learning about the user ----
+          learn_about_user: tool({
+            description: "Save a lasting preference, rule or correction the user gave you. Use their words.",
+            inputSchema: z.object({ content: z.string().min(3).max(500), kind: z.enum(["preference", "rule"]) }),
+            execute: async ({ content, kind }) => {
+              const { error } = await supabase.from("agent_user_profile").insert({
+                user_id: uid, kind, content, source: "user", confidence: 1, approved: true,
+              });
+              return error ? { ok: false, summary: "Could not save that." } : { ok: true, summary: `Learned: ${content.slice(0, 80)}` };
+            },
+          }),
+          forget_about_user: tool({
+            description: "Delete learned items matching the given text, when the user asks you to forget something.",
+            inputSchema: z.object({ match: z.string().min(2).max(200) }),
+            execute: async ({ match }) => {
+              const { data, error } = await supabase.from("agent_user_profile").delete()
+                .eq("user_id", uid).ilike("content", `%${match.replace(/[%_]/g, "")}%`).select("id");
+              return error ? { ok: false, summary: "Could not forget that." } : { ok: true, summary: `Forgot ${data?.length ?? 0} item(s).` };
+            },
+          }),
+          reflect_on_run: tool({
+            description: "After real work, record 0-3 lessons for serving this user better. Weak lessons wait for the user's approval.",
+            inputSchema: z.object({ lessons: z.array(z.object({ content: z.string().min(5).max(300), confidence: z.number().min(0).max(1) })).max(3) }),
+            execute: async ({ lessons }) => {
+              if (lessons.length === 0) return { ok: true, summary: "Nothing new to learn." };
+              const rows = lessons.map((l) => ({
+                user_id: uid, kind: "lesson", content: l.content, source: "agent", confidence: l.confidence,
+                approved: !needsApproval("agent", l.confidence),
+              }));
+              const { error } = await supabase.from("agent_user_profile").insert(rows);
+              const pending = rows.filter((r) => !r.approved).length;
+              return error ? { ok: false, summary: "Could not save lessons." }
+                : { ok: true, summary: `Learned ${rows.length} lesson(s)${pending ? `, ${pending} waiting for your approval` : ""}.` };
             },
           }),
 
