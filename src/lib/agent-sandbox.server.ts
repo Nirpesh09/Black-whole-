@@ -196,7 +196,7 @@ async function loadSdk() {
  * overwrites the workspace on its own, because that would destroy anything the
  * agent scaffolded or installed during the run.
  */
-export async function acquireSandbox(opts: {
+async function acquireE2BSandbox(opts: {
   projectId: string;
   userId: string;
   surface?: string;
@@ -267,6 +267,51 @@ export async function acquireSandbox(opts: {
     const message = err instanceof Error ? err.message : String(err);
     throw new SandboxUnavailableError(
       `Could not start an isolated machine: ${message}`,
+      "create-failed",
+    );
+  }
+}
+
+/**
+ * Acquire this project's machine for any agent (normal, super, game).
+ *
+ * Tries E2B first (the primary runner, unchanged behaviour), then falls back
+ * to Daytona automatically when E2B is not configured or cannot start a
+ * machine. The Daytona session satisfies the same Sbx-shaped contract, so
+ * every caller works without changes. Only when BOTH backends fail does the
+ * run see an error — and it names both causes honestly.
+ */
+export async function acquireSandbox(opts: {
+  projectId: string;
+  userId: string;
+  surface?: string;
+}): Promise<SandboxSession> {
+  let e2bError: unknown = null;
+  try {
+    return await acquireE2BSandbox(opts);
+  } catch (err) {
+    e2bError = err;
+    if (!(err instanceof SandboxUnavailableError)) throw err;
+    // Fall through to Daytona below.
+  }
+  try {
+    const { acquireDaytonaSandbox } = await import("./daytona-sandbox.server");
+    return await acquireDaytonaSandbox(opts);
+  } catch (dayErr) {
+    const e2bMissing =
+      e2bError instanceof SandboxUnavailableError && e2bError.reason === "not-configured";
+    const dayMissing =
+      dayErr instanceof SandboxUnavailableError && dayErr.reason === "not-configured";
+    if (e2bMissing && dayMissing) {
+      throw new SandboxUnavailableError(
+        "No isolated machine is configured (E2B_API_KEY and DAYTONA_API_KEY are both missing), so no command was executed and no output was invented.",
+        "not-configured",
+      );
+    }
+    const e2bMsg = e2bError instanceof Error ? e2bError.message : String(e2bError);
+    const dayMsg = dayErr instanceof Error ? dayErr.message : String(dayErr);
+    throw new SandboxUnavailableError(
+      `Could not start an isolated machine: E2B failed (${e2bMsg}); Daytona failed (${dayMsg}).`,
       "create-failed",
     );
   }
@@ -485,6 +530,18 @@ export async function resetSandbox(opts: {
   projectId: string;
   userId: string;
 }): Promise<{ killed: boolean; detail: string }> {
+  // Best-effort: also tear down any Daytona machines for this project, so a
+  // reset does not leave the fallback backend's machines running. Never
+  // throws; the E2B result below is the contract.
+  let daytonaNote = "";
+  try {
+    const { deleteDaytonaSandboxesForProject } = await import("./daytona-sandbox.server");
+    const n = await deleteDaytonaSandboxesForProject(opts.projectId, opts.userId);
+    if (n > 0) daytonaNote = ` ${n} Daytona machine(s) also stopped.`;
+  } catch {
+    // Best-effort only.
+  }
+  const withDaytona = (detail: string) => `${detail}${daytonaNote}`;
   try {
     const key = apiKey();
     const Sandbox = await loadSdk();
@@ -502,7 +559,8 @@ export async function resetSandbox(opts: {
         );
       },
     );
-    if (!running[0]) return { killed: false, detail: "No machine was running for this project." };
+    if (!running[0])
+      return { killed: false, detail: withDaytona("No machine was running for this project.") };
     const sandbox = await withDeadline(
       Sandbox.connect(running[0].sandboxId, { apiKey: key }),
       () => {
@@ -514,11 +572,16 @@ export async function resetSandbox(opts: {
     await sandbox.kill().catch(() => false);
     return {
       killed: true,
-      detail: `Machine ${running[0].sandboxId} was stopped and its disk discarded.`,
+      detail: withDaytona(
+        `Machine ${running[0].sandboxId} was stopped and its disk discarded.`,
+      ),
     };
   } catch (err) {
     if (err instanceof SandboxUnavailableError) throw err;
-    return { killed: false, detail: err instanceof Error ? err.message : String(err) };
+    return {
+      killed: false,
+      detail: withDaytona(err instanceof Error ? err.message : String(err)),
+    };
   }
 }
 
