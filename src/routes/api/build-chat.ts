@@ -428,40 +428,12 @@ export const Route = createFileRoute("/api/build-chat")({
         const projectId = body.projectId;
         if (!projectId) return new Response("Missing projectId", { status: 400 });
 
-        // Guardian service auth: the never-pause guardian resuming a stalled
-        // run. Trust chain: shared secret (server + VM only) -> run record
-        // verified via service role -> act as the run's owner. Every query
-        // below is explicitly scoped by userId/projectId, so the service
-        // client cannot leak another user's data here.
-        const gSec = process.env.AGENT_GUARDIAN_SECRET;
-        const rSec = request.headers.get("x-guardian-secret");
-        const rRunId = request.headers.get("x-guardian-run-id");
-        let supabase: ReturnType<typeof userClientFromRequest>;
-        let userId: string;
-        if (gSec && rSec && rRunId && rSec.length === gSec.length) {
-          let match = 0;
-          for (let i = 0; i < gSec.length; i++)
-            match |= gSec.charCodeAt(i) ^ rSec.charCodeAt(i);
-          if (match !== 0) return new Response("Forbidden", { status: 403 });
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: grun } = await supabaseAdmin
-            .from("agent_runs")
-            .select("user_id, project_id, status")
-            .eq("id", rRunId)
-            .maybeSingle();
-          if (!grun || grun.status !== "running" || grun.project_id !== projectId) {
-            return new Response("Forbidden", { status: 403 });
-          }
-          supabase = supabaseAdmin as unknown as ReturnType<typeof userClientFromRequest>;
-          userId = grun.user_id as string;
-        } else {
-          supabase = userClientFromRequest(request);
-          const {
-            data: { user },
-          } = await supabase.auth.getUser();
-          if (!user) return new Response("Unauthorized", { status: 401 });
-          userId = user.id;
-        }
+        const supabase = userClientFromRequest(request);
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return new Response("Unauthorized", { status: 401 });
+        const userId = user.id;
 
         // ---- What the agent has learned about this user (approved rows only) ----
         let learnedBlock = "";
@@ -1005,6 +977,18 @@ export const Route = createFileRoute("/api/build-chat")({
           `4. When tests exist, run_tests and make them pass. A green build with red tests is not done.`,
           `5. When the user asks to see it working, run_dev_server and give them the live URL — only if it really answered.`,
           `6. Only then report. Say what you installed, what you ran, and the real exit codes.`,
+          ``,
+          `GITHUB PUSH (when the user says push / sync / push to GitHub):`,
+          `- Push the FULL codebase — every file in the project — never a partial or single-file push unless the user explicitly names the files.`,
+          `- Use the connected GitHub integration. If it is not connected, say so in one sentence and keep building — do not stop the run.`,
+          `- After pushing, verify the push landed (list the remote state or read back the commit) and report the repo + branch + commit.`,
+          ``,
+          `APP START & SCREENSHOT LOOP (when the user asks to see it working, take a screenshot, or verify the app runs):`,
+          `1. Try run_dev_server first. If the server answers, take_screenshot of the live URL and show it.`,
+          `2. If the server does NOT start: run install_packages (npm install) — dependencies are never assumed — then try run_dev_server again.`,
+          `3. If it still fails: read the REAL error text (run_command logs / diagnose), fix the cause with apply_patch, and retry the start. Repeat at most 3 rounds.`,
+          `4. Only after the app is genuinely serving (or 3 failed rounds) take the screenshot or report. Never show a screenshot of a dead page and call it working.`,
+          `5. Report what you installed, the start command, and the real outcome.`,
           ``,
           `DEBUG WORKFLOW (whenever a check fails, a command exits non-zero, or the user reports a bug):`,
           `1. diagnose (optionally with a focus) — never guess from memory.`,
@@ -4041,7 +4025,6 @@ export const Route = createFileRoute("/api/build-chat")({
               const { data, error } = await supabase
                 .from("agent_memory")
                 .select("kind, content, created_at")
-                .eq("user_id", uid)
                 .order("created_at", { ascending: false })
                 .limit(20);
               if (error)
@@ -4180,7 +4163,6 @@ export const Route = createFileRoute("/api/build-chat")({
               const { data, error } = await supabase
                 .from("projects")
                 .select("id, name, status, published, updated_at")
-                .eq("user_id", userId)
                 .order("updated_at", { ascending: false })
                 .limit(30);
               if (error)
