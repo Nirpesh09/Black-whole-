@@ -26,7 +26,7 @@ import {
   Tablet,
   Smartphone,
   Gamepad2,
-} from "lucide-react";
+  Settings,} from "lucide-react";
 import { AdStrip } from "@/components/ads/AdStrip";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
@@ -413,6 +413,16 @@ function Workspace() {
             projectName={projectQ.data?.name}
             onAgentRequest={(text) => setXrayRequest({ text, nonce: Date.now() })}
           />
+          <Link
+            to="/workspace/$projectId/settings"
+            params={{ projectId }}
+            title="Project settings"
+          >
+            <Button type="button" variant="outline" size="sm">
+              <Settings className="h-4 w-4" />
+              <span className="hidden sm:inline">Settings</span>
+            </Button>
+          </Link>
           <UserMenu />
         </div>
       </header>
