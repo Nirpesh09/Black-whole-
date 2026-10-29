@@ -78,6 +78,7 @@ export function AgentSidebar() {
     { to: "/agent/files" as const, icon: Folder, label: "Files & Storage", badge: null },
     { to: "/agent/connectors" as const, icon: Plug, label: "Integrations", badge: null },
     { to: "/agent/memory" as const, icon: Brain, label: "Agent Memory", badge: "Durable" },
+    { to: "/agent/learned" as const, icon: Brain, label: "Learned About You", badge: "New" },
     { to: "/agent/settings" as const, icon: SettingsIcon, label: "Compute Settings", badge: null },
   ];
 
