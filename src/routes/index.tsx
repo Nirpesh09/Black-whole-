@@ -8,7 +8,7 @@ import { PromptBar } from "@/components/ui/PromptBar";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
-import { appUrl, isAppHost, isMarketingHost } from "@/lib/app-host";
+import { isAppHost } from "@/lib/app-host";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -73,13 +73,10 @@ function HomePage() {
     if (isAppHost()) window.location.replace("/dashboard");
   }, []);
 
-  // From the marketing site, every way into the product crosses to the app
-  // subdomain — sessions are stored per origin, so sign-in must happen there.
+  // Every way into the product stays on this origin: the app (dashboard,
+  // workspace, auth) is served here. (The app-subdomain bounce was removed
+  // 2026-10-29 — app.blackwhole.online 302s back here, so bouncing looped.)
   const goStudio = () => {
-    if (isMarketingHost()) {
-      window.location.assign(appUrl(user ? "/dashboard" : "/auth?redirect=/dashboard"));
-      return;
-    }
     if (user) navigate({ to: "/dashboard" });
     else
       navigate({
@@ -89,10 +86,6 @@ function HomePage() {
   };
 
   const goSignUp = () => {
-    if (isMarketingHost()) {
-      window.location.assign(appUrl("/auth?redirect=/dashboard"));
-      return;
-    }
     navigate({
       to: "/auth",
       search: { redirect: "/dashboard", verify: undefined, email: undefined },
@@ -111,10 +104,6 @@ function HomePage() {
 
     if (!user) {
       savePendingPrompt(brief);
-      if (isMarketingHost()) {
-        window.location.assign(appUrl("/auth?redirect=/dashboard"));
-        return;
-      }
       navigate({
         to: "/auth",
         search: { redirect: "/dashboard", verify: undefined, email: undefined },
@@ -125,10 +114,6 @@ function HomePage() {
     setStarting(true);
     try {
       const project = (await makeProject({ data: { prompt: brief } })) as { id: string };
-      if (isMarketingHost()) {
-        window.location.assign(appUrl(`/workspace/${project.id}?fresh=true`));
-        return;
-      }
       navigate({
         to: "/workspace/$projectId",
         params: { projectId: project.id },

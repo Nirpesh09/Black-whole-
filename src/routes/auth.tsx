@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { GlassAuth } from "@/components/auth/GlassAuth";
 import { verifyEmailSecure } from "@/lib/security.functions";
-import { appUrl, isMarketingHost } from "@/lib/app-host";
 
 
 export const Route = createFileRoute("/auth")({
@@ -50,14 +49,11 @@ function AuthPage() {
   const target = safeRedirect(redirectParam);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
 
-  // Sign-in lives on the app subdomain: bounce main-site visitors there,
-  // keeping any ?redirect= / ?verify= / ?email= params. Sessions are stored
-  // per origin, so signing in must happen on the same origin as the app.
-  useEffect(() => {
-    if (isMarketingHost()) {
-      window.location.replace(appUrl(`/auth${window.location.search}`));
-    }
-  }, []);
+  // NOTE (2026-10-29): the marketing→app-subdomain bounce was removed.
+  // app.blackwhole.online currently 302-redirects everything back to
+  // blackwhole.online, so bouncing sign-in there created an infinite
+  // redirect loop and broke sign-in for every visitor. The app (dashboard,
+  // workspace) is served on this origin, so sign-in stays here.
 
 
   // Someone clicked "Verify my email" in their inbox: confirm the code,
