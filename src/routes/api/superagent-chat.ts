@@ -97,12 +97,33 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const body = parsed.data as unknown as Body;
         const messages = Array.isArray(body.messages) ? body.messages : [];
 
-        const supabase = userClientFromRequest(request);
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) return new Response("Unauthorized", { status: 401 });
-        const userId = user.id;
+        // Telegram bridge auth: the user's own VM poller acting for a linked
+        // Telegram user. Trust chain: shared secret (server + VM only) ->
+        // user id resolved from the telegram_links table by the bridge.
+        const bSec = process.env.TELEGRAM_BRIDGE_SECRET;
+        const rBSec = request.headers.get("x-bridge-secret");
+        const rBUser = request.headers.get("x-bridge-user-id");
+        let supabase: ReturnType<typeof userClientFromRequest>;
+        let userId: string;
+        if (bSec && rBSec && rBUser && rBSec === bSec) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: link } = await supabaseAdmin
+            .from("telegram_links")
+            .select("user_id")
+            .eq("user_id", rBUser)
+            .not("telegram_chat_id", "is", null)
+            .maybeSingle();
+          if (!link) return new Response("Forbidden", { status: 403 });
+          supabase = supabaseAdmin as unknown as ReturnType<typeof userClientFromRequest>;
+          userId = rBUser;
+        } else {
+          supabase = userClientFromRequest(request);
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return new Response("Unauthorized", { status: 401 });
+          userId = user.id;
+        }
 
         const [{ data: sub }, { data: isOwner }] = await Promise.all([
           supabase.from("subscriptions").select("status").eq("user_id", userId).maybeSingle(),

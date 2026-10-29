@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAgentContext } from "@/components/agent/agent-context";
 import { useServerFn } from "@tanstack/react-start";
 import { getThreadMessages } from "@/lib/agent-threads.functions";
+import { getTelegramLink } from "@/lib/telegram-link.functions";
 import { AgentFace, type FaceState } from "@/components/agent/AgentFace";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
@@ -236,6 +237,7 @@ function SuperagentChat() {
 }
 
 function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
+  const [showTgChannels, setShowTgChannels] = useState(false);
   const { agentId, setPresence } = useAgentContext();
   const search = Route.useSearch();
   const tokenRef = useRef<string>("");
@@ -466,7 +468,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                           </button>
                         </div>
 
-                        <div className="prose prose-invert max-w-none text-xs sm:text-sm leading-relaxed overflow-x-auto">
+                        <div className="prose max-w-none text-[15px] leading-[1.6] text-[#1A1A1A] overflow-x-auto">
                           <MessageResponse>{text}</MessageResponse>
                         </div>
 
@@ -492,7 +494,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                         )}
                       </div>
                     ) : (
-                      <MessageContent className="bg-zinc-800/90 text-zinc-100 font-medium rounded-2xl px-4 py-2.5 text-xs sm:text-sm">
+                      <MessageContent className="bg-[#EFEAE3] text-[#1A1A1A] font-medium rounded-2xl px-4 py-2.5 text-xs sm:text-sm">
                         <div className="whitespace-pre-wrap">{text}</div>
                       </MessageContent>
                     )}
@@ -528,15 +530,33 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
           })}
         </div>
 
-        {/* Replit Elevated Agent Composer */}
-        <div className="border-t border-white/10 bg-black/40 p-3">
+        {/* Base44-style composer */}
+        <div className="mx-auto w-full max-w-[760px] px-4 pb-4">
+          {/* Channels strip */}
+          <div className="mb-2 flex items-center gap-2 overflow-x-auto">
+            <span className="shrink-0 text-xs text-[#6E6A63]">Chat with me from an app you already use</span>
+            <button
+              onClick={() => setShowTgChannels(true)}
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#E4DFD6] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] shadow-sm hover:border-[#229ED9]"
+            >
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#229ED9] text-[9px] font-bold text-white">T</span>
+              Telegram
+            </button>
+            <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#E4DFD6] bg-white px-3 py-1.5 text-xs text-[#6E6A63]">
+              WhatsApp
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#E4DFD6] bg-white px-3 py-1.5 text-xs text-[#6E6A63]">
+              Slack
+            </span>
+          </div>
           <PromptInput
             onSubmit={() => submit(input)}
             className={
               busy
-                ? "border-primary/50 shadow-[0_0_28px_rgba(56,217,245,.18)] bg-[#0d1219]"
-                : "border-white/10 bg-[#0d1219] focus-within:border-primary/50"
+                ? "border-[#2F5BFF]/40 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.08)]"
+                : "border-[#E4DFD6] bg-white shadow-[0_8px_30px_rgba(0,0,0,0.06)] focus-within:border-[#2F5BFF]/50"
             }
+            style={{ borderRadius: "16px" }}
           >
             {busy && (
               <div className="px-1 pb-2">
@@ -555,7 +575,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
               placeholder={
                 busy
                   ? "Anything else while you wait?"
-                  : "Ask Superagent anything — she will search, code, browse and run it..."
+                  : "Type a message..."
               }
               className="text-xs sm:text-sm"
             />
@@ -578,6 +598,8 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
         <AdStrip slot="7391204865" placement="bar" />
       </section>
 
+      {showTgChannels && <TelegramChannelsDialog onClose={() => setShowTgChannels(false)} />}
+
       {/* Right: Replit Live Browser / Environment View */}
       <section
         className={`min-h-0 w-full flex-col lg:flex lg:max-w-md ${
@@ -590,3 +612,49 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
   );
 }
 
+/** Telegram connect dialog for the channels strip. */
+function TelegramChannelsDialog({ onClose }: { onClose: () => void }) {
+  const getLink = useServerFn(getTelegramLink);
+  const [link, setLink] = useState<{ linked: boolean; code: string | null; telegram_name: string | null; botUsername: string | null } | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLink((await getLink()) as any);
+      } catch {
+        onClose();
+      }
+    })();
+  }, [getLink, onClose]);
+
+  const botUrl = link?.botUsername && link?.code
+    ? `https://t.me/${link.botUsername}?start=${link.code}`
+    : null;
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-sm rounded-2xl border border-[#E4DFD6] bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-[15px] font-semibold text-[#1A1A1A]">Chat on Telegram</h3>
+        {!link ? (
+          <p className="py-6 text-center text-sm text-[#6E6A63]">Loading…</p>
+        ) : link.linked ? (
+          <p className="mt-3 text-sm text-[#1A1A1A]">
+            Connected{link.telegram_name ? ` as ${link.telegram_name}` : ""}. Message the bot anytime.
+          </p>
+        ) : (
+          <>
+            <p className="mt-3 text-[13px] text-[#6E6A63]">
+              Your code: <span className="font-mono font-bold text-[#1A1A1A]">{link.code}</span>
+            </p>
+            {botUrl && (
+              <a href={botUrl} target="_blank" rel="noreferrer"
+                className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-4 py-2.5 text-sm font-semibold text-white">
+                Open Telegram
+              </a>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
