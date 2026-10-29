@@ -103,6 +103,76 @@ const bgBodySchema = z.object({
 });
 
 /**
+ * Run guardian — lets a run continue while the user is away.
+ *
+ * The drain normally lives inside the user's SSE request; when the tab
+ * closes, the platform tears the request down and the run stalls (lease
+ * goes stale). A small always-on guardian (the user's own VM, every ~2 min)
+ * finds stalled runs and re-attaches a drain to them, so the agent works
+ * continuously — like an assistant that keeps working while you're away —
+ * and only stops when the work is really done (completed / failed / stopped).
+ *
+ * Trust: a shared secret (AGENT_GUARDIAN_SECRET, Lovable secret + VM file).
+ * The guardian never sees user credentials: the server mints a short-lived
+ * user access token via a magic-link (never emailed, verified server-side)
+ * and the drain calls build-chat with it exactly like the user's own tab
+ * would — RLS and all per-user scoping stay intact.
+ */
+function guardianSecretOk(request: Request): boolean {
+  const expected = process.env.AGENT_GUARDIAN_SECRET;
+  const got = request.headers.get("x-guardian-secret");
+  if (!expected || !got || expected.length !== got.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Mint a short-lived access token for a user (magic link, never emailed). */
+async function mintGuardianUserToken(userId: string): Promise<string | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const email = u?.user?.email;
+    if (!email) return null;
+    const { data: link } = await supabaseAdmin.auth.admin.generateLink({
+      type: "magiclink",
+      email,
+    });
+    const actionLink = (link?.properties as { action_link?: string } | undefined)?.action_link;
+    if (!actionLink) return null;
+    const url = new URL(actionLink);
+    const tokenHash = url.searchParams.get("token_hash");
+    const token = url.searchParams.get("token");
+    if (tokenHash) {
+      const r = await supabaseAdmin.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+      if (r.data?.session?.access_token) return r.data.session.access_token;
+    }
+    if (token) {
+      const r = await supabaseAdmin.auth.verifyOtp({ email, token, type: "magiclink" });
+      if (r.data?.session?.access_token) return r.data.session.access_token;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Runs stuck with no live drain: status running + stale lease. */
+async function listGuardianStaleRuns(): Promise<Array<{ id: string }>> {
+  try {
+    const { data } = await agentRunsDb()
+      .from("agent_runs")
+      .select("id, progress")
+      .eq("status", "running")
+      .order("updated_at", { ascending: true })
+      .limit(50);
+    return (data ?? []).filter((r) => !drainLeaseAlive(r)).map((r) => ({ id: r.id as string }));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Drain lease: only one drain may work a run at a time. A live drain
  * heartbeats the run record (progress.drainClaimedAt) at least every ~20s
  * (build-chat's data-ping keeps the SSE moving); a claim older than this
@@ -320,6 +390,13 @@ type DrainOpts = {
 
 /** Max extra agent turns the drain sends when the task is still unfinished. */
 const MAX_CONTINUATION_ROUNDS = 2;
+/**
+ * Max total continuation nudges for a run across ALL drains (persisted in
+ * progress.totalNudges). The guardian keeps re-attaching, so without a
+ * global cap a run the agent can never finish would burn credits forever.
+ * 12 nudges ≈ up to an hour of retries; then the run fails honestly.
+ */
+const MAX_TOTAL_NUDGES = 12;
 
 /**
  * The nudge that keeps a run going until the task is REALLY done: when the
@@ -692,6 +769,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     progress.drainClaimedAt = Date.now();
     if (reasoningText) progress.reasoning = reasoningText;
 
+    const totalNudges = (progress.totalNudges as number | undefined) ?? 0;
     const terminal =
       (sawSummary && !isEmptyBuildSummary()) || runError || streamDropped
         ? true
@@ -700,11 +778,15 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           // behaviour: the task keeps going until it is really done). An
           // empty build summary lands here too: the nudge tells the agent
           // it stopped before finishing, which is exactly what happened.
-          continuationRounds >= MAX_CONTINUATION_ROUNDS || !runProjectId || !runUserId;
+          continuationRounds >= MAX_CONTINUATION_ROUNDS ||
+          totalNudges >= MAX_TOTAL_NUDGES ||
+          !runProjectId ||
+          !runUserId;
     if (terminal) break;
 
     const emptyBuildRound = isEmptyBuildSummary();
     continuationRounds++;
+    progress.totalNudges = totalNudges + 1;
     sawSummary = false;
     summaryFiles = 0;
     summaryCommands = 0;
@@ -781,11 +863,26 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
         result_summary: `${formatProgressSummary(progress)} Error: ${runError}`,
         progress: { ...progress },
       }).catch(() => null);
+    } else if (((progress.totalNudges as number | undefined) ?? 0) >= MAX_TOTAL_NUDGES) {
+      // The agent was nudged MAX_TOTAL_NUDGES times and still never finished:
+      // fail honestly so the guardian stops retrying and the user sees why.
+      // (Credits for the unfinished work are refunded like any other failure.)
+      const msg = `The agent could not finish after ${MAX_TOTAL_NUDGES} tries — marking failed instead of looping forever. ${formatProgressSummary(progress)}`;
+      pushLine(`✕ ${msg}`);
+      await refundRunCredits(runId);
+      await updateAgentRun(runId, {
+        status: "failed",
+        error: msg,
+        current_step: "Failed",
+        timeline: [...timeline],
+        completed_at: new Date().toISOString(),
+        result_summary: msg,
+        progress: { ...progress },
+      }).catch(() => null);
     } else {
       // Cut off before the agent finished (timeout, tab closed, platform killed
-      // the request, or continuation nudges exhausted): leave the run
-      // "running" — paused, not failed — so the next resume continues the
-      // SAME run instead of starting over.
+      // the request): leave the run "running" — paused, not failed — so the
+      // guardian (or the next user request) resumes the SAME run.
       if (!timeline[timeline.length - 1]?.startsWith("⏸")) {
         pushLine("⏸ Paused — the run will continue where it left off");
       }
@@ -863,6 +960,43 @@ export const Route = createFileRoute("/api/agent-background")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // Guardian: the always-on VM resuming a stalled run so the agent
+        // keeps working while the user is away. Verified by shared secret —
+        // bypasses user auth and the rate limiter. The drain runs inside
+        // THIS request; the VM holds it open until the run finishes.
+        if (guardianSecretOk(request)) {
+          try {
+            const raw = await readJsonBody<{ runId?: string }>(request);
+            if (!raw.ok) return raw.response;
+            const runId = raw.body?.runId;
+            if (!runId) return err("invalid_body", "Missing runId.", 422);
+            const run = await getAgentRun(runId).catch(() => null);
+            if (!run || run.status !== "running") {
+              return Response.json({ ok: true, resumed: false, reason: "not-running" });
+            }
+            if (drainLeaseAlive(run)) {
+              return Response.json({ ok: true, resumed: false, reason: "drain-alive" });
+            }
+            const projectId = run.project_id as string;
+            const userId = run.user_id as string;
+            const token = await mintGuardianUserToken(userId);
+            if (!token) return err("server_error", "Could not mint a session for the run owner.", 500);
+            const history = await loadFreshHistory(projectId, userId).catch(() => []);
+            const timeline = Array.isArray(run.timeline) ? (run.timeline as string[]) : [];
+            await drainAgentStream({
+              runId,
+              body: { projectId, messages: history },
+              authorization: `Bearer ${token}`,
+              origin: getOrigin(request),
+              resumeTimeline: timeline,
+            });
+            const done = await getAgentRun(runId).catch(() => null);
+            return Response.json({ ok: true, resumed: true, status: done?.status ?? "unknown" });
+          } catch (e) {
+            console.error("[agent-background] guardian resume failed:", e);
+            return err("server_error", "Guardian resume failed.", 500);
+          }
+        }
         sweepRateLimitBuckets();
         const verdict = checkRateLimit(request, {
           limit: 10,
@@ -1094,6 +1228,15 @@ export const Route = createFileRoute("/api/agent-background")({
       },
 
       GET: async ({ request }) => {
+        // Guardian discovery: list runs stalled with no live drain.
+        if (guardianSecretOk(request)) {
+          const url = new URL(request.url);
+          if (url.searchParams.get("guardian") === "stale") {
+            const stale = await listGuardianStaleRuns();
+            return Response.json({ ok: true, stale });
+          }
+          return err("invalid_request", "Unknown guardian action.", 400);
+        }
         const supabase = userClientFromRequest(request);
         const {
           data: { user },
