@@ -113,10 +113,11 @@ const bgBodySchema = z.object({
  * and only stops when the work is really done (completed / failed / stopped).
  *
  * Trust: a shared secret (AGENT_GUARDIAN_SECRET, Lovable secret + VM file).
- * The guardian never sees user credentials: the server mints a short-lived
- * user access token via a magic-link (never emailed, verified server-side)
- * and the drain calls build-chat with it exactly like the user's own tab
- * would — RLS and all per-user scoping stay intact.
+ * The guardian never sees user credentials: the drain calls build-chat with
+ * the guardian secret + run id, and build-chat verifies both against the
+ * run record (service role) before acting as the run's owner. Every query
+ * in build-chat is explicitly scoped by userId/projectId, so no RLS
+ * bypass can leak another user's data.
  */
 function guardianSecretOk(request: Request): boolean {
   const expected = process.env.AGENT_GUARDIAN_SECRET;
@@ -125,41 +126,6 @@ function guardianSecretOk(request: Request): boolean {
   let diff = 0;
   for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ got.charCodeAt(i);
   return diff === 0;
-}
-
-/** Mint a short-lived access token for a user (magic link, never emailed).
- *  Returns { token } or { step } naming the failed step for diagnostics. */
-async function mintGuardianUserToken(
-  userId: string,
-): Promise<{ token?: string; step?: string }> {
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: u, error: uErr } = await supabaseAdmin.auth.admin.getUserById(userId);
-    const email = u?.user?.email;
-    if (uErr || !email) return { step: `getUserById:${uErr?.message ?? "no-email"}` };
-    const { data: link, error: lErr } = await supabaseAdmin.auth.admin.generateLink({
-      type: "magiclink",
-      email,
-    });
-    const actionLink = (link?.properties as { action_link?: string } | undefined)?.action_link;
-    if (lErr || !actionLink) return { step: `generateLink:${lErr?.message ?? "no-link"}` };
-    const url = new URL(actionLink);
-    const tokenHash = url.searchParams.get("token_hash");
-    const token = url.searchParams.get("token");
-    if (tokenHash) {
-      const r = await supabaseAdmin.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
-      if (r.data?.session?.access_token) return { token: r.data.session.access_token };
-      return { step: `verifyOtp-hash:${r.error?.message ?? "no-session"}` };
-    }
-    if (token) {
-      const r = await supabaseAdmin.auth.verifyOtp({ email, token, type: "magiclink" });
-      if (r.data?.session?.access_token) return { token: r.data.session.access_token };
-      return { step: `verifyOtp-token:${r.error?.message ?? "no-session"}` };
-    }
-    return { step: "no-token-in-link" };
-  } catch (e) {
-    return { step: `threw:${(e as Error)?.message?.slice(0, 120) ?? "unknown"}` };
-  }
 }
 
 /** Runs stuck with no live drain: status running + stale lease. */
@@ -384,6 +350,8 @@ type DrainOpts = {
   body: unknown;
   cookie: string | null;
   authorization: string | null;
+  /** Guardian service auth: verified by build-chat against the run record. */
+  guardianSecret?: string;
   origin: string;
   /** Live mirror of timeline lines into the SSE response (optional). */
   onLine?: (line: string) => void;
@@ -454,6 +422,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (opts.cookie) headers["cookie"] = opts.cookie;
   if (opts.authorization) headers["authorization"] = opts.authorization;
+  if (opts.guardianSecret) {
+    headers["x-guardian-secret"] = opts.guardianSecret;
+    headers["x-guardian-run-id"] = opts.runId;
+  }
 
   /** Task list from the last data-tasks event (for plan + done/left summaries). */
   let prevTasks: Array<{ title: string; status: string }> = [];
@@ -984,16 +956,12 @@ export const Route = createFileRoute("/api/agent-background")({
             }
             const projectId = run.project_id as string;
             const userId = run.user_id as string;
-            const minted = await mintGuardianUserToken(userId);
-            if (!minted.token)
-              return err("server_error", `Could not mint a session for the run owner (${minted.step}).`, 500);
-            const token = minted.token;
             const history = await loadFreshHistory(projectId, userId).catch(() => []);
             const timeline = Array.isArray(run.timeline) ? (run.timeline as string[]) : [];
             await drainAgentStream({
               runId,
               body: { projectId, messages: history },
-              authorization: `Bearer ${token}`,
+              guardianSecret: process.env.AGENT_GUARDIAN_SECRET!,
               origin: getOrigin(request),
               resumeTimeline: timeline,
             });

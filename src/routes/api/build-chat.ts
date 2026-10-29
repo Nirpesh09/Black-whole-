@@ -428,12 +428,40 @@ export const Route = createFileRoute("/api/build-chat")({
         const projectId = body.projectId;
         if (!projectId) return new Response("Missing projectId", { status: 400 });
 
-        const supabase = userClientFromRequest(request);
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) return new Response("Unauthorized", { status: 401 });
-        const userId = user.id;
+        // Guardian service auth: the never-pause guardian resuming a stalled
+        // run. Trust chain: shared secret (server + VM only) -> run record
+        // verified via service role -> act as the run's owner. Every query
+        // below is explicitly scoped by userId/projectId, so the service
+        // client cannot leak another user's data here.
+        const gSec = process.env.AGENT_GUARDIAN_SECRET;
+        const rSec = request.headers.get("x-guardian-secret");
+        const rRunId = request.headers.get("x-guardian-run-id");
+        let supabase: ReturnType<typeof userClientFromRequest>;
+        let userId: string;
+        if (gSec && rSec && rRunId && rSec.length === gSec.length) {
+          let match = 0;
+          for (let i = 0; i < gSec.length; i++)
+            match |= gSec.charCodeAt(i) ^ rSec.charCodeAt(i);
+          if (match !== 0) return new Response("Forbidden", { status: 403 });
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: grun } = await supabaseAdmin
+            .from("agent_runs")
+            .select("user_id, project_id, status")
+            .eq("id", rRunId)
+            .maybeSingle();
+          if (!grun || grun.status !== "running" || grun.project_id !== projectId) {
+            return new Response("Forbidden", { status: 403 });
+          }
+          supabase = supabaseAdmin as unknown as ReturnType<typeof userClientFromRequest>;
+          userId = grun.user_id as string;
+        } else {
+          supabase = userClientFromRequest(request);
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return new Response("Unauthorized", { status: 401 });
+          userId = user.id;
+        }
 
         // ---- What the agent has learned about this user (approved rows only) ----
         let learnedBlock = "";
@@ -4013,6 +4041,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const { data, error } = await supabase
                 .from("agent_memory")
                 .select("kind, content, created_at")
+                .eq("user_id", uid)
                 .order("created_at", { ascending: false })
                 .limit(20);
               if (error)
@@ -4151,6 +4180,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const { data, error } = await supabase
                 .from("projects")
                 .select("id, name, status, published, updated_at")
+                .eq("user_id", userId)
                 .order("updated_at", { ascending: false })
                 .limit(30);
               if (error)
