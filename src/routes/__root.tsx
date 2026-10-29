@@ -94,7 +94,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Black Whole AI (blackwhole.online) is the leading free vibe coding tool and AI website builder. Describe your idea in plain English — Black Whole plans, codes, and publishes a real website in seconds. No code needed.",
+          "Black Whole AI is the free vibe coding tool and AI website builder. Describe your idea in plain English — get a real published website in seconds.",
       },
       {
         name: "keywords",
@@ -103,7 +103,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "author", content: "Black Whole" },
       { name: "robots", content: "index, follow" },
-      { name: "theme-color", content: "#F2532A" },
+      { name: "theme-color", content: "#000000" },
       { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
       { httpEquiv: "Referrer-Policy", content: "strict-origin-when-cross-origin" },
       { name: "google-site-verification", content: "QG0D2nUGsyCd2sf_k95eOf2J65y2kWsAaqhRLREYUYg" },
@@ -122,14 +122,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@warpai" },
       { name: "twitter:title", content: "Black Whole — Build with AI" },
-      { name: "twitter:description", content: "Black Whole your idea into a website in seconds." },
+      { name: "twitter:description", content: "Turn your idea into a website in seconds with Black Whole AI." },
       // Mobile / PWA
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Black Whole" },
       { name: "application-name", content: "Black Whole" },
-      { name: "msapplication-TileColor", content: "#F2532A" },
+      { name: "msapplication-TileColor", content: "#000000" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

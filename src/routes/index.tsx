@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Menu } from "lucide-react";
@@ -10,8 +10,30 @@ import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
 import { isAppHost } from "@/lib/app-host";
 
+const SITE_URL = "https://blackwhole.online";
+
 export const Route = createFileRoute("/")({
   component: HomePage,
+  head: () => ({
+    links: [{ rel: "canonical", href: `${SITE_URL}/` }],
+    meta: [{ property: "og:url", content: `${SITE_URL}/` }],
+    scripts: [
+      {
+        // FAQPage structured data: the homepage FAQ is real visible content,
+        // so it qualifies for FAQ rich results.
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: FAQS.map((item) => ({
+            "@type": "Question",
+            name: item.q,
+            acceptedAnswer: { "@type": "Answer", text: item.a },
+          })),
+        }),
+      },
+    ],
+  }),
 });
 
 /** Black-and-white homepage theme: black default, white text and accents. */
@@ -73,25 +95,6 @@ function HomePage() {
     if (isAppHost()) window.location.replace("/dashboard");
   }, []);
 
-  // Every way into the product stays on this origin: the app (dashboard,
-  // workspace, auth) is served here. (The app-subdomain bounce was removed
-  // 2026-10-29 — app.blackwhole.online 302s back here, so bouncing looped.)
-  const goStudio = () => {
-    if (user) navigate({ to: "/dashboard" });
-    else
-      navigate({
-        to: "/auth",
-        search: { redirect: "/dashboard", verify: undefined, email: undefined },
-      });
-  };
-
-  const goSignUp = () => {
-    navigate({
-      to: "/auth",
-      search: { redirect: "/dashboard", verify: undefined, email: undefined },
-    });
-  };
-
   const jumpTo = (id: string) => {
     setMenuOpen(false);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
@@ -127,6 +130,8 @@ function HomePage() {
 
   const stripItem =
     "block w-full border-b border-white/5 py-4 text-left text-2xl font-medium text-foreground/90 transition-colors hover:bg-white/5 hover:text-white last:border-b-0";
+  const footBtn =
+    "rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white";
 
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
@@ -154,28 +159,34 @@ function HomePage() {
             role="menu"
             className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#0a0a0a]/95 px-6 pb-6 pt-20 backdrop-blur sm:px-10"
           >
-            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); goSignUp(); }}>
+            <Link to="/auth" search={{ redirect: "/dashboard" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
               Sign up
-            </button>
-            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); goStudio(); }}>
-              Open Studio
-            </button>
-            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); navigate({ to: "/pricing" }); }}>
+            </Link>
+            {user ? (
+              <Link to="/dashboard" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+                Open Studio
+              </Link>
+            ) : (
+              <Link to="/auth" search={{ redirect: "/dashboard" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+                Open Studio
+              </Link>
+            )}
+            <Link to="/pricing" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
               Pricing
-            </button>
-            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); navigate({ to: "/docs" }); }}>
+            </Link>
+            <Link to="/docs" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
               Docs
-            </button>
-            <button type="button" role="menuitem" className={stripItem} onClick={() => { setMenuOpen(false); navigate({ to: "/showcase" }); }}>
+            </Link>
+            <Link to="/showcase" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
               Showcase
-            </button>
+            </Link>
             <div className="my-2 border-t border-white/10" />
-            <button type="button" role="menuitem" className={stripItem} onClick={() => jumpTo("faq")}>
+            <a href="#faq" role="menuitem" className={stripItem} onClick={(e) => { e.preventDefault(); jumpTo("faq"); }}>
               FAQ
-            </button>
-            <button type="button" role="menuitem" className={stripItem} onClick={() => jumpTo("start")}>
+            </a>
+            <a href="#start" role="menuitem" className={stripItem} onClick={(e) => { e.preventDefault(); jumpTo("start"); }}>
               Start building
-            </button>
+            </a>
           </div>
         </>
       )}
@@ -300,62 +311,36 @@ function HomePage() {
             © 2026 Black Whole. All rights reserved.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate({ to: "/docs" })}
-              className="rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
+            <Link to="/docs" className={footBtn}>
               Docs
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ to: "/pricing" })}
-              className="rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
+            </Link>
+            <Link to="/pricing" className={footBtn}>
               Pricing
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ to: "/showcase" })}
-              className="rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
+            </Link>
+            <Link to="/showcase" className={footBtn}>
               Showcase
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ to: "/privacy" })}
-              className="rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
+            </Link>
+            <Link to="/privacy" className={footBtn}>
               Privacy
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate({ to: "/terms" })}
-              className="rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
+            </Link>
+            <Link to="/terms" className={footBtn}>
               Terms
-            </button>
-            <button
-              type="button"
-              onClick={() => jumpTo("faq")}
-              className="rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
+            </Link>
+            <a href="#faq" onClick={(e) => { e.preventDefault(); jumpTo("faq"); }} className={footBtn}>
               FAQ
-            </button>
-            <button
-              type="button"
-              onClick={goSignUp}
-              className="rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
+            </a>
+            <Link to="/auth" search={{ redirect: "/dashboard" }} className={footBtn}>
               Sign up
-            </button>
-            <button
-              type="button"
-              onClick={goStudio}
-              className="rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              Open Studio
-            </button>
+            </Link>
+            {user ? (
+              <Link to="/dashboard" className={footBtn}>
+                Open Studio
+              </Link>
+            ) : (
+              <Link to="/auth" search={{ redirect: "/dashboard" }} className={footBtn}>
+                Open Studio
+              </Link>
+            )}
           </div>
         </div>
       </footer>
