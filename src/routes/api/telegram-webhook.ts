@@ -87,6 +87,34 @@ async function processUpdate(update: any) {
     return;
   }
 
+  // ── Code sent alone (user tapped /start then sent code separately) ──
+  if (/^[A-Z0-9]{6}$/.test(text.toUpperCase())) {
+    const { data: row } = await supabaseAdmin
+      .from("telegram_links")
+      .select("user_id")
+      .eq("code", text.toUpperCase())
+      .maybeSingle();
+    if (row) {
+      const { data: user } = await supabaseAdmin.auth.admin.getUserById(row.user_id as string);
+      const displayName =
+        name ||
+        (user?.user?.user_metadata as any)?.full_name ||
+        (user?.user?.user_metadata as any)?.name ||
+        "there";
+      await supabaseAdmin
+        .from("telegram_links")
+        .update({
+          telegram_chat_id: chatId,
+          telegram_username: username || null,
+          telegram_name: name || null,
+          linked_at: new Date().toISOString(),
+        })
+        .eq("user_id", row.user_id);
+      await tgSend(token, chatId, `Connected, ${displayName}! Your Telegram is now linked to your Black Whole Superagent. Just write anything and I'll answer here — the same chat also appears in your browser.`);
+      return;
+    }
+  }
+
   // ── Regular message → user's Superagent ──
   const { data: link } = await supabaseAdmin
     .from("telegram_links")
@@ -183,8 +211,15 @@ export const Route = createFileRoute("/api/telegram-webhook")({
           return new Response("Forbidden", { status: 403 });
         }
         const update = (await request.json().catch(() => null)) as any;
-        // Ack immediately; keep working in the background.
-        if (update) processUpdate(update).catch(() => {});
+        // Process synchronously and await: the platform may kill background
+        // work after the response is sent. Telegram allows up to ~60s.
+        if (update) {
+          try {
+            await processUpdate(update);
+          } catch {
+            /* reply already best-effort inside processUpdate */
+          }
+        }
         return new Response("OK");
       },
     },
