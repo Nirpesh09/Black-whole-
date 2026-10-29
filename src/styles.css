@@ -4872,3 +4872,11 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
   50% { transform: scale(1.12); filter: drop-shadow(0 0 6px color-mix(in oklab, var(--foreground) 45%, transparent)); }
 }
 @media (prefers-reduced-motion: reduce) { .agent-brain[data-live="true"] { animation: none; } }
+
+/* Unified agent "alive" glow: soft breathing halo for the brain mark. */
+@keyframes agent-brain-halo {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--foreground) 18%, transparent); transform: scale(1); }
+  50% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--foreground) 0%, transparent); transform: scale(1.04); }
+}
+.agent-brain-glow { animation: agent-brain-halo 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .agent-brain-glow { animation: none; } }

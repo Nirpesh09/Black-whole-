@@ -910,6 +910,42 @@ export type Database = {
           },
         ]
       }
+      agent_user_profile: {
+        Row: {
+          approved: boolean
+          confidence: number
+          content: string
+          created_at: string
+          id: string
+          kind: string
+          source: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          approved?: boolean
+          confidence?: number
+          content: string
+          created_at?: string
+          id?: string
+          kind?: string
+          source?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          approved?: boolean
+          confidence?: number
+          content?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       agents: {
         Row: {
           created_at: string
