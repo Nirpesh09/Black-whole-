@@ -1,0 +1,62 @@
+{
+  "previewPort": 3000,
+  "healthPath": "/",
+  "startCommand": "docker compose -f docker-compose.base44.yml up -d",
+  "secrets": [
+    {
+      "name": "SUPABASE_SERVICE_ROLE_KEY",
+      "description": "Supabase dashboard → Project Settings → API → service_role secret of the live project (jmzinowvcsffqcqycsuw). Used by the server-side admin client (src/integrations/supabase/client.server.ts); without it every admin query returns 401. BW_SERVICE_ROLE_KEY is accepted as an alias.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "LOVABLE_API_KEY",
+      "description": "Lovable Cloud → Settings → API keys. Powers the AI gateway (ai.gateway.lovable.dev) used for prompt analysis, agent chat and website generation.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "GEMINI_API_KEY",
+      "description": "Google AI Studio → API keys (https://aistudio.google.com/apikey). Preferred AI provider for agent intent classification and generation. GOOGLE_GENERATIVE_AI_API_KEY works too.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "OPENAI_API_KEY",
+      "description": "OpenAI platform → API keys (https://platform.openai.com/api-keys). Fallback generation provider.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "RESEND_API_KEY",
+      "description": "Resend dashboard → API Keys (https://resend.com/api-keys). Transactional email (welcome/verification/issue reports).",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "STRIPE_SECRET_KEY",
+      "description": "Stripe dashboard → Developers → API keys → Secret key. Server-side checkout and subscription billing. Use a test-mode key in the sandbox.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "STRIPE_WEBHOOK_SECRET",
+      "description": "Stripe dashboard → Developers → Webhooks → signing secret for the checkout webhook. Needed to verify webhook signatures.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "GOOGLE_CLIENT_ID",
+      "description": "\"Continue with Google\" sign-in: Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client ID.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "GOOGLE_CLIENT_SECRET",
+      "description": "The matching OAuth 2.0 client secret for GOOGLE_CLIENT_ID.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "GITHUB_CLIENT_ID",
+      "description": "GitHub sign-in / repo push: GitHub → Settings → Developer settings → OAuth Apps → Client ID.",
+      "requiredAtBoot": false
+    },
+    {
+      "name": "GITHUB_CLIENT_SECRET",
+      "description": "The matching OAuth app client secret for GITHUB_CLIENT_ID.",
+      "requiredAtBoot": false
+    }
+  ]
+}

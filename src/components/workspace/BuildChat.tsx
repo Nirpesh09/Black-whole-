@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { BuildRunSummary } from "@/components/workspace/BuildRun";
 import { LiveRun } from "@/components/agent/run/LiveRun";
+import { MemoryUsed } from "@/components/agent/run/MemoryUsed";
+import { PlanEvidence } from "@/components/agent/run/PlanEvidence";
 import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
 import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
@@ -133,6 +135,12 @@ function Bubble({
         {/* What the agent understood, and its real reasoning stream — both
             honest, both streamed from the server, never fabricated. */}
         <IntentFrame parts={parts} />
+        {/* What the agent already knew before this request — the durable
+            memories recalled for this run (real saved facts from the server). */}
+        <MemoryUsed parts={parts} />
+        {/* Build-mode transparency: the plan it actually set out to follow.
+            An approval-gated plan (Plan mode) keeps its own card below. */}
+        <PlanEvidence parts={parts} streaming={streaming} />
         {/* The skillbook: the professional methods this run armed, streamed
             from the server as each one is picked up. */}
         <SkillsArmed parts={parts} streaming={streaming} />

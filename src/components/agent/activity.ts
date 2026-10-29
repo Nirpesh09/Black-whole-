@@ -49,6 +49,13 @@ export type ActivitySkill = {
   midRun?: boolean;
 };
 
+/**
+ * A durable memory this run started with (real `data-memory` part). The agent
+ * recalls them from the user's saved memory before the model is called, so the
+ * UI can show what it already knew instead of leaving the user guessing.
+ */
+export type ActivityMemory = { id: string; kind: string; content: string };
+
 /** A real image the agent generated (from a generate_image tool result). */
 export type ActivityImage = {
   url: string;
@@ -66,6 +73,8 @@ export type Activity = {
   tasks: ActivityTask[];
   /** The professional skills armed for this run, in arm order. */
   skills: ActivitySkill[];
+  /** Durable memories the run started with (real saved facts, never invented). */
+  memories: ActivityMemory[];
   /** Real images the agent generated this run. */
   images: ActivityImage[];
   running: boolean;
@@ -264,6 +273,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
   const diffMap = new Map<string, ActivityDiff>();
   const skills: ActivitySkill[] = [];
   const seenSkills = new Set<string>();
+  let memories: ActivityMemory[] = [];
   const images: ActivityImage[] = [];
   let tasks: ActivityTask[] = [];
   let checkpoint: Activity["checkpoint"] = null;
@@ -284,6 +294,11 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
       const phase = p.data as { phase: AgentPhase; note: string; ts: number };
       phases.push(phase);
       currentPhase = phase;
+      continue;
+    }
+
+    if (type === "data-memory" && Array.isArray(p.data?.items)) {
+      memories = p.data.items as ActivityMemory[];
       continue;
     }
 
@@ -393,6 +408,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
     diffs: [...diffMap.values()],
     tasks,
     skills,
+    memories,
     images,
     running,
     files,
