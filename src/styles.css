@@ -4880,3 +4880,11 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
 }
 .agent-brain-glow { animation: agent-brain-halo 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .agent-brain-glow { animation: none; } }
+
+/* Thinking rail — the line that goes down from one agent step to the next. */
+.bw-think-rail {
+  position: relative;
+  margin-left: 10px;
+  padding-left: 14px;
+  border-left: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+}

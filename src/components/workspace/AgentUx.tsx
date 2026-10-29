@@ -10,7 +10,7 @@
 //  - LiveStatusLine: orbit mark + shimmer phase label + live step chip
 //    pinned above the composer while the agent works.
 //  - LiveActivityFeed: live scrolling feed of every agent step.
-//  - LiveRunCards / SettledStepsSummary: the run's steps as a timeline with
+//  - SettledStepsSummary: the run's steps as a timeline with
 //    an animated gradient rail, spinner→drawn-check node morphs, a live
 //    elapsed timer and human phrasing ("Wrote src/App.tsx", not codes).
 //  - FloatingTasksCard: glass task list with gradient progress + glow head.
@@ -116,39 +116,6 @@ function LiveChip({ steps, elapsed }: { steps: number; elapsed: number | null })
   );
 }
 
-// ---------------------------------------------------------------------------
-// Human phrasing — raw server lines become warm, specific step text.
-// ---------------------------------------------------------------------------
-
-function humanize(raw: string): string {
-  let t = (raw || "").trim().replace(/^[✓✕⚠⏸▶→↻]\s*/, "");
-  const rules: [RegExp, string | ((matched: string) => string)][] = [
-    [/^Understood:\s*\w+/i, "Understood the request"],
-    [/^Agent started — working in background$/i, "Started working"],
-    [/^Agent started.*background$/i, "Started working"],
-    [/^Finished — (\d+) files? changed · (\d+) commands?$/i, (matched) => {
-      const parts = matched.match(/(\d+)/g) ?? ["0", "0"];
-      const [f, c] = parts;
-      return `Finished the pass · ${f} file${f === "1" ? "" : "s"} touched · ${c} command${c === "1" ? "" : "s"}`;
-    }],
-    [/^Finished.*files? changed.*commands?/i, "Finished the pass"],
-    [/^Reviewing the brief…?$/i, "Reviewing the brief"],
-    [/^Running propose_plan…?$/i, "Planning the approach"],
-    [/^Updating the task list…?$/i, "Laying out the task list"],
-    [/^Building the site…?$/i, "Building the site"],
-    [/^Uploading to the sandbox…?$/i, "Preparing the sandbox"],
-    [/^Deploying.*preview…?$/i, "Deploying the preview"],
-  ];
-  for (const [re, to] of rules) {
-    const matched = t.match(re);
-    if (matched) {
-      t = typeof to === "function" ? to(t) : t.replace(re, to);
-      break;
-    }
-  }
-  t = t.replace(/…+$/, "");
-  return t;
-}
 
 // ---------------------------------------------------------------------------
 // InlineDiff — unified diff rendered inline, with a stats chip.
@@ -378,151 +345,6 @@ export function LiveActivityFeed({ parts, streaming }: { parts: AnyPart[]; strea
 }
 
 // ---------------------------------------------------------------------------
-// LiveRunCards — the background run's steps as a premium vertical timeline.
-// ---------------------------------------------------------------------------
-
-type TimelineEntryStatus = "start" | "running" | "done" | "error" | "paused" | "info";
-
-function classifyTimelineLine(line: string): TimelineEntryStatus {
-  const t = (line || "").trim();
-  if (!t) return "info";
-  if (t.startsWith("✓")) return "done";
-  if (t.startsWith("✕") || t.startsWith("⚠")) return "error";
-  if (t.startsWith("⏸")) return "paused";
-  if (t.startsWith("▶")) return "start";
-  if (t.startsWith("→") || t.startsWith("↻")) return "running";
-  return "info";
-}
-
-export function LiveRunCards({ parts, streaming }: { parts: AnyPart[]; streaming: boolean }) {
-  const timelinePart = (parts ?? []).find((p) => p?.type === "data-timeline");
-  const entries: string[] = timelinePart
-    ? Array.isArray(timelinePart.entries)
-      ? timelinePart.entries
-      : []
-    : [];
-  const [open, setOpen] = useState(true);
-  const [userToggled, setUserToggled] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const elapsed = useElapsed(streaming);
-
-  useEffect(() => {
-    if (!userToggled) setOpen(streaming);
-  }, [streaming, userToggled]);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el && open) el.scrollTop = el.scrollHeight;
-  }, [entries.length, open]);
-
-  if (!entries.length) return null;
-
-  const parsed = entries.map((text) => ({
-    text,
-    status: classifyTimelineLine(text),
-  }));
-  const errored = parsed.some((e) => e.status === "error");
-  const doneCount = parsed.filter((e) => e.status === "done").length;
-
-  const toggle = () => {
-    setUserToggled(true);
-    setOpen((v) => !v);
-  };
-
-  return (
-    <div className="py-0.5" aria-live="polite" aria-label="Agent steps">
-      <Button variant="ghost"
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        className="group flex h-auto items-center gap-2.5 px-0 py-1.5 text-left"
-      >
-        {streaming ? (
-          <WorkingMark active className="agent-working-mark-small" />
-        ) : errored ? (
-          <X className="h-3.5 w-3.5 shrink-0 text-foreground" />
-        ) : (
-          <CheckDraw className="h-3.5 w-3.5 text-foreground" />
-        )}
-        {streaming ? (
-          <span className="agent-live-label text-[12.5px] font-semibold">Working</span>
-        ) : (
-          <span className="text-[12.5px] font-semibold text-foreground">
-            {errored ? "Finished with an issue" : "All steps complete"}
-          </span>
-        )}
-        <LiveChip steps={entries.length} elapsed={elapsed} />
-        {!streaming && doneCount > 0 && (
-          <span className="hidden text-[11px] text-muted-foreground sm:inline">
-            {doneCount} verified
-          </span>
-        )}
-        <span className="ml-1 text-muted-foreground transition-transform group-hover:text-foreground">
-          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-        </span>
-      </Button>
-
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
-          >
-            <div
-              ref={scrollRef}
-              className="agent-rail ml-[7px] max-h-72 overflow-y-auto py-1"
-            >
-              {parsed.map((e, i) => {
-                const isLast = i === parsed.length - 1;
-                const isLive = streaming && isLast && e.status !== "done" && e.status !== "error";
-                const nodeStatus: "running" | "done" | "error" | "idle" = isLive
-                  ? "running"
-                  : e.status === "error"
-                    ? "error"
-                    : e.status === "done" || !streaming || !isLast
-                      ? "done"
-                      : "idle";
-                const label = humanize(e.text);
-                return (
-                  <motion.div
-                    key={`${i}-${e.text}`}
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                    className="relative flex items-start gap-2.5 py-1 pl-4 pr-2 text-[12.5px] leading-5"
-                  >
-                    <span className="absolute -left-[7px] top-[5px] flex h-4 w-4 items-center justify-center rounded-full bg-background">
-                      <StepNode status={nodeStatus} />
-                    </span>
-                    <span
-                      className={
-                        e.status === "error"
-                          ? "min-w-0 break-words font-medium text-foreground"
-                          : isLive
-                            ? "min-w-0 break-words font-medium text-foreground"
-                            : "min-w-0 break-words text-muted-foreground"
-                      }
-                    >
-                      {label}
-                      {isLive && (
-                        <span className="agent-caret ml-0.5 align-[-1px]" aria-hidden />
-                      )}
-                    </span>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <span className="sr-only">{entries.join("\n")}</span>
-    </div>
-  );
-}
-
 /**
  * SettledStepsSummary — the completed run's steps, pulled up into one row.
  */

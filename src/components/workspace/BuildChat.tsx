@@ -5,7 +5,7 @@ import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
 import { Globe, Paperclip, X, Gamepad2 } from "lucide-react";
-import { WorkingMark } from "@/components/agent/WorkingMark";
+import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
@@ -90,6 +90,7 @@ function Bubble({
   const parts = useMemo(() => (message.parts ?? []) as AnyPart[], [message.parts]);
   const liveActivity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
   const avatar = useMemo(() => avatarForProject(projectId), [projectId]);
+  const botAvatarType = BOT_AVATAR_TYPES[Math.floor(avatar.seed * BOT_AVATAR_TYPES.length) % BOT_AVATAR_TYPES.length];
   const text = parts
     .filter((p) => p.type === "text")
     .map((p) => p.text)
@@ -125,9 +126,7 @@ function Bubble({
   return (
     <div className="flex gap-2.5">
       <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center">
-        {monochrome ? <WorkingMark active={streaming} /> : (
-          <AgentBot state={streaming ? "working" : "idle"} size={24} type={avatar.type} seed={avatar.seed} showLabel={false} />
-        )}
+        <BotAvatar type={botAvatarType} state={streaming ? "working" : "default"} size={24} />
       </div>
       <div className="min-w-0 flex-1 space-y-3">
         {/* What the agent understood, and its real reasoning stream — both
@@ -166,7 +165,7 @@ function Bubble({
                 gone on purpose — LiveRun now also covers the background
                 run's data-timeline lines (timelineFallback) so no step
                 visibility is lost. */}
-            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback />
+            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback avatarType={botAvatarType} />
           </motion.div>
         ) : awaiting ? (
           <motion.div

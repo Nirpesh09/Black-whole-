@@ -24,6 +24,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { BotAvatar, type BotAvatarType } from "@/components/brand/BotAvatar";
 import {
   Brain,
   Check,
@@ -192,6 +193,7 @@ function StepRow({
   expandable,
   open,
   index = 0,
+  glowType = "clover",
 }: {
   step: ActivityStep;
   indent?: boolean;
@@ -200,6 +202,8 @@ function StepRow({
   onToggle?: () => void;
   /** Position in its group — drives the stagger. */
   index?: number;
+  /** Brand BotAvatar type for the running-step glow. */
+  glowType?: BotAvatarType;
 }) {
   const Icon = KIND_ICON[kindOf(step)] ?? FileText;
   const obj = step.path ? basename(step.path) : step.detail ? String(step.detail).slice(0, 80) : "";
@@ -240,7 +244,7 @@ function StepRow({
                 transition={{ duration: 0.18 }}
                 className="absolute inset-0 grid place-items-center"
               >
-                <WorkingMark active className="agent-working-mark-small" />
+                <ThinkingGlow type={glowType} size={14} />
               </motion.span>
             ) : errored ? (
               <motion.span
@@ -359,6 +363,24 @@ function groupSteps(activity: Activity): Groups {
   return { reads, writes, rest, wrotePaths };
 }
 
+/**
+ * ThinkingGlow — the glowing thinking effect. The brand BotAvatar (same as
+ * the loading screen) with a soft breathing halo. Shown first when the
+ * agent starts, and again at every running step: when a step finishes the
+ * glow moves down the rail to the next one.
+ */
+function ThinkingGlow({ type = "clover", size = 20 }: { type?: BotAvatarType; size?: number }) {
+  return (
+    <span
+      className="agent-brain-glow relative grid shrink-0 place-items-center rounded-full"
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <BotAvatar type={type} state="working" size={size} />
+    </span>
+  );
+}
+
 /* -------------------------------- live run ------------------------------- */
 
 export function LiveRun({
@@ -366,10 +388,13 @@ export function LiveRun({
   streaming,
   startedAt,
   timelineFallback = false,
+  avatarType = "clover",
 }: {
   parts: AnyPart[];
   streaming: boolean;
   startedAt?: number;
+  /** Brand BotAvatar type so the thinking glow matches the message avatar. */
+  avatarType?: BotAvatarType;
   /**
    * Normal-agent only (BuildChat passes it; the superagent chat does not).
    * Background runs stream their progress as a data-timeline part, not as
@@ -472,9 +497,21 @@ export function LiveRun({
 
   return (
     <div className="agent-live-run space-y-1.5 py-1" aria-label="Live agent work">
-      {/* Thought accordion — plan sentence while thinking, folded after.
-          Suppressed for timeline-only runs with no real reasoning, where
-          the timeline rows + status line are already the live surface. */}
+      {/* Glowing thinking effect first, then the small summary of what the
+          agent is doing right now. */}
+      <div className="flex items-center gap-2.5" role="status">
+        <ThinkingGlow type={avatarType} size={20} />
+        <span className="agent-live-label text-[13px] font-semibold">
+          {statusLabel}
+        </span>
+        {heartbeatAge != null && heartbeatAge >= 2 && (
+          <span className="text-[11px] tabular-nums" style={{ color: FAINT }}>
+            · last server update {heartbeatAge}s ago
+          </span>
+        )}
+      </div>
+
+      {/* The agent's own summary when it has one (thought accordion). */}
       {(lead || thinking) && !(timelineFallback && activity.steps.length === 0 && !lead) && (
         <ThoughtAccordion
           live={thinking}
@@ -485,66 +522,57 @@ export function LiveRun({
         </ThoughtAccordion>
       )}
 
-      {/* Grouped reads — "Read 3 files". */}
-      {reads.length > 0 && (
-        <GroupRow title={reads.length === 1 ? `Read the ${basename(reads[0].path ?? "")}` : `Read ${reads.length} files`}>
-          {reads.map((s, i) => (
-            <StepRow key={s.key} step={s} indent index={i} />
-          ))}
-        </GroupRow>
-      )}
+      {/* Steps on a rail: a line goes down from one step to the next. */}
+      <div className="bw-think-rail">
+        {/* Grouped reads — "Read 3 files". */}
+        {reads.length > 0 && (
+          <GroupRow title={reads.length === 1 ? `Read the ${basename(reads[0].path ?? "")}` : `Read ${reads.length} files`}>
+            {reads.map((s, i) => (
+              <StepRow key={s.key} step={s} indent index={i} glowType={avatarType} />
+            ))}
+          </GroupRow>
+        )}
 
-      {/* Loose steps — searches, commands, skills, verify… */}
-      {rest.map((s, i) => (
-        <StepRow
-          key={s.key}
-          step={s}
-          index={i}
-          expandable={!!s.detail || !!s.error}
-          open={openStep === s.key}
-          onToggle={() => setOpenStep(openStep === s.key ? null : s.key)}
-        />
-      ))}
+        {/* Loose steps — searches, commands, skills, verify… */}
+        {rest.map((s, i) => (
+          <StepRow
+            key={s.key}
+            step={s}
+            index={i}
+            expandable={!!s.detail || !!s.error}
+            open={openStep === s.key}
+            onToggle={() => setOpenStep(openStep === s.key ? null : s.key)}
+            glowType={avatarType}
+          />
+        ))}
 
-      {/* Grouped writes — "Updated the index, styles, and 13 more". */}
-      {(writes.length > 0 || activity.diffs.length > 0) && (
-        <GroupRow title={wroteTitle(wrotePaths)}>
-          {(writes.length > 0 ? writes : activity.diffs.map((d) => ({
-            key: `d-${d.path}`,
-            label: `Wrote ${basename(d.path)}`,
-            status: "done" as const,
-            kind: "step" as const,
-            path: d.path,
-          }))).map((s: ActivityStep, i: number) => (
-            <StepRow key={s.key} step={s} indent index={i} />
-          ))}
-        </GroupRow>
-      )}
+        {/* Grouped writes — "Updated the index, styles, and 13 more". */}
+        {(writes.length > 0 || activity.diffs.length > 0) && (
+          <GroupRow title={wroteTitle(wrotePaths)}>
+            {(writes.length > 0 ? writes : activity.diffs.map((d) => ({
+              key: `d-${d.path}`,
+              label: `Wrote ${basename(d.path)}`,
+              status: "done" as const,
+              kind: "step" as const,
+              path: d.path,
+            }))).map((s: ActivityStep, i: number) => (
+              <StepRow key={s.key} step={s} indent index={i} glowType={avatarType} />
+            ))}
+          </GroupRow>
+        )}
 
-      {/* Timeline-only rows: shown only when there are no tool steps, so
-          the background run's progress is still visible as rows, not just
-          as one status line. */}
-      {activity.steps.length === 0 && timelineRows.length > 0 && (
-        <div className="space-y-0.5 py-1">
-          {timelineRows.map((line, i) => (
-            <div key={i} className="flex items-start gap-2 px-2 py-1 text-[13px]" style={{ color: MUTED }}>
-              <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full" style={{ background: FAINT }} />
-              <span className="min-w-0 flex-1 whitespace-normal break-words">{line}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Live status line: grid pulse + shimmer label for the current phase. */}
-      <div className="agent-working-status flex items-center gap-2.5 pt-3" role="status">
-        <WorkingMark active />
-        <span className="agent-live-label text-[13px] font-semibold">
-          {statusLabel}
-        </span>
-        {heartbeatAge != null && heartbeatAge >= 2 && (
-          <span className="text-[11px] tabular-nums" style={{ color: FAINT }}>
-            · last server update {heartbeatAge}s ago
-          </span>
+        {/* Timeline-only rows: shown only when there are no tool steps, so
+            the background run's progress is still visible as rows, not just
+            as one summary line. */}
+        {activity.steps.length === 0 && timelineRows.length > 0 && (
+          <div className="space-y-0.5 py-1">
+            {timelineRows.map((line, i) => (
+              <div key={i} className="flex items-start gap-2 px-2 py-1 text-[13px]" style={{ color: MUTED }}>
+                <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full" style={{ background: FAINT }} />
+                <span className="min-w-0 flex-1 whitespace-normal break-words">{line}</span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 
