@@ -197,7 +197,7 @@ export function PromptBar({
         className,
       )}
     >
-      <div className="rounded-[22px] bg-muted p-5 pb-4">
+      <div className="rounded-[22px] bg-muted p-6 pb-5">
         <label htmlFor="prompt-bar-input" className="sr-only">
           {placeholder}
         </label>
@@ -211,7 +211,7 @@ export function PromptBar({
           rows={1}
           aria-label={placeholder}
           aria-invalid={overLimit}
-          className="mb-6 max-h-[300px] w-full resize-none overflow-y-auto bg-transparent text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="mb-6 min-h-[88px] max-h-[300px] w-full resize-none overflow-y-auto bg-transparent text-[17px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">

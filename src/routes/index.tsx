@@ -100,7 +100,7 @@ function HomePage() {
   // On the app subdomain the homepage IS the app: go straight to the
   // dashboard (its auth gate bounces signed-out visitors to sign-in).
   useEffect(() => {
-    if (isAppHost()) window.location.replace("/dashboard");
+    if (isAppHost()) window.location.replace("/");
   }, []);
 
   const jumpTo = (id: string) => {
@@ -117,7 +117,7 @@ function HomePage() {
       savePendingPrompt(brief);
       navigate({
         to: "/auth",
-        search: { redirect: "/dashboard", verify: undefined, email: undefined },
+        search: { redirect: "/", verify: undefined, email: undefined },
       });
       return;
     }
@@ -167,15 +167,15 @@ function HomePage() {
             role="menu"
             className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#0a0a0a]/95 px-6 pb-6 pt-20 backdrop-blur sm:px-10"
           >
-            <Link to="/auth" search={{ redirect: "/dashboard" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+            <Link to="/auth" search={{ redirect: "/" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
               Sign up
             </Link>
             {user ? (
-              <Link to="/dashboard" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+              <Link to="/agent/chat" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
                 Open Studio
               </Link>
             ) : (
-              <Link to="/auth" search={{ redirect: "/dashboard" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+              <Link to="/auth" search={{ redirect: "/" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
                 Open Studio
               </Link>
             )}
@@ -299,7 +299,7 @@ function HomePage() {
           <p>The agent plans, writes, verifies and publishes a real website.</p>
           <p>Keep the files. Take the code. Free to start.</p>
         </div>
-        <div className="relative z-10 w-full max-w-xl">
+        <div className="relative z-10 w-full max-w-2xl">
           <PromptBar
             value={prompt}
             onChange={setPrompt}
@@ -337,15 +337,15 @@ function HomePage() {
             <a href="#faq" onClick={(e) => { e.preventDefault(); jumpTo("faq"); }} className={footBtn}>
               FAQ
             </a>
-            <Link to="/auth" search={{ redirect: "/dashboard" }} className={footBtn}>
+            <Link to="/auth" search={{ redirect: "/" }} className={footBtn}>
               Sign up
             </Link>
             {user ? (
-              <Link to="/dashboard" className={footBtn}>
+              <Link to="/agent/chat" className={footBtn}>
                 Open Studio
               </Link>
             ) : (
-              <Link to="/auth" search={{ redirect: "/dashboard" }} className={footBtn}>
+              <Link to="/auth" search={{ redirect: "/" }} className={footBtn}>
                 Open Studio
               </Link>
             )}
