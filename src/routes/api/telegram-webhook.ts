@@ -345,17 +345,23 @@ async function handleMessage(
 
     if (threadId && agentId) {
       // tool_calls and reasoning_steps are NOT NULL — set them explicitly.
-      await supabaseAdmin.from("agent_messages").insert([
+      const { error: msgError } = await supabaseAdmin.from("agent_messages").insert([
         { thread_id: threadId, agent_id: agentId, user_id: userId, role: "user", content: text.slice(0, 4000), tool_calls: [], reasoning_steps: [] },
         { thread_id: threadId, agent_id: agentId, user_id: userId, role: "assistant", content: reply, tool_calls: [], reasoning_steps: [] },
       ]);
-      await supabaseAdmin
-        .from("agent_threads")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", threadId);
+      if (msgError) {
+        console.error("[telegram-webhook] mirror insert failed:", msgError.message, msgError.details);
+      } else {
+        await supabaseAdmin
+          .from("agent_threads")
+          .update({ updated_at: new Date().toISOString() })
+          .eq("id", threadId);
+      }
+    } else {
+      console.error("[telegram-webhook] mirror skipped: threadId or agentId missing", { threadId: !!threadId, agentId: !!agentId });
     }
-  } catch {
-    /* best-effort */
+  } catch (e) {
+    console.error("[telegram-webhook] mirror exception:", e instanceof Error ? e.message : String(e));
   }
 
   await tgSend(token, chatId, reply);

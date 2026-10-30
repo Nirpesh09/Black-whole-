@@ -30,9 +30,7 @@ export function AgentSidebar() {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const routerState = useRouterState();
-  const activeThread = new URLSearchParams(
-    routerState.location.search as unknown as Record<string, string>,
-  ).get("thread");
+  const activeThread = new URLSearchParams(routerState.location.search).get("thread");
 
   useEffect(() => {
     if (!agentId) return;
@@ -176,6 +174,8 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
   const [tgThreadId, setTgThreadId] = useState<string | null>(null);
   const [tgMessages, setTgMessages] = useState<{ role: string; content: string }[]>([]);
 
+  // getThreadMessages returns { role, parts } — extract plain text from text parts.
+
   useEffect(() => {
     (async () => {
       try {
@@ -196,11 +196,15 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
         const tg = (threads ?? []).find((t) => t.title === "Telegram");
         if (!tg) return;
         setTgThreadId(tg.id);
-        const msgs = (await getMessages({ data: { threadId: tg.id } })) as unknown as {
-          role: string;
-          content: string;
-        }[];
-        setTgMessages((msgs ?? []).slice(-20));
+        const msgs = (await getMessages({ data: { threadId: tg.id } })) as { role: string; parts: { type: string; text?: string }[] }[];
+        const textMsgs = (msgs ?? []).slice(-20).map((m) => ({
+          role: m.role,
+          content: (m.parts ?? [])
+            .filter((p) => p.type === "text")
+            .map((p) => p.text ?? "")
+            .join(""),
+        })).filter((m) => m.content.trim());
+        setTgMessages(textMsgs);
       } catch {
         /* history is best-effort */
       }
