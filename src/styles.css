@@ -4921,3 +4921,113 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
 [data-sa-theme="white"] .bg-white\/5 { background-color: rgba(0, 0, 0, 0.04) !important; }
 [data-sa-theme="white"] .hover\:bg-white\/10:hover { background-color: rgba(0, 0, 0, 0.07) !important; }
 [data-sa-theme="white"] .bg-white\/\[0\.02\] { background-color: rgba(0, 0, 0, 0.02) !important; }
+/* ══════════════════════════════════════════════════════════════════════════
+   2026 Interaction & Clarity Layer
+   A single system-wide pass so every page, button and link shares the same
+   press feedback, focus clarity and typographic rhythm. Uses the individual
+   `scale` / `translate` / `outline` properties (not `transform`), so it
+   composes with Tailwind transform utilities instead of overriding them.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --bw-ease-out: cubic-bezier(0.21, 0.47, 0.32, 0.98);
+  --bw-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --bw-dur-fast: 120ms;
+  --bw-dur-base: 200ms;
+  --bw-dur-slow: 320ms;
+  --bw-press-scale: 0.975;
+  --bw-ring-width: 2px;
+  --bw-ring-offset: 2px;
+}
+
+/* Clear, consistent keyboard focus on everything interactive. Outline is
+   used rather than box-shadow so existing `ring-*` utilities keep working. */
+:where(a, button, [role="button"], [role="tab"], [role="menuitem"], summary, input, select, textarea):focus-visible {
+  outline: var(--bw-ring-width) solid var(--ring, currentColor);
+  outline-offset: var(--bw-ring-offset);
+  border-radius: inherit;
+}
+
+/* Remove the focus outline only for pointer users on non-keyboard paths. */
+:where(a, button, [role="button"]):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Universal press feedback — every button/clickable reacts physically. */
+:where(button, [role="button"], input[type="submit"], input[type="button"]):not(:disabled):active {
+  scale: var(--bw-press-scale);
+  transition-duration: var(--bw-dur-fast);
+}
+
+/* Links styled as buttons and cards that opt in get the same feel. */
+:where(.bw-press):not(:disabled):active {
+  scale: var(--bw-press-scale);
+}
+:where(.bw-lift) {
+  transition:
+    translate var(--bw-dur-base) var(--bw-ease-out),
+    box-shadow var(--bw-dur-base) var(--bw-ease-out),
+    border-color var(--bw-dur-base) var(--bw-ease-out);
+}
+:where(.bw-lift):hover {
+  translate: 0 -2px;
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.28);
+}
+
+/* Disabled things should look unmistakably disabled everywhere. */
+:where(button, [role="button"])[disabled],
+:where(button, [role="button"])[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+  filter: saturate(0.6);
+}
+
+/* Mobile: no grey flash on tap, no accidental text inflation. */
+:where(a, button, [role="button"], label) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Typographic rhythm — headings stop ragging, paragraphs stop orphans. */
+:where(h1, h2, h3, h4) {
+  text-wrap: balance;
+}
+:where(p, li) {
+  text-wrap: pretty;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--primary, #111) 85%, transparent);
+  color: var(--primary-foreground, #fff);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Skeleton / busy shimmer, available to any page. */
+.bw-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--muted, #eee) 70%, transparent);
+}
+.bw-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+  background-size: 200% 100%;
+  animation: bw-shimmer-sweep 1.4s var(--bw-ease-out) infinite;
+}
+@keyframes bw-shimmer-sweep {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+/* Motion prefs: keep every state change, drop the travel. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  :where(.bw-lift):hover { translate: none; }
+  :where(button, [role="button"]):not(:disabled):active { scale: 1; }
+  .bw-shimmer::after { animation: none; }
+}

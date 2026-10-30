@@ -2,7 +2,14 @@
  * 21st.dev-style animation kit for Black Whole.
  * Pure framer-motion + CSS — no external deps.
  */
-import { motion, useInView, useMotionValue, useSpring, type Transition } from "framer-motion";
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  type Transition,
+} from "framer-motion";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useLocation } from "@tanstack/react-router";
@@ -23,6 +30,10 @@ export function FadeIn({
   className?: string;
   once?: boolean;
 }) {
+  const reduceMotion = useReducedMotion();
+  // Reduced motion keeps the content and drops the travel entirely, rather
+  // than animating a shorter distance — a 40px slide still triggers nausea.
+  if (reduceMotion) return <div className={className}>{children}</div>;
   return (
     <motion.div
       initial={{ opacity: 0, y }}
@@ -145,12 +156,65 @@ export function BeamCard({ children, className }: { children: ReactNode; classNa
  *  route change glides in (fade + rise), 21st.dev style. */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = useLocation().pathname;
+  const reduceMotion = useReducedMotion();
+
+  // A page that slides on every navigation makes fixed headers and sticky
+  // toolbars shimmer, so the travel is a whisper (6px) and the fade does the
+  // work. Reduced motion renders the route with no wrapper motion at all.
+  if (reduceMotion) return <div key={pathname}>{children}</div>;
+
   return (
     <motion.div
       key={pathname}
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: [0.21, 0.47, 0.32, 0.98] }}
+      transition={{ duration: 0.24, ease: [0.21, 0.47, 0.32, 0.98] }}
+      style={{ willChange: "opacity, transform" }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** Stagger helper: wrap a list once, then use <StaggerItem> for each child so
+ *  cards reveal in sequence instead of all at the same instant. */
+export function StaggerGroup({
+  children,
+  className,
+  delay = 0,
+  gap = 0.06,
+}: {
+  children: ReactNode;
+  className?: string;
+  delay?: number;
+  gap?: number;
+}) {
+  const reduceMotion = useReducedMotion();
+  if (reduceMotion) return <div className={className}>{children}</div>;
+  return (
+    <motion.div
+      className={className}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, margin: "-40px" }}
+      variants={{
+        hidden: {},
+        show: { transition: { staggerChildren: gap, delayChildren: delay } },
+      }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export function StaggerItem({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <motion.div
+      className={className}
+      variants={{
+        hidden: { opacity: 0, y: 14 },
+        show: { opacity: 1, y: 0, transition: EASE_OUT },
+      }}
     >
       {children}
     </motion.div>
