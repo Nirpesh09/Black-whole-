@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAgentContext } from "./agent-context";
-import { listThreads, createThread } from "@/lib/agent-threads.functions";
+import { listThreads, createThread, getThreadMessages } from "@/lib/agent-threads.functions";
 import { getTelegramLink } from "@/lib/telegram-link.functions";
 import { useMe } from "@/hooks/use-me";
 import { toast } from "sonner";
@@ -163,10 +163,16 @@ export function AgentSidebar() {
   );
 }
 
-/** Connect Telegram: personal per-user code + t.me link. */
+/** Telegram: personal per-user code + t.me link, plus the mirrored chat history. */
 function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
   const getLink = useServerFn(getTelegramLink);
+  const getThreads = useServerFn(listThreads);
+  const getMessages = useServerFn(getThreadMessages);
+  const { agentId } = useAgentContext();
+  const navigate = useNavigate();
   const [link, setLink] = useState<{ linked: boolean; code: string | null; telegram_name: string | null; botUsername: string | null } | null>(null);
+  const [tgThreadId, setTgThreadId] = useState<string | null>(null);
+  const [tgMessages, setTgMessages] = useState<{ role: string; content: string }[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -179,6 +185,23 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
     })();
   }, [getLink, onClose]);
 
+  // When linked, load the mirrored "Telegram" thread so the chat history shows here.
+  useEffect(() => {
+    if (!link?.linked || !agentId) return;
+    (async () => {
+      try {
+        const threads = (await getThreads({ data: { agentId } })) as { id: string; title: string }[];
+        const tg = (threads ?? []).find((t) => t.title === "Telegram");
+        if (!tg) return;
+        setTgThreadId(tg.id);
+        const msgs = (await getMessages({ data: { threadId: tg.id } })) as { role: string; content: string }[];
+        setTgMessages((msgs ?? []).slice(-20));
+      } catch {
+        /* history is best-effort */
+      }
+    })();
+  }, [link?.linked, agentId, getThreads, getMessages]);
+
   const botUrl = link?.botUsername && link?.code
     ? `https://t.me/${link.botUsername}?start=${link.code}`
     : null;
@@ -186,7 +209,7 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div
-        className="w-full max-w-sm rounded-2xl border border-[#E4DFD6] bg-white p-5 shadow-xl"
+        className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl border border-[#E4DFD6] bg-white p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
@@ -196,7 +219,11 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
             </span>
             <div>
               <h3 className="text-[15px] font-semibold text-[#1A1A1A]">Chat on Telegram</h3>
-              <p className="text-xs text-[#6E6A63]">Your Superagent, in your pocket</p>
+              <p className="text-xs text-[#6E6A63]">
+                {link?.linked
+                  ? `Connected${link.telegram_name ? ` as ${link.telegram_name}` : ""}`
+                  : "Your Superagent, in your pocket"}
+              </p>
             </div>
           </div>
           <button onClick={onClose} className="text-[#6E6A63] hover:text-[#1A1A1A]" aria-label="Close">
@@ -207,21 +234,60 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
         {!link ? (
           <p className="py-6 text-center text-sm text-[#6E6A63]">Loading…</p>
         ) : link.linked ? (
-          <div className="mt-4 rounded-xl bg-[#F7F5F1] p-4 text-center">
-            <p className="text-sm font-medium text-[#1A1A1A]">
-              Connected{link.telegram_name ? ` as ${link.telegram_name}` : ""}
-            </p>
-            <p className="mt-1 text-xs text-[#6E6A63]">
-              Message the bot anytime — replies appear here and in Telegram.
-            </p>
-          </div>
+          <>
+            {tgMessages.length > 0 ? (
+              <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto rounded-xl bg-[#F7F5F1] p-4">
+                {tgMessages.map((m, i) => (
+                  <div
+                    key={i}
+                    className={
+                      m.role === "user"
+                        ? "ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-[#EFEAE3] px-3.5 py-2 text-[13px] leading-relaxed text-[#1A1A1A]"
+                        : "mr-auto max-w-[85%] rounded-2xl rounded-bl-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-[#1A1A1A] shadow-sm"
+                    }
+                  >
+                    {m.content}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-xl bg-[#F7F5F1] p-4 text-center">
+                <p className="text-sm text-[#6E6A63]">
+                  No Telegram chats yet. Message the bot and your conversation will appear here.
+                </p>
+              </div>
+            )}
+            <div className="mt-3 flex gap-2">
+              {tgThreadId && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    navigate({ to: "/agent/chat", search: { thread: tgThreadId } as any });
+                  }}
+                  className="flex-1 rounded-xl border border-[#E4DFD6] px-4 py-2.5 text-sm font-semibold text-[#1A1A1A] hover:bg-[#F7F5F1]"
+                >
+                  Open full chat
+                </button>
+              )}
+              {botUrl && (
+                <a
+                  href={botUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E8AC0]"
+                >
+                  <Send className="h-4 w-4" /> Open Telegram
+                </a>
+              )}
+            </div>
+          </>
         ) : (
           <>
             <p className="mt-4 text-[13px] leading-relaxed text-[#6E6A63]">
               Your personal code: <span className="font-mono font-bold text-[#1A1A1A]">{link.code}</span>
             </p>
             <p className="mt-1 text-[13px] leading-relaxed text-[#6E6A63]">
-              Open your link, tap <b>Start</b> — without your code the bot won't answer.
+              Open your link, tap <b>Start</b> — without your code the bot won&apos;t answer.
             </p>
             {botUrl && (
               <a

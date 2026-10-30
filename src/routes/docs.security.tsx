@@ -8,7 +8,7 @@ export const Route = createFileRoute("/docs/security")({
       {
         name: "description",
         content:
-          "How Black Whole protects accounts and data: password breach checks, two-factor authentication, biometric admin access, encrypted API keys, and row-level data isolation.",
+          "How Black Whole protects accounts and data: password breach checks, two-factor authentication, biometric admin access, encrypted project secrets, and row-level data isolation.",
       },
       { property: "og:title", content: "Security and privacy in Black Whole" },
       {
@@ -59,21 +59,21 @@ function Security() {
         recovered or re-shown.
       </P>
 
-      <H2 id="keys">Provider credentials</H2>
+      <H2 id="keys">Project secrets</H2>
       <P>
-        API keys you connect are encrypted with AES-256-GCM before storage. The encryption key exists
-        only in the server environment. The stored value is authenticated ciphertext, so any
-        tampering causes decryption to fail rather than silently produce a different value.
+        Secrets you add in Tools → Secrets are encrypted with AES-256-GCM before storage. The
+        encryption key exists only in the server environment. The stored value is authenticated
+        ciphertext, so any tampering causes decryption to fail rather than silently produce a
+        different value.
       </P>
       <UL>
-        <li>Decryption happens only inside the server, only for the duration of a build.</li>
-        <li>The interface shows a four-character hint, never the key.</li>
-        <li>No log line, error message, or support view exposes a full key.</li>
-        <li>Deleting a connection removes the stored record.</li>
+        <li>Values are never shown again after you save them, never printed into chat, and never written into the published site&apos;s visible output.</li>
+        <li>No log line, error message, or support view exposes a full secret.</li>
+        <li>Deleting a secret takes effect immediately.</li>
       </UL>
-      <Note title="If a key is ever exposed">
-        Revoke it in your provider's dashboard. That is the only action that invalidates a key
-        everywhere. Deleting it from Black Whole removes Black Whole's copy but cannot invalidate copies elsewhere.
+      <Note title="If a secret is ever exposed">
+        Rotate it at the service that issued it first, then update it in Tools → Secrets.
+        Deleting it from Black Whole removes Black Whole&apos;s copy but cannot invalidate copies elsewhere.
       </Note>
 
       <H2 id="isolation">Data isolation</H2>

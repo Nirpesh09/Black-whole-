@@ -85,7 +85,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "Can I delete my account?",
-    a: "Yes. Request deletion from your account settings and your data is removed. Revoke any provider API keys in the provider's own dashboard as well.",
+    a: "Yes. Request deletion from your account settings and your data is removed.",
   },
 ];
 

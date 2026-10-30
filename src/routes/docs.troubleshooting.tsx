@@ -8,7 +8,7 @@ export const Route = createFileRoute("/docs/troubleshooting")({
       {
         name: "description",
         content:
-          "Fixes for the most common Black Whole problems: failed builds, rejected API keys, sign-in trouble, blank previews, publishing issues, and GitHub sync errors.",
+          "Fixes for the most common Black Whole problems: failed builds, sign-in trouble, blank previews, publishing issues, and GitHub sync errors.",
       },
       { property: "og:title", content: "Troubleshooting Black Whole — Fixes for common problems" },
       {
@@ -60,17 +60,12 @@ function Troubleshooting() {
         for a failed run.
       </Note>
 
-      <H2 id="key-rejected">My API key will not save</H2>
-      <OL>
-        <li>Check you picked the right provider — an OpenAI key will not verify against Anthropic.</li>
-        <li>Copy the key again; a trailing space or a truncated paste is the most common cause.</li>
-        <li>Confirm the key is active and not revoked in the provider's dashboard.</li>
-        <li>Confirm the account has billing enabled — many providers issue keys that cannot call anything until a payment method exists.</li>
-        <li>For a custom endpoint, check the base URL and that the API format matches what your server actually speaks.</li>
-      </OL>
+      <H2 id="secrets">A site feature says a secret is missing</H2>
       <P>
-        Black Whole verifies keys with a real call, so the message you see is the provider's own response.
-        If it says the key is invalid, the provider is saying that, not Black Whole.
+        If the site you built calls an outside service (payments, email, maps) and it fails,
+        check <strong>Tools → Secrets</strong> inside that project. The name must match exactly
+        what the code reads — a typo in the name is the most common cause. Values are never
+        shown again after you save them, so if you are unsure, paste it fresh.
       </P>
 
       <H2 id="signin">I cannot sign in</H2>
