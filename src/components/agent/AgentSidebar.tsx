@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
-  Plus, Zap, Plug, StickyNote, SlidersHorizontal, MoreHorizontal,
+  Plus, SlidersHorizontal,
   ChevronDown, Crown, X, MessageCircle, Send,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,15 +9,16 @@ import { useAgentContext } from "./agent-context";
 import { listThreads, createThread } from "@/lib/agent-threads.functions";
 import { getTelegramLink } from "@/lib/telegram-link.functions";
 import { useMe } from "@/hooks/use-me";
-import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 type Thread = { id: string; title: string; updated_at: string };
 
 /**
  * Base44-style superagent sidebar (cream theme).
- * Apps|Agent toggle, nav list, Conversations, setup card, upgrade card,
+ * Apps|Agent toggle, nav list, Conversations, upgrade card,
  * workspace footer. Telegram channel connect lives under Channels.
+ *
+ * Every nav item is wired to a real route — no dead links.
  */
 export function AgentSidebar() {
   const { agentId, threadsVersion } = useAgentContext();
@@ -55,11 +56,8 @@ export function AgentSidebar() {
 
   const NAV = [
     { id: "new", label: "New conversation", icon: Plus, action: startNew },
-    { id: "workflows", label: "Workflows", icon: Zap, to: "/agent/workflows" },
-    { id: "plugins", label: "Plugins", icon: Plug, to: "/agent/plugins" },
     { id: "channels", label: "Channels", icon: MessageCircle, action: () => setShowTg(true) },
-    { id: "notes", label: "Notes", icon: StickyNote, to: "/agent/notes" },
-    { id: "settings", label: "Agent Settings", icon: SlidersHorizontal, to: "/agent/settings" },
+    { id: "settings", label: "Agent Settings", icon: SlidersHorizontal, to: "/settings" },
   ];
 
   return (
@@ -102,10 +100,6 @@ export function AgentSidebar() {
             </button>
           )
         ))}
-        <button className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[14px] text-[#1A1A1A] hover:bg-black/5">
-          <MoreHorizontal className="h-[18px] w-[18px] text-[#6E6A63]" />
-          More
-        </button>
       </nav>
 
       {/* Conversations */}
@@ -143,30 +137,13 @@ export function AgentSidebar() {
 
       <div className="flex-1" />
 
-      {/* Setup card */}
-      <div className="mx-3 mb-2 rounded-xl border border-[#E4DFD6] bg-white p-3 shadow-sm">
-        <div className="flex items-start justify-between">
-          <p className="text-[13px] font-semibold text-[#1A1A1A]">Set up your Superagent</p>
-          <button className="text-[#6E6A63] hover:text-[#1A1A1A]" aria-label="Dismiss">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        <p className="mt-0.5 text-xs text-[#6E6A63]">2 of 5 complete</p>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#EDE9E1]">
-          <div className="h-full w-[40%] rounded-full bg-[#2F5BFF]" />
-        </div>
-        <Button size="sm" variant="outline" className="mt-2.5 w-full rounded-lg border-[#E4DFD6] text-[13px]">
-          Finish setup
-        </Button>
-      </div>
-
       {/* Upgrade card */}
-      <div className="mx-3 mb-3 rounded-xl border border-[#E4DFD6] bg-white p-3 shadow-sm">
+      <Link to="/pricing" className="mx-3 mb-3 block rounded-xl border border-[#E4DFD6] bg-white p-3 shadow-sm transition hover:border-[#F97316]/50 hover:shadow">
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[#1A1A1A]">
           <Crown className="h-4 w-4 text-[#F97316]" /> Upgrade your plan
         </p>
         <p className="mt-0.5 text-xs text-[#6E6A63]">Get more out of your apps</p>
-      </div>
+      </Link>
 
       {/* Workspace footer */}
       <div className="flex items-center gap-2.5 border-t border-[#E8E3D9] px-3 py-2.5">
@@ -179,7 +156,6 @@ export function AgentSidebar() {
           </p>
           <p className="text-[11px] text-[#6E6A63]">Pro</p>
         </div>
-        <ChevronDown className="h-4 w-4 text-[#6E6A63]" />
       </div>
 
       {showTg && <TelegramConnectDialog onClose={() => setShowTg(false)} />}

@@ -7,7 +7,6 @@ import { useAgentContext } from "@/components/agent/agent-context";
 import { useServerFn } from "@tanstack/react-start";
 import { getThreadMessages } from "@/lib/agent-threads.functions";
 import { getTelegramLink } from "@/lib/telegram-link.functions";
-import { AgentFace, type FaceState } from "@/components/agent/AgentFace";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
 import { AdStrip } from "@/components/ads/AdStrip";
@@ -226,10 +225,11 @@ function SuperagentChat() {
 
   if (initialMessages === null) {
     return (
-      <div className="flex h-[calc(100vh-8.5rem)] min-h-[34rem] items-center justify-center">
-        <span className="font-mono text-xs uppercase tracking-widest text-muted-foreground animate-pulse">
-          Loading conversation…
-        </span>
+      <div className="flex h-[calc(100vh-8.5rem)] min-h-[34rem] items-center justify-center bg-[#F7F5F1]">
+        <div className="flex flex-col items-center gap-3">
+          <span className="text-lg text-[#2F5BFF]">✦</span>
+          <span className="text-xs text-[#6E6A63]">Loading conversation…</span>
+        </div>
       </div>
     );
   }
@@ -283,16 +283,6 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
         .at(-1)
     : undefined;
 
-  const faceState: FaceState = !busy
-    ? input.trim()
-      ? "listening"
-      : "idle"
-    : runningTool
-      ? "working"
-      : status === "streaming"
-        ? "speaking"
-        : "thinking";
-
   // Synchronize live agent presence across top bar and layout
   useEffect(() => {
     if (busy) {
@@ -331,94 +321,59 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
   }, [search.q, messages.length, busy, submit]);
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] min-h-[34rem] flex-col gap-3 lg:flex-row">
+    <div className="flex h-[calc(100vh-8.5rem)] min-h-[34rem] flex-col gap-3 bg-[#F7F5F1] lg:flex-row">
       {/* Mobile switch keeps one surface visible at a time. */}
-      <div className="flex gap-1 rounded-xl border border-white/10 bg-[#0d1219] p-1 lg:hidden">
+      <div className="flex gap-1 rounded-xl border border-[#E4DFD6] bg-white p-1 lg:hidden">
         <Button
-          variant={mobileView === "chat" ? "secondary" : "ghost"}
+          variant="ghost"
           size="sm"
-          className="flex-1 text-xs font-mono"
+          className={`flex-1 text-xs ${mobileView === "chat" ? "bg-[#1A1A1A] text-white hover:bg-[#1A1A1A] hover:text-white" : "text-[#6E6A63]"}`}
           onClick={() => setMobileView("chat")}
         >
           <MessageSquare className="h-3.5 w-3.5 mr-1" /> Chat
         </Button>
         <Button
-          variant={mobileView === "browser" ? "secondary" : "ghost"}
+          variant="ghost"
           size="sm"
-          className="flex-1 text-xs font-mono"
+          className={`flex-1 text-xs ${mobileView === "browser" ? "bg-[#1A1A1A] text-white hover:bg-[#1A1A1A] hover:text-white" : "text-[#6E6A63]"}`}
           onClick={() => setMobileView("browser")}
         >
           <Globe className="h-3.5 w-3.5 mr-1" /> Live Browser {pages.length > 0 && `(${pages.length})`}
         </Button>
       </div>
 
-      {/* Main Replit Agent Chat Panel */}
+      {/* Main chat column */}
       <section
-        className={`replit-panel min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/10 ${
+        className={`min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#E8E3D9] bg-[#F7F5F1] ${
           mobileView === "chat" ? "flex" : "hidden"
         } lg:flex`}
       >
-        {/* Terminal Header Bar */}
-        <div className="flex items-center justify-between border-b border-white/10 bg-black/40 px-3 py-2.5 sm:px-4">
-          <div className="flex items-center gap-2.5">
-            {/* Window control dots */}
-            <div className="flex items-center gap-1.5 mr-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]/80" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]/80" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]/80" />
-            </div>
-
-            <AgentFace state={faceState} size={42} />
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-foreground">
-                  Superagent
-                </span>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.2 text-[10px] font-mono text-emerald-400">
-                  <span className="replit-beacon bg-emerald-400 rounded-full" />
-                  Live
+        {/* Messages Stream */}
+        <div ref={scrollRef} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6">
+          {messages.length === 0 && (
+            <div className="mx-auto max-w-xl space-y-5 py-10 text-center">
+              <div className="flex justify-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2F5BFF] text-2xl text-white">
+                  ✦
                 </span>
               </div>
-              <p className="truncate font-mono text-[11px] text-muted-foreground">
-                {busy
-                  ? runningTool
-                    ? (toolLabel(runningTool.type)?.label ?? "Running subtask...")
-                    : "Thinking through plan..."
-                  : "Ready for next prompt or command"}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
-            <span className="hidden sm:inline-block rounded border border-white/10 bg-white/5 px-2 py-0.5">
-              GPT-4.1 / Gemini Flash
-            </span>
-          </div>
-        </div>
-
-        {/* Messages Stream */}
-        <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 workspace-scroll">
-          {messages.length === 0 && (
-            <div className="space-y-4 py-8 text-center">
-              <AgentFace state="idle" size={88} label="Online & Listening" />
-              <div className="max-w-md mx-auto">
-                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
-                  Interactive Autonomous Agent
+              <div>
+                <h3 className="text-[15px] font-semibold text-[#1A1A1A]">
+                  What do you want to build or find out?
                 </h3>
-                <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                  Superagent can search Google, open a real Playwright browser beside you, and execute commands in your container.
+                <p className="mt-1 text-[13px] leading-relaxed text-[#6E6A63]">
+                  I search the live web, open pages in a real browser beside you, and run real commands.
                 </p>
               </div>
 
-              <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2 pt-2">
+              <div className="flex flex-wrap justify-center gap-2 pt-1">
                 {STARTERS.map((s) => (
                   <button
                     key={s}
                     onClick={() => submit(s)}
-                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs text-muted-foreground transition hover:border-primary/40 hover:bg-primary/10 hover:text-foreground"
+                    className="rounded-full border border-[#E4DFD6] bg-white px-3.5 py-1.5 text-xs text-[#1A1A1A] shadow-sm transition hover:border-[#2F5BFF]/50 hover:shadow"
                   >
-                    $ {s}
+                    {s}
                   </button>
                 ))}
               </div>
@@ -430,7 +385,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
             const text = textOf(message as UIMessage);
             const tools = parts.filter((p) => p.type?.startsWith("tool-"));
             return (
-              <div key={message.id} className="space-y-1.5">
+              <div key={message.id} className="mx-auto w-full max-w-[760px] space-y-1.5">
                 {message.role === "assistant" &&
                   tools.length > 0 &&
                   (busy && message.id === messages[messages.length - 1]?.id ? (
@@ -441,8 +396,8 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                 {text && (
                   <Message from={message.role === "user" ? "user" : "assistant"}>
                     {message.role === "assistant" ? (
-                      <div className="w-full space-y-2 text-foreground">
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground select-none">
+                      <div className="w-full space-y-2">
+                        <div className="flex items-center justify-between text-[11px] text-[#6E6A63] select-none">
                           <div className="flex items-center gap-2">
                             <AgentOrb
                               size={14}
@@ -452,7 +407,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                                   : "idle"
                               }
                             />
-                            <span className="font-medium text-foreground">Superagent</span>
+                            <span className="font-medium text-[#1A1A1A]">Superagent</span>
                           </div>
                           <button
                             type="button"
@@ -460,7 +415,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                               navigator.clipboard.writeText(text);
                               toast.success("Output copied to clipboard");
                             }}
-                            className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-muted-foreground transition hover:bg-white/5 hover:text-foreground"
+                            className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-[#6E6A63] transition hover:bg-black/5 hover:text-[#1A1A1A]"
                             title="Copy output"
                           >
                             <Copy className="h-3 w-3" />
@@ -474,9 +429,9 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
 
                         {/* Perplexity-style Research Sources Ribbon */}
                         {getSources(parts).length > 0 && (
-                          <div className="mt-3 flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-white/5">
-                            <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-1 mr-1">
-                              <Search className="h-3 w-3 text-cyan-400" /> Sources:
+                          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#E8E3D9] pt-2.5">
+                            <span className="mr-1 flex items-center gap-1 font-mono text-[10px] text-[#6E6A63]">
+                              <Search className="h-3 w-3 text-[#2F5BFF]" /> Sources:
                             </span>
                             {getSources(parts).map((s, idx) => (
                               <a
@@ -484,7 +439,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                                 href={s.url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-mono text-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-300 hover:underline border border-cyan-500/20 transition-colors"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#E4DFD6] bg-white px-2 py-0.5 font-mono text-[10px] text-[#2F5BFF] transition-colors hover:border-[#2F5BFF]/40 hover:underline"
                               >
                                 <span className="max-w-[140px] truncate">{s.title}</span>
                                 <ExternalLink className="h-2.5 w-2.5 opacity-70" />
@@ -494,9 +449,14 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                         )}
                       </div>
                     ) : (
-                      <MessageContent className="bg-[#EFEAE3] text-[#1A1A1A] font-medium rounded-2xl px-4 py-2.5 text-xs sm:text-sm">
-                        <div className="whitespace-pre-wrap">{text}</div>
-                      </MessageContent>
+                      <div className="flex justify-end">
+                        <div className="max-w-[85%]">
+                          <p className="mb-1 text-right text-[11px] font-medium text-[#6E6A63]">You</p>
+                          <MessageContent className="rounded-2xl bg-[#EFEAE3] px-4 py-2.5 text-xs text-[#1A1A1A] font-medium sm:text-sm">
+                            <div className="whitespace-pre-wrap">{text}</div>
+                          </MessageContent>
+                        </div>
+                      </div>
                     )}
                   </Message>
                 )}
@@ -515,12 +475,12 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                         href={p.output.screenshot}
                         target="_blank"
                         rel="noreferrer"
-                        className="block mt-1"
+                        className="mt-1 block"
                       >
                         <img
                           src={p.output.screenshot}
                           alt={p.output.title ? `Screenshot of ${p.output.title}` : "Screenshot"}
-                          className="w-full max-w-md rounded-xl border border-white/15 shadow-xl"
+                          className="w-full max-w-md rounded-xl border border-[#E4DFD6] shadow-sm"
                           loading="lazy"
                         />
                       </a>
@@ -528,6 +488,18 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
               </div>
             );
           })}
+
+          {busy && (
+            <div className="mx-auto w-full max-w-[760px]">
+              <AgentStatusLine
+                label={
+                  runningTool
+                    ? (toolLabel(runningTool.type)?.label ?? "Working…")
+                    : "Thinking…"
+                }
+              />
+            </div>
+          )}
         </div>
 
         {/* Base44-style composer */}
@@ -558,17 +530,6 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
             }
             style={{ borderRadius: "16px" }}
           >
-            {busy && (
-              <div className="px-1 pb-2">
-                <AgentStatusLine
-                  label={
-                    runningTool
-                      ? (toolLabel(runningTool.type)?.label ?? "Working…")
-                      : "Thinking…"
-                  }
-                />
-              </div>
-            )}
             <PromptInputTextarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
@@ -580,11 +541,11 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
               className="text-xs sm:text-sm"
             />
             <PromptInputFooter className="flex items-center justify-between pt-2">
-              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/70">
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1">
+              <div className="flex items-center gap-1.5 text-[10px] text-[#6E6A63]">
+                <span className="hidden items-center gap-1 rounded-md border border-[#E4DFD6] bg-[#F7F5F1] px-2 py-1 sm:inline-flex">
                   <Sparkles className="h-3 w-3 text-[#F97316]" /> Auto
                 </span>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1">
+                <span className="hidden items-center gap-1 rounded-md border border-[#E4DFD6] bg-[#F7F5F1] px-2 py-1 sm:inline-flex">
                   <Zap className="h-3 w-3 text-[#F97316]" /> Build
                 </span>
               </div>
@@ -600,7 +561,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
 
       {showTgChannels && <TelegramChannelsDialog onClose={() => setShowTgChannels(false)} />}
 
-      {/* Right: Replit Live Browser / Environment View */}
+      {/* Right: Live Browser */}
       <section
         className={`min-h-0 w-full flex-col lg:flex lg:max-w-md ${
           mobileView === "browser" ? "flex flex-1" : "hidden"

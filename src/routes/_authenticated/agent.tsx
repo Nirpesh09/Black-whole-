@@ -63,6 +63,7 @@ function SuperagentTopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) 
           </Button>
         </Link>
         <button
+          onClick={() => toast.success("You're all caught up.")}
           className="relative rounded-lg p-2 text-[#6E6A63] hover:bg-black/5"
           aria-label="Notifications"
         >
