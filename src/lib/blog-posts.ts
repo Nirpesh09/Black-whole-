@@ -850,6 +850,104 @@ export const BLOG_POSTS: BlogPost[] = [
       },
     ],
   },
+  {
+    "slug": "vibe-coding-floor-builder-game-agent-superagent",
+    "title": "Vibe coding is the floor, not the product: builder, game agent, and an agent with real context",
+    "description": "Most AI builders stop at one generated page. Here is what changes when the same platform also ships a game agent and an assistant that holds real context — files, memory, connectors — and why the difference shows up the moment your project gets complicated.",
+    "date": "October 30, 2026",
+    "datePublished": "2026-10-30",
+    "readingMinutes": 8,
+    "tags": [
+      "Product",
+      "Agents",
+      "Vibe coding"
+    ],
+    "intro": [
+      "Vibe coding did something genuinely new: it removed the syntax step between an idea and a working page. You describe a site, you get a site. That is a real unlock, and it is now table stakes — every serious builder can do it, and the demos all look the same.",
+      "The demos stop looking the same on day four, when the site has become a project. There are files you did not write, a database with real rows in it, a domain that has to keep serving visitors while you edit, and a bug that only appears on one route. At that point the interesting question is no longer how good the first generation looked. It is whether the tool can hold context and take action. That is the line we built Black Whole around, and it is why the product is three systems rather than one prompt box."
+    ],
+    "sections": [
+      {
+        "heading": "What one-shot generation actually gives you",
+        "paragraphs": [
+          "A single-shot generator is a very good first draft machine. It reads your prompt, predicts a plausible site, and renders it. The output is often beautiful, and for a brochure page that nobody will edit again, it is enough.",
+          "The limits are structural rather than a matter of model quality. A one-shot system has no durable model of your project, so every new request is interpreted against a fresh guess about what already exists. It has no way to verify its own work, so a change that breaks a route looks identical to a change that works until a real visitor arrives. And it usually cannot reach outside itself — no repository, no database, no analytics, no email — which means anything that involves the rest of your stack has to be done by hand.",
+          "None of that is a criticism of vibe coding. It is a description of where the category ends and where a platform begins."
+        ]
+      },
+      {
+        "heading": "Product one: the builder that writes files and checks them",
+        "paragraphs": [
+          "On Black Whole the build pipeline is explicit: your prompt is turned into a plan, the plan is turned into real files in a real project, the agent verifies its own work, and only then does publishing happen. The split-view editor opens after the build passes its own checks rather than showing you a half-finished preview and calling it done.",
+          "The verification step is the part people underestimate. Generation is cheap; knowing whether the generated thing works is expensive. An agent that can look at its own output — does the route render, does the component compile, is the asset referenced correctly — catches the class of mistakes that otherwise becomes your weekend.",
+          "The practical difference: you spend your attention on what the site says, not on whether it is wired together. That is the only sense in which a builder should be described as autonomous."
+        ]
+      },
+      {
+        "heading": "Product two: the game agent, where the rules are stricter",
+        "paragraphs": [
+          "Games are a useful stress test because they fail differently from websites. A website can be slightly wrong and still be usable; a game that is slightly wrong is unplayable. Frame timing, input handling, collision boundaries, and restart logic all have to survive a real player pressing things quickly.",
+          "That is why a game agent cannot be the website builder with a different template. It needs a runtime that can hold game state, a preview loop fast enough to judge feel rather than just appearance, and an agent that can iterate on mechanics from your description — faster movement, harder difficulty curve, a scoring rule that actually rewards skill.",
+          "Building a playable game from a prompt is the clearest demonstration of the difference between generating something that looks right and generating something that behaves right. If a tool can do the second, it can be trusted with the first."
+        ]
+      },
+      {
+        "heading": "Product three: the Superagent, and what \"real context\" means",
+        "paragraphs": [
+          "An assistant without context is a text generator with good manners. It can suggest a fix for your deploy because it has read about deploys; it cannot look at your deploy. Real context is the difference, and it is concrete rather than mystical.",
+          "Four things make context real. First, workspace files: the agent can read and write the project it is working on instead of talking about a project in the abstract. Second, memory: preferences and decisions survive the conversation, so you stop re-explaining your stack every session. Third, connectors: authorized access to the services that actually hold your work — your repository, your database, your inbox — with the permissions you granted and nothing wider. Fourth, verification: the agent reads back what happened before it claims a result, and tells you when it could not confirm something.",
+          "That combination changes the shape of a request. \"My site looks broken on mobile\" stops being a conversation about possibilities and becomes a session where the agent opens the code, finds the overflow that only appears under a narrow viewport, changes it, checks the build, and reports the commit. The value is not that it can type faster than you. It is that it can act on your actual project instead of an imagined one.",
+          "Checkpoints matter here too. Every meaningful change can be snapshotted, so a bad direction is one restore away instead of an archaeology project. Autonomy without a rollback is just risk with better marketing."
+        ]
+      },
+      {
+        "heading": "Why three products beat one prompt box",
+        "paragraphs": [
+          "It is tempting to read this as a feature list. It is really an argument about surfaces. A marketing page, a game, and an ongoing project assistant have different failure modes, different review needs, and different definitions of done. Collapsing them into one input field forces the user to absorb that complexity instead of the product.",
+          "The split shows up in the interface: the public site is for deciding whether to trust the tool, and it stays fast and readable; the signed-in app is for doing the work, and it can be dense because you are there to work. Confusing those two surfaces is the most common design mistake we see in AI builders right now — marketing pages that behave like dashboards, and dashboards that behave like landing pages."
+        ]
+      },
+      {
+        "heading": "A checklist for judging any AI builder, including this one",
+        "paragraphs": [
+          "Claims in this category are cheap, so here is what to actually test before you commit a project to a tool:"
+        ],
+        "bullets": [
+          "Can it show you the file it edited? If the change is only described in chat, you cannot review it.",
+          "Can it verify its own work before publishing, and does it tell you when verification failed?",
+          "Does it remember your stack, naming, and decisions between sessions, or do you re-brief it every time?",
+          "Can it reach the services your project actually depends on, with scoped permissions you granted and can revoke?",
+          "What happens at publish? Custom domains, HTTPS, redirects, and the difference between a preview URL and a live site are where most builders quietly stop.",
+          "Can you undo? Checkpoints or version history are the difference between experimenting and gambling."
+        ],
+        },
+      {
+        "heading": "What this means if you are starting today",
+        "paragraphs": [
+          "Start with the smallest real thing: one page, one audience, one action. Let the builder produce it, then edit it in plain language and watch whether the tool keeps its own story straight. The moment you stop correcting the same mistakes, you have found a platform rather than a demo.",
+          "Then push it into territory that one-shot tools avoid — connect a repository, add a game, ask the agent to check a page it has never seen before. That is where the difference between a generator and a system becomes obvious, and where the work you are actually trying to do lives."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Is Black Whole only a vibe coding tool?",
+        "answer": "No. Vibe coding is how work starts here, not what the platform is. Alongside the website builder there is a game agent that produces playable games from a prompt, and a superagent that works with real context — project files, saved memory, and connectors you authorize — so it can take actions and verify them instead of only suggesting them."
+      },
+      {
+        "question": "What does \"real context\" actually mean in practice?",
+        "answer": "It means the agent can read the files in your project, remember your preferences across sessions, use services you have connected, and check the result of what it did before telling you it is done. Without those four, an agent is guessing about your project rather than working on it."
+      },
+      {
+        "question": "Can the game agent build something actually playable, not just a demo?",
+        "answer": "That is the requirement it is held to. Games are a stricter test than websites because broken mechanics are immediately visible to a player, so the agent iterates on behaviour — movement, difficulty, scoring, restart — rather than only on how the screen looks."
+      },
+      {
+        "question": "Do I need to connect anything to use the agent?",
+        "answer": "No. You can build, publish, and edit without connecting a single service. Connectors are opt-in and scoped to what you grant, and you can revoke them at any time in settings."
+      }
+    ]
+  },
 ];
 
 export function getPost(slug: string): BlogPost | undefined {
