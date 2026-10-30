@@ -3,10 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 /**
  * Telegram webhook — FULLY AUTOMATIC, no polling, no cron.
  *
- * Telegram pushes every update here instantly. We ack 200 immediately and
- * keep processing in the background: link chats via /start CODE, route
- * messages through the user's own Superagent, send replies back via the
- * Bot API, and mirror the exchange into the user's web thread.
+ * Telegram pushes every update here instantly. We ack 200 after processing:
+ * link chats via /start CODE, route messages through the user's own
+ * Superagent, send replies back via the Bot API, and mirror the exchange
+ * into the user's "Telegram" web thread so it shows in the browser sidebar.
  *
  * Scales to any number of users: one bot, per-user codes, zero manual work.
  */
@@ -33,6 +33,39 @@ async function tgTyping(token: string, chatId: number) {
     body: JSON.stringify({ chat_id: chatId, action: "typing" }),
     signal: AbortSignal.timeout(15_000),
   }).catch(() => {});
+}
+
+/**
+ * Extract reply text from one stream line.
+ *
+ * superagent-chat uses AI SDK v6 createUIMessageStreamResponse, which emits
+ * UI message chunks as SSE: data: {"type":"text-delta","delta":"..."}.
+ * (The old v4 "0:" data-stream format is kept as a fallback.)
+ */
+function extractDelta(line: string): string | null {
+  let payload = line.trim();
+  if (!payload || payload.startsWith(":")) return null;
+  if (payload.startsWith("data:")) payload = payload.slice(5).trim();
+  if (!payload || payload === "[DONE]") return null;
+  // Legacy v4 data-stream: 0:"text"
+  if (payload.startsWith("0:")) {
+    try {
+      const v = JSON.parse(payload.slice(2));
+      return typeof v === "string" ? v : null;
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const obj = JSON.parse(payload);
+    if (obj && typeof obj === "object") {
+      if (obj.type === "text-delta" && typeof obj.delta === "string") return obj.delta;
+      if (obj.type === "error") return null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 async function processUpdate(update: any) {
@@ -132,6 +165,7 @@ async function processUpdate(update: any) {
   // Call the Superagent with bridge auth (same-origin).
   const origin = process.env.SITE_URL ?? "https://blackwhole.online";
   let reply = "";
+  let streamError = "";
   try {
     const saRes = await fetch(`${origin}/api/superagent-chat`, {
       method: "POST",
@@ -145,53 +179,103 @@ async function processUpdate(update: any) {
       }),
       signal: AbortSignal.timeout(240_000),
     });
-    if (!saRes.ok) throw new Error(`superagent ${saRes.status}`);
-
-    const reader = saRes.body?.getReader();
-    if (reader) {
-      const decoder = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        let idx: number;
-        while ((idx = buf.indexOf("\n")) >= 0) {
-          const line = buf.slice(0, idx).trim();
-          buf = buf.slice(idx + 1);
-          if (line.startsWith("0:")) {
-            try {
-              reply += JSON.parse(line.slice(2));
-            } catch {
-              /* ignore */
-            }
+    if (!saRes.ok) {
+      if (saRes.status === 402) streamError = "plan";
+      else if (saRes.status === 429) streamError = "rate";
+      else streamError = `http${saRes.status}`;
+    } else {
+      const reader = saRes.body?.getReader();
+      if (reader) {
+        const decoder = new TextDecoder();
+        let buf = "";
+        let sawErrorChunk = false;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let idx: number;
+          while ((idx = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, idx);
+            buf = buf.slice(idx + 1);
+            const delta = extractDelta(line);
+            if (delta) reply += delta;
+            else if (line.includes('"type":"error"')) sawErrorChunk = true;
           }
         }
+        // Flush any trailing line without a newline.
+        const tail = extractDelta(buf);
+        if (tail) reply += tail;
+        if (!reply.trim() && sawErrorChunk) streamError = "model";
       }
     }
   } catch {
-    reply = "";
+    streamError = streamError || "network";
   }
-  reply = reply.trim().slice(0, 4000) || "Something went wrong on my end. Try again in a moment.";
+  reply = reply.trim().slice(0, 4000);
+  if (!reply) {
+    reply =
+      streamError === "plan"
+        ? "Superagent needs a Pro plan for Telegram chat. Upgrade in the app and try again."
+        : streamError === "rate"
+          ? "Too many requests right now — try again in a moment."
+          : "Something went wrong on my end. Try again in a moment.";
+  }
 
-  // Mirror into the user's most recent web thread (best-effort).
+  // Mirror into the user's "Telegram" web thread so the chat is visible in
+  // the browser sidebar (listThreads filters by agent_id + user_id).
   try {
-    const { data: thread } = await supabaseAdmin
-      .from("agent_threads")
+    // The user's single agent (same one ensureAgent returns on the web).
+    const { data: agent } = await supabaseAdmin
+      .from("agents")
       .select("id")
       .eq("user_id", userId)
-      .order("updated_at", { ascending: false })
+      .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
-    if (thread) {
+    const agentId = (agent as { id?: string } | null)?.id ?? null;
+
+    let threadId: string | null = null;
+    if (agentId) {
+      const { data: existing } = await supabaseAdmin
+        .from("agent_threads")
+        .select("id")
+        .eq("agent_id", agentId)
+        .eq("user_id", userId)
+        .eq("title", "Telegram")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existing) {
+        threadId = (existing as { id: string }).id;
+      } else {
+        const { data: created } = await supabaseAdmin
+          .from("agent_threads")
+          .insert({ agent_id: agentId, user_id: userId, title: "Telegram" })
+          .select("id")
+          .single();
+        threadId = (created as { id: string } | null)?.id ?? null;
+      }
+    } else {
+      // No agent row yet (user never opened /agent): use most recent thread.
+      const { data: thread } = await supabaseAdmin
+        .from("agent_threads")
+        .select("id")
+        .eq("user_id", userId)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      threadId = (thread as { id: string } | null)?.id ?? null;
+    }
+
+    if (threadId) {
       await supabaseAdmin.from("agent_messages").insert([
-        { thread_id: thread.id, user_id: userId, role: "user", content: text.slice(0, 4000) },
-        { thread_id: thread.id, user_id: userId, role: "assistant", content: reply },
+        { thread_id: threadId, agent_id: agentId, user_id: userId, role: "user", content: text.slice(0, 4000) },
+        { thread_id: threadId, agent_id: agentId, user_id: userId, role: "assistant", content: reply },
       ]);
       await supabaseAdmin
         .from("agent_threads")
         .update({ updated_at: new Date().toISOString() })
-        .eq("id", thread.id);
+        .eq("id", threadId);
     }
   } catch {
     /* best-effort */
