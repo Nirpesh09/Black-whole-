@@ -13,6 +13,11 @@ import { createFileRoute } from "@tanstack/react-router";
 
 const TG_API = "https://api.telegram.org";
 
+// Deduplicate Telegram retries: only one in-flight request per chat.
+// Telegram retries the webhook after ~60s if we haven't responded; without
+// this, each retry would start a duplicate agent run and typing loop.
+const inFlight = new Map<number, Promise<void>>();
+
 async function tgSend(token: string, chatId: number, text: string) {
   const chunks: string[] = [];
   for (let i = 0; i < text.length; i += 4000) chunks.push(text.slice(i, i + 4000));
@@ -160,6 +165,32 @@ async function processUpdate(update: any) {
   }
   const userId = link.user_id as string;
 
+  // Deduplicate: if a request is already in flight for this chat (Telegram
+  // retries after ~60s), just ack — don't start a duplicate agent run.
+  const existing = inFlight.get(chatId);
+  if (existing) {
+    return;
+  }
+  const work = (async () => {
+    await handleMessage(token, bridgeSecret, chatId, text, userId);
+  })();
+  inFlight.set(chatId, work);
+  try {
+    await work;
+  } finally {
+    inFlight.delete(chatId);
+  }
+}
+
+async function handleMessage(
+  token: string,
+  bridgeSecret: string,
+  chatId: number,
+  text: string,
+  userId: string,
+) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
   // Keep Telegram's typing indicator alive while the agent works — it
   // expires after ~5s, so resend every 4s until the reply is ready.
   let typingAlive = true;
@@ -169,68 +200,97 @@ async function processUpdate(update: any) {
       await new Promise((r) => setTimeout(r, 4000));
     }
   })();
+  const stopTyping = async () => {
+    typingAlive = false;
+    await typingLoop.catch(() => {});
+  };
 
-  // Call the Superagent with bridge auth (same-origin).
+  // The full agent call: fetch + stream the reply.
+  // Telegram gives us ~60s before it retries; the fetch itself times out
+  // at 240s. We race the whole thing against 55s — if the agent is still
+  // working, we send an interim message (which acks Telegram and stops
+  // retries) and keep waiting for the real reply.
   const origin = process.env.SITE_URL ?? "https://blackwhole.online";
   let reply = "";
   let streamError = "";
-  try {
-    const saRes = await fetch(`${origin}/api/superagent-chat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-bridge-secret": bridgeSecret,
-        "x-bridge-user-id": userId,
-      },
-      body: JSON.stringify({
-        messages: [{ role: "user", parts: [{ type: "text", text: text.slice(0, 4000) }] }],
-      }),
-      signal: AbortSignal.timeout(240_000),
-    });
-    if (!saRes.ok) {
-      if (saRes.status === 402) streamError = "plan";
-      else if (saRes.status === 429) streamError = "rate";
-      else streamError = `http${saRes.status}`;
-    } else {
-      const reader = saRes.body?.getReader();
-      if (reader) {
-        const decoder = new TextDecoder();
-        let buf = "";
-        let sawErrorChunk = false;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          let idx: number;
-          while ((idx = buf.indexOf("\n")) >= 0) {
-            const line = buf.slice(0, idx);
-            buf = buf.slice(idx + 1);
-            const delta = extractDelta(line);
-            if (delta) reply += delta;
-            else if (line.includes('"type":"error"')) sawErrorChunk = true;
-          }
-        }
-        // Flush any trailing line without a newline.
-        const tail = extractDelta(buf);
-        if (tail) reply += tail;
-        if (!reply.trim() && sawErrorChunk) streamError = "model";
+  const doAgentCall = async () => {
+    try {
+      const saRes = await fetch(`${origin}/api/superagent-chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-bridge-secret": bridgeSecret,
+          "x-bridge-user-id": userId,
+        },
+        body: JSON.stringify({
+          messages: [{ role: "user", parts: [{ type: "text", text: text.slice(0, 4000) }] }],
+        }),
+        signal: AbortSignal.timeout(240_000),
+      });
+      if (!saRes.ok) {
+        if (saRes.status === 402) streamError = "plan";
+        else if (saRes.status === 429) streamError = "rate";
+        else streamError = `http${saRes.status}`;
+        return;
       }
+      const reader = saRes.body?.getReader();
+      if (!reader) return;
+      const decoder = new TextDecoder();
+      let buf = "";
+      let sawErrorChunk = false;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let idx: number;
+        while ((idx = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, idx);
+          buf = buf.slice(idx + 1);
+          const delta = extractDelta(line);
+          if (delta) reply += delta;
+          else if (line.includes('"type":"error"')) sawErrorChunk = true;
+        }
+      }
+      const tail = extractDelta(buf);
+      if (tail) reply += tail;
+      if (!reply.trim() && sawErrorChunk) streamError = "model";
+    } catch {
+      streamError = streamError || "network";
     }
-  } catch {
-    streamError = streamError || "network";
+  };
+
+  const agentPromise = doAgentCall();
+  const timeout = new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 55_000));
+  const raced = await Promise.race([agentPromise.then(() => "done" as const), timeout]);
+
+  if (raced === "timeout" && !reply.trim() && !streamError) {
+    // Still working after 55s — tell the user and keep waiting for the
+    // real reply in the background. This ack stops Telegram retries.
+    await tgSend(token, chatId, "Working on it — this one's taking a while. I'll send the answer here when it's ready.");
+    try {
+      await agentPromise;
+    } catch {
+      /* streamError already set */
+    }
+  } else {
+    try {
+      await agentPromise;
+    } catch {
+      /* streamError already set */
+    }
   }
+  await stopTyping();
+
   reply = reply.trim().slice(0, 4000);
   if (!reply) {
-    reply =
-      streamError === "plan"
-        ? "Superagent needs a Pro plan for Telegram chat. Upgrade in the app and try again."
-        : streamError === "rate"
-          ? "Too many requests right now — try again in a moment."
-          : "Something went wrong on my end. Try again in a moment.";
+    if (streamError === "plan")
+      reply = "Superagent needs a Pro plan for Telegram chat. Upgrade in the app and try again.";
+    else if (streamError === "rate")
+      reply = "Too many requests right now — try again in a moment.";
+    else if (streamError)
+      reply = "Something went wrong on my end. Try again in a moment.";
+    else return; // interim was sent, agent still working, no reply yet
   }
-
-  typingAlive = false;
-  await typingLoop.catch(() => {});
 
   // Mirror into the user's "Telegram" web thread so the chat is visible in
   // the browser sidebar (listThreads filters by agent_id + user_id).
@@ -281,16 +341,6 @@ async function processUpdate(update: any) {
           .single();
         threadId = (created as { id: string } | null)?.id ?? null;
       }
-    } else {
-      // No agent row yet (user never opened /agent): use most recent thread.
-      const { data: thread } = await supabaseAdmin
-        .from("agent_threads")
-        .select("id")
-        .eq("user_id", userId)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      threadId = (thread as { id: string } | null)?.id ?? null;
     }
 
     if (threadId && agentId) {
