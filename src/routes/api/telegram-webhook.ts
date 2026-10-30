@@ -160,7 +160,15 @@ async function processUpdate(update: any) {
   }
   const userId = link.user_id as string;
 
-  await tgTyping(token, chatId);
+  // Keep Telegram's typing indicator alive while the agent works — it
+  // expires after ~5s, so resend every 4s until the reply is ready.
+  let typingAlive = true;
+  const typingLoop = (async () => {
+    while (typingAlive) {
+      await tgTyping(token, chatId);
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  })();
 
   // Call the Superagent with bridge auth (same-origin).
   const origin = process.env.SITE_URL ?? "https://blackwhole.online";
@@ -221,10 +229,15 @@ async function processUpdate(update: any) {
           : "Something went wrong on my end. Try again in a moment.";
   }
 
+  typingAlive = false;
+  await typingLoop.catch(() => {});
+
   // Mirror into the user's "Telegram" web thread so the chat is visible in
   // the browser sidebar (listThreads filters by agent_id + user_id).
   try {
     // The user's single agent (same one ensureAgent returns on the web).
+    // agent_id is NOT NULL on agent_messages, so create the agent if missing.
+    let agentId: string | null = null;
     const { data: agent } = await supabaseAdmin
       .from("agents")
       .select("id")
@@ -232,7 +245,20 @@ async function processUpdate(update: any) {
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
-    const agentId = (agent as { id?: string } | null)?.id ?? null;
+    agentId = (agent as { id?: string } | null)?.id ?? null;
+    if (!agentId) {
+      const { data: created } = await supabaseAdmin
+        .from("agents")
+        .insert({
+          user_id: userId,
+          name: "Black Whole Superagent",
+          description: "Your 24/7 chat-first AI operator",
+          status: "active",
+        })
+        .select("id")
+        .single();
+      agentId = (created as { id?: string } | null)?.id ?? null;
+    }
 
     let threadId: string | null = null;
     if (agentId) {
@@ -267,10 +293,11 @@ async function processUpdate(update: any) {
       threadId = (thread as { id: string } | null)?.id ?? null;
     }
 
-    if (threadId) {
+    if (threadId && agentId) {
+      // tool_calls and reasoning_steps are NOT NULL — set them explicitly.
       await supabaseAdmin.from("agent_messages").insert([
-        { thread_id: threadId, agent_id: agentId, user_id: userId, role: "user", content: text.slice(0, 4000) },
-        { thread_id: threadId, agent_id: agentId, user_id: userId, role: "assistant", content: reply },
+        { thread_id: threadId, agent_id: agentId, user_id: userId, role: "user", content: text.slice(0, 4000), tool_calls: [], reasoning_steps: [] },
+        { thread_id: threadId, agent_id: agentId, user_id: userId, role: "assistant", content: reply, tool_calls: [], reasoning_steps: [] },
       ]);
       await supabaseAdmin
         .from("agent_threads")
