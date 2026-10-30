@@ -30,7 +30,9 @@ export function AgentSidebar() {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const routerState = useRouterState();
-  const activeThread = new URLSearchParams(routerState.location.search).get("thread");
+  const activeThread = new URLSearchParams(
+    routerState.location.search as unknown as Record<string, string>,
+  ).get("thread");
 
   useEffect(() => {
     if (!agentId) return;
@@ -194,7 +196,10 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
         const tg = (threads ?? []).find((t) => t.title === "Telegram");
         if (!tg) return;
         setTgThreadId(tg.id);
-        const msgs = (await getMessages({ data: { threadId: tg.id } })) as { role: string; content: string }[];
+        const msgs = (await getMessages({ data: { threadId: tg.id } })) as unknown as {
+          role: string;
+          content: string;
+        }[];
         setTgMessages((msgs ?? []).slice(-20));
       } catch {
         /* history is best-effort */
