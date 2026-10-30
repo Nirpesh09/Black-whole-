@@ -16,7 +16,7 @@ const TG_API = "https://api.telegram.org";
 // Deduplicate Telegram retries: only one in-flight request per chat.
 // Telegram retries the webhook after ~60s if we haven't responded; without
 // this, each retry would start a duplicate agent run and typing loop.
-const inFlight = new Map<number, Promise<void>>();
+const inFlight = new Map<number, { promise: Promise<void>; startedAt: number }>();
 
 async function tgSend(token: string, chatId: number, text: string) {
   const chunks: string[] = [];
@@ -167,14 +167,17 @@ async function processUpdate(update: any) {
 
   // Deduplicate: if a request is already in flight for this chat (Telegram
   // retries after ~60s), just ack — don't start a duplicate agent run.
+  // Entries expire after 5 minutes so a hung run can't block the chat forever.
   const existing = inFlight.get(chatId);
-  if (existing) {
+  const now = Date.now();
+  if (existing && now - existing.startedAt < 300_000) {
     return;
   }
+  if (existing) inFlight.delete(chatId); // stale — start fresh
   const work = (async () => {
     await handleMessage(token, bridgeSecret, chatId, text, userId);
   })();
-  inFlight.set(chatId, work);
+  inFlight.set(chatId, { promise: work, startedAt: now });
   try {
     await work;
   } finally {
