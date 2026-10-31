@@ -55,7 +55,10 @@ import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-asset
 import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
 import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
 import { Route as ApiSiteViewRouteImport } from './routes/api/site-view'
+import { Route as ApiSuperagentChapterRouteImport } from './routes/api/superagent-chapter'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
+import { Route as ApiTelegramBridgeRouteImport } from './routes/api/telegram-bridge'
+import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram-webhook'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
 import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
@@ -93,6 +96,7 @@ import { Route as PlayGameIdRouteImport } from './routes/play.$gameId'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as AuthenticatedAdminApiUsageRouteImport } from './routes/_authenticated/admin/api-usage'
 import { Route as AuthenticatedAdminIssuesRouteImport } from './routes/_authenticated/admin.issues'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
 import { Route as AuthenticatedAdminWatcherRouteImport } from './routes/_authenticated/admin/watcher'
@@ -115,6 +119,7 @@ import { Route as ApiWarRoomKickRouteImport } from './routes/api/war-room/kick'
 import { Route as ApiWarRoomMessagesRouteImport } from './routes/api/war-room/messages'
 import { Route as ApiWarRoomRoleRouteImport } from './routes/api/war-room/role'
 import { Route as ApiWarRoomStateRouteImport } from './routes/api/war-room/state'
+import { Route as AuthenticatedWorkspaceProjectIdSettingsRouteImport } from './routes/_authenticated/workspace.$projectId.settings'
 import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -353,9 +358,24 @@ const ApiSiteViewRoute = ApiSiteViewRouteImport.update({
   path: '/api/site-view',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSuperagentChapterRoute = ApiSuperagentChapterRouteImport.update({
+  id: '/api/superagent-chapter',
+  path: '/api/superagent-chapter',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSuperagentChatRoute = ApiSuperagentChatRouteImport.update({
   id: '/api/superagent-chat',
   path: '/api/superagent-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramBridgeRoute = ApiTelegramBridgeRouteImport.update({
+  id: '/api/telegram-bridge',
+  path: '/api/telegram-bridge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramWebhookRoute = ApiTelegramWebhookRouteImport.update({
+  id: '/api/telegram-webhook',
+  path: '/api/telegram-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiUpdateEmailRoute = ApiUpdateEmailRouteImport.update({
@@ -545,6 +565,12 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedAdminApiUsageRoute =
+  AuthenticatedAdminApiUsageRouteImport.update({
+    id: '/admin/api-usage',
+    path: '/admin/api-usage',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminIssuesRoute =
   AuthenticatedAdminIssuesRouteImport.update({
     id: '/admin/issues',
@@ -663,6 +689,12 @@ const ApiWarRoomStateRoute = ApiWarRoomStateRouteImport.update({
   path: '/api/war-room/state',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedWorkspaceProjectIdSettingsRoute =
+  AuthenticatedWorkspaceProjectIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedWorkspaceProjectIdRoute,
+  } as any)
 const ApiPublicVercelCallbackRoute = ApiPublicVercelCallbackRouteImport.update({
   id: '/api/public/vercel/callback',
   path: '/api/public/vercel/callback',
@@ -737,7 +769,10 @@ export interface FileRoutesByFullPath {
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
+  '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
+  '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
   '/auth/google': typeof AuthGoogleRoute
@@ -775,6 +810,7 @@ export interface FileRoutesByFullPath {
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/admin/api-usage': typeof AuthenticatedAdminApiUsageRoute
   '/admin/issues': typeof AuthenticatedAdminIssuesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/watcher': typeof AuthenticatedAdminWatcherRoute
@@ -786,7 +822,7 @@ export interface FileRoutesByFullPath {
   '/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
-  '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
+  '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRouteWithChildren
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -797,6 +833,7 @@ export interface FileRoutesByFullPath {
   '/api/war-room/role': typeof ApiWarRoomRoleRoute
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
+  '/workspace/$projectId/settings': typeof AuthenticatedWorkspaceProjectIdSettingsRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -847,7 +884,10 @@ export interface FileRoutesByTo {
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
+  '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
+  '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth/github': typeof AuthGithubRoute
   '/auth/google': typeof AuthGoogleRoute
@@ -885,6 +925,7 @@ export interface FileRoutesByTo {
   '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/admin/api-usage': typeof AuthenticatedAdminApiUsageRoute
   '/admin/issues': typeof AuthenticatedAdminIssuesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/watcher': typeof AuthenticatedAdminWatcherRoute
@@ -896,7 +937,7 @@ export interface FileRoutesByTo {
   '/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
-  '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
+  '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRouteWithChildren
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -907,6 +948,7 @@ export interface FileRoutesByTo {
   '/api/war-room/role': typeof ApiWarRoomRoleRoute
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
+  '/workspace/$projectId/settings': typeof AuthenticatedWorkspaceProjectIdSettingsRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -961,7 +1003,10 @@ export interface FileRoutesById {
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
+  '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
+  '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
+  '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
   '/auth_/github': typeof AuthGithubRoute
   '/auth_/google': typeof AuthGoogleRoute
@@ -999,6 +1044,7 @@ export interface FileRoutesById {
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/_authenticated/admin/api-usage': typeof AuthenticatedAdminApiUsageRoute
   '/_authenticated/admin/issues': typeof AuthenticatedAdminIssuesRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/watcher': typeof AuthenticatedAdminWatcherRoute
@@ -1010,7 +1056,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
-  '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
+  '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRouteWithChildren
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -1021,6 +1067,7 @@ export interface FileRoutesById {
   '/api/war-room/role': typeof ApiWarRoomRoleRoute
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
+  '/_authenticated/workspace/$projectId/settings': typeof AuthenticatedWorkspaceProjectIdSettingsRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1075,7 +1122,10 @@ export interface FileRouteTypes {
     | '/api/report-error'
     | '/api/site-alert'
     | '/api/site-view'
+    | '/api/superagent-chapter'
     | '/api/superagent-chat'
+    | '/api/telegram-bridge'
+    | '/api/telegram-webhook'
     | '/api/update-email'
     | '/auth/github'
     | '/auth/google'
@@ -1113,6 +1163,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/admin/api-usage'
     | '/admin/issues'
     | '/admin/users'
     | '/admin/watcher'
@@ -1135,6 +1186,7 @@ export interface FileRouteTypes {
     | '/api/war-room/role'
     | '/api/war-room/state'
     | '/agent/'
+    | '/workspace/$projectId/settings'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1185,7 +1237,10 @@ export interface FileRouteTypes {
     | '/api/report-error'
     | '/api/site-alert'
     | '/api/site-view'
+    | '/api/superagent-chapter'
     | '/api/superagent-chat'
+    | '/api/telegram-bridge'
+    | '/api/telegram-webhook'
     | '/api/update-email'
     | '/auth/github'
     | '/auth/google'
@@ -1223,6 +1278,7 @@ export interface FileRouteTypes {
     | '/docs'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/admin/api-usage'
     | '/admin/issues'
     | '/admin/users'
     | '/admin/watcher'
@@ -1245,6 +1301,7 @@ export interface FileRouteTypes {
     | '/api/war-room/role'
     | '/api/war-room/state'
     | '/agent'
+    | '/workspace/$projectId/settings'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1298,7 +1355,10 @@ export interface FileRouteTypes {
     | '/api/report-error'
     | '/api/site-alert'
     | '/api/site-view'
+    | '/api/superagent-chapter'
     | '/api/superagent-chat'
+    | '/api/telegram-bridge'
+    | '/api/telegram-webhook'
     | '/api/update-email'
     | '/auth_/github'
     | '/auth_/google'
@@ -1336,6 +1396,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/_authenticated/admin/api-usage'
     | '/_authenticated/admin/issues'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/watcher'
@@ -1358,6 +1419,7 @@ export interface FileRouteTypes {
     | '/api/war-room/role'
     | '/api/war-room/state'
     | '/_authenticated/agent/'
+    | '/_authenticated/workspace/$projectId/settings'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1401,7 +1463,10 @@ export interface RootRouteChildren {
   ApiReportErrorRoute: typeof ApiReportErrorRoute
   ApiSiteAlertRoute: typeof ApiSiteAlertRoute
   ApiSiteViewRoute: typeof ApiSiteViewRoute
+  ApiSuperagentChapterRoute: typeof ApiSuperagentChapterRoute
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
+  ApiTelegramBridgeRoute: typeof ApiTelegramBridgeRoute
+  ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
   AuthGoogleRoute: typeof AuthGoogleRoute
@@ -1751,11 +1816,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSiteViewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/superagent-chapter': {
+      id: '/api/superagent-chapter'
+      path: '/api/superagent-chapter'
+      fullPath: '/api/superagent-chapter'
+      preLoaderRoute: typeof ApiSuperagentChapterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/superagent-chat': {
       id: '/api/superagent-chat'
       path: '/api/superagent-chat'
       fullPath: '/api/superagent-chat'
       preLoaderRoute: typeof ApiSuperagentChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram-bridge': {
+      id: '/api/telegram-bridge'
+      path: '/api/telegram-bridge'
+      fullPath: '/api/telegram-bridge'
+      preLoaderRoute: typeof ApiTelegramBridgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram-webhook': {
+      id: '/api/telegram-webhook'
+      path: '/api/telegram-webhook'
+      fullPath: '/api/telegram-webhook'
+      preLoaderRoute: typeof ApiTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/update-email': {
@@ -2017,6 +2103,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/api-usage': {
+      id: '/_authenticated/admin/api-usage'
+      path: '/admin/api-usage'
+      fullPath: '/admin/api-usage'
+      preLoaderRoute: typeof AuthenticatedAdminApiUsageRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/issues': {
       id: '/_authenticated/admin/issues'
       path: '/admin/issues'
@@ -2171,6 +2264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWarRoomStateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/workspace/$projectId/settings': {
+      id: '/_authenticated/workspace/$projectId/settings'
+      path: '/settings'
+      fullPath: '/workspace/$projectId/settings'
+      preLoaderRoute: typeof AuthenticatedWorkspaceProjectIdSettingsRouteImport
+      parentRoute: typeof AuthenticatedWorkspaceProjectIdRoute
+    }
     '/api/public/vercel/callback': {
       id: '/api/public/vercel/callback'
       path: '/api/public/vercel/callback'
@@ -2236,6 +2336,21 @@ const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
 const AuthenticatedAgentRouteWithChildren =
   AuthenticatedAgentRoute._addFileChildren(AuthenticatedAgentRouteChildren)
 
+interface AuthenticatedWorkspaceProjectIdRouteChildren {
+  AuthenticatedWorkspaceProjectIdSettingsRoute: typeof AuthenticatedWorkspaceProjectIdSettingsRoute
+}
+
+const AuthenticatedWorkspaceProjectIdRouteChildren: AuthenticatedWorkspaceProjectIdRouteChildren =
+  {
+    AuthenticatedWorkspaceProjectIdSettingsRoute:
+      AuthenticatedWorkspaceProjectIdSettingsRoute,
+  }
+
+const AuthenticatedWorkspaceProjectIdRouteWithChildren =
+  AuthenticatedWorkspaceProjectIdRoute._addFileChildren(
+    AuthenticatedWorkspaceProjectIdRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentRoute: typeof AuthenticatedAgentRouteWithChildren
   AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
@@ -2248,10 +2363,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
   AuthenticatedWarRoomRoute: typeof AuthenticatedWarRoomRoute
   AuthenticatedWarpMasterRoute: typeof AuthenticatedWarpMasterRoute
+  AuthenticatedAdminApiUsageRoute: typeof AuthenticatedAdminApiUsageRoute
   AuthenticatedAdminIssuesRoute: typeof AuthenticatedAdminIssuesRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminWatcherRoute: typeof AuthenticatedAdminWatcherRoute
-  AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRoute
+  AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRouteWithChildren
   AuthenticatedAgentGamesBuildProjectIdRoute: typeof AuthenticatedAgentGamesBuildProjectIdRoute
 }
 
@@ -2267,10 +2383,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
   AuthenticatedWarRoomRoute: AuthenticatedWarRoomRoute,
   AuthenticatedWarpMasterRoute: AuthenticatedWarpMasterRoute,
+  AuthenticatedAdminApiUsageRoute: AuthenticatedAdminApiUsageRoute,
   AuthenticatedAdminIssuesRoute: AuthenticatedAdminIssuesRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminWatcherRoute: AuthenticatedAdminWatcherRoute,
-  AuthenticatedWorkspaceProjectIdRoute: AuthenticatedWorkspaceProjectIdRoute,
+  AuthenticatedWorkspaceProjectIdRoute:
+    AuthenticatedWorkspaceProjectIdRouteWithChildren,
   AuthenticatedAgentGamesBuildProjectIdRoute:
     AuthenticatedAgentGamesBuildProjectIdRoute,
 }
@@ -2385,7 +2503,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReportErrorRoute: ApiReportErrorRoute,
   ApiSiteAlertRoute: ApiSiteAlertRoute,
   ApiSiteViewRoute: ApiSiteViewRoute,
+  ApiSuperagentChapterRoute: ApiSuperagentChapterRoute,
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
+  ApiTelegramBridgeRoute: ApiTelegramBridgeRoute,
+  ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,
   AuthGoogleRoute: AuthGoogleRoute,
