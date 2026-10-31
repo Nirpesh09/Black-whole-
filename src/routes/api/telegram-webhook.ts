@@ -218,6 +218,51 @@ async function handleMessage(
   let streamError = "";
   const doAgentCall = async () => {
     try {
+      // Load conversation history from the user's Telegram thread so the
+      // agent remembers what was discussed (e.g., which website it opened).
+      // Each Telegram user has their own thread (filtered by user_id), so
+      // memories are never mixed between different people.
+      let history: { role: string; parts: { type: string; text: string }[] }[] = [];
+      try {
+        const { data: agent } = await supabaseAdmin
+          .from("agents")
+          .select("id")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        const agentId = (agent as { id?: string } | null)?.id;
+        if (agentId) {
+          const { data: thread } = await supabaseAdmin
+            .from("agent_threads")
+            .select("id")
+            .eq("agent_id", agentId)
+            .eq("user_id", userId)
+            .eq("title", "Telegram")
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          const threadId = (thread as { id?: string } | null)?.id;
+          if (threadId) {
+            const { data: msgs } = await supabaseAdmin
+              .from("agent_messages")
+              .select("role, content")
+              .eq("thread_id", threadId)
+              .order("created_at", { ascending: true })
+              .limit(20);
+            history = ((msgs ?? []) as { role: string; content: string }[])
+              .filter((m) => m.content && (m.role === "user" || m.role === "assistant"))
+              .map((m) => ({
+                role: m.role,
+                parts: [{ type: "text", text: m.content.slice(0, 4000) }],
+              }));
+          }
+        }
+      } catch (histErr) {
+        console.error("[telegram-webhook] history load failed:", histErr instanceof Error ? histErr.message : String(histErr));
+        // Continue with empty history rather than failing the request
+      }
+
       const saRes = await fetch(`${origin}/api/superagent-chat`, {
         method: "POST",
         headers: {
@@ -226,7 +271,10 @@ async function handleMessage(
           "x-bridge-user-id": userId,
         },
         body: JSON.stringify({
-          messages: [{ role: "user", parts: [{ type: "text", text: text.slice(0, 4000) }] }],
+          messages: [
+            ...history,
+            { role: "user", parts: [{ type: "text", text: text.slice(0, 4000) }] },
+          ],
         }),
         signal: AbortSignal.timeout(240_000),
       });
