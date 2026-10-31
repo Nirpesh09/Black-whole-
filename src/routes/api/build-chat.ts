@@ -5,6 +5,8 @@
 // diff is streamed to the UI, and nothing is ever reported as done unless a tool
 // result confirms it.
 import { createFileRoute } from "@tanstack/react-router";
+import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
+import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
 import {
   convertToModelMessages,
   streamText,
@@ -777,6 +779,10 @@ export const Route = createFileRoute("/api/build-chat")({
               .join("; ")}. Black Whole supports one-click connections for: GitHub, Figma, GitLab, Notion, Airtable, Sanity, Contentful, Stripe, PayPal, Resend, Brevo, Mailgun, Mailchimp, SendGrid, MailerLite, Klaviyo, Cal.com, Slack, X (Twitter), Discord, Google Maps, Cloudinary, Bannerbear, ScreenshotOne, Mixpanel, PostHog, Amplitude, Supabase, Clerk, Linear. If this request needs one of these services and it is NOT connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors (e.g. "Connect Resend \u2192 /agent/connectors and I can wire real email sending."). If a service IS connected, you may offer to use it. Never claim a connection that is not listed.`
           : "";
 
+        const gameDimension = detectGameDimension(
+          `${project.prompt ?? ""} ${gameRow?.genre ?? ""}`,
+          gameRow?.plan ? [JSON.stringify(gameRow.plan)] : [],
+        );
         const gameSystem =
           intent === "conversation"
             ? [
@@ -1815,6 +1821,19 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
 
           // ---- Procedure skills: the method a senior engineer follows ----
+          use_game_skill: tool({
+            description:
+              "Load a professional game-making skill (exact method) before writing game code. Pass a skill id listed in your instructions.",
+            inputSchema: z.object({ skill: z.string() }),
+            execute: async ({ skill }) => {
+              const found = getGameSkill(skill);
+              if (!found) {
+                return { ok: false, available: GAME_SKILLS.map((s) => s.id), summary: `Unknown game skill "${skill}"` };
+              }
+              emitStep({ id: `gskill-${skill}-${Date.now()}`, label: `Loaded game skill: ${found.title}`, status: "done", phase: "plan" });
+              return { ok: true, title: found.title, method: found.method, summary: `Loaded ${found.title}` };
+            },
+          }),
           use_playbook: tool({
             description:
               "Load the full ordered method for a kind of problem BEFORE you start work on it. Call this first whenever you are debugging a failure, investigating a bug, reading unfamiliar code, or about to claim something is fixed. Pass the playbook name exactly as listed in your instructions.",
