@@ -220,8 +220,9 @@ async function handleMessage(
     try {
       // Load conversation history from the user's Telegram thread so the
       // agent remembers what was discussed (e.g., which website it opened).
-      // Each Telegram user has their own thread (filtered by user_id), so
-      // memories are never mixed between different people.
+      // Loads ALL messages (up to 100) — the full conversation, not just
+      // recent ones. Each Telegram user has their own thread (filtered by
+      // user_id), so memories are never mixed between different people.
       let history: { role: string; parts: { type: string; text: string }[] }[] = [];
       try {
         const { data: agent } = await supabaseAdmin
@@ -249,7 +250,7 @@ async function handleMessage(
               .select("role, content")
               .eq("thread_id", threadId)
               .order("created_at", { ascending: true })
-              .limit(20);
+              .limit(100);
             history = ((msgs ?? []) as { role: string; content: string }[])
               .filter((m) => m.content && (m.role === "user" || m.role === "assistant"))
               .map((m) => ({
