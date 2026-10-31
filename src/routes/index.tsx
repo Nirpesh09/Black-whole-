@@ -103,6 +103,12 @@ function HomePage() {
     if (isAppHost()) window.location.replace("/");
   }, []);
 
+  // Logged-in users landing on the marketing home go straight to the
+  // dashboard — no manual navigation needed.
+  useEffect(() => {
+    if (user) navigate({ to: "/dashboard" });
+  }, [user, navigate]);
+
   const jumpTo = (id: string) => {
     setMenuOpen(false);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });

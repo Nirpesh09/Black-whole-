@@ -8,6 +8,8 @@ export type ConnectionSnapshot = {
   linear: boolean;
   /** The expanded catalog (user_integration_keys): provider id -> connected. */
   integrations: Record<string, boolean>;
+  /** Telegram bridge link (telegram_links table). */
+  telegram: { connected: boolean; username: string | null };
 };
 
 /**

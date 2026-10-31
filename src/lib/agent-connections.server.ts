@@ -65,5 +65,27 @@ export async function getConnectionSnapshot(userId: string): Promise<ConnectionS
     notion = !!integrations.notion;
     linear = !!integrations.linear;
   }
-  return { github: { connected, username }, stripe, notion, linear, integrations };
+
+  // Telegram link (telegram_links table) — the Superagent Telegram bridge.
+  let telegram: { connected: boolean; username: string | null } = {
+    connected: false,
+    username: null,
+  };
+  try {
+    const { data: tg } = await supabaseAdmin
+      .from("telegram_links")
+      .select("telegram_chat_id, telegram_username, telegram_name")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (tg?.telegram_chat_id) {
+      telegram = {
+        connected: true,
+        username: (tg.telegram_username as string | null) || (tg.telegram_name as string | null),
+      };
+    }
+  } catch {
+    /* table may not exist yet */
+  }
+
+  return { github: { connected, username }, stripe, notion, linear, integrations, telegram };
 }

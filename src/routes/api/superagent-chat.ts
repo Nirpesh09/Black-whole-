@@ -530,6 +530,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const connRule = connections
           ? `- USER CONNECTIONS: ${[
               `GitHub: ${connections.github.connected ? `connected${connections.github.username ? ` as @${connections.github.username}` : ""}` : "not connected"}`,
+              `Telegram: ${connections.telegram?.connected ? `connected${connections.telegram.username ? ` as @${connections.telegram.username}` : ""} (the user chats with you via @blackwhole_superagent_bot; reply as their assistant)` : "not connected"}`,
               `Stripe: ${connections.stripe ? "connected" : "not connected"}`,
               `Notion: ${connections.notion ? "connected" : "not connected"}`,
               `Linear: ${connections.linear ? "connected" : "not connected"}`,

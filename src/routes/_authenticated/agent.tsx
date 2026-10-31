@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Bell, ChevronDown, Crown, PanelLeft } from "lucide-react";
+import { Bell, ChevronDown, Crown, PanelLeft, Plug } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 import { AgentSidebar } from "@/components/agent/AgentSidebar";
 import { AgentProvider } from "@/components/agent/agent-context";
@@ -54,6 +54,15 @@ function SuperagentTopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) 
         <ChevronDown className="h-4 w-4 text-[#6E6A63]" />
       </div>
       <div className="ml-auto flex items-center gap-2">
+        <Link to="/agent/connectors">
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5 rounded-lg border-[#E4DFD6] bg-white text-sm font-medium text-[#1A1A1A] hover:bg-[#F7F5F1]"
+          >
+            <Plug className="h-3.5 w-3.5" /> Connections
+          </Button>
+        </Link>
         <Link to="/pricing">
           <Button
             size="sm"

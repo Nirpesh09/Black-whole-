@@ -75,10 +75,22 @@ const STARTERS = [
 ];
 
 function textOf(message: UIMessage) {
-  return (message.parts ?? [])
+  const parts = (message.parts ?? []) as AnyPart[];
+  // Primary: AI SDK v5 text parts
+  const v5Text = parts
     .filter((p: AnyPart) => p.type === "text")
     .map((p: AnyPart) => p.text as string)
     .join("");
+  if (v5Text) return v5Text;
+  // Fallback: older content field (string or array)
+  const c = (message as AnyPart).content;
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) {
+    return c
+      .map((p: AnyPart) => (typeof p === "string" ? p : p.text || ""))
+      .join("");
+  }
+  return "";
 }
 
 /** Real pages the agent opened — from browse_website results and from every
