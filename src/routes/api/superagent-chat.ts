@@ -358,6 +358,63 @@ export const Route = createFileRoute("/api/superagent-chat")({
               };
             },
           }),
+          recall_chapters: tool({
+            description:
+              "Search your permanent chapter memories — summaries of EVERY past conversation thread with this user. Use when you need context from another conversation, when the user says 'remember when we...' or 'last time', or when the current task relates to past work. Returns the most relevant chapters.",
+            inputSchema: z.object({
+              query: z.string().describe("What to search for in past conversations"),
+            }),
+            execute: async ({ query }) => {
+              const { getRelevantChapters } = await import(
+                "@/lib/superagent-memory.server"
+              );
+              const chapters = await getRelevantChapters(
+                supabase as any,
+                userId,
+                query,
+                5,
+              );
+              return {
+                chapters: chapters.map((c) => ({
+                  title: c.title,
+                  date: c.created_at.slice(0, 10),
+                  content: c.content.slice(0, 1200),
+                })),
+                summary: `Found ${chapters.length} relevant chapters from past conversations.`,
+              };
+            },
+          }),
+          save_chapter: tool({
+            description:
+              "Save the current conversation as a permanent memory chapter. Use at the end of a substantial conversation, or when the user says 'remember this'. The chapter becomes part of your permanent cross-conversation memory.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              if (!body.agentId) {
+                return { ok: false, summary: "No agent thread connected." };
+              }
+              // Find the current thread via recent messages.
+              const { data: threads } = await supabase
+                .from("agent_threads")
+                .select("id")
+                .eq("agent_id", body.agentId)
+                .eq("user_id", userId)
+                .order("updated_at", { ascending: false })
+                .limit(1);
+              const threadId = (threads as any[])?.[0]?.id;
+              if (!threadId) return { ok: false, summary: "No active thread found." };
+              const { generateChapterSummary } = await import(
+                "@/lib/superagent-memory.server"
+              );
+              const result = await generateChapterSummary(
+                supabase as any,
+                userId,
+                threadId,
+              );
+              return result.ok
+                ? { ok: true, summary: "Chapter saved to permanent memory." }
+                : { ok: false, summary: result.error ?? "Could not save chapter." };
+            },
+          }),
 
           // ---- Screenshots handed to the user ----
           take_screenshot: tool({
@@ -517,6 +574,22 @@ export const Route = createFileRoute("/api/superagent-chat")({
           console.warn("Could not pre-load durable memories:", memErr);
         }
 
+        // Super Memory: relevant chapters from ALL past threads, ranked by
+        // relevance to this prompt — the cross-conversation memory.
+        let superMemoryPrompt = "";
+        try {
+          const { buildSuperMemoryPrompt } = await import(
+            "@/lib/superagent-memory.server"
+          );
+          superMemoryPrompt = await buildSuperMemoryPrompt(
+            supabase as any,
+            userId,
+            lastUserText(messages),
+          );
+        } catch (memErr) {
+          console.warn("Could not load super-memory chapters:", memErr);
+        }
+
         const SKILL_PROMPT = skillListForPrompt();
         const system = [
           `You are Black Whole Superagent — an elite autonomous AI systems engineer, deep researcher, and technical operator.`,
@@ -534,9 +607,12 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `- check_site_online, fetch_url: real network checks and fetches.`,
           `- run_command: a real isolated sandbox (Node, Python, package installs). Use it yourself instead of instructing the user — analyze data, run calculations, process files.`,
           `- remember / recall_memory: your long-term memory across conversations. recall_memory when the user references earlier context; remember durable facts and preferences they share.`,
+          `- recall_chapters: your SUPER MEMORY — permanent summaries of every past conversation thread. Use it whenever the user says "remember when", "last time", or when the task connects to earlier work. You never forget: chapters persist forever and load automatically when relevant.`,
+          `- save_chapter: seal the current conversation into permanent memory at the end of substantial work.`,
           `- list_projects: the user's own Warp projects, with status.`,
           ...(connRule ? [connRule] : []),
           ...(durableMemoryPrompt ? [durableMemoryPrompt] : []),
+          ...(superMemoryPrompt ? [superMemoryPrompt] : []),
           ``,
           `For prospecting and web work, PREFER skills over run_command: page_speed for speed reports, site_audit for proving a site is weak, contact_finder for finding outreach emails and phones.`,
           `When you take a screenshot, ALWAYS tell the user what it shows and put the screenshot URL on its own line so they can open the image.`,
