@@ -5,6 +5,8 @@
 // diff is streamed to the UI, and nothing is ever reported as done unless a tool
 // result confirms it.
 import { createFileRoute } from "@tanstack/react-router";
+import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
+import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
 import {
   convertToModelMessages,
   streamText,
@@ -777,6 +779,10 @@ export const Route = createFileRoute("/api/build-chat")({
               .join("; ")}. Black Whole supports one-click connections for: GitHub, Figma, GitLab, Notion, Airtable, Sanity, Contentful, Stripe, PayPal, Resend, Brevo, Mailgun, Mailchimp, SendGrid, MailerLite, Klaviyo, Cal.com, Slack, X (Twitter), Discord, Google Maps, Cloudinary, Bannerbear, ScreenshotOne, Mixpanel, PostHog, Amplitude, Supabase, Clerk, Linear. If this request needs one of these services and it is NOT connected, still do everything you can, then add ONE short line to your final reply suggesting they connect it at /agent/connectors (e.g. "Connect Resend \u2192 /agent/connectors and I can wire real email sending."). If a service IS connected, you may offer to use it. Never claim a connection that is not listed.`
           : "";
 
+        const gameDimension = detectGameDimension(
+          `${project.prompt ?? ""} ${gameRow?.genre ?? ""}`,
+          gameRow?.plan ? [JSON.stringify(gameRow.plan)] : [],
+        );
         const gameSystem =
           intent === "conversation"
             ? [
@@ -812,9 +818,15 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- Identify yourself as the Game Builder agent in your opening message or first response, and mention what you can do (iterate on the game, add levels, tune difficulty, fix bugs, polish feel, add procedural sound and particles).`,
                 ``,
                 `OUTPUT CONTRACT — SINGLE SELF-CONTAINED HTML FILE:`,
-                `- The game MUST be a SINGLE, 100% self-contained HTML file (always write to "index.html") with all CSS inline inside <style> and all JavaScript inline inside <script>.`,
-                `- ZERO external network assets: NO CDNs, NO external scripts/libraries (pure vanilla HTML5/JS/Canvas), NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art tilemaps), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts (use system/sans-serif/monospace font stacks).`,
-                `- Reason: The game renders in a sandboxed iframe with sandbox="allow-scripts allow-pointer-lock allow-same-origin" (the exact player at /play/$gameId). External network requests are restricted. The entire game must run offline and self-contained in index.html.`,
+                `- The game MUST be a SINGLE self-contained HTML file (always write to "index.html") with all CSS inline in <style> and all game code inline.`,
+                gameDimension === "3d"
+                  ? `- DIMENSION: 3D (the default). Build a real 3D game with three.js. The ONLY allowed external file is the platform's own three.js copy, loaded exactly like this: <script type="importmap">{"imports":{"three":"${THREE_VENDOR_PATH}"}}</script> and <script type="module">import * as THREE from "three"; ...</script>. No other libraries, no CDNs, no addons imports (write your own camera follow / controls). Design every character as a 3D model built from shapes with procedural animation (see the character_design game skill). Ignore any Canvas-2D-only guidance below; it applies to 2D games only.`
+                  : `- DIMENSION: 2D (the user asked for it). Pure vanilla HTML5 Canvas 2D, no libraries.`,
+                `- ZERO other network assets: no external images (draw procedurally), no audio files (WebAudio synthesis), no web fonts.`,
+                `- The game renders in a sandboxed same-origin iframe (also at /play/$gameId); it must run offline.`,
+                `- GAME SKILLS: before writing code, call use_game_skill for the skills this game needs (always: ${gameDimension === "3d" ? "three_scene_setup, character_design, camera_rigs, camera_relative_controls" : "two_d_games"}, fixed_step_loop, game_states_ui, juice_and_vfx, publish_ready). Available: ${GAME_SKILLS.map((s) => s.id).join(", ")}.`,
+                `- When the game is unclear (genre, goal, controls or characters missing and no Game Plan above), call ask_clarification with short options instead of guessing.`,
+                `- In your final message include a short "Characters" list: name, role, look, abilities for each character you designed.`,
                 `- Each round, mentally playtest your code before finishing: check that controls respond crisply, hitboxes are fair, speeds and timers feel right, audio doesn't crash or stutter, restart works without page reload, and game feel is juicy. Fix issues before finishing.`,
                 ``,
                 `HIGH-LEVEL GAME ARCHITECTURE & EXPERT GUIDANCE:`,
@@ -1809,6 +1821,19 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
 
           // ---- Procedure skills: the method a senior engineer follows ----
+          use_game_skill: tool({
+            description:
+              "Load a professional game-making skill (exact method) before writing game code. Pass a skill id listed in your instructions.",
+            inputSchema: z.object({ skill: z.string() }),
+            execute: async ({ skill }) => {
+              const found = getGameSkill(skill);
+              if (!found) {
+                return { ok: false, available: GAME_SKILLS.map((s) => s.id), summary: `Unknown game skill "${skill}"` };
+              }
+              emitStep({ id: `gskill-${skill}-${Date.now()}`, label: `Loaded game skill: ${found.title}`, status: "done", phase: "plan" });
+              return { ok: true, title: found.title, method: found.method, summary: `Loaded ${found.title}` };
+            },
+          }),
           use_playbook: tool({
             description:
               "Load the full ordered method for a kind of problem BEFORE you start work on it. Call this first whenever you are debugging a failure, investigating a bug, reading unfamiliar code, or about to claim something is fixed. Pass the playbook name exactly as listed in your instructions.",

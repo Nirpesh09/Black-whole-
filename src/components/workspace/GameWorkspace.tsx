@@ -133,6 +133,11 @@ export function GameWorkspace({
   const pendingHtmlRef = useRef<string | null>(null);
   const wasBusyRef = useRef(false);
   const gameFrameRef = useRef<HTMLIFrameElement>(null);
+  // Single chat pane until the first game exists, then slide into the split.
+  const awaitingGame = !renderedHtml;
+  useEffect(() => {
+    setMobileTab(awaitingGame ? "chat" : "preview");
+  }, [awaitingGame]);
 
   // Auto-refresh logic:
   // While agent is mid-build (busy === true), avoid reloading the iframe;
@@ -403,9 +408,11 @@ export function GameWorkspace({
                 ? "0%"
                 : collapsedPane === "right"
                   ? "100%"
-                  : `${splitRatio}%`,
+                  : awaitingGame
+                    ? "0%"
+                    : `${splitRatio}%`,
           }}
-          className={`relative min-w-0 flex-col bg-[#08080a] transition-[width] duration-75 ease-out ${
+          className={`relative min-w-0 flex-col bg-[#08080a] transition-[width] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${isDragging ? "duration-0" : "duration-700"} ${
             previewFull
               ? "fixed inset-0 z-[80] flex w-full"
               : collapsedPane === "left"
@@ -619,11 +626,11 @@ export function GameWorkspace({
             width:
               collapsedPane === "right"
                 ? "0%"
-                : collapsedPane === "left"
+                : collapsedPane === "left" || awaitingGame
                   ? "100%"
                   : `${100 - splitRatio}%`,
           }}
-          className={`relative min-w-0 flex-col border-l border-white/[0.08] bg-[#0c0c10] transition-[width] duration-75 ease-out ${
+          className={`relative min-w-0 flex-col border-l border-white/[0.08] bg-[#0c0c10] transition-[width] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${isDragging ? "duration-0" : "duration-700"} ${
             collapsedPane === "right" ? "hidden" : "hidden lg:flex"
           } ${mobileTab === "chat" ? "flex w-full" : ""}`}
         >
