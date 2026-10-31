@@ -192,7 +192,7 @@ function chainFor(routeClass: RouteClass): string[] {
         "power",
       ];
     case "deep":
-      return [...poolInOrder(["agentrouter"]), "max"];
+      return [...poolInOrder(["agentrouter", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]), "max"];
     case "game":
       return [];
   }
