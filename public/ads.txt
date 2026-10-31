@@ -2,3 +2,17 @@
 # Publisher ID on file: pub-3649936420461243. If this ever changes,
 # update this file AND src/lib/adsense.ts together.
 google.com, pub-3649936420461243, DIRECT, f08c47fec0942fa0
+
+# ── Extra networks (uncomment the line you actually get approved for) ────────
+# Ad networks below are alternatives/backups while AdSense review runs.
+# Only listed sellers are authorised to sell your inventory, so keep this file
+# in sync with VITE_AD_PROVIDER in the environment.
+#
+# Monetag (no ads.txt record required — in-page script only)
+# Adsterra:
+# adsterra.com, PUBLISHER_ID, DIRECT
+# Media.net:
+# media.net, PUBLISHER_ID, DIRECT
+# Ezoic / Google MCM (needs 250k monthly users since Feb 2026):
+# google.com, pub-3649936420461243, RESELLER, f08c47fec0942fa0
+# ezoic.com, 0000, RESELLER

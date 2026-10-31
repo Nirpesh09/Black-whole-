@@ -20,6 +20,13 @@
 import { useEffect, useRef, useState } from "react";
 import { hasAdConsent, getConsentLevel } from "@/components/ads/CookieBanner";
 import { useAdVisibility } from "@/hooks/use-ad-visibility";
+import {
+  AD_PROVIDER,
+  CUSTOM_AD_GLOBAL,
+  CUSTOM_AD_SLOT_ID,
+  isCustomAdConfigured,
+  loadCustomAdScript,
+} from "@/lib/ad-network";
 
 const PUBLISHER_ID = "ca-pub-3649936420461243";
 
@@ -73,6 +80,28 @@ export function AdUnit({
     return () => window.removeEventListener("warp:consent", handler);
   }, []);
 
+  // Custom network (Monetag / Adsterra / direct sponsor): load the loader and
+  // fire its global render hook once, after consent.
+  useEffect(() => {
+    if (AD_PROVIDER !== "custom" || !isCustomAdConfigured()) return;
+    if (!showAds || !consent) return;
+    let cancelled = false;
+    void loadCustomAdScript().then(() => {
+      if (cancelled) return;
+      const fn = CUSTOM_AD_GLOBAL ? (window as unknown as Record<string, unknown>)[CUSTOM_AD_GLOBAL] : undefined;
+      if (typeof fn === "function") {
+        try {
+          (fn as () => void)();
+        } catch {
+          /* network hook signature varies; the loader usually renders on its own */
+        }
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [consent, showAds]);
+
   // Push ad once consent is granted and the AdSense script is loaded
   useEffect(() => {
     if (!showAds || !consent || pushedRef.current) return;
@@ -102,6 +131,17 @@ export function AdUnit({
   }, [consent, showAds]);
 
   if (!showAds) return null;
+  if (AD_PROVIDER === "none") return null;
+
+  // Custom network: a plain container the remote loader fills in place.
+  if (AD_PROVIDER === "custom") {
+    if (!isCustomAdConfigured()) return null;
+    return (
+      <div ref={ref} className={className} style={style} aria-label="Advertisement">
+        <div id={CUSTOM_AD_SLOT_ID} data-bw-ad-slot={CUSTOM_AD_SLOT_ID} />
+      </div>
+    );
+  }
 
   // Dev placeholder (AdSense never loads in dev/localhost)
   if (isDev && showDevPlaceholder) {
