@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
 import { PageShell, Section, P } from "@/components/site/PageShell";
 import { getPost, getAdjacent } from "@/lib/blog-posts";
+import { AdUnit } from "@/components/ads/AdUnit";
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: ({ params }) => {
@@ -93,6 +94,8 @@ function BlogPostPage() {
           <Clock className="h-3.5 w-3.5" /> {post.readingMinutes} min read
         </span>
       </div>
+
+      <AdUnit slot="7391204865" format="auto" className="my-6" />
 
       <div className="space-y-2">
         {(post.intro ?? []).map((para, i) => (
