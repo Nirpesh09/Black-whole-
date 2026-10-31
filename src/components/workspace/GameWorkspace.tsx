@@ -135,6 +135,9 @@ export function GameWorkspace({
   const gameFrameRef = useRef<HTMLIFrameElement>(null);
   // Single chat pane until the first game exists, then slide into the split.
   const awaitingGame = !renderedHtml;
+  useEffect(() => {
+    setMobileTab(awaitingGame ? "chat" : "preview");
+  }, [awaitingGame]);
 
   // Auto-refresh logic:
   // While agent is mid-build (busy === true), avoid reloading the iframe;
