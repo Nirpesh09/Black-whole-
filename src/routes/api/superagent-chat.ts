@@ -25,7 +25,9 @@ import {
   resolveRoutedModelId,
   lastUserText,
   countUserTurns,
+  noteProviderFailure,
 } from "@/lib/ai-router.server";
+import { describeAiError } from "@/lib/ai-errors";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import {
   browserAct,
@@ -137,7 +139,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         }
         // Superagent runs are always house runs: a stray connection id is
         // ignored here (BYOK opt-in is honored in build-chat only).
-        const modelId = resolveRoutedModelId(
+        const routed = resolveRoutedModelId(
           body.model?.startsWith("connection:")
             ? { ...body, model: undefined }
             : body,
@@ -147,7 +149,13 @@ export const Route = createFileRoute("/api/superagent-chat")({
           hasFiles: false,
           priorTurns: countUserTurns(messages),
           access: { isPro, isOwner: !!isOwner },
-        }).modelId;
+        });
+        // Ordered provider fallback chain: chain[0] is the primary. This
+        // stream used to run ONCE on chain[0] alone, so a dead head provider
+        // (AgentRouter heads the deep chain) killed every long Telegram
+        // message in seconds with no fallback — the same bug build-chat
+        // already fixed on its own stream. Attempt up to 3 candidates.
+        const candidates = (routed.chain.length ? [...routed.chain] : [routed.modelId]).slice(0, 3);
 
         const tools: ToolSet = {
           web_search: tool({
@@ -643,16 +651,55 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const stream = createUIMessageStream({
           originalMessages: messages,
           execute: async ({ writer }) => {
-            const result = streamText({
-              model: getModelProvider(modelId),
-              system,
-              messages: await convertToModelMessages(sanitize(messages).slice(-30)),
-              tools,
-              stopWhen: stepCountIs(40),
-              providerOptions: getModelProviderOptions(modelId, body.reasoning) as never,
-              abortSignal: AbortSignal.timeout(600_000),
-            });
-            writer.merge(result.toUIMessageStream());
+            const modelMessages = await convertToModelMessages(sanitize(messages).slice(-30));
+            let streamErrorMessage: string | null = null;
+            for (let attempt = 0; attempt < candidates.length; attempt++) {
+              const attemptModelId = candidates[attempt];
+              const attemptStartedAt = Date.now();
+              streamErrorMessage = null;
+              let provider;
+              try {
+                provider = getModelProvider(attemptModelId);
+              } catch (err) {
+                // A provider that cannot even be constructed counts as a
+                // fast failure of this candidate, same as a dead stream.
+                streamErrorMessage = describeAiError(err, attemptModelId).message;
+              }
+              if (provider) {
+                const result = streamText({
+                  model: provider,
+                  system,
+                  messages: modelMessages,
+                  tools,
+                  stopWhen: stepCountIs(40),
+                  providerOptions: getModelProviderOptions(attemptModelId, body.reasoning) as never,
+                  abortSignal: AbortSignal.timeout(600_000),
+                  onError: ({ error }: { error: unknown }) => {
+                    console.error("[superagent-chat] streamText error", attemptModelId, error);
+                  },
+                });
+                await writer.merge(
+                  result.toUIMessageStream({
+                    onError: (error: unknown) => {
+                      streamErrorMessage = describeAiError(error, attemptModelId).message;
+                      return streamErrorMessage;
+                    },
+                  }),
+                );
+              }
+              if (!streamErrorMessage) break;
+              // Fast failure on this candidate: cool it down so the dead head
+              // is skipped on the next call, then try the next provider.
+              // A slow failure (or no candidates left) ends the run here —
+              // never retry after real work may have landed.
+              noteProviderFailure(attemptModelId);
+              const failedFast = Date.now() - attemptStartedAt < 120_000;
+              const hasNext = attempt < candidates.length - 1;
+              if (!(failedFast && hasNext)) break;
+              console.error(
+                `[superagent-chat] provider ${attemptModelId} failed fast (${streamErrorMessage}); retrying on ${candidates[attempt + 1]}`,
+              );
+            }
           },
           onFinish: async ({ responseMessage }) => {
             if (!body.agentId) return;
