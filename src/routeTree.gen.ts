@@ -119,7 +119,7 @@ import { Route as ApiWarRoomKickRouteImport } from './routes/api/war-room/kick'
 import { Route as ApiWarRoomMessagesRouteImport } from './routes/api/war-room/messages'
 import { Route as ApiWarRoomRoleRouteImport } from './routes/api/war-room/role'
 import { Route as ApiWarRoomStateRouteImport } from './routes/api/war-room/state'
-import { Route as AuthenticatedWorkspaceProjectIdSettingsRouteImport } from './routes/_authenticated/workspace.$projectId.settings'
+import { Route as AuthenticatedWorkspaceProjectIdSettingsRouteImport } from './routes/_authenticated/workspace.$projectId_.settings'
 import { Route as ApiPublicVercelCallbackRouteImport } from './routes/api/public/vercel/callback'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -691,9 +691,9 @@ const ApiWarRoomStateRoute = ApiWarRoomStateRouteImport.update({
 } as any)
 const AuthenticatedWorkspaceProjectIdSettingsRoute =
   AuthenticatedWorkspaceProjectIdSettingsRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => AuthenticatedWorkspaceProjectIdRoute,
+    id: '/workspace/$projectId_/settings',
+    path: '/workspace/$projectId/settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const ApiPublicVercelCallbackRoute = ApiPublicVercelCallbackRouteImport.update({
   id: '/api/public/vercel/callback',
@@ -822,7 +822,7 @@ export interface FileRoutesByFullPath {
   '/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
-  '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRouteWithChildren
+  '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -937,7 +937,7 @@ export interface FileRoutesByTo {
   '/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
-  '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRouteWithChildren
+  '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -1056,7 +1056,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
-  '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRouteWithChildren
+  '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -1067,7 +1067,7 @@ export interface FileRoutesById {
   '/api/war-room/role': typeof ApiWarRoomRoleRoute
   '/api/war-room/state': typeof ApiWarRoomStateRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
-  '/_authenticated/workspace/$projectId/settings': typeof AuthenticatedWorkspaceProjectIdSettingsRoute
+  '/_authenticated/workspace/$projectId_/settings': typeof AuthenticatedWorkspaceProjectIdSettingsRoute
   '/api/public/vercel/callback': typeof ApiPublicVercelCallbackRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1419,7 +1419,7 @@ export interface FileRouteTypes {
     | '/api/war-room/role'
     | '/api/war-room/state'
     | '/_authenticated/agent/'
-    | '/_authenticated/workspace/$projectId/settings'
+    | '/_authenticated/workspace/$projectId_/settings'
     | '/api/public/vercel/callback'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -2264,12 +2264,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWarRoomStateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/workspace/$projectId/settings': {
-      id: '/_authenticated/workspace/$projectId/settings'
-      path: '/settings'
+    '/_authenticated/workspace/$projectId_/settings': {
+      id: '/_authenticated/workspace/$projectId_/settings'
+      path: '/workspace/$projectId/settings'
       fullPath: '/workspace/$projectId/settings'
       preLoaderRoute: typeof AuthenticatedWorkspaceProjectIdSettingsRouteImport
-      parentRoute: typeof AuthenticatedWorkspaceProjectIdRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/vercel/callback': {
       id: '/api/public/vercel/callback'
@@ -2336,21 +2336,6 @@ const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
 const AuthenticatedAgentRouteWithChildren =
   AuthenticatedAgentRoute._addFileChildren(AuthenticatedAgentRouteChildren)
 
-interface AuthenticatedWorkspaceProjectIdRouteChildren {
-  AuthenticatedWorkspaceProjectIdSettingsRoute: typeof AuthenticatedWorkspaceProjectIdSettingsRoute
-}
-
-const AuthenticatedWorkspaceProjectIdRouteChildren: AuthenticatedWorkspaceProjectIdRouteChildren =
-  {
-    AuthenticatedWorkspaceProjectIdSettingsRoute:
-      AuthenticatedWorkspaceProjectIdSettingsRoute,
-  }
-
-const AuthenticatedWorkspaceProjectIdRouteWithChildren =
-  AuthenticatedWorkspaceProjectIdRoute._addFileChildren(
-    AuthenticatedWorkspaceProjectIdRouteChildren,
-  )
-
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentRoute: typeof AuthenticatedAgentRouteWithChildren
   AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
@@ -2367,7 +2352,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminIssuesRoute: typeof AuthenticatedAdminIssuesRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminWatcherRoute: typeof AuthenticatedAdminWatcherRoute
-  AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRouteWithChildren
+  AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRoute
+  AuthenticatedWorkspaceProjectIdSettingsRoute: typeof AuthenticatedWorkspaceProjectIdSettingsRoute
   AuthenticatedAgentGamesBuildProjectIdRoute: typeof AuthenticatedAgentGamesBuildProjectIdRoute
 }
 
@@ -2387,8 +2373,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminIssuesRoute: AuthenticatedAdminIssuesRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminWatcherRoute: AuthenticatedAdminWatcherRoute,
-  AuthenticatedWorkspaceProjectIdRoute:
-    AuthenticatedWorkspaceProjectIdRouteWithChildren,
+  AuthenticatedWorkspaceProjectIdRoute: AuthenticatedWorkspaceProjectIdRoute,
+  AuthenticatedWorkspaceProjectIdSettingsRoute:
+    AuthenticatedWorkspaceProjectIdSettingsRoute,
   AuthenticatedAgentGamesBuildProjectIdRoute:
     AuthenticatedAgentGamesBuildProjectIdRoute,
 }
