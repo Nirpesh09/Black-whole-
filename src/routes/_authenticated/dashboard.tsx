@@ -566,9 +566,9 @@ function DashboardHome() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen text-white">
       {/* Full-screen silk background */}
-      {/* <SilkBackground /> TEMP-DISABLED for blank-screen diagnosis */}
+      <SilkBackground />
       <TopBar
         projects={projectList}
         mode={mode}
