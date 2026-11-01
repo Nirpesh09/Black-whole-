@@ -23,8 +23,15 @@ import {
 } from "@/lib/integration-keys.functions";
 import { INTEGRATIONS, type IntegrationDef } from "@/lib/integration-catalog";
 
-export const Route = createFileRoute("/_authenticated/workspace/$projectId/settings")({
-  head: () => ({ meta: [{ title: "Project Settings — Black Whole" }] }),
+export const Route = createFileRoute("/_authenticated/workspace/$projectId_/settings")({
+  head: () => ({ meta: [
+    { title: "Project Settings — Black Whole" },
+    { name: "description", content: "Manage users, analytics, integrations, secrets, domains and publishing for your Black Whole project." },
+    { property: "og:title", content: "Project Settings — Black Whole" },
+    { property: "og:description", content: "Manage users, analytics, integrations, secrets, domains and publishing for your Black Whole project." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ProjectSettingsPage,
 });
 

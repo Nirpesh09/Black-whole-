@@ -61,7 +61,7 @@
       (blocked: needs a real model call in the workspace chat — the Cloud allowance is spent)
 
 ## Monitoring fixes (2026-11-01)
-- [ ] Preserve War Room invite through sign-in on the current serving origin
+- [x] Review War Room cross-host invite finding: stale; current auth stays on the serving origin
 - [ ] Unnest project settings so its page renders
 - [ ] Restore saved Superagent message parts and seed chat history
 - [ ] Run focused checks and verify authenticated navigation

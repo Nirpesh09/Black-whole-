@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAgentContext } from "@/components/agent/agent-context";
 import { useServerFn } from "@tanstack/react-start";
 import { getThreadMessages } from "@/lib/agent-threads.functions";
+import { threadRowToMessage } from "@/lib/agent-thread-messages";
 import { getTelegramLink } from "@/lib/telegram-link.functions";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
@@ -190,23 +191,6 @@ function getSources(parts: AnyPart[]): { title: string; url: string }[] {
  * A past conversation opened from the sidebar — its stored messages become
  * the chat history. New messages continue in the normal (unthreaded) flow.
  */
-function threadRowToMessage(row: {
-  id: string;
-  role: string;
-  content: string | null;
-  tool_calls: unknown;
-}): UIMessage {
-  const parts: AnyPart[] = [];
-  const tc = row.tool_calls;
-  if (Array.isArray(tc) && tc.length) {
-    for (const t of tc as Array<{ type?: string; text?: string }>) {
-      if (t && typeof t.text === "string" && t.text.trim()) parts.push({ type: "text", text: t.text });
-    }
-  }
-  if (!parts.length && row.content) parts.push({ type: "text", text: row.content });
-  return { id: row.id, role: row.role === "user" ? "user" : "assistant", parts } as UIMessage;
-}
-
 function SuperagentChat() {
   const search = Route.useSearch();
   const threadId = search.thread;
@@ -222,9 +206,7 @@ function SuperagentChat() {
     setInitialMessages(null);
     (async () => {
       try {
-        const rows = (await getMessages({ data: { threadId } })) as Array<{
-          id: string; role: string; content: string | null; tool_calls: unknown;
-        }>;
+        const rows = await getMessages({ data: { threadId } });
         if (alive) setInitialMessages((rows ?? []).map(threadRowToMessage));
       } catch {
         if (alive) setInitialMessages([]);
@@ -280,7 +262,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
     [agentId],
   );
 
-  const { messages, sendMessage, status, stop } = useChat({ transport, initialMessages } as never);
+  const { messages, sendMessage, status, stop } = useChat({ transport, messages: initialMessages });
 
   const pages = useMemo(() => browsedPages(messages as UIMessage[]), [messages]);
 
