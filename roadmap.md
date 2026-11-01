@@ -62,6 +62,6 @@
 
 ## Monitoring fixes (2026-11-01)
 - [x] Review War Room cross-host invite finding: stale; current auth stays on the serving origin
-- [ ] Unnest project settings so its page renders
-- [ ] Restore saved Superagent message parts and seed chat history
-- [ ] Run focused checks and verify authenticated navigation
+- [x] Unnest project settings so its page renders; generated tree confirms authenticated-layout parent
+- [x] Restore saved Superagent message parts and seed chat history; SDK checks passed
+- [ ] Verify authenticated settings and old conversation end-to-end (blocked: managed preview session targets a different backend than the pinned application client)
