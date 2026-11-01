@@ -127,7 +127,7 @@ void main() {
   vec3 col = vec3(d);
 
   // Smooth black <-> white breathing animation (user-ordered 2026-11-01)
-  float breathe = 0.5 + 0.5 * sin(u_time * 0.3);
+  float breathe = 0.5 + 0.5 * sin(u_time * 2.1); // ~3s black-white cycle (user-ordered 2026-11-01)
   breathe = smoothstep(0.0, 1.0, breathe);
   col = mix(col, vec3(1.0) - col, breathe);
 
