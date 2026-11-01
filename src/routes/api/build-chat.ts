@@ -547,35 +547,35 @@ export const Route = createFileRoute("/api/build-chat")({
           if (nvidiaConn) userNvidiaConn = nvidiaConn as { id: string; encrypted_key: string; base_url: string | null };
           // The user's own NVIDIA key serves only under the BYOK opt-in.
           if (!byokEnabled) userNvidiaConn = null;
-          if (!userNvidiaConn && !getNvidiaKey()) {
-            return new Response(
-              "The Game Builder needs an NVIDIA API key. Add one in Settings → API Keys (build.nvidia.com gives free keys) and turn on 'Use my connected keys for builds', then try again.",
-              { status: 503 },
-            );
-          }
+          // Game projects prefer the NVIDIA game brain when a key is
+          // available (platform key or the user's own BYOK key). When no
+          // NVIDIA key exists, fall back to the normal model router so the
+          // Game Builder still works end to end instead of 503-ing.
         }
+        const hasNvidiaBrain = isGameProject && (!!userNvidiaConn || !!getNvidiaKey());
 
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
         // Everything else is routed invisibly: the router classifies the
         // prompt and picks the serving mode server-side (the client's model
         // field is ignored for house runs; BYOK passes through untouched).
         const priorTurns = countUserTurns(body.messages);
-        const routed = isGameProject
+        const routed = hasNvidiaBrain
           ? null
           : resolveRoutedModelId(routedBody, {
               prompt: routedLastUserText(body.messages),
-              isGame: false,
+              isGame: isGameProject,
               hasFiles: priorTurns > 1,
               priorTurns,
               access: { isPro, isOwner: !!isOwner, isPremium },
             });
-        let modelId = isGameProject ? NVIDIA_GAME_MODEL_ID : routed!.modelId;
+        let modelId = hasNvidiaBrain ? NVIDIA_GAME_MODEL_ID : routed!.modelId;
         // The run's ordered fallback chain: chain[0] IS the primary modelId;
         // later entries are only ever tried when the head provider fails
         // (the main-stream fallback loop and the brain's provider rotation
         // below). An empty router chain means every candidate was filtered
         // and modelId fell back to the default — a single-candidate chain.
-        // Game runs never route: they serve on the NVIDIA game brain alone.
+        // Game runs use the NVIDIA game brain when a key exists; otherwise
+        // they route like normal builds so the builder never dead-ends.
         let runChain: string[] =
           routed && routed.chain.length ? [...routed.chain] : [modelId];
         let byokRelease: (() => void) | null = null;
@@ -826,6 +826,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 `- The game renders in a sandboxed same-origin iframe (also at /play/$gameId); it must run offline.`,
                 `- GAME SKILLS: before writing code, call use_game_skill for the skills this game needs (always: ${gameDimension === "3d" ? "three_scene_setup, character_design, camera_rigs, camera_relative_controls" : "two_d_games"}, fixed_step_loop, game_states_ui, juice_and_vfx, publish_ready). Available: ${GAME_SKILLS.map((s) => s.id).join(", ")}.`,
                 `- When the game is unclear (genre, goal, controls or characters missing and no Game Plan above), call ask_clarification with short options instead of guessing.`,
+                `- NEVER call ask_clarification when a Game Plan is present in the brief above — the user already answered the plan wizard's questions. Build immediately from the plan; asking again is forbidden.`,
                 `- In your final message include a short "Characters" list: name, role, look, abilities for each character you designed.`,
                 `- Each round, mentally playtest your code before finishing: check that controls respond crisply, hitboxes are fair, speeds and timers feel right, audio doesn't crash or stutter, restart works without page reload, and game feel is juicy. Fix issues before finishing.`,
                 ``,

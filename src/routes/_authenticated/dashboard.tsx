@@ -21,7 +21,10 @@ import {
   Lock,
 } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
+import { getProject } from "@/lib/projects.functions";
+import { getGameByProjectId } from "@/lib/games.functions";
 import { GameBuilderPage } from "./agent.games";
+import { GameWorkspace, type BuiltSite } from "@/components/workspace/GameWorkspace";
 import { useSubscription } from "@/hooks/useSubscription";
 import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
 import { PromptBar } from "@/components/ui/PromptBar";
@@ -698,6 +701,73 @@ function TemplateCard({
 
 /* ── Main dashboard ───────────────────────────────────────────────────── */
 
+/**
+ * Inline game studio for the dashboard's game mode: when a game project is
+ * created here, it builds right here (same GameWorkspace as the standalone
+ * studio route) instead of redirecting the user to another workplace.
+ */
+function GameStudioInline({ projectId, onBack }: { projectId: string; onBack: () => void }) {
+  const qc = useQueryClient();
+  const projectQ = useQuery({
+    queryKey: ["project", projectId],
+    queryFn: () => getProject({ data: { id: projectId } }),
+  });
+  const gameQ = useQuery({
+    queryKey: ["game-project", projectId],
+    queryFn: () => getGameByProjectId({ data: { projectId } }),
+  });
+  const [html, setHtml] = useState<string>("");
+
+  useEffect(() => {
+    if (projectQ.data?.preview_html) setHtml(projectQ.data.preview_html);
+  }, [projectQ.data?.preview_html]);
+
+  // Brand-new game: auto-start from its enriched brief (the plan wizard
+  // already folded the answers into the prompt — build at once, no questions).
+  const seedPrompt =
+    projectQ.data?.prompt && !projectQ.data?.preview_html ? projectQ.data.prompt : null;
+
+  const onSite = (site: BuiltSite) => {
+    setHtml(site.html);
+    qc.invalidateQueries({ queryKey: ["project", projectId] });
+    qc.invalidateQueries({ queryKey: ["games"] });
+    qc.invalidateQueries({ queryKey: ["game-project", projectId] });
+  };
+
+  if (gameQ.isLoading || projectQ.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#111111]">
+        <div className="flex items-center gap-3 text-sm text-zinc-400">
+          <span className="h-2 w-2 animate-ping rounded-full bg-violet-400" />
+          Opening the game studio…
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#111111] text-white">
+      <button
+        type="button"
+        onClick={onBack}
+        className="fixed left-4 top-4 z-50 rounded-full border border-white/10 bg-black/60 px-3 py-1.5 text-xs text-zinc-300 backdrop-blur transition hover:bg-black/90 hover:text-white"
+      >
+        ← Games
+      </button>
+      <GameWorkspace
+        projectId={projectId}
+        projectName={projectQ.data?.name ?? (gameQ.data?.title || "Game Project")}
+        projectPrompt={projectQ.data?.prompt ?? gameQ.data?.plan?.concept}
+        game={gameQ.data ?? null}
+        initialPrompt={seedPrompt}
+        html={html || projectQ.data?.preview_html || ""}
+        onSite={onSite}
+        onVerifiedEdit={() => qc.invalidateQueries({ queryKey: ["project", projectId] })}
+      />
+    </div>
+  );
+}
+
 function DashboardHome() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
@@ -788,15 +858,21 @@ function DashboardHome() {
   // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
   const [mode, setMode] = useState<"normal" | "game">("normal");
   const { isPro, loading: subLoading } = useSubscription();
+  // When a game project is created from the dashboard's game mode, build it
+  // right here instead of redirecting to another workplace.
+  const [buildingProjectId, setBuildingProjectId] = useState<string | null>(null);
 
   // Game mode = full-site takeover: the whole page becomes the Game Builder
   // portal (dark #111111 world with its own header; "Dashboard" link returns
   // to normal mode). Free users get the full-page lock screen instead.
   if (mode === "game") {
+    if (buildingProjectId) {
+      return <GameStudioInline projectId={buildingProjectId} onBack={() => setBuildingProjectId(null)} />;
+    }
     return (
       <div className="min-h-screen bg-[#111111] text-white">
         <CommandPalette />
-        <GameBuilderPage />
+        <GameBuilderPage onProjectCreated={setBuildingProjectId} />
       </div>
     );
   }

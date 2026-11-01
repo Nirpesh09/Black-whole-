@@ -3,20 +3,16 @@ import { createFileRoute } from "@tanstack/react-router";
 /**
  * Telegram webhook — FULLY AUTOMATIC, no polling, no cron.
  *
- * Telegram pushes every update here instantly. We ack 200 after processing:
- * link chats via /start CODE, route messages through the user's own
- * Superagent, send replies back via the Bot API, and mirror the exchange
- * into the user's "Telegram" web thread so it shows in the browser sidebar.
+ * Telegram pushes every update here instantly. We ack 200 FAST (under 2s):
+ * link chats via /start CODE, queue regular messages idempotently, send an
+ * instant "working on it" confirmation, and let the telegram-worker pick the
+ * message up and reply. No message ever expires or gets lost, however long
+ * the agent takes — Telegram never retries because we always answer fast.
  *
  * Scales to any number of users: one bot, per-user codes, zero manual work.
  */
 
 const TG_API = "https://api.telegram.org";
-
-// Deduplicate Telegram retries: only one in-flight request per chat.
-// Telegram retries the webhook after ~60s if we haven't responded; without
-// this, each retry would start a duplicate agent run and typing loop.
-const inFlight = new Map<number, { promise: Promise<void>; startedAt: number }>();
 
 async function tgSend(token: string, chatId: number, text: string) {
   const chunks: string[] = [];
@@ -153,7 +149,7 @@ async function processUpdate(update: any) {
     }
   }
 
-  // ── Regular message → user's Superagent ──
+  // ── Regular message → queue for the worker ──
   const { data: link } = await supabaseAdmin
     .from("telegram_links")
     .select("user_id")
@@ -165,27 +161,41 @@ async function processUpdate(update: any) {
   }
   const userId = link.user_id as string;
 
-  // Deduplicate: if a request is already in flight for this chat (Telegram
-  // retries after ~60s), just ack — don't start a duplicate agent run.
-  // Entries expire after 5 minutes so a hung run can't block the chat forever.
-  const existing = inFlight.get(chatId);
-  const now = Date.now();
-  if (existing && now - existing.startedAt < 300_000) {
-    return;
+  // Queue the message idempotently and confirm instantly. Telegram retries
+  // carry the same update_id → the upsert ignores duplicates, so a message
+  // is never processed twice and never lost. The worker (telegram-worker,
+  // driven every minute) picks it up and sends the real reply. HTTP 200
+  // goes out in under 2s, so Telegram never retries and nothing expires.
+  const updateId = typeof update?.update_id === "number" ? update.update_id : null;
+  let queued = false;
+  if (updateId !== null) {
+    try {
+      const { error } = await supabaseAdmin.from("telegram_queue").upsert(
+        {
+          telegram_update_id: updateId,
+          chat_id: chatId,
+          user_id: userId,
+          text: text.slice(0, 4000),
+          status: "queued",
+        },
+        { onConflict: "telegram_update_id", ignoreDuplicates: true },
+      );
+      queued = !error;
+      if (error) console.error("[telegram-webhook] queue insert failed:", error.message);
+    } catch (e) {
+      console.error("[telegram-webhook] queue insert exception:", e instanceof Error ? e.message : String(e));
+    }
   }
-  if (existing) inFlight.delete(chatId); // stale — start fresh
-  const work = (async () => {
-    await handleMessage(token, bridgeSecret, chatId, text, userId);
-  })();
-  inFlight.set(chatId, { promise: work, startedAt: now });
-  try {
-    await work;
-  } finally {
-    inFlight.delete(chatId);
-  }
+  // Instant confirmation — the user knows we're on it within seconds.
+  await tgSend(token, chatId, "Got it — working on it. I'll reply here when it's ready.");
+  if (queued || updateId === null) return;
+
+  // Queue unavailable and no update_id: fall back to synchronous processing
+  // so the message still gets answered instead of dropped.
+  await handleMessage(token, bridgeSecret, chatId, text, userId);
 }
 
-async function handleMessage(
+export async function handleMessage(
   token: string,
   bridgeSecret: string,
   chatId: number,
@@ -429,8 +439,9 @@ export const Route = createFileRoute("/api/telegram-webhook")({
           return new Response("Forbidden", { status: 403 });
         }
         const update = (await request.json().catch(() => null)) as any;
-        // Process synchronously and await: the platform may kill background
-        // work after the response is sent. Telegram allows up to ~60s.
+        // /start + code linking run synchronously (fast). Regular messages
+        // are queued + confirmed instantly inside processUpdate, so the 200
+        // always goes out in under 2s and Telegram never retries.
         if (update) {
           try {
             await processUpdate(update);

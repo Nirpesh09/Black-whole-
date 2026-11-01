@@ -256,10 +256,10 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
             "Content-Type": "application/json",
             Authorization: `Bearer ${tokenRef.current}`,
           },
-          body: { messages, agentId },
+          body: { messages, agentId, threadId: search.thread ?? undefined },
         }),
       }),
-    [agentId],
+    [agentId, search.thread],
   );
 
   const { messages, sendMessage, status, stop } = useChat({ transport, messages: initialMessages });

@@ -37,6 +37,7 @@ import { SKILLS, getSkill, skillListForPrompt } from "@/lib/superagent-skills.se
 type Body = {
   messages?: UIMessage[];
   agentId?: string;
+  threadId?: string;
   model?: string;
   reasoning?: "standard" | "deep" | "expert";
 };
@@ -74,6 +75,7 @@ function sanitize(messages: UIMessage[]): UIMessage[] {
 const superagentBodySchema = z.object({
   messages: z.array(z.unknown()).max(200).optional(),
   agentId: z.string().min(1).max(100).optional(),
+  threadId: z.string().uuid().optional(),
   model: z.string().max(200).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
 });
@@ -655,9 +657,25 @@ export const Route = createFileRoute("/api/superagent-chat")({
           onFinish: async ({ responseMessage }) => {
             if (!body.agentId) return;
             try {
+              // Every conversation is recorded as a thread so the user can
+              // open it from the sidebar on any device. Use the client's
+              // thread when given; otherwise auto-create one titled from the
+              // first user message.
+              let threadId = body.threadId ?? null;
+              if (!threadId) {
+                const firstUser = [...messages].reverse().find((m) => m.role === "user");
+                const title = (firstUser ? textOf(firstUser) : "").slice(0, 60) || "New chat";
+                const { data: created } = await supabase
+                  .from("agent_threads")
+                  .insert({ agent_id: body.agentId, user_id: userId, title })
+                  .select("id")
+                  .single();
+                threadId = (created as { id?: string } | null)?.id ?? null;
+              }
               const lastUser = [...messages].reverse().find((m) => m.role === "user");
               if (lastUser) {
                 await supabase.from("agent_messages").insert({
+                  thread_id: threadId,
                   agent_id: body.agentId,
                   user_id: userId,
                   role: "user",
@@ -667,12 +685,19 @@ export const Route = createFileRoute("/api/superagent-chat")({
               }
               if (responseMessage) {
                 await supabase.from("agent_messages").insert({
+                  thread_id: threadId,
                   agent_id: body.agentId,
                   user_id: userId,
                   role: "assistant",
                   content: textOf(responseMessage),
                   tool_calls: JSON.parse(JSON.stringify(responseMessage.parts ?? [])),
                 });
+              }
+              if (threadId) {
+                await supabase
+                  .from("agent_threads")
+                  .update({ updated_at: new Date().toISOString() })
+                  .eq("id", threadId);
               }
             } catch (e) {
               console.error("superagent-chat persist error", e);

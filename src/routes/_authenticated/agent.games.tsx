@@ -443,7 +443,7 @@ function MyGameCard({ g, onChanged }: { g: MyGameRow; onChanged: () => void }) {
 }
 
 /* ── Page ──────────────────────────────────────────────────────────────── */
-export function GameBuilderPage() {
+export function GameBuilderPage({ onProjectCreated }: { onProjectCreated?: (projectId: string) => void } = {}) {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const listFn = useServerFn(listGames);
@@ -578,6 +578,13 @@ export function GameBuilderPage() {
         },
       })) as { id: string };
       setWizard(null);
+      // When embedded (e.g. dashboard game mode), let the host decide where
+      // the new project opens — stay where the user is instead of yanking
+      // them to another workplace.
+      if (onProjectCreated) {
+        onProjectCreated(project.id);
+        return;
+      }
       navigate({
         to: "/agent/games/build/$projectId",
         params: { projectId: project.id },
