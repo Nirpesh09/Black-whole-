@@ -567,10 +567,10 @@ function DashboardHome() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-black text-white">
-      {/* Hero-style background: grid + radial glow (visual only, no text) */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-x-0 top-0 h-[600px] opacity-80 bg-[linear-gradient(to_right,#333_1px,transparent_1px),linear-gradient(to_bottom,#333_1px,transparent_1px)] bg-[size:6rem_5rem] [mask-image:radial-gradient(ellipse_80%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
-        <div className="absolute left-1/2 top-[380px] h-[500px] w-[120%] max-w-none -translate-x-1/2 rounded-[100%] bg-[radial-gradient(closest-side,rgba(255,255,255,0.09),transparent)]" />
+      {/* Hero-style background (from Hero component: gradient base + grid + radial accent) */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,#000,#0000_30%,#898e8e_78%,#ffffff_99%)]">
+        <div className="absolute inset-x-0 top-0 h-[600px] w-full opacity-80 bg-[linear-gradient(to_right,#333_1px,transparent_1px),linear-gradient(to_bottom,#333_1px,transparent_1px)] bg-[size:6rem_5rem] [mask-image:radial-gradient(ellipse_80%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
+        <div className="absolute left-1/2 top-[520px] h-[500px] w-[1100px] max-w-none -translate-x-1/2 rounded-[100%] bg-black bg-[radial-gradient(closest-side,#000_82%,#ffffff)] opacity-90" />
       </div>
       <TopBar
         projects={projectList}
