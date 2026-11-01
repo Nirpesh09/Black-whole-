@@ -95,6 +95,18 @@ function BlogPostPage() {
         </span>
       </div>
 
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]" style={{ color: P.muted }}>
+        <span>
+          Written by <span className="font-semibold" style={{ color: P.text }}>Nirpesh</span>, founder of Black Whole
+        </span>
+        <span aria-hidden>·</span>
+        <span>Every step here was run before it was written</span>
+        <span aria-hidden>·</span>
+        <Link to="/editorial" className="font-semibold underline" style={{ color: P.orange }}>
+          Editorial policy
+        </Link>
+      </div>
+
       <AdUnit slot="7391204865" format="auto" className="my-6" />
 
       <div className="space-y-2">

@@ -55,6 +55,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/blog/website-mistakes-small-businesses-make", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
           { path: "/blog/what-is-vibe-coding", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
           { path: "/blog/maintaining-your-ai-built-website", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
+          { path: "/editorial", lastmod: "2026-11-01", changefreq: "monthly", priority: "0.7" },
           { path: "/faq", changefreq: "monthly", priority: "0.8" },
           { path: "/people", changefreq: "weekly", priority: "0.6" },
           { path: "/contact", changefreq: "monthly", priority: "0.7" },
