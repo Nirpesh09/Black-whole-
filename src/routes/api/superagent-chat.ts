@@ -154,8 +154,13 @@ export const Route = createFileRoute("/api/superagent-chat")({
         // stream used to run ONCE on chain[0] alone, so a dead head provider
         // (AgentRouter heads the deep chain) killed every long Telegram
         // message in seconds with no fallback — the same bug build-chat
-        // already fixed on its own stream. Attempt up to 3 candidates.
-        const candidates = (routed.chain.length ? [...routed.chain] : [routed.modelId]).slice(0, 3);
+        // already fixed on its own stream. Walk the WHOLE chain, not just
+        // the first 3: the deep chain's free pool tiers rate-limit often,
+        // and the tail ("max") runs on the project's own Google key, so it
+        // is the reliable last resort. Fast failures are cheap and each
+        // failed candidate is cooled down, so a longer walk only costs time
+        // when several providers are degraded at once.
+        const candidates = routed.chain.length ? [...routed.chain] : [routed.modelId];
 
         const tools: ToolSet = {
           web_search: tool({
