@@ -21,3 +21,4 @@
 - Browser automation drivers load only inside browser actions with guarded failures; a driver initialization error must never prevent unrelated website pages from opening.
 - The product splits across two hosts via src/lib/app-host.ts: blackwhole.online/www serve pre-signup marketing pages while app.blackwhole.online serves auth and the signed-in app; host checks must return false on previews so single-origin preview behavior never changes.
 - Games are 3D by default (src/lib/game-mode.ts decides 2D only on explicit request) and load three.js only from the self-hosted public/vendor/three copy via import map; game iframes run offline with no CDNs.
+- Standalone project settings escape the workspace detail route's nesting because that page has no child outlet; saved Superagent history consumes server-mapped UI message parts and seeds the SDK with its messages option to preserve text and tool results.

@@ -23,8 +23,15 @@ import {
 } from "@/lib/integration-keys.functions";
 import { INTEGRATIONS, type IntegrationDef } from "@/lib/integration-catalog";
 
-export const Route = createFileRoute("/_authenticated/workspace/$projectId/settings")({
-  head: () => ({ meta: [{ title: "Project Settings — Black Whole" }] }),
+export const Route = createFileRoute("/_authenticated/workspace/$projectId_/settings")({
+  head: () => ({ meta: [
+    { title: "Project Settings — Black Whole" },
+    { name: "description", content: "Manage users, analytics, integrations, secrets, domains and publishing for your Black Whole project." },
+    { property: "og:title", content: "Project Settings — Black Whole" },
+    { property: "og:description", content: "Manage users, analytics, integrations, secrets, domains and publishing for your Black Whole project." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ProjectSettingsPage,
 });
 
@@ -247,7 +254,7 @@ function DatabaseSection({ projectId }: { projectId: string }) {
     queryFn: () => listConfigsFn({ data: { projectId } }),
   });
   const secretKeys = new Set(((secretsData as any)?.secrets ?? []).map((s: any) => s.key));
-  const configMap = new Map(((configsData as any)?.configs ?? []).map((c: any) => [c.key, c.value]));
+  const configMap = new Map<string, string>(((configsData as any)?.configs ?? []).map((c: { key: string; value: string }) => [c.key, c.value]));
   const provider = configMap.get("DB_PROVIDER") ?? null;
   const sbUrlSaved = configMap.get("SUPABASE_URL") ?? null;
   const sbConnected = !!sbUrlSaved && secretKeys.has("SUPABASE_ANON_KEY");
