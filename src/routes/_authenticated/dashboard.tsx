@@ -132,118 +132,112 @@ function ShaderBackground({
   scale = 0.5,
 }) {
   const containerRef = useRef(null);
-  const p5InstanceRef = useRef(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    let isCancelled = false;
-    let sketchInstance = null;
+    const container = containerRef.current;
+    if (!container) return;
 
-    // Check WebGL support
-    const checkWebGLSupport = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        return !!(
-          window.WebGLRenderingContext && 
-          (canvas.getContext('webgl') || canvas.getContext('experimental-webgl'))
-        );
-      } catch (e) {
-        return false;
-      }
-    };
+    const canvas = document.createElement('canvas');
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.display = 'block';
+    container.appendChild(canvas);
 
-    if (!checkWebGLSupport()) {
-      setError("WebGL is not supported in your browser");
+    let gl = null;
+    try {
+      gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    } catch (e) {
+      setError('WebGL is not supported in your browser');
+      return;
+    }
+    if (!gl) {
+      setError('WebGL is not supported in your browser');
       return;
     }
 
-    import('p5').then((P5Module) => {
-      if (isCancelled) return;
-      const P5 = P5Module.default || P5Module;
-
-      const sketch = (p) => {
-        let shaderProg;
-        let timeOffset;
-        let isShaderValid = false;
-
-        p.setup = () => {
-          // Create canvas with explicit dimensions if parent isn't ready
-          const canvas = p.createCanvas(
-            containerRef.current?.offsetWidth || window.innerWidth, 
-            containerRef.current?.offsetHeight || window.innerHeight, 
-            p.WEBGL
-          );
-          
-          if (containerRef.current) {
-            canvas.parent(containerRef.current);
-          }
-          
-          p.noStroke();
-          
-          try {
-            shaderProg = p.createShader(vertShader, fragShader);
-            timeOffset = p.random() * 100;
-            isShaderValid = true;
-          } catch (e) {
-            console.error('Shader compilation error:', e);
-            setError('Failed to compile shader: ' + e.message);
-          }
-        };
-
-        p.draw = () => {
-          if (!isShaderValid) {
-            // Draw fallback if shader failed
-            p.background(0);
-            return;
-          }
-          
-          try {
-            p.shader(shaderProg);
-            
-            // Set uniforms with proper error handling
-            shaderProg.setUniform('u_resolution', [p.width, p.height]);
-            shaderProg.setUniform('u_time', p.millis() / 1000 + timeOffset);
-            shaderProg.setUniform('uScale', scale);
-            
-            // Draw full-screen quad
-            p.rectMode(p.CENTER);
-            p.rect(0, 0, p.width, p.height);
-          } catch (e) {
-            console.error('Shader render error:', e);
-            isShaderValid = false;
-            setError('Error rendering shader: ' + e.message);
-          }
-        };
-
-        p.windowResized = () => {
-          if (containerRef.current) {
-            p.resizeCanvas(
-              containerRef.current.offsetWidth, 
-              containerRef.current.offsetHeight
-            );
-          } else {
-            p.resizeCanvas(window.innerWidth, window.innerHeight);
-          }
-        };
-      };
-
-      try {
-        sketchInstance = new P5(sketch);
-        p5InstanceRef.current = sketchInstance;
-      } catch (e) {
-        console.error('P5 initialization error:', e);
-        setError('Failed to initialize p5.js: ' + e.message);
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(sh) || 'shader compile failed');
       }
-    }).catch((err) => {
-      console.error('Failed to load p5:', err);
-      setError('Failed to load p5.js library: ' + err.message);
-    });
+      return sh;
+    };
+
+    let prog;
+    try {
+      const vs = compile(gl.VERTEX_SHADER, vertShader);
+      const fs = compile(gl.FRAGMENT_SHADER, fragShader);
+      prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(prog) || 'program link failed');
+      }
+    } catch (e) {
+      console.error('Shader error:', e);
+      setError('Failed to compile shader: ' + e.message);
+      return;
+    }
+
+    gl.useProgram(prog);
+
+    // Full-screen quad
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+      -1, -1, 0, 0,
+       1, -1, 1, 0,
+      -1,  1, 0, 1,
+       1,  1, 1, 1,
+    ]), gl.STATIC_DRAW);
+
+    const aPos = gl.getAttribLocation(prog, 'aPosition');
+    const aTex = gl.getAttribLocation(prog, 'aTexCoord');
+    gl.enableVertexAttribArray(aPos);
+    gl.enableVertexAttribArray(aTex);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 16, 0);
+    gl.vertexAttribPointer(aTex, 2, gl.FLOAT, false, 16, 8);
+
+    const uRes = gl.getUniformLocation(prog, 'u_resolution');
+    const uTime = gl.getUniformLocation(prog, 'u_time');
+    const uScale = gl.getUniformLocation(prog, 'uScale');
+
+    const timeOffset = Math.random() * 100;
+    let raf = 0;
+    let cancelled = false;
+
+    const resize = () => {
+      const w = container.offsetWidth || window.innerWidth;
+      const h = container.offsetHeight || window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const start = performance.now();
+    const draw = () => {
+      if (cancelled) return;
+      const t = (performance.now() - start) / 1000 + timeOffset;
+      gl.uniform2f(uRes, canvas.width, canvas.height);
+      gl.uniform1f(uTime, t);
+      gl.uniform1f(uScale, scale);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
 
     return () => {
-      isCancelled = true;
-      if (p5InstanceRef.current) {
-        p5InstanceRef.current.remove();
-      }
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      if (canvas.parentNode === container) container.removeChild(canvas);
     };
   }, [scale]);
 
@@ -257,11 +251,11 @@ function ShaderBackground({
         style={{ width: '100%', height: '100%' }}
       />
       {error && (
-        <div style={{ 
-          position: 'fixed', 
-          bottom: 10, 
-          left: 10, 
-          background: 'rgba(255,0,0,0.7)', 
+        <div style={{
+          position: 'fixed',
+          bottom: 10,
+          left: 10,
+          background: 'rgba(255,0,0,0.7)',
           padding: '10px',
           color: 'white',
           zIndex: 1000
