@@ -124,7 +124,14 @@ void main() {
   float gray = mix(n1, n2, 0.5) * 0.5 + 0.5;
 
   float d = step(Bayer32(gl_FragCoord.xy * uScale), gray);
-  gl_FragColor = vec4(vec3(d), 1.0);
+  vec3 col = vec3(d);
+
+  // Smooth black <-> white breathing animation (user-ordered 2026-11-01)
+  float breathe = 0.5 + 0.5 * sin(u_time * 0.3);
+  breathe = smoothstep(0.0, 1.0, breathe);
+  col = mix(col, vec3(1.0) - col, breathe);
+
+  gl_FragColor = vec4(col, 1.0);
 }`;
 
 function ShaderBackground({
