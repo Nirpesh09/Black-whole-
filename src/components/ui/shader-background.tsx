@@ -102,13 +102,6 @@ export default function ShaderBackground({
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // If user prefers reduced motion, do nothing
-    if (typeof window !== 'undefined' && 
-        window.matchMedia && 
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-
     let isCancelled = false;
     let sketchInstance = null;
 
