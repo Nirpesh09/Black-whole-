@@ -3621,11 +3621,13 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
 
 /* ── Global click-life (21st.dev style) ─────────────────────────────────── */
 
-/* Every button presses down slightly when clicked — site-wide tactile feel. */
+/* Keep click feedback contained. Do not scale the button itself: scaling the
+   control changes its layout box and makes buttons visibly jump or stretch on
+   touch devices. The ripple and gloss provide the feedback instead. */
 button:not(:disabled):active,
 a[href]:active,
 [role='button']:active {
-  transform: scale(0.96);
+  transform: none;
 }
 
 /* Ripple spawned by ClickFX on every button/link click. */

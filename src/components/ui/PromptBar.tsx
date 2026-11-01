@@ -13,6 +13,10 @@ import {
   Scale,
   Lightbulb,
   Hammer,
+  Globe2,
+  Smartphone,
+  Chrome,
+  PanelsTopLeft,
   ListChecks,
   type LucideIcon,
 } from "lucide-react";
@@ -20,6 +24,15 @@ import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hook
 import { cn } from "@/lib/utils";
 
 type PanelId = "add" | "layout" | "color" | "mode" | "reasoning" | null;
+
+type BuildTarget = "web" | "mobile" | "extension" | "landing";
+
+const BUILD_TARGETS: { id: BuildTarget; label: string; hint: string; icon: LucideIcon }[] = [
+  { id: "web", label: "Web app", hint: "Full browser product", icon: Globe2 },
+  { id: "mobile", label: "Mobile application", hint: "Responsive mobile-first app", icon: Smartphone },
+  { id: "extension", label: "Chrome extension", hint: "Manifest and popup flow", icon: Chrome },
+  { id: "landing", label: "Landing page", hint: "Focused marketing page", icon: PanelsTopLeft },
+];
 
 // No dictation mic in the bar: typing is the input here.
 
@@ -94,6 +107,7 @@ export function PromptBar({
   const [openPanel, setOpenPanel] = useState<PanelId>(null);
   const [layout, setLayout] = useState<"compact" | "wide">(defaultLayout);
   const [accent, setAccent] = useState(DEFAULT_ACCENTS[0]);
+  const [buildTarget, setBuildTarget] = useState<BuildTarget>("web");
 
   const rootRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -140,7 +154,8 @@ export function PromptBar({
 
   const handleSubmit = () => {
     if (!ready) return;
-    onSubmit(trimmed);
+    const target = BUILD_TARGETS.find((item) => item.id === buildTarget);
+    onSubmit(`${target?.label ?? "Web app"} build: ${trimmed}`);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -197,7 +212,33 @@ export function PromptBar({
         className,
       )}
     >
-      <div className="rounded-[22px] bg-muted p-6 pb-5">
+      <div className="rounded-[22px] bg-muted p-5 pb-5 sm:p-6 sm:pb-5">
+        <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="What are you building">
+          {BUILD_TARGETS.map((target) => {
+            const Icon = target.icon;
+            const selected = buildTarget === target.id;
+            return (
+              <button
+                key={target.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                title={target.hint}
+                onClick={() => setBuildTarget(target.id)}
+                data-no-gloss
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  selected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                )}
+              >
+                <Icon size={14} />
+                {target.label}
+              </button>
+            );
+          })}
+        </div>
         <label htmlFor="prompt-bar-input" className="sr-only">
           {placeholder}
         </label>
@@ -211,7 +252,7 @@ export function PromptBar({
           rows={1}
           aria-label={placeholder}
           aria-invalid={overLimit}
-          className="mb-6 min-h-[88px] max-h-[300px] w-full resize-none overflow-y-auto bg-transparent text-[17px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="mb-6 min-h-[132px] max-h-[360px] w-full resize-none overflow-y-auto bg-transparent text-[17px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
