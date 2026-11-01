@@ -192,7 +192,10 @@ function chainFor(routeClass: RouteClass): string[] {
         "power",
       ];
     case "deep":
-      return [...poolInOrder(["agentrouter", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]), "max"];
+      // "max" is the frontier pick but its backing quota can run dry (seen
+      // 429ing on the project's Google key); "power" is the proven-working
+      // last resort so a long message never dies when the pools are down.
+      return [...poolInOrder(["agentrouter", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]), "max", "power"];
     case "game":
       return [];
   }

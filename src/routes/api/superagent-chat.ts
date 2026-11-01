@@ -670,28 +670,31 @@ export const Route = createFileRoute("/api/superagent-chat")({
                 // fast failure of this candidate, same as a dead stream.
                 streamErrorMessage = describeAiError(err, attemptModelId).message;
               }
-              if (provider) {
-                const result = streamText({
-                  model: provider,
-                  system,
-                  messages: modelMessages,
-                  tools,
-                  stopWhen: stepCountIs(40),
-                  providerOptions: getModelProviderOptions(attemptModelId, body.reasoning) as never,
-                  abortSignal: AbortSignal.timeout(600_000),
-                  onError: ({ error }: { error: unknown }) => {
-                    console.error("[superagent-chat] streamText error", attemptModelId, error);
-                  },
-                });
-                await writer.merge(
-                  result.toUIMessageStream({
-                    onError: (error: unknown) => {
-                      streamErrorMessage = describeAiError(error, attemptModelId).message;
-                      return streamErrorMessage;
-                    },
-                  }),
-                );
+              if (!provider) {
+                // Candidate not configured on this deploy: skip it fast and
+                // try the next one instead of stopping the whole loop.
+                continue;
               }
+              const result = streamText({
+                model: provider,
+                system,
+                messages: modelMessages,
+                tools,
+                stopWhen: stepCountIs(40),
+                providerOptions: getModelProviderOptions(attemptModelId, body.reasoning) as never,
+                abortSignal: AbortSignal.timeout(600_000),
+                onError: ({ error }: { error: unknown }) => {
+                  console.error("[superagent-chat] streamText error", attemptModelId, error);
+                },
+              });
+              await writer.merge(
+                result.toUIMessageStream({
+                  onError: (error: unknown) => {
+                    streamErrorMessage = describeAiError(error, attemptModelId).message;
+                    return streamErrorMessage;
+                  },
+                }),
+              );
               if (!streamErrorMessage) break;
               // Fast failure on this candidate: cool it down so the dead head
               // is skipped on the next call, then try the next provider.
