@@ -89,7 +89,7 @@ function RotatingHeadline() {
       <AnimatePresence mode="wait">
         <motion.span
           key={index}
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -24 }}
           transition={{ duration: 0.45, ease: "easeOut" }}
@@ -223,7 +223,7 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
+            initial={false}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
@@ -425,7 +425,7 @@ function TemplateCard({
   const reduceMotion = useReducedMotion();
   return (
     <motion.button
-      initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+      initial={false}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       whileHover={reduceMotion ? undefined : { y: -4 }}
@@ -579,7 +579,7 @@ function DashboardHome() {
       <main className="relative z-10 mx-auto max-w-6xl px-6">
         {/* ── Hero: prompt-first ── */}
         <motion.section
-          initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+          initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
           className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center"
@@ -626,7 +626,7 @@ function DashboardHome() {
 
         {/* ── Templates (on scroll) ── */}
         <motion.section
-          initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+          initial={false}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.5, ease: "easeOut" }}
@@ -659,14 +659,14 @@ function DashboardHome() {
 
         {/* ── Brand section ── */}
         <motion.section
-          initial={reduceMotion ? false : { opacity: 0, y: 40 }}
+          initial={false}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.7, ease: "easeOut" }}
           className="relative -mx-6 flex flex-col items-center justify-center border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-20 sm:py-28 text-center"
         >
           <motion.h2
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
+            initial={false}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8, ease: "easeOut" }}
@@ -686,7 +686,7 @@ function DashboardHome() {
             ].map((f, i) => (
               <motion.div
                 key={f.title}
-                initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: i * 0.12, ease: "easeOut" }}
