@@ -566,9 +566,11 @@ function DashboardHome() {
   }
 
   return (
-    <div className="min-h-screen text-white">
-      {/* Full-screen shader background */}
-      <ShaderBackground />
+    <div className="relative min-h-screen overflow-hidden bg-[#08090d] text-white">
+      {/* Full-page shader layer behind every dashboard section. */}
+      <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
+        <ShaderBackground className="h-full w-full opacity-95" />
+      </div>
       <TopBar
         projects={projectList}
         mode={mode}
