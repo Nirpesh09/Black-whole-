@@ -147,8 +147,53 @@ function HomePage() {
   const footBtn =
     "rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white";
 
+  // Structured data for rich results: who we are, what the product is, and the
+  // site itself. Search engines read this for brand panels and app rich results.
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "Black Whole",
+      alternateName: "Black Whole AI",
+      url: "https://blackwhole.online",
+      logo: "https://blackwhole.online/favicon.png",
+      description:
+        "Black Whole is an AI superagent with a real computer that builds websites, games and apps from plain words.",
+      foundingLocation: { "@type": "Place", name: "Rewari, Haryana, India" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "Black Whole AI",
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Web",
+      url: "https://blackwhole.online",
+      description:
+        "One superagent with a real computer: describe an idea in plain words and it builds, previews and publishes real websites, games and apps.",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free tier available" },
+      featureList: [
+        "Build websites from plain-language prompts",
+        "Create games and apps with AI",
+        "Live preview and one-click publishing",
+        "Bring your own AI model or use the free tier",
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Black Whole",
+      url: "https://blackwhole.online",
+      inLanguage: "en",
+      publisher: { "@type": "Organization", name: "Black Whole" },
+    },
+  ];
+
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       {/* Upper-side menu: three lines, opening downward as a big strip. */}
       <div className="fixed right-4 top-4 z-50 sm:right-6 sm:top-6">
         <button
