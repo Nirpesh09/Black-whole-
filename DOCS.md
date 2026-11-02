@@ -266,7 +266,7 @@ Before building, Warp can ask the user 1-3 clarifying questions (rendered as `Cl
 
 ### How it works
 
-AdSense is **consent-gated** — the script is only injected after the user accepts advertising cookies via the CookieBanner.
+The AdSense loader is **server-rendered in the document head** (plus the `google-adsense-account` verification meta tag). Google's crawler only reads the served HTML, so a post-hydration injection made the site look like it had no AdSense code at all. Ad **requests** stay consent-gated: Consent Mode v2 defaults every signal to denied and the `<ins>` slots only render after the CookieBanner is accepted.
 
 ```
 User visits → CookieBanner shown
@@ -283,7 +283,7 @@ User visits → CookieBanner shown
 | `public/ads.txt` | **Required.** Authorises Google to serve ads on this domain. Must be at `https://yourdomain.com/ads.txt`. |
 | `src/components/ads/CookieBanner.tsx` | Consent UI. Exports `hasAdConsent()` and `setConsentLevel()`. |
 | `src/components/ads/AdUnit.tsx` | Reusable `<ins class="adsbygoogle">` wrapper. |
-| `src/routes/__root.tsx` | Injects AdSense `<script>` on consent via `useEffect` + `warp:consent` event. |
+| `src/routes/__root.tsx` | Renders the AdSense `<script>` and `google-adsense-account` meta in the SSR head; ad slots gate on consent. |
 
 ### Using AdUnit in a page
 
