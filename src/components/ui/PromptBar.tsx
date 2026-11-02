@@ -192,12 +192,12 @@ export function PromptBar({
       ref={rootRef}
       style={{ ["--pb-accent" as string]: accent }}
       className={cn(
-        "prompt-bar-glow relative mx-auto w-full rounded-[24px] p-[2px] transition-[max-width] duration-500",
-        layout === "wide" ? "max-w-[760px]" : "max-w-[620px]",
+        "relative mx-auto w-full border border-white/15 bg-black/35 p-[2px] transition-[max-width] duration-500",
+        layout === "wide" ? "max-w-[900px]" : "max-w-[680px]",
         className,
       )}
     >
-      <div className="rounded-[22px] bg-muted p-6 pb-5">
+      <div className="bg-muted/95 p-7 pb-6">
         <label htmlFor="prompt-bar-input" className="sr-only">
           {placeholder}
         </label>
@@ -211,7 +211,7 @@ export function PromptBar({
           rows={1}
           aria-label={placeholder}
           aria-invalid={overLimit}
-          className="mb-6 min-h-[88px] max-h-[300px] w-full resize-none overflow-y-auto bg-transparent text-[17px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="mb-6 min-h-[132px] max-h-[360px] w-full resize-none overflow-y-auto bg-transparent text-[17px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
