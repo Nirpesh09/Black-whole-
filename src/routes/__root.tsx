@@ -130,6 +130,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "Black Whole" },
       { name: "application-name", content: "Black Whole" },
       { name: "msapplication-TileColor", content: "#000000" },
+      // Google AdSense site-ownership verification. This must be in the
+      // server-rendered HTML (not injected after hydration), otherwise the
+      // AdSense crawler cannot see the tag and reports "We couldn't verify
+      // your site" / "AdSense code not found" on every check.
+      { name: "google-adsense-account", content: "ca-pub-3649936420461243" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -147,6 +152,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // visitor chooses in the cookie banner (CookieBanner pushes updates).
         // This must run before any Google tag (AdSense) is injected.
         children: `window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
+      },
+      {
+        // AdSense loader, server-rendered so Google's crawler always finds the
+        // code on the page (a consent-gated, post-hydration injection is
+        // invisible to it and triggers "AdSense code not found"). Ad requests
+        // stay gated on Consent Mode v2 below: ad_storage/ad_user_data default
+        // to DENIED and the ad slots themselves only render after consent.
+        src: "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3649936420461243",
+        async: true,
+        crossOrigin: "anonymous",
       },
       {
         type: "application/ld+json",
