@@ -50,6 +50,7 @@ export const listAppUsers = createServerFn({ method: "GET" })
     try {
       const { decryptConnectorKey } = await import("@/lib/connector-crypto.server");
       const serviceKey = decryptConnectorKey(encService);
+      if (!serviceKey) return { connected: false, users: [] };
       const res = await fetch(`${url.replace(/\/+$/, "")}/auth/v1/admin/users`, {
         headers: {
           apikey: serviceKey,

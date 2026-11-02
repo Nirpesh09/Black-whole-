@@ -44,7 +44,7 @@ function SuperagentTopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) 
         <PanelLeft className="h-5 w-5" />
       </button>
       <Link to="/" className="flex items-center gap-2">
-        <WarpWordmark className="h-6 w-auto" />
+        <WarpWordmark size={24} />
       </Link>
       <div className="ml-2 flex items-center gap-1.5">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2F5BFF] text-sm font-bold text-white">

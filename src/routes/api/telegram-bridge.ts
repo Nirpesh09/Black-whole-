@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { err, readJsonBody } from "@/lib/api";
+import { telegramLinks } from "@/lib/telegram-links.server";
 
 /**
  * Telegram <-> Superagent bridge (server side).
@@ -37,8 +38,7 @@ export const Route = createFileRoute("/api/telegram-bridge")({
           if (!code || !Number.isFinite(chatId)) {
             return err("bad_request", "Missing code or chat_id.", 400);
           }
-          const { data: row } = await supabaseAdmin
-            .from("telegram_links")
+          const { data: row } = await telegramLinks(supabaseAdmin)
             .select("user_id")
             .eq("code", code)
             .maybeSingle();
@@ -51,8 +51,7 @@ export const Route = createFileRoute("/api/telegram-bridge")({
             (user?.user?.user_metadata as any)?.name ||
             "there";
 
-          await supabaseAdmin
-            .from("telegram_links")
+          await telegramLinks(supabaseAdmin)
             .update({
               telegram_chat_id: chatId,
               telegram_username: String(body.username ?? "").replace(/^@/, "") || null,
@@ -71,8 +70,7 @@ export const Route = createFileRoute("/api/telegram-bridge")({
           if (!Number.isFinite(chatId) || !text) {
             return err("bad_request", "Missing chat_id or text.", 400);
           }
-          const { data: link } = await supabaseAdmin
-            .from("telegram_links")
+          const { data: link } = await telegramLinks(supabaseAdmin)
             .select("user_id")
             .eq("telegram_chat_id", chatId)
             .maybeSingle();
@@ -128,15 +126,16 @@ export const Route = createFileRoute("/api/telegram-bridge")({
           try {
             const { data: thread } = await supabaseAdmin
               .from("agent_threads")
-              .select("id")
+              .select("id, agent_id")
               .eq("user_id", userId)
               .order("updated_at", { ascending: false })
               .limit(1)
               .maybeSingle();
-            if (thread) {
+            const agentId = thread?.agent_id;
+            if (thread && agentId) {
               await supabaseAdmin.from("agent_messages").insert([
-                { thread_id: thread.id, user_id: userId, role: "user", content: text },
-                { thread_id: thread.id, user_id: userId, role: "assistant", content: reply },
+                { thread_id: thread.id, agent_id: agentId, user_id: userId, role: "user", content: text },
+                { thread_id: thread.id, agent_id: agentId, user_id: userId, role: "assistant", content: reply },
               ]);
               await supabaseAdmin
                 .from("agent_threads")

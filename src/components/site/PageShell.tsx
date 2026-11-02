@@ -28,7 +28,6 @@ const FOOTER: { label: string; to: string }[] = [
   { label: "Getting started", to: "/docs/getting-started" },
   { label: "Build a website with AI", to: "/guides/how-to-build-a-website-with-ai" },
   { label: "Blog", to: "/blog" },
-  { label: "Editorial policy", to: "/editorial" },
   { label: "FAQ", to: "/faq" },
   { label: "Help", to: "/help" },
   { label: "Changelog", to: "/changelog" },

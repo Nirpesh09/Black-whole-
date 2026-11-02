@@ -21,13 +21,12 @@ import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { telegramLinks } from "@/lib/telegram-links.server";
 import {
   resolveRoutedModelId,
   lastUserText,
   countUserTurns,
-  noteProviderFailure,
 } from "@/lib/ai-router.server";
-import { describeAiError } from "@/lib/ai-errors";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import {
   browserAct,
@@ -39,7 +38,6 @@ import { SKILLS, getSkill, skillListForPrompt } from "@/lib/superagent-skills.se
 type Body = {
   messages?: UIMessage[];
   agentId?: string;
-  threadId?: string;
   model?: string;
   reasoning?: "standard" | "deep" | "expert";
 };
@@ -77,7 +75,6 @@ function sanitize(messages: UIMessage[]): UIMessage[] {
 const superagentBodySchema = z.object({
   messages: z.array(z.unknown()).max(200).optional(),
   agentId: z.string().min(1).max(100).optional(),
-  threadId: z.string().uuid().optional(),
   model: z.string().max(200).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
 });
@@ -111,8 +108,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         let userId: string;
         if (bSec && rBSec && rBUser && rBSec === bSec) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: link } = await supabaseAdmin
-            .from("telegram_links")
+          const { data: link } = await telegramLinks(supabaseAdmin)
             .select("user_id")
             .eq("user_id", rBUser)
             .not("telegram_chat_id", "is", null)
@@ -139,7 +135,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         }
         // Superagent runs are always house runs: a stray connection id is
         // ignored here (BYOK opt-in is honored in build-chat only).
-        const routed = resolveRoutedModelId(
+        const modelId = resolveRoutedModelId(
           body.model?.startsWith("connection:")
             ? { ...body, model: undefined }
             : body,
@@ -149,18 +145,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           hasFiles: false,
           priorTurns: countUserTurns(messages),
           access: { isPro, isOwner: !!isOwner },
-        });
-        // Ordered provider fallback chain: chain[0] is the primary. This
-        // stream used to run ONCE on chain[0] alone, so a dead head provider
-        // (AgentRouter heads the deep chain) killed every long Telegram
-        // message in seconds with no fallback — the same bug build-chat
-        // already fixed on its own stream. Walk the WHOLE chain, not just
-        // the first 3: the deep chain's free pool tiers rate-limit often,
-        // and the tail ("max") runs on the project's own Google key, so it
-        // is the reliable last resort. Fast failures are cheap and each
-        // failed candidate is cooled down, so a longer walk only costs time
-        // when several providers are degraded at once.
-        const candidates = routed.chain.length ? [...routed.chain] : [routed.modelId];
+        }).modelId;
 
         const tools: ToolSet = {
           web_search: tool({
@@ -656,81 +641,23 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const stream = createUIMessageStream({
           originalMessages: messages,
           execute: async ({ writer }) => {
-            const modelMessages = await convertToModelMessages(sanitize(messages).slice(-30));
-            let streamErrorMessage: string | null = null;
-            for (let attempt = 0; attempt < candidates.length; attempt++) {
-              const attemptModelId = candidates[attempt];
-              const attemptStartedAt = Date.now();
-              streamErrorMessage = null;
-              let provider;
-              try {
-                provider = getModelProvider(attemptModelId);
-              } catch (err) {
-                // A provider that cannot even be constructed counts as a
-                // fast failure of this candidate, same as a dead stream.
-                streamErrorMessage = describeAiError(err, attemptModelId).message;
-              }
-              if (!provider) {
-                // Candidate not configured on this deploy: skip it fast and
-                // try the next one instead of stopping the whole loop.
-                continue;
-              }
-              const result = streamText({
-                model: provider,
-                system,
-                messages: modelMessages,
-                tools,
-                stopWhen: stepCountIs(40),
-                providerOptions: getModelProviderOptions(attemptModelId, body.reasoning) as never,
-                abortSignal: AbortSignal.timeout(600_000),
-                onError: ({ error }: { error: unknown }) => {
-                  console.error("[superagent-chat] streamText error", attemptModelId, error);
-                },
-              });
-              await writer.merge(
-                result.toUIMessageStream({
-                  onError: (error: unknown) => {
-                    streamErrorMessage = describeAiError(error, attemptModelId).message;
-                    return streamErrorMessage;
-                  },
-                }),
-              );
-              if (!streamErrorMessage) break;
-              // Fast failure on this candidate: cool it down so the dead head
-              // is skipped on the next call, then try the next provider.
-              // A slow failure (or no candidates left) ends the run here —
-              // never retry after real work may have landed.
-              noteProviderFailure(attemptModelId);
-              const failedFast = Date.now() - attemptStartedAt < 120_000;
-              const hasNext = attempt < candidates.length - 1;
-              if (!(failedFast && hasNext)) break;
-              console.error(
-                `[superagent-chat] provider ${attemptModelId} failed fast (${streamErrorMessage}); retrying on ${candidates[attempt + 1]}`,
-              );
-            }
+            const result = streamText({
+              model: getModelProvider(modelId),
+              system,
+              messages: await convertToModelMessages(sanitize(messages).slice(-30)),
+              tools,
+              stopWhen: stepCountIs(40),
+              providerOptions: getModelProviderOptions(modelId, body.reasoning) as never,
+              abortSignal: AbortSignal.timeout(600_000),
+            });
+            writer.merge(result.toUIMessageStream());
           },
           onFinish: async ({ responseMessage }) => {
             if (!body.agentId) return;
             try {
-              // Every conversation is recorded as a thread so the user can
-              // open it from the sidebar on any device. Use the client's
-              // thread when given; otherwise auto-create one titled from the
-              // first user message.
-              let threadId = body.threadId ?? null;
-              if (!threadId) {
-                const firstUser = [...messages].reverse().find((m) => m.role === "user");
-                const title = (firstUser ? textOf(firstUser) : "").slice(0, 60) || "New chat";
-                const { data: created } = await supabase
-                  .from("agent_threads")
-                  .insert({ agent_id: body.agentId, user_id: userId, title })
-                  .select("id")
-                  .single();
-                threadId = (created as { id?: string } | null)?.id ?? null;
-              }
               const lastUser = [...messages].reverse().find((m) => m.role === "user");
               if (lastUser) {
                 await supabase.from("agent_messages").insert({
-                  thread_id: threadId,
                   agent_id: body.agentId,
                   user_id: userId,
                   role: "user",
@@ -740,19 +667,12 @@ export const Route = createFileRoute("/api/superagent-chat")({
               }
               if (responseMessage) {
                 await supabase.from("agent_messages").insert({
-                  thread_id: threadId,
                   agent_id: body.agentId,
                   user_id: userId,
                   role: "assistant",
                   content: textOf(responseMessage),
                   tool_calls: JSON.parse(JSON.stringify(responseMessage.parts ?? [])),
                 });
-              }
-              if (threadId) {
-                await supabase
-                  .from("agent_threads")
-                  .update({ updated_at: new Date().toISOString() })
-                  .eq("id", threadId);
               }
             } catch (e) {
               console.error("superagent-chat persist error", e);

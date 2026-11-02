@@ -21,10 +21,7 @@ import {
   Lock,
 } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
-import { getProject } from "@/lib/projects.functions";
-import { getGameByProjectId } from "@/lib/games.functions";
 import { GameBuilderPage } from "./agent.games";
-import { GameWorkspace, type BuiltSite } from "@/components/workspace/GameWorkspace";
 import { useSubscription } from "@/hooks/useSubscription";
 import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
 import { PromptBar } from "@/components/ui/PromptBar";
@@ -35,242 +32,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-
-// ── Inlined ShaderBackground (p5.js WebGL noise) ──
-// Shader code remains the same
-const vertShader = `attribute vec3 aPosition;
-attribute vec2 aTexCoord;
-varying vec2 vTexCoord;
-
-void main() {
-  vTexCoord = aTexCoord;
-  vec4 pos = vec4(aPosition, 1.0);
-  pos.xy = pos.xy * 2.0 - 1.0;
-  gl_Position = pos;
-}`;
-
-const fragShader = `#ifdef GL_ES
-precision highp float;  // Changed from mediump to highp for better precision
-#endif
-
-varying vec2 vTexCoord;
-uniform vec2 u_resolution;
-uniform float u_time;
-uniform float uScale;
-
-// Simplex noise (Ashima Arts)
-vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x,289.0);}
-vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
-float snoise(vec3 v){
-  const vec2 C = vec2(1.0/6.0,1.0/3.0);
-  const vec4 D = vec4(0.0,0.5,1.0,2.0);  // Added explicit decimals
-  vec3 i = floor(v + dot(v,C.yyy));
-  vec3 x0 = v - i + dot(i,C.xxx);
-  vec3 g = step(x0.yzx, x0.xyz);
-  vec3 l = 1.0 - g;
-  vec3 i1 = min(g.xyz, l.zxy);
-  vec3 i2 = max(g.xyz, l.zxy);
-  vec3 x1 = x0 - i1 + C.xxx;
-  vec3 x2 = x0 - i2 + C.yyy;
-  vec3 x3 = x0 - D.yyy;
-  i = mod(i,289.0);
-  vec4 p = permute(permute(permute(
-    i.z + vec4(0.0,i1.z,i2.z,1.0))
-    + i.y + vec4(0.0,i1.y,i2.y,1.0))
-    + i.x + vec4(0.0,i1.x,i2.x,1.0));
-  float n_ = 0.142857142857; // 1.0/7.0
-  vec3 ns = n_ * D.wyz - D.xzx;
-  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);  // mod(p,7*7)
-  vec4 x_ = floor(j * ns.z);
-  vec4 y_ = floor(j - 7.0 * x_);
-  vec4 x = x_ *ns.x + ns.yyyy;
-  vec4 y = y_ *ns.x + ns.yyyy;
-  vec4 h = 1.0 - abs(x) - abs(y);
-  vec4 b0 = vec4(x.xy, y.xy);
-  vec4 b1 = vec4(x.zw, y.zw);
-  vec4 s0 = floor(b0) * 2.0 + 1.0;
-  vec4 s1 = floor(b1) * 2.0 + 1.0;
-  vec4 sh = -step(h, vec4(0.0));
-  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
-  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
-  vec3 p0 = vec3(a0.xy, h.x);
-  vec3 p1 = vec3(a0.zw, h.y);
-  vec3 p2 = vec3(a1.xy, h.z);
-  vec3 p3 = vec3(a1.zw, h.w);
-  vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
-  p0 *= norm.x;
-  p1 *= norm.y;
-  p2 *= norm.z;
-  p3 *= norm.w;
-  vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
-  m = m * m;
-  return 42.0 * dot(m*m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
-}
-
-// Bayer dithering
-float Bayer2(vec2 a) {
-  a = floor(a);
-  return fract(a.x/2.0 + a.y*a.y*0.75);
-}
-#define Bayer4(a)  (Bayer2(0.5*(a))*0.25 + Bayer2(a))
-#define Bayer8(a)  (Bayer4(0.5*(a))*0.25 + Bayer2(a))
-#define Bayer16(a) (Bayer8(0.5*(a))*0.25 + Bayer2(a))
-#define Bayer32(a) (Bayer16(0.5*(a))*0.25 + Bayer2(a))
-
-void main() {
-  vec2 uv = (gl_FragCoord.xy / u_resolution);
-  uv.x *= u_resolution.x/u_resolution.y;
-
-  float t = u_time * 0.5;
-  float n1 = snoise(vec3(uv, t));
-  float n2 = snoise(vec3(uv + 5.0, t * 1.2));
-  float gray = mix(n1, n2, 0.5) * 0.5 + 0.5;
-
-  float d = step(Bayer32(gl_FragCoord.xy * uScale), gray);
-  gl_FragColor = vec4(vec3(d), 1.0);
-}`;
-
-function ShaderBackground({
-  className = '',
-  scale = 0.5,
-}) {
-  const containerRef = useRef(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const canvas = document.createElement('canvas');
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.display = 'block';
-    container.appendChild(canvas);
-
-    let gl = null;
-    try {
-      gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-    } catch (e) {
-      setError('WebGL is not supported in your browser');
-      return;
-    }
-    if (!gl) {
-      setError('WebGL is not supported in your browser');
-      return;
-    }
-
-    const compile = (type, src) => {
-      const sh = gl.createShader(type);
-      gl.shaderSource(sh, src);
-      gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-        throw new Error(gl.getShaderInfoLog(sh) || 'shader compile failed');
-      }
-      return sh;
-    };
-
-    let prog;
-    try {
-      const vs = compile(gl.VERTEX_SHADER, vertShader);
-      const fs = compile(gl.FRAGMENT_SHADER, fragShader);
-      prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-        throw new Error(gl.getProgramInfoLog(prog) || 'program link failed');
-      }
-    } catch (e) {
-      console.error('Shader error:', e);
-      setError('Failed to compile shader: ' + e.message);
-      return;
-    }
-
-    gl.useProgram(prog);
-
-    // Full-screen quad
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
-      -1, -1, 0, 0,
-       1, -1, 1, 0,
-      -1,  1, 0, 1,
-       1,  1, 1, 1,
-    ]), gl.STATIC_DRAW);
-
-    const aPos = gl.getAttribLocation(prog, 'aPosition');
-    const aTex = gl.getAttribLocation(prog, 'aTexCoord');
-    gl.enableVertexAttribArray(aPos);
-    gl.enableVertexAttribArray(aTex);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 16, 0);
-    gl.vertexAttribPointer(aTex, 2, gl.FLOAT, false, 16, 8);
-
-    const uRes = gl.getUniformLocation(prog, 'u_resolution');
-    const uTime = gl.getUniformLocation(prog, 'u_time');
-    const uScale = gl.getUniformLocation(prog, 'uScale');
-
-    const timeOffset = Math.random() * 100;
-    let raf = 0;
-    let cancelled = false;
-
-    const resize = () => {
-      const w = container.offsetWidth || window.innerWidth;
-      const h = container.offsetHeight || window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const start = performance.now();
-    const draw = () => {
-      if (cancelled) return;
-      const t = (performance.now() - start) / 1000 + timeOffset;
-      gl.uniform2f(uRes, canvas.width, canvas.height);
-      gl.uniform1f(uTime, t);
-      gl.uniform1f(uScale, scale);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      raf = requestAnimationFrame(draw);
-    };
-    draw();
-
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
-      if (canvas.parentNode === container) container.removeChild(canvas);
-    };
-  }, [scale]);
-
-  return (
-    <>
-      <div
-        ref={containerRef}
-        className={`shader-bg ${className}`}
-        role="img"
-        aria-label="Procedural noise shader background"
-        style={{ width: '100%', height: '100%' }}
-      />
-      {error && (
-        <div style={{
-          position: 'fixed',
-          bottom: 10,
-          left: 10,
-          background: 'rgba(255,0,0,0.7)',
-          padding: '10px',
-          color: 'white',
-          zIndex: 1000
-        }}>
-          Shader Error: {error}
-        </div>
-      )}
-    </>
-  );
-}
-
-
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -701,73 +462,6 @@ function TemplateCard({
 
 /* ── Main dashboard ───────────────────────────────────────────────────── */
 
-/**
- * Inline game studio for the dashboard's game mode: when a game project is
- * created here, it builds right here (same GameWorkspace as the standalone
- * studio route) instead of redirecting the user to another workplace.
- */
-function GameStudioInline({ projectId, onBack }: { projectId: string; onBack: () => void }) {
-  const qc = useQueryClient();
-  const projectQ = useQuery({
-    queryKey: ["project", projectId],
-    queryFn: () => getProject({ data: { id: projectId } }),
-  });
-  const gameQ = useQuery({
-    queryKey: ["game-project", projectId],
-    queryFn: () => getGameByProjectId({ data: { projectId } }),
-  });
-  const [html, setHtml] = useState<string>("");
-
-  useEffect(() => {
-    if (projectQ.data?.preview_html) setHtml(projectQ.data.preview_html);
-  }, [projectQ.data?.preview_html]);
-
-  // Brand-new game: auto-start from its enriched brief (the plan wizard
-  // already folded the answers into the prompt — build at once, no questions).
-  const seedPrompt =
-    projectQ.data?.prompt && !projectQ.data?.preview_html ? projectQ.data.prompt : null;
-
-  const onSite = (site: BuiltSite) => {
-    setHtml(site.html);
-    qc.invalidateQueries({ queryKey: ["project", projectId] });
-    qc.invalidateQueries({ queryKey: ["games"] });
-    qc.invalidateQueries({ queryKey: ["game-project", projectId] });
-  };
-
-  if (gameQ.isLoading || projectQ.isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#111111]">
-        <div className="flex items-center gap-3 text-sm text-zinc-400">
-          <span className="h-2 w-2 animate-ping rounded-full bg-violet-400" />
-          Opening the game studio…
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-[#111111] text-white">
-      <button
-        type="button"
-        onClick={onBack}
-        className="fixed left-4 top-4 z-50 rounded-full border border-white/10 bg-black/60 px-3 py-1.5 text-xs text-zinc-300 backdrop-blur transition hover:bg-black/90 hover:text-white"
-      >
-        ← Games
-      </button>
-      <GameWorkspace
-        projectId={projectId}
-        projectName={projectQ.data?.name ?? (gameQ.data?.title || "Game Project")}
-        projectPrompt={projectQ.data?.prompt ?? gameQ.data?.plan?.concept}
-        game={gameQ.data ?? null}
-        initialPrompt={seedPrompt}
-        html={html || projectQ.data?.preview_html || ""}
-        onSite={onSite}
-        onVerifiedEdit={() => qc.invalidateQueries({ queryKey: ["project", projectId] })}
-      />
-    </div>
-  );
-}
-
 function DashboardHome() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
@@ -858,31 +552,23 @@ function DashboardHome() {
   // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
   const [mode, setMode] = useState<"normal" | "game">("normal");
   const { isPro, loading: subLoading } = useSubscription();
-  // When a game project is created from the dashboard's game mode, build it
-  // right here instead of redirecting to another workplace.
-  const [buildingProjectId, setBuildingProjectId] = useState<string | null>(null);
 
   // Game mode = full-site takeover: the whole page becomes the Game Builder
   // portal (dark #111111 world with its own header; "Dashboard" link returns
   // to normal mode). Free users get the full-page lock screen instead.
   if (mode === "game") {
-    if (buildingProjectId) {
-      return <GameStudioInline projectId={buildingProjectId} onBack={() => setBuildingProjectId(null)} />;
-    }
     return (
       <div className="min-h-screen bg-[#111111] text-white">
         <CommandPalette />
-        <GameBuilderPage onProjectCreated={setBuildingProjectId} />
+        <GameBuilderPage />
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-black text-white">
-      {/* Shader background (p5.js WebGL noise, behind content) */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <ShaderBackground />
-      </div>
+    <div className="min-h-screen text-white">
+      {/* Full-screen silk background */}
+      <SilkBackground />
       <TopBar
         projects={projectList}
         mode={mode}

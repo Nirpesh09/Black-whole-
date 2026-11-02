@@ -116,7 +116,7 @@ export function gameBrief(prompt: string, genre?: string): string {
     `Requirements: single self-contained HTML file (inline CSS/JS, canvas or DOM based), runs instantly in the browser with no build step.`,
     `Include: a start screen with the game title, smooth 60fps gameplay, working controls (keyboard + touch where sensible), score or progress tracking, a win/lose state with restart, simple but polished visuals with particle or transition effects, procedural Web Audio sound effects with a mute toggle, and game-feel (screen shake, easing) where it fits.`,
     `Make it genuinely fun to play for at least a few minutes. Balance difficulty, add at least 3 distinct levels or escalating stages, and polish the game-over experience.`,
-    `Engine: single-file HTML5 canvas by default. If the prompt needs real 3D, physics or a bigger scene, build a Godot 4 project under games-src/ instead and export it with node scripts/build-godot-web.mjs (GL Compatibility renderer, thread support off).`,  ]
+  ]
     .filter(Boolean)
     .join("\n");
 }

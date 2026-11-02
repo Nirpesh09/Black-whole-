@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useAgentContext } from "./agent-context";
 import { listThreads, createThread, getThreadMessages } from "@/lib/agent-threads.functions";
 import { getTelegramLink } from "@/lib/telegram-link.functions";
+import { threadRowToMessage } from "@/lib/agent-thread-messages";
 import { useMe } from "@/hooks/use-me";
 import { toast } from "sonner";
 
@@ -30,7 +31,7 @@ export function AgentSidebar() {
   const navigate = useNavigate();
   const { data: me } = useMe();
   const routerState = useRouterState();
-  const activeThread = new URLSearchParams(routerState.location.search).get("thread");
+  const activeThread = routerState.location.search.thread;
 
   useEffect(() => {
     if (!agentId) return;
@@ -196,7 +197,7 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
         const tg = (threads ?? []).find((t) => t.title === "Telegram");
         if (!tg) return;
         setTgThreadId(tg.id);
-        const msgs = (await getMessages({ data: { threadId: tg.id } })) as { role: string; parts: { type: string; text?: string }[] }[];
+        const msgs = (await getMessages({ data: { threadId: tg.id } })).map(threadRowToMessage);
         const textMsgs = (msgs ?? []).slice(-20).map((m) => ({
           role: m.role,
           content: (m.parts ?? [])

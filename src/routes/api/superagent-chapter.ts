@@ -15,6 +15,7 @@ import {
   getRelevantChapters,
 } from "@/lib/superagent-memory.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { telegramLinks } from "@/lib/telegram-links.server";
 
 async function authedUserId(request: Request): Promise<string | null> {
   // Telegram bridge or normal session — same trust as superagent-chat.
@@ -22,8 +23,7 @@ async function authedUserId(request: Request): Promise<string | null> {
   const rBSec = request.headers.get("x-bridge-secret");
   const rBUser = request.headers.get("x-bridge-user-id");
   if (bSec && rBSec && rBUser && rBSec === bSec) {
-    const { data: link } = await supabaseAdmin
-      .from("telegram_links")
+    const { data: link } = await telegramLinks(supabaseAdmin)
       .select("user_id")
       .eq("user_id", rBUser)
       .not("telegram_chat_id", "is", null)

@@ -135,11 +135,13 @@ export async function generateChapterSummary(
   // Load the thread + its messages.
   const { data: thread } = await supabase
     .from("agent_threads")
-    .select("id, title, created_at")
+    .select("id, agent_id, title, created_at")
     .eq("id", threadId)
     .eq("user_id", userId)
     .maybeSingle();
   if (!thread) return { ok: false, error: "thread not found" };
+  const agentId = thread.agent_id;
+  if (!agentId) return { ok: false, error: "thread has no agent" };
 
   const { data: messages } = await supabase
     .from("agent_messages")
@@ -177,7 +179,7 @@ export async function generateChapterSummary(
     .from("agent_memory")
     .insert({
       user_id: userId,
-      agent_id: null,
+      agent_id: agentId,
       kind: "chapter",
       memory_type: "auto_chapter",
       content: header + summary,

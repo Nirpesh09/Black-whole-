@@ -962,6 +962,8 @@ export const Route = createFileRoute("/api/agent-background")({
               runId,
               body: { projectId, messages: history },
               guardianSecret: process.env.AGENT_GUARDIAN_SECRET!,
+              cookie: null,
+              authorization: null,
               origin: getOrigin(request),
               resumeTimeline: timeline,
             });

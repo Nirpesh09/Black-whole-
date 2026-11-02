@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { telegramLinks } from "@/lib/telegram-links.server";
 
 export type TelegramLink = {
   linked: boolean;
@@ -27,22 +28,22 @@ export const getTelegramLink = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = (context as any).userId as string;
 
-    let { data: row } = await supabaseAdmin
-      .from("telegram_links")
+    let { data: row } = await telegramLinks(supabaseAdmin)
       .select("code, telegram_chat_id, telegram_name, telegram_username")
       .eq("user_id", userId)
       .maybeSingle();
 
     if (!row) {
       const code = newCode();
-      const { data: inserted, error } = await supabaseAdmin
-        .from("telegram_links")
+      const { data: inserted, error } = await telegramLinks(supabaseAdmin)
         .insert({ user_id: userId, code })
         .select("code, telegram_chat_id, telegram_name, telegram_username")
         .single();
       if (error) throw new Error(error.message);
       row = inserted;
     }
+
+    if (!row) throw new Error("Telegram link could not be loaded");
 
     return {
       linked: !!row.telegram_chat_id,
@@ -60,8 +61,7 @@ export const regenerateTelegramCode = createServerFn({ method: "POST" })
     const userId = (context as any).userId as string;
     // New code unlinks the old Telegram chat (user must re-link).
     const code = newCode();
-    const { error } = await supabaseAdmin
-      .from("telegram_links")
+    const { error } = await telegramLinks(supabaseAdmin)
       .upsert(
         { user_id: userId, code, telegram_chat_id: null, telegram_name: null, telegram_username: null, linked_at: null },
         { onConflict: "user_id" },
@@ -75,7 +75,7 @@ export const disconnectTelegram = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<{ ok: true }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = (context as any).userId as string;
-    const { error } = await supabaseAdmin.from("telegram_links").delete().eq("user_id", userId);
+    const { error } = await telegramLinks(supabaseAdmin).delete().eq("user_id", userId);
     if (error) throw new Error(error.message);
     return { ok: true as const };
   });
