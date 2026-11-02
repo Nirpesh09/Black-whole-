@@ -41,6 +41,11 @@ export const Route = createFileRoute("/p/$slug")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
+        // A published site is rendered inside a sandboxed iframe, so this URL is
+        // only a wrapper with no indexable text. Missing slugs used to answer 200
+        // with a "site not found" shell, which is a soft 404 and reads as thin
+        // content. Index real sites, keep the empty shells out of the index.
+        { name: "robots", content: loaderData ? "index, follow" : "noindex, follow" },
         ...(seo?.ogImage
           ? [
               { property: "og:image", content: seo.ogImage },

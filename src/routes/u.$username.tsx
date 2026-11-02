@@ -29,6 +29,9 @@ export const Route = createFileRoute("/u/$username")({
         { property: "og:url", content: url },
         { property: "og:type", content: "profile" },
         { name: "twitter:card", content: "summary_large_image" },
+        // Thin, login-gated user content: noindex so it never counts as
+        // low-value pages in the AdSense review.
+        { name: "robots", content: "noindex, follow" },
       ],
       links: [{ rel: "canonical", href: url }],
     };

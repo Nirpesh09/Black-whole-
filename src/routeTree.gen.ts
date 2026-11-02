@@ -15,7 +15,6 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdsensePolicyRouteImport } from './routes/adsense-policy'
 import { Route as AnimationsRouteImport } from './routes/animations'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as BlogRouteImport } from './routes/blog'
 import { Route as ChangelogRouteImport } from './routes/changelog'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CookiesRouteImport } from './routes/cookies'
@@ -62,6 +61,7 @@ import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram-we
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
 import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsAgentCommandsRouteImport } from './routes/docs.agent-commands'
@@ -153,11 +153,6 @@ const AnimationsRoute = AnimationsRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogRoute = BlogRouteImport.update({
-  id: '/blog',
-  path: '/blog',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChangelogRoute = ChangelogRouteImport.update({
@@ -393,10 +388,15 @@ const AuthGoogleRoute = AuthGoogleRouteImport.update({
   path: '/auth/google',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogSlugRoute = BlogSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => BlogRoute,
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/',
@@ -729,7 +729,6 @@ export interface FileRoutesByFullPath {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
-  '/blog': typeof BlogRouteWithChildren
   '/changelog': typeof ChangelogRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
@@ -807,6 +806,7 @@ export interface FileRoutesByFullPath {
   '/p/$slug': typeof PSlugRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
+  '/blog/': typeof BlogIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -846,7 +846,6 @@ export interface FileRoutesByTo {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
-  '/blog': typeof BlogRouteWithChildren
   '/changelog': typeof ChangelogRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
@@ -922,6 +921,7 @@ export interface FileRoutesByTo {
   '/p/$slug': typeof PSlugRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
+  '/blog': typeof BlogIndexRoute
   '/docs': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -963,7 +963,6 @@ export interface FileRoutesById {
   '/adsense-policy': typeof AdsensePolicyRoute
   '/animations': typeof AnimationsRoute
   '/auth': typeof AuthRoute
-  '/blog': typeof BlogRouteWithChildren
   '/changelog': typeof ChangelogRoute
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
@@ -1041,6 +1040,7 @@ export interface FileRoutesById {
   '/p/$slug': typeof PSlugRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
+  '/blog/': typeof BlogIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -1082,7 +1082,6 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/animations'
     | '/auth'
-    | '/blog'
     | '/changelog'
     | '/contact'
     | '/cookies'
@@ -1160,6 +1159,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/play/$gameId'
     | '/u/$username'
+    | '/blog/'
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -1199,7 +1199,6 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/animations'
     | '/auth'
-    | '/blog'
     | '/changelog'
     | '/contact'
     | '/cookies'
@@ -1275,6 +1274,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/play/$gameId'
     | '/u/$username'
+    | '/blog'
     | '/docs'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -1315,7 +1315,6 @@ export interface FileRouteTypes {
     | '/adsense-policy'
     | '/animations'
     | '/auth'
-    | '/blog'
     | '/changelog'
     | '/contact'
     | '/cookies'
@@ -1393,6 +1392,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/play/$gameId'
     | '/u/$username'
+    | '/blog/'
     | '/docs/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -1434,7 +1434,6 @@ export interface RootRouteChildren {
   AdsensePolicyRoute: typeof AdsensePolicyRoute
   AnimationsRoute: typeof AnimationsRoute
   AuthRoute: typeof AuthRoute
-  BlogRoute: typeof BlogRouteWithChildren
   ChangelogRoute: typeof ChangelogRoute
   ContactRoute: typeof ContactRoute
   CookiesRoute: typeof CookiesRoute
@@ -1470,11 +1469,13 @@ export interface RootRouteChildren {
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
   AuthGithubRoute: typeof AuthGithubRoute
   AuthGoogleRoute: typeof AuthGoogleRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   GuidesHowToBuildAWebsiteWithAiRoute: typeof GuidesHowToBuildAWebsiteWithAiRoute
   GuidesVibeCodingToolsRoute: typeof GuidesVibeCodingToolsRoute
   PSlugRoute: typeof PSlugRoute
   PlayGameIdRoute: typeof PlayGameIdRoute
   UUsernameRoute: typeof UUsernameRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPreviewProjectIdRoute: typeof ApiPreviewProjectIdRoute
@@ -1534,13 +1535,6 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog': {
-      id: '/blog'
-      path: '/blog'
-      fullPath: '/blog'
-      preLoaderRoute: typeof BlogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/changelog': {
@@ -1865,12 +1859,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/$slug': {
       id: '/blog/$slug'
-      path: '/$slug'
+      path: '/blog/$slug'
       fullPath: '/blog/$slug'
       preLoaderRoute: typeof BlogSlugRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/docs/': {
       id: '/docs/'
@@ -2383,16 +2384,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
-interface BlogRouteChildren {
-  BlogSlugRoute: typeof BlogSlugRoute
-}
-
-const BlogRouteChildren: BlogRouteChildren = {
-  BlogSlugRoute: BlogSlugRoute,
-}
-
-const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
-
 interface DocsRouteChildren {
   DocsAgentCommandsRoute: typeof DocsAgentCommandsRoute
   DocsApiKeysRoute: typeof DocsApiKeysRoute
@@ -2460,7 +2451,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdsensePolicyRoute: AdsensePolicyRoute,
   AnimationsRoute: AnimationsRoute,
   AuthRoute: AuthRoute,
-  BlogRoute: BlogRouteWithChildren,
   ChangelogRoute: ChangelogRoute,
   ContactRoute: ContactRoute,
   CookiesRoute: CookiesRoute,
@@ -2497,11 +2487,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
   AuthGithubRoute: AuthGithubRoute,
   AuthGoogleRoute: AuthGoogleRoute,
+  BlogSlugRoute: BlogSlugRoute,
   GuidesHowToBuildAWebsiteWithAiRoute: GuidesHowToBuildAWebsiteWithAiRoute,
   GuidesVibeCodingToolsRoute: GuidesVibeCodingToolsRoute,
   PSlugRoute: PSlugRoute,
   PlayGameIdRoute: PlayGameIdRoute,
   UUsernameRoute: UUsernameRoute,
+  BlogIndexRoute: BlogIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPreviewProjectIdRoute: ApiPreviewProjectIdRoute,

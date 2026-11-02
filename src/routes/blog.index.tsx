@@ -5,7 +5,7 @@ import { BLOG_POSTS } from "@/lib/blog-posts";
 
 const BLOG_URL = "https://blackwhole.online/blog";
 
-export const Route = createFileRoute("/blog")({
+export const Route = createFileRoute("/blog/")({
   head: () => ({
     meta: [
       { title: "Blog — practical guides to building websites with AI | Black Whole" },

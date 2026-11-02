@@ -24,6 +24,9 @@ export const Route = createFileRoute("/people")({
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
       { property: "og:url", content: "https://blackwhole.online/people" },
       { property: "og:type", content: "website" },
+      // Utility search UI with no server-rendered content: keep it out of the
+      // index so AdSense review does not read it as thin content.
+      { name: "robots", content: "noindex, follow" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/people" }],
