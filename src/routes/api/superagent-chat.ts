@@ -26,6 +26,8 @@ import {
   resolveRoutedModelId,
   lastUserText,
   countUserTurns,
+  noteProviderFailure,
+  noteProviderSuccess,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import {
@@ -135,7 +137,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         }
         // Superagent runs are always house runs: a stray connection id is
         // ignored here (BYOK opt-in is honored in build-chat only).
-        const modelId = resolveRoutedModelId(
+        const routed = resolveRoutedModelId(
           body.model?.startsWith("connection:")
             ? { ...body, model: undefined }
             : body,
@@ -145,7 +147,9 @@ export const Route = createFileRoute("/api/superagent-chat")({
           hasFiles: false,
           priorTurns: countUserTurns(messages),
           access: { isPro, isOwner: !!isOwner },
-        }).modelId;
+        });
+        const modelId = routed.modelId;
+        const chain = routed.chain;
 
         const tools: ToolSet = {
           web_search: tool({
@@ -641,16 +645,60 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const stream = createUIMessageStream({
           originalMessages: messages,
           execute: async ({ writer }) => {
-            const result = streamText({
-              model: getModelProvider(modelId),
-              system,
-              messages: await convertToModelMessages(sanitize(messages).slice(-30)),
-              tools,
-              stopWhen: stepCountIs(40),
-              providerOptions: getModelProviderOptions(modelId, body.reasoning) as never,
-              abortSignal: AbortSignal.timeout(600_000),
-            });
-            writer.merge(result.toUIMessageStream());
+            // Candidate fallback (restored 2026-11-02): walk the routed chain so a
+            // failing head provider (e.g. "max" → 429 quota) falls through to the
+            // next candidate instead of failing the whole request. A candidate that
+            // errors before producing output is marked failed and skipped; one that
+            // fails after 120s of output is rethrown (no duplicate long runs).
+            const candidates = chain.length > 0 ? chain : [modelId];
+            const startedAt = Date.now();
+            let lastError: unknown = null;
+            for (const candidate of candidates) {
+              const provider = getModelProvider(candidate);
+              if (!provider) continue; // unconfigured pool → try next candidate
+              try {
+                const result = streamText({
+                  model: provider,
+                  system,
+                  messages: await convertToModelMessages(sanitize(messages).slice(-30)),
+                  tools,
+                  stopWhen: stepCountIs(40),
+                  providerOptions: getModelProviderOptions(candidate, body.reasoning) as never,
+                  abortSignal: AbortSignal.timeout(600_000),
+                });
+                let sawText = false;
+                let streamError: unknown = null;
+                try {
+                  for await (const chunk of result.toUIMessageStream()) {
+                    const type = (chunk as { type?: string }).type;
+                    if (type === "text-delta" || type === "text") sawText = true;
+                    if (type === "error") {
+                      streamError = new Error(
+                        (chunk as { errorText?: string }).errorText ?? "provider stream error",
+                      );
+                    }
+                    writer.write(chunk);
+                  }
+                } catch (e) {
+                  streamError = e;
+                }
+                if (streamError) {
+                  if (!sawText) throw streamError; // failed fast → next candidate
+                  console.error("superagent-chat: stream error after partial output", streamError);
+                  return;
+                }
+                noteProviderSuccess(candidate);
+                return;
+              } catch (e) {
+                lastError = e;
+                noteProviderFailure(candidate);
+                const failedFast = Date.now() - startedAt < 120_000;
+                const hasNext = candidates.indexOf(candidate) < candidates.length - 1;
+                if (failedFast && hasNext) continue;
+                throw e;
+              }
+            }
+            throw lastError ?? new Error("superagent: all model candidates failed");
           },
           onFinish: async ({ responseMessage }) => {
             if (!body.agentId) return;
