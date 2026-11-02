@@ -567,8 +567,8 @@ function DashboardHome() {
 
   return (
     <div className="min-h-screen text-white">
-      {/* Full-screen silk background */}
-      <SilkBackground />
+      {/* Full-screen shader background */}
+      <ShaderBackground />
       <TopBar
         projects={projectList}
         mode={mode}
