@@ -151,8 +151,7 @@ async function processUpdate(update: any) {
   }
 
   // ── Regular message → user's Superagent ──
-  const { data: link } = await supabaseAdmin
-    .from("telegram_links")
+  const { data: link } = await telegramLinks(supabaseAdmin)
     .select("user_id")
     .eq("telegram_chat_id", chatId)
     .maybeSingle();

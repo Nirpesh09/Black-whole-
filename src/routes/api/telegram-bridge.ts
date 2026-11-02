@@ -131,10 +131,11 @@ export const Route = createFileRoute("/api/telegram-bridge")({
               .order("updated_at", { ascending: false })
               .limit(1)
               .maybeSingle();
-            if (thread) {
+            const agentId = thread?.agent_id;
+            if (thread && agentId) {
               await supabaseAdmin.from("agent_messages").insert([
-                { thread_id: thread.id, agent_id: thread.agent_id, user_id: userId, role: "user", content: text },
-                { thread_id: thread.id, agent_id: thread.agent_id, user_id: userId, role: "assistant", content: reply },
+                { thread_id: thread.id, agent_id: agentId, user_id: userId, role: "user", content: text },
+                { thread_id: thread.id, agent_id: agentId, user_id: userId, role: "assistant", content: reply },
               ]);
               await supabaseAdmin
                 .from("agent_threads")
