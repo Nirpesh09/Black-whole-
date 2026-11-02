@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { RunKeeper } from "@/components/agent/RunKeeper";
 import { supabase } from "@/integrations/supabase/client";
 import { StaffPortalGuard } from "@/components/admin/StaffPortalGuard";
 
@@ -68,6 +69,7 @@ export const Route = createFileRoute("/_authenticated")({
   component: () => (
     <>
       <StaffPortalGuard />
+      <RunKeeper />
       <Outlet />
     </>
   ),

@@ -1041,6 +1041,20 @@ export const Route = createFileRoute("/api/agent-background")({
             const timeline = Array.isArray(existing.timeline)
               ? (existing.timeline as string[])
               : [];
+            // A keeper (another page tab, a watchdog) may resume with no
+            // messages attached. Rebuild the conversation from the database so
+            // the drain always has the real thread to continue from.
+            if (!Array.isArray((drainBody as { messages?: unknown[] }).messages) ||
+                ((drainBody as { messages?: unknown[] }).messages as unknown[]).length === 0) {
+              try {
+                (drainBody as { messages?: unknown[] }).messages = await loadFreshHistory(
+                  existing.project_id as string,
+                  existing.user_id as string,
+                );
+              } catch {
+                /* best-effort: an empty history still resumes from the record */
+              }
+            }
             return sseRunResponse(
               { runId: existing.id, resumed: true, drain: "resuming" },
               existing.id,
@@ -1233,6 +1247,24 @@ export const Route = createFileRoute("/api/agent-background")({
             const runs = await listProjectRuns(projectId, user.id, 10);
             const visible = onlyRunning ? runs.filter((r) => r.status === "running") : runs;
             return Response.json({ runs: visible.map(publicRun) });
+          }
+          if (url.searchParams.get("status") === "running") {
+            const { data } = await agentRunsDb()
+              .from("agent_runs")
+              .select("*")
+              .eq("user_id", user.id)
+              .eq("status", "running")
+              .order("updated_at", { ascending: false })
+              .limit(5);
+            const runs = (data ?? []) as Array<{ progress?: { drainClaimedAt?: number } }>;
+            return Response.json({
+              runs: runs.map((r) => ({
+                ...publicRun(r as never),
+                drainAlive:
+                  typeof r.progress?.drainClaimedAt === "number" &&
+                  Date.now() - r.progress.drainClaimedAt < DRAIN_LEASE_MS,
+              })),
+            });
           }
           return err("invalid_request", "Provide runId or projectId.", 400);
         } catch (e) {

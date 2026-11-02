@@ -178,7 +178,13 @@ export function InlineDiff({ path, patch }: { path: string; patch: string }) {
           <span className="text-muted-foreground/60">−{dels}</span>
         </span>
       </div>
-      <pre className="overflow-x-auto bg-background py-1 font-mono text-[11px] leading-5">
+      <pre
+        className={
+          expanded
+            ? "max-h-[55vh] overflow-auto overscroll-contain bg-background py-1 font-mono text-[11px] leading-5"
+            : "overflow-x-auto bg-background py-1 font-mono text-[11px] leading-5"
+        }
+      >
         {visible.map((l, i) => (
           <div
             key={i}

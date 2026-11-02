@@ -286,7 +286,7 @@ function StepRow({
       {expandable && (
         <Collapse open={!!open}>
           <div
-            className="agent-step-detail ml-5 mr-2 mb-1 whitespace-pre-wrap break-words rounded-md bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground"
+            className="agent-step-detail ml-5 mr-2 mb-1 max-h-[45vh] overflow-auto overscroll-contain whitespace-pre-wrap break-words rounded-md bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground"
           >
             {String(step.detail ?? step.error ?? step.input ?? "").slice(0, 400)}
           </div>
