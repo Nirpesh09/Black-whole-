@@ -354,7 +354,7 @@ export function PromptBar({
               )}
             </div>
 
-            {extraControls}
+            
 
             {/* Palette */}
             <div className="relative">
