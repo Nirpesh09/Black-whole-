@@ -25,7 +25,7 @@ import { GameBuilderPage } from "./agent.games";
 import { useSubscription } from "@/hooks/useSubscription";
 import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
 import { PromptBar } from "@/components/ui/PromptBar";
-import { SilkBackground } from "@/components/ui/silk-background";
+import ShaderBackground from "@/components/ui/shader-background";
 import { CommandPalette, openCommandPalette } from "@/components/dashboard-v3/command-palette";
 import { WarpLogo } from "@/components/WarpLogo";
 import { useAuth } from "@/hooks/use-auth";
