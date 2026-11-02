@@ -6,6 +6,7 @@
 // result confirms it.
 import { createFileRoute } from "@tanstack/react-router";
 import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
+import { guardianSecretOk } from "@/lib/guardian-auth.server";
 import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
 import {
   convertToModelMessages,
@@ -414,8 +415,11 @@ export const Route = createFileRoute("/api/build-chat")({
     handlers: {
       POST: async ({ request }) => {
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "build-chat" });
-        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+        const internalCall = await guardianSecretOk(request);
+        if (!internalCall) {
+          const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "build-chat" });
+          if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+        }
         // Visitors on a limited (unverified) gate session must present a valid
         // Turnstile token per request.
         const { assertVisitorAllowed } = await import("@/lib/site-gate.server");
@@ -430,12 +434,41 @@ export const Route = createFileRoute("/api/build-chat")({
         const projectId = body.projectId;
         if (!projectId) return new Response("Missing projectId", { status: 400 });
 
-        const supabase = userClientFromRequest(request);
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) return new Response("Unauthorized", { status: 401 });
-        const userId = user.id;
+        // The app's own guardian/keeper path: a run continuing with no user
+        // request attached. Verified by the shared secret, then scoped to the
+        // run's own owner — every query below still filters by that user, so
+        // this never widens what the agent can read or write.
+        let supabase = userClientFromRequest(request);
+        let userId = "";
+        let guardianCall = false;
+        {
+          const guardianRunId = request.headers.get("x-guardian-run-id");
+          if (guardianRunId && (await guardianSecretOk(request))) {
+            try {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const { data: guardianRun } = await supabaseAdmin
+                .from("agent_runs")
+                .select("id, user_id, project_id")
+                .eq("id", guardianRunId)
+                .maybeSingle();
+              if (guardianRun?.user_id && guardianRun.project_id === projectId) {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                supabase = supabaseAdmin as any;
+                userId = guardianRun.user_id as string;
+                guardianCall = true;
+              }
+            } catch {
+              /* fall through to normal auth */
+            }
+          }
+        }
+        if (!userId) {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return new Response("Unauthorized", { status: 401 });
+          userId = user.id;
+        }
 
         // ---- What the agent has learned about this user (approved rows only) ----
         let learnedBlock = "";

@@ -42,6 +42,7 @@ import {
   formatFinalSummary,
 } from "@/lib/agent-runs.server";
 import { sanitizeUserText } from "@/lib/ai-errors";
+import { derivedGuardianSecret, guardianSecretOk } from "@/lib/guardian-auth.server";
 import { classifyRoute, ROUTE_PRICES } from "@/lib/ai-router.server";
 import {
   reserveRunCredits,
@@ -119,13 +120,53 @@ const bgBodySchema = z.object({
  * in build-chat is explicitly scoped by userId/projectId, so no RLS
  * bypass can leak another user's data.
  */
-function guardianSecretOk(request: Request): boolean {
-  const expected = process.env.AGENT_GUARDIAN_SECRET;
-  const got = request.headers.get("x-guardian-secret");
-  if (!expected || !got || expected.length !== got.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ got.charCodeAt(i);
-  return diff === 0;
+
+
+/** Hard cap on chained successor requests per run (hop ~9 min each). */
+const MAX_CHAIN_HOPS = 40;
+
+/**
+ * Spawn the run's next keeper request BEFORE this one can die.
+ *
+ * The platform only keeps server work alive inside an open request, so a run
+ * that must survive a closed tab needs a request that is not the user's. This
+ * fires a server-to-server request to the same endpoint in `wait` mode: it
+ * sits quietly until this request's drain lease goes stale, then takes over
+ * the run and spawns its own successor. The chain ends by itself the moment
+ * the run is completed, failed or stopped, and is capped at MAX_CHAIN_HOPS.
+ */
+function spawnSuccessor(opts: { runId: string; origin: string }): void {
+  void (async () => {
+    try {
+      const secret = await derivedGuardianSecret();
+      if (!secret) return;
+      const run = await getAgentRun(opts.runId).catch(() => null);
+      const progress = (run?.progress ?? {}) as Record<string, unknown>;
+      const hops = Number(progress.chainHops ?? 0);
+      if (!run || run.status !== "running" || hops >= MAX_CHAIN_HOPS) return;
+      await updateAgentRun(opts.runId, {
+        progress: { ...progress, chainHops: hops + 1 },
+      }).catch(() => null);
+      const res = await fetch(`${opts.origin}/api/agent-background?wait=1`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-guardian-secret": secret,
+        },
+        body: JSON.stringify({ runId: opts.runId }),
+      });
+      // Hold the response open: this request IS the run's execution context.
+      if (res.body) {
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done } = await reader.read();
+          if (done) break;
+        }
+      }
+    } catch {
+      /* best-effort: a failed successor never affects the live run */
+    }
+  })();
 }
 
 /** Runs stuck with no live drain: status running + stale lease. */
@@ -941,12 +982,27 @@ export const Route = createFileRoute("/api/agent-background")({
         // keeps working while the user is away. Verified by shared secret —
         // bypasses user auth and the rate limiter. The drain runs inside
         // THIS request; the VM holds it open until the run finishes.
-        if (guardianSecretOk(request)) {
+        if (await guardianSecretOk(request)) {
           try {
             const raw = await readJsonBody<{ runId?: string }>(request);
             if (!raw.ok) return raw.response;
             const runId = raw.body?.runId;
             if (!runId) return err("invalid_body", "Missing runId.", 422);
+            const url = new URL(request.url);
+            // wait=1 (the server's own successor request): hold this request
+            // open until the live drain goes away, then take over. This is
+            // what lets a run outlive the browser tab: the successor is a
+            // request the SERVER owns, so nothing the user does can stop it.
+            if (url.searchParams.get("wait") === "1") {
+              const deadline = Date.now() + 9 * 60_000;
+              for (;;) {
+                const cur = await getAgentRun(runId).catch(() => null);
+                if (!cur || cur.status !== "running") return Response.json({ ok: true, resumed: false, reason: "finished" });
+                if (!drainLeaseAlive(cur)) break;
+                if (Date.now() > deadline) return Response.json({ ok: true, resumed: false, reason: "still-live" });
+                await new Promise((r) => setTimeout(r, 10_000));
+              }
+            }
             const run = await getAgentRun(runId).catch(() => null);
             if (!run || run.status !== "running") {
               return Response.json({ ok: true, resumed: false, reason: "not-running" });
@@ -958,10 +1014,11 @@ export const Route = createFileRoute("/api/agent-background")({
             const userId = run.user_id as string;
             const history = await loadFreshHistory(projectId, userId).catch(() => []);
             const timeline = Array.isArray(run.timeline) ? (run.timeline as string[]) : [];
+            void spawnSuccessor({ runId, origin: getOrigin(request) });
             await drainAgentStream({
               runId,
               body: { projectId, messages: history },
-              guardianSecret: process.env.AGENT_GUARDIAN_SECRET!,
+              guardianSecret: process.env.AGENT_GUARDIAN_SECRET ?? (await derivedGuardianSecret()) ?? undefined,
               cookie: null,
               authorization: null,
               origin: getOrigin(request),
@@ -1055,6 +1112,7 @@ export const Route = createFileRoute("/api/agent-background")({
                 /* best-effort: an empty history still resumes from the record */
               }
             }
+            void spawnSuccessor({ runId: existing.id, origin: drainOptsBase.origin });
             return sseRunResponse(
               { runId: existing.id, resumed: true, drain: "resuming" },
               existing.id,
@@ -1202,6 +1260,7 @@ export const Route = createFileRoute("/api/agent-background")({
           // the tab closes and the platform tears the request down, the run is
           // left "running" (paused) — the next request resumes the SAME run via
           // the drain lease above instead of starting over.
+          void spawnSuccessor({ runId: run.id as string, origin: drainOptsBase.origin });
           return sseRunResponse(
             { runId: run.id, resumed: false },
             run.id,
@@ -1220,7 +1279,7 @@ export const Route = createFileRoute("/api/agent-background")({
 
       GET: async ({ request }) => {
         // Guardian discovery: list runs stalled with no live drain.
-        if (guardianSecretOk(request)) {
+        if (await guardianSecretOk(request)) {
           const url = new URL(request.url);
           if (url.searchParams.get("guardian") === "stale") {
             const stale = await listGuardianStaleRuns();
