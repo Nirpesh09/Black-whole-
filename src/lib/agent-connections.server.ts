@@ -5,6 +5,7 @@
  */
 
 import type { ConnectionSnapshot } from "./agent-connectors.functions";
+import { telegramLinks } from "./telegram-links.server";
 
 export type { ConnectionSnapshot };
 
@@ -72,8 +73,7 @@ export async function getConnectionSnapshot(userId: string): Promise<ConnectionS
     username: null,
   };
   try {
-    const { data: tg } = await supabaseAdmin
-      .from("telegram_links")
+    const { data: tg } = await telegramLinks(supabaseAdmin)
       .select("telegram_chat_id, telegram_username, telegram_name")
       .eq("user_id", userId)
       .maybeSingle();

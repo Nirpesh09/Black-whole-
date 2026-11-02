@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { err, readJsonBody } from "@/lib/api";
+import { telegramLinks } from "@/lib/telegram-links.server";
 
 /**
  * Telegram <-> Superagent bridge (server side).
@@ -37,8 +38,7 @@ export const Route = createFileRoute("/api/telegram-bridge")({
           if (!code || !Number.isFinite(chatId)) {
             return err("bad_request", "Missing code or chat_id.", 400);
           }
-          const { data: row } = await supabaseAdmin
-            .from("telegram_links")
+          const { data: row } = await telegramLinks(supabaseAdmin)
             .select("user_id")
             .eq("code", code)
             .maybeSingle();
@@ -51,8 +51,7 @@ export const Route = createFileRoute("/api/telegram-bridge")({
             (user?.user?.user_metadata as any)?.name ||
             "there";
 
-          await supabaseAdmin
-            .from("telegram_links")
+          await telegramLinks(supabaseAdmin)
             .update({
               telegram_chat_id: chatId,
               telegram_username: String(body.username ?? "").replace(/^@/, "") || null,
@@ -71,8 +70,7 @@ export const Route = createFileRoute("/api/telegram-bridge")({
           if (!Number.isFinite(chatId) || !text) {
             return err("bad_request", "Missing chat_id or text.", 400);
           }
-          const { data: link } = await supabaseAdmin
-            .from("telegram_links")
+          const { data: link } = await telegramLinks(supabaseAdmin)
             .select("user_id")
             .eq("telegram_chat_id", chatId)
             .maybeSingle();

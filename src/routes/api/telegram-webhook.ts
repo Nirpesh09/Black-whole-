@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { telegramLinks } from "@/lib/telegram-links.server";
 
 /**
  * Telegram webhook — FULLY AUTOMATIC, no polling, no cron.
@@ -97,8 +98,7 @@ async function processUpdate(update: any) {
       await tgSend(token, chatId, "Welcome! To connect, open your Black Whole Superagent chat, tap the Telegram button, and open your personal link.");
       return;
     }
-    const { data: row } = await supabaseAdmin
-      .from("telegram_links")
+    const { data: row } = await telegramLinks(supabaseAdmin)
       .select("user_id")
       .eq("code", code)
       .maybeSingle();
@@ -112,8 +112,7 @@ async function processUpdate(update: any) {
       (user?.user?.user_metadata as any)?.full_name ||
       (user?.user?.user_metadata as any)?.name ||
       "there";
-    await supabaseAdmin
-      .from("telegram_links")
+    await telegramLinks(supabaseAdmin)
       .update({
         telegram_chat_id: chatId,
         telegram_username: username || null,
@@ -127,8 +126,7 @@ async function processUpdate(update: any) {
 
   // ── Code sent alone (user tapped /start then sent code separately) ──
   if (/^[A-Z0-9]{6}$/.test(text.toUpperCase())) {
-    const { data: row } = await supabaseAdmin
-      .from("telegram_links")
+    const { data: row } = await telegramLinks(supabaseAdmin)
       .select("user_id")
       .eq("code", text.toUpperCase())
       .maybeSingle();
@@ -139,8 +137,7 @@ async function processUpdate(update: any) {
         (user?.user?.user_metadata as any)?.full_name ||
         (user?.user?.user_metadata as any)?.name ||
         "there";
-      await supabaseAdmin
-        .from("telegram_links")
+      await telegramLinks(supabaseAdmin)
         .update({
           telegram_chat_id: chatId,
           telegram_username: username || null,

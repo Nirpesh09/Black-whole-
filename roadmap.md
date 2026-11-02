@@ -61,6 +61,7 @@
       (blocked: needs a real model call in the workspace chat — the Cloud allowance is spent)
 
 ## Monitoring fixes (2026-11-01)
+- [ ] Clear remaining preview type errors without redesigning pages
 - [x] Review War Room cross-host invite finding: stale; current auth stays on the serving origin
 - [x] Unnest project settings so its page renders; generated tree confirms authenticated-layout parent
 - [x] Restore saved Superagent message parts and seed chat history; SDK checks passed

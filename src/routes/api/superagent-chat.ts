@@ -21,6 +21,7 @@ import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { telegramLinks } from "@/lib/telegram-links.server";
 import {
   resolveRoutedModelId,
   lastUserText,
@@ -107,8 +108,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         let userId: string;
         if (bSec && rBSec && rBUser && rBSec === bSec) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: link } = await supabaseAdmin
-            .from("telegram_links")
+          const { data: link } = await telegramLinks(supabaseAdmin)
             .select("user_id")
             .eq("user_id", rBUser)
             .not("telegram_chat_id", "is", null)
