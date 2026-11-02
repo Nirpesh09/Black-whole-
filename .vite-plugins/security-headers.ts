@@ -28,7 +28,7 @@ const ADSENSE_SCRIPTS = [
   "https://www.googletagservices.com",
   "https://partner.googleadservices.com",
   "https://tpc.googlesyndication.com",
-  "https://adservice.google.com",
+  "https://adservice.google.com https://ep2.adtrafficquality.google",
 ].join(" ");
 
 const ADSENSE_FRAMES = [
