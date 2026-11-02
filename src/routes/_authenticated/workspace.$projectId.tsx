@@ -313,8 +313,8 @@ function Workspace() {
             </>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="hidden items-center rounded-md border border-border bg-secondary p-0.5 lg:flex">
+        <div className="flex min-w-0 shrink items-center gap-1.5 overflow-x-auto no-scrollbar sm:gap-2">
+          <div className="hidden items-center rounded-md border border-border bg-secondary p-0.5 md:flex">
             <Button
               type="button"
               variant="ghost"
@@ -391,7 +391,7 @@ function Workspace() {
             title="Share this project with your team"
           >
             <Users className="h-4 w-4" />
-            <span className="hidden sm:inline">Share</span>
+            <span className="hidden lg:inline">Share</span>
           </Button>
           <Button
             type="button"
@@ -401,12 +401,12 @@ function Workspace() {
             title="GitHub"
           >
             <Github className="h-4 w-4" />
-            <span className="hidden sm:inline">
+            <span className="hidden lg:inline">
               {projectQ.data?.github_repo ? "Synced" : "GitHub"}
             </span>
           </Button>
           <Button type="button" size="sm" onClick={() => setPublishOpen(true)} disabled={!html}>
-            <Rocket className="h-4 w-4" /> <span className="hidden sm:inline">Publish</span>
+            <Rocket className="h-4 w-4" /> <span className="hidden lg:inline">Publish</span>
           </Button>
           <ToolsPanel
             projectId={projectId}
@@ -420,7 +420,7 @@ function Workspace() {
           >
             <Button type="button" variant="outline" size="sm">
               <Settings className="h-4 w-4" />
-              <span className="hidden sm:inline">Settings</span>
+              <span className="hidden lg:inline">Settings</span>
             </Button>
           </Link>
           <UserMenu />

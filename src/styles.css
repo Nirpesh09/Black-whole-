@@ -609,6 +609,16 @@ body {
   scrollbar-width: thin;
 }
 
+/* Used by the workspace header control cluster: it must be able to scroll
+   horizontally on narrow desktop-site viewports without showing a scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer utilities {
   .font-display {
     font-family: var(--font-display);
