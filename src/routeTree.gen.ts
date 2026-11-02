@@ -48,6 +48,8 @@ import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedWarRoomRouteImport } from './routes/_authenticated/war-room'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiAgentBackgroundRouteImport } from './routes/api/agent-background'
+import { Route as ApiAgentDurableRouteImport } from './routes/api/agent-durable'
+import { Route as ApiAgentDurableStreamRouteImport } from './routes/api/agent-durable-stream'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-assets'
@@ -108,6 +110,7 @@ import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAgentGamesRouteImport } from './routes/_authenticated/agent.games'
 import { Route as AuthenticatedAgentLearnedRouteImport } from './routes/_authenticated/agent.learned'
 import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenticated/agent.memory'
+import { Route as AuthenticatedAgentRunsRouteImport } from './routes/_authenticated/agent.runs'
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as ApiPreviewProjectIdRouteImport } from './routes/api/preview.$projectId'
@@ -321,6 +324,16 @@ const AuthenticatedWarpMasterRoute = AuthenticatedWarpMasterRouteImport.update({
 const ApiAgentBackgroundRoute = ApiAgentBackgroundRouteImport.update({
   id: '/api/agent-background',
   path: '/api/agent-background',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAgentDurableRoute = ApiAgentDurableRouteImport.update({
+  id: '/api/agent-durable',
+  path: '/api/agent-durable',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAgentDurableStreamRoute = ApiAgentDurableStreamRouteImport.update({
+  id: '/api/agent-durable-stream',
+  path: '/api/agent-durable-stream',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
@@ -632,6 +645,11 @@ const AuthenticatedAgentMemoryRoute =
     path: '/memory',
     getParentRoute: () => AuthenticatedAgentRoute,
   } as any)
+const AuthenticatedAgentRunsRoute = AuthenticatedAgentRunsRouteImport.update({
+  id: '/runs',
+  path: '/runs',
+  getParentRoute: () => AuthenticatedAgentRoute,
+} as any)
 const AuthenticatedAgentSettingsRoute =
   AuthenticatedAgentSettingsRouteImport.update({
     id: '/settings',
@@ -762,6 +780,8 @@ export interface FileRoutesByFullPath {
   '/war-room': typeof AuthenticatedWarRoomRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
+  '/api/agent-durable': typeof ApiAgentDurableRoute
+  '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
@@ -821,6 +841,7 @@ export interface FileRoutesByFullPath {
   '/agent/games': typeof AuthenticatedAgentGamesRoute
   '/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
+  '/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -877,6 +898,8 @@ export interface FileRoutesByTo {
   '/war-room': typeof AuthenticatedWarRoomRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
+  '/api/agent-durable': typeof ApiAgentDurableRoute
+  '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
@@ -936,6 +959,7 @@ export interface FileRoutesByTo {
   '/agent/games': typeof AuthenticatedAgentGamesRoute
   '/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
+  '/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -996,6 +1020,8 @@ export interface FileRoutesById {
   '/_authenticated/war-room': typeof AuthenticatedWarRoomRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
+  '/api/agent-durable': typeof ApiAgentDurableRoute
+  '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
@@ -1055,6 +1081,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/games': typeof AuthenticatedAgentGamesRoute
   '/_authenticated/agent/learned': typeof AuthenticatedAgentLearnedRoute
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
+  '/_authenticated/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -1115,6 +1142,8 @@ export interface FileRouteTypes {
     | '/war-room'
     | '/warp-master'
     | '/api/agent-background'
+    | '/api/agent-durable'
+    | '/api/agent-durable-stream'
     | '/api/build-chat'
     | '/api/health'
     | '/api/project-assets'
@@ -1174,6 +1203,7 @@ export interface FileRouteTypes {
     | '/agent/games'
     | '/agent/learned'
     | '/agent/memory'
+    | '/agent/runs'
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -1230,6 +1260,8 @@ export interface FileRouteTypes {
     | '/war-room'
     | '/warp-master'
     | '/api/agent-background'
+    | '/api/agent-durable'
+    | '/api/agent-durable-stream'
     | '/api/build-chat'
     | '/api/health'
     | '/api/project-assets'
@@ -1289,6 +1321,7 @@ export interface FileRouteTypes {
     | '/agent/games'
     | '/agent/learned'
     | '/agent/memory'
+    | '/agent/runs'
     | '/agent/settings'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -1348,6 +1381,8 @@ export interface FileRouteTypes {
     | '/_authenticated/war-room'
     | '/_authenticated/warp-master'
     | '/api/agent-background'
+    | '/api/agent-durable'
+    | '/api/agent-durable-stream'
     | '/api/build-chat'
     | '/api/health'
     | '/api/project-assets'
@@ -1407,6 +1442,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/games'
     | '/_authenticated/agent/learned'
     | '/_authenticated/agent/memory'
+    | '/_authenticated/agent/runs'
     | '/_authenticated/agent/settings'
     | '/_authenticated/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -1456,6 +1492,8 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAgentBackgroundRoute: typeof ApiAgentBackgroundRoute
+  ApiAgentDurableRoute: typeof ApiAgentDurableRoute
+  ApiAgentDurableStreamRoute: typeof ApiAgentDurableStreamRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiProjectAssetsRoute: typeof ApiProjectAssetsRoute
@@ -1766,6 +1804,20 @@ declare module '@tanstack/react-router' {
       path: '/api/agent-background'
       fullPath: '/api/agent-background'
       preLoaderRoute: typeof ApiAgentBackgroundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/agent-durable': {
+      id: '/api/agent-durable'
+      path: '/api/agent-durable'
+      fullPath: '/api/agent-durable'
+      preLoaderRoute: typeof ApiAgentDurableRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/agent-durable-stream': {
+      id: '/api/agent-durable-stream'
+      path: '/api/agent-durable-stream'
+      fullPath: '/api/agent-durable-stream'
+      preLoaderRoute: typeof ApiAgentDurableStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/build-chat': {
@@ -2188,6 +2240,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentMemoryRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
     }
+    '/_authenticated/agent/runs': {
+      id: '/_authenticated/agent/runs'
+      path: '/runs'
+      fullPath: '/agent/runs'
+      preLoaderRoute: typeof AuthenticatedAgentRunsRouteImport
+      parentRoute: typeof AuthenticatedAgentRoute
+    }
     '/_authenticated/agent/settings': {
       id: '/_authenticated/agent/settings'
       path: '/settings'
@@ -2318,6 +2377,7 @@ interface AuthenticatedAgentRouteChildren {
   AuthenticatedAgentGamesRoute: typeof AuthenticatedAgentGamesRoute
   AuthenticatedAgentLearnedRoute: typeof AuthenticatedAgentLearnedRoute
   AuthenticatedAgentMemoryRoute: typeof AuthenticatedAgentMemoryRoute
+  AuthenticatedAgentRunsRoute: typeof AuthenticatedAgentRunsRoute
   AuthenticatedAgentSettingsRoute: typeof AuthenticatedAgentSettingsRoute
   AuthenticatedAgentIndexRoute: typeof AuthenticatedAgentIndexRoute
 }
@@ -2330,6 +2390,7 @@ const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
   AuthenticatedAgentGamesRoute: AuthenticatedAgentGamesRoute,
   AuthenticatedAgentLearnedRoute: AuthenticatedAgentLearnedRoute,
   AuthenticatedAgentMemoryRoute: AuthenticatedAgentMemoryRoute,
+  AuthenticatedAgentRunsRoute: AuthenticatedAgentRunsRoute,
   AuthenticatedAgentSettingsRoute: AuthenticatedAgentSettingsRoute,
   AuthenticatedAgentIndexRoute: AuthenticatedAgentIndexRoute,
 }
@@ -2474,6 +2535,8 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAgentBackgroundRoute: ApiAgentBackgroundRoute,
+  ApiAgentDurableRoute: ApiAgentDurableRoute,
+  ApiAgentDurableStreamRoute: ApiAgentDurableStreamRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiProjectAssetsRoute: ApiProjectAssetsRoute,
