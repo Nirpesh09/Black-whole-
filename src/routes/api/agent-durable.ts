@@ -10,6 +10,7 @@ import {
   DURABLE_TABLE,
   appendEvent,
   chainNext,
+  runSliceLoop,
   getRun,
   runSlice,
   type DurableRun,
@@ -60,20 +61,36 @@ export const Route = createFileRoute("/api/agent-durable")({
 
         // ---- worker-only --------------------------------------------------
         if (action === "step" || action === "watchdog") {
-          if (!isWorker(request)) return json({ error: "unauthorized" }, 401);
+          // Workers use the service token. The run's owner may also drive its
+          // own run, which is what the UI and recovery use; ownership is
+          // checked below and the run id is never trusted blind.
+          const worker = isWorker(request);
+          let ownerId: string | null = null;
+          if (!worker) {
+            const userClient = userClientFromRequest(request);
+            const { data: auth } = await userClient.auth.getUser();
+            if (!auth?.user) return json({ error: "unauthorized" }, 401);
+            ownerId = auth.user.id;
+          }
 
           if (action === "step") {
             if (!body.runId) return json({ error: "runId required" }, 422);
-            const result = await runSlice(body.runId);
-            return json(result);
+            if (ownerId) {
+              const owned = await getRun(body.runId).catch(() => null);
+              if (!owned || owned.user_id !== ownerId) return json({ error: "not found" }, 404);
+            }
+            const results = await runSliceLoop(body.runId, 35_000);
+            return json({ ok: true, slices: results });
           }
 
           // Watchdog: queued runs, plus running runs whose lease expired.
           const nowIso = new Date().toISOString();
-          const { data, error } = await db
+          let sweep = db
             .from(DURABLE_TABLE)
             .select("id, status, lease_expires_at, heartbeat_at")
-            .in("status", ["queued", "running", "verifying"])
+            .in("status", ["queued", "running", "verifying"]);
+          if (ownerId) sweep = sweep.eq("user_id", ownerId);
+          const { data, error } = await sweep
             .order("created_at", { ascending: true })
             .limit(25);
           if (error) return json({ error: error.message }, 500);
@@ -100,9 +117,8 @@ export const Route = createFileRoute("/api/agent-durable")({
         if (action === "create") {
           const goal = String(body.goal ?? "").trim();
           if (!goal) return json({ error: "goal required" }, 422);
-          const criteria = Array.isArray(body.acceptanceCriteria)
-            ? body.acceptanceCriteria.map(String).filter(Boolean)
-            : [];
+          const rawCriteria = body.acceptanceCriteria ?? (body as { acceptance_criteria?: unknown }).acceptance_criteria;
+          const criteria = Array.isArray(rawCriteria) ? rawCriteria.map(String).filter(Boolean) : [];
           const deadline =
             typeof body.deadlineMinutes === "number" && body.deadlineMinutes > 0
               ? new Date(Date.now() + body.deadlineMinutes * 60_000).toISOString()
@@ -116,8 +132,8 @@ export const Route = createFileRoute("/api/agent-durable")({
               goal,
               acceptance_criteria: criteria,
               status: "queued",
-              max_steps: body.maxSteps ?? 12,
-              max_tokens_budget: body.maxTokens ?? 120000,
+              max_steps: Number(body.maxSteps ?? (body as { max_steps?: number }).max_steps ?? 12),
+              max_tokens_budget: Number(body.maxTokens ?? (body as { max_tokens_budget?: number }).max_tokens_budget ?? 120000),
               deadline_at: deadline,
             })
             .select("*")
@@ -126,8 +142,11 @@ export const Route = createFileRoute("/api/agent-durable")({
 
           const run = data as DurableRun;
           await appendEvent(run.id, "status", { status: "queued", goal });
-          void chainNext(run.id);
-          return json({ ok: true, run });
+          // First slices run inside THIS request: the fire-and-forget chain is
+          // killed when the handler returns on this host.
+          const slices = await runSliceLoop(run.id, 30_000);
+          const fresh = await getRun(run.id).catch(() => null);
+          return json({ ok: true, run: fresh ?? run, slices });
         }
 
         if (action === "list") {

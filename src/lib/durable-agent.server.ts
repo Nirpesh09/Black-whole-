@@ -670,6 +670,31 @@ export async function runSlice(runId: string): Promise<SliceResult> {
   }
 }
 
+/**
+ * Several bounded slices inside ONE live request.
+ *
+ * A fire-and-forget chain is not dependable on this host: the outgoing fetch is
+ * killed when the handler returns, which left runs sitting at "queued" with
+ * zero steps. Slices therefore run back-to-back while the caller's request is
+ * still open, up to a time budget, and the lease makes that safe: a slice that
+ * overruns simply expires and the watchdog picks the run up again.
+ */
+export async function runSliceLoop(runId: string, budgetMs = 35_000): Promise<SliceResult[]> {
+  const started = Date.now();
+  const results: SliceResult[] = [];
+  for (let i = 0; i < 12; i++) {
+    const r = await runSlice(runId);
+    results.push(r);
+    const terminal = ["completed", "failed", "cancelled", "paused_budget", "idle"].includes(String(r.action));
+    if (terminal) break;
+    if (Date.now() - started > budgetMs) {
+      chainNext(runId);
+      break;
+    }
+  }
+  return results;
+}
+
 /** Continue the run in a fresh request: the slice that just ended cannot wait. */
 export function chainNext(runId: string, origin?: string): void {
   const base = origin ?? process.env.PUBLIC_SITE_URL ?? "https://blackwhole.online";
