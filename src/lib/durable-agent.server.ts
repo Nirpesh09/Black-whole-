@@ -687,10 +687,18 @@ export async function runSlice(runId: string): Promise<SliceResult> {
 export async function runSliceLoop(runId: string, budgetMs = 35_000): Promise<SliceResult[]> {
   const started = Date.now();
   const results: SliceResult[] = [];
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 16; i++) {
     const r = await runSlice(runId);
+    // "idle" is almost always another worker (often our own chain) holding the
+    // lease. Waiting for it beats giving up: the previous version exited here
+    // and left the run frozen mid-slice until a watchdog tick.
+    if (r.action === "idle") {
+      if (Date.now() - started > budgetMs) break;
+      await sleep(2_500);
+      continue;
+    }
     results.push(r);
-    const terminal = ["completed", "failed", "cancelled", "paused_budget", "idle"].includes(String(r.action));
+    const terminal = ["completed", "failed", "cancelled", "paused_budget"].includes(String(r.action));
     if (terminal) break;
     if (Date.now() - started > budgetMs) {
       chainNext(runId);
