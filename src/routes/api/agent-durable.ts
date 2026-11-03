@@ -130,8 +130,18 @@ export const Route = createFileRoute("/api/agent-durable")({
             return leaseStale && beatStale;
           }) as Array<{ id: string }>;
 
-          for (const r of picked) void chainNext(r.id);
-          return json({ ok: true, resumed: picked.map((r) => r.id) });
+          // Work the picked runs INSIDE this request. A fire-and-forget chain is
+          // killed when the response is sent, which is exactly why earlier
+          // sweeps reported "resumed" while the runs never moved.
+          const worked: Array<Record<string, unknown>> = [];
+          const budgetEnd = Date.now() + 100_000;
+          for (const r of picked.slice(0, 2)) {
+            const left = budgetEnd - Date.now();
+            if (left < 15_000) break;
+            const slices = await runSliceLoop(r.id, Math.min(left, 60_000));
+            worked.push({ run_id: r.id, slices: slices.map((x) => x.action) });
+          }
+          return json({ ok: true, resumed: picked.map((r) => r.id), worked });
         }
 
         // ---- owner --------------------------------------------------------
