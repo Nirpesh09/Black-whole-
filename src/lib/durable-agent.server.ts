@@ -762,7 +762,7 @@ export function chainNext(runId: string, origin?: string): void {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-durable-worker": process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+      "x-durable-worker": process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY ?? "",
     },
     body: JSON.stringify({ action: "step", runId }),
   }).catch(() => null);

@@ -8,19 +8,10 @@ let _db: SupabaseClient | null = null;
 /** Service-role client. Bypasses RLS; never expose to the browser. */
 export function agentRunsDb(): SupabaseClient {
   if (_db) return _db;
-  // Same pinned-live guard as client.server.ts, agent-auth.server.ts and
-  // auth-middleware.ts: a Lovable-side env rewrite keeps flipping the
-  // deployment to the PAUSED project, while the key here (BW_SERVICE_ROLE_KEY)
-  // belongs to the LIVE project. An unpinned URL meant every agent_runs
-  // read/write hit the paused project with the live key and failed — which
-  // surfaced as "Could not start the background run" on run creation and
-  // dead build steps mid-run. If the env already points at live, this is a
-  // no-op.
-  const PAUSED_PROJECT_URL = "https://eaeluuiwakbgtcdlytia.supabase.co";
-  const PINNED_LIVE_URL = "https://jmzinowvcsffqcqycsuw.supabase.co";
-  const envUrl = process.env.SUPABASE_URL;
-  const url = envUrl === PAUSED_PROJECT_URL ? PINNED_LIVE_URL : envUrl;
-  const key = (process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY);
+  // Follow the env: same project as the admin client, so the service key and
+  // the URL always belong together.
+  const url = process.env.SUPABASE_URL;
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
   if (!url || !key) {
     throw new Error("agent-runs: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not configured");
   }

@@ -17,7 +17,7 @@ const TTL_MS = 15 * 60 * 1000;
 function signingKey(): string {
   const base =
     process.env.PREVIEW_SIGNING_SECRET ||
-    (process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY) ||
+    (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY) ||
     "blackhole-dev-preview-secret";
   return createHash("sha256").update(`${base}/preview-url-signing/v1`).digest("hex");
 }

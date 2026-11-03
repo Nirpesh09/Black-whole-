@@ -25,7 +25,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 function workerToken(): string {
-  return process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  return process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY ?? "";
 }
 
 function isWorker(request: Request): boolean {

@@ -30,16 +30,14 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 function createSupabaseAdminClient() {
-  // Same pinned-live guard as the client bundle: a Lovable-side env rewrite
-  // keeps flipping the deployment to the PAUSED project, while the client
-  // (and the user's session) already pins to the live project. If the
-  // server kept the paused URL, every admin query hit a project without the
-  // war-room tables, and every room call fell through to "unauthorized".
-  const PAUSED_PROJECT_URL = "https://eaeluuiwakbgtcdlytia.supabase.co";
-  const PINNED_LIVE_URL = "https://jmzinowvcsffqcqycsuw.supabase.co";
-  const envUrl = process.env.SUPABASE_URL;
-  const SUPABASE_URL = envUrl === PAUSED_PROJECT_URL ? PINNED_LIVE_URL : envUrl;
-  const SUPABASE_SERVICE_ROLE_KEY = (process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY);
+  // Follow Lovable's env exactly (same project as the browser client and the
+  // auth middleware). The old paused-project → pinned-project swap is gone:
+  // it left the admin client on a different project than the service key,
+  // so every admin call failed with "unrecognized JWT kid".
+  const SUPABASE_URL = process.env.SUPABASE_URL;
+  // Prefer the Lovable-managed service key; BW_SERVICE_ROLE_KEY stays as an
+  // explicit override for local/self-hosted runs.
+  const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [

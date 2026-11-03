@@ -1278,7 +1278,7 @@ export const executeWarpMasterPlan = createServerFn({ method: "POST" })
           // DML: execute via supabaseAdmin RPC or REST
           // Try a raw query via the pg-meta endpoint
           const SUPABASE_URL = process.env.SUPABASE_URL!;
-          const SERVICE_KEY = (process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY);
+          const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
           if (!SERVICE_KEY) {
             throw new Error("SUPABASE_SERVICE_ROLE_KEY not set — cannot execute raw SQL.");
           }

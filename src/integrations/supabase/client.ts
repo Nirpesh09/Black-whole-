@@ -29,28 +29,17 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
 
 function createSupabaseClient() {
-  // ── Pinned live-project fallback ─────────────────────────────────────────
-  // A Lovable-side env rewrite keeps flipping the deployment to the PAUSED
-  // Supabase project (eaeluuiwakbgtcdlytia), which wipes auth users and has
-  // an old agent_runs shape — every background run then dies with
-  // "Could not start the background run." The publishable key is public by
-  // design (it ships in every client bundle), so pinning it here is safe.
-  const PINNED_LIVE_URL = 'https://jmzinowvcsffqcqycsuw.supabase.co';
-  const PINNED_LIVE_PUBLISHABLE_KEY = 'sb_publishable_HUYpoANGU6U_gS6MVjI_jQ_rUTNa7L8';
-  const PAUSED_PROJECT_URL = 'https://eaeluuiwakbgtcdlytia.supabase.co';
-
+  // Single-project rule: the browser, the auth middleware and the admin client
+  // all follow Lovable's env. (A previous build pinned a second Supabase
+  // project while the managed one was paused, which split users across two
+  // databases; the pin is gone so every path talks to the project the env
+  // names.)
   const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const SUPABASE_PUBLISHABLE_KEY =
     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
     import.meta.env.VITE_SUPABASE_ANON_KEY ||
     process.env.SUPABASE_PUBLISHABLE_KEY ||
     process.env.SUPABASE_ANON_KEY;
-
-  // Guard against the known-bad flip: when the env points at the paused
-  // project, substitute the live project (URL *and* key together) instead.
-  const envUrl = SUPABASE_URL;
-  const envKey = SUPABASE_PUBLISHABLE_KEY;
-  const urlIsPaused = envUrl === PAUSED_PROJECT_URL;
 
   const missing = [
     ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
@@ -59,8 +48,8 @@ function createSupabaseClient() {
   if (missing.length > 0) {
     console.error(`[Supabase] Missing environment variable(s): ${missing.join(', ')}. Using inert placeholder client.`);
   }
-  const resolvedUrl = urlIsPaused ? PINNED_LIVE_URL : (envUrl || PINNED_LIVE_URL);
-  const resolvedKey = urlIsPaused ? PINNED_LIVE_PUBLISHABLE_KEY : (envKey || PINNED_LIVE_PUBLISHABLE_KEY);
+  const resolvedUrl = SUPABASE_URL;
+  const resolvedKey = SUPABASE_PUBLISHABLE_KEY;
 
   // Node.js < 22 has no native WebSocket — provide the 'ws' package via `transport`.
   // This eliminates the "Node.js 20 detected without native WebSocket support" warning.
