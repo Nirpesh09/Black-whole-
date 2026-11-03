@@ -57,6 +57,31 @@ export const Route = createFileRoute("/api/agent-durable")({
           return json({ error: "invalid json" }, 400);
         }
         const action = String(body.action ?? "");
+
+        // ---- provider probe: which endpoint/model actually answers --------
+        if (action === "probe") {
+          const { geminiModel } = await import("@/lib/agent-ai.server");
+          const { generateText } = await import("ai");
+          const has = {
+            GEMINI_API_KEY: !!process.env.GEMINI_API_KEY,
+            GOOGLE_GENERATIVE_AI_API_KEY: !!process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+            LOVABLE_API_KEY: !!process.env.LOVABLE_API_KEY,
+          };
+          try {
+            const out = await generateText({ model: geminiModel("flash"), prompt: "Reply with the single word ok." });
+            return json({ ok: true, has, text: out.text.slice(0, 80) });
+          } catch (e) {
+            const err = e as { message?: string; statusCode?: number; cause?: { message?: string } };
+            return json({
+              ok: false,
+              has,
+              message: String(err?.message ?? e).slice(0, 400),
+              statusCode: err?.statusCode ?? null,
+              cause: String(err?.cause?.message ?? "").slice(0, 400),
+            });
+          }
+        }
+
         const db = agentRunsDb();
 
         // ---- worker-only --------------------------------------------------
