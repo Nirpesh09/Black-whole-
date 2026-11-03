@@ -1561,11 +1561,11 @@ export const BLOG_POSTS: BlogPost[] = [
 ];
 
 export function getPost(slug: string): BlogPost | undefined {
-  return BLOG_POSTS.find((p) => p.slug === slug);
+  return BLOG_POSTS.find((p) => p?.slug === slug);
 }
 
 export function getAdjacent(slug: string): { prev?: BlogPost; next?: BlogPost } {
-  const i = BLOG_POSTS.findIndex((p) => p.slug === slug);
+  const i = BLOG_POSTS.findIndex((p) => p?.slug === slug);
   if (i < 0) return {};
   return {
     prev: i > 0 ? BLOG_POSTS[i - 1] : undefined,
