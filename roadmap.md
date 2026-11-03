@@ -66,3 +66,14 @@
 - [x] Unnest project settings so its page renders; generated tree confirms authenticated-layout parent
 - [x] Restore saved Superagent message parts and seed chat history; SDK checks passed
 - [ ] Verify authenticated settings and old conversation end-to-end (blocked: managed preview session targets a different backend than the pinned application client)
+
+## Agent Lovable-level upgrade (2026-11-03)
+- [ ] Preview runtime errors reach the chat with a one-click "Try to fix" that sends the real error to the agent
+- [ ] Plan mode is enforceably read-only (explicit allowlist + execution-time guard)
+- [ ] Settled answers render ordered Markdown (headings, lists, code, links) and an honest result label
+- [ ] Per-message version card: restore earlier build, plus thumbs up/down feedback
+- [ ] Paste and drag-and-drop images/files in the workspace composer reach the agent
+- [ ] Security scan reports measured results and "not tested" instead of blanket passes
+- [ ] One reasoning disclosure ("Thought for Xs") instead of duplicate thinking surfaces
+- [ ] Preview verification labels static checks honestly; rendered checks only after a real browser run
+- [ ] Resolve system-prompt contradictions (plan approval, clarification limits, first-action order)
