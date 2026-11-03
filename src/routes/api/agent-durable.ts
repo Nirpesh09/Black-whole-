@@ -90,7 +90,8 @@ export const Route = createFileRoute("/api/agent-durable")({
           // Workers use the service token. The run's owner may also drive its
           // own run, which is what the UI and recovery use; ownership is
           // checked below and the run id is never trusted blind.
-          const worker = isWorker(request);
+          const sweep = request.headers.get("x-durable-sweep") ?? "";
+          const worker = isWorker(request) || (!!sweep && (await isValidSweep(sweep)));
           let ownerId: string | null = null;
           if (!worker) {
             const userClient = userClientFromRequest(request);
@@ -111,12 +112,12 @@ export const Route = createFileRoute("/api/agent-durable")({
 
           // Watchdog: queued runs, plus running runs whose lease expired.
           const nowIso = new Date().toISOString();
-          let sweep = db
+          let sweepQuery = db
             .from(DURABLE_TABLE)
             .select("id, status, lease_expires_at, heartbeat_at")
             .in("status", ["queued", "running", "verifying"]);
-          if (ownerId) sweep = sweep.eq("user_id", ownerId);
-          const { data, error } = await sweep
+          if (ownerId) sweepQuery = sweepQuery.eq("user_id", ownerId);
+          const { data, error } = await sweepQuery
             .order("created_at", { ascending: true })
             .limit(25);
           if (error) return json({ error: error.message }, 500);
