@@ -359,7 +359,7 @@ async function verify(run: DurableRun): Promise<{ pass: boolean; reasons: string
 
 export type SliceResult = {
   run_id: string;
-  action: "idle" | "stepped" | "verified" | "completed" | "failed" | "paused_budget" | "cancelled";
+  action: "idle" | "stepped" | "verified" | "completed" | "failed" | "paused_budget" | "cancelled" | "deferred";
   step?: number;
   next?: boolean;
   detail?: string;
