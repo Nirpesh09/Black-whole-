@@ -670,6 +670,23 @@ export async function runSlice(runId: string): Promise<SliceResult> {
     return { run_id: runId, action: "stepped", step: stepCount, next: chain };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    // A quota blip is not a failure. Park the run as queued with a defer time
+    // so the next sweep continues it from the checkpoint instead of killing it.
+    if (/429|too many requests|rate limit|quota/i.test(msg)) {
+      const deferUntil = new Date(Date.now() + 90_000).toISOString();
+      try {
+        await patchRun(runId, {
+          status: "queued",
+          error: null,
+          lease_expires_at: new Date(0).toISOString(),
+          checkpoint: { ...(await getRun(runId).then((r) => (r?.checkpoint ?? {}) as Record<string, unknown>).catch(() => ({}))), deferUntil },
+        });
+        await appendEvent(runId, "status", { status: "queued", reason: "rate limited, will retry", deferUntil });
+      } catch {
+        /* ignore */
+      }
+      return { run_id: runId, action: "deferred", detail: msg.slice(0, 200) };
+    }
     try {
       await appendEvent(runId, "error", { message: msg });
       await patchRun(runId, { status: "failed", error: msg.slice(0, 500) });
