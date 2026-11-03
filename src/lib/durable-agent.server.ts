@@ -591,7 +591,16 @@ export async function runSlice(runId: string): Promise<SliceResult> {
           ? { data: result.data }
           : {}),
       });
-      newMessages.push({ role: "assistant", content: `${call.toolName} → ${result.summary}` });
+      // The model must SEE what the tool returned, or it re-calls the same tool
+      // forever. Keep a bounded slice of the payload in the transcript.
+      const payload =
+        result.data === undefined
+          ? ""
+          : `\nDATA (truncated): ${JSON.stringify(result.data).slice(0, 3000)}`;
+      newMessages.push({
+        role: "assistant",
+        content: `${call.toolName}(${JSON.stringify(args).slice(0, 300)}) → ${result.summary}${payload}`,
+      });
       if (result.finished) finished = result.summary;
     }
 
