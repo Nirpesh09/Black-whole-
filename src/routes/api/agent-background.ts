@@ -552,10 +552,11 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   // Heartbeat independent of stream traffic: a silently-thinking model sends
   // no chunks, and without this the run record goes quiet even though the
   // drain is alive — which used to trip the client's stall watchdog and
-  // freeze the UI at the last step. 20s keeps the 90s lease fresh.
+  // freeze the UI at the last step. 12s keeps the 35s lease fresh with room
+  // for a slow tick, so a live drain is never mistaken for a dead one.
   const hb = setInterval(() => {
     void flush(true);
-  }, 20_000);
+  }, 12_000);
 
   // Build the build-chat body. On resume, append a "continue, don't restart"
   // preamble so the agent picks up where the stalled run stopped.
