@@ -13,7 +13,7 @@
 import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-const CHECK_EVERY_MS = 30_000;
+const CHECK_EVERY_MS = 10_000;
 
 type LiveRun = {
   id: string;

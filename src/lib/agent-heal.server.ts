@@ -16,9 +16,9 @@ import { agentRunsDb, getAgentRun, updateAgentRun, type AgentRun } from "@/lib/a
 import { derivedGuardianSecret } from "@/lib/guardian-auth.server";
 
 /** Must match the drain lease in /api/agent-background. */
-export const DRAIN_LEASE_MS = 90_000;
+export const DRAIN_LEASE_MS = 35_000;
 /** A run must be idle this long before it counts as orphaned. */
-const MIN_IDLE_MS = 2 * 60_000;
+const MIN_IDLE_MS = 45_000;
 
 function leaseAlive(run: Pick<AgentRun, "progress">): boolean {
   const p = (run.progress ?? {}) as Record<string, unknown>;

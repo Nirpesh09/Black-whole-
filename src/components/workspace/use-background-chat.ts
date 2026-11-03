@@ -102,7 +102,7 @@ export type BgStatus = "submitted" | "streaming" | "ready" | "error";
 const tokenRef = { current: "" };
 
 const POLL_MS = 2000;
-const STALL_AFTER_MS = 90_000; // server heartbeats every ~5s; 90s silence = dead
+const STALL_AFTER_MS = 45_000; // server heartbeats every ~15s; 45s silence = dead
 const BG_MSG_ID = "__bg_run_progress__";
 
 function fileToDataUrl(file: File): Promise<string> {
@@ -252,6 +252,33 @@ export function useBackgroundChat(opts: {
   messagesRef.current = messages;
   const runRef = useRef(run);
   runRef.current = run;
+
+  // Leaving the page is a handoff, not a stop. Clear the run's drain lease so
+  // the server keeper waiting on it takes over in seconds instead of waiting
+  // for the lease to time out. keepalive lets the request outlive the page.
+  useEffect(() => {
+    const handOff = () => {
+      const r = runRef.current;
+      const token = tokenRef.current;
+      if (!r || !token) return;
+      void fetch("/api/agent-handoff", {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ runId: r.runId }),
+      }).catch(() => null);
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") handOff();
+    };
+    window.addEventListener("pagehide", handOff);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", handOff);
+      document.removeEventListener("visibilitychange", onHide);
+      handOff();
+    };
+  }, []);
   const pollTimer = useRef<number | null>(null);
   // Stall detection watches the RECORD's freshness, not poll success: a dead
   // drain still answers polls fine, which used to mask the stall forever

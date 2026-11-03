@@ -190,7 +190,11 @@ async function listGuardianStaleRuns(): Promise<Array<{ id: string }>> {
  * (build-chat's data-ping keeps the SSE moving); a claim older than this
  * means the drain is gone and the run may be resumed by a fresh drain.
  */
-const DRAIN_LEASE_MS = 90_000;
+// How long a drain's heartbeat stays valid. Every flush refreshes it (≥1.5s
+// while the agent works), so a short lease is safe and means a run whose tab
+// died is picked up in seconds instead of a minute and a half. This is what
+// makes resuming feel instant rather than "eventually".
+const DRAIN_LEASE_MS = 35_000;
 /** Cap for the accumulated reasoning text kept on the run record. */
 const MAX_REASONING_CHARS = 24_000;
 
@@ -1000,7 +1004,7 @@ export const Route = createFileRoute("/api/agent-background")({
                 if (!cur || cur.status !== "running") return Response.json({ ok: true, resumed: false, reason: "finished" });
                 if (!drainLeaseAlive(cur)) break;
                 if (Date.now() > deadline) return Response.json({ ok: true, resumed: false, reason: "still-live" });
-                await new Promise((r) => setTimeout(r, 10_000));
+                await new Promise((r) => setTimeout(r, 3_000));
               }
             }
             const run = await getAgentRun(runId).catch(() => null);

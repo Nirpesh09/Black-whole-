@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/agent-heal")({
             origin: new URL(request.url).origin,
             maxRuns: 2,
             budgetMs: 45_000,
-            minIdleMs: 5 * 60_000,
+            minIdleMs: 45_000,
           });
           // Counts only: no run ids, project ids or prompts leave the server.
           return json({
