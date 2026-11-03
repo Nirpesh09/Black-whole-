@@ -299,6 +299,8 @@ function mapStreamEvent(
       return `⚠ ${(d as { tool?: string }).tool ?? "Tool"} call rejected — the agent is self-repairing and retrying`;
     case "data-run-error":
       return `⚠ ${sanitizeUserText(String((d as { message?: string }).message ?? "The run hit an error"), 160)}`;
+    case "data-run-retry":
+      return `↻ ${sanitizeUserText(String((d as { message?: string }).message ?? "The AI service is busy"), 120)} — retrying from where it stopped`;
     case "tool-input-available":
       return `→ ${formatTool(String(evt.toolName ?? "tool"), evt.input)}`;
     case "tool-output-available":
@@ -407,14 +409,23 @@ type DrainOpts = {
 };
 
 /** Max extra agent turns the drain sends when the task is still unfinished. */
-const MAX_CONTINUATION_ROUNDS = 2;
+const MAX_CONTINUATION_ROUNDS = 20;
 /**
  * Max total continuation nudges for a run across ALL drains (persisted in
  * progress.totalNudges). The guardian keeps re-attaching, so without a
  * global cap a run the agent can never finish would burn credits forever.
  * 12 nudges ≈ up to an hour of retries; then the run fails honestly.
  */
-const MAX_TOTAL_NUDGES = 12;
+const MAX_TOTAL_NUDGES = 40;
+
+/**
+ * A temporary provider failure (busy pool, timeout, dropped stream) is retried
+ * from the last checkpoint with backoff instead of failing the run. Only a
+ * failure that survives this many retries is reported as a real failure.
+ */
+const MAX_TRANSIENT_RETRIES = 10;
+/** Backoff between transient retries (ms), last value repeats. */
+const TRANSIENT_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
 
 /**
  * The nudge that keeps a run going until the task is REALLY done: when the
@@ -516,6 +527,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let summaryFiles = 0;
   let summaryCommands = 0;
   let runError: string | null = null;
+  /** Temporary failure that ended the round — retryable, never fatal by itself. */
+  let retrySignal: { message: string } | null = null;
+  let transientRetries = 0;
 
   const pushLine = (line: string) => {
     const t = line.trim();
@@ -601,6 +615,27 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     (runRouteClass === "build" || runRouteClass === "game") &&
     summaryFiles === 0 &&
     summaryCommands === 0;
+
+  /**
+   * Rebuild the next round's body from the conversation the last round really
+   * persisted, followed by one instruction. Shared by the "keep going" nudge
+   * and the transient-failure retry so both resume from the same true state.
+   */
+  const buildContinueBody = async (preamble: string): Promise<boolean> => {
+    try {
+      const history = await loadFreshHistory(runProjectId as string, runUserId as string);
+      if (!Array.isArray(history) || !history.length) return false;
+      const b = (opts.body ?? {}) as Record<string, unknown>;
+      outBody = {
+        ...b,
+        messages: [...history, { role: "user", parts: [{ type: "text", text: preamble }] }],
+      };
+      return true;
+    } catch {
+      /* fall through to pause */
+      return false;
+    }
+  };
 
   for (;;) {
     // A stop that landed between rounds must end the drain now, not after
@@ -743,6 +778,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             const d = (evt.data ?? {}) as { message?: string };
             runError = sanitizeUserText(String(d.message ?? "The run hit an error"), 500);
           }
+          if (evt?.type === "data-run-retry") {
+            const d = (evt.data ?? {}) as { message?: string };
+            retrySignal = {
+              message: sanitizeUserText(String(d.message ?? "The AI service is busy"), 500),
+            };
+          }
           // Track files the agent starts writing/editing for done/left summaries,
           // and toolCallId -> tool name so a tool-output-error line can say
           // WHICH tool failed (the SDK error part carries only the call id).
@@ -792,6 +833,47 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     progress.drainClaimedAt = Date.now();
     if (reasoningText) progress.reasoning = reasoningText;
 
+    // ---- Temporary failures are retried, never fatal ----------------------
+    // A busy provider, a timed-out model call or a dropped stream used to end
+    // the user's build half-finished with an error on screen. The run now
+    // retries the round from the last checkpoint with backoff, so the work
+    // actually completes. Only a failure that survives every retry is reported.
+    if ((retrySignal || streamDropped) && runProjectId && runUserId) {
+      const attempts = Math.max(
+        transientRetries,
+        Number((progress.transientRetries as number | undefined) ?? 0),
+      );
+      if (attempts < MAX_TRANSIENT_RETRIES) {
+        transientRetries = attempts + 1;
+        progress.transientRetries = transientRetries;
+        const wait =
+          TRANSIENT_BACKOFF_MS[Math.min(attempts, TRANSIENT_BACKOFF_MS.length - 1)];
+        const what = retrySignal?.message ?? "The connection to the agent dropped";
+        pushLine(
+          `↻ ${what} — retrying from where it stopped (${transientRetries}/${MAX_TRANSIENT_RETRIES})`,
+        );
+        retrySignal = null;
+        runError = null;
+        streamDropped = false;
+        sawSummary = false;
+        summaryFiles = 0;
+        summaryCommands = 0;
+        await flush(true);
+        await new Promise((r) => setTimeout(r, wait));
+        const rebuilt = await buildContinueBody(
+          CONTINUE_PREAMBLE +
+            `
+
+The previous attempt failed for a temporary reason (the AI service was busy or the connection dropped). Nothing you already did is lost: the files you wrote are still there. Do not start over and do not repeat finished work — pick up exactly where you stopped and finish the remaining tasks.`,
+        );
+        if (!rebuilt) break;
+        continue;
+      }
+      // Out of retries: fall through and let the normal terminal logic settle
+      // the run honestly (failed with the real reason, never silently complete).
+      if (retrySignal) runError = retrySignal.message;
+    }
+
     const totalNudges = (progress.totalNudges as number | undefined) ?? 0;
     const terminal =
       (sawSummary && !isEmptyBuildSummary()) || runError || streamDropped
@@ -807,6 +889,18 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           !runUserId;
     if (terminal) break;
 
+    // The agent finished every task it set itself but ended the turn without a
+    // closing summary. That is a finished run, not a stalled one — nudging it
+    // again is exactly how a completed build used to loop forever.
+    const tasksClosed =
+      prevTasks.length > 0 &&
+      prevTasks.every((t) => t.status === "done" || t.status === "skipped");
+    if (tasksClosed && filesTouched.size > 0) {
+      sawSummary = true;
+      pushLine("✓ Run complete — every planned task is done");
+      break;
+    }
+
     const emptyBuildRound = isEmptyBuildSummary();
     continuationRounds++;
     progress.totalNudges = totalNudges + 1;
@@ -816,36 +910,14 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     runError = null;
     pushLine(`↻ Continuing — the task is not finished yet (round ${continuationRounds + 1})`);
     await flush(true);
-    let continued = false;
-    try {
-      const history = await loadFreshHistory(runProjectId as string, runUserId as string);
-      if (Array.isArray(history) && history.length) {
-        const b = (opts.body ?? {}) as Record<string, unknown>;
-        outBody = {
-          ...b,
-          messages: [
-            ...history,
-            {
-              role: "user",
-              parts: [
-                {
-                  type: "text",
-                  text: emptyBuildRound
-                    ? CONTINUE_PREAMBLE +
-                      `
+    const continued = await buildContinueBody(
+      emptyBuildRound
+        ? CONTINUE_PREAMBLE +
+            `
 
 IMPORTANT: the last round ended with ZERO files written — the project is still empty. If build_website failed, do not call it again and do not end the run: write the site yourself right now with write_file, one file per call (index.html first, then styles.css, then script.js). Do not mark your tasks done until the files exist.`
-                    : CONTINUE_PREAMBLE,
-                },
-              ],
-            },
-          ],
-        };
-        continued = true;
-      }
-    } catch {
-      /* fall through to pause */
-    }
+        : CONTINUE_PREAMBLE,
+    );
     if (!continued) break;
   }
 

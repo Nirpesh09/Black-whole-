@@ -3629,14 +3629,12 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   offset-path: rect(0 auto auto 0 round 9999px);
 }
 
-/* ── Global click-life (21st.dev style) ─────────────────────────────────── */
+/* ── Global click-life ──────────────────────────────────────────────────── */
 
-/* Every button presses down slightly when clicked — site-wide tactile feel. */
-button:not(:disabled):active,
-a[href]:active,
-[role='button']:active {
-  transform: scale(0.96);
-}
+/* No global press transform. A site-wide scale on :active shifted layout and
+   re-based absolutely-positioned children on every single click (menus,
+   popovers and the composer visibly jumped). Press feedback now comes from
+   the component's own hover/active states, which never move the box. */
 
 /* Ripple spawned by ClickFX on every button/link click. */
 .bw-click-ripple {
@@ -3647,7 +3645,8 @@ a[href]:active,
   animation: bw-ripple 0.6s cubic-bezier(0.21, 0.47, 0.32, 0.98) forwards;
   z-index: 1;
 }
-button:has(> .bw-click-ripple) {
+/* Ripple geometry only applies where a component opts in. */
+[data-ripple]:has(> .bw-click-ripple) {
   overflow: hidden;
 }
 @keyframes bw-ripple {
@@ -3698,67 +3697,14 @@ button:has(> .bw-click-ripple) {
    login page Google/GitHub buttons. Subtle, non-breaking.
    ============================================================ */
 
-/* --- Layer 1: universal top-light gloss on every <button> --- */
-button,
-input[type="submit"],
-input[type="button"] {
-  position: relative;
-}
-
-/* The gloss overlay: soft white light falling from the top edge,
-   fading out by mid-button — the classic glass highlight. */
-button::after,
-input[type="submit"]::after,
-input[type="button"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0.05) 42%,
-    transparent 58%
-  );
-  pointer-events: none;
-  opacity: 0.85;
-  transition: opacity 0.25s ease, background 0.25s ease;
-}
-
-/* Hover: the shine brightens */
-button:hover::after,
-input[type="submit"]:hover::after,
-input[type="button"]:hover::after {
-  opacity: 1;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(255, 255, 255, 0.08) 42%,
-    transparent 58%
-  );
-}
-
-/* Active/press: gloss flattens like real glass being pressed */
-button:active::after,
-input[type="submit"]:active::after,
-input[type="button"]:active::after {
-  opacity: 0.45;
-}
-
-/* Disabled: no gloss */
-button:disabled::after,
-input[type="submit"]:disabled::after,
-input[type="button"]:disabled::after {
-  display: none;
-}
-
-/* Opt-out: add data-no-gloss or .no-gloss to skip the effect */
-button[data-no-gloss]::after,
-button.no-gloss::after,
-input[type="submit"][data-no-gloss]::after,
-input[type="button"][data-no-gloss]::after {
-  display: none;
-}
+/* --- Layer 1: no universal overlay -----------------------------------------
+   There used to be a site-wide ::after gloss on EVERY <button>, plus
+   `button { position: relative }`. Together they made every button paint an
+   extra absolutely-positioned layer, changed the containing block for any
+   menu inside a button, and produced the "button stretches when clicked"
+   artefact across the whole app. Glass is now opt-in: the shared Button
+   component applies .bw-glossy-btn (Layer 2), and components that want the
+   effect add it deliberately. */
 
 /* --- Layer 2: richer glossy finish for the shared Button component --- */
 .bw-glossy-btn {
@@ -4963,10 +4909,13 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
   outline: none;
 }
 
-/* Universal press feedback — every button/clickable reacts physically. */
+/* Press feedback is COLOR, not geometry.
+   A universal `scale` on :active re-painted every control on click and made
+   buttons visibly grow/shrink (the "button stretches when I click" bug), and
+   it forced a compositing layer per control. Buttons now dim slightly —
+   no transform, no layout change, nothing that can move the box. */
 :where(button, [role="button"], input[type="submit"], input[type="button"]):not(:disabled):active {
-  scale: var(--bw-press-scale);
-  transition-duration: var(--bw-dur-fast);
+  filter: brightness(0.94);
 }
 
 /* Links styled as buttons and cards that opt in get the same feel. */

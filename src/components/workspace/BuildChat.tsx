@@ -22,6 +22,7 @@ import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputFooter,
+  PromptInputHeader,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
@@ -666,96 +667,35 @@ export function BuildChat({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border bg-card p-3 text-foreground">
-        {/* Replit-style live status above the composer while the agent works. */}
-        <LiveStatusLine parts={liveParts} busy={busy} />
+      <div className="relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
+        {/* Status rail — fixed height, so the prompt bar never moves as the
+            agent starts, stops, or suggests something. */}
+        <div className="mb-1 flex h-7 min-w-0 items-center justify-between gap-2">
+          <LiveStatusLine parts={liveParts} busy={busy} />
+          {!busy && followUps.length > 0 && (
+            <div className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-right [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <FollowUpChips
+                items={followUps}
+                inline
+                onPick={(t) => {
+                  setInput(t);
+                  inputRef.current?.focus();
+                }}
+              />
+            </div>
+          )}
+        </div>
+        {/* The task card floats above the composer instead of sitting in its
+            flow — expanding it can no longer push the prompt bar around. */}
+        {showTasks && (
+          <div className="pointer-events-none absolute inset-x-3 bottom-full z-20 mb-1 flex flex-col">
+            <div className="pointer-events-auto">
+              <FloatingTasksCard tasks={latestTasks} busy={busy} projectId={projectId} />
+            </div>
+          </div>
+        )}
         {/* One-slot queued prompt: sent while a run was busy, it goes out
             when that run finishes (or on "Send now" once idle). */}
-        {queuedPrompt && (
-          <div className="mb-2 flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2.5 py-1.5">
-            <span className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground">
-              QUEUED
-            </span>
-            <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
-              {busy
-                ? "Will send when this run finishes — "
-                : "Ready to send — "}
-              {queuedPrompt}
-            </span>
-            {!busy && (
-              <button
-                type="button"
-                onClick={() => {
-                  setRunStart(Date.now());
-                  void sendMessage({ text: queuedPrompt });
-                  clearQueuedPrompt();
-                }}
-                className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-background"
-              >
-                Send now
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={clearQueuedPrompt}
-              aria-label="Discard queued prompt"
-              className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-        {detectedUrls.length > 0 && (
-          <div className="mb-2 flex flex-wrap items-center gap-1.5">
-            {detectedUrls.map((u) => (
-              <span
-                key={u}
-                className="inline-flex items-center gap-1 rounded-md border border-success/20 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success"
-              >
-                <Globe className="h-3 w-3" />
-                {u}
-              </span>
-            ))}
-            <span className="text-[11px] text-muted-foreground">
-              The agent will open this site and screenshot it
-            </span>
-          </div>
-        )}
-        {attachments.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {attachments.map((file, index) => (
-              <span
-                key={`${file.name}-${file.lastModified}-${index}`}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-[11px] text-foreground"
-              >
-                <Paperclip className="h-3 w-3 shrink-0 text-primary" />
-                <span className="max-w-48 truncate">{file.name}</span>
-                <button
-                  type="button"
-                  onClick={() => setAttachments((current) => current.filter((_, i) => i !== index))}
-                  aria-label={`Remove ${file.name}`}
-                  className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-        {showTasks && (
-          <div className="mb-2">
-            <FloatingTasksCard tasks={latestTasks} busy={busy} projectId={projectId} />
-          </div>
-        )}
-        {followUps.length > 0 && !busy && (
-          <FollowUpChips
-            items={followUps}
-            onPick={(t) => {
-              setInput(t);
-              inputRef.current?.focus();
-            }}
-          />
-        )}
         <div className="prompt-bar-glow rounded-[24px] p-[2px]">
           <PromptInput
             onSubmit={() => submit()}
@@ -763,6 +703,80 @@ export function BuildChat({
               detectedUrls.length > 0 ? "border-success" : "border-input"
             }`}
           >
+            <PromptInputHeader className="flex-col items-stretch gap-1.5 border-b border-border/60 pb-2">
+            {queuedPrompt && (
+              <div className="mb-2 flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2.5 py-1.5">
+                <span className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground">
+                  QUEUED
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
+                  {busy
+                    ? "Will send when this run finishes — "
+                    : "Ready to send — "}
+                  {queuedPrompt}
+                </span>
+                {!busy && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRunStart(Date.now());
+                      void sendMessage({ text: queuedPrompt });
+                      clearQueuedPrompt();
+                    }}
+                    className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-background"
+                  >
+                    Send now
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={clearQueuedPrompt}
+                  aria-label="Discard queued prompt"
+                  className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            {attachments.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {attachments.map((file, index) => (
+                  <span
+                    key={`${file.name}-${file.lastModified}-${index}`}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-[11px] text-foreground"
+                  >
+                    <Paperclip className="h-3 w-3 shrink-0 text-primary" />
+                    <span className="max-w-48 truncate">{file.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAttachments((current) => current.filter((_, i) => i !== index))}
+                      aria-label={`Remove ${file.name}`}
+                      className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {detectedUrls.length > 0 && (
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                {detectedUrls.map((u) => (
+                  <span
+                    key={u}
+                    className="inline-flex items-center gap-1 rounded-md border border-success/20 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success"
+                  >
+                    <Globe className="h-3 w-3" />
+                    {u}
+                  </span>
+                ))}
+                <span className="text-[11px] text-muted-foreground">
+                  The agent will open this site and screenshot it
+                </span>
+              </div>
+            )}
+            </PromptInputHeader>
+
             <div className="relative">
               <GhostSuggestion
                 text={followUps[0] ?? ""}
@@ -794,8 +808,8 @@ export function BuildChat({
               />
             </div>
 
-            <PromptInputFooter>
-              <PromptInputTools>
+            <PromptInputFooter className="flex-nowrap items-center gap-1.5">
+              <PromptInputTools className="min-w-0 flex-1 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <div className="flex h-8 shrink-0 items-center rounded-lg border border-border/70 bg-muted/60 p-0.5">
                   {(["build", "plan"] as const).map((m) => (
                     <Button

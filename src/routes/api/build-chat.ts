@@ -42,7 +42,7 @@ import {
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
 import { getNvidiaKey } from "@/lib/ai-gateway.server";
-import { describeAiError } from "@/lib/ai-errors";
+import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { createProjectTools } from "@/lib/agent-project-tools";
 // The Superagent's real browser and skills, in the build agent too.
@@ -4335,23 +4335,33 @@ export const Route = createFileRoute("/api/build-chat")({
                 ),
               ),
             );
-            const candidates = runChain.slice(0, 3);
+            // Try the WHOLE routed chain, not only its first three heads. The
+            // shared pools flake mid-run; a run that silently gave up after the
+            // third provider is exactly how builds "worked for a while" and
+            // then died with an error the user could not act on.
+            const candidates = runChain.slice(0, 10);
             // The FINAL attempt's abort signal: the end-of-run block reads
             // it to tell our own 600s timeout (the drain auto-continues
             // the run) apart from a real provider error (the drain settles
             // the run failed and refunds).
             let streamAbort: AbortSignal | null = null;
+            // Whether the failure that ended this round is a temporary one the
+            // drain should retry from the last checkpoint instead of failing.
+            let transientFailure = false;
             for (let attempt = 0; attempt < candidates.length; attempt++) {
               const attemptModelId = candidates[attempt];
               const attemptStartedAt = Date.now();
               streamAbort = AbortSignal.timeout(600_000);
+              transientFailure = false;
               let provider;
               try {
                 provider = getModelProvider(attemptModelId);
               } catch (err) {
                 // A provider that cannot even be constructed counts as a
                 // fast failure of this candidate, same as a dead stream.
-                streamErrorMessage = describeAiError(err, attemptModelId).message;
+                const described = describeAiError(err, attemptModelId);
+                streamErrorMessage = described.message;
+                transientFailure = isTransientAiFailure(described, String(err));
               }
               if (provider) {
                 const result = streamText({
@@ -4360,7 +4370,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   system,
                   messages: modelMessages,
                   tools,
-                  stopWhen: stepCountIs(60),
+                  stopWhen: stepCountIs(150),
                   providerOptions: getModelProviderOptions(
                     attemptModelId,
                     body.reasoning,
@@ -4373,11 +4383,15 @@ export const Route = createFileRoute("/api/build-chat")({
                 await writer.merge(
                   result.toUIMessageStream({
                     onError: (error: unknown) => {
-                      const described = describeAiError(error, attemptModelId).message;
+                      const failure = describeAiError(error, attemptModelId);
                       // Keep it for onFinish: an errored run still gets an assistant
                       // record, so history never shows a bare prompt with no outcome.
-                      streamErrorMessage = described;
-                      return described;
+                      streamErrorMessage = failure.message;
+                      transientFailure = isTransientAiFailure(
+                        failure,
+                        error instanceof Error ? error.message : String(error ?? ""),
+                      );
+                      return failure.message;
                     },
                   }),
                 );
@@ -4392,11 +4406,26 @@ export const Route = createFileRoute("/api/build-chat")({
               const failedFast = Date.now() - attemptStartedAt < 120_000;
               const noDurableWork = runDiffs.size === 0 && commandLog.length === 0;
               const hasNextCandidate = attempt < candidates.length - 1;
-              if (!(failedFast && noDurableWork && hasNextCandidate)) break;
+              // A temporary failure (busy provider, timeout, dropped stream) is
+              // retried on the next candidate even when work already landed: the
+              // same messages re-run from the same history and every write is an
+              // overwrite, so nothing is lost and the build keeps going instead of
+              // dying half-finished.
+              const retryable = transientFailure
+                ? hasNextCandidate
+                : failedFast && noDurableWork && hasNextCandidate;
+              if (!retryable) break;
+              if (transientFailure && !noDurableWork) {
+                // Work has already landed and the conversation is long: a fresh
+                // round (the drain re-enters with rebuilt history) is cleaner than
+                // replaying this stream, which would duplicate visible steps.
+                break;
+              }
               console.error(
-                `[build-chat] provider ${attemptModelId} failed fast (${streamErrorMessage}); retrying on ${candidates[attempt + 1]}`,
+                `[build-chat] provider ${attemptModelId} failed (${streamErrorMessage}); retrying on ${candidates[attempt + 1]}`,
               );
               streamErrorMessage = null;
+              transientFailure = false;
             }
 
             // ---- Honest end-of-run signalling ------------------------------
@@ -4413,10 +4442,20 @@ export const Route = createFileRoute("/api/build-chat")({
             //  - a clean finish → the summary (and machine record) exactly as
             //    before.
             if (streamErrorMessage && !streamAbort?.aborted) {
-              writer.write({
-                type: "data-run-error",
-                data: { message: streamErrorMessage },
-              });
+              if (transientFailure) {
+                // A temporary provider failure must never end the user's build.
+                // The drain retries the round from the last checkpoint (with
+                // backoff) instead of settling the run failed and refunding it.
+                writer.write({
+                  type: "data-run-retry",
+                  data: { message: streamErrorMessage, at: Date.now() },
+                });
+              } else {
+                writer.write({
+                  type: "data-run-error",
+                  data: { message: streamErrorMessage },
+                });
+              }
             } else if (!streamErrorMessage) {
               // ---- The full end-of-run summary -------------------------------
               // Assembled only from things the tools really recorded: the classified

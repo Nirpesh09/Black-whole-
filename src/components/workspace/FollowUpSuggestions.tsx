@@ -98,13 +98,23 @@ export function useFollowUps(opts: {
 export function FollowUpChips({
   items,
   onPick,
+  inline = false,
 }: {
   items: string[];
   onPick: (text: string) => void;
+  /** Single-row variant for the composer's status rail (never wraps). */
+  inline?: boolean;
 }) {
   if (!items.length) return null;
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Suggested next steps">
+    <div
+      className={
+        inline
+          ? "flex flex-nowrap items-center gap-1.5"
+          : "mb-2 flex flex-wrap items-center gap-1.5"
+      }
+      aria-label="Suggested next steps"
+    >
       <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
         <Sparkles className="h-3 w-3" />
         Suggestions

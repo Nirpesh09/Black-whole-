@@ -75,6 +75,28 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
 }
 
 /**
+ * Was this failure a temporary one (busy provider, network blip, upstream
+ * 5xx) that a later attempt of the SAME work can survive, rather than a
+ * configuration error (bad key, missing model) that never heals by itself?
+ *
+ * The build agent uses this to keep a run alive: a transient mid-run failure
+ * is retried from the last checkpoint instead of ending the user's build.
+ */
+export function isTransientAiFailure(
+  failure: Pick<AiFailure, "kind" | "status">,
+  raw?: string,
+): boolean {
+  if (failure.kind === "rate_limit" || failure.kind === "credits") return true;
+  const status = failure.status;
+  if (status && status >= 500 && status <= 599) return true;
+  if (status === 408 || status === 425) return true;
+  const text = String(raw ?? "");
+  return /timeout|timed out|aborted|abort|socket|ECONNRESET|ETIMEDOUT|EPIPE|fetch failed|network|overloaded|premature close|stream (?:ended|closed|error)|empty response|no content|UND_ERR|terminated|connection/i.test(
+    text,
+  );
+}
+
+/**
  * Scrub any text that will be stored on a user-visible record (run errors,
  * timeline lines) so model ids, mode ids, provider names, and key fragments
  * can never reach the user through it. Raw provider/upstream error text goes

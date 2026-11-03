@@ -13,11 +13,16 @@ export function ClickFX() {
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      const el = target?.closest?.("button, a[href], [role='button']") as HTMLElement | null;
+      // OPT-IN only. This used to attach to every button and link on the site,
+      // injecting a span plus `position/overflow` styles on each click — which
+      // visibly stretched and shifted controls. A control now ripples only
+      // when it explicitly asks for it with data-ripple.
+      const el = target?.closest?.("[data-ripple]") as HTMLElement | null;
       if (!el || el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true") return;
 
       const rect = el.getBoundingClientRect();
-      const size = Math.max(rect.width, rect.height) * 2.1;
+      // Cap the ripple inside the control so it can never paint outside it.
+      const size = Math.min(Math.max(rect.width, rect.height) * 2.1, 340);
       const ripple = document.createElement("span");
       ripple.className = "bw-click-ripple";
       ripple.style.width = `${size}px`;
