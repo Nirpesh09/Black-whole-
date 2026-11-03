@@ -50,6 +50,7 @@ import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authentic
 import { Route as ApiAgentBackgroundRouteImport } from './routes/api/agent-background'
 import { Route as ApiAgentDurableRouteImport } from './routes/api/agent-durable'
 import { Route as ApiAgentDurableStreamRouteImport } from './routes/api/agent-durable-stream'
+import { Route as ApiAgentSchedulerRouteImport } from './routes/api/agent-scheduler'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-assets'
@@ -334,6 +335,11 @@ const ApiAgentDurableRoute = ApiAgentDurableRouteImport.update({
 const ApiAgentDurableStreamRoute = ApiAgentDurableStreamRouteImport.update({
   id: '/api/agent-durable-stream',
   path: '/api/agent-durable-stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAgentSchedulerRoute = ApiAgentSchedulerRouteImport.update({
+  id: '/api/agent-scheduler',
+  path: '/api/agent-scheduler',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
@@ -782,6 +788,7 @@ export interface FileRoutesByFullPath {
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
+  '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
@@ -900,6 +907,7 @@ export interface FileRoutesByTo {
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
+  '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
@@ -1022,6 +1030,7 @@ export interface FileRoutesById {
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
+  '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
@@ -1144,6 +1153,7 @@ export interface FileRouteTypes {
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
+    | '/api/agent-scheduler'
     | '/api/build-chat'
     | '/api/health'
     | '/api/project-assets'
@@ -1262,6 +1272,7 @@ export interface FileRouteTypes {
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
+    | '/api/agent-scheduler'
     | '/api/build-chat'
     | '/api/health'
     | '/api/project-assets'
@@ -1383,6 +1394,7 @@ export interface FileRouteTypes {
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
+    | '/api/agent-scheduler'
     | '/api/build-chat'
     | '/api/health'
     | '/api/project-assets'
@@ -1494,6 +1506,7 @@ export interface RootRouteChildren {
   ApiAgentBackgroundRoute: typeof ApiAgentBackgroundRoute
   ApiAgentDurableRoute: typeof ApiAgentDurableRoute
   ApiAgentDurableStreamRoute: typeof ApiAgentDurableStreamRoute
+  ApiAgentSchedulerRoute: typeof ApiAgentSchedulerRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiProjectAssetsRoute: typeof ApiProjectAssetsRoute
@@ -1818,6 +1831,13 @@ declare module '@tanstack/react-router' {
       path: '/api/agent-durable-stream'
       fullPath: '/api/agent-durable-stream'
       preLoaderRoute: typeof ApiAgentDurableStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/agent-scheduler': {
+      id: '/api/agent-scheduler'
+      path: '/api/agent-scheduler'
+      fullPath: '/api/agent-scheduler'
+      preLoaderRoute: typeof ApiAgentSchedulerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/build-chat': {
@@ -2537,6 +2557,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentBackgroundRoute: ApiAgentBackgroundRoute,
   ApiAgentDurableRoute: ApiAgentDurableRoute,
   ApiAgentDurableStreamRoute: ApiAgentDurableStreamRoute,
+  ApiAgentSchedulerRoute: ApiAgentSchedulerRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiProjectAssetsRoute: ApiProjectAssetsRoute,
