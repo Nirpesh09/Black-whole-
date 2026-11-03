@@ -10,7 +10,12 @@
 import { generateText, type ToolSet } from "ai";
 import { z } from "zod";
 import { agentRunsDb } from "./agent-runs.server";
-import { GEMINI_FLASH, geminiProvider } from "./agent-ai.server";
+import { geminiModel, geminiProvider } from "./agent-ai.server";
+
+/** A run may pin its own model id; otherwise the provider default is used. */
+function geminiProviderFor(id: string) {
+  return geminiProvider()(id);
+}
 
 const LEASE_MS = 90_000;
 const SLICE_BUDGET_MS = 100_000;
@@ -333,7 +338,7 @@ async function verify(run: DurableRun): Promise<{ pass: boolean; reasons: string
     })
     .join("\n");
 
-  const model = geminiProvider()(run.model ?? GEMINI_FLASH);
+  const model = run.model ? geminiProviderFor(run.model) : geminiModel("flash");
   const out = await generateText({
     model,
     system: VERIFIER_SYSTEM,
@@ -464,7 +469,7 @@ export async function runSlice(runId: string): Promise<SliceResult> {
       .filter(Boolean)
       .join("\n\n");
 
-    const model = geminiProvider()(run.model ?? GEMINI_FLASH);
+    const model = run.model ? geminiProviderFor(run.model) : geminiModel("flash");
 
     let out: Awaited<ReturnType<typeof generateText>> | null = null;
     let lastErr = "";
