@@ -708,6 +708,27 @@ export async function runSliceLoop(runId: string, budgetMs = 35_000): Promise<Sl
   return results;
 }
 
+/**
+ * Low-privilege sweep credential.
+ *
+ * The watchdog needs *something* outside this host to tick it (there is no
+ * pg_cron here). Rather than copy the service-role key into another platform,
+ * the caller presents a random token whose SHA-256 is stored in the database.
+ * It can only trigger step/watchdog, and deleting the row revokes it.
+ */
+export async function isValidSweep(raw: string): Promise<boolean> {
+  if (!raw || raw.length < 20) return false;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { data } = await agentRunsDb()
+    .from("durable_settings")
+    .select("value")
+    .eq("key", "sweep_sha256")
+    .maybeSingle();
+  const stored = String((data as { value?: string } | null)?.value ?? "");
+  return !!stored && stored === hex;
+}
+
 /** Continue the run in a fresh request: the slice that just ended cannot wait. */
 export function chainNext(runId: string, origin?: string): void {
   const base = origin ?? process.env.PUBLIC_SITE_URL ?? "https://blackwhole.online";

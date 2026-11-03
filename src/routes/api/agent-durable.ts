@@ -11,6 +11,7 @@ import {
   appendEvent,
   chainNext,
   runSliceLoop,
+  isValidSweep,
   getRun,
   runSlice,
   type DurableRun,
