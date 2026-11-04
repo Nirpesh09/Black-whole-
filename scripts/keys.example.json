@@ -1,0 +1,53 @@
+[
+  {
+    "name": "groq",
+    "env": "GROQ_API_KEYS",
+    "test": {
+      "url": "https://api.groq.com/openai/v1/chat/completions",
+      "method": "POST",
+      "headers": { "Authorization": "Bearer $KEY", "Content-Type": "application/json" },
+      "body": {
+        "model": "llama-3.3-70b-versatile",
+        "messages": [{ "role": "user", "content": "Reply with: ok" }],
+        "max_tokens": 8
+      }
+    }
+  },
+  {
+    "name": "cerebras",
+    "env": "CEREBRAS_API_KEYS",
+    "test": {
+      "url": "https://api.cerebras.ai/v1/chat/completions",
+      "method": "POST",
+      "headers": { "Authorization": "Bearer $KEY", "Content-Type": "application/json" },
+      "body": {
+        "model": "llama-3.3-70b",
+        "messages": [{ "role": "user", "content": "Reply with: ok" }],
+        "max_tokens": 8
+      }
+    }
+  },
+  {
+    "name": "openrouter",
+    "env": "OPENROUTER_API_KEYS",
+    "test": {
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "method": "POST",
+      "headers": { "Authorization": "Bearer $KEY", "Content-Type": "application/json" },
+      "body": {
+        "model": "meta-llama/llama-3.3-70b-instruct:free",
+        "messages": [{ "role": "user", "content": "Reply with: ok" }],
+        "max_tokens": 8
+      }
+    }
+  },
+  {
+    "name": "brave-search",
+    "env": "BRAVE_SEARCH_KEYS",
+    "test": {
+      "url": "https://api.search.brave.com/res/v1/web/search?q=test&count=1",
+      "method": "GET",
+      "headers": { "X-Subscription-Token": "$KEY", "Accept": "application/json" }
+    }
+  }
+]

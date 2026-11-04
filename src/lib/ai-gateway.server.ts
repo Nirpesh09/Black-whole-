@@ -657,8 +657,31 @@ export async function callGeminiDirect(opts: {
  * gracefully falls back to Gemini — planning never breaks without it.
  * ──────────────────────────────────────────────────────────────────────── */
 
+/**
+ * Multi-key rotation for pooled free providers.
+ *
+ * Every pool used to read a single env var, so the whole app was only as
+ * reliable as one free key. Each getter now accepts a comma / newline / space
+ * separated list in `<NAME>S` (e.g. GROQ_API_KEYS) and round-robins across the
+ * keys, falling back to the single `<NAME>` var. Adding capacity is now a
+ * paste, not a code change — and a dead key only costs one request.
+ */
+const keyCursor = new Map<string, number>();
+
+function pickPoolKey(name: string): string | null {
+  const list = (process.env[`${name}S`] ?? process.env[name] ?? "")
+    .split(/[,\n\s]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+  if (!list.length) return null;
+  if (list.length === 1) return list[0];
+  const next = (keyCursor.get(name) ?? 0) % list.length;
+  keyCursor.set(name, next + 1);
+  return list[next];
+}
+
 export function getNvidiaKey(): string | null {
-  return process.env.NVIDIA_API_KEY ?? null;
+  return pickPoolKey("NVIDIA_API_KEY");
 }
 
 export const NVIDIA_GAME_MODEL = process.env.NVIDIA_GAME_MODEL || "nvidia/nemotron-3.5-lightning-30b-a3b";
@@ -687,7 +710,7 @@ export function nvidiaGameBrainReady(): boolean {
 }
 
 export function getZaiKey(): string | null {
-  return process.env.ZAI_API_KEY ?? null;
+  return pickPoolKey("ZAI_API_KEY");
 }
 
 export const ZAI_MODEL = process.env.ZAI_MODEL || "glm-4.5-flash";
@@ -742,7 +765,7 @@ export function vercelGatewayProvider() {
 }
 
 export function getXkiroKey(): string | null {
-  return process.env.XKIRO_API_KEY ?? null;
+  return pickPoolKey("XKIRO_API_KEY");
 }
 
 export const XKIRO_MODEL = process.env.XKIRO_MODEL || "qwen/qwen3-coder-plus:free";
@@ -796,7 +819,7 @@ export function llm7Provider() {
 }
 
 export function getAgentRouterKey(): string | null {
-  return process.env.AGENTROUTER_API_KEY ?? null;
+  return pickPoolKey("AGENTROUTER_API_KEY");
 }
 export const AGENTROUTER_MODEL = process.env.AGENTROUTER_MODEL || "gpt-4o";
 export const AGENTROUTER_MODEL_ID = "agentrouter";
@@ -813,7 +836,7 @@ export function agentRouterProvider() {
 }
 
 export function getApmixKey(): string | null {
-  return process.env.APMIX_API_KEY ?? null;
+  return pickPoolKey("APMIX_API_KEY");
 }
 export const APMIX_MODEL = process.env.APMIX_MODEL || "claude-sonnet-4-6-free";
 export const APMIX_MODEL_ID = "apmix";
@@ -830,7 +853,7 @@ export function apmixProvider() {
 }
 
 export function getDahlKey(): string | null {
-  return process.env.DAHL_API_KEY ?? null;
+  return pickPoolKey("DAHL_API_KEY");
 }
 export const DAHL_MODEL = process.env.DAHL_MODEL || "gpt-4o-mini";
 export const DAHL_MODEL_ID = "dahl";
@@ -847,7 +870,7 @@ export function dahlProvider() {
 }
 
 export function getCloudflareKey(): string | null {
-  return process.env.CLOUDFLARE_API_TOKEN ?? null;
+  return pickPoolKey("CLOUDFLARE_API_TOKEN");
 }
 export const CLOUDFLARE_MODEL =
   process.env.CLOUDFLARE_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
