@@ -156,23 +156,17 @@ export function BeamCard({ children, className }: { children: ReactNode; classNa
  *  route change glides in (fade + rise), 21st.dev style. */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = useLocation().pathname;
-  const reduceMotion = useReducedMotion();
 
-  // A page that slides on every navigation makes fixed headers and sticky
-  // toolbars shimmer, so the travel is a whisper (6px) and the fade does the
-  // work. Reduced motion renders the route with no wrapper motion at all.
-  if (reduceMotion) return <div key={pathname}>{children}</div>;
-
+  // CSS-only reveal on purpose. This wrapper carries EVERY route, so it must
+  // never be able to leave the app invisible: the element's own style has no
+  // opacity:0, the fade is a class animation, and if animations are disabled
+  // (or client JS never boots) the content simply shows. A framer-motion
+  // `initial={{opacity:0}}` here once served opacity:0 in the HTML and a phone
+  // that never hydrated sat on a blank white page.
   return (
-    <motion.div
-      key={pathname}
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, ease: [0.21, 0.47, 0.32, 0.98] }}
-      style={{ willChange: "opacity, transform" }}
-    >
+    <div key={pathname} className="bw-page-in">
       {children}
-    </motion.div>
+    </div>
   );
 }
 

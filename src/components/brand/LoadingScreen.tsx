@@ -79,8 +79,8 @@ export function LoadingScreen() {
         <motion.div
           className={
             theme === "white"
-              ? "fixed inset-0 z-[100] flex items-center justify-center bg-white"
-              : "fixed inset-0 z-[100] flex items-center justify-center bg-black"
+              ? "bw-boot-screen fixed inset-0 z-[100] flex items-center justify-center bg-white"
+              : "bw-boot-screen fixed inset-0 z-[100] flex items-center justify-center bg-black"
           }
           exit={{ opacity: 0 }}
           transition={{ duration: 0.6, ease: "easeOut" }}

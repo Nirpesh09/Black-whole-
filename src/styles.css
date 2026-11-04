@@ -4995,3 +4995,23 @@ html {
   :where(button, [role="button"]):not(:disabled):active { scale: 1; }
   .bw-shimmer::after { animation: none; }
 }
+/* ── Route entrance & boot screen ──────────────────────────────────────────
+   Both are CSS-driven backstops: the visible state is the default, and the
+   animation only decorates it. If client JS never boots (slow phone, failed
+   bundle) the page still shows content instead of a blank screen. */
+@keyframes bw-page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.bw-page-in { animation: bw-page-in 0.28s cubic-bezier(0.21, 0.47, 0.32, 0.98) both; }
+
+@keyframes bw-boot-out {
+  to { opacity: 0; visibility: hidden; }
+}
+/* Hard ceiling on the splash: 2.6s after paint it fades itself away even if
+   React never mounted to unmount it. */
+.bw-boot-screen { animation: bw-boot-out 0.7s ease-out 2.6s forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-page-in, .bw-boot-screen { animation: none; }
+}
