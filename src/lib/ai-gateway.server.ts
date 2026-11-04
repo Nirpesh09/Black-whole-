@@ -887,6 +887,8 @@ export function getPollinationsKey(): string | null {
 export const POLLINATIONS_MODEL = process.env.POLLINATIONS_MODEL || "openai";
 export const POLLINATIONS_MODEL_ID = "pollinations";
 export function pollinationsProvider() {
+  // Anonymous calls answer 401 on /v1/chat/completions whenever the request
+  // streams, and the agent always streams, so a key is genuinely required here.
   const key = getPollinationsKey();
   if (!key) return null;
   return createOpenAICompatible({

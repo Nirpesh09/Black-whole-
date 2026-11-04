@@ -10,10 +10,11 @@
 // (falls back to WATCH_SECRET, which is already configured).
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
-import { generateText } from "ai";
+import { streamText } from "ai";
 import { classifyRoute, routeRequest, noteProviderFailure, noteProviderSuccess } from "@/lib/ai-router.server";
 import { getModelProvider } from "@/lib/ai-gateway.server";
 import { ok, err, assertMethod, readJsonBody } from "@/lib/api";
+import { userClientFromRequest } from "@/lib/agent-auth.server";
 
 type Attempt = {
   provider: string;
@@ -27,18 +28,29 @@ export const Route = createFileRoute("/api/router-check")({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
-        const methodError = assertMethod(request, "POST");
+        const isGet = request.method === "GET";
+        const methodError = isGet ? null : assertMethod(request, "POST");
         if (methodError) return methodError;
 
+        // Two ways in: the secret header (automation) or a signed-in owner
+        // (a human opening the URL to see which provider is broken).
         const expected = process.env.ROUTER_CHECK_SECRET ?? process.env.WATCH_SECRET ?? null;
-        if (!expected) {
-          return err("not_configured", "Router check needs ROUTER_CHECK_SECRET or WATCH_SECRET.", 503);
-        }
-        if (request.headers.get("x-router-secret") !== expected) {
-          return err("unauthorized", "Bad or missing x-router-secret.", 401);
+        const secretOk = !!expected && request.headers.get("x-router-secret") === expected;
+        if (!secretOk) {
+          const supabase = userClientFromRequest(request);
+          const { data: auth } = await supabase.auth.getUser();
+          if (!auth?.user) return err("unauthorized", "Sign in as the owner, or send x-router-secret.", 401);
+          const { getStaffRole } = await import("@/lib/staff.server");
+          const role = await getStaffRole(supabase, auth.user.id);
+          if (role !== "owner" && role !== "admin" && role !== "super_admin") {
+            return err("forbidden", "Owner only.", 403);
+          }
         }
 
-        const parsed = await readJsonBody<{
+        const url = new URL(request.url);
+        const parsed = isGet
+          ? { ok: true as const, body: { prompt: url.searchParams.get("prompt") ?? "", probe: url.searchParams.get("probe") !== "false" } }
+          : await readJsonBody<{
           prompt?: string;
           reasoning?: string;
           hasFiles?: boolean;
@@ -85,13 +97,21 @@ export const Route = createFileRoute("/api/router-check")({
           const started = Date.now();
           try {
             const model = getModelProvider(provider);
-            const { text } = await generateText({
+            // Stream, because the agent streams: a provider that answers a
+            // buffered call can still reject a streamed one (Pollinations does
+            // exactly that), so this must mimic the real request shape.
+            const result = streamText({
               model,
               prompt: `Reply with exactly one short sentence confirming you are serving this request. Request: ${prompt.slice(0, 400)}`,
-              maxOutputTokens: 60,
-            } as Parameters<typeof generateText>[0]);
+              maxOutputTokens: 120,
+            });
+            let trimmed = "";
+            for await (const chunk of result.textStream) {
+              trimmed += chunk;
+              if (trimmed.length > 200) break;
+            }
+            trimmed = trimmed.trim().slice(0, 300);
             const ms = Date.now() - started;
-            const trimmed = (text ?? "").trim().slice(0, 300);
             if (!trimmed) throw new Error("empty response");
             attempts.push({ provider, ok: true, ms, text: trimmed });
             noteProviderSuccess(provider);
