@@ -31,10 +31,18 @@ const KEYLESS_PROBES: Array<{ id: string; url: string; kind: "json" | "text" | "
   { id: "openrouter", url: "https://openrouter.ai/api/v1/models", kind: "json" },
 ];
 
-type ProbeResult = { id: string; status: number | null; ok: boolean; ms: number; note?: string };
+type ProbeResult = {
+  id: string;
+  status: number | null;
+  ok: boolean;
+  ms: number;
+  /** 429: throttled from this server's IP, endpoint itself healthy. */
+  rateLimited?: boolean;
+  note?: string;
+};
 
 let probeCache: { at: number; results: ProbeResult[] } | null = null;
-const PROBE_TTL_MS = 60_000;
+const PROBE_TTL_MS = 120_000;
 
 async function runProbes(): Promise<ProbeResult[]> {
   if (probeCache && Date.now() - probeCache.at < PROBE_TTL_MS) return probeCache.results;
@@ -47,7 +55,19 @@ async function runProbes(): Promise<ProbeResult[]> {
           headers: { "User-Agent": "blackwhole-free-api-check/1.0 (+https://blackwhole.online)" },
           signal: AbortSignal.timeout(9000),
         });
-        return { id, status: res.status, ok: res.ok, ms: Date.now() - started };
+        // 429 from a datacentre IP means "this shared IP is being throttled",
+        // not "the provider is dead" — label it so the list stays honest.
+        const isThrottled = res.status === 429;
+        return {
+          id,
+          status: res.status,
+          ok: res.ok,
+          rateLimited: isThrottled,
+          ms: Date.now() - started,
+          ...(isThrottled
+            ? { note: "throttled from this server's IP; the endpoint itself is up" }
+            : {}),
+        };
       } catch (err) {
         return {
           id,
