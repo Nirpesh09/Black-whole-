@@ -33,7 +33,6 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ShowcaseRouteImport } from './routes/showcase'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SuccessRouteImport } from './routes/success'
-import { Route as SystemRouteImport } from './routes/system'
 import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
@@ -253,11 +252,6 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const SuccessRoute = SuccessRouteImport.update({
   id: '/success',
   path: '/success',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SystemRoute = SystemRouteImport.update({
-  id: '/system',
-  path: '/system',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TemplatesRoute = TemplatesRouteImport.update({
@@ -807,7 +801,6 @@ export interface FileRoutesByFullPath {
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/success': typeof SuccessRoute
-  '/system': typeof SystemRoute
   '/templates': typeof TemplatesRoute
   '/terms': typeof TermsRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -933,7 +926,6 @@ export interface FileRoutesByTo {
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/success': typeof SuccessRoute
-  '/system': typeof SystemRoute
   '/templates': typeof TemplatesRoute
   '/terms': typeof TermsRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -1061,7 +1053,6 @@ export interface FileRoutesById {
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/success': typeof SuccessRoute
-  '/system': typeof SystemRoute
   '/templates': typeof TemplatesRoute
   '/terms': typeof TermsRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -1190,7 +1181,6 @@ export interface FileRouteTypes {
     | '/showcase'
     | '/sitemap.xml'
     | '/success'
-    | '/system'
     | '/templates'
     | '/terms'
     | '/.mcp/list-tools'
@@ -1316,7 +1306,6 @@ export interface FileRouteTypes {
     | '/showcase'
     | '/sitemap.xml'
     | '/success'
-    | '/system'
     | '/templates'
     | '/terms'
     | '/.mcp/list-tools'
@@ -1443,7 +1432,6 @@ export interface FileRouteTypes {
     | '/showcase'
     | '/sitemap.xml'
     | '/success'
-    | '/system'
     | '/templates'
     | '/terms'
     | '/.mcp/list-tools'
@@ -1572,7 +1560,6 @@ export interface RootRouteChildren {
   ShowcaseRoute: typeof ShowcaseRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SuccessRoute: typeof SuccessRoute
-  SystemRoute: typeof SystemRoute
   TemplatesRoute: typeof TemplatesRoute
   TermsRoute: typeof TermsRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
@@ -1790,13 +1777,6 @@ declare module '@tanstack/react-router' {
       path: '/success'
       fullPath: '/success'
       preLoaderRoute: typeof SuccessRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/system': {
-      id: '/system'
-      path: '/system'
-      fullPath: '/system'
-      preLoaderRoute: typeof SystemRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/templates': {
@@ -2670,7 +2650,6 @@ const rootRouteChildren: RootRouteChildren = {
   ShowcaseRoute: ShowcaseRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SuccessRoute: SuccessRoute,
-  SystemRoute: SystemRoute,
   TemplatesRoute: TemplatesRoute,
   TermsRoute: TermsRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
