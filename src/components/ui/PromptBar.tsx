@@ -192,12 +192,12 @@ export function PromptBar({
       ref={rootRef}
       style={{ ["--pb-accent" as string]: accent }}
       className={cn(
-        "relative mx-auto w-full border border-white/15 bg-black/35 p-[2px] transition-[max-width] duration-500",
-        layout === "wide" ? "max-w-[900px]" : "max-w-[680px]",
+        "relative mx-auto w-full border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06),0_10px_30px_-14px_rgba(0,0,0,0.35)] transition-[max-width] duration-500",
+        layout === "wide" ? "max-w-[1000px]" : "max-w-[780px]",
         className,
       )}
     >
-      <div className="bg-muted/95 p-7 pb-6">
+      <div className="p-8 pb-5">
         <label htmlFor="prompt-bar-input" className="sr-only">
           {placeholder}
         </label>
@@ -211,7 +211,7 @@ export function PromptBar({
           rows={1}
           aria-label={placeholder}
           aria-invalid={overLimit}
-          className="mb-6 min-h-[132px] max-h-[360px] w-full resize-none overflow-y-auto bg-transparent text-[17px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="mb-5 min-h-[160px] max-h-[400px] w-full resize-none overflow-y-auto bg-transparent text-[18px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -223,12 +223,12 @@ export function PromptBar({
                 aria-label="Add files"
                 aria-expanded={openPanel === "add"}
                 onClick={() => togglePanel("add")}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-10 w-10 items-center justify-center text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Plus size={20} />
               </button>
               {openPanel === "add" && (
-                <div className="absolute left-0 top-11 z-10 min-w-[180px] rounded-2xl bg-popover p-1.5 shadow-lg ring-1 ring-border">
+                <div className="absolute left-0 top-11 z-10 min-w-[180px] border border-border bg-popover p-1.5 shadow-xl">
                   <MenuItem
                     icon={File}
                     label="Import a file"
@@ -250,12 +250,12 @@ export function PromptBar({
                 aria-label="Layout"
                 aria-expanded={openPanel === "layout"}
                 onClick={() => togglePanel("layout")}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-10 w-10 items-center justify-center text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <LayoutGrid size={18} />
               </button>
               {openPanel === "layout" && (
-                <div className="absolute left-0 top-11 z-10 min-w-[170px] rounded-2xl bg-popover p-1.5 shadow-lg ring-1 ring-border">
+                <div className="absolute left-0 top-11 z-10 min-w-[170px] border border-border bg-popover p-1.5 shadow-xl">
                   <MenuItem
                     icon={List}
                     label="Compact bar"
@@ -288,7 +288,7 @@ export function PromptBar({
                 aria-expanded={openPanel === "mode"}
                 onClick={() => togglePanel("mode")}
                 title={MODE_OPTIONS.find((m) => m.id === mode)?.hint}
-                className="mx-1 flex items-center gap-1 rounded-full bg-secondary px-3 py-1.5 text-sm text-secondary-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="mx-1 flex items-center gap-1.5 border border-border bg-transparent px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ModeIcon size={14} />
                 {MODE_OPTIONS.find((m) => m.id === mode)?.label}
@@ -298,7 +298,7 @@ export function PromptBar({
                 <div
                   role="listbox"
                   aria-label="Build mode"
-                  className="absolute left-1/2 top-11 z-10 min-w-[240px] -translate-x-1/2 rounded-2xl bg-popover p-1.5 shadow-lg ring-1 ring-border"
+                  className="absolute left-1/2 top-11 z-10 min-w-[240px] -translate-x-1/2 border border-border bg-popover p-1.5 shadow-xl"
                 >
                   {MODE_OPTIONS.map((m) => (
                     <MenuItem
@@ -325,7 +325,7 @@ export function PromptBar({
                 aria-expanded={openPanel === "reasoning"}
                 onClick={() => togglePanel("reasoning")}
                 title={REASONING_OPTIONS.find((r) => r.id === reasoning)?.hint}
-                className="mx-1 flex items-center gap-1 rounded-full bg-secondary px-3 py-1.5 text-sm text-secondary-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="mx-1 flex items-center gap-1.5 border border-border bg-transparent px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ReasoningIcon size={14} />
                 {REASONING_OPTIONS.find((r) => r.id === reasoning)?.label}
@@ -335,7 +335,7 @@ export function PromptBar({
                 <div
                   role="listbox"
                   aria-label="Reasoning level"
-                  className="absolute left-1/2 top-11 z-10 min-w-[240px] -translate-x-1/2 rounded-2xl bg-popover p-1.5 shadow-lg ring-1 ring-border"
+                  className="absolute left-1/2 top-11 z-10 min-w-[240px] -translate-x-1/2 border border-border bg-popover p-1.5 shadow-xl"
                 >
                   {REASONING_OPTIONS.map((r) => (
                     <MenuItem
@@ -363,12 +363,12 @@ export function PromptBar({
                 aria-label="Color"
                 aria-expanded={openPanel === "color"}
                 onClick={() => togglePanel("color")}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-10 w-10 items-center justify-center text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Palette size={18} />
               </button>
               {openPanel === "color" && (
-                <div className="absolute right-0 top-11 z-10 flex gap-2 rounded-2xl bg-popover p-2.5 shadow-lg ring-1 ring-border">
+                <div className="absolute right-0 top-11 z-10 flex gap-2 border border-border bg-popover p-2.5 shadow-xl">
                   {DEFAULT_ACCENTS.map((c) => (
                     <button
                       key={c}
@@ -378,7 +378,7 @@ export function PromptBar({
                       onClick={() => setAccent(c)}
                       style={{ background: c }}
                       className={cn(
-                        "h-5 w-5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "h-5 w-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         accent === c
                           ? "ring-2 ring-foreground ring-offset-2 ring-offset-popover"
                           : "",
@@ -397,10 +397,10 @@ export function PromptBar({
               onClick={handleSubmit}
               disabled={!ready}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex h-10 w-10 items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 ready
-                  ? "bg-foreground/15 text-foreground hover:bg-foreground/25"
-                  : "cursor-not-allowed bg-foreground/5 text-foreground/30",
+                  ? "bg-foreground text-background hover:bg-foreground/85"
+                  : "cursor-not-allowed bg-foreground/10 text-foreground/30",
                 sending && "animate-pulse",
               )}
             >
@@ -454,7 +454,7 @@ function MenuItem({
       role="option"
       aria-selected={selected}
       onClick={onClick}
-      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-popover-foreground transition-colors hover:bg-accent/10 hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-popover-foreground transition-colors hover:bg-accent/10 hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icon size={16} className="shrink-0" />
       <span className="flex flex-col">
