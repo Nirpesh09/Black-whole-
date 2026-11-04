@@ -155,7 +155,7 @@ export const getUsageStats = createServerFn({ method: "GET" })
     } catch {
       /* ignore */
     }
-    const [creditsRes, ledgerRes, profileRes] = await Promise.all([
+    const [creditsRes, ledgerRes, profileRes, usageRes] = await Promise.all([
       supabase
         .from("credits")
         .select("balance, ultra_balance, ultra_period")
@@ -168,6 +168,13 @@ export const getUsageStats = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(50),
       supabase.from("profiles").select("plan").eq("id", userId).maybeSingle(),
+      // Step-level metering: what each finished run actually cost.
+      supabase
+        .from("usage_events")
+        .select("run_id, units, charged, reason, tier, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(25),
     ]);
 
     const plan = ((profileRes.data as { plan?: string } | null)?.plan ?? "free") as string;
@@ -187,6 +194,27 @@ export const getUsageStats = createServerFn({ method: "GET" })
       ultraMonthly: ULTRA_MONTHLY_CREDITS,
       nextReset: nextReset.toISOString(),
       recentActivity: ledger.slice(0, 20),
+      stepCharges: ((usageRes.data ?? []) as Array<{
+        run_id: string | null;
+        units: number;
+        charged: number;
+        reason: string | null;
+        tier: string | null;
+        created_at: string;
+      }>).map((row) => ({
+        runId: row.run_id,
+        units: row.units,
+        charged: row.charged,
+        reason: row.reason ?? "Run work",
+        tier: row.tier ?? "standard",
+        createdAt: row.created_at,
+      })),
+      stepChargedThisMonth: ((usageRes.data ?? []) as Array<{ charged: number; created_at: string }>)
+        .filter((row) => {
+          const d = new Date(row.created_at);
+          return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        })
+        .reduce((sum, row) => sum + (row.charged ?? 0), 0),
     };
   });
 

@@ -141,6 +141,63 @@ function UsagePage() {
                 </div>
               </div>
 
+              {/* Step charges — the metered half of the system */}
+              <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
+                <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-primary" />
+                    <span className="text-sm font-medium">Charged for the work</span>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {data?.stepChargedThisMonth ?? 0} credits this month
+                  </span>
+                </div>
+                {(data?.stepCharges ?? []).length === 0 ? (
+                  <p className="px-5 py-4 text-xs leading-relaxed text-muted-foreground">
+                    No step charges yet. Runs pay their class price when they start, then the
+                    meter records what the run actually did once it finishes.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-border/40">
+                    {(data?.stepCharges ?? []).map((row, i) => (
+                      <div key={`${row.runId ?? "run"}-${i}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                        <span className="min-w-0">
+                          <span className="block truncate text-foreground">{row.reason}</span>
+                          <span className="block text-xs capitalize text-muted-foreground">
+                            {row.tier} request · {row.units} work units
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-3">
+                          <span className="font-mono text-muted-foreground">
+                            {row.charged > 0 ? `-${row.charged}` : "0"}
+                          </span>
+                          <span className="font-mono text-muted-foreground">
+                            {new Date(row.createdAt).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* How the two charges work */}
+              <div className="rounded-2xl border border-border/60 bg-card/60 p-5">
+                <h3 className="mb-2 text-sm font-semibold">How a run is charged</h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  First, the class price reserves credits the moment a run starts: a question or
+                  small edit costs the least, a new build costs more, a deep or game build costs
+                  most. Then, when the run finishes, the meter adds the work it actually did:
+                  files written, patches, commands run, installs, verification passes, repair
+                  passes and continuation rounds, weighted by how demanding your prompt was.
+                  A single run is capped at your plan's ceiling, so a loop cannot drain the
+                  account, and a failed run is refunded automatically.
+                </p>
+              </div>
+
               {/* Recent activity */}
               {(data?.recentActivity ?? []).length > 0 && (
                 <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
