@@ -106,13 +106,17 @@ export const Route = createFileRoute("/api/free-apis")({
           envVar: p.env ?? null,
           wiredInApp: p.wired === true,
           note: p.note ?? null,
+          trap: p.trap === true,
           source: p.source,
         }));
 
         const body: Record<string, unknown> = {
           generatedAt: new Date().toISOString(),
           count: providers.length,
-          summary: FREE_API_SUMMARY,
+          summary: {
+            ...FREE_API_SUMMARY,
+            traps: FREE_APIS.filter((p) => p.trap).length,
+          },
           providers,
         };
 

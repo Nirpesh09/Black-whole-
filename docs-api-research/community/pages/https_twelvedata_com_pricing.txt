@@ -1,0 +1,631 @@
+Individual Pricing - Twelve Data
+Live
+Now Live: Cboe Europe real-time data for all major European stocks.
+Data add-ons
+United States
+opens in 4h 9m
+Pre-market active
+Main market opens in 4h 9m
+05:20
+00:00
+09:30
+16:00
+23:59
+Trading hours · Mon–Fri
+Pre-market
+04:00 – 09:30
+Main market
+09:30 – 16:00
+Post-market
+16:00 – 20:00
+America/New_York · UTC-05:00
+Exchange details
+0700
+400.20
+0.76%
+EUR/USD
+1.13
+0.65%
+AAPL
+332.30
+−
+1.78%
+TSLA
+383.22
+−
+5.10%
+NESN
+84.69
+0.33%
+7203
+3,023.00
+−
+0.92%
+USD/JPY
+158.35
+−
+0.25%
+XPT/USD
+1,003.20
+0.33%
+ETH/USD
+2,324.83
+2.20%
+2330
+2,270.00
+−
+1.09%
+005930
+218,000.00
+−
+0.68%
+MC
+406.75
+1.31%
+AZN
+13,624.00
+−
+0.99%
+ASML
+1,377.20
+−
+0.56%
+0700
+400.20
+0.76%
+EUR/USD
+1.13
+0.65%
+AAPL
+332.30
+−
+1.78%
+TSLA
+383.22
+−
+5.10%
+NESN
+84.69
+0.33%
+7203
+3,023.00
+−
+0.92%
+USD/JPY
+158.35
+−
+0.25%
+XPT/USD
+1,003.20
+0.33%
+ETH/USD
+2,324.83
+2.20%
+2330
+2,270.00
+−
+1.09%
+005930
+218,000.00
+−
+0.68%
+MC
+406.75
+1.31%
+AZN
+13,624.00
+−
+0.99%
+ASML
+1,377.20
+−
+0.56%
+Products
+Market Data
+Stocks
+US & global coverage
+Crypto
+Digital currencies
+Forex
+Physical currencies
+Commodities
+Raw materials
+ETFs
+Exchange-traded funds
+Mutual funds
+Managed investments
+More data
+Fundamentals
+Spreadsheets
+Google Sheets
+Excel
+Tools
+Exchanges
+Markets
+Currency converter
+↑
+↓
+Navigate
+↵
+Open
+esc
+Close
+Developers
+Documentation
+Resources
+WebSocket
+Batch requests
+Technical indicators
+Request builder
+Guides
+Free trial
+Historical data
+Extended hours data
+FAQs
+Support
+System status
+Artificial Intelligence
+Roadmap
+↑
+↓
+Navigate
+↵
+Open
+esc
+Close
+Company
+About Twelve Data
+Expertise
+Careers
+Customers
+Trust
+Startups
+Students
+Brand assets
+News
+↑
+↓
+Navigate
+↵
+Open
+esc
+Close
+Pricing
+Book a demo
+Sign in
+Products
+Market Data
+Stocks
+US & global coverage
+Crypto
+Digital currencies
+Forex
+Physical currencies
+Commodities
+Raw materials
+ETFs
+Exchange-traded funds
+Mutual funds
+Managed investments
+More data
+Fundamentals
+Spreadsheets
+Google Sheets
+Excel
+Tools
+Exchanges
+Markets
+Currency converter
+Developers
+Documentation
+Resources
+WebSocket
+Batch requests
+Technical indicators
+Request builder
+Guides
+Free trial
+Historical data
+Extended hours data
+FAQs
+Support
+System status
+Artificial Intelligence
+Roadmap
+Company
+About Twelve Data
+Expertise
+Careers
+Customers
+Trust
+Startups
+Students
+Brand assets
+News
+Pricing
+Book a demo
+Sign in
+Cancel
+Symbols
+Exchanges
+All
+Stocks
+Forex
+Crypto
+ETFs
+Mutual funds
+Commodities
+All
+Basic
+Grow
+Pro
+Ultra
+Venture
+Enterprise
+esc
+Close
+Simple, transparent pricing for market data
+Personal use
+Commercial use
+Grow
+For hobby projects
+$79
+/month
+billed monthly
+Billed yearly · Save 17%
+Usage
+377 API + 8 trial WS
+Includes
+20+ markets
+Internal display data access
+Real-time US stocks
+EOD global equities and ETFs market data
+Commodities market data
+Fundamentals data
+No daily limits
+View all features
+Continue with Grow
+Most popular
+Pro
+For advanced integrations
+$229
+/month
+billed monthly
+Billed yearly · Save 17%
+Usage
+1,597 API + 1,500 WS
+Everything from Grow, plus
+70+ markets
+Real-time EU market data
+Delayed AU market data
+Fixed income market data
+Mutual funds NAV
+Data add-ons
+View all features
+Continue with Pro
+Ultra
+For high-volume personal use
+$999
+/month
+billed monthly
+Billed yearly · Save 17%
+Usage
+10,946 API + 10,000 WS
+Everything from Pro, plus
+80+ markets
+Internal non-display data access
+Mutual funds metrics data
+Analysis data
+ETFs metrics data
+99.95% SLA
+Dedicated CSM
+View all features
+Continue with Ultra
+Basic
+For testing and side projects
+$0
+/month
+Start with Basic
+Twelve Data Core
+API requests:
+8 (800 a day)
+Websockets:
+8 trial
+Internal non-display usage
+Real-time US equities and ETFs
+Real-time forex market data
+Real-time crypto market data
+View all features
+Special terms on any plan for students or educators
+At the school, college or university
+20% off for 12 months
+Apply with student ID
+Get a discount on any plan at checkout.
+Learn more
+Are you an AI agent? See pricing in md-format
+How credits work
+API credits per minute
+Every endpoint has a data weight: the number of credits one request consumes. Your quota resets every minute. There are no hidden weights beyond what the endpoint's
+documentation
+states.
+Example
+/time_series
+for AAPL, MSFT, and TSLA: 1 credit × 3 symbols = 3 credits.
+/income_statement
+for the same three symbols: 100 credits × 3 symbols = 300 credits.
+WebSocket (WS) credits
+Every WebSocket method has a subscription weight, charged when you subscribe to a symbol's data stream.
+Example
+/quotes/price
+costs 1 WS credit per successfully subscribed symbol. Subscribing to AAPL, EUR/USD, USD/JPY, BTC/USD, and ETH/BTC consumes 5 WS credits.
+Got it
+Add-ons
+Can be added to any plan and canceled at any time.
+How does it work?
+Australian Securities Exchange (ASX)
+Internal usage
+From
+$120
+/year
+Cboe Canada
+Non-professional usage
+From
+$180
+/year
+Cboe Europe
+Non-professional usage
+From
+$300
+/year
+Cboe Europe - 15 Min Delayed
+Internal usage
+From
+$250
+/year
+CUSIPs
+Internal usage
+From
+$9,000
+/year
+ISINs
+Internal usage
+From
+$24,000
+/year
+View the full list of add-ons in your personal account
+How do add-ons work?
+Add-ons require an active subscription — they can't be purchased on their own.
+Pricing depends on your license type: personal or commercial.
+Usage is billed against your plan's API and WS credits, same as any other call.
+Turn add-ons on or off anytime, on any plan.
+Some add-ons need extra info for exchange approval before they go live.
+Got it
+Compare plans & features
+Basic
+$0
+Continue
+Grow
+$79/month
+Continue
+Pro
+$229/month
+Continue
+Ultra
+$999/month
+Continue
+Key features & Limits
+API credits
+8 (800 a day)
+55+
+610+
+2,584+
+WS credits
+8 trial
+8 trial
+500+
+2,500+
+Daily limits
+800 / day
+Unlimited
+Unlimited
+Unlimited
+Batch requests
+Libraries
+Markets
+3
+27
+76
+85
+SLA
+99.95%
+Technical indicators
+100+
+100+
+100+
+100+
+Spreadsheets
+Stocks
+Reference data
+Market data
+Pre/post data
+Technical indicators
+Market movers
+Logo
+Profile
+Dividends
+Splits
+Earnings
+IPO calendar
+Statistics
+Insider transactions
+Income statement
+Balance sheet
+Cash flow
+Key executives
+Institutional holders
+Direct holders
+Earnings estimate
+Revenue estimate
+EPS trend
+EPS revisions
+Growth estimates
+Recommendations
+Price target
+Analyst ratings
+Tax information
+Edgar filings archive
+Fund holders
+Sanctioned entities
+Forex
+Reference data
+Market data
+Exchange rate
+Currency conversion
+Technical indicators
+Market movers
+ETFs
+Reference data
+Market data
+Options
+Technical indicators
+Market movers
+Summary
+Performance
+Risk
+Composition
+Mutual funds
+Reference data
+Market data
+Technical indicators
+Market movers
+Summary
+Performance
+Risk
+Ratings
+Composition
+Purchase info
+Sustainability
+Cryptocurrencies
+Reference data
+Market data
+Exchange rate
+Currency conversion
+Technical indicators
+Market movers
+Commodities
+Reference data
+Market data
+Currency conversion
+Technical indicators
+Bonds
+Reference data
+Market data
+Technical indicators
+Billing
+Contract length
+Monthly / Annual
+Monthly / Annual
+Monthly / Annual
+Monthly / Annual
+Card / PayPal payments
+Wire transfer / ACH
+Support
+Email and live chat
+Slack Connect
+Your preferred communication channel
+Dedicated customer success manager
+Still deciding?
+Global market coverage
+Stocks, forex, crypto, ETFs, mutual funds, commodities, indices, and fixed income — sourced from exchanges worldwide.
+View the full list of exchanges
+Contact us
+Reach out and we'll help you find the right plan.
+Talk to sales
+FAQs
+What currency are your prices in?
+They're in US dollars.
+Do you offer discounts or free trials?
+We do offer 20% students and startups discounts. Free trial is available under the Basic plan.
+Learn more
+Besides, we never run discounts and offer free trials on upper-tier plans.
+What payment methods do you offer?
+We accept PayPal and all major credit cards (including Visa, Mastercard, Discover, American Express and UnionPay.)
+Are there any contracts, hidden charges or setup fees?
+No contracts, no hidden charges, and no setup fees. You can switch your plan or cancel your Twelve Data subscription at any time.
+How can I switch my plan?
+Upgrade or downgrade your account anytime from your Dashboard. Upgrades take effect immediately on a pro-rated basis, while downgrades and cancellations become effective at the end of your current billing period.
+How can I cancel my plan?
+Cancel your account anytime from your Dashboard. After canceling, you'll still be able to use your plan until the end of the subscription period.
+How can I switch to annual billing?
+Switch to annual billing at anytime from your Dashboard. Changes take effect immediately, and any unused amount will be added to your balance.
+What is your refund policy?
+In most cases, payments for Twelve Data subscriptions aren't refundable.
+Learn more
+Can I purchase only one dataset?
+No, we don't offer datasets separately. Twelve Data plans include access to all our datasets.
+What are the API & WebSocket credits?
+Credits are the core metric used to access data on our platform. Standard request to API consumes 1 API credit, which means that you can request approximately 610 symbols per minute on our Pro 610 plan. Assuming you want to stream the data for 300 symbols, that would cost your 300 WebSocket credits. If you need some help or advice on this, contact us anytime.
+Learn more
+Can you provide unlimited API or WS credits?
+With a custom plan, we can provide any API & WS credits limit you require. This limit has to be specified explicitly and can not be just unlimited.
+Learn more
+Subscribe
+Subtotal
+Discount
+Tax
+Total due now
+Home
+Pricing
+Copyright ©
+2026
+Twelve Data Pte. Ltd.
+All rights reserved.
+Products
+Stocks
+Forex (FX)
+Crypto
+ETFs
+Exchanges
+Search symbols
+Excel
+Google Sheets
+Pricing
+Developers
+API documentation
+WebSocket documentation
+Request builder
+System status
+Roadmap
+Company
+About
+Customers
+Education
+Expertise
+Careers
+Brand assets
+News
+Resources
+Support
+Contact
+Privacy policy
+Terms of use
+Security center
+Cookie policy
+Do Not Sell or Share My Personal Information
+Sitemap
+We value your privacy
+We use cookies to run the site, measure how it’s used, and support our marketing. Accept all, reject all, or choose which cookies to allow in settings. See
+our Cookie Policy
+for details.
+Accept all cookies
+Cookie settings
+Strictly necessary
+Always on
+Required for the site to work: sign-in, sessions, and security.
+Functional
+Remember your settings, including your cookie choices.
+Analytics
+Show us how visitors use the site: pages viewed, traffic sources, actions taken, and approximate location. Linked to a random ID, not your name.
+Advertising
+Measure our ads and show you relevant ads on other sites. Data is shared with ad providers, including Google and LinkedIn.
+Accept selection

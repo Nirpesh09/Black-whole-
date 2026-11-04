@@ -1,0 +1,209 @@
+Build at the Speed of Cerebras - Cerebras Inference
+Documentation Index
+Fetch the complete documentation index at:
+/llms.txt
+Use this file to discover all available pages before exploring further.
+Skip to main content
+Assistant
+Responses are generated using AI and may contain mistakes.
+Cerebras Inference
+home page
+Docs
+API Reference
+Integrations
+Cookbook
+Community
+Blog
+Cloud Console
+Cloud Console
+Search...
+Navigation
+Build at the Speed of Cerebras
+Search...
+⌘
+K
+Python SDK
+Node.js SDK
+Get Started
+Quickstart
+Pricing
+Rate Limits
+Models
+Model Catalog
+Choose a Model
+Capabilities
+Reasoning
+Streaming Responses
+Structured Outputs
+Tool Calling
+Prompt Caching
+Image Inputs
+Preview
+Payload Optimization
+Dedicated Inference
+Overview
+Features
+Batch
+Preview
+Predicted Outputs
+Management API
+Preview
+Service Tiers
+Preview
+Metrics
+Compatibility
+OpenAI Compatibility
+Cloud Console
+Overview
+Projects
+API Keys
+Playground
+Usage & Monitoring
+Account & Billing
+Resources
+Designing for Cerebras
+Support
+Service Status
+Error Codes
+Change Log
+Deprecations
+Policies
+Preview Releases
+Build at the Speed of Cerebras
+Experience real-time AI responses across coding, reasoning, voice, and agentic workloads with the world’s fastest AI inference.
+Get an API key
+Quickstart →
+Python
+Node.js
+cURL
+import
+os
+from
+cerebras.cloud.sdk
+import
+Cerebras
+client
+=
+Cerebras(
+api_key
+=
+os.environ.get(
+"CEREBRAS_API_KEY"
+),
+)
+chat_completion
+=
+client.chat.completions.create(
+messages
+=
+[
+{
+"role"
+:
+"user"
+,
+"content"
+:
+"Why is fast inference important?"
+,
+}
+],
+model
+=
+"qwen-3.8-27b"
+,
+)
+print
+(chat_completion)
+import
+Cerebras
+from
+'@cerebras/cerebras_cloud_sdk'
+;
+const
+client
+=
+new
+Cerebras
+({
+apiKey:
+process
+.
+env
+[
+'CEREBRAS_API_KEY'
+],
+});
+async
+function
+main
+() {
+const
+completionCreateResponse
+=
+await
+client
+.
+chat
+.
+completions
+.
+create
+({
+messages:
+[{
+role:
+'user'
+,
+content:
+'Why is fast inference important?'
+}],
+model:
+'qwen-3.8-27b'
+,
+});
+console
+.
+log
+(
+completionCreateResponse
+);
+}
+main
+();
+curl
+--location
+'https://api.cerebras.ai/v1/chat/completions'
+\
+--header
+'Content-Type: application/json'
+\
+--header
+"Authorization: Bearer ${
+CEREBRAS_API_KEY
+}"
+\
+--data
+'{
+"model": "qwen-3.8-27b",
+"stream": false,
+"messages": [{"content": "why is fast inference important?", "role": "user"}],
+"temperature": 0,
+"max_tokens": -1,
+"seed": 0,
+"top_p": 1
+}'
+Explore Models
+View our available models, including performance specifications, rate limits, and pricing details.
+Dedicated Inference
+Private inference with reserved capacity, stable endpoints, and predictable throughput for production workloads.
+Start building
+Designing for Cerebras
+— Architectural patterns for building on wafer-scale inference.
+OpenAI Compatibility
+— Migrate your existing code with minimal changes.
+Integrations
+— Plug into popular AI frameworks and tools.
+OpenAI base URL:
+⌘
+I

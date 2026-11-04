@@ -1,0 +1,177 @@
+Welcome to Hyperbolic - Hyperbolic Labs
+Documentation Index
+Fetch the complete documentation index at:
+/docs/llms.txt
+Use this file to discover all available pages before exploring further.
+Skip to main content
+Hyperbolic Labs
+home page
+Search...
+⌘
+K
+Ask Assistant
+⌘
+I
+Support
+Dashboard
+Dashboard
+Search...
+Navigation
+Overview
+Welcome to Hyperbolic
+Blog
+Overview
+Platform Overview
+Getting Started
+Platform Comparison
+Changelog
+GPUs
+Pricing
+Availability Alerts
+Managing Instances
+Storage and Port Configuration
+Verifying Instance Performance
+GPU Monitoring
+Maintenance and Data Safety
+Troubleshooting
+On-Demand
+Overview
+Getting Started
+Reserved
+Overview
+Getting Started
+Private Cloud
+Overview
+Configuration
+Cluster Handover
+Managed Kubernetes
+Managed Kubernetes
+Connect with kubectl
+Rental Operator
+Overview
+Getting Started
+Inference
+Overview
+Quick start
+Chat completions
+Errors
+Account & Billing
+Account Management
+Organizations
+Billing and Payments
+Auto Top-Up
+API Reference
+OpenAPI
+Storage Volumes
+Bare Metal Rentals (Deprecated)
+Rentals
+Virtual Machine Rentals (Deprecated)
+Users
+API Keys
+Balances
+SSH Keys
+References
+Getting Support
+Security and Compliance
+Security
+On this page
+Back to top
+Choose Your Solution
+On-Demand GPUs
+Reserved
+Private Cloud
+Quick Comparison
+Who Uses Hyperbolic?
+AI-Natives
+Research Teams and AI Labs
+Infrastructure and Engineering Leaders
+Enterprise AI Teams
+Get Started
+Overview
+Welcome to Hyperbolic
+Copy page
+Copy page
+Copy page
+Copy page
+Hyperbolic is an AI cloud platform for training, fine-tuning, and serving AI models at scale. Teams use Hyperbolic to access high-performance GPU infrastructure across On-Demand, Reserved, and Private Cloud, helping them move from experimentation to production without long procurement cycles or rigid upfront commitments.
+​
+Choose Your Solution
+Start with the product that matches your workload. Use On-Demand GPUs for flexible compute, Reserved for predictable capacity at a lower rate, or Private Cloud for dedicated infrastructure.
+​
+On-Demand GPUs
+Best for:
+Experimentation, model training, fine-tuning, custom deployments, and flexible GPU access.
+Launch high-performance GPU instances when you need capacity without committing before your workload is proven. On-Demand GPUs give teams flexible access to GPU infrastructure for testing, training, fine-tuning, benchmarking, and early production workloads.
+Learn more about On-Demand GPUs →
+​
+Reserved
+Best for:
+Sustained GPU demand, production workloads, predictable usage, and teams that want a lower rate than on-demand.
+Reserved gives you the same GPU capacity you would use on-demand, reserved for a fixed term at a discounted rate. It runs on the same platform and the same hardware — you simply commit to the capacity up front for a lower price. Reserved is self-serve in the app, and larger commitments can also be arranged with our team.
+Learn more about Reserved →
+​
+Private Cloud
+Best for:
+Enterprise AI teams, sensitive workloads, dedicated environments, and teams that need stronger isolation and operational control.
+Private Cloud gives organizations dedicated GPU infrastructure for production-scale AI workloads. It is designed for teams that need predictable capacity, stronger isolation, custom infrastructure requirements, and a long-term partner for AI compute planning.
+Learn more about Private Cloud →
+​
+Quick Comparison
+Solution
+Best For
+Access Model
+Commitment
+Infrastructure Control
+On-Demand GPUs
+Experiments, training, fine-tuning, flexible compute
+Self-serve GPU instances
+None
+Full instance-level control
+Reserved
+Sustained, predictable workloads
+Reserve on-demand capacity, self-serve
+Fixed term, paid up front
+Same platform and control as on-demand
+Private Cloud
+Enterprise workloads, sensitive use cases, dedicated environments
+Private GPU infrastructure
+Custom
+Highest level of control and isolation
+GPU availability note
+Hyperbolic provides access to high-performance GPU capacity, including H100, H200, B200, and B300 infrastructure. Availability may vary by product, supply, region, and configuration. Check the
+Hyperbolic console
+for current On-Demand and Reserved GPU options, or
+contact our team
+for Private Cloud requirements.
+​
+Who Uses Hyperbolic?
+​
+AI-Natives
+For teams building AI products where compute access directly affects product velocity. Start on demand, test quickly, and move into reserved infrastructure as usage grows.
+​
+Research Teams and AI Labs
+For teams running experiments, benchmarking models, fine-tuning workloads, and scaling research infrastructure without waiting through long procurement cycles.
+​
+Infrastructure and Engineering Leaders
+For teams responsible for sourcing, validating, and scaling GPU infrastructure across training, fine-tuning, and production workloads.
+​
+Enterprise AI Teams
+For organizations that need predictable capacity, dedicated environments, stronger isolation, and a path from pilot projects to production AI infrastructure.
+​
+Get Started
+Get Started Guide
+Set up your account and launch your first workload in minutes
+Need Help Choosing?
+Not sure which service is right for you? Check our
+detailed comparison guide
+or
+contact our team
+for personalized recommendations.
+Getting Started
+x
+github
+linkedin
+Powered by
+This documentation is built and hosted on Mintlify, a developer documentation platform
+Assistant
+Responses are generated using AI and may contain mistakes.

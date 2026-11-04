@@ -1,0 +1,232 @@
+Credits - Together AI docs
+Documentation Index
+Fetch the complete documentation index at:
+/llms.txt
+Use this file to discover all available pages before exploring further.
+Skip to main content
+Assistant
+Responses are generated using AI and may contain mistakes.
+Together AI docs
+home page
+Documentation
+Guides
+Learn
+Demos
+API reference
+CLI
+Changelog
+Sign in
+Search...
+Navigation
+Billing
+Credits
+Search...
+⌘
+K
+GET STARTED
+Overview
+Quickstart
+Coding agent setup
+Together Link
+BETA
+Recommended models
+SERVERLESS
+Overview
+Available models
+Geo-specific inference
+Rate limits
+Provisioned throughput
+INFERENCE APIS
+Overview
+OpenAI compatibility
+Messages API
+NEW
+Responses API
+NEW
+SDK integrations
+Chat & text
+Function calling
+Image generation
+Video generation
+Vision
+Speech-to-text
+Text-to-speech
+Rerank
+LLM evaluations
+Batch processing
+DEDICATED MODEL INFERENCE
+Overview
+Quickstart
+Concepts
+Pricing
+Choose a model
+Deploy a model
+Route traffic
+Send requests
+Monitoring
+DEDICATED CONTAINER INFERENCE
+Overview
+Quickstart
+Tutorials
+Reference
+POST-TRAINING
+Overview
+NEW
+SFT quickstart
+GRPO quickstart
+Concepts
+Pricing
+Supported models
+Training methods
+Manage training
+Deploy
+FINE-TUNING
+Overview
+Quickstart
+Pricing
+Data preparation
+Choose a base model
+Training methods
+Manage jobs
+Deploy a fine-tuned model
+GPU CLUSTERS
+Overview
+Quickstart
+Concepts
+Pricing
+Cluster management
+Run workloads
+Integrations
+CODE EXECUTION
+Code sandbox
+Legacy SDK
+ADMINISTRATION
+Manage your account
+Authentication
+IAM model
+Organizations
+Projects
+Roles & permissions (RBAC)
+Single sign-on (SSO)
+Privacy and security
+Zero data retention
+Billing
+Credits
+Payment methods & invoices
+Spend controls
+Cost analytics
+Billing troubleshooting
+Support
+On this page
+Back to top
+What are credits used for?
+Free trial and access requirements
+Buy credits
+Auto-recharge credits
+Credit expiration
+Billing
+Credits
+Copy page
+Copy page
+Understanding credits and billing basics on Together AI.
+Copy page
+Copy page
+​
+What are credits used for?
+Together credits are the unit used to measure and charge for usage of Together AI services on your account. Once purchased, credits can be used immediately for:
+API requests.
+Dedicated model inference.
+Fine-tuning jobs.
+Evaluation jobs.
+All other Together AI services.
+Note that you need sufficient balance to cover the costs of dedicated endpoint creation or fine-tuning/evaluation job creation.
+​
+Free trial and access requirements
+Together AI does not currently offer free trials. Access to the Together platform requires a minimum $15 credit purchase.
+Together AI is
+fully prepaid
+. You need a positive credit balance to use the platform. Add credits from your
+billing settings
+before making API calls. If your balance reaches zero, API access is suspended until you add credits.
+Customers with an active Scale or Enterprise contract continue to be billed under their existing contract terms.
+See
+Spend controls
+for balance cut-offs, cost attribution, and monitoring options.
+​
+Buy credits
+Go to your
+billing settings
+.
+In the
+Credit balance
+card, select
+Add credits
+.
+Enter an amount and confirm. The minimum is $15 for your organization’s first purchase and $5 after that. The purchase uses your
+default payment method
+.
+Credits from card purchases usually appear in your balance within a few moments. Avoid re-submitting the purchase while it’s pending. ACH purchases deposit credits only after the payment clears, usually 1–3 business days.
+​
+Auto-recharge credits
+Together supports automatic credit purchases when your balance falls below a set threshold. When auto-recharge runs, your
+default
+payment method is charged in a
+single transaction
+to bring your balance up to your target.
+Auto-recharge and ACH:
+Auto-recharge is available only when your default payment method is a credit or debit card. If your default is a US bank account (ACH), auto-recharge is not available, even if you also have a card saved. If a card is your default, auto-recharge works normally even when ACH is also on file. Setting ACH as default turns auto-recharge off automatically.
+To enable auto-recharge:
+Go to your
+billing settings
+.
+In the
+Auto-recharge
+panel, select
+Set thresholds
+(or
+Edit limits
+if auto-recharge is already configured).
+Enable automatic credit purchases and set:
+When balance goes below:
+The balance at which auto-recharge is triggered.
+Bring credit balance up to:
+The target balance after auto-recharge runs. You are charged the amount needed to reach this target.
+Save your settings.
+Note: If you set a threshold above your current balance, auto-recharge triggers immediately with one purchase to bring your balance up to your target.
+Manual credit purchases also use your
+default payment method
+.
+​
+Credit expiration
+No, prepaid balance credits in your Together.ai account do not currently have an expiration date. You can use your credits at any time after purchase.
+If any changes to this policy are made in the future, Together.ai will notify customers in advance through official communications.
+Everyone’s circumstances are different, and no customer should ever be put in a tricky situation by an unexpected bill.
+To try and avoid such a situation, we offer usage-based billing and credit packs, which are charged at the time of purchase.
+Important:
+Credits purchased after an invoice is generated cannot be used to clear previous invoices or past-due balances. Past-due balances must be paid separately using a valid payment method, regardless of your available credit balance.
+If you’re experiencing access issues with a positive balance, check whether your credits are free credits or purchased credits. Platform access requires the minimum $15 credit purchase described above.
+Was this page helpful?
+Yes
+No
+Zero data retention
+Previous
+Payment methods & invoices
+Next
+⌘
+I
+Together AI docs
+home page
+Company
+About us
+Careers
+Examples
+Cookbooks
+Demo apps
+Resources
+Pricing
+Support
+Legal
+Cookie policy
+Consent preferences
+Powered by
+This documentation is built and hosted on Mintlify, a developer documentation platform

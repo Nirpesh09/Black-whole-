@@ -1,0 +1,52 @@
+Sign Up - Open Exchange Rates
+about us
+about
+documentation
+docs
+help & support
+support
+api status
+pricing
+|
+log in
+or
+sign up
+The Forever Free Plan
+Get started with our API. No card or payment details required.
+Hourly rate updates
+Daily historical data
+1,000 API requests per month
+Limited tech support
+No advanced queries
+Select another plan
+Please fill in your information below, then hit 'Continue' to begin.
+Email*:
+Password:*
+Full Name:*
+Website:
+Human Test:*
+I have read, understood, and agree to the
+Terms & Conditions
+and
+Privacy Policy
+(required).
+Service
+Pricing
+Showcase
+Currencies
+Log In
+Resources
+Help & Support
+Documentation
+GitHub
+API Status
+Organisation
+About Us
+Contact
+We're Hiring
+Legal
+Terms
+License
+Privacy
+Cookies
+Copyright © 2011—2026 Open Exchange Rates (UK) Ltd.

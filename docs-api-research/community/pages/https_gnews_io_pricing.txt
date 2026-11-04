@@ -1,0 +1,293 @@
+Pricing - GNews API
+Developers
+Documentation
+Libraries & SDKs
+Suggest a Missing Source
+Pricing
+Resources
+Blog
+Google News API
+Student and Education Access
+Why Choose GNews API
+Support
+FAQ
+Contact
+Sign in
+Sign up
+Developers
+Documentation
+Libraries & SDKs
+Suggest a Missing Source
+Pricing
+Resources
+Blog
+Google News API
+Student and Education Access
+Why Choose GNews API
+Support
+FAQ
+Contact
+Sign in
+Sign up
+Plans and Pricing
+for GNews API
+Every paid plan starts with a 10-day free trial: real-time articles, full article content, and historical data since 2020.
+Monthly
+Yearly
+Save 20%
+Free
+€0
+No credit card needed
+For development, testing, and non-commercial projects
+Non-commercial use
+100 requests per day
+Up to 10 articles per request
+12-hour delay
+Last 30 days of historical data
+Content cut to 250 characters
+CORS for localhost only
+All 80,000+ sources
+Start for free
+Upgrade any time.
+Essential
+€49.99
+/month
+Billed monthly
+Most popular
+For commercial projects in production
+Commercial use
+1,000 requests per day
+Up to 25 articles per request
+Real-time articles
+Historical data since 2020
+Full article content
+CORS for all origins
+All 80,000+ sources
+Email support
+Start 10-day free trial
+Then €49.99/month. Cancel any time.
+Business
+€99.99
+/month
+Billed monthly
+For larger projects that need more requests and articles
+Commercial use
+5,000 requests per day
+Up to 50 articles per request
+Real-time articles
+Historical data since 2020
+Full article content
+CORS for all origins
+All 80,000+ sources
+Email support
+99.95% uptime SLA
+Start 10-day free trial
+Then €99.99/month. Cancel any time.
+Enterprise
+€249.99
+/month
+Billed monthly
+For high-volume projects that need premium support
+Commercial use
+25,000 requests per day
+Up to 100 articles per request
+Real-time articles
+Historical data since 2020
+Full article content
+CORS for all origins
+All 80,000+ sources
+Premium email support
+99.95% uptime SLA
+Start 10-day free trial
+Then €249.99/month. Cancel any time.
+Free
+€0
+No credit card needed
+For development, testing, and non-commercial projects
+Non-commercial use
+100 requests per day
+Up to 10 articles per request
+12-hour delay
+Last 30 days of historical data
+Content cut to 250 characters
+CORS for localhost only
+All 80,000+ sources
+Start for free
+Upgrade any time.
+Essential
+Instead of
+€49.99
+€39.99
+/month
+€479.99 billed yearly
+Most popular
+For commercial projects in production
+Commercial use
+1,000 requests per day
+Up to 25 articles per request
+Real-time articles
+Historical data since 2020
+Full article content
+CORS for all origins
+All 80,000+ sources
+Email support
+Start 10-day free trial
+Then €479.99/year. Cancel any time.
+Business
+Instead of
+€99.99
+€79.99
+/month
+€959.99 billed yearly
+For larger projects that need more requests and articles
+Commercial use
+5,000 requests per day
+Up to 50 articles per request
+Real-time articles
+Historical data since 2020
+Full article content
+CORS for all origins
+All 80,000+ sources
+Email support
+99.95% uptime SLA
+Start 10-day free trial
+Then €959.99/year. Cancel any time.
+Enterprise
+Instead of
+€249.99
+€199.99
+/month
+€2,399.99 billed yearly
+For high-volume projects that need premium support
+Commercial use
+25,000 requests per day
+Up to 100 articles per request
+Real-time articles
+Historical data since 2020
+Full article content
+CORS for all origins
+All 80,000+ sources
+Premium email support
+99.95% uptime SLA
+Start 10-day free trial
+Then €2,399.99/year. Cancel any time.
+Need more?
+Get a custom plan
+When the standard plans don't fit your volume or your use case, we build a plan around your project. It starts from the Essential plan, and you decide what changes.
+Contact us
+You choose
+Daily quota
+Articles per request
+Support level
+Features beyond the standard plans
+FAQ
+Do I need a credit card to start?
+No. The Free plan never asks for payment details. You add a payment method only when you start a paid plan or its free trial.
+What is the difference between the plans?
+The daily quota, the articles per request, freshness, and historical data. The Free plan has 100 requests per day, up to 10 articles per request, a 12-hour delay, and the last 30 days of historical data. Paid plans go from 1,000 to 25,000 requests per day and up to 100 articles per request, with real-time articles, historical data since 2020, full article content, browser requests from any origin, and email support. Compare them on the
+Pricing page
+.
+How can I test paid features before subscribing?
+Start the 10-day free trial of any paid plan from the
+Pricing page
+. You add a payment method, and if you cancel before the trial ends, you won't be charged. The trial is available once per account. You can't use data retrieved during a trial that doesn't become a paid subscription for commercial purposes.
+Can I use the Free plan for a commercial project?
+No. A commercial project needs a paid plan for as long as it uses GNews API. The Free plan is for personal, academic, evaluation, and other non-commercial use; developing and testing an integration that isn't published or in production yet is not commercial use. Commercial use means any product, service, or project that is sold, earns revenue, or is used in the course of a business. Accounts that break this rule can be suspended or closed. Full conditions are in the
+Terms of Service
+.
+How much do I save by paying yearly?
+20% compared with paying monthly. For example, the Essential plan costs €479.99/year instead of €599.88 for twelve monthly payments. Switch the toggle to Yearly on the
+Pricing page
+to see every plan.
+What if I need a custom plan?
+Custom plans start from the Essential plan: raise the daily quota and the articles per request, choose your support level, and ask for features we don't offer as standard.
+Contact us
+with the volume and the features you need. Custom plans are paid plans only.
+Do I get the full article content?
+Yes, on paid plans:
+content
+holds the full text of the article. On the Free plan, it is cut to 250 characters. On any plan, add
+truncate=content
+to get the shorter version.
+What happens when I reach my daily quota?
+The API returns
+403
+until the quota resets at 00:00 UTC. Unused requests don't carry over to the next day. Follow your usage on the
+dashboard
+, and
+upgrade
+when you need more requests per day.
+Which payment methods do you accept?
+Stripe processes all payments. You can pay by card, including Cartes Bancaires, or with Alipay, Amazon Pay, Apple Pay, Google Pay, Link, PayPal, or SEPA Direct Debit. The checkout page shows the methods available for your country and device. Your payment details go to Stripe and never reach our servers.
+How do I upgrade or downgrade my plan?
+Go to the
+Change Plan page
+from
+Plan & Billing
+.
+Pick the plan and the billing frequency.
+Check the billing summary, then confirm.
+The new limits apply right away. A yearly plan can't move back to monthly billing.
+If I change my plan, what will I pay?
+An upgrade charges the prorated price difference right away. With a downgrade, you won't be charged today: the prorated price difference becomes a credit on your account balance, deducted from your next invoices. Both keep your renewal date. Moving from monthly to yearly billing starts a new yearly period today: you pay the yearly price minus proration. During a trial, you won't be charged: the new plan's price applies when the trial ends. Every adjustment appears in your invoices on
+Plan & Billing
+.
+Can I cancel my subscription at any time?
+Yes, at no cost:
+Go to
+Plan & Billing
+.
+Click
+Cancel subscription
+.
+Pick a reason, then confirm.
+You keep your plan until the end of the period you've paid for; your account then moves to the Free plan. Until that date,
+Resume subscription
+on the same page undoes the cancellation, and so does changing your plan. If you cancel during a trial, you won't be charged.
+What is the refund policy?
+You can ask for a refund within 7 days of your initial subscription or of a renewal, if you haven't made any request in that period. A first payment made without a free trial can't be refunded. Email
+contact@gnews.io
+with a short explanation. We review requests within 3 to 5 business days, and an approved refund usually reaches your account 5 to 10 business days later. Requests we consider fraudulent or abusive can be refused. Full details are in the
+Terms of Service
+.
+What happens to my API key when my subscription ends?
+It keeps working, and your account moves to the Free plan: 100 requests per day, a 12-hour delay, and the last 30 days of historical data. The right to use the API in a commercial project ends with the subscription, including on the Free plan. Data you retrieved while subscribed can stay in your project.
+Resubscribe
+and the paid limits apply again.
+If my last invoice payment fails, how long before my subscription ends?
+Stripe retries the payment up to 4 times over two weeks and emails you each time. Pay the past-due invoice, or change your payment method, on
+Plan & Billing
+during that window to keep your subscription. If every attempt fails, the subscription ends and your account moves to the Free plan.
+Looking for something else?
+See all frequently asked questions
+.
+Ready to build
+with GNews API?
+Get your API key and make your first request in minutes.
+Get API key
+View documentation
+Handcrafted by
+Gigathink
+© 2026 GNews API
+Developers
+Documentation
+Libraries & SDKs
+Suggest a Missing Source
+News Sources by Country
+Resources
+Pricing
+Blog
+Google News API
+Student and Education Access
+Why Choose GNews API
+Support
+FAQ
+Contact
+Legal
+Terms of Service
+Privacy Policy
+More APIs
+Recipe API
+Handcrafted by
+Gigathink
+© 2026 GNews API

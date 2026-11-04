@@ -36,6 +36,8 @@ export type FreeApi = {
   /** Official page the row was verified against. */
   source: string;
   note?: string;
+  /** Widely listed as "free" but not usable free — the trap rows. */
+  trap?: boolean;
 };
 
 export const FREE_APIS: FreeApi[] = [
@@ -53,7 +55,7 @@ export const FREE_APIS: FreeApi[] = [
     env: "GROQ_API_KEYS",
     wired: true,
     source: "https://console.groq.com/docs/billing-faqs",
-    note: "Card only needed to upgrade to the Developer tier.",
+    note: "Card only needed to upgrade to the Developer tier. Practitioners rate it the most reliable free option; the usual complaint is model retirement.",
   },
   {
     id: "openrouter",
@@ -68,6 +70,8 @@ export const FREE_APIS: FreeApi[] = [
     env: "OPENROUTER_API_KEYS",
     wired: true,
     source: "https://openrouter.ai/docs/api-reference/limits",
+    note: "Community reports: rate limits scale with balance, so daily :free use often needs a ~$10 top-up, and prompts are used for training. Fine as a burst fallback, not as a primary.",
+    trap: true,
   },
   {
     id: "pollinations",
@@ -82,7 +86,7 @@ export const FREE_APIS: FreeApi[] = [
     env: "POLLINATIONS_API_KEYS",
     wired: true,
     source: "https://gen.pollinations.ai/docs/llm.txt",
-    note: "Text endpoint answers with no key at all: text.pollinations.ai",
+    note: "Text endpoint answers with no key at all. Live test: bursts of 8 calls return 402, which clears within ~20s, so keep calls under ~1/sec.",
   },
   {
     id: "google-ai-studio",
@@ -95,7 +99,7 @@ export const FREE_APIS: FreeApi[] = [
     auth: "x-goog-api-key",
     openaiCompatible: true,
     source: "https://ai.google.dev/gemini-api/docs/pricing",
-    note: "Every image model reads 'Free Tier: Not available'.",
+    note: "Every image model reads 'Free Tier: Not available'. RPD limits tightened through 2026, and a key used after Studio sessions can replay and bill that history, so keep prompts short.",
   },
   {
     id: "cohere",
@@ -187,7 +191,8 @@ export const FREE_APIS: FreeApi[] = [
     auth: "Authorization: Bearer",
     openaiCompatible: true,
     source: "https://inference-docs.cerebras.ai/support/rate-limits",
-    note: "Playground and API stay inactive until a payment method is added.",
+    note: "Cerebras' own email (Aug 2026) moved every account to credit-based access and requires a payment method. Still repeated by listicles as free.",
+    trap: true,
   },
   {
     id: "together",
@@ -248,6 +253,7 @@ export const FREE_APIS: FreeApi[] = [
     baseUrl: "https://api.firecrawl.dev/v2",
     auth: "Authorization: Bearer",
     source: "https://www.firecrawl.dev/pricing",
+    note: "Keyless tier is a credit pool, not unlimited; it reports creditsUsed per call.",
   },
   {
     id: "serper",

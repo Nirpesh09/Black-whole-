@@ -1,0 +1,13 @@
+URL: https://novita.ai/pricing
+STATUS: 200
+
+DeepSeek V4.1 Flash 1017
+More
+Context
+1M
+Input
+$0.3 /Mt
+Cache Read
+$0.006 /Mt
+Output
+$1.2 /Mt
