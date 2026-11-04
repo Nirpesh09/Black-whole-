@@ -50,6 +50,7 @@ import {
   refundRunCredits,
   CLASS_LEDGER_REASONS,
 } from "@/lib/credits.server";
+import { meterRunUsage } from "@/lib/usage-meter.server";
 
 /** True for strings carrying the legacy pre-redesign error format, which
  *  embedded the serving backend and internal secret names. Only strings
@@ -934,6 +935,26 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
     if (sawSummary && !isEmptyBuildSummary()) {
       pushLine("✓ Run complete");
       await settleRunCredits(runId);
+      // The class price paid for starting the run; the meter pays for the work
+      // it actually did. Fire-and-forget, idempotent per run, silent in chat.
+      void meterRunUsage({
+        runId,
+        userId: runUserId,
+        prompt: (() => {
+          try {
+            const b = (opts.body ?? {}) as Record<string, unknown>;
+            return extractPromptText((b.messages as unknown[]) ?? []);
+          } catch {
+            return "";
+          }
+        })(),
+        steps: {
+          filesWritten: summaryFiles,
+          commandsRun: summaryCommands,
+          continuationRounds,
+          nudges: progress.totalNudges ?? 0,
+        },
+      });
       await updateAgentRun(runId, {
         status: "completed",
         current_step: "Done",
