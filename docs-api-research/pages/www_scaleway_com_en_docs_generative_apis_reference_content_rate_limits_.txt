@@ -1,0 +1,6 @@
+URL: https://www.scaleway.com/en/docs/generative-apis/reference-content/rate-limits/
+STATUS: 403
+
+Establishing a secure connection...
+Request ID:
+63d9b1433481f3138cc162decdbbb240

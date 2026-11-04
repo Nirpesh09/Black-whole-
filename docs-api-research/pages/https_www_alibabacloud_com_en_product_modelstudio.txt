@@ -1,0 +1,149 @@
+Model Studio - AI Model Service - Alibaba Cloud
+Models
+Overview
+Products
+Solutions
+Pricing
+Resources
+Support
+AI Marketplace
+Partners
+See all results for ""
+AI Assistant
+EN
+Contact Us
+Docs
+Console
+Introducing Wan3.0
+Wan3.0 natively generates 30-second videos with high-fidelity visuals, audio, and multi-modal referencing.
+Through October 31, enjoy 30% off pay-as-you-go pricing.
+Try Wan3.0
+Contact Us
+Qwen Foundation Models
+Qwen foundation models fully upgraded for enterprise-grade LLM deployment.
+Qwen3.8-Omni-Flash
+Omni-modal model for long audio/video understanding, generation, editing, Q&A.
+One-Click CLI for Token Plan
+Token Plan enables one-click CLI setup for local agents.
+Decision Model Preview
+Parallel classification, judgment, scoring with confidence outputs. Limited-time free.
+Playground
+Qwen3.8:
+Text Reasoning
+Model
+Qwen3.8-Max-0902 snapshot with deeper Coding, enhanced Cowork, and evolved visual understanding.
+Qwen:
+Image Generation
+Model
+Image generation model supporting 12 languages, 4.5K-token input, with true-to-life textures and scenes.
+Qwen:
+Visual Understanding
+Model
+Stronger visual reasoning and instruction-following, excelling at math, coding, and visual analysis.
+Wan3.0:
+Video Generation
+Model
+Native 30-second video generation with versatile four-modality referencing (image, text, video, audio).
+Playground
+Product Overview
+New users who activate Alibaba Cloud Model Studio get an exclusive free quota to explore the full-stack model portfolio.
+Contact us to explore partnership opportunities.
+Model Services
+Available to all Alibaba Cloud users, Model Studio offers 100+ foundation models covering multimodal scenarios such as text, image, and audio and video. New users get an exclusive quota upon activation.
+Inference
+Qwen3.8-Max, a flagship multimodal model, supports code generation and visual understanding, making it well suited for complex reasoning scenarios.
+Training
+Model fine-tuning improves business performance, reduces latency, curbs hallucinations, and aligns outputs with your preferences, letting you replace larger models with lighter ones.
+Reserved
+Two modes, dedicated throughput and elastic reservation, deliver stable performance and efficient resource use under high concurrency.
+Dedicated
+DTU dedicated compute delivers deterministic performance for high-concurrency critical paths, with capacity and cost predictable month to month.
+Free Trial
+AI Model Selection and Pricing
+Pricing for Qwen foundation model inference services accessed through Alibaba Cloud Model Studio. For billing methods and pricing strategies of additional models,
+view details
+.
+Personal
+Team Edition
+Subscribe Now
+hot
+Subscribe Now
+Subscribe Now
+Secure and Trustworthy MaaS
+We provide a one-stop security solution spanning model training, deployment, and inference, with end-to-end security across data, models, and infrastructure, helping enterprises build AI with confidence.
+Data Usage & Privacy
+No unauthorized training on customer data.
+Data processing governed by service terms or DPA.
+Zero Data Retention (ZDR).
+Coming soon September.
+Region & Data Boundary
+Multi-region service with clear data residency.
+Region = API endpoint + static data location.
+Transit, Storage & Compute
+Encryption, sandbox isolation, VPC/PrivateLink.
+Customer-managed keys + inference session encryption.
+Audit & Traceability
+Management operation audit for config changes.
+Model invocation logs with configurable retention.
+AI Governance & Compliance
+Real-time content safety detection.
+SOC 2 certified: security, availability, confidentiality.
+Powering Every Industry with AI
+Qwen models deployed across productivity, content, Q&A, and smart devices — with case studies.
+Contact Us
+AI creative tools
+Magnific uses Wan3.0 to turn documents and prompts into cinematic videos for one million creators.
+Pharmaceuticals
+AstraZeneca uses Model Studio to speed research, from literature search to protocol drafting.
+Skincare
+Drunk Elephant's Drunk GPT chatbot powers skincare advice and AI marketing for China market entry.
+AIGC
+ZenCreator uses Wan and Qwen models for 1M+ monthly AI generations, serving 1.5M+ creators.
+Fitness technology
+iFIT coaches use Model Studio to deliver adaptive, multimodal workouts at scale.
+Next Gen AI MaaS Platform
+New users get a free trial with 10 million tokens
+WHY ALIBABA CLOUD
+About Alibaba Cloud
+Asia Accelerator
+Our Global Network
+Global Offices
+Trust Center
+Case Studies
+Analyst Reports
+PRODUCTS & PRICINGS
+Pricing Calculator
+ECS
+SAS
+Model Studio
+Database
+Security
+SMS
+SOLUTIONS
+Financial Services
+Retail Services
+Media Services
+Gaming Services
+ISV Solutions
+ENGAGE
+Developer Community
+Partner Network
+Startups
+Marketplace
+Join Alibaba Cloud
+RESOURCES & SUPPORT
+Developer Learning Hub
+Documentation Center
+Training & Certification
+Service Notices
+Submit a Ticket
+Security Report
+Qwen Cloud
+© 2009-2026 Copyright by Alibaba Cloud All rights reserved
+Careers
+About Us
+Privacy Policy
+Legal
+Integrity Compliance Reporting Channel
+Service Notices
+Links

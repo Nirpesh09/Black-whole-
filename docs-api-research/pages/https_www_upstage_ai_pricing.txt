@@ -1,0 +1,438 @@
+Pricing | Upstage AI
+Products
+Generative intelligence
+Solar Pro 4
+New
+Agentic LLM built for multi-step real work: tool calling, terminal tasks, and long-document reasoning
+Solar Mini 4
+New
+Compact model that runs agents at scale: just 3B active parameters for high-frequency, cost-sensitive work
+Syn Pro
+Top-performing locally trained LLM for Japan
+Document intelligence
+Document Parse
+Convert complex documents into LLM-readable formats
+Information Extract
+Extract structured key data from unstructured text
+Intelligent spaces
+Upstage Studio
+Build and run AI agents for document workflows
+Deployment
+API
+Build directly with the Upstage API
+Cloud Marketplace
+Buy and deploy via AWS, Azure, Snowflake
+On-prem
+Run inside your own infrastructure
+Solutions
+By industry
+Insurance
+Healthcare
+Manufacturing
+Financial Services
+Resources
+Customers
+Blog
+Events
+Apps
+Documentation
+Company
+About Us
+Careers
+Partners
+Newsroom
+Support
+Pricing
+API
+Studio
+Try demo
+Try demo
+Contact us
+🇺🇸
+en
+🇺🇸
+en
+🇰🇷
+ko
+Pricing
+Flexible pricing for every stage of growth
+Generative intelligence
+Document intelligence
+Solar Pro 4
+New
+Agentic LLM built for multi-step real work: tool calling, terminal tasks, and long-document reasoning
+Input
+0.30
+1M tokens
+Input(Cached)
+0.06
+1M tokens
+Output
+1.20
+1M tokens
+2026-08-05T22:00:00Z|2026-08-11T00:00:00Z|free
+2026-08-11T00:00:00Z|2026-09-11T00:00:00Z|input=0.03|cached=0.006|output=0.12
+2026-09-11T00:00:00Z|2026-10-20T00:00:00Z|input=0.09|cached=0.018|output=0.36|note=short
+2026-10-20T00:00:00Z||input=0.15|cached=0.03|output=0.60
+Solar Pro 3
+Optimized large-scale LLM with stronger reasoning and better instruction following
+* End of service on 2026-10-30 (KST).
+Input
+0.15
+1M tokens
+Input(Cached)
+0.015
+1M tokens
+Output
+0.6
+1M tokens
+Solar Pro 2
+High-performance enterprise LLM for complex reasoning and generation.
+* End of service on 2026-10-30 (KST).
+Input
+0.15
+1M tokens
+Input(Cached)
+0.015
+1M tokens
+Output
+0.6
+1M tokens
+Solar Mini 4
+New
+Compact model that runs agents at scale: just 3B active parameters for high-frequency, cost-sensitive work
+Input
+0.10
+1M tokens
+Input(Cached)
+0.01
+1M tokens
+Output
+0.40
+1M tokens
+2026-09-22T05:00:00Z|2026-10-11T00:00:00Z|input=0.03|cached=0.003|output=0.12
+2026-10-11T00:00:00Z|2026-10-23T00:00:00Z|input=0.05|cached=0.005|output=0.20
+Solar Mini
+Small, fast LLM for lightweight reasoning and cost-efficient tasks.
+* End of service on 2026-10-30 (KST).
+0.15
+1M tokens
+1M tokens
+1M tokens
+Embed
+Embedding model for accurate semantic search and retrieval.
+* End of service on 2026-12-31 (UTC). We recommend migrating to Embed 2.
+0.10
+1M tokens
+1M tokens
+1M tokens
+Embed 2
+New
+Our next-generation embedding model — faster retrieval for accurate semantic search.
+0.02
+1M tokens
+1M tokens
+1M tokens
+File Search
+Beta
+Search API for natural-language retrieval across
+your own documents.
+Storage
+Free
+Processing
+Free
+Search
+Free
+* All prices shown are exclusive of 10% VAT.
+Document Parse
+Converts complex documents into structured, LLM-ready formats.
+Standard
+0.01
+Page
+Enhanced
+0.03
+Page
+Auto mode: Automatically selects Standard or Enhanced per page to optimize cost and accuracy.
+Learn more
+Document OCR
+Extracts text from any document.
+0.0015
+Page
+Page
+Auto mode: Automatically selects Standard or Enhanced per page to optimize cost and accuracy.
+Learn more
+Document Classify
+Universal classification for any document.
+0.004
+Page
+Page
+Auto mode: Automatically selects Standard or Enhanced per page to optimize cost and accuracy.
+Learn more
+Information Extract
+Extracts structured key fields from any document.
+Standard
+0.04
+Page
+Enhanced
+0.06
+Page
+Auto mode: Automatically selects Standard or Enhanced per page to optimize cost and accuracy.
+Learn more
+* All prices shown are exclusive of 10% VAT.
+Build and deploy document agents via API.
+Every agent includes 10 free runs — test with real documents, no credit card required.
+Parse
+Converts documents into structured, AI-ready data
+Standard
+$0.01
+/ Pages
+Enhanced
+$0.03
+/ Pages
+Extract
+Identifies and extracts key fields from documents
+Standard
+$0.03
+/ Pages
+Enhanced
+$0.05
+/ Pages
+Classify
+Beta
+Automatically sorts documents by type
+Free
+* Pricing may change
+Instruct
+Beta
+Add custom LLM steps using natural language prompts
+Free
+* Pricing may change
+* Each agent is billed as the sum of the steps it runs. See
+FAQ
+for pricing examples. / All prices shown are exclusive of 10% VAT.
+Why Upstage Studio?
+Try Studio for free
+No code, full control
+Combine steps into custom workflows — just click and configure.
+See results instantly
+Run your agent and preview results in real time.
+API-ready from day one
+Every agent gets its own API endpoint — ready to integrate.
+Commitment tiers
+Prepaid plans that reward you based on your commitment. Get bonus credits, higher rate limits, and faster support at higher tiers — pay once and use credits as you need.
+Get Started with API
+Monthly
+Yearly
+Save 20% with yearly billing
+*
+Commitment tier credits are
+shared across Console and Studio
+. One account, all products. All prices shown are exclusive of 10% VAT.
+Explore
+$100+
+/monthly prepaid
+Benefits
++10% bonus credits on prepaid amount
+Rate limits
+Tier 1 limits apply by default
+Example:
+Solar Pro 3 (30 req/sec), Information Extract (10 req/sec)
+View all model limits
+Support
+Community support only
+‍
+Build
+$500+
+/monthly prepaid
+Benefits
++15% bonus credits on prepaid amount
+Rate limits
+Tier 2 limits apply
+Example:
+Solar Pro 3 (50 req/sec), Information Extract (20 req/sec)
+View all model limits
+Support
+Email support with a 3-business-day response time
+Scale
+$5,000+
+/monthly prepaid
+Benefits
++20% bonus credits on prepaid amount
+Rate limits
+Tier 3 limits apply
+Example:
+Solar Pro 3 (80 req/sec), Information Extract (40 req/sec)
+View all model limits
+Support
+Priority support with guaranteed 1-business-day response time
+*
+Commitment tier credits are
+shared across Console and Studio
+. One account, all products. All prices shown are exclusive of 10% VAT.
+Explore
+$1,200+
+/yearly prepaid
+Benefits
++30% bonus credits (up to $360 yearly)
+Tier 1 limit
+Tier 1 limits apply by default
+Example:
+Solar Pro 2 (30 req/sec), Information Extract (10 req/sec)
+View all model limits
+Support
+Community support only
+‍
+Build
+$6,000+
+/yearly prepaid
+Benefits
++35% bonus credits (up to $2,100 yearly)
+Tier 2 limit
+Tier 2 limits apply
+Example:
+Solar Pro 2 (50 req/sec), Information Extract (20 req/sec)
+View all model limits
+Support
+Email support with a 3-business-day response time
+Scale
+$60,000+
+/yearly prepaid
+Benefits
++40% bonus credits (up to $24,000 yearly)
+Tier 3 limit
+Tier 3 limits apply
+Example:
+Solar Pro 2 (80 req/sec), Information Extract (40 req/sec)
+View all model limits
+Support
+Priority support with guaranteed 1-business-day response time
+Enterprise
+Custom pricing
+Tailored for mission-critical workloads. Flexible rate limits and dedicated support built around your operations.
+Contact sales
+Upstage x AWS | AI Initiative
+AI support program for educational and public interest organizations
+AI access for schools, hospitals, and nonprofits We provide eligible institutions with free access to Solar Pro (LLM) and Document Parse for up to one year — helping you explore and adopt AI without cost barriers.
+Get free access
+Frequently asked questions
+Get Started with API
+Contact us
+Q.
+How do I terminate auto-recharge?
+Auto-recharge can be terminated anytime via the Edit button. Terminating will only stop the next scheduled recharge, while already purchased credits remain available.
+Q.
+How do I set up auto-recharge?
+You can enable auto-recharge from the
+Billing
+>
+Credit
+page by clicking Start auto-recharge.
+Recharge amount: Set your preferred amount (bonus included)
+Frequency: Choose monthly or yearly
+Billing date: Pick your preferred date
+Preview (Commitment benefits): Preview bonuses and tier benefits before confirming
+Q.
+What is the validity period of commitment bonus credits?
+Bonus credits are valid only during your Commitment period. Even bonus credits from additional recharges will expire once the Commitment period ends. To maximize your benefits, it’s best to make larger payments at the beginning of your Commitment period.
+Q.
+What is the commitment tier?
+It’s a tiered system that provides benefits based on your purchase amount:
+Bonus Credits: Additional credits up to +10% depending on purchase size
+Rate Limit
+Benefits: Higher requests per second and more pages processed (Tier 1–3)
+Automatic Tier Management: Explore, Build, Scale—adjusted automatically by monthly purchase
+Eligibility: Applies when monthly purchases are $100 or more
+Q.
+What is the refund policy?
+Important: Purchased credits are generally non-refundable.
+Refundable: Only if there is no API usage history
+Non-refundable: If the API has been used at least once
+* You must agree to the refund policy before purchase
+* If you would like a refund, please submit a request through our
+Help Center.
+Q.
+What payment methods are supported?
+We currently support credit card payments.
+Visa, Mastercard, and other major cards accepted
+Card information is securely encrypted
+Payment methods can be updated anytime
+Other methods: If you need a payment option other than credit card, please contact our
+Help center
+Q.
+How do I purchase credits?
+Go to
+Billing
+>
+Credit
+in the console
+Click "Purchase credits"
+Enter your desired amount or choose a preset
+Check the box to agree to the refund policy
+Click “Confirm and pay” to complete your purchase
+Q.
+What are credits?
+Credits are a prepaid balance system for Upstage AI API services. Even if your credits run out, your API usage won’t be interrupted—charges will be billed to your registered payment method. By pre-purchasing credits, you can also receive various bonus benefits.
+Q.
+How does Upstage Studio pricing work?
+Each agent is billed based on the steps it runs. Parse is the base step included in every agent, billed per page. Extract is billed per page on top of Parse. Classify is currently free (Beta). Instruct is currently free (Beta) — pricing will be announced separately. When multiple steps run together, Parse is only charged once per page.
+Q.
+How much does a typical Upstage Studio agent cost?
+Here are common examples:
+Parsing invoices to get structured text → Parse only:
+$0.01 / page
+Extracting key fields (e.g. vendor, amount, date) from receipts → Parse + Extract:
+$0.01 + $0.03 = $0.04 / page
+Sorting mixed documents by type, then extracting → Parse + Classify + Extract:
+$0.01 + Free + $0.03 = $0.04 / page
+‍
+Products
+Solar Pro 4
+Solar Mini 4
+Syn Pro
+Document Parse
+Information Extract
+Studio
+Pricing API
+Pricing Studio
+Solutions
+Insurance
+Healthcare
+Manufacturing
+Financial Services
+Resources
+Customers
+Blog
+Events
+Apps
+Documentation
+Company
+About us
+Careers
+Partners
+Newsroom
+Brand resource center
+Support
+© 2026 Upstage
+Privacy policy
+Terms of use
+Business Information
+Upstage Co., Ltd. (주식회사 업스테이지)
+|
+CEO: Sunghun Kim (김성훈)
+|
+Business Reg. No. (사업자등록번호): 830-88-01918
+|
+E-Commerce Reg. No. (통신판매번호): 2026-서울강남-02376
+Tel (대표번호): 070-8098-3023
+|
+Email (이메일):
+contact@upstage.ai
+|
+Hosting Provider (호스팅제공자): Amazon Web Services
+Rooms 812–817, Spark Plus Gangnam Branch 5, Hall 2, Korea Science and Technology Center, 22 Teheran-ro 7-gil, Gangnam-gu, Seoul
+서울 강남구 테헤란로7길 22 한국과학기술회관 2관, 스파크플러스 강남5호점 812~817호
+We use cookies to improve your experience on
+www.upstage.ai
+. By continuing to browse, you agree to our use of cookies.
+Decline
+Allow

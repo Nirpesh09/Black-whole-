@@ -1,0 +1,12 @@
+URL: https://inference-docs.cerebras.ai/capabilities/rate-limits
+STATUS: 404
+
+Documentation Index
+Fetch the complete documentation index at:
+/llms.txt
+Use this file to discover all available pages before exploring further.
+Skip to main content
+Assistant
+Responses are generated using AI and may contain mistakes.
+404
+Page Not Found

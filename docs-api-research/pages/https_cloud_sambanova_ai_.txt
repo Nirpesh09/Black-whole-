@@ -1,0 +1,168 @@
+SambaCloud Dashboard | Build with Fast AI Inference
+Dashboard
+Playground
+API Keys
+Plans
+Login/Signup
+SambaCloud Dashboard | Build with Fast AI Inference
+Developer Quickstart
+Start building AI powered applications in minutes with our OpenAI compatible API.
+1
+Create an API key
+Requests authenticate with a bearer key. Create and manage keys from your dashboard.
+Get Your API Key
+2
+Add the key to your environment
+Keep it out of your code and read it from the environment instead.
+export SAMBANOVA_API_KEY="your-key-here"
+3
+Make your first request
+The API is OpenAI-compatible: pick a language and paste.
+Model
+Meta-Llama-3.3-70B-Instruct
+​
+Curl
+Python
+Gradio
+Text
+Bash
+Copy
+1
+curl -H
+"Authorization: Bearer
+$API_KEY
+"
+\
+2
+-H
+"Content-Type: application/json"
+\
+3
+-d
+'{
+4
+"stream": true,
+5
+"model": "Meta-Llama-3.3-70B-Instruct",
+6
+"messages": [
+7
+{
+8
+"role": "system",
+9
+"content": "You are a helpful assistant"
+10
+},
+11
+{
+12
+"role": "user",
+13
+"content": "Hello!"
+14
+}
+15
+]
+16
+}'
+\
+17
+-X POST https://api.sambanova.ai/v1/chat/completions
+Python
+Copy
+1
+from
+sambanova
+import
+SambaNova
+2
+3
+client = SambaNova(
+4
+api_key=
+"<YOUR API KEY>"
+,
+5
+base_url=
+"https://api.sambanova.ai/v1"
+,
+6
+)
+7
+8
+response = client.chat.completions.create(
+9
+model=
+"Meta-Llama-3.3-70B-Instruct"
+,
+10
+messages=[{
+"role"
+:
+"system"
+,
+"content"
+:
+"You are a helpful assistant"
+},{
+"role"
+:
+"user"
+,
+"content"
+:
+"Hello!"
+}],
+11
+temperature=
+0.1
+,
+12
+top_p=
+0.1
+13
+)
+14
+15
+print
+(response.choices[
+0
+].message.content)
+Python
+Copy
+1
+import
+gradio
+as
+gr
+2
+3
+gr.load(
+"Meta-Llama-3.3-70B-Instruct"
+, accept_token=
+True
+).launch()
+4
+Deploy into Huggingface
+Ready to start building?
+Generate your API key to access our OpenAI compatible API and start building AI-powered applications.
+Get Your API Key
+Models Available Today
+Experience the best open-source models. Learn more about each of them in our
+documentation
+.
+Meta Models
+Meta-Llama-3.3-70B-Instruct
+Text
+MiniMax Models
+MiniMax-M3.1-Flash
+Text
+Vision
+Google Models
+gemma-4-31B-it
+Text
+Vision
+OpenAI Models
+gpt-oss-120b
+Text

@@ -1,0 +1,261 @@
+Limits Â· Cloudflare Workers AI docs
+Skip to content
+Documentation Index
+Fetch the complete documentation index at: https://developers.cloudflare.com/workers-ai/llms.txt
+Use this file to discover all available pages before exploring further.
+Docs
+Directory
+API
+SDKs
+Changelog
+Search
+Ctrl
+K
+Log in
+Dashboard
+Workers AI
+/
+Overview
+Getting started
+Overview
+Workers Bindings
+REST API
+Dashboard
+Concepts
+Extraction models
+Models
+Configuration
+Workers Bindings
+OpenAI compatible API endpoints
+Pi AI
+Vercel AI SDK
+Hugging Face Chat UI
+Features
+Asynchronous Batch API
+Beta
+Overview
+Workers Binding
+REST API
+Function calling
+Beta
+Overview
+Embedded
+Beta
+Overview
+Get Started
+Examples
+Use fetch() handler
+Tools based on OpenAPI Spec
+Use KV API
+API Reference
+Troubleshooting
+Traditional
+Beta
+JSON Mode
+Fine-tunes
+Overview
+Using LoRA adapters
+Beta
+Public LoRA adapters
+Prompt caching
+Prompting
+Reject busy requests
+Markdown Conversion
+Beta
+Overview
+Usage
+Workers Binding
+REST API
+Supported Formats
+How it works
+Conversion Options
+Guides
+Demos and architectures
+Tutorials
+Agents âï¸
+Platform
+Pricing
+Data usage
+Limits
+Glossary
+AI Gateway âï¸
+Errors
+Choose a data or storage product âï¸
+Event subscriptions
+Agents âï¸
+Playground
+Changelog
+REST API reference âï¸
+API
+Agent resources
+Agent setup âï¸
+Cloudflare Skills âï¸
+Code Mode MCP Server âï¸
+Domain-specific MCP Servers âï¸
+MCP
+Workers AI llms.txt âï¸
+Workers AI llms-full.txt âï¸
+Cloudflare Docs llms.txt âï¸
+Cloudflare Docs llms-full.txt âï¸
+Home
+/
+Workers AI
+/
+Platform
+/
+Limits
+Limits
+Last updated
+Sep 17, 2026
+|
+Copy as Markdown
+|
+View as Markdown
+|
+Agent setup
+Overview
+Rate limits by task type
+âAutomatic Speech Recognition
+âImage Classification
+âImage-to-Text
+âObject Detection
+âSummarization
+âText Classification
+âText Embeddings
+âText Generation
+âText-to-Image
+âTranslation
+Workers AI is now Generally Available. We've updated our rate limits to reflect this.
+Note that model inferences in local mode using Wrangler will also count towards these limits. Beta models may have lower rate limits while we work on performance and scale.
+Custom requirements
+If you have custom requirements like private custom models or higher limits, complete the
+Custom Requirements Form
+âï¸
+. Cloudflare will contact you with next steps.
+Rate limits are default per task type, with some per-model limits defined as follows:
+Rate limits by task type
+Automatic Speech Recognition
+720 requests per minute
+Image Classification
+3000 requests per minute
+Image-to-Text
+720 requests per minute
+Object Detection
+3000 requests per minute
+Summarization
+1500 requests per minute
+Text Classification
+2000 requests per minute
+Text Embeddings
+3000 requests per minute
+@cf/baai/bge-large-en-v1.5
+is 1500 requests per minute
+Text Generation
+300 requests per minute, unless the model requires the Workers Paid plan
+Paid models
+The following limits apply per account, per model to any model that requires the
+Workers Paid plan
+â each model page states whether it does. These models are the only models that do not receive the default limit:
+Billing
+Rate limit
+Standard Workers AI billing
+20 requests per minute
+Prepaid AI Gateway credits
+50 requests per minute
+To receive the elevated limit, load
+prepaid AI Gateway credits
+and set the gateway's
+Workers AI billing setting
+to
+Unified billing
+. These limits are designed for typical agentic and coding workloads, where requests to frontier models can take longer to complete.
+Text-to-Image
+720 requests per minute
+@cf/runwayml/stable-diffusion-v1-5-img2img
+is 1500 requests per minute
+Translation
+720 requests per minute
+Previous
+Data usage
+Next
+Glossary
+Was this helpful?
+Yes
+No
+Edit page
+Report issue
+On this page
+Overview
+Rate limits by task type
+Automatic Speech Recognition
+Image Classification
+Image-to-Text
+Object Detection
+Summarization
+Text Classification
+Text Embeddings
+Text Generation
+Text-to-Image
+Translation
+Edit page
+Report issue
+Getting started
+Plans
+Contact sales
+Partners
+Find a partner
+Startups
+Under attack?
+Domain name search
+Company
+About
+Careers
+Investors
+Press
+Press kit
+Global network
+Public interest
+Project Galileo
+Athenian Project
+Cloudflare for Campaigns
+Project Fairshot
+Impact/ESG
+Compliance
+Compliance resources
+Trust Hub
+Data Protection
+Responsible AI
+Transparency report
+Report abuse
+Resources
+App innovation report
+Cloudflare Radar
+Case studies
+Status
+Support
+Events
+Blog
+Developers
+Documentation
+Learning center
+Community
+Solutions
+SSE and SASE platform
+Cloudflare AI Cloud
+AI Security
+Frontend Development Platform
+Multi-Tenant Platform Development
+Web Security Platform
+Start Building
+Log In
+Â© 2026 Cloudflare, Inc.
+Privacy policy
+|
+Report security issues
+|
+Terms of use
+|
+Trademark
+|
+Your privacy choices
+Docs

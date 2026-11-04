@@ -1,0 +1,309 @@
+Weather API Pricing: Free Plan & Paid Plans - WeatherAPI.com
+Features
+Pricing
+API Explorer
+Docs
+Weather
+Contact
+Signup
+Login
+Home
+Pricing
+Simple Plans For Every Project!
+Quick, simple and secure. Integrate in less than 5 minutes. Cancel at any time.
+Monthly
+Yearly
+Switch to yearly plans and save!
+USD $
+GBP £
+EUR €
+About how many API calls a day?
+Enter your daily calls and we'll suggest the plan that fits, with 20% to spare.
+Free
+$
+0
+per month
+$
+0
+per year
+Get Started
+Starter
+$
+7
+per month
+$
+75
+per year
+7-Day Trial
+Pro+
+$
+25
+per month
+$
+270
+per year
+7-Day Trial
+Most Popular
+Business
+$
+65
+per month
+$
+702
+per year
+7-Day Trial
+Enterprise
+Contact Us
+Calls per month
+100K
+3 Million
+5 Million
+10 Million
+Need more? Up to 500 Million
+Custom
+Historical Weather
+Past 1 days
+Past 7 days
+Past 365 days
+1st Jan 2010 onwards
+1st Jan 2010 onwards
+Forecast/Future Weather
+3 Day
+7 Day
+300 days ahead
+300 days ahead
+365 days ahead
+Realtime weather
+Frequency
+Daily and Hourly
+Daily and Hourly
+Daily and Hourly
+Daily and Hourly
+Daily, Hourly and 15 min
+New
+Marine Weather
+New
+1 Day. No Tide Data
+3 Day. No Tide Data
+5 Day + Tide Data
+7 Day + Tide Data
+7 Day + Tide Data
+Marine Weather Interval
+Daily only
+Daily only
+Daily and Hourly
+Daily and Hourly
+Daily, Hourly and 15 min
+Weather Alerts
+Limited
+Pollen
+New
+Only Realtime API
+Only Realtime and Forecast API
+Only Realtime, Forecast and Future API
+Pollen History
+New
+Air Quality(AQI)
+Limited
+Air Quality(AQI) History
+Search API
+Astronomy API
+IP Lookup
+Sports API
+Limited
+Sports API History
+Solar Irradiance
+Solar PV Energy Forecast
+New
+Agriculture API
+New
+Solar Irradiance History
+Evapotranspiration
+Evapotranspiration History
+Wind @100m History
+Weather Maps
+Minutely Rain Forecast
+(next hour)
+New
+Weather Radar Maps
+(US & Europe)
+New
+Weather Webhooks
+New
+5
+20
+50
+Team members
+New
+1 (just you)
+3
+10
+25
+Custom
+Two-step login & passkeys
+New
+SSL
+Uptime
+95.5%
+99%
+99%
+99.9%
+100%
+Bulk Request
+IP Blocking
+Commercial Use
+Non-Commercial Use
+Top-ups for extra calls
+New
+Manual
+Manual or automatic
+Manual or automatic
+Manual or automatic
+Custom
+Yearly Payment
+SLA
+High Volume plans
+Everything in Business, with more calls per month: from 20 million to 500 million. Pay yearly and save 10%. Choose or change your High Volume plan any time from your dashboard.
+Calls per month
+Price
+20 million
+$95 per month
+$1,026 per year
+30 million
+$115 per month
+$1,242 per year
+40 million
+$145 per month
+$1,566 per year
+50 million
+$175 per month
+$1,890 per year
+70 million
+$200 per month
+$2,160 per year
+100 million
+$275 per month
+$2,970 per year
+150 million
+$400 per month
+$4,320 per year
+200 million
+$525 per month
+$5,670 per year
+250 million
+$650 per month
+$7,020 per year
+300 million
+$775 per month
+$8,370 per year
+350 million
+$900 per month
+$9,720 per year
+400 million
+$1,025 per month
+$11,070 per year
+450 million
+$1,150 per month
+$12,420 per year
+500 million
+$1,275 per month
+$13,770 per year
+Choose a High Volume plan
+New to WeatherAPI.com?
+Sign up free
+, then choose your plan from the dashboard. Need more than 500 million calls, an SLA or Enterprise features?
+Contact us
+.
+Link Back
+If you are our free plan user we would appreciate if you could provide a link back to our service.
+Text
+Powered by <a href="https://www.weatherapi.com/" title="Weather API">WeatherAPI.com</a>
+Preview
+Powered by
+WeatherAPI.com
+Image
+<a href="https://www.weatherapi.com/" title="Free Weather API"><img src='//cdn.weatherapi.com/v4/images/weatherapi_logo.png' alt="Weather data by WeatherAPI.com" border="0"></a>
+Preview
+Frequently Asked Questions
+What is an API Request or Call?
+1 API Call/Request is a request made to our API server through HTTP/S to get data.
+What is your weather data source?
+We get our weather data from thousands of global private and public weather stations and weather data providers in the world.
+Real-time or current weather data comes from thousands of live weather stations and personal weather stations from around the world. These are updated every 10-15 min.
+Forecast weather is forecast data and not from actual data i.e. the data has been forecast through our in house weather forecasting application by taking raw data from different agencies like European Centre for Medium-Range Weather Forecasts, World Meteorological Organization, NASA weather satellite imagery, NOAA GFS2 model, JMA model, etc. It then applies terrain, population, altitude and other factors before providing final forecast data. Forecast data is updated every 4-6 hours in a day.
+Our historical weather is an archive of forecast data and is archived just after midnight for the previous day. So for example data for 1st Jan 2019 has been archived just after midnight on 2nd Jan 2019.
+How often is data updated?
+Realtime weather is updated every 10-15 minute. Whereas forecast weather data is updated every 4-6 hours in a day.
+Is Historical data from actuals?
+Our historical weather data is made up of forecast data and not from actuals. Data is archived just after midnight for the previous day. Historical data is available from 1
+Jan
+, 2010 till now.
+What payment methods are supported?
+Payments can be made via Paypal and Credit/Debit card (Visa, MasterCard, Discover, Diner's Club, American Express). You may request annual bank transfer payments to be enabled. You can change your payment method at any given time in the "Payment" section of your account dashboard.
+What happens if I go over the request/calls limit?
+If you go over your calls per month, the API stops returning data until the quota resets at midnight UTC on the 1st of the month. To keep going, buy a top-up of extra calls from your dashboard, or upgrade your plan: no changes are needed at your end and your API key stays the same. On paid plans you can also turn on automatic top-up, which buys a top-up pack on your saved card when your calls run low, up to the number of packs a month you choose.
+Is yearly payment available?
+Yes we offer 10% discount on yearly payment. Please contact support by clicking on the contact us button at the bottom right of your screen.
+Which countries do you provide weather data for?
+We provide weather for all the countries in the world. With the advanced AI and machine learning we are able to provide fast, reliable and accurate weather forecast for any geo-point on the world.
+We recommend you use the GeoNames database to use the city in your app and then pass the lat,lon to get the weather from our API.
+Alternatively, you may use our Search API to get matching cities and towns and then use the lat,lon from the response to get the weather data from our API.
+Can more than one person use my account?
+Yes. From the Team page in your dashboard you can invite colleagues by email. Each person signs in with their own login and gets a role: Admin, Developer, Billing or Viewer, so you decide who can see API keys and who can manage billing. Starter includes 3 people, Pro+ 10 and Business 25 (including you).
+How do I keep my account secure?
+Turn on two-step login from the Security page in your dashboard, using an authenticator app or a passkey (Face ID, Touch ID, Windows Hello or a security key). You can also sign out of every other device with one click. These are free on every plan.
+What if I need more than 10 million calls a month?
+Choose a High Volume plan: everything in Business, with 20 million to 500 million calls a month, from $95 a month (10% less when paid yearly). You can upgrade, or move between High Volume plans, any time from your dashboard, and your API key stays the same. For more than 500 million calls, an SLA or Enterprise features,
+contact us
+.
+Have more questions?
+Check our
+docs
+or
+contact us
+. We're more than happy to help.
+Quick and Easy Signup for Weather API
+WeatherAPI.com makes it super easy to integrate our realtime, daily, hourly and 15 min interval weather forecast data, historical weather, marine weather, bulk request, air quality data, pollen, evapotranspiration, autocomplete, time zone, astronomy and sports data into your new or existing project.
+Get Started
+Developers
+Pricing
+APIs
+Docs
+Changelog
+Github
+Swagger
+Weather
+Miing.com
+WeatherAI.io
+Weather History
+About Us
+Contact Us
+Privacy
+Terms of Services
+Blog
+Popular Holiday Destinations:
+Gran Canaria
+|
+Tenerife
+|
+Majorca
+|
+Lanzarote
+|
+Fuerteventura
+|
+Crete
+|
+New York
+|
+Rome
+|
+Dubai
+|
+London
+|
+Sydney
+|
+Moscow
+Copyright ©
+Weather API

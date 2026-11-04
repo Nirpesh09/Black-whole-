@@ -1,0 +1,729 @@
+Generative APIs | Scaleway
+Skip to navigation
+Skip to login
+Skip to main content
+Skip to footer section
+Top highlight!
+Explore products available in Milan
+Home
+Open the navigation menu.
+Docs
+Blog
+Contact
+Log in
+Current language: English
+EN
+Select a language
+Sign up
+Contact us
+AI
+Clusters
+GPU Clusters
+Secure your dedicated cluster capacity and guarantee your access to GPUs for the coming years.
+Model-as-a-Service
+Generative APIs - Serverless
+Consume AI models instantly via a simple API call. All hosted in Europe
+Generative APIs - Dedicated Deployment
+Deploy AI models in a dedicated inference infrastructure. Get tailored security and predictable throughput
+Discover Model-as-a-Service
+GPU Instances
+L40S GPU Instance
+Accelerate the next generation of AI-enabled applications with the universal L40S GPU Instance, faster than L4 and cheaper than H100 PCIe
+L4 GPU Instance
+Maximize your AI infrastructure's potential with a versatile and cost-effective GPU Instance
+H100 GPU Instance
+Accelerate AI applications' development with H100 SXM and H100 PCIe GPU Instances
+B300-SXM GPU Instances
+Push the boundaries of performance with NVIDIA's Blackwell architecture.
+Compare our GPU Instances
+Explore your options and compare them side-by-side
+Discover GPU Instances
+Cloud
+Compute
+CPU Instances
+General Purpose Instances
+The best best balance of performance and value for a wide range of workloads
+Development Instances
+Ideal for building, testing, and deploying lightweight applications
+Compute Optimized Instances
+Built for raw CPU power and compute-intensive applications
+Memory Optimized Instances
+Designed for data-intensive workloads requiring large amounts of RAM
+Compare our CPU Instances
+Explore your options and compare them side-by-side
+Discover All CPU Instances
+GPU Instances
+B300-SXM
+Push the boundaries of performance with NVIDIA's Blackwell architecture
+H100-SXM GPU Instance
+Accelerate AI applications' development with H100-SXM GPU Instances.
+H100 PCIe GPU Instance
+Dedicated power for AI inference and fine-tuning.
+L4 GPU Instance
+Maximize your AI infrastructures with a versatile Instance
+L40S GPU Instance
+Universal Instance, faster than L4 and cheaper than H100 PCIe
+Compare our GPU Instances
+Explore your options and compare them side-by-side
+Discover All GPU Instances
+Storage
+Storage
+Object Storage
+Amazon S3-compatible and Multi-AZ resilient object storage service. Ensuring high availability for your data
+Block Storage
+Flexible and reliable storage for demanding workloads
+File Storage
+New
+Empower your teams to collaborate and share files with a fully managed, scalable file system.
+Usage
+Scaleway Glacier
+Cold Storage class to secure long-term object storage. Ideal for deep archived data
+Workload
+Container Registry
+Facilitate the storage, management, and deployment of your container image
+Network
+Private Network
+Virtual Private Cloud
+Secure your cloud resources with ease on a resilient regional network
+VPC Peering
+New
+Create private connections between your VPCs
+IPAM (IP Address Manager)
+Centralize and simplify your Scaleway IP address management
+Connectivity
+Public Gateway
+Improve the performance of your services as you grow
+Site-to-Site VPN
+Establish encrypted tunnels between your infrastructure and Scaleway Public Cloud
+Scaleway InterLink
+Establish a hosted connection from your infrastructure to your VPC via a partner's network
+Traffic & Security
+Edge Services
+Expose your HTTP services to the internet with security, reliability, and efficiency by design
+Load Balancer
+Improve the performance of your services as you grow
+WAF
+Protect your web applications by proactively detecting and blocking cyber threats
+Containers
+Kubernetes
+Kubernetes Kapsule
+Improve the performance of your services as you grow
+Kubernetes Kosmos
+Multi-cloud Kubernetes for Scaleway and external providers resources
+Registry
+Container Registry
+An easy-to-use Docker repository
+Discover All Containers
+Serverless Compute
+Serverless Functions
+Serverless Functions
+Experience an easy way to run your code on the cloud
+Discover All Serverless
+Serverless Containers
+Serverless Containers
+Easily run containers on the cloud with a single command
+Serverless Jobs
+Serverless Jobs
+Run batches of tasks in the cloud
+Databases
+Managed Databases
+Managed Database for Redis®
+Fully managed Redis®* in seconds
+Managed Database for PostgreSQL and MySQL
+Start seamless database operations
+Managed MongoDB®
+Create a scalable, secure, and fully managed NoSQL solution
+Discover All Cloud Databases
+Serverless
+Serverless SQL Database
+Go full serverless and take the complexity out of PostgreSQL database
+Data Warehouse for ClickHouse®
+Query large data without managing servers
+Discover Cloud Essentials
+Data & Analytics
+Analytics
+Data Warehouse for ClickHouse®
+Fully managed data warehouse designed to power data analytics at scale
+Data Orchestrator
+Automate, schedule, and manage data workflows across various systems and environments.
+Data Processing
+Clusters for Apache Spark™
+Speed up data processing over very large volumes of data with an Apache Spark™ managed solution
+Streaming & Events
+Clusters for Apache Kafka®
+Stream real-time data and events effortlessly with a fully managed scalable Apache Kafka service
+NATS
+Automate and scale your messages for distributed data and cloud services
+Integration Services
+Messaging
+Topics & Events
+Sent to a variety of devices and platforms through a single code interface
+Queues
+Create a queue, configure its delivery and message parameters
+IoT
+IoT Hub
+A purpose-built bridge between your connected hardware and your cloud infrastructure
+Domains & Web Hosting
+Domain Names
+Domain Names
+Register and manage your domain names with ease
+Web Hosting
+Web Hosting
+Flexible hosting for any use case
+Transactional Emails
+Transactional Emails (TEM)
+Instant delivery of your transactional emails
+Monitoring
+Cockpit
+Cockpit
+Fully managed observability into your system's health and performance
+Audit Trail
+Audit Trail
+New
+Ensure accountability and security by recording activity across all your ressources
+Security & Identity
+IAM
+IAM
+The easiest way to safely collaborate in the cloud
+Secret Manager
+Secret Manager
+Protect your sensitive data across your cloud infrastructure
+Key Manager
+Key Manager
+Automate your encryption keys management to reach another level of security
+Quantum
+Quantum Computing
+Quantum as a Service
+Labs
+Access and program Quantum Processing Units without friction
+Unified Computing Service
+Labs
+A unified cloud environment for your hybrid workloads (CPU, GPU, QPU)
+Quantum Adoption
+Quantum Adoption Program
+A pragmatic path to quantum readiness for industry leaders.
+Quantum Builder Program
+New
+Validate your algorithms, accelerate your experiments, and get ready for quantum
+Cost & Impact Management
+Cost Manager
+Cost Manager
+Easily track your consumption in an all-in-one tool
+Environmental Footprint Calculator
+Environmental Footprint Calculator
+Accurately track your environmental impact and make informed choices
+Discover all Products
+Bare Metal
+Dedibox - Dedicated Servers
+Start
+Affordable servers with the best price-performance ratio on the market starting at €4.99/month
+Pro
+Perfect balance of processing power, memory and storage
+Core
+The high performance backbone of your mission-critical infrastructure
+Store
+For mission-critical data, fast storage, backup and streaming
+GPU
+Dedicated GPU power with reliable performance and stability
+Dedirack
+Host your Hardware in our secured French datacenters
+Dedibox VPS
+60 locations worldwide, starting at €4,99/month
+Discover Dedibox
+Elastic Metal - Bare Metal Cloud
+Aluminium
+Fully dedicated bare metal servers with native cloud integration, at the best price
+Beryllium
+Powerful, balanced and reliable servers for production-grade applications
+Iridium
+Powerful dedicated server designed to handle high-workload applications
+Lithium
+Designed with huge local storage to keep, back up, and protect your data
+Titanium
+Power and stability of dedicated GPU hardware integrated into the Scaleway ecosystem
+RISC-V
+The world's first RISC-V servers available in the cloud.
+Discover Elastic Metal
+Apple
+Mac mini M1
+Enjoy the Mac mini experience with great simplicity
+Mac mini M2
+Perform your daily tasks with speed and efficiency
+Mac mini M2 Pro
+Step up to Pro-level performance
+Mac mini M4
+Latest Apple silicon chip for intensive use cases
+Mac mini M4 Pro
+Built for AI and the most complex workflows
+Discover Apple
+Solutions
+Solution For Industries
+Public Sector
+Our cloud solution is chosen by governments, public & research institutions, and higher education establishments
+Healthcare and Life Sciences
+GDPR-compliant and HDS-certified AI-driven solutions to boost innovation in healthcare and life sciences
+Media and Entertainment
+Accelerate your time to market with better scalability and reliability
+Retail and E-commerce
+Handle traffic peaks, optimize operations, and boost profits with AI-driven forecasting and 24/7 support
+Financial Services
+We address the challenges faced by banks, insurance companies, investment firms, and fintech startups
+Industrial
+Solutions for manufacturing, transportation, logistics, and energy
+Technology
+Drive your tech business and AI innovation with a scalable, cost-effective cloud ecosystem.
+Gaming
+Build games with unifying performance, cost control and innovation
+Solution For Startups
+Startup Program
+Get up to €36,000 cost-coverage for cloud services, free consulting support from solution architects and join 2400 startups in our Scaleway community
+Founders Program
+Up to €1,000 cloud credits to use over one year on our multi-cloud products
+Early Stage Program
+For startups from pre-seed to seed. For six-month, the startup benefits from up to €9,000 in cloud credits and technical guidance
+Growth Stage Program
+From seed to series A, this Program is a one-year limited collaboration. Benefit from up to €36,000 in cloud credits, and 27/7 technical support
+Use Cases
+Data and AI Platform
+A unified and seamless data and AI experience
+AI Solutions
+Scale your AI projects from A to Z
+Cloud Storage Solutions
+Adapt performance, security, and cost to each of your usages
+Kubernetes Solutions
+Learn and Scale containerized applications with a managed Kubernetes
+Serverless Applications
+Build and deploy cost-effective and scalable applications
+Managed Web Hosting
+Manage your web presence in few clicks to grow your business with user-friendly web hosting solution
+Resources
+Ecosystem
+All Products
+Product Availability By Region
+Product Updates
+Betas
+Landing Zone
+New
+Changelog
+Blog
+Community
+Slack Community
+Feature Requests
+Scaleway Learning
+Company
+Events
+Careers
+About Us
+News
+Marketplace
+Customer Testimonials
+Environmental Leadership
+Security and Compliance
+New
+Partnership
+Partners Program
+Find Your Partner
+Become a Partner
+Pricing
+Scaleway API
+Scaleway CLI
+Terraform
+Read Documentation
+Home
+Generative APIs
+Generative APIs - Serverless
+Serve the latest AI models via API, pay by million token
+Try now
+Supported models
+OpenAI-compatible APIs
+Easily integrate with existing tools like OpenAI libraries and LangChain SDKs. Our APIs are designed to work out-of-the-box with your existing workflows, including adapters for Retrieval-Augmented Generation (RAG).
+Cost-effective usage
+Optimize your budget with a pay-per-use model, billed per million tokens. Benefit from additional discount for non-realtime use cases through Batches APIs.
+Quick model testing
+Start serving and testing AI models in just a few minutes. Our streamlined onboarding process and serverless architecture let you deploy endpoints instantly, enabling rapid iteration and minimal setup time.
+Towards a sovereign AI where your data remains yours, and only in Europe.
+Security and privacy for your data and applications
+We do not collect, read, reuse, or analyse the content of your inputs, prompts or outputs generated by the APIs. Your business is yours and has nothing to do with Scaleway’s
+Read the Privacy Policy
+Read our Privacy Policy
+Everything you need to create apps with Generative AI
+RAG
+With Retrieval-Augmented Generation (RAG) – a technique that involves retrieving data from enterprise data sources– you can enrich your AI model with private and up-to-date information for more relevant and accurate answers.
+RAG is easy with Scaleway: embeddings, vector database, Langchain: here's your
+step by step guide.
+Autonomous Agents
+An agent actively performs tasks to achieve a specified outcome. When connected via APIs, it can interact with systems to execute actions. Generative APIs enable models to handle multi-step tasks using organizational data, like answering customer inquiries or processing bookings (thanks to
+Serverless Functions
+). An autonomous agent interprets user requests and autonomously triggers APIs and databases to complete tasks.
+LLM-based Assistant
+Create LLM-based, multimodal assistants (copilot, chatbot etc), that understand user requests, automatically break down tasks, engage in dialogue to gather information, and boost productivity over so many tasks. Your virtual assistant can now translate languages, summarize content, analyze sentiment, answer questions, ect…
+Boosted OCR
+Traditional OCR models struggle with tasks that require understanding both text and visuals, but the multimodal vision-language models (VLMs) available through Scaleway Generative APIs bridge this gap. VLMs are ideal for real-world applications like scanned documents and technical diagrams, making them a powerful toolkit for mixed-content processing.
+Audio transcription
+Analyze call/video recordings securely in order to identify needs. Combined with powerful LLMs the upcoming speech-to-text capability will enable telecom giants to improve quality of services while providing agents with highly valuable insights.
+Models' prices
+Enjoy a free tier of 1,000,000 tokens. Every new customer gets 1,000,000 free tokens—start paying only from the 1,000,001st token.
+Select Region
+Paris
+Generative API
+Name
+Tasks
+Input tokens
+Output tokens
+glm-5.3
+Chat and code
+€1.80
+/
+million tokens
+€5.50
+/
+million tokens
+Try
+deepseek-v4.1-flash-1017
+Chat, code, and Vision
+€0.60
+/
+million tokens
+€0.12
+/
+million tokens cached
+€1.80
+/
+million tokens
+Try
+lightonocr-3-0.8b
+ocr
+€2.20
+/
+million tokens
+Free
+Try
+qwen3.8-27b
+Chat, code, and Vision
+€0.60
+/
+million tokens
+€0.12
+/
+million tokens cached
+€3.30
+/
+million tokens
+Try
+gemma-4-26b-a4b-it
+Chat, code, and Vision
+€0.25
+/
+million tokens
+€0.50
+/
+million tokens
+Try
+mistral-medium-3.5-128b
+Chat, code, and Vision
+€1.50
+/
+million tokens
+€7.50
+/
+million tokens
+Try
+whisper-large-v3
+Audio transcription
+€0.003
+/
+Audio minute
+Free
+Try
+llama-3.3-70b-instruct
+Chat
+€0.90
+/
+million tokens
+€0.90
+/
+million tokens
+Try
+qwen3-235b-a22b-instruct-2507
+Chat
+€0.75
+/
+million tokens
+€2.25
+/
+million tokens
+Try
+qwen3-embedding-8b
+Embeddings
+€0.10
+/
+million tokens
+Free
+Try
+qwen3.6-35b-a3b
+Chat, code, and Vision
+€0.25
+/
+million tokens
+€1.50
+/
+million tokens
+Try
+qwen3.5-397b-a17b
+Chat, code, and Vision
+€0.60
+/
+million tokens
+€3.60
+/
+million tokens
+Try
+mistral-small-3.2-24b-instruct-2506
+Chat and Vision
+€0.15
+/
+million tokens
+€0.35
+/
+million tokens
+Try
+gpt-oss-120b
+Chat
+€0.15
+/
+million tokens
+€0.60
+/
+million tokens
+Try
+bge-multilingual-gemma2
+Embeddings
+€0.10
+/
+million tokens
+Free
+Try
+glm-5.2
+Chat and code
+€1.80
+/
+million tokens
+€5.50
+/
+million tokens
+Try
+deepseek-v4-flash-0731
+Chat and code
+€0.40
+/
+million tokens
+€0.08
+/
+million tokens cached
+€0.80
+/
+million tokens
+Try
+Evaluate the cost of your Generative API
+Compare the Generative APIs Serverless and Dedicated Deployment based on your request volume and token usage.
+Number of users
+minus
+plus
+Queries per user per day
+100
+100
+1000
+10000
+Hours of usage/day
+minus
+plus
+Load
+2
+Low
+Medium
+High
+Tokens per request: Input: 10000 Output: 1000
+Model
+mistral-small-3.2-24b-instruct-2506
+GPU
+H100
+Estimation
+Dedicated Deployment
+Metric
+Value
+Output tokens per request
+56.1
+tokens/sec
+Output tokens per GPU
+53,856
+tokens/min
+Average query duration
+17.83
+sec/query
+Output token for all GPUs
+107,712
+tokens/min
+GPUs required
+2
+GPUs
+Based on average tokens load/min.
+Estimation
+Dedicated Deployment
+Total per month
+€1,655
+Usage time only
+21.0921
+kilogram CO2 equivalent
+kgCO2e
+≈ 105
+km
+by car
+€4,964
+At maximum size (24/7)
+Estimation
+Serverless
+Metric
+Value
+Input
+€0.15
+/million tokens
+Output
+€0.35
+/million tokens
+Estimation
+Serverless
+Total per month
+€2,775
+110.2718
+kilogram CO2 equivalent
+kgCO2e
+≈ 551
+km
+by car
+Estimation based on
+1 month = 730hrs
+Instantly access popular models from leading AI labs
+Get started with Generative APIs
+Exceptional developer experience meets best-in-class AI
+Competitive pricing
+Scaleway offers a
+competitive playground
+allowing you to quickly experiment with different AI models. Once satisfied with the responses, simply export the payload and replicate at scale!
+Check prices
+Open weight FTW
+Scaleway supports the distribution of cutting-edge open-weight models, whose performance in reasoning and features now rivals that of proprietary models like GPTx or Claude.
+Find supported models
+Low latency
+End-users in Europe will benefit from response time below 200ms to get the first tokens streamed, ideal for interactive dialog and agentic workflows even at high context lengths.
+Send your first API request
+Structured outputs
+Our built-in JSON mode or JSON schema can distill and transform the diverse unstructured outputs of LLMs into actionable, reliable, machine-readable structured data.
+How to use structured outputs
+Native function calling
+Generative AI models served at Scaleway can connect to external tools through Serverless Functions. Integrate LLMs with custom functions or APIs, and easily build applications able to interface with external systems.
+How to use function calling
+Secured for production
+Scaleway's inference stack runs on highly secure, reliable infrastructure in Europe. Designed to enable your prototypes and run your production, this complete stack Managed Inference complements Generative APIs for use cases requiring guaranteed throughput as it offers a dedicated infrastructure.
+Read our security measures
+Find more details in the docs
+Designed as drop-in replacement for the OpenAI APIs
+Get started with tutorials
+How to query text models
+Using the Chat API for generating and manipulating conversations.
+How to use embeddings
+Using the Embeddings API for generating vector representations based on your data.
+How to build your first RAG application
+Step by step Retrieval-Augmented Generation (RAG) with LangChain and Scaleway Generative APIs
+How to process images with a vision model
+Getting structured outputs with Pixtral
+How to implement function calling in your applications
+Building a flight assistant with function calling on open-weight Llama 3.1
+User-friendly interface to put an end to shadow IT
+Deploying Open WebUI to leverage powerful AI models in a user-friendly, self-hosted interface
+Tutorials
+Frequently asked questions
+What is Scaleway Generative APIs?
+Generative APIs is Scaleway's fully managed service that makes frontier AI models from leading research labs available via a simple API call.
+How can I get access to Scaleway Generative APIs?
+Access to this service is open to all Scaleway customers. You can begin using it via Scaleway's console playground or via API right away, see
+the quickstart guide here
+.
+If you need support, don't hesitate to reach out to us through the dedicated
+slack community #ai
+What is the pricing of Scaleway Generative APIs?
+This service is totally free while in beta. Once in general availability stage, Generative APIs will be with a "pay-as-you-go" pricing, or "pay per tokens" since your consumption will be charged per 1M tokens in/out.
+Where are Scaleway's inference servers located?
+We currently host all models in a secure datacenter located in France, Paris only. This may change in the future.
+Can I use the OpenAI libraries and APIs?
+Scaleway lets you seamlessly transition applications already utilizing OpenAI. You can use any of the OpenAI official libraries, for example the OpenAI Python client library or Azure OpenAI sdk, to interact with your Scaleway Generative APIs. Find
+here the APIs and parameters supported
+.
+What is the difference with Scaleway Managed Inference?
+Scaleway Generative APIs is a serverless service. This is most likely the easiest way to get started: We have set up the hardware, so you only pay per token/file and don’t wait for boot-ups.
+Scaleway
+Managed Inference
+on the other hand is meant to deploy curated models or your own models, with the quantization and instances of your choice. You will get predictable throughput, as as well as custom security: isolation in your private network, access control…
+Both AI services offer text and multi-modal (image understanding) models, OpenAI compatibility and important capabilities like structured outputs.
+What are the rate limit and the quotas?
+Any model served through Scaleway Generative APIs gets limited by:
+Tokens per minute
+Queries per minute
+Set up your credit card and pass the KYC process to benefit from the official rate limits.
+Read the
+dedicated documentation
+to know more.
+Products
+All Products
+Betas
+Bare Metal
+Dedibox
+Elastic Metal
+Compute Instances
+GPU
+Containers
+Object Storage
+Block Storage
+Resources
+Documentation
+Changelog
+Product Availability by region
+Blog
+Feature Requests
+Slack Community
+Contact
+Create a ticket
+Report Abuse
+Status
+Dedibox Console online.net
+Support
+Brand resources
+Company
+About us
+Events
+Marketplace
+Environmental Leadership
+Social Responsibility
+Security and Compliance
+Shared Responsibility Model
+News
+Careers
+Scaleway Learning
+Client Success Stories
+Labs
+Follow us
+Scaleway on LinkedIn
+Scaleway on YouTube
+Scaleway on X
+Scaleway on Instagram
+Scaleway on Slack
+Contracts
+Legal Notice
+Privacy Policy
+Cookie
+Trust Center
+Accessibility Statement
+Service Level Agreement
+Sitemap
+© 1999-
+2026
+- Scaleway SAS

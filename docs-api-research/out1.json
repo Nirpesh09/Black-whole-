@@ -1,0 +1,83 @@
+{
+ "Groq pricing": {
+  "url": "https://groq.com/pricing",
+  "status": "HTTP 200 final=https://groq.com/",
+  "hits": []
+ },
+ "Groq free tier docs": {
+  "url": "https://console.groq.com/docs/rate-limits",
+  "status": "HTTP 200 final=https://console.groq.com/docs/rate-limits",
+  "hits": [
+   "Billing FAQs",
+   "Billing FAQs"
+  ]
+ },
+ "Cerebras pricing": {
+  "url": "https://www.cerebras.ai/pricing",
+  "status": "HTTP 200 final=https://www.cerebras.ai/pricing",
+  "hits": [
+   "*** Add a valid payment method to receive a one-time $5 promotional credit. The credit expires 30 days after activation. You will not be charged or automatically enrolled in paid usage. API and Playground access will pause when the credit expires or is exhausted unless you separately purchase PayGo credits. Promotional credits are non-transferable, have no cash value, and may be withheld or revoked in cases of fraud, abuse, or duplicate accounts."
+  ]
+ },
+ "Google AI Studio pricing": {
+  "url": "https://ai.google.dev/gemini-api/docs/pricing",
+  "status": "HTTP 200 final=https://aistudio.google.com/docs/pricing",
+  "hits": []
+ },
+ "Mistral pricing": {
+  "url": "https://mistral.ai/pricing",
+  "status": "HTTP 200 final=https://mistral.ai/pricing/",
+  "hits": []
+ },
+ "Mistral console": {
+  "url": "https://console.mistral.ai/",
+  "status": "HTTP 200 final=https://v2.auth.mistral.ai/login?flow=767e94b1-446d-4c69-b00e-516163fce1d6",
+  "hits": []
+ },
+ "Cohere pricing": {
+  "url": "https://cohere.com/pricing",
+  "status": "HTTP 200 final=https://cohere.com/pricing",
+  "hits": [
+   "How do I get a Trial API key?",
+   "When an account is created, we automatically create an Trial API key for you. This API key will be available on the dashboard for you to copy, as well as in the dashboard section called \u201cAPI Keys.\u201d",
+   "To get a Production key, you'll need to have Owner privileges (or ask your organization Owner to complete the following steps). Navigate to the Billing and Usage page in your Cohere dashboard. Click on the Get Your Production key button and fill out the Go to Production workflow.",
+   "What\u2019s the difference between a Trial API key and Production API key?",
+   "API calls made from a Trial API key are free. However, trial keys are rate limited and are not permitted to be used for production or commercial purposes. API calls made from a Production API key will be charged on a pay-as-you-go basis. Production API keys are designed for production use at scale.",
+   "Every account begins as a personal account and only has access to Trial API keys. As a personal account, you will not be able to add other members until you become part of an organization.",
+   "At Cohere, an organization is a group of personal accounts that share a singular billing portal. Organizations are not automatically given Production API key access, and a member of the organization must still fill out our application form for production access. Personal accounts cannot share billing information with other accounts.",
+   "API calls made from a Trial API key will be free. API calls made from a Production key will be billed on a pay-as-you-go basis. Your bill will be issued at the end of every calendar month or when you reach $250 in outstanding balances."
+  ]
+ },
+ "OpenRouter pricing": {
+  "url": "https://openrouter.ai/pricing",
+  "status": "HTTP 200 final=https://openrouter.ai/pricing",
+  "hits": [
+   "Credit card, crypto & more",
+   "Credit card, crypto & more",
+   "Billing and Pricing",
+   "How is billing structured for Standard, Business, Enterprise and BYOK?",
+   "you buy credits, manually or with auto top-up, and each request deducts its cost from your balance. The only billing difference between the two is the fee on credit purchases, 5.5% on Standard and 8% on Business.",
+   "What payment methods do you accept?",
+   "If the pricing changes, we will continue to route to the model and it will serve your requests. But, you will be charged at the new rate and your credits will deduct accordingly. This will be reflected in your billing."
+  ]
+ },
+ "HF inference pricing": {
+  "url": "https://huggingface.co/pricing",
+  "status": "HTTP 200 final=https://huggingface.co/pricing",
+  "hits": [
+   "Get Team (via credit card)",
+   "Managed billing with annual commitments"
+  ]
+ },
+ "Cloudflare Workers AI pricing": {
+  "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+  "status": "HTTP 200 final=https://developers.cloudflare.com/workers-ai/platform/pricing/",
+  "hits": [
+   "Workers AI has updated pricing to be more granular, with per-model unit-based pricing presented, but still billing in neurons in the back end.",
+   "Some models require a paid billing method. This applies to",
+   "Workers AI billing setting",
+   "Unified billing",
+   "@cf/daily-co/phonellm-mini-alpha-2"
+  ]
+ }
+}

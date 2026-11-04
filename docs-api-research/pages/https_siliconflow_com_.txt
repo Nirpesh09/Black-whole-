@@ -1,0 +1,484 @@
+SiliconFlow â AI Infrastructure for LLMs & Multimodal Models
+Models
+Products
+Pricing
+Docs
+Blog
+About
+Contact
+Get Started
+ð Hy4-preview is available on SiliconFlow. Try it NOW.
+ð Hy4-preview is available on SiliconFlow. Try it NOW.
+One Platform
+All Your AI Inference Needs
+One Platform
+All Your AI Inference Needs
+Run Powerful AI Models Faster, Smarter, at Any Scale, with Predictable Costs
+Run Powerful AI Models Faster, Smarter, at Any Scale, with Predictable Costs
+Get Started for Free
+Contact Sales
+SiliconFlow AI Cloud
+Pay all your Attention
+to Build, to Explore, to Create
+Turning AI Ambition into Action
+Get Started
+Coding
+Code understanding, code generation, inline fixes, real-time autocomplete, structured edits and syntax-safe suggestions
+Agent
+Multi-step reasoning, planing, tool-using and executing workflows, to handle complex tasks by agentic systems
+RAG
+Retrieving relevant information from knowledge bases, enabling accurate, real-time responses
+Content Genaration
+Text, Image and Video generation, social media content creation, analytical report generation
+AI Assistants
+Workflows, multi-agent, customer support bots, document review, data analysis
+Search
+Query understanding, long-context summarization, real-time answers, personalized recommendations, actionable insights delivery
+AI Models
+High-Speed Inference for
+Text, Image, Video, and Beyond
+One API for All Open and Commercial LLMs & Multimodal Models
+Get Started
+Tencent
+chat
+Hy4-preview
+Release on: Sep 14, 2026
+Total Context:
+1049K
+Max output:
+262K
+Input:
+$
+0.834
+/ M Tokens
+Output:
+$
+2.501
+/ M Tokens
+DeepSeek
+chat
+DeepSeek-V4.1-Flash
+Release on: Sep 10, 2026
+Total Context:
+1049K
+Max output:
+393K
+Input:
+$
+0.15
+/ M Tokens
+Output:
+$
+0.6
+/ M Tokens
+DeepSeek
+chat
+DeepSeek-V4-Flash-Vision-Exp
+Release on: Sep 4, 2026
+Total Context:
+1049K
+Max output:
+393K
+Input:
+$
+0.44
+/ M Tokens
+Output:
+$
+1.32
+/ M Tokens
+Z.ai
+chat
+GLM-5.3-Flash
+Release on: Aug 27, 2026
+Total Context:
+1049K
+Max output:
+262K
+Input:
+$
+0.15
+/ M Tokens
+Output:
+$
+0.5
+/ M Tokens
+Z.ai
+chat
+GLM-5.3
+Release on: Aug 21, 2026
+Total Context:
+1049K
+Max output:
+262K
+Input:
+$
+1.4
+/ M Tokens
+Output:
+$
+4.4
+/ M Tokens
+DeepSeek
+chat
+DeepSeek-V4-Pro-0813
+Release on: Aug 14, 2026
+Total Context:
+1049K
+Max output:
+393K
+Input:
+$
+1.32
+/ M Tokens
+Output:
+$
+3.96
+/ M Tokens
+Qwen
+chat
+Qwen3.8-2.4T-A95B
+Release on: Aug 13, 2026
+Total Context:
+1049K
+Max output:
+131K
+Input:
+$
+2.0
+/ M Tokens
+Output:
+$
+6.0
+/ M Tokens
+DeepSeek
+chat
+DeepSeek-V4-Flash-0731
+Release on: Jul 31, 2026
+Total Context:
+1049K
+Max output:
+393K
+Input:
+$
+0.22
+/ M Tokens
+Output:
+$
+0.66
+/ M Tokens
+Moonshot AI
+chat
+Kimi-K3
+Release on: Jul 16, 2026
+Total Context:
+1049K
+Max output:
+262K
+Input:
+$
+2.7
+/ M Tokens
+Output:
+$
+13.5
+/ M Tokens
+LongCat
+chat
+LongCat-2.0
+Release on: Jun 30, 2026
+Total Context:
+1049K
+Max output:
+131K
+Input:
+$
+0.75
+/ M Tokens
+Output:
+$
+2.95
+/ M Tokens
+Tencent
+chat
+Hy3
+Release on: Jun 26, 2026
+Total Context:
+262K
+Max output:
+262K
+Input:
+$
+0.132
+/ M Tokens
+Output:
+$
+0.528
+/ M Tokens
+Z.ai
+chat
+GLM-5.2
+Release on: Jun 17, 2026
+Total Context:
+1049K
+Max output:
+262K
+Input:
+$
+1.302
+/ M Tokens
+Output:
+$
+4.092
+/ M Tokens
+Tencent
+chat
+Hy4-preview
+Release on: Sep 14, 2026
+Total Context:
+1049K
+Max output:
+262K
+Input:
+$
+0.834
+/ M Tokens
+Output:
+$
+2.501
+/ M Tokens
+DeepSeek
+chat
+DeepSeek-V4.1-Flash
+Release on: Sep 10, 2026
+Total Context:
+1049K
+Max output:
+393K
+Input:
+$
+0.15
+/ M Tokens
+Output:
+$
+0.6
+/ M Tokens
+DeepSeek
+chat
+DeepSeek-V4-Flash-Vision-Exp
+Release on: Sep 4, 2026
+Total Context:
+1049K
+Max output:
+393K
+Input:
+$
+0.44
+/ M Tokens
+Output:
+$
+1.32
+/ M Tokens
+Z.ai
+chat
+GLM-5.3-Flash
+Release on: Aug 27, 2026
+Total Context:
+1049K
+Max output:
+262K
+Input:
+$
+0.15
+/ M Tokens
+Output:
+$
+0.5
+/ M Tokens
+Z.ai
+chat
+GLM-5.3
+Release on: Aug 21, 2026
+Total Context:
+1049K
+Max output:
+262K
+Input:
+$
+1.4
+/ M Tokens
+Output:
+$
+4.4
+/ M Tokens
+DeepSeek
+chat
+DeepSeek-V4-Pro-0813
+Release on: Aug 14, 2026
+Total Context:
+1049K
+Max output:
+393K
+Input:
+$
+1.32
+/ M Tokens
+Output:
+$
+3.96
+/ M Tokens
+products
+Flexible Deployment Options,
+Built for Every Use Case
+Run models serverlessly, on dedicated endpoints, or bring your own setup.
+Get Started
+Serverless
+Serverless
+Run any model instantly, no setup, one API call, pay-per-use.
+Fine-tuning
+Fine-tuning
+Customize powerful models to your use case, one-click deployment.
+Reserved GPUs
+Reserved GPUs
+Guaranteed GPU capacity for stable performance and predictable billing.
+Elastic GPUs
+Elastic GPUs
+Flexible FaaS deployment with reliable and scalable inference.
+AI Gateway
+AI Gateway
+Unified access with smart routing, rate limits and cost control.
+Train & Fine-Tune
+Data access & processing, model training, performance tuning ...
+Inference & Deployment
+Self-developed modal inference engine, end-to-end optimization ...
+High-performance GPUs
+NVIDIA H100 / H200, AMD MI300, RTX 4090 â¦
+advantage
+Built for What Developers
+Really Care About
+Speed, accuracy, reliability, and fair pricingâno trade-offs.
+Get Started
+Speed
+Blazing-fast inference for both language and multimodal models.
+Flexibility
+Serverless, dedicated, or customârun models your way.
+Efficiency
+Higher throughput, lower latency, and better price.
+Privacy
+No data stored, ever. Your models stay yours.
+Control
+Fine-tune, deploy, and scale your models your wayâno infrastructure headaches, no lock-in.
+Simplicity
+One API for all models, fully OpenAI-compatible.
+BLOG
+What's New
+Long Context vs. RAG: Which Should You Use for Large Documents?
+Long Context vs. RAG: Which Should You Use for Large Documents?
+Nov 3, 2026
+GLM-5.3-Flash vs. GLM-5.2 vs. Claude Opus 4.8: A Hands-On Coding and Agent Benchmark
+GLM-5.3-Flash vs. GLM-5.2 vs. Claude Opus 4.8: A Hands-On Coding and Agent Benchmark
+Nov 3, 2026
+GLM-5.3-Flash on SiliconFlow: Architecture, Pricing and Multimodal Limits
+GLM-5.3-Flash on SiliconFlow: Architecture, Pricing and Multimodal Limits
+Nov 2, 2026
+FAQ
+Frequently Asked Questions
+What types of models can I deploy on your platform?
+How does your pricing structure work?
+Can I customize the models to fit my specific needs?
+What kind of support do you offer for developers?
+How do you ensure the performance and reliability of your APIs?
+Is your platform compatible with OpenAI standards?
+What types of models can I deploy on your platform?
+How does your pricing structure work?
+Can I customize the models to fit my specific needs?
+What kind of support do you offer for developers?
+How do you ensure the performance and reliability of your APIs?
+Is your platform compatible with OpenAI standards?
+Ready to
+accelerate your AI development?
+Get Started for Free
+Ready to
+accelerate your AI development?
+Get Started for Free
+Ready to
+accelerate your AI development?
+Get Started for Free
+PAGES
+Home
+Models
+Products
+Docs
+Pricing
+Blog
+Articles
+About
+Contact
+MODELS
+Image
+Video
+LLM
+Audio
+PRODUCTS
+Overview
+Inference
+Fine-tuning
+Reserved GPUs
+Subscribe for updates
+Subscribe
+Â© 2026 SiliconFlow
+Terms
+Â·
+Privacy
+PAGES
+Home
+Models
+Products
+Docs
+Pricing
+Blog
+Articles
+About
+Contact
+MODELS
+Image
+Video
+LLM
+Audio
+PRODUCTS
+Overview
+Inference
+Fine-tuning
+Reserved GPUs
+Subscribe for updates
+Subscribe
+Â© 2026 SiliconFlow
+Terms
+Â·
+Privacy
+PAGES
+Home
+Models
+Products
+Docs
+Pricing
+Blog
+Articles
+About
+Contact
+MODELS
+Image
+Video
+LLM
+Audio
+PRODUCTS
+Overview
+Inference
+Fine-tuning
+Reserved GPUs
+Subscribe for updates
+Subscribe
+Â© 2026 SiliconFlow
+Terms
+Â·
+Privacy

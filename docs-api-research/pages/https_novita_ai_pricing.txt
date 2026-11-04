@@ -1,0 +1,1626 @@
+Pricing | Novita AI
+Model APIs
+Agent Sandbox
+GPUs
+Resources
+Pricing
+Start Building
+Pricing
+Pricing to seamlessly scale from idea to enterprise
+Explore pricing for our Model APIs and GPU resources. Find the right plan to match your needs with transparent rates and flexible options.
+Serverless Endpoints
+Dedicated Endpoints
+Agent Sandbox
+GPUs
+Batch inference is available at an introductory 50% discount on input and output tokens for supported models.
+Learn More
+All
+LLM
+Image
+Audio
+Video
+AI Search
+Cache
+All
+DeepSeek
+Advanced AI models from DeepSeek, offering cutting-edge reasoning capabilities and competitive pricing for enterprise and research applications.
+DeepSeek V4.1 Flash 1017
+More
+Context
+1M
+Input
+$0.3 /Mt
+·
+Cache Read
+$0.006 /Mt
+Output
+$1.2 /Mt
+DeepSeek V4.1 Flash
+More
+Context
+1M
+Input
+$0.3 /Mt
+·
+Cache Read
+$0.006 /Mt
+Output
+$1.2 /Mt
+DeepSeek V4 Pro 0813
+More
+Context
+1M
+Input
+$1.32 /Mt
+·
+Cache Read
+$0.044 /Mt
+Output
+$3.96 /Mt
+DeepSeek V4 Flash 0731
+More
+Context
+1M
+Input
+$0.44 /Mt
+·
+Cache Read
+$0.028 /Mt
+Output
+$1.32 /Mt
+DeepSeek V4 Pro
+More
+Context
+1M
+Input
+$1.6 /Mt
+·
+Cache Read
+$0.135 /Mt
+Output
+$3.2 /Mt
+DeepSeek OCR 2
+More
+Context
+8K
+Input
+$0.03 /Mt
+Output
+$0.03 /Mt
+DeepSeek R1 0528
+More
+Context
+160K
+Input
+$0.7 /Mt
+·
+Cache Read
+$0.35 /Mt
+Output
+$2.5 /Mt
+DeepSeek R1 Turbo
+More
+Context
+63K
+Input
+$0.7 /Mt
+Output
+$2.5 /Mt
+DeepSeek
+Advanced AI models from DeepSeek, offering cutting-edge reasoning capabilities and competitive pricing for enterprise and research applications.
+Model Name
+Context
+Input
+Output
+Actions
+DeepSeek V4.1 Flash 1017
+1M
+$0.3 /Mt
+·
+Cache Read
+$0.006 /Mt
+$1.2 /Mt
+More
+DeepSeek V4.1 Flash
+1M
+$0.3 /Mt
+·
+Cache Read
+$0.006 /Mt
+$1.2 /Mt
+More
+DeepSeek V4 Pro 0813
+1M
+$1.32 /Mt
+·
+Cache Read
+$0.044 /Mt
+$3.96 /Mt
+More
+DeepSeek V4 Flash 0731
+1M
+$0.44 /Mt
+·
+Cache Read
+$0.028 /Mt
+$1.32 /Mt
+More
+DeepSeek V4 Pro
+1M
+$1.6 /Mt
+·
+Cache Read
+$0.135 /Mt
+$3.2 /Mt
+More
+DeepSeek OCR 2
+8K
+$0.03 /Mt
+$0.03 /Mt
+More
+DeepSeek R1 0528
+160K
+$0.7 /Mt
+·
+Cache Read
+$0.35 /Mt
+$2.5 /Mt
+More
+DeepSeek R1 Turbo
+63K
+$0.7 /Mt
+$2.5 /Mt
+More
+Z.ai
+GLM series models from Tsinghua University, featuring advanced Chinese language understanding and generation capabilities.
+GLM 5.3 Flash
+More
+Context
+1M
+Input
+$0.15 /Mt
+·
+Cache Read
+$0.03 /Mt
+Output
+$0.5 /Mt
+GLM 5.3
+More
+Context
+1M
+Input
+$1.4 /Mt
+·
+Cache Read
+$0.26 /Mt
+Output
+$4.4 /Mt
+GLM 5.2
+More
+Context
+1M
+Input
+$1.4 /Mt
+·
+Cache Read
+$0.26 /Mt
+Output
+$4.4 /Mt
+GLM 5.1
+More
+Context
+200K
+Input
+$1.38 /Mt
+·
+Cache Read
+$0.26 /Mt
+Output
+$4.4 /Mt
+GLM 5
+More
+Context
+198K
+Input
+$1 /Mt
+·
+Cache Read
+$0.2 /Mt
+Output
+$3.2 /Mt
+GLM 4.7 Flash
+More
+Context
+195K
+Input
+$0.07 /Mt
+·
+Cache Read
+$0.01 /Mt
+Output
+$0.4 /Mt
+GLM 4.7
+More
+Context
+200K
+Input
+$0.6 /Mt
+·
+Cache Read
+$0.11 /Mt
+Output
+$2.2 /Mt
+AutoGLM Phone 9B Multilingual
+More
+Context
+64K
+Input
+$0.035 /Mt
+Output
+$0.138 /Mt
+GLM 4.6V
+More
+Context
+128K
+Input
+$0.3 /Mt
+·
+Cache Read
+$0.055 /Mt
+Output
+$0.9 /Mt
+GLM 4.6
+More
+Context
+200K
+Input
+$0.55 /Mt
+·
+Cache Read
+$0.11 /Mt
+Output
+$2.2 /Mt
+GLM 4.5V
+More
+Context
+64K
+Input
+$0.6 /Mt
+·
+Cache Read
+$0.11 /Mt
+Output
+$1.8 /Mt
+GLM 4.5 Air
+More
+Context
+128K
+Input
+$0.13 /Mt
+·
+Cache Read
+$0.025 /Mt
+Output
+$0.85 /Mt
+Z.ai
+GLM series models from Tsinghua University, featuring advanced Chinese language understanding and generation capabilities.
+Model Name
+Context
+Input
+Output
+Actions
+GLM 5.3 Flash
+1M
+$0.15 /Mt
+·
+Cache Read
+$0.03 /Mt
+$0.5 /Mt
+More
+GLM 5.3
+1M
+$1.4 /Mt
+·
+Cache Read
+$0.26 /Mt
+$4.4 /Mt
+More
+GLM 5.2
+1M
+$1.4 /Mt
+·
+Cache Read
+$0.26 /Mt
+$4.4 /Mt
+More
+GLM 5.1
+200K
+$1.38 /Mt
+·
+Cache Read
+$0.26 /Mt
+$4.4 /Mt
+More
+GLM 5
+198K
+$1 /Mt
+·
+Cache Read
+$0.2 /Mt
+$3.2 /Mt
+More
+GLM 4.7 Flash
+195K
+$0.07 /Mt
+·
+Cache Read
+$0.01 /Mt
+$0.4 /Mt
+More
+GLM 4.7
+200K
+$0.6 /Mt
+·
+Cache Read
+$0.11 /Mt
+$2.2 /Mt
+More
+AutoGLM Phone 9B Multilingual
+64K
+$0.035 /Mt
+$0.138 /Mt
+More
+GLM 4.6V
+128K
+$0.3 /Mt
+·
+Cache Read
+$0.055 /Mt
+$0.9 /Mt
+More
+GLM 4.6
+200K
+$0.55 /Mt
+·
+Cache Read
+$0.11 /Mt
+$2.2 /Mt
+More
+GLM 4.5V
+64K
+$0.6 /Mt
+·
+Cache Read
+$0.11 /Mt
+$1.8 /Mt
+More
+GLM 4.5 Air
+128K
+$0.13 /Mt
+·
+Cache Read
+$0.025 /Mt
+$0.85 /Mt
+More
+Moonshot AI
+--
+Kimi K3.1 Pro Highspeed
+More
+Context
+1M
+Input
+$4 /Mt
+·
+Cache Read
+$0.2 /Mt
+· Cache Write(5m)
+$4 /Mt
+· Cache Write(1h)
+$8 /Mt
+Output
+$20 /Mt
+Kimi K3.1 Pro
+More
+Context
+1M
+Input
+$2 /Mt
+·
+Cache Read
+$0.2 /Mt
+· Cache Write(5m)
+$2 /Mt
+· Cache Write(1h)
+$4 /Mt
+Output
+$10 /Mt
+Kimi K3
+More
+Context
+1M
+Input
+$3 /Mt
+·
+Cache Read
+$0.3 /Mt
+· Cache Write(5m)
+$3 /Mt
+· Cache Write(1h)
+$6 /Mt
+Output
+$15 /Mt
+Kimi K2.7 Code
+More
+Context
+256K
+Input
+$0.95 /Mt
+·
+Cache Read
+$0.19 /Mt
+Output
+$4 /Mt
+Kimi K2.6
+More
+Context
+256K
+Input
+$0.8 /Mt
+·
+Cache Read
+$0.16 /Mt
+Output
+$3.4 /Mt
+Kimi K2.5
+More
+Context
+256K
+Input
+$0.6 /Mt
+·
+Cache Read
+$0.1 /Mt
+Output
+$3 /Mt
+Kimi K2 Thinking
+More
+Context
+256K
+Input
+$0.6 /Mt
+·
+Cache Read
+$0.15 /Mt
+Output
+$2.5 /Mt
+Kimi K2 Instruct 0905
+More
+Context
+256K
+Input
+$0.6 /Mt
+Output
+$2.5 /Mt
+Kimi K2 Instruct
+More
+Context
+128K
+Input
+$0.57 /Mt
+Output
+$2.3 /Mt
+Moonshot AI
+--
+Model Name
+Context
+Input
+Output
+Actions
+Kimi K3.1 Pro Highspeed
+1M
+$4 /Mt
+·
+Cache Read
+$0.2 /Mt
+· Cache Write(5m)
+$4 /Mt
+· Cache Write(1h)
+$8 /Mt
+$20 /Mt
+More
+Kimi K3.1 Pro
+1M
+$2 /Mt
+·
+Cache Read
+$0.2 /Mt
+· Cache Write(5m)
+$2 /Mt
+· Cache Write(1h)
+$4 /Mt
+$10 /Mt
+More
+Kimi K3
+1M
+$3 /Mt
+·
+Cache Read
+$0.3 /Mt
+· Cache Write(5m)
+$3 /Mt
+· Cache Write(1h)
+$6 /Mt
+$15 /Mt
+More
+Kimi K2.7 Code
+256K
+$0.95 /Mt
+·
+Cache Read
+$0.19 /Mt
+$4 /Mt
+More
+Kimi K2.6
+256K
+$0.8 /Mt
+·
+Cache Read
+$0.16 /Mt
+$3.4 /Mt
+More
+Kimi K2.5
+256K
+$0.6 /Mt
+·
+Cache Read
+$0.1 /Mt
+$3 /Mt
+More
+Kimi K2 Thinking
+256K
+$0.6 /Mt
+·
+Cache Read
+$0.15 /Mt
+$2.5 /Mt
+More
+Kimi K2 Instruct 0905
+256K
+$0.6 /Mt
+$2.5 /Mt
+More
+Kimi K2 Instruct
+128K
+$0.57 /Mt
+$2.3 /Mt
+More
+Meta
+Meta's Llama models providing state-of-the-art language understanding with open architecture designed for diverse applications.
+Llama 3.1 8B Instruct
+More
+Context
+16K
+Input
+$0.02 /Mt
+Output
+$0.05 /Mt
+Llama 3.3 70B Instruct
+More
+Context
+12K
+Input
+$0.135 /Mt
+Output
+$0.4 /Mt
+Llama 4 Maverick Instruct
+More
+Context
+1M
+Input
+$0.27 /Mt
+Output
+$0.85 /Mt
+Llama 4 Scout Instruct
+More
+Context
+128K
+Input
+$0.18 /Mt
+Output
+$0.59 /Mt
+Meta
+Meta's Llama models providing state-of-the-art language understanding with open architecture designed for diverse applications.
+Model Name
+Context
+Input
+Output
+Actions
+Llama 3.1 8B Instruct
+16K
+$0.02 /Mt
+$0.05 /Mt
+More
+Llama 3.3 70B Instruct
+12K
+$0.135 /Mt
+$0.4 /Mt
+More
+Llama 4 Maverick Instruct
+1M
+$0.27 /Mt
+$0.85 /Mt
+More
+Llama 4 Scout Instruct
+128K
+$0.18 /Mt
+$0.59 /Mt
+More
+Qwen
+Qwen series models offering efficient language processing with various parameter sizes, from lightweight to enterprise-grade solutions.
+Qwen3.8 Flash
+More
+Context
+977K
+Input
+$0.15 /Mt
+·
+Cache Read
+$0.016 /Mt
+· Cache Write(5m)
+$0.2 /Mt
+Output
+$0.47 /Mt
+Qwen3.8 27B
+More
+Context
+977K
+Input
+$0.42 /Mt
+·
+Cache Read
+$0.085 /Mt
+Output
+$3 /Mt
+Qwen3.8 2.4T A95B
+More
+Context
+977K
+Input
+$2 /Mt
+·
+Cache Read
+$0.25 /Mt
+Output
+$6 /Mt
+Qwen3.8 Max
+More
+Context
+977K
+Input
+$2 /Mt
+·
+Cache Read
+$0.25 /Mt
+· Cache Write(5m)
+$2.5 /Mt
+Output
+$6 /Mt
+Qwen3.7 Max
+More
+Context
+977K
+Input
+$1.25 /Mt
+·
+Cache Read
+$0.25 /Mt
+Output
+$3.75 /Mt
+Qwen3.6 27B
+More
+Context
+256K
+Input
+$0.6 /Mt
+Output
+$3.6 /Mt
+Qwen3.5 27B
+More
+Context
+256K
+Input
+$0.3 /Mt
+Output
+$2.4 /Mt
+Qwen3.5 122B A10B
+More
+Context
+256K
+Input
+$0.4 /Mt
+Output
+$3.2 /Mt
+Qwen3.5 35B A3B
+More
+Context
+256K
+Input
+$0.25 /Mt
+Output
+$2 /Mt
+Qwen3.5 397B A17B
+More
+Context
+256K
+Input
+$0.6 /Mt
+Output
+$3.6 /Mt
+Qwen3.6 35B A3B
+More
+Context
+256K
+Input
+$0.248 /Mt
+Output
+$1.485 /Mt
+Qwen3 VL 30B A3B Instruct
+More
+Context
+128K
+Input
+$0.2 /Mt
+Output
+$0.7 /Mt
+Qwen3 Omni 30B A3B Thinking
+More
+Context
+64K
+Input
+-
+Output
+Omnimodal
+Qwen MT Plus
+More
+Context
+16K
+Input
+$0.25 /Mt
+Output
+$0.75 /Mt
+Qwen
+Qwen series models offering efficient language processing with various parameter sizes, from lightweight to enterprise-grade solutions.
+Model Name
+Context
+Input
+Output
+Actions
+Qwen3.8 Flash
+977K
+$0.15 /Mt
+·
+Cache Read
+$0.016 /Mt
+· Cache Write(5m)
+$0.2 /Mt
+$0.47 /Mt
+More
+Qwen3.8 27B
+977K
+$0.42 /Mt
+·
+Cache Read
+$0.085 /Mt
+$3 /Mt
+More
+Qwen3.8 2.4T A95B
+977K
+$2 /Mt
+·
+Cache Read
+$0.25 /Mt
+$6 /Mt
+More
+Qwen3.8 Max
+977K
+$2 /Mt
+·
+Cache Read
+$0.25 /Mt
+· Cache Write(5m)
+$2.5 /Mt
+$6 /Mt
+More
+Qwen3.7 Max
+977K
+$1.25 /Mt
+·
+Cache Read
+$0.25 /Mt
+$3.75 /Mt
+More
+Qwen3.6 27B
+256K
+$0.6 /Mt
+$3.6 /Mt
+More
+Qwen3.5 27B
+256K
+$0.3 /Mt
+$2.4 /Mt
+More
+Qwen3.5 122B A10B
+256K
+$0.4 /Mt
+$3.2 /Mt
+More
+Qwen3.5 35B A3B
+256K
+$0.25 /Mt
+$2 /Mt
+More
+Qwen3.5 397B A17B
+256K
+$0.6 /Mt
+$3.6 /Mt
+More
+Qwen3.6 35B A3B
+256K
+$0.248 /Mt
+$1.485 /Mt
+More
+Qwen3 VL 30B A3B Instruct
+128K
+$0.2 /Mt
+$0.7 /Mt
+More
+Qwen3 Omni 30B A3B Thinking
+64K
+-
+Omnimodal
+More
+Qwen MT Plus
+16K
+$0.25 /Mt
+$0.75 /Mt
+More
+Google
+Google's Gemma models offering high-quality language processing with excellent performance for various NLP tasks.
+Gemma 4 26B A4B
+More
+Context
+256K
+Input
+$0.13 /Mt
+Output
+$0.4 /Mt
+Gemma 4 31B
+More
+Context
+256K
+Input
+$0.14 /Mt
+Output
+$0.4 /Mt
+Gemma 3 27B
+More
+Context
+96K
+Input
+$0.119 /Mt
+Output
+$0.2 /Mt
+Google
+Google's Gemma models offering high-quality language processing with excellent performance for various NLP tasks.
+Model Name
+Context
+Input
+Output
+Actions
+Gemma 4 26B A4B
+256K
+$0.13 /Mt
+$0.4 /Mt
+More
+Gemma 4 31B
+256K
+$0.14 /Mt
+$0.4 /Mt
+More
+Gemma 3 27B
+96K
+$0.119 /Mt
+$0.2 /Mt
+More
+Microsoft
+Microsoft's models deliver state-of-the-art multilingual capabilities with enterprise-grade security, seamlessly integrated into the Azure cloud ecosystem. Optimized for cross-platform collaboration and business intelligence, these models excel in document understanding and generation—key strengths for Microsoft 365 workflows.
+WizardLM 2 8x22B
+More
+Context
+64K
+Input
+$0.62 /Mt
+Output
+$0.62 /Mt
+Microsoft
+Microsoft's models deliver state-of-the-art multilingual capabilities with enterprise-grade security, seamlessly integrated into the Azure cloud ecosystem. Optimized for cross-platform collaboration and business intelligence, these models excel in document understanding and generation—key strengths for Microsoft 365 workflows.
+Model Name
+Context
+Input
+Output
+Actions
+WizardLM 2 8x22B
+64K
+$0.62 /Mt
+$0.62 /Mt
+More
+Apodex
+--
+Apodex 1.1 Mini
+More
+Context
+256K
+Input
+Free
+Output
+Free
+Apodex
+--
+Model Name
+Context
+Input
+Output
+Actions
+Apodex 1.1 Mini
+256K
+Free
+Free
+More
+inclusionAI
+--
+Ling 3.1 Flash 1019
+More
+Context
+977K
+Input
+$0.3 /Mt
+·
+Cache Read
+$0.06 /Mt
+Output
+$0.9 /Mt
+Ling 3.0 Flash Fin
+More
+Context
+256K
+Input
+$0.075 /Mt
+·
+Cache Read
+$0.015 /Mt
+Output
+$0.22 /Mt
+Ling 3.0 Flash
+More
+Context
+256K
+Input
+$0.06 /Mt
+·
+Cache Read
+$0.012 /Mt
+Output
+$0.18 /Mt
+Ling 3.0 Flash VL
+More
+Context
+256K
+Input
+$0.075 /Mt
+·
+Cache Read
+$0.015 /Mt
+Output
+$0.22 /Mt
+Ling 3.0 Flash Sante
+More
+Context
+256K
+Input
+$0.075 /Mt
+·
+Cache Read
+$0.015 /Mt
+Output
+$0.22 /Mt
+inclusionAI
+--
+Model Name
+Context
+Input
+Output
+Actions
+Ling 3.1 Flash 1019
+977K
+$0.3 /Mt
+·
+Cache Read
+$0.06 /Mt
+$0.9 /Mt
+More
+Ling 3.0 Flash Fin
+256K
+$0.075 /Mt
+·
+Cache Read
+$0.015 /Mt
+$0.22 /Mt
+More
+Ling 3.0 Flash
+256K
+$0.06 /Mt
+·
+Cache Read
+$0.012 /Mt
+$0.18 /Mt
+More
+Ling 3.0 Flash VL
+256K
+$0.075 /Mt
+·
+Cache Read
+$0.015 /Mt
+$0.22 /Mt
+More
+Ling 3.0 Flash Sante
+256K
+$0.075 /Mt
+·
+Cache Read
+$0.015 /Mt
+$0.22 /Mt
+More
+Mind Lab
+--
+Macaron V1 Venti
+More
+Context
+1M
+Input
+$0.825 /Mt
+·
+Cache Read
+$0.165 /Mt
+Output
+$2.475 /Mt
+Macaron V1 Tall
+More
+Context
+256K
+Input
+$0.2475 /Mt
+·
+Cache Read
+$0.044 /Mt
+Output
+$1.43 /Mt
+Mind Lab
+--
+Model Name
+Context
+Input
+Output
+Actions
+Macaron V1 Venti
+1M
+$0.825 /Mt
+·
+Cache Read
+$0.165 /Mt
+$2.475 /Mt
+More
+Macaron V1 Tall
+256K
+$0.2475 /Mt
+·
+Cache Read
+$0.044 /Mt
+$1.43 /Mt
+More
+MiniMax
+Minimax AI's advanced language models delivering robust conversational AI capabilities with optimized performance for customer service, content generation, and creative applications, featuring strong multilingual support and enterprise-ready scalability.
+MiniMax M3.1 Flash
+More
+Context
+977K
+Input
+$0.15 /Mt
+·
+Cache Read
+$0.015 /Mt
+Output
+$0.6 /Mt
+MiniMax M3
+More
+Context
+977K
+Input
+-
+Output
+Tiered pricing
+MiniMax M2.7
+More
+Context
+200K
+Input
+$0.3 /Mt
+·
+Cache Read
+$0.06 /Mt
+Output
+$1.2 /Mt
+MiniMax M2.5
+More
+Context
+200K
+Input
+$0.3 /Mt
+·
+Cache Read
+$0.03 /Mt
+Output
+$1.2 /Mt
+MiniMax M1
+More
+Context
+977K
+Input
+$0.55 /Mt
+Output
+$2.2 /Mt
+MiniMax
+Minimax AI's advanced language models delivering robust conversational AI capabilities with optimized performance for customer service, content generation, and creative applications, featuring strong multilingual support and enterprise-ready scalability.
+Model Name
+Context
+Input
+Output
+Actions
+MiniMax M3.1 Flash
+977K
+$0.15 /Mt
+·
+Cache Read
+$0.015 /Mt
+$0.6 /Mt
+More
+MiniMax M3
+977K
+-
+Tiered pricing
+More
+MiniMax M2.7
+200K
+$0.3 /Mt
+·
+Cache Read
+$0.06 /Mt
+$1.2 /Mt
+More
+MiniMax M2.5
+200K
+$0.3 /Mt
+·
+Cache Read
+$0.03 /Mt
+$1.2 /Mt
+More
+MiniMax M1
+977K
+$0.55 /Mt
+$2.2 /Mt
+More
+NVIDIA
+--
+NVIDIA Nemotron 3 Nano 30B A3B
+More
+Context
+256K
+Input
+$0.05 /Mt
+Output
+$0.2 /Mt
+NVIDIA
+--
+Model Name
+Context
+Input
+Output
+Actions
+NVIDIA Nemotron 3 Nano 30B A3B
+256K
+$0.05 /Mt
+$0.2 /Mt
+More
+OpenAI
+--
+OpenAI GPT OSS 120B
+More
+Context
+128K
+Input
+$0.05 /Mt
+Output
+$0.25 /Mt
+OpenAI
+--
+Model Name
+Context
+Input
+Output
+Actions
+OpenAI GPT OSS 120B
+128K
+$0.05 /Mt
+$0.25 /Mt
+More
+StepFun
+--
+Step 5 Preview
+More
+Context
+977K
+Input
+$1 /Mt
+·
+Cache Read
+$0.1 /Mt
+Output
+$2.7 /Mt
+Step 3.7 Flash
+More
+Context
+256K
+Input
+$0.2 /Mt
+·
+Cache Read
+$0.04 /Mt
+Output
+$1.15 /Mt
+StepFun
+--
+Model Name
+Context
+Input
+Output
+Actions
+Step 5 Preview
+977K
+$1 /Mt
+·
+Cache Read
+$0.1 /Mt
+$2.7 /Mt
+More
+Step 3.7 Flash
+256K
+$0.2 /Mt
+·
+Cache Read
+$0.04 /Mt
+$1.15 /Mt
+More
+Tencent
+--
+Hy4
+More
+Context
+977K
+Input
+$0.834 /Mt
+·
+Cache Read
+$0.042 /Mt
+Output
+$2.501 /Mt
+Hy4 Preview
+More
+Context
+977K
+Input
+$0.834 /Mt
+·
+Cache Read
+$0.042 /Mt
+Output
+$2.501 /Mt
+Hy3
+More
+Context
+256K
+Input
+$0.14 /Mt
+·
+Cache Read
+$0.035 /Mt
+Output
+$0.58 /Mt
+Tencent
+--
+Model Name
+Context
+Input
+Output
+Actions
+Hy4
+977K
+$0.834 /Mt
+·
+Cache Read
+$0.042 /Mt
+$2.501 /Mt
+More
+Hy4 Preview
+977K
+$0.834 /Mt
+·
+Cache Read
+$0.042 /Mt
+$2.501 /Mt
+More
+Hy3
+256K
+$0.14 /Mt
+·
+Cache Read
+$0.035 /Mt
+$0.58 /Mt
+More
+Xiaomi
+--
+MiMo V2.6 Flash
+More
+Context
+1M
+Input
+$0.14 /Mt
+·
+Cache Read
+$0.0028 /Mt
+Output
+$0.28 /Mt
+MiMo V2.6 Pro
+More
+Context
+1M
+Input
+$0.435 /Mt
+·
+Cache Read
+$0.0036 /Mt
+Output
+$0.87 /Mt
+Xiaomi
+--
+Model Name
+Context
+Input
+Output
+Actions
+MiMo V2.6 Flash
+1M
+$0.14 /Mt
+·
+Cache Read
+$0.0028 /Mt
+$0.28 /Mt
+More
+MiMo V2.6 Pro
+1M
+$0.435 /Mt
+·
+Cache Read
+$0.0036 /Mt
+$0.87 /Mt
+More
+Baidu
+Baidu's ERNIE models providing advanced Chinese language understanding and multimodal capabilities, optimized for Chinese applications with competitive pricing.
+CoBuddy
+More
+Context
+128K
+Input
+$0.28 /Mt
+·
+Cache Read
+$0.07 /Mt
+Output
+$1.13 /Mt
+Baidu
+Baidu's ERNIE models providing advanced Chinese language understanding and multimodal capabilities, optimized for Chinese applications with competitive pricing.
+Model Name
+Context
+Input
+Output
+Actions
+CoBuddy
+128K
+$0.28 /Mt
+·
+Cache Read
+$0.07 /Mt
+$1.13 /Mt
+More
+Sao10K
+Specialized fine-tuned models optimized for creative and roleplay applications with enhanced storytelling capabilities.
+Llama 3 8B Stheno V3.2
+More
+Context
+8K
+Input
+$0.05 /Mt
+Output
+$0.05 /Mt
+Sao10K
+Specialized fine-tuned models optimized for creative and roleplay applications with enhanced storytelling capabilities.
+Model Name
+Context
+Input
+Output
+Actions
+Llama 3 8B Stheno V3.2
+8K
+$0.05 /Mt
+$0.05 /Mt
+More
+Embedding
+Model Name
+Context
+Price
+Qwen3 Embedding 8B
+32K
+$0.07/Mt
+BAAI:BGE-M3
+8K
+$0.01/Mt
+AI Search
+neuralSearch
+API Name
+EXA
+Pricing
+$0.007/request
+deepSearch
+API Name
+EXA
+Pricing
+$0.012/request
+deepReasoningSearch
+API Name
+EXA
+Pricing
+$0.015/request
+additional_result
+API Name
+EXA
+Pricing
+$0.001/result (beyond 10 results)
+answer
+API Name
+EXA
+Pricing
+$0.005/request
+contentText
+API Name
+EXA
+Pricing
+$0.001/item
+contentHighlight
+API Name
+EXA
+Pricing
+$0.001/item
+contentSummary
+API Name
+EXA
+Pricing
+$0.001/item
+basicSearch
+API Name
+Tavily
+Pricing
+$0.008/request
+advancedSearch
+API Name
+Tavily
+Pricing
+$0.016/request
+basicExtract
+API Name
+Tavily
+Pricing
+$0.0016/url
+advancedExtract
+API Name
+Tavily
+Pricing
+$0.0032/url
+regularMapping
+API Name
+Tavily
+Pricing
+$0.0008/page
+instructedMapping
+API Name
+Tavily
+Pricing
+$0.0016/page
+Crawl
+API Name
+Tavily
+Pricing
+Extract + Mapping Cost
+API Name
+Mode
+Pricing
+EXA
+neuralSearch
+$0.007/request
+deepSearch
+$0.012/request
+deepReasoningSearch
+$0.015/request
+additional_result
+$0.001/result (beyond 10 results)
+answer
+$0.005/request
+contentText
+$0.001/item
+contentHighlight
+$0.001/item
+contentSummary
+$0.001/item
+Tavily
+basicSearch
+$0.008/request
+advancedSearch
+$0.016/request
+basicExtract
+$0.0016/url
+advancedExtract
+$0.0032/url
+regularMapping
+$0.0008/page
+instructedMapping
+$0.0016/page
+Crawl
+Extract + Mapping Cost
+Everything you need to build production AI.
+200+ models, on-demand GPUs, and secure agent runtimes — unified under one API. Free to start, scales as you grow.
+Get Started
+Power your AI applications with Novita AI's model APIs, GPU instances, and agent sandbox.
+Product
+Model APIs
+Agent Sandbox
+GPU Instance
+Resource
+Talk to Sales
+Contact Support
+Pricing
+Docs
+Novi
+Compare
+Partners
+Affiliate
+Supply GPUs
+Company
+Careers
+Blog
+Trust Center
+©
+2026
+Novita AI. All rights reserved
+Terms of Service
+Privacy Policy
+Cookie Policy
+Cookie Settings
+Do Not Sell or Share My Personal Information

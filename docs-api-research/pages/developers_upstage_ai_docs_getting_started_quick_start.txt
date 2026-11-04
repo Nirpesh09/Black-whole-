@@ -1,0 +1,118 @@
+URL: https://developers.upstage.ai/docs/getting-started/quick-start
+STATUS: 200
+
+Let's
+build
+something great today.
+Here, you can discover production-ready AI models developed by Upstage, to build your applications with ease.
+If you're looking to leverage LLMs for complex document tasks—such as building a document QA service or extracting key information—you’ve come to the right place.
+Concerned about privacy? Rest assured, we do not store or reuse any data sent to our APIs. For more details, check our
+terms
+Copy Markdown
+Start building
+Sign up to receive
+$10 in free credit
+To sign up, press the
+Log in
+button at the upper right of this page.
+Get an API key
+To get an API key, just click the
+Create new key
+below. You can view keys in the
+API keys page
+Make an API request
+Choose a capability from the menu and make an API request using the provided example code.
+Each capability includes a ready-to-use code snippet.
+For AI agents, use the machine-readable docs index at
+/llms.txt
+Example codes
+Go to documentation
+Chat with Reasoning
+Document parsing
+Universal extraction
+Document classification
+Embeddings
+Chat with Reasoning
+Python
+LangChain
+LlamaIndex
+cURL
+JavaScript
+from
+openai
+import
+OpenAI
+client
+OpenAI(
+api_key
+"UPSTAGE_API_KEY"
+base_url
+"https://api.upstage.ai/v1"
+response
+client.chat.completions.create(
+model
+"solar-pro4"
+messages
+"role"
+"user"
+"content"
+"An $80 item gets a 20
+iscount, then 10% tax is added. What is the final price? Answer with only the dollar amount."
+reasoning_effort
+"medium"
+message
+response.choices[
+0
+].message
+reasoning
+getattr
+(message,
+"reasoning"
+None
+reasoning:
+print
+(reasoning)
+print
+(message.content)
+Continue with paid usage
+Choose how to pay for your API usage.
+Pay-as-you-go
+Pay after you use
+No need to buy credits. We charge your registered payment method each month for your usage.
+Add a payment method →
+Prepaid credits
+Pay before you use
+Buy credits in advance. Buying credits can also raise your
+rate limit
+Buy credits →
+For details, see the
+billing FAQ
+Explore our offerings
+Upstage provides a diverse range of AI capabilities, each designed to address specific needs across various workflows.
+Agent
+Build autonomous AI agents that can complete complex tasks.
+Studio
+Documentation
+Chat
+Chat with a family of small yet powerful LLMs.
+Playground
+Documentation
+Document parsing
+Convert complex documents into LLM-readable formats.
+Playground
+Documentation
+Information extraction
+Extract key-values from target documents with high precision.
+Studio
+Documentation
+Document classification
+Classify documents into predefined categories.
+Studio
+Documentation
+Embeddings
+Convert text to vector representations for advanced search applications.
+Have questions?
+Please visit the following resources for assistance!
+Support center
+Models
+Next Page

@@ -1,0 +1,370 @@
+Flexible pricing for the most accurate IP data | IPinfo
+Skip to main content
+Search...
+Type
+/
+to search
+8.8.8.8
+1.1.1.1
+AS15169
+History
+Starred
+?
+Hotkeys
+Products
+Enterprise
+Why IPinfo?
+Pricing
+Resources
+Docs
+Annual
+Save
+17
+%
+Monthly
+Choose an annual plan and get
+2
+months free
+IPinfo Lite
+$0
+/mo
+Free forever · no credit card
+Geolocation
+Country level
+ASN
+Name and domain only
+Places
+Privacy Detection
+Connection Context
+Geo Accuracy Radius
+Carrier
+Residential Proxy Detection
+Company
+IP Whois
+Web lookups
+50
+API req / mo
+Unlimited
+Country-level only
+Get Started
+IPinfo Core
+$26
+/mo
+$
+310
+billed annually
+Save
+17
+% · $
+62
+/yr
+Geolocation
+City level
+ASN
+Places
+New
+Venue flag only
+Privacy Detection
+VPN, Tor, proxy & relay
+Connection Context
+Geo Accuracy Radius
+Carrier
+Residential Proxy Detection
+Company
+IP Whois
+Web lookups
+500
+API req / mo
+150k
+Get Started
+IPinfo Max
+Most popular
+$163
+/mo
+$
+1,960
+billed annually
+Save
+17
+% · $
+392
+/yr
+Geolocation
+City level
+ASN
+Places
+New
++ venue name, category & coordinates
+Privacy Detection
++ residential proxy & service names
+Connection Context
+Geo Accuracy Radius
+Carrier
+Residential Proxy Detection
+Company
+IP Whois
+Web lookups
+2,500
+API req / mo
+250k
+Get Started
+IPinfo Enterprise
+Custom
+Custom annual pricing
+Geolocation
+City level
+ASN
+Places
+New
++ venue name, category & coordinates
+Privacy Detection
++ residential proxy & service names
+Connection Context
+Geo Accuracy Radius
+Carrier
+Residential Proxy Detection
+Company
+IP Whois
+Web lookups
+Custom
+API req / mo
+1M+
+Contact Sales
+Looking for database downloads?
+Starting at $1,000/month.
+Explore database download
+Also available in leading cloud platforms
+See all our integrations
+Compare plans
+Every attribute, side by side
+Feature comparison
+API response
+IPinfo Lite
+$0
+Get Started
+IPinfo Core
+$
+26
+/mo
+Get Started
+IPinfo Max
+$
+163
+/mo
+Get Started
+IPinfo Enterprise
+Custom
+Contact Sales
+Locate every visitor
+—
+Turn an IP into a place — as precise as you need.
+IP Geolocation
+Access the geolocation of IP addresses: country, region, city, postal/ZIP code, timezone, and approximate longitude and latitude coordinates
+Country and continent only
+Includes dma and geoname
+Places
+New
+Identify the venue an IP address belongs to, such as an airport, hotel, or stadium
+Venue flag only
+Name, category, Wi-Fi network and coordinates
+Name, category, Wi-Fi network and coordinates
+Geo Accuracy Radius
+Accuracy radius
+Geo Metadata
+Continent / continent_code, region_code, country_code, DMA code and GeoName ID
+Geo/ASN Change Tracking
+Last change timestamps for Geo and ASN
+Know the network behind it
+—
+Who runs the connection, and how it reaches the internet.
+ASN
+Access ASN details for every IP address: AS number, registry name, related domains, total number of IPs, organizations, and assigned prefixes
+Name and domain only
+Name, domain and type
+Name, domain and type
+Connection Context
+Identify hosting providers, mobile networks, satellite links, or anycast routing
+Hosting, mobile, satellite and anycast
+Hosting, mobile, satellite and anycast
+Carrier
+Carrier Name, MCC and MNC
+Company
+Company name, domain, route and type
+Hosted Domains
+View a list of domains that are hosted on a single IP address
+Unlimited
+IP Whois
+Access full Whois data
+IP Ranges
+Access IP ranges that are owned or operated by a company. This data includes the total number of ranges and an array with each
+Abuse Contact
+Abuse contact information
+Stop fraud & abuse
+—
+Spot the traffic that's hiding where it really comes from.
+Privacy Detection
+True if IP is any of VPN, tor, proxy or relay
+Privacy Services Identification
+Identification of specific privacy services (VPN, tor, proxy, relay) including service name when available
+Residential Proxy Detection
+Identify Residential Proxy IPs with recency and persistence metrics
+Residential Proxy Service
+100% coverage for residential proxy service name
+Residential Proxy Frequency and Recency
+Percentage of days the IP was active in the past 7 days, and when it was last seen as a residential proxy.
+Anonymous Services Recency
+Last day seen for Residential Proxy, VPN and other proxies
+Scale with confidence
+—
+Ship to production knowing the limits and the support.
+API Requests per Month
+Unlimited
+150k - 5M
+250k - 5M
+Custom
+Overages
+$0.34 per +1k
+$1.30 per +1k
+Custom
+Database Downloads Available
+Support
+Community-supported
+Standard support
+Standard support
+Premium support
+Commercial License
+Use our data in your products
+Attribution required
+Integrations
+Access to our API integrations with leading cloud platforms
+Account Manager
+Dedicated account manager to help you get the most from your IP data
+Onboarding
+We'll help you onboard and implement your IP data
+SSO
+Sign your team in through your own identity provider with SAML or OIDC single sign-on
+Upon request
+The biggest brands rely on IPinfo's industry-leading accuracy
+We ended up evaluating two different vendors where IPInfo proved to be better both in terms of overall performance (number of correctly identified VPNs) and data labeling.
+Petr Palata
+Sr Technical Product Manager
+at Fingerprint
+IPinfo is absolutely essential to our business. The data is rock solid, the API is dead simple, and the price is unbeatable. I constantly recommend it to all of my friends in the industry.
+Andrew Morris
+Founder & Chief Architect
+at Greynoise
+Grounded in Research
+Learn how we leverage state-of-the-art tools and methodologies to provide unparalleled IP data accuracy and fuel customers' innovations.
+Our research
+Customer Stories
+Read our customer stories to see how startups and entreprises benefit from IPinfo’s most accurate IP data.
+Customer stories
+Documentation
+Check out our API documentation and libs for
+Python, Django, Java, C#, NodeJS, PHP, Laravel, Go, Ruby, Ruby on Rails, Rust, Perl
+.
+Documentation
+FAQ
+Frequently asked questions
+Is there a minimum subscription period?
+No, you can cancel anytime you want. You can choose to subscribe on a month to month basis or choose our yearly subscription plans for additional savings.
+What's included in the IPinfo Enterprise API response?
+IPinfo Enterprise is designed for customers with over 1 million requests per month who need greater scale and flexibility. Rather than changing the structure of the our API responses, the Enterprise plan gives you access to multiple standalone APIs that can be used together or individually.
+These include:
+Geolocation & Privacy data
+IP Ranges API
+WHOIS Data API
+Reverse Domains API
+IPinfo Core API
+And other specialized endpoints.
+You can explore individual response formats in our
+developer docs
+, or
+get in touch
+to build the right setup for your business.
+How will you track my requests?
+We track your API usage through your access token, which you include in each request. You can find your token in your
+dashboard
+. Your request volume is monitored against this token, and we’ll notify you by email as you approach your monthly plan limit — and again if you reach it.
+How can I keep an eye on my request volumes?
+We display a graph of your request volumes that updates real-time. You can view your requests by heading to your Dashboard. We also send a weekly summary email about the requests you've made.
+How reliable is IPinfo’s API?
+IPinfo's API is built for performance at scale, with 99.99% uptime and average response times of 50–200 ms. It supports up to 100,000 queries per second, making it a robust solution for real-time applications and enterprise-grade workloads. In the past year alone, we've processed over 1.95 trillion API requests, a reflection of the reliability and trust our infrastructure provides to developers and businesses worldwide.
+How are overages billed?
+Overages are billed monthly at your plan's overage rate, prorated per request and rounded to the nearest $0.01. No minimum charge.
+What if I only go a few hundred requests over my quota? How much will it cost?
+We bill each extra request at your plan’s exact PPQ (price-per-query) and round the month-end total to the nearest cent. Current PPQs are:
+Core
+:
+$0.000342 per request
+Max
+:
+$0.001297 per request
+Example (IPinfo Core plan)
+237 extra requests × $0.000342 = $0.081054 → rounded on your invoice to
+$0.08
+.
+So whether you exceed your quota by 1 request or 999, you’re charged only for the traffic you actually send, never a full block.
+Can I download your IP data as a database?
+Yes, IPinfo data is available as a downloadable database. However, this option is not included in self-serve plans. To access the database download, please contact our
+sales team
+for more information and pricing.
+Products
+Products
+IPinfo Lite
+IPinfo Core
+IPinfo Max
+IPinfo Enterprise
+Custom Solutions
+Data
+Data
+IP to Geolocation
+ASN
+Privacy Detection
+Residential Proxy
+Places
+New
+Device Count
+New
+RPKI
+New
+IP to Mobile Carrier
+Hosted Domains
+IP to Company
+Abuse Contact
+IP Whois
+IP Ranges
+Why IPinfo?
+Why IPinfo?
+Pricing
+About Us
+Research
+Data
+Our Community
+ProbeNet
+Customers Stories
+Use Cases
+Compare
+Events
+Resources
+Resources
+Help Center
+Support
+Blog
+Evaluate
+Reports
+New
+E-books & Presentations
+Press
+Tools
+Docs
+For AI Agents
+Become an Ambassador
+Copyright ©
+2026
+IPinfo®
+Terms & Conditions
+Privacy Policy
+Acceptable Use Policy
+Data Processing Agreement
+Your Privacy Choices
