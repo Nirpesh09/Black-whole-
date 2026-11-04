@@ -18,7 +18,7 @@ import { installUserErrorReporter, reportCrash } from "../lib/user-error-reporte
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { CookieBanner, hasAdConsent, hasAnalyticsConsent } from "@/components/ads/CookieBanner";
 import { ClickFX } from "@/components/global/ClickFX";
-import { NotFoundExperience } from "@/components/error/NotFoundExperience";
+import NotFoundPage from "@/components/error/NotFoundPage";
 import { SplashOverlay } from "@/components/site/SplashOverlay";
 import { SiteGate } from "@/components/global/SiteGate";
 import { VisitorTracker } from "@/components/watcher/VisitorTracker";
@@ -26,7 +26,7 @@ import { PageTransition } from "@/components/animations";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
 
 function NotFoundComponent() {
-  return <NotFoundExperience />;
+  return <NotFoundPage />;
 }
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
