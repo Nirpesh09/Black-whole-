@@ -17,7 +17,10 @@ import {
   getApmixKey,
   getCloudflareKey,
   getDahlKey,
+  getGroqKey,
   getLlm7Key,
+  getOpenRouterKey,
+  getPollinationsKey,
   getVercelGatewayKey,
   getXkiroKey,
   getZaiKey,
@@ -157,6 +160,9 @@ export const POOL_DEFS: Array<{
   configured: () => boolean;
 }> = [
   { id: "glm", label: "GLM · Z.ai pool", configured: () => !!getZaiKey() },
+  { id: "groq", label: "Groq pool", configured: () => !!getGroqKey() },
+  { id: "openrouter", label: "OpenRouter free pool", configured: () => !!getOpenRouterKey() },
+  { id: "pollinations", label: "Pollinations pool", configured: () => !!getPollinationsKey() },
   { id: "xkiro", label: "xKiro pool", configured: () => !!getXkiroKey() },
   { id: "llm7", label: "LLM7 pool", configured: () => !!getLlm7Key() },
   { id: "dahl", label: "DAHL pool", configured: () => !!getDahlKey() },
@@ -183,16 +189,16 @@ export function isPoolModelId(id?: string | null): boolean {
 function chainFor(routeClass: RouteClass): string[] {
   switch (routeClass) {
     case "ask":
-      return [...poolInOrder(["xkiro", "llm7", "glm", "cloudflare"]), "power"];
+      return [...poolInOrder(["groq", "openrouter", "pollinations", "xkiro", "llm7", "glm", "cloudflare"]), "power"];
     case "edit":
-      return [...poolInOrder(["glm", "xkiro", "llm7"]), "power"];
+      return [...poolInOrder(["groq", "openrouter", "pollinations", "glm", "xkiro", "llm7"]), "power"];
     case "build":
       return [
-        ...poolInOrder(["glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]),
+        ...poolInOrder(["groq", "openrouter", "pollinations", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]),
         "power",
       ];
     case "deep":
-      return [...poolInOrder(["agentrouter", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]), "max", "power"];
+      return [...poolInOrder(["groq", "openrouter", "pollinations", "agentrouter", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]), "max", "power"];
     case "game":
       return [];
   }

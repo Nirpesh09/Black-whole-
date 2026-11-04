@@ -551,6 +551,18 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const cloudflare = cloudflareProvider();
     if (cloudflare) return cloudflare;
   }
+  if (model === GROQ_MODEL_ID) {
+    const groq = groqProvider();
+    if (groq) return groq;
+  }
+  if (model === OPENROUTER_MODEL_ID) {
+    const openRouter = openRouterProvider();
+    if (openRouter) return openRouter;
+  }
+  if (model === POLLINATIONS_MODEL_ID) {
+    const pollinations = pollinationsProvider();
+    if (pollinations) return pollinations;
+  }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) return googleFirstProvider(modelId);
@@ -802,7 +814,7 @@ export function xkiroProvider() {
 // ---------------------------------------------------------------------------
 
 export function getLlm7Key(): string | null {
-  return process.env.LLM7_API_KEY ?? null;
+  return pickPoolKey("LLM7_API_KEY");
 }
 export const LLM7_MODEL = process.env.LLM7_MODEL || "gpt-4o-mini";
 export const LLM7_MODEL_ID = "llm7";
@@ -816,6 +828,70 @@ export function llm7Provider() {
     headers: { Authorization: `Bearer ${key}` },
     fetch: withIdleWatchdog(),
   })(LLM7_MODEL);
+}
+
+// ---------------------------------------------------------------------------
+// No-card free-tier pools (each verified Nov 2026 against its own pricing page:
+// Groq, OpenRouter's :free variants, Pollinations). Each reads a comma-separated
+// *_API_KEYS list and round-robins, so free limits stack instead of replacing
+// each other.
+// ---------------------------------------------------------------------------
+
+export function getGroqKey(): string | null {
+  return pickPoolKey("GROQ_API_KEY");
+}
+export const GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+export const GROQ_MODEL_ID = "groq";
+export function groqProvider() {
+  const key = getGroqKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "groq",
+    baseURL: "https://api.groq.com/openai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(GROQ_MODEL);
+}
+
+export function getOpenRouterKey(): string | null {
+  return pickPoolKey("OPENROUTER_API_KEY");
+}
+/** Must stay a :free variant — a paid id would bill the pool. */
+export const OPENROUTER_MODEL =
+  process.env.OPENROUTER_MODEL || "deepseek/deepseek-chat-v3.1:free";
+export const OPENROUTER_MODEL_ID = "openrouter";
+export function openRouterProvider() {
+  const key = getOpenRouterKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "openrouter",
+    baseURL: "https://openrouter.ai/api/v1",
+    supportsStructuredOutputs: true,
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "HTTP-Referer": "https://blackwhole.online",
+      "X-Title": "Black Whole",
+    },
+    fetch: withIdleWatchdog(),
+  })(OPENROUTER_MODEL);
+}
+
+export function getPollinationsKey(): string | null {
+  return pickPoolKey("POLLINATIONS_API_KEY");
+}
+export const POLLINATIONS_MODEL = process.env.POLLINATIONS_MODEL || "openai";
+export const POLLINATIONS_MODEL_ID = "pollinations";
+export function pollinationsProvider() {
+  const key = getPollinationsKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "pollinations",
+    baseURL: "https://gen.pollinations.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(POLLINATIONS_MODEL);
 }
 
 export function getAgentRouterKey(): string | null {

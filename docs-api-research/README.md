@@ -45,4 +45,4 @@ Most "top free API" lists online are stale or lying. Confirmed false this week:
 3. Verify it actually answers: `node scripts/check-keys.mjs` (PASS/FAIL + latency per key).
 4. The router round-robins across every key automatically — no code change.
 
-Env names already understood by the router: NVIDIA_API_KEYS, ZAI_API_KEYS, XKIRO_API_KEYS, APMIX_API_KEYS, DAHL_API_KEYS, AGENTROUTER_API_KEYS, CLOUDFLARE_API_TOKEN, GROQ_API_KEYS, OPENROUTER_API_KEYS, CEREBRAS_API_KEYS (excluded), BRAVE_SEARCH_KEYS.
+Env names the router reads (comma-separated lists, round-robined): GROQ_API_KEYS, OPENROUTER_API_KEYS, POLLINATIONS_API_KEYS, LLM7_API_KEYS, XKIRO_API_KEYS, ZAI_API_KEYS, NVIDIA_API_KEYS, APMIX_API_KEYS, DAHL_API_KEYS, AGENTROUTER_API_KEYS, CLOUDFLARE_API_TOKEN. Excluded after verification: CEREBRAS (card to activate), TOGETHER (no free tier), BRAVE (card on free plan).
