@@ -96,10 +96,17 @@ export function classifyRoute(ctx: RouteContext): RouteClass {
 
   if (ctx.mode === "plan") return "ask";
 
+  // A genuine question is an ask, inside a project or not. It used to need an
+  // empty project or a first turn, so "what does this file do?" inside an
+  // existing build was charged and served as a full build run. Questions that
+  // carry a build/edit verb ("can you add a pricing table?") still fall
+  // through, because those are work requests wearing a question mark.
   const questionLike =
-    prompt.endsWith("?") && !BUILD_VERBS.test(prompt) && prompt.length < 300;
-  if (questionLike && !ctx.hasFiles) return "ask";
-  if (questionLike && (ctx.priorTurns ?? 0) === 0) return "ask";
+    prompt.endsWith("?") &&
+    !BUILD_VERBS.test(prompt) &&
+    !EDIT_VERBS.test(prompt) &&
+    prompt.length < 400;
+  if (questionLike) return "ask";
 
   const editLike =
     EDIT_VERBS.test(prompt) &&

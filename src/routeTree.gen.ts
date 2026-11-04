@@ -59,6 +59,7 @@ import { Route as ApiFreeApisRouteImport } from './routes/api/free-apis'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-assets'
 import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
+import { Route as ApiRouterCheckRouteImport } from './routes/api/router-check'
 import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
 import { Route as ApiSiteViewRouteImport } from './routes/api/site-view'
 import { Route as ApiSuperagentChapterRouteImport } from './routes/api/superagent-chapter'
@@ -384,6 +385,11 @@ const ApiProjectAssetsRoute = ApiProjectAssetsRouteImport.update({
 const ApiReportErrorRoute = ApiReportErrorRouteImport.update({
   id: '/api/report-error',
   path: '/api/report-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRouterCheckRoute = ApiRouterCheckRouteImport.update({
+  id: '/api/router-check',
+  path: '/api/router-check',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSiteAlertRoute = ApiSiteAlertRouteImport.update({
@@ -821,6 +827,7 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
+  '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
   '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
@@ -944,6 +951,7 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
+  '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
   '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
@@ -1071,6 +1079,7 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
+  '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
   '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
@@ -1198,6 +1207,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/project-assets'
     | '/api/report-error'
+    | '/api/router-check'
     | '/api/site-alert'
     | '/api/site-view'
     | '/api/superagent-chapter'
@@ -1321,6 +1331,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/project-assets'
     | '/api/report-error'
+    | '/api/router-check'
     | '/api/site-alert'
     | '/api/site-view'
     | '/api/superagent-chapter'
@@ -1447,6 +1458,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/project-assets'
     | '/api/report-error'
+    | '/api/router-check'
     | '/api/site-alert'
     | '/api/site-view'
     | '/api/superagent-chapter'
@@ -1563,6 +1575,7 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiProjectAssetsRoute: typeof ApiProjectAssetsRoute
   ApiReportErrorRoute: typeof ApiReportErrorRoute
+  ApiRouterCheckRoute: typeof ApiRouterCheckRoute
   ApiSiteAlertRoute: typeof ApiSiteAlertRoute
   ApiSiteViewRoute: typeof ApiSiteViewRoute
   ApiSuperagentChapterRoute: typeof ApiSuperagentChapterRoute
@@ -1946,6 +1959,13 @@ declare module '@tanstack/react-router' {
       path: '/api/report-error'
       fullPath: '/api/report-error'
       preLoaderRoute: typeof ApiReportErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/router-check': {
+      id: '/api/router-check'
+      path: '/api/router-check'
+      fullPath: '/api/router-check'
+      preLoaderRoute: typeof ApiRouterCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/site-alert': {
@@ -2646,6 +2666,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiProjectAssetsRoute: ApiProjectAssetsRoute,
   ApiReportErrorRoute: ApiReportErrorRoute,
+  ApiRouterCheckRoute: ApiRouterCheckRoute,
   ApiSiteAlertRoute: ApiSiteAlertRoute,
   ApiSiteViewRoute: ApiSiteViewRoute,
   ApiSuperagentChapterRoute: ApiSuperagentChapterRoute,
