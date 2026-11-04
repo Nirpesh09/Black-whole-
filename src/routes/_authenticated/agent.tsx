@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -25,11 +25,9 @@ export const Route = createFileRoute("/_authenticated/agent")({
 });
 
 function AgentLayoutRoute() {
-  return (
-    <AccountGate>
-      <AgentShell />
-    </AccountGate>
-  );
+  const location = useLocation();
+  const content = <AgentShell />;
+  return location.pathname === "/agent/connectors" ? content : <AccountGate>{content}</AccountGate>;
 }
 
 /** Base44-style top header: logo left, Superagent title, Upgrade + bell right. */
