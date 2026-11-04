@@ -55,6 +55,7 @@ import { Route as ApiAgentHandoffRouteImport } from './routes/api/agent-handoff'
 import { Route as ApiAgentHealRouteImport } from './routes/api/agent-heal'
 import { Route as ApiAgentSchedulerRouteImport } from './routes/api/agent-scheduler'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
+import { Route as ApiFreeApisRouteImport } from './routes/api/free-apis'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-assets'
 import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
@@ -363,6 +364,11 @@ const ApiAgentSchedulerRoute = ApiAgentSchedulerRouteImport.update({
 const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
   id: '/api/build-chat',
   path: '/api/build-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFreeApisRoute = ApiFreeApisRouteImport.update({
+  id: '/api/free-apis',
+  path: '/api/free-apis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -811,6 +817,7 @@ export interface FileRoutesByFullPath {
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
@@ -933,6 +940,7 @@ export interface FileRoutesByTo {
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
@@ -1059,6 +1067,7 @@ export interface FileRoutesById {
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/build-chat': typeof ApiBuildChatRoute
+  '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/report-error': typeof ApiReportErrorRoute
@@ -1185,6 +1194,7 @@ export interface FileRouteTypes {
     | '/api/agent-heal'
     | '/api/agent-scheduler'
     | '/api/build-chat'
+    | '/api/free-apis'
     | '/api/health'
     | '/api/project-assets'
     | '/api/report-error'
@@ -1307,6 +1317,7 @@ export interface FileRouteTypes {
     | '/api/agent-heal'
     | '/api/agent-scheduler'
     | '/api/build-chat'
+    | '/api/free-apis'
     | '/api/health'
     | '/api/project-assets'
     | '/api/report-error'
@@ -1432,6 +1443,7 @@ export interface FileRouteTypes {
     | '/api/agent-heal'
     | '/api/agent-scheduler'
     | '/api/build-chat'
+    | '/api/free-apis'
     | '/api/health'
     | '/api/project-assets'
     | '/api/report-error'
@@ -1547,6 +1559,7 @@ export interface RootRouteChildren {
   ApiAgentHealRoute: typeof ApiAgentHealRoute
   ApiAgentSchedulerRoute: typeof ApiAgentSchedulerRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
+  ApiFreeApisRoute: typeof ApiFreeApisRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiProjectAssetsRoute: typeof ApiProjectAssetsRoute
   ApiReportErrorRoute: typeof ApiReportErrorRoute
@@ -1905,6 +1918,13 @@ declare module '@tanstack/react-router' {
       path: '/api/build-chat'
       fullPath: '/api/build-chat'
       preLoaderRoute: typeof ApiBuildChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/free-apis': {
+      id: '/api/free-apis'
+      path: '/api/free-apis'
+      fullPath: '/api/free-apis'
+      preLoaderRoute: typeof ApiFreeApisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -2622,6 +2642,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentHealRoute: ApiAgentHealRoute,
   ApiAgentSchedulerRoute: ApiAgentSchedulerRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
+  ApiFreeApisRoute: ApiFreeApisRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiProjectAssetsRoute: ApiProjectAssetsRoute,
   ApiReportErrorRoute: ApiReportErrorRoute,
