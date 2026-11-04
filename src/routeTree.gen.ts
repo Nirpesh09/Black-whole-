@@ -54,6 +54,7 @@ import { Route as ApiAgentDurableStreamRouteImport } from './routes/api/agent-du
 import { Route as ApiAgentHandoffRouteImport } from './routes/api/agent-handoff'
 import { Route as ApiAgentHealRouteImport } from './routes/api/agent-heal'
 import { Route as ApiAgentSchedulerRouteImport } from './routes/api/agent-scheduler'
+import { Route as ApiAiHealthRouteImport } from './routes/api/ai-health'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiFreeApisRouteImport } from './routes/api/free-apis'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
@@ -360,6 +361,11 @@ const ApiAgentHealRoute = ApiAgentHealRouteImport.update({
 const ApiAgentSchedulerRoute = ApiAgentSchedulerRouteImport.update({
   id: '/api/agent-scheduler',
   path: '/api/agent-scheduler',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiHealthRoute = ApiAiHealthRouteImport.update({
+  id: '/api/ai-health',
+  path: '/api/ai-health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
@@ -822,6 +828,7 @@ export interface FileRoutesByFullPath {
   '/api/agent-handoff': typeof ApiAgentHandoffRoute
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
+  '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
@@ -946,6 +953,7 @@ export interface FileRoutesByTo {
   '/api/agent-handoff': typeof ApiAgentHandoffRoute
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
+  '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
@@ -1074,6 +1082,7 @@ export interface FileRoutesById {
   '/api/agent-handoff': typeof ApiAgentHandoffRoute
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
+  '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
@@ -1202,6 +1211,7 @@ export interface FileRouteTypes {
     | '/api/agent-handoff'
     | '/api/agent-heal'
     | '/api/agent-scheduler'
+    | '/api/ai-health'
     | '/api/build-chat'
     | '/api/free-apis'
     | '/api/health'
@@ -1326,6 +1336,7 @@ export interface FileRouteTypes {
     | '/api/agent-handoff'
     | '/api/agent-heal'
     | '/api/agent-scheduler'
+    | '/api/ai-health'
     | '/api/build-chat'
     | '/api/free-apis'
     | '/api/health'
@@ -1453,6 +1464,7 @@ export interface FileRouteTypes {
     | '/api/agent-handoff'
     | '/api/agent-heal'
     | '/api/agent-scheduler'
+    | '/api/ai-health'
     | '/api/build-chat'
     | '/api/free-apis'
     | '/api/health'
@@ -1570,6 +1582,7 @@ export interface RootRouteChildren {
   ApiAgentHandoffRoute: typeof ApiAgentHandoffRoute
   ApiAgentHealRoute: typeof ApiAgentHealRoute
   ApiAgentSchedulerRoute: typeof ApiAgentSchedulerRoute
+  ApiAiHealthRoute: typeof ApiAiHealthRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiFreeApisRoute: typeof ApiFreeApisRoute
   ApiHealthRoute: typeof ApiHealthRoute
@@ -1924,6 +1937,13 @@ declare module '@tanstack/react-router' {
       path: '/api/agent-scheduler'
       fullPath: '/api/agent-scheduler'
       preLoaderRoute: typeof ApiAgentSchedulerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-health': {
+      id: '/api/ai-health'
+      path: '/api/ai-health'
+      fullPath: '/api/ai-health'
+      preLoaderRoute: typeof ApiAiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/build-chat': {
@@ -2661,6 +2681,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentHandoffRoute: ApiAgentHandoffRoute,
   ApiAgentHealRoute: ApiAgentHealRoute,
   ApiAgentSchedulerRoute: ApiAgentSchedulerRoute,
+  ApiAiHealthRoute: ApiAiHealthRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiFreeApisRoute: ApiFreeApisRoute,
   ApiHealthRoute: ApiHealthRoute,
