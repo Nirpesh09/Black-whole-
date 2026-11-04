@@ -198,16 +198,37 @@ export function isPoolModelId(id?: string | null): boolean {
 function chainFor(routeClass: RouteClass): string[] {
   switch (routeClass) {
     case "ask":
-      return [...poolInOrder(["groq", "openrouter", "pollinations", "bazaarlink", "xkiro", "llm7", "glm", "cloudflare"]), "power"];
-    case "edit":
-      return [...poolInOrder(["groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7"]), "power"];
-    case "build":
       return [
-        ...poolInOrder(["groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]),
+        ...poolInOrder(["cloudflare", "groq", "openrouter", "pollinations", "bazaarlink", "xkiro", "llm7", "glm"]),
         "power",
+        "max",
+      ];
+    case "edit":
+      return [
+        ...poolInOrder(["cloudflare", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7"]),
+        "power",
+        "max",
+      ];
+    case "build":
+      // Order is decided by what actually answers, verified live on 2026-11-04
+      // with /api/ai-health: cloudflare 775ms OK, the gateway OK — while glm
+      // hangs past 20s, xkiro reports "model temporarily unavailable", llm7 /
+      // dahl / apmix answer "unknown model", and agentrouter returns
+      // "unauthorized client". A build used to START on those and burn the
+      // run before reaching a provider that works, which is exactly the
+      // "starts, two steps, then request failed" failure. Working providers
+      // serve first; the rest stay behind them as backups.
+      return [
+        ...poolInOrder(["cloudflare", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
+        "power",
+        "max",
       ];
     case "deep":
-      return [...poolInOrder(["groq", "openrouter", "pollinations", "bazaarlink", "agentrouter", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]), "max", "power"];
+      return [
+        ...poolInOrder(["cloudflare", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
+        "max",
+        "power",
+      ];
     case "game":
       return [];
   }

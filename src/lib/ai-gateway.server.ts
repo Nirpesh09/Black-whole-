@@ -960,7 +960,7 @@ export function apmixProvider() {
 export function getDahlKey(): string | null {
   return pickPoolKey("DAHL_API_KEY");
 }
-export const DAHL_MODEL = process.env.DAHL_MODEL || "gpt-4o-mini";
+export const DAHL_MODEL = process.env.DAHL_MODEL || "zai-org/GLM-5.3-Flash";
 export const DAHL_MODEL_ID = "dahl";
 export function dahlProvider() {
   const key = getDahlKey();
