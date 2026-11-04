@@ -547,6 +547,10 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const dahl = dahlProvider();
     if (dahl) return dahl;
   }
+  if (model === BAZAARLINK_MODEL_ID) {
+    const bazaarlink = bazaarLinkProvider();
+    if (bazaarlink) return bazaarlink;
+  }
   if (model === CLOUDFLARE_MODEL_ID) {
     const cloudflare = cloudflareProvider();
     if (cloudflare) return cloudflare;
@@ -892,6 +896,29 @@ export function pollinationsProvider() {
     headers: { Authorization: `Bearer ${key}` },
     fetch: withIdleWatchdog(),
   })(POLLINATIONS_MODEL);
+}
+
+// ---------------------------------------------------------------------------
+// BazaarLink — an OpenAI-compatible relay that publishes a handful of $0.00
+// models. Not a model vendor: traffic passes through their infrastructure, so
+// it sits last among free pools and never takes a paid model. The free ids are
+// the only ones this pool may call; anything else would bill the account.
+// ---------------------------------------------------------------------------
+export function getBazaarLinkKey(): string | null {
+  return pickPoolKey("BAZAARLINK_API_KEY");
+}
+export const BAZAARLINK_MODEL = process.env.BAZAARLINK_MODEL || "qwen/qwen3.7-flash:free";
+export const BAZAARLINK_MODEL_ID = "bazaarlink";
+export function bazaarLinkProvider() {
+  const key = getBazaarLinkKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "bazaarlink",
+    baseURL: "https://api.bazaarlink.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(BAZAARLINK_MODEL);
 }
 
 export function getAgentRouterKey(): string | null {

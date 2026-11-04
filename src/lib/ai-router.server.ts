@@ -15,6 +15,7 @@ import { canUseModel, DEFAULT_MODEL_ID, isOwnKeyModel } from "@/lib/ai-models";
 import {
   getAgentRouterKey,
   getApmixKey,
+  getBazaarLinkKey,
   getCloudflareKey,
   getDahlKey,
   getGroqKey,
@@ -170,6 +171,7 @@ export const POOL_DEFS: Array<{
   { id: "groq", label: "Groq pool", configured: () => !!getGroqKey() },
   { id: "openrouter", label: "OpenRouter free pool", configured: () => !!getOpenRouterKey() },
   { id: "pollinations", label: "Pollinations pool", configured: () => !!getPollinationsKey() },
+  { id: "bazaarlink", label: "BazaarLink free-model pool", configured: () => !!getBazaarLinkKey() },
   { id: "xkiro", label: "xKiro pool", configured: () => !!getXkiroKey() },
   { id: "llm7", label: "LLM7 pool", configured: () => !!getLlm7Key() },
   { id: "dahl", label: "DAHL pool", configured: () => !!getDahlKey() },
@@ -196,16 +198,16 @@ export function isPoolModelId(id?: string | null): boolean {
 function chainFor(routeClass: RouteClass): string[] {
   switch (routeClass) {
     case "ask":
-      return [...poolInOrder(["groq", "openrouter", "pollinations", "xkiro", "llm7", "glm", "cloudflare"]), "power"];
+      return [...poolInOrder(["groq", "openrouter", "pollinations", "bazaarlink", "xkiro", "llm7", "glm", "cloudflare"]), "power"];
     case "edit":
-      return [...poolInOrder(["groq", "openrouter", "pollinations", "glm", "xkiro", "llm7"]), "power"];
+      return [...poolInOrder(["groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7"]), "power"];
     case "build":
       return [
-        ...poolInOrder(["groq", "openrouter", "pollinations", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]),
+        ...poolInOrder(["groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]),
         "power",
       ];
     case "deep":
-      return [...poolInOrder(["groq", "openrouter", "pollinations", "agentrouter", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]), "max", "power"];
+      return [...poolInOrder(["groq", "openrouter", "pollinations", "bazaarlink", "agentrouter", "glm", "xkiro", "llm7", "dahl", "apmix", "cloudflare"]), "max", "power"];
     case "game":
       return [];
   }
