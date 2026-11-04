@@ -4263,6 +4263,10 @@ export const Route = createFileRoute("/api/build-chat")({
         // Set when the underlying stream fails; onFinish persists it so history
         // never shows a prompt with no outcome.
         let streamErrorMessage: string | null = null;
+        // Every candidate that failed, in the order it was tried. Shown to the
+        // owner only, because "the run failed" with no provider name is
+        // undiagnosable without server logs, and this site has none.
+        const chainFailures: string[] = [];
 
         const stream = createUIMessageStream({
           originalMessages: messages,
@@ -4388,6 +4392,10 @@ export const Route = createFileRoute("/api/build-chat")({
                       // Keep it for onFinish: an errored run still gets an assistant
                       // record, so history never shows a bare prompt with no outcome.
                       streamErrorMessage = failure.message;
+                      if (isOwner && chainFailures.length) {
+                        streamErrorMessage +=
+                          `\n\nProviders tried: ${chainFailures.join(" · ")}`;
+                      }
                       transientFailure = isTransientAiFailure(
                         failure,
                         error instanceof Error ? error.message : String(error ?? ""),
@@ -4403,6 +4411,9 @@ export const Route = createFileRoute("/api/build-chat")({
               // healthy primary absorbed its fallbacks' failures), then
               // retry on the next candidate only for a fast, work-free
               // failure — anything else ends the run here.
+              chainFailures.push(
+                `${attemptModelId}: ${(streamErrorMessage ?? "failed").slice(0, 90)}`,
+              );
               noteProviderFailure(attemptModelId);
               const failedFast = Date.now() - attemptStartedAt < 120_000;
               const noDurableWork = runDiffs.size === 0 && commandLog.length === 0;
