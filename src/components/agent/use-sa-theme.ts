@@ -13,7 +13,7 @@ const KEY = "sa.theme";
 export function useSaTheme() {
   const [theme, setTheme] = useState<SaTheme>(() => {
     try {
-      return window.localStorage.getItem(KEY) === "white" ? "white" : "black";
+      return "white";
     } catch {
       return "black";
     }

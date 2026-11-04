@@ -4850,7 +4850,12 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
 /* The /agent surface hardcodes dark values; these flip the structural */
 /* surfaces to white while keeping the brand accents.                  */
 /* ------------------------------------------------------------------ */
-[data-sa-theme="white"].workspace-root {
+[data-sa-theme="white"] .workspace-root {
+  background: #ffffff;
+  color: #0a0a0a;
+}
+[data-sa-theme="white"],
+[data-sa-theme="white"] body {
   background: #ffffff;
   color: #0a0a0a;
 }
