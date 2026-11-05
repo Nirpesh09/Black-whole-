@@ -1,6 +1,7 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenAI } from "@ai-sdk/openai";
 import { DEFAULT_MODEL_ID, gatewayModelFor } from "./ai-models";
+import { poolKeyOverride } from "./ai-pool-keys.server";
 
 
 declare const process: { env: Record<string, string | undefined> };
@@ -697,15 +698,22 @@ export async function callGeminiDirect(opts: {
 const keyCursor = new Map<string, number>();
 
 function pickPoolKey(name: string): string | null {
-  const list = (process.env[`${name}S`] ?? process.env[name] ?? "")
+  // A key the owner connected in the app outranks nothing, but stands in where
+  // the environment has none: that is what lets a provider be added without a
+  // deploy. Loaded lazily by the call sites that can await.
+  const saved = poolKeyOverride(name);
+  const envList = (process.env[`${name}S`] ?? process.env[name] ?? "")
     .split(/[,\n\s]+/)
     .map((k) => k.trim())
     .filter(Boolean);
-  if (!list.length) return null;
-  if (list.length === 1) return list[0];
-  const next = (keyCursor.get(name) ?? 0) % list.length;
-  keyCursor.set(name, next + 1);
-  return list[next];
+  if (envList.length) {
+    const list = envList;
+    if (list.length === 1) return list[0];
+    const next = (keyCursor.get(name) ?? 0) % list.length;
+    keyCursor.set(name, next + 1);
+    return list[next];
+  }
+  return saved;
 }
 
 export function getNvidiaKey(): string | null {

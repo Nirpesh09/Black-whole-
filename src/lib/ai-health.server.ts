@@ -13,6 +13,7 @@
 
 import { generateText } from "ai";
 import { getModelProvider } from "@/lib/ai-gateway.server";
+import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import {
   POOL_DEFS,
   providerHealthSnapshot,
@@ -79,6 +80,9 @@ export async function probePool(
 
 /** Probe every pool plus the gateway classes and teach the router. */
 export async function probeAllProviders(): Promise<ProbeResult[]> {
+  // Owner-connected keys count as configured, so a provider added in the app is
+  // probed (and used) without any deploy.
+  await hydratePoolKeys().catch(() => null);
   const gatewayClasses: Array<[string, string]> = [
     ["power", "Gateway · power"],
     ["max", "Gateway · max"],

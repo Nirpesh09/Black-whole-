@@ -7,6 +7,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
 import { guardianSecretOk } from "@/lib/guardian-auth.server";
+import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
 import {
   convertToModelMessages,
@@ -416,6 +417,9 @@ export const Route = createFileRoute("/api/build-chat")({
     handlers: {
       POST: async ({ request }) => {
         sweepRateLimitBuckets();
+        // A provider the owner connected in the app counts as configured before
+        // routing decides anything.
+        await hydratePoolKeys().catch(() => null);
         const internalCall = await guardianSecretOk(request);
         if (!internalCall) {
           const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "build-chat" });
