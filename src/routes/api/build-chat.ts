@@ -7,6 +7,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
 import { guardianSecretOk } from "@/lib/guardian-auth.server";
+import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
 import {
   convertToModelMessages,
@@ -38,6 +39,7 @@ import {
   lastUserText as routedLastUserText,
   countUserTurns,
   noteProviderFailure,
+  noteAttempt,
   isPoolModelId,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
@@ -415,6 +417,9 @@ export const Route = createFileRoute("/api/build-chat")({
     handlers: {
       POST: async ({ request }) => {
         sweepRateLimitBuckets();
+        // A provider the owner connected in the app counts as configured before
+        // routing decides anything.
+        await hydratePoolKeys().catch(() => null);
         const internalCall = await guardianSecretOk(request);
         if (!internalCall) {
           const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "build-chat" });
@@ -780,6 +785,7 @@ export const Route = createFileRoute("/api/build-chat")({
           ? `USER ASSETS — DURABLE LINKS (use verbatim, never regenerate, resize, re-host or stock-swap):\n${durableUrls.map((u) => `- ${u}`).join("\n")}\nEvery user-uploaded image above MUST appear in the site at exactly that URL (as an <img> src, or as og:image for the hero/banner image). If a previous file used one of these URLs, keep it.`
           : "";
         const permanentSeoRule = `SEO & METADATA (every run, every edit): every page gets a unique, honest title and description; one H1 per page with a heading order that describes the structure; Open Graph and Twitter card tags with a REAL image; the content itself lives in the served HTML, not only injected by script. Never ship a page without <title>, meta description and og:image.`;
+        const nodeFirstRule = `NODE.JS FIRST (every normal web-app build unless the user explicitly requests another stack): use a real Node.js project with package.json, package-lock.json, a pinned .nvmrc or engines.node, and scripts for dev, build, start, test, lint, typecheck, and clean. Configure the project end to end before claiming it works. Run these real commands in order as appropriate: node --version; npm --version; npm install (or npm ci when the lockfile is valid); npm run lint; npm run typecheck; npm test; npm run build; npm run dev or npm start. For configuration, create .env.example with names only, load environment variables through the framework's supported config, and never put secrets in source. For operations, use npm run dev, npm run build, npm start, npm run test, npm run lint, npm run typecheck, npm run clean, and node scripts when needed. If a command fails, diagnose and fix the project, then rerun it. Never say Node/npm is configured or that the app builds unless the command actually ran and returned success. Summarize the exact commands run and their exit results in the final response.`;
 
         const planMode = body.mode === "plan" && intent !== "conversation";
         let clarifyCount = 0;
@@ -4232,36 +4238,17 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
         };
-        const tools: ToolSet =
-          intent === "conversation"
-            ? {}
-            : planMode
-              ? Object.fromEntries(
-                  Object.entries(baseTools).filter(
-                    ([name]) =>
-                      name !== "build_website" &&
-                      name !== "apply_patch" &&
-                      name !== "rename_file" &&
-                      name !== "restore_checkpoint",
-                  ),
-                )
-              : canBuild
-                ? baseTools
-                : Object.fromEntries(
-                    Object.entries(baseTools).filter(
-                      ([name]) =>
-                        name !== "build_website" &&
-                        name !== "apply_patch" &&
-                        name !== "rename_file" &&
-                        name !== "restore_checkpoint" &&
-                        name !== "propose_plan" &&
-                        name !== "review_brief",
-                    ),
-                  );
+        // Mode policy is an allowlist, not a prompt: plan mode only receives
+        // read-only tools, and non-build runs never receive code writers.
+        const tools = filterToolsForRun(baseTools, { intent, planMode, canBuild }) as ToolSet;
 
         // Set when the underlying stream fails; onFinish persists it so history
         // never shows a prompt with no outcome.
         let streamErrorMessage: string | null = null;
+        // Every candidate that failed, in the order it was tried. Shown to the
+        // owner only, because "the run failed" with no provider name is
+        // undiagnosable without server logs, and this site has none.
+        const chainFailures: string[] = [];
 
         const stream = createUIMessageStream({
           originalMessages: messages,
@@ -4380,6 +4367,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     console.error("[build-chat] streamText error", error);
                   },
                 });
+                const attemptStartedForSuccess = attemptStartedAt;
                 await writer.merge(
                   result.toUIMessageStream({
                     onError: (error: unknown) => {
@@ -4387,6 +4375,10 @@ export const Route = createFileRoute("/api/build-chat")({
                       // Keep it for onFinish: an errored run still gets an assistant
                       // record, so history never shows a bare prompt with no outcome.
                       streamErrorMessage = failure.message;
+                      if (isOwner && chainFailures.length) {
+                        streamErrorMessage +=
+                          `\n\nProviders tried: ${chainFailures.join(" · ")}`;
+                      }
                       transientFailure = isTransientAiFailure(
                         failure,
                         error instanceof Error ? error.message : String(error ?? ""),
@@ -4396,13 +4388,26 @@ export const Route = createFileRoute("/api/build-chat")({
                   }),
                 );
               }
-              if (!streamErrorMessage) break;
+              if (!streamErrorMessage) {
+                // This provider served the run: promote it (with its latency)
+                // so the next run reaches it without trying the dead ones.
+                noteAttempt(attemptModelId, true, Date.now() - attemptStartedForSuccess);
+                break;
+              }
               // The attempt failed. Note it against THIS candidate (every
               // failure used to be noted against the primary modelId, so a
               // healthy primary absorbed its fallbacks' failures), then
               // retry on the next candidate only for a fast, work-free
               // failure — anything else ends the run here.
-              noteProviderFailure(attemptModelId);
+              chainFailures.push(
+                `${attemptModelId}: ${(streamErrorMessage ?? "failed").slice(0, 90)}`,
+              );
+              noteAttempt(
+                attemptModelId,
+                false,
+                Date.now() - attemptStartedAt,
+                streamErrorMessage ?? "failed",
+              );
               const failedFast = Date.now() - attemptStartedAt < 120_000;
               const noDurableWork = runDiffs.size === 0 && commandLog.length === 0;
               const hasNextCandidate = attempt < candidates.length - 1;
