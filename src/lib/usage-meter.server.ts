@@ -26,6 +26,7 @@ export {
 import {
   classifyPromptComplexity,
   priceSteps,
+  type MeterSteps,
 } from "@/lib/usage-pricing";
 
 const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
@@ -84,8 +85,7 @@ export async function meterRunUsage(input: {
 /** Metered spend for a user, newest first. Read-only; powers the usage view. */
 export async function listMeteredUsage(userId: string, limit = 20) {
   try {
-    const { data } = await supabaseAdmin
-      .from("usage_events")
+    const { data } = await (supabaseAdmin.from as any)("usage_events")
       .select("run_id, units, charged, reason, tier, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })

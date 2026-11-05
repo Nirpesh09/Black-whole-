@@ -4396,7 +4396,7 @@ export const Route = createFileRoute("/api/build-chat")({
               if (!streamErrorMessage) {
                 // This provider served the run: promote it (with its latency)
                 // so the next run reaches it without trying the dead ones.
-                noteAttempt(attemptModelId, true, Date.now() - attemptStartedForSuccess);
+                noteAttempt(attemptModelId, true, Date.now() - attemptStartedAt);
                 break;
               }
               // The attempt failed. Note it against THIS candidate (every

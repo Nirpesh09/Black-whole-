@@ -169,8 +169,7 @@ export const getUsageStats = createServerFn({ method: "GET" })
         .limit(50),
       supabase.from("profiles").select("plan").eq("id", userId).maybeSingle(),
       // Step-level metering: what each finished run actually cost.
-      supabase
-        .from("usage_events")
+      (supabase.from as any)("usage_events")
         .select("run_id, units, charged, reason, tier, created_at")
         .eq("user_id", userId)
         .order("created_at", { ascending: false })

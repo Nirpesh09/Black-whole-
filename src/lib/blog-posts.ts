@@ -947,7 +947,7 @@ export const BLOG_POSTS: BlogPost[] = [
         "answer": "No. You can build, publish, and edit without connecting a single service. Connectors are opt-in and scoped to what you grant, and you can revoke them at any time in settings."
       }
     ]
-  },,
+  },
   {
     "slug": "ai-agent-changed-live-site",
     "title": "What Happens When an AI Agent Edits a Live Site and How Checkpoints Catch It",

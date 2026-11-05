@@ -963,7 +963,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
           filesWritten: summaryFiles,
           commandsRun: summaryCommands,
           continuationRounds,
-          nudges: progress.totalNudges ?? 0,
+          nudges: (progress.totalNudges as number | undefined) ?? 0,
         },
       });
       await updateAgentRun(runId, {

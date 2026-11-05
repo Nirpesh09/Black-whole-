@@ -37,8 +37,8 @@ export const Route = createFileRoute("/auth")({
 
 /** Sanitize redirect to a same-origin path only. */
 function safeRedirect(raw?: string): string {
-  if (!raw) return "/";
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/";
+  if (!raw || raw === "/") return "/dashboard";
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
   return raw;
 }
 

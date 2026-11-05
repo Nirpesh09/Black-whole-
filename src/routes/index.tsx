@@ -100,7 +100,7 @@ function HomePage() {
   // On the app subdomain the homepage IS the app: go straight to the
   // dashboard (its auth gate bounces signed-out visitors to sign-in).
   useEffect(() => {
-    if (isAppHost()) window.location.replace("/");
+    if (isAppHost()) window.location.replace("/dashboard");
   }, []);
 
   // Logged-in users landing on the marketing home go straight to the
@@ -188,25 +188,6 @@ function HomePage() {
     },
   ];
 
-  // While the stored session resolves, show the brand splash instead of the
-  // marketing page. Signed-in users used to see the whole homepage for 5-10s
-  // and then get yanked to the dashboard — that double landing is gone.
-  if (loading) {
-    return (
-      <div
-        style={BLACK_THEME}
-        className="flex min-h-screen items-center justify-center bg-background"
-        aria-busy="true"
-        aria-label="Loading Black Whole"
-      >
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-foreground/20 border-t-foreground" />
-          <p className="text-sm text-muted-foreground">Opening Black Whole…</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
       <script
@@ -237,15 +218,15 @@ function HomePage() {
             role="menu"
             className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#0a0a0a]/95 px-6 pb-6 pt-20 backdrop-blur sm:px-10"
           >
-            <Link to="/auth" search={{ redirect: "/" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+            <Link to="/auth" search={{ redirect: "/dashboard" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
               Sign up
             </Link>
             {user ? (
-              <Link to="/agent/chat" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+              <Link to="/dashboard" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
                 Open Studio
               </Link>
             ) : (
-              <Link to="/auth" search={{ redirect: "/" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+              <Link to="/auth" search={{ redirect: "/dashboard" }} role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
                 Open Studio
               </Link>
             )}
@@ -407,15 +388,15 @@ function HomePage() {
             <a href="#faq" onClick={(e) => { e.preventDefault(); jumpTo("faq"); }} className={footBtn}>
               FAQ
             </a>
-            <Link to="/auth" search={{ redirect: "/" }} className={footBtn}>
+            <Link to="/auth" search={{ redirect: "/dashboard" }} className={footBtn}>
               Sign up
             </Link>
             {user ? (
-              <Link to="/agent/chat" className={footBtn}>
+              <Link to="/dashboard" className={footBtn}>
                 Open Studio
               </Link>
             ) : (
-              <Link to="/auth" search={{ redirect: "/" }} className={footBtn}>
+              <Link to="/auth" search={{ redirect: "/dashboard" }} className={footBtn}>
                 Open Studio
               </Link>
             )}
