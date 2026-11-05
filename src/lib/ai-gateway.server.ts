@@ -564,6 +564,10 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const sambanova = sambaNovaProvider();
     if (sambanova) return sambanova;
   }
+  if (model === SAMBANOVA_GEMMA_MODEL_ID) {
+    const gemma = sambaNovaGemmaProvider();
+    if (gemma) return gemma;
+  }
   if (model === SCALEWAY_MODEL_ID) {
     const scaleway = scalewayProvider();
     if (scaleway) return scaleway;
@@ -1035,7 +1039,10 @@ export const CEREBRAS_MODEL = process.env.CEREBRAS_MODEL || "gpt-oss-120b";
 export function getSambaNovaKey(): string | null {
   return pickPoolKey("SAMBANOVA_API_KEY");
 }
-export const SAMBANOVA_MODEL = process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct";
+export const SAMBANOVA_MODEL = process.env.SAMBANOVA_MODEL || "gpt-oss-120b";
+/** Second SambaNova slot: gpt-oss answers 429 under load, gemma-4-31B-it did not. */
+export const SAMBANOVA_GEMMA_MODEL = process.env.SAMBANOVA_GEMMA_MODEL || "gemma-4-31B-it";
+export const SAMBANOVA_GEMMA_MODEL_ID = "sambanova-gemma";
 export const SAMBANOVA_MODEL_ID = "sambanova";
 export function sambaNovaProvider() {
   const key = getSambaNovaKey();
@@ -1047,6 +1054,18 @@ export function sambaNovaProvider() {
     headers: { Authorization: `Bearer ${key}` },
     fetch: withIdleWatchdog(),
   })(SAMBANOVA_MODEL);
+}
+
+export function sambaNovaGemmaProvider() {
+  const key = getSambaNovaKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "sambanova-gemma",
+    baseURL: "https://api.sambanova.ai/v1",
+    supportsStructuredOutputs: false,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(SAMBANOVA_GEMMA_MODEL);
 }
 
 export function getScalewayKey(): string | null {

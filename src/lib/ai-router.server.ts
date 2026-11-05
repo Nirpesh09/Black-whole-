@@ -269,7 +269,12 @@ export const POOL_DEFS: Array<{
 }> = [
   { id: "glm", label: "GLM · Z.ai pool", configured: () => !!getZaiKey() },
   { id: "cerebras", label: "Cerebras pool", configured: () => !!getCerebrasKey() },
-  { id: "sambanova", label: "SambaNova pool", configured: () => !!getSambaNovaKey() },
+  { id: "sambanova", label: "SambaNova pool (gpt-oss-120b)", configured: () => !!getSambaNovaKey() },
+  {
+    id: "sambanova-gemma",
+    label: "SambaNova pool (gemma-4-31B)",
+    configured: () => !!getSambaNovaKey(),
+  },
   { id: "scaleway", label: "Scaleway pool", configured: () => !!getScalewayKey() },
   { id: "githubmodels", label: "GitHub Models pool", configured: () => !!getGithubModelsKey() },
   { id: "mistral", label: "Mistral pool", configured: () => !!getMistralKey() },
@@ -304,13 +309,13 @@ function chainFor(routeClass: RouteClass): string[] {
   switch (routeClass) {
     case "ask":
       return [
-        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "xkiro", "llm7", "glm"]),
+        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "xkiro", "llm7", "glm"]),
         "power",
         "max",
       ];
     case "edit":
       return [
-        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7"]),
+        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7"]),
         "power",
         "max",
       ];
@@ -324,13 +329,13 @@ function chainFor(routeClass: RouteClass): string[] {
       // "starts, two steps, then request failed" failure. Working providers
       // serve first; the rest stay behind them as backups.
       return [
-        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
+        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
         "power",
         "max",
       ];
     case "deep":
       return [
-        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
+        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
         "max",
         "power",
       ];
