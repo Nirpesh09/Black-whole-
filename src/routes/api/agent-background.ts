@@ -100,6 +100,8 @@ const bgBodySchema = z.object({
   mode: z.enum(["build", "plan"]).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
   isGame: z.boolean().optional(),
+  /** Live preview errors at send time; validated again by build-chat. */
+  previewErrors: z.array(z.unknown()).max(12).optional(),
   /** Resume a stalled run instead of starting a new one. */
   resumeRunId: z.string().uuid().optional(),
 });
