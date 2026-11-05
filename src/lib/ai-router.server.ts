@@ -25,6 +25,9 @@ import {
   getVercelGatewayKey,
   getXkiroKey,
   getZaiKey,
+  getCerebrasKey,
+  getGithubModelsKey,
+  getMistralKey,
 } from "@/lib/ai-gateway.server";
 
 export type RouteClass = "ask" | "edit" | "build" | "deep" | "game";
@@ -131,22 +134,117 @@ const COOLDOWN_MS = 10 * 60 * 1000;
 const failures = new Map<string, number[]>();
 const cooldownUntil = new Map<string, number>();
 
+// ---------------------------------------------------------------------------
+// Live health — what each backend actually did the last time it was used.
+//
+// There is no fixed "this provider is first" order any more. Every call reports
+// back here (success + latency, or the error text), the health probe seeds the
+// same table, and routeRequest orders the chain from it. A provider that hangs
+// or answers "unknown model" drops behind the ones that answered; one that
+// recovers climbs back on its next success. Nobody using the product sees any
+// of this — the switch happens in the background.
+//
+// Scope: per isolate (a worker remembers what it learned) and persisted to
+// durable_settings so a cold worker starts from the last known picture instead
+// of re-learning the dead provider the hard way.
+// ---------------------------------------------------------------------------
+
+type ProviderState = {
+  ok: boolean;
+  ms: number;
+  at: number;
+  error?: string;
+  /** Successes / failures observed since the last success. */
+  okStreak: number;
+  failStreak: number;
+};
+
+const health = new Map<string, ProviderState>();
+let healthLoadedAt = 0;
+
+export function recordProviderResult(
+  modeId: string,
+  ok: boolean,
+  ms: number,
+  error?: string,
+): void {
+  const prev = health.get(modeId);
+  health.set(modeId, {
+    ok,
+    ms,
+    at: Date.now(),
+    error: ok ? undefined : error?.slice(0, 200),
+    okStreak: ok ? (prev?.okStreak ?? 0) + 1 : 0,
+    failStreak: ok ? 0 : (prev?.failStreak ?? 0) + 1,
+  });
+}
+
+export function providerHealthSnapshot(): Record<string, ProviderState> {
+  return Object.fromEntries(health.entries());
+}
+
+export function seedProviderHealth(snapshot: Record<string, ProviderState>): void {
+  const now = Date.now();
+  for (const [id, state] of Object.entries(snapshot ?? {})) {
+    if (!state || typeof state.at !== "number") continue;
+    // Ignore anything stale: a 6-hour-old success says nothing about now.
+    if (now - state.at > 6 * 60 * 60 * 1000) continue;
+    if (!health.has(id)) health.set(id, state);
+  }
+}
+
+/**
+ * 0 = measured healthy (faster is better), 1 = unknown, 2 = cooling down.
+ * Health beats preference: this is what makes the switch automatic.
+ */
+function healthRank(modeId: string): number {
+  if (isCoolingDown(modeId)) return 2;
+  const h = health.get(modeId);
+  if (!h) return 1;
+  // A single recent failure demotes below a fresh success, but an old success
+  // is not allowed to outrank a provider that answered seconds ago.
+  if (!h.ok) return 1.5;
+  return 0;
+}
+
 export function noteProviderFailure(modeId: string): void {
   const now = Date.now();
   const recent = (failures.get(modeId) ?? []).filter((t) => now - t < FAIL_WINDOW_MS);
   recent.push(now);
   failures.set(modeId, recent);
   if (recent.length >= 2) cooldownUntil.set(modeId, now + COOLDOWN_MS);
+  recordProviderResult(modeId, false, 0);
 }
 
-export function noteProviderSuccess(modeId: string): void {
+export function noteProviderSuccess(modeId: string, ms = 0): void {
   failures.delete(modeId);
   cooldownUntil.delete(modeId);
+  recordProviderResult(modeId, true, ms);
 }
 
 function isCoolingDown(modeId: string): boolean {
   const until = cooldownUntil.get(modeId);
   return until !== undefined && until > Date.now();
+}
+
+/** Learn from one attempt: success/failure plus how long it took. */
+export function noteAttempt(modeId: string, ok: boolean, ms: number, error?: string): void {
+  if (ok) noteProviderSuccess(modeId, ms);
+  else {
+    noteProviderFailure(modeId);
+    recordProviderResult(modeId, false, ms, error);
+  }
+}
+
+/**
+ * Order candidates by measured health, keeping the curated preference as the
+ * tie-break. Stable, so equal-health providers keep their designed order.
+ */
+function byHealth(ids: string[]): string[] {
+  return ids
+    .map((id, index) => ({ id, index, rank: healthRank(id), ms: health.get(id)?.ms ?? 0 }))
+    .sort((a, b) => a.rank - b.rank || a.ms - b.ms || a.index - b.index)
+    .map((x) => x.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -168,6 +266,9 @@ export const POOL_DEFS: Array<{
   configured: () => boolean;
 }> = [
   { id: "glm", label: "GLM · Z.ai pool", configured: () => !!getZaiKey() },
+  { id: "cerebras", label: "Cerebras pool", configured: () => !!getCerebrasKey() },
+  { id: "githubmodels", label: "GitHub Models pool", configured: () => !!getGithubModelsKey() },
+  { id: "mistral", label: "Mistral pool", configured: () => !!getMistralKey() },
   { id: "groq", label: "Groq pool", configured: () => !!getGroqKey() },
   { id: "openrouter", label: "OpenRouter free pool", configured: () => !!getOpenRouterKey() },
   { id: "pollinations", label: "Pollinations pool", configured: () => !!getPollinationsKey() },
@@ -199,13 +300,13 @@ function chainFor(routeClass: RouteClass): string[] {
   switch (routeClass) {
     case "ask":
       return [
-        ...poolInOrder(["cloudflare", "groq", "openrouter", "pollinations", "bazaarlink", "xkiro", "llm7", "glm"]),
+        ...poolInOrder(["cloudflare", "cerebras", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "xkiro", "llm7", "glm"]),
         "power",
         "max",
       ];
     case "edit":
       return [
-        ...poolInOrder(["cloudflare", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7"]),
+        ...poolInOrder(["cloudflare", "cerebras", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7"]),
         "power",
         "max",
       ];
@@ -219,13 +320,13 @@ function chainFor(routeClass: RouteClass): string[] {
       // "starts, two steps, then request failed" failure. Working providers
       // serve first; the rest stay behind them as backups.
       return [
-        ...poolInOrder(["cloudflare", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
+        ...poolInOrder(["cloudflare", "cerebras", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
         "power",
         "max",
       ];
     case "deep":
       return [
-        ...poolInOrder(["cloudflare", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
+        ...poolInOrder(["cloudflare", "cerebras", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
         "max",
         "power",
       ];
@@ -278,9 +379,13 @@ export function routeRequest(ctx: RouteContext): RouteResult {
 
   // Pool backends are credit-gated (slice 4) and open to every plan;
   // gateway classes keep their plan rules via canUseModel.
-  const chain = chainFor(routeClass).filter(
-    (id) => (isPoolModelId(id) || canUseModel(id, access)) && !isCoolingDown(id),
+  const usable = chainFor(routeClass).filter(
+    (id) => isPoolModelId(id) || canUseModel(id, access),
   );
+  // Health decides the order; a cooling-down provider is last resort, not
+  // removed, so a single health regression can never leave a run with nowhere
+  // to go.
+  const chain = byHealth(usable);
   return {
     routeClass,
     modelId: chain[0] ?? DEFAULT_MODEL_ID,

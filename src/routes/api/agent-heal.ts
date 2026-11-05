@@ -16,6 +16,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { healOrphanedRuns } from "@/lib/agent-heal.server";
+import { refreshProviderHealthIfDue } from "@/lib/ai-health.server";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -32,6 +33,10 @@ export const Route = createFileRoute("/api/agent-heal")({
           scope: "agent-heal",
         });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+
+        // Keep provider health current without anyone watching: a dead or
+        // hanging backend is demoted long before a user's build hits it.
+        void refreshProviderHealthIfDue().catch(() => null);
 
         try {
           const result = await healOrphanedRuns({

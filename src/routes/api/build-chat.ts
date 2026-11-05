@@ -38,6 +38,7 @@ import {
   lastUserText as routedLastUserText,
   countUserTurns,
   noteProviderFailure,
+  noteAttempt,
   isPoolModelId,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
@@ -4385,6 +4386,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     console.error("[build-chat] streamText error", error);
                   },
                 });
+                const attemptStartedForSuccess = attemptStartedAt;
                 await writer.merge(
                   result.toUIMessageStream({
                     onError: (error: unknown) => {
@@ -4405,7 +4407,12 @@ export const Route = createFileRoute("/api/build-chat")({
                   }),
                 );
               }
-              if (!streamErrorMessage) break;
+              if (!streamErrorMessage) {
+                // This provider served the run: promote it (with its latency)
+                // so the next run reaches it without trying the dead ones.
+                noteAttempt(attemptModelId, true, Date.now() - attemptStartedForSuccess);
+                break;
+              }
               // The attempt failed. Note it against THIS candidate (every
               // failure used to be noted against the primary modelId, so a
               // healthy primary absorbed its fallbacks' failures), then
@@ -4414,7 +4421,12 @@ export const Route = createFileRoute("/api/build-chat")({
               chainFailures.push(
                 `${attemptModelId}: ${(streamErrorMessage ?? "failed").slice(0, 90)}`,
               );
-              noteProviderFailure(attemptModelId);
+              noteAttempt(
+                attemptModelId,
+                false,
+                Date.now() - attemptStartedAt,
+                streamErrorMessage ?? "failed",
+              );
               const failedFast = Date.now() - attemptStartedAt < 120_000;
               const noDurableWork = runDiffs.size === 0 && commandLog.length === 0;
               const hasNextCandidate = attempt < candidates.length - 1;

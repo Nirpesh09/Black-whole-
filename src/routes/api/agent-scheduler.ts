@@ -19,6 +19,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import { healOrphanedRuns } from "@/lib/agent-heal.server";
 import { markStaleRunsFailed } from "@/lib/agent-runs.server";
+import { refreshProviderHealthIfDue } from "@/lib/ai-health.server";
 
 function sweepKeyOk(provided: string | undefined): boolean {
   const expected = process.env.AGENT_SCHED_SECRET || process.env.WATCH_SECRET || "";
@@ -45,6 +46,8 @@ export const Route = createFileRoute("/api/agent-scheduler")({
         // Housekeeping: only runs silent for 24h are abandoned. A run paused
         // because every tab closed stays resumable all day, by design.
         const swept = await markStaleRunsFailed().catch(() => 0);
+
+        void refreshProviderHealthIfDue().catch(() => null);
 
         const result = await healOrphanedRuns({
           origin: new URL(request.url).origin,

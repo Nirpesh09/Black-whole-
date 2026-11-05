@@ -555,6 +555,18 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const cloudflare = cloudflareProvider();
     if (cloudflare) return cloudflare;
   }
+  if (model === CEREBRAS_MODEL_ID) {
+    const cerebras = cerebrasProvider();
+    if (cerebras) return cerebras;
+  }
+  if (model === GITHUB_MODELS_MODEL_ID) {
+    const gh = githubModelsProvider();
+    if (gh) return gh;
+  }
+  if (model === MISTRAL_MODEL_ID) {
+    const mistral = mistralProvider();
+    if (mistral) return mistral;
+  }
   if (model === GROQ_MODEL_ID) {
     const groq = groqProvider();
     if (groq) return groq;
@@ -992,6 +1004,65 @@ export function cloudflareProvider() {
     fetch: withIdleWatchdog(),
   })(CLOUDFLARE_MODEL);
 }
+// ---------------------------------------------------------------------------
+// Free / no-card pools added 2026-11-05 after reading the maintained free-API
+// lists (github.com/cheahjs/free-llm-api-resources and its forks): Cerebras
+// (1M tokens/day, OpenAI-compatible), GitHub Models (a GitHub token is enough)
+// and Mistral's experiment tier. Each is dormant until its key exists, so a key
+// in the environment is all it takes to make the agent use it — no code change.
+// ---------------------------------------------------------------------------
+
+export function getCerebrasKey(): string | null {
+  return pickPoolKey("CEREBRAS_API_KEY");
+}
+export const CEREBRAS_MODEL = process.env.CEREBRAS_MODEL || "gpt-oss-120b";
+export const CEREBRAS_MODEL_ID = "cerebras";
+export function cerebrasProvider() {
+  const key = getCerebrasKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "cerebras",
+    baseURL: "https://api.cerebras.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(CEREBRAS_MODEL);
+}
+
+export function getGithubModelsKey(): string | null {
+  return pickPoolKey("GITHUB_MODELS_TOKEN");
+}
+export const GITHUB_MODELS_MODEL = process.env.GITHUB_MODELS_MODEL || "openai/gpt-4o-mini";
+export const GITHUB_MODELS_MODEL_ID = "githubmodels";
+export function githubModelsProvider() {
+  const key = getGithubModelsKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "githubmodels",
+    baseURL: "https://models.github.ai/inference",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(GITHUB_MODELS_MODEL);
+}
+
+export function getMistralKey(): string | null {
+  return pickPoolKey("MISTRAL_API_KEY");
+}
+export const MISTRAL_MODEL = process.env.MISTRAL_MODEL || "mistral-large-latest";
+export const MISTRAL_MODEL_ID = "mistral";
+export function mistralProvider() {
+  const key = getMistralKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "mistral",
+    baseURL: "https://api.mistral.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(MISTRAL_MODEL);
+}
+
 /**
  * One text turn against the NVIDIA NIM serverless API
  * (OpenAI-compatible chat/completions on integrate.api.nvidia.com).
