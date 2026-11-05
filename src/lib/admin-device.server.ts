@@ -3,7 +3,7 @@
 // fingerprint is derived from real request headers plus a real client signal,
 // the VPN check calls a real IP-intelligence endpoint, and the step-up code is
 // a real one-time email code issued by the auth server.
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -199,6 +199,63 @@ export async function verifyStepUp(args: {
   return { ok: true };
 }
 
+// ---------------------------------------------------------------------------
+// One-click browser approval.
+//
+// The alert email used to link to /secure-admin-access, which is the owner's
+// console page: a super-admin opening it proved nothing and approved nothing,
+// so a newly added admin stayed "waiting" no matter how many times the link was
+// clicked. The link now carries a signed, expiring token for THAT device row, so
+// one click approves that one browser and nothing else.
+//
+// Signed with the same derived secret the guardian uses, so no new env var and
+// no migration are needed.
+// ---------------------------------------------------------------------------
+
+const APPROVE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function approvalKey(): Promise<string | null> {
+  try {
+    const { derivedGuardianSecret } = await import("./guardian-auth.server");
+    return await derivedGuardianSecret();
+  } catch {
+    return null;
+  }
+}
+
+function signApproval(secret: string, deviceId: string, exp: number): string {
+  return createHmac("sha256", secret)
+    .update(`approve-device|${deviceId}|${exp}`)
+    .digest("hex")
+    .slice(0, 40);
+}
+
+/** Signed approval token for one pending device row. */
+export async function deviceApprovalToken(deviceId: string): Promise<string | null> {
+  const secret = await approvalKey();
+  if (!secret) return null;
+  const exp = Date.now() + APPROVE_TTL_MS;
+  return `${deviceId}.${exp}.${signApproval(secret, deviceId, exp)}`;
+}
+
+/** Verifies the token from the email link; returns the device id it authorises. */
+export async function verifyApprovalToken(
+  token: string,
+): Promise<{ deviceId: string } | null> {
+  const parts = (token ?? "").trim().split(".");
+  if (parts.length !== 3) return null;
+  const [deviceId, expRaw, mac] = parts;
+  const exp = Number(expRaw);
+  if (!deviceId || !Number.isFinite(exp) || exp < Date.now()) return null;
+  const secret = await approvalKey();
+  if (!secret) return null;
+  const expected = signApproval(secret, deviceId, exp);
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(mac, "utf8");
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return { deviceId };
+}
+
 /** Admin access is only served on the real custom domain (plus local dev). */
 const ADMIN_HOSTS = ["blackwhole.online", "www.blackwhole.online"];
 export function isAllowedAdminHost(headers: Headers): boolean {
@@ -235,6 +292,12 @@ async function requestApproval(
   // Alert the owner by email about the brand-new browser (never blocks the gate).
   try {
     const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+    // A one-click link for THIS device: the emailed link is the only approval
+    // path that works without the owner being logged in on that browser.
+    const approvalToken = inserted?.id ? await deviceApprovalToken(inserted.id) : null;
+    const approveUrl = approvalToken
+      ? `https://blackwhole.online/api/admin-device-approve?token=${encodeURIComponent(approvalToken)}`
+      : "https://blackwhole.online/secure-admin-access";
     await sendTemplateEmail("admin-browser-alert", "parulnirpesh@gmail.com", {
       replyTo: "support@blackwhole.online",
       templateData: {
@@ -245,7 +308,7 @@ async function requestApproval(
         browser: label ?? undefined,
         time: new Date().toISOString().replace("T", " ").slice(0, 16),
         vpn: extra?.vpn ? "Detected" : "Not detected",
-        verifyUrl: "https://blackwhole.online/secure-admin-access",
+        verifyUrl: approveUrl,
       },
       idempotencyKey: `admin-browser-alert-${inserted?.id ?? `${userId}-${fingerprint}`}`,
     });
@@ -329,5 +392,11 @@ export async function enforceAdminGate(args: {
     email: args.email, city: intel.city, vpn: intel.vpn || intel.proxy || intel.tor,
   });
   if (log) await admin.logAttempt({ userId: args.userId, email: args.email, ip, ua, outcome: "denied", detail: "browser awaiting owner approval" });
-  return { ok: false, reason: "pending", error: "This browser is waiting for the owner's approval.", intel };
+  return {
+    ok: false,
+    reason: "pending",
+    error:
+      "This browser is waiting for approval. The account owner gets an email with a one-click approve link — opening that link once is enough.",
+    intel,
+  };
 }

@@ -132,6 +132,25 @@ function SecureAdminAccess() {
   const [useCode, setUseCode] = useState(false);
   const [support, setSupport] = useState<{ ready: boolean; framed: boolean } | null>(null);
 
+  // Feedback for the one-click approval link in the owner's email. Without this
+  // a click just dropped the person back on the same page with no sign that
+  // anything happened — which read as "it keeps denying me".
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const outcome = new URLSearchParams(window.location.search).get("device");
+    if (!outcome) return;
+    if (outcome === "approved") {
+      toast.success("Browser approved. Loading the console…");
+      void qc.invalidateQueries({ queryKey: ["adminEntryState"] });
+    } else if (outcome === "invalid") {
+      toast.error("That approval link is invalid or has expired. Ask the owner to approve this browser again.");
+    } else if (outcome === "missing") {
+      toast.error("That browser is no longer on the list. Ask the owner to approve it again.");
+    } else {
+      toast.error("The approval could not be saved. Try the owner's console instead.");
+    }
+  }, [qc]);
+
   // Real capability probe: WebAuthn needs a secure context, a platform
   // authenticator, and a top-level (or permitted) browsing context.
   useEffect(() => {
@@ -279,7 +298,8 @@ function SecureAdminAccess() {
         <p className="mt-1 text-sm text-[#6B6B6B]">{state.gateMessage}</p>
         {state.gate === "pending" && (
           <p className="mt-2 text-xs text-[#6B6B6B]">
-            The owner can approve it from a trusted browser in Admin → Trusted browsers. This page checks again every minute.
+            The account owner gets an email with a one-click approve link for this browser, and can also approve it in
+            Admin → Trusted browsers. This page re-checks every minute — nothing else is needed.
           </p>
         )}
         {state.gate === "vpn" && (

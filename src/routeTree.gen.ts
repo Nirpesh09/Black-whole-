@@ -48,6 +48,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedWarRoomRouteImport } from './routes/_authenticated/war-room'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
+import { Route as ApiAdminDeviceApproveRouteImport } from './routes/api/admin-device-approve'
 import { Route as ApiAgentBackgroundRouteImport } from './routes/api/agent-background'
 import { Route as ApiAgentDurableRouteImport } from './routes/api/agent-durable'
 import { Route as ApiAgentDurableStreamRouteImport } from './routes/api/agent-durable-stream'
@@ -332,6 +333,11 @@ const AuthenticatedWarpMasterRoute = AuthenticatedWarpMasterRouteImport.update({
   id: '/warp-master',
   path: '/warp-master',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiAdminDeviceApproveRoute = ApiAdminDeviceApproveRouteImport.update({
+  id: '/api/admin-device-approve',
+  path: '/api/admin-device-approve',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAgentBackgroundRoute = ApiAgentBackgroundRouteImport.update({
   id: '/api/agent-background',
@@ -822,6 +828,7 @@ export interface FileRoutesByFullPath {
   '/usage': typeof AuthenticatedUsageRoute
   '/war-room': typeof AuthenticatedWarRoomRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
+  '/api/admin-device-approve': typeof ApiAdminDeviceApproveRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
@@ -947,6 +954,7 @@ export interface FileRoutesByTo {
   '/usage': typeof AuthenticatedUsageRoute
   '/war-room': typeof AuthenticatedWarRoomRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
+  '/api/admin-device-approve': typeof ApiAdminDeviceApproveRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
@@ -1076,6 +1084,7 @@ export interface FileRoutesById {
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
   '/_authenticated/war-room': typeof AuthenticatedWarRoomRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
+  '/api/admin-device-approve': typeof ApiAdminDeviceApproveRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
@@ -1205,6 +1214,7 @@ export interface FileRouteTypes {
     | '/usage'
     | '/war-room'
     | '/warp-master'
+    | '/api/admin-device-approve'
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
@@ -1330,6 +1340,7 @@ export interface FileRouteTypes {
     | '/usage'
     | '/war-room'
     | '/warp-master'
+    | '/api/admin-device-approve'
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
@@ -1458,6 +1469,7 @@ export interface FileRouteTypes {
     | '/_authenticated/usage'
     | '/_authenticated/war-room'
     | '/_authenticated/warp-master'
+    | '/api/admin-device-approve'
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
@@ -1576,6 +1588,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  ApiAdminDeviceApproveRoute: typeof ApiAdminDeviceApproveRoute
   ApiAgentBackgroundRoute: typeof ApiAgentBackgroundRoute
   ApiAgentDurableRoute: typeof ApiAgentDurableRoute
   ApiAgentDurableStreamRoute: typeof ApiAgentDurableStreamRoute
@@ -1896,6 +1909,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/warp-master'
       preLoaderRoute: typeof AuthenticatedWarpMasterRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/admin-device-approve': {
+      id: '/api/admin-device-approve'
+      path: '/api/admin-device-approve'
+      fullPath: '/api/admin-device-approve'
+      preLoaderRoute: typeof ApiAdminDeviceApproveRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/agent-background': {
       id: '/api/agent-background'
@@ -2675,6 +2695,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  ApiAdminDeviceApproveRoute: ApiAdminDeviceApproveRoute,
   ApiAgentBackgroundRoute: ApiAgentBackgroundRoute,
   ApiAgentDurableRoute: ApiAgentDurableRoute,
   ApiAgentDurableStreamRoute: ApiAgentDurableStreamRoute,
