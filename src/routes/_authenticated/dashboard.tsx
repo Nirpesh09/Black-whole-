@@ -432,10 +432,10 @@ function TemplateCard({
       whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       transition={{ type: "spring", stiffness: 300, damping: 24 }}
       onClick={() => onUse(template)}
-      className="group w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
+      className="group w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
     >
       {/* Real generated preview thumbnail (graceful gradient fallback until JPGs are uploaded) */}
-      <div className="relative h-36 overflow-hidden bg-zinc-800">
+      <div className="relative aspect-square overflow-hidden bg-zinc-800">
         <img
           src={`/templates/thumbs/${template.category}.jpg`}
           alt={`${template.name} preview`}
@@ -447,12 +447,12 @@ function TemplateCard({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-          <span className="rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-black">
+          <span className="rounded-md bg-white px-3 py-1.5 text-[11px] font-semibold text-black">
             Use template
           </span>
         </div>
       </div>
-      <div className="p-3.5">
+      <div className="p-2.5">
         <h4 className="truncate text-sm font-semibold text-white">{template.name}</h4>
         <p className="mt-0.5 truncate text-xs capitalize text-zinc-500">{template.category}</p>
       </div>
