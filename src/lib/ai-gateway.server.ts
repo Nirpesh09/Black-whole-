@@ -560,6 +560,14 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const cerebras = cerebrasProvider();
     if (cerebras) return cerebras;
   }
+  if (model === SAMBANOVA_MODEL_ID) {
+    const sambanova = sambaNovaProvider();
+    if (sambanova) return sambanova;
+  }
+  if (model === SCALEWAY_MODEL_ID) {
+    const scaleway = scalewayProvider();
+    if (scaleway) return scaleway;
+  }
   if (model === GITHUB_MODELS_MODEL_ID) {
     const gh = githubModelsProvider();
     if (gh) return gh;
@@ -1024,6 +1032,40 @@ export function getCerebrasKey(): string | null {
   return pickPoolKey("CEREBRAS_API_KEY");
 }
 export const CEREBRAS_MODEL = process.env.CEREBRAS_MODEL || "gpt-oss-120b";
+export function getSambaNovaKey(): string | null {
+  return pickPoolKey("SAMBANOVA_API_KEY");
+}
+export const SAMBANOVA_MODEL = process.env.SAMBANOVA_MODEL || "Meta-Llama-3.3-70B-Instruct";
+export const SAMBANOVA_MODEL_ID = "sambanova";
+export function sambaNovaProvider() {
+  const key = getSambaNovaKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "sambanova",
+    baseURL: "https://api.sambanova.ai/v1",
+    supportsStructuredOutputs: false,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(SAMBANOVA_MODEL);
+}
+
+export function getScalewayKey(): string | null {
+  return pickPoolKey("SCALEWAY_API_KEY");
+}
+export const SCALEWAY_MODEL = process.env.SCALEWAY_MODEL || "llama-3.3-70b-instruct";
+export const SCALEWAY_MODEL_ID = "scaleway";
+export function scalewayProvider() {
+  const key = getScalewayKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "scaleway",
+    baseURL: "https://api.scaleway.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(SCALEWAY_MODEL);
+}
+
 export const CEREBRAS_MODEL_ID = "cerebras";
 export function cerebrasProvider() {
   const key = getCerebrasKey();
