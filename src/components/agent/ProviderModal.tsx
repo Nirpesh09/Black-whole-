@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, ExternalLink, Gift, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, Gift, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import {
   listProviderConnections,
   connectProvider,
@@ -42,6 +42,7 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [freeApiOpen, setFreeApiOpen] = useState(false);
+  const [query, setQuery] = useState("");
 
   const { data: connections = [] } = useQuery({
     queryKey: ["provider-connections"],
@@ -233,8 +234,21 @@ export function ProviderModal({ open, onClose }: { open: boolean; onClose: () =>
           </ul>
         )}
 
-        <div className="grid grid-cols-3 gap-2">
-          {PROVIDERS.map((p) => {
+        <div className="relative mb-2">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${PROVIDERS.length} providers…`}
+            className="w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 text-sm outline-none focus:border-primary"
+          />
+        </div>
+        <div className="grid max-h-64 grid-cols-3 gap-2 overflow-y-auto pr-1">
+          {PROVIDERS.filter((p) => {
+            const q = query.trim().toLowerCase();
+            if (!q) return true;
+            return p.name.toLowerCase().includes(q) || p.id.includes(q);
+          }).map((p) => {
             const logo = PROVIDER_LOGOS[p.id];
             return (
               <button
