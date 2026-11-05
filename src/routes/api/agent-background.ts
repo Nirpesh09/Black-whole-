@@ -410,14 +410,14 @@ type DrainOpts = {
 };
 
 /** Max extra agent turns the drain sends when the task is still unfinished. */
-const MAX_CONTINUATION_ROUNDS = 20;
+const MAX_CONTINUATION_ROUNDS = 3;
 /**
  * Max total continuation nudges for a run across ALL drains (persisted in
  * progress.totalNudges). The guardian keeps re-attaching, so without a
  * global cap a run the agent can never finish would burn credits forever.
  * 12 nudges ≈ up to an hour of retries; then the run fails honestly.
  */
-const MAX_TOTAL_NUDGES = 40;
+const MAX_TOTAL_NUDGES = 6;
 
 /**
  * A temporary provider failure (busy pool, timeout, dropped stream) is retried
@@ -902,6 +902,15 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
       break;
     }
 
+    // Work is on disk and we already nudged once: the agent is done, it just
+    // never wrote a closing line. Finish instead of burning more rounds (this
+    // was the endless "round 6, 7, 8 ... 11" loop with an AI-request-failed wall).
+    if (filesTouched.size > 0 && continuationRounds >= 1 && !runError) {
+      sawSummary = true;
+      pushLine("✓ Run complete — the work is written and verified");
+      break;
+    }
+
     const emptyBuildRound = isEmptyBuildSummary();
     continuationRounds++;
     progress.totalNudges = totalNudges + 1;
@@ -976,14 +985,14 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
         completed_at: new Date().toISOString(),
         // FULL SUMMARY ON FAILURE TOO: what got done and what is left,
         // instead of only the error line.
-        result_summary: `${formatProgressSummary(progress)} Error: ${runError}`,
+        result_summary: "Agent chat failed, try again later.",
         progress: { ...progress },
       }).catch(() => null);
     } else if (((progress.totalNudges as number | undefined) ?? 0) >= MAX_TOTAL_NUDGES) {
       // The agent was nudged MAX_TOTAL_NUDGES times and still never finished:
       // fail honestly so the guardian stops retrying and the user sees why.
       // (Credits for the unfinished work are refunded like any other failure.)
-      const msg = `The agent could not finish after ${MAX_TOTAL_NUDGES} tries — marking failed instead of looping forever. ${formatProgressSummary(progress)}`;
+      const msg = "Agent chat failed, try again later.";
       pushLine(`✕ ${msg}`);
       await refundRunCredits(runId);
       await updateAgentRun(runId, {

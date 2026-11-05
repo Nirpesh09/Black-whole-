@@ -688,8 +688,8 @@ export function BuildChat({
         {/* The task card floats above the composer instead of sitting in its
             flow — expanding it can no longer push the prompt bar around. */}
         {showTasks && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-full z-20 mb-1 flex flex-col">
-            <div className="pointer-events-auto">
+          <div className="pointer-events-none absolute inset-x-3 bottom-full z-20 mb-1 flex max-h-[45vh] flex-col overflow-y-auto">
+            <div className="pointer-events-auto bg-card">
               <FloatingTasksCard tasks={latestTasks} busy={busy} projectId={projectId} />
             </div>
           </div>
@@ -803,7 +803,13 @@ export function BuildChat({
                     setInput(followUps[0]);
                   }
                 }}
-                placeholder={busy ? "Anything else while you wait?" : "Ask Black Whole to build or change anything…"}
+                placeholder={
+                  busy
+                    ? "Anything else while you wait?"
+                    : !input.trim() && followUps[0] && messages.length > 0
+                      ? ""
+                      : "Ask Black Whole to build or change anything…"
+                }
                 className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
               />
             </div>

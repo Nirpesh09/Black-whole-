@@ -4268,14 +4268,19 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
 
 /* Glass surfaces for the tasks card + thinking header */
 .agent-glass {
-  background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
-  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  /* SOLID surface: a see-through card let the run log show through it. The
+     card background is the opaque theme card colour, with a faint tint on top. */
+  background:
+    linear-gradient(color-mix(in srgb, var(--foreground) 3.5%, transparent),
+                    color-mix(in srgb, var(--foreground) 3.5%, transparent)),
+    var(--card, var(--background));
+  background-color: var(--card, var(--background));
+  border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
   box-shadow:
-    0 1px 2px color-mix(in srgb, var(--foreground) 5%, transparent),
-    0 8px 28px -12px color-mix(in srgb, var(--foreground) 12%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--foreground) 6%, transparent);
-  backdrop-filter: blur(14px) saturate(1.15);
-  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    0 1px 2px color-mix(in srgb, var(--foreground) 6%, transparent),
+    0 10px 30px -12px color-mix(in srgb, var(--foreground) 22%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* Gradient progress bar with glowing head */

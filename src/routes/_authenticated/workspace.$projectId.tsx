@@ -37,7 +37,6 @@ import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import { injectXray, xrayPromptFor, type XrayEditRequest } from "@/components/workspace/xray";
 import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
-import { VercelPublish } from "@/components/workspace/VercelPublish";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
 import { ToolsPanel } from "@/components/workspace/ToolsPanel";
@@ -747,6 +746,11 @@ function Workspace() {
         onOpenChange={setPublishOpen}
         defaultName={projectQ.data?.name ?? "my-site"}
         existingSlug={projectQ.data?.published ? projectQ.data.slug : null}
+        upToDate={
+          !!projectQ.data?.published &&
+          !!projectQ.data?.published_html &&
+          projectQ.data.published_html === projectQ.data.preview_html
+        }
         onPublish={async (name) => {
           const res = await publishFn({ data: { projectId, siteName: name } });
           qc.invalidateQueries({ queryKey: ["project", projectId] });
@@ -784,14 +788,15 @@ function PublishDialog({
   onOpenChange,
   defaultName,
   existingSlug,
+  upToDate,
   onPublish,
-  projectId,
 }: {
   projectId: string;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   defaultName: string;
   existingSlug?: string | null;
+  upToDate?: boolean;
   onPublish: (name: string) => Promise<string | null>;
 }) {
   // Slice 2: the publish button is always rendered — a published site can
@@ -803,13 +808,11 @@ function PublishDialog({
   const [loading, setLoading] = useState(false);
   const [slug, setSlug] = useState<string | null>(existingSlug ?? null);
   const [copied, setCopied] = useState(false);
-  const [host, setHost] = useState<"blackwhole" | "vercel">("blackwhole");
 
   useEffect(() => {
     if (open) {
       setName(defaultName);
       setSlug(existingSlug ?? null);
-      setHost("blackwhole");
     }
   }, [open, defaultName, existingSlug]);
 
@@ -844,48 +847,12 @@ function PublishDialog({
         <DialogHeader>
           <DialogTitle className="font-display">Publish your site</DialogTitle>
           <DialogDescription>
-            Pick a host. Black Whole serves your site right here, at{" "}
-            <span className="text-accent">/p/&lt;slug&gt;</span> — there is no
-            separate cosmic.host address.
+            Black Whole serves your site right here, at{" "}
+            <span className="text-accent">/p/&lt;slug&gt;</span>.
           </DialogDescription>
         </DialogHeader>
 
-        {/* First-class host picker: Black Whole vs Vercel, up front. */}
-        <div role="group" aria-label="Publish host" className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setHost("blackwhole")}
-            aria-pressed={host === "blackwhole"}
-            className={`rounded-xl border p-3 text-left transition-colors ${
-              host === "blackwhole"
-                ? "border-accent/60 bg-accent/10"
-                : "border-border bg-card hover:bg-secondary"
-            }`}
-          >
-            <span className="block text-sm font-semibold">Black Whole</span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
-              Live at {shownAddress} on this site
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setHost("vercel")}
-            aria-pressed={host === "vercel"}
-            className={`rounded-xl border p-3 text-left transition-colors ${
-              host === "vercel"
-                ? "border-accent/60 bg-accent/10"
-                : "border-border bg-card hover:bg-secondary"
-            }`}
-          >
-            <span className="block text-sm font-semibold">Vercel</span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
-              Your connected Vercel account; updates redeploy the same project
-            </span>
-          </button>
-        </div>
-
-        {host === "blackwhole" ? (
-          <div className="space-y-4">
+        <div className="space-y-4">
             {slug && (
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 text-center">
                 <p className="text-sm text-muted-foreground">Your site is live at</p>
@@ -922,15 +889,16 @@ function PublishDialog({
             </div>
             <button
               onClick={publish}
-              disabled={loading || !name.trim()}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              disabled={loading || !name.trim() || (!!slug && !!upToDate)}
+              title={slug && upToDate ? "Your live site is already up to date" : undefined}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Rocket className="h-4 w-4" />
               )}
-              {slug ? "Update live site" : "Publish to Black Whole"}
+              {slug ? (upToDate ? "Site is up to date" : "Update live site") : "Publish to Black Whole"}
             </button>
             {slug && (
               <div className="flex gap-2">
@@ -955,16 +923,7 @@ function PublishDialog({
                 </a>
               </div>
             )}
-          </div>
-        ) : (
-          <div>
-            <VercelPublish projectId={projectId} />
-            <p className="mt-2 text-xs text-muted-foreground">
-              The first Vercel deploy binds this site to one Vercel project; later
-              deploys reuse that project, so your Vercel address stays the same.
-            </p>
-          </div>
-        )}
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -594,14 +594,15 @@ export function FloatingTasksCard({
               <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
                 {progressLabel} · <CountUp value={pct} />%
               </span>
-              <Button variant="ghost"
+              <Button variant="outline"
                 type="button"
                 onClick={() => toggle(true)}
-                aria-label="Collapse task list"
-                title="Collapse to a strip"
-                className="ml-auto rounded-md p-1 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+                aria-label="Collapse task list to a strip"
+                title="Make this a thin strip"
+                className="ml-auto h-7 gap-1 rounded-full border-border bg-background px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted"
               >
                 <ChevronDown className="h-3.5 w-3.5" />
+                Strip
               </Button>
             </div>
             <div className="agent-progress mb-2">

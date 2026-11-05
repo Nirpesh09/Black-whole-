@@ -70,7 +70,7 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
   return {
     status,
     kind: "unknown",
-    message: "The AI request failed. Please try again.",
+    message: "Agent chat failed, try again later.",
   };
 }
 
