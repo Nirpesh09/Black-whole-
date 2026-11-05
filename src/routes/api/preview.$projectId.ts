@@ -13,6 +13,7 @@ import { assertMethod } from "@/lib/api";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifyPreviewToken } from "@/lib/preview-token.server";
 import { injectXray } from "@/components/workspace/xray";
+import { injectPreviewErrorBridge } from "@/lib/preview-error-bridge";
 import { assembleHtml, type GeneratedFile } from "@/lib/cosmic-agent.server";
 
 export const Route = createFileRoute("/api/preview/$projectId")({
@@ -82,7 +83,10 @@ export const Route = createFileRoute("/api/preview/$projectId")({
           return new Response("Preview unavailable", { status: 404 });
         }
 
-        const html = xray ? injectXray(rawHtml) : rawHtml;
+        // The error bridge is preview-only: it reports runtime errors back to
+        // the workspace so the agent can fix them. Published sites never get it.
+        const withBridge = injectPreviewErrorBridge(rawHtml);
+        const html = xray ? injectXray(withBridge) : withBridge;
 
         return new Response(html, {
           status: 200,

@@ -72,6 +72,8 @@ import {
   DEV_SERVER_TIMEOUT_MS,
 } from "@/lib/agent-sandbox.server";
 import type { PreviewState } from "@/lib/agent-preview.server";
+import { filterToolsForRun } from "@/lib/agent-tool-policy";
+import { previewErrorsPromptBlock } from "@/lib/preview-error-bridge";
 
 type ChatBody = {
   messages?: UIMessage[];
@@ -83,6 +85,8 @@ type ChatBody = {
   mode?: "build" | "plan";
   reasoning?: "standard" | "deep" | "expert";
   isGame?: boolean;
+  /** Errors the live preview reported when the user sent this message (untrusted page data). */
+  previewErrors?: unknown[];
 };
 
 type CodeFile = { path: string; content: string };
@@ -410,6 +414,7 @@ const chatBodySchema = z.object({
   mode: z.enum(["build", "plan"]).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
   isGame: z.boolean().optional(),
+  previewErrors: z.array(z.unknown()).max(12).optional(),
 });
 
 export const Route = createFileRoute("/api/build-chat")({
