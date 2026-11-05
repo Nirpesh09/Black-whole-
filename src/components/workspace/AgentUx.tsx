@@ -389,6 +389,27 @@ export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
         <span className="agent-live-chip" data-live="false">
           {steps.length} step{steps.length === 1 ? "" : "s"}
         </span>
+        {open && (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.stopPropagation();
+                setOpen(false);
+              }
+            }}
+            title="Make this a thin strip"
+            className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-[10.5px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ChevronDown className="h-3 w-3" />
+            Strip
+          </span>
+        )}
         <span className="ml-1 text-muted-foreground transition-transform group-hover:text-foreground">
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </span>
