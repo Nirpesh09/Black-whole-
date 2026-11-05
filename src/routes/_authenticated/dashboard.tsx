@@ -468,6 +468,23 @@ function DashboardHome() {
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
   const promptRef = useRef<HTMLTextAreaElement>(null);
+  // What the user is building. Handed to the agent as an explicit build-type
+  // line so it runs the right playbook instead of guessing from wording.
+  const [buildType, setBuildType] = useState<string>(() => {
+    try {
+      return localStorage.getItem("bw-build-type") ?? "web";
+    } catch {
+      return "web";
+    }
+  });
+  const pickBuildType = (id: string) => {
+    setBuildType(id);
+    try {
+      localStorage.setItem("bw-build-type", id);
+    } catch {
+      /* storage unavailable — session-only is fine */
+    }
+  };
 
   const makeProject = useServerFn(createProject);
   const listFn = useServerFn(listProjects);
@@ -502,9 +519,18 @@ function DashboardHome() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const BUILD_TYPE_BRIEF: Record<string, string> = {
+    web: "Build type: Web application — a multi-screen product with real navigation, persistent state and a data layer. Build the working app shell first, then each screen.",
+    mobile:
+      "Build type: Mobile application — phone-first for a 390px viewport, bottom navigation, thumb-reachable primary actions, native-feeling transitions and an installable web-app manifest.",
+    landing:
+      "Build type: Landing page — one scrolling page built to convert: a single hero promise, proof, features, pricing, FAQ and one strong closing call to action. No app navigation.",
+  };
+
   const startBuild = async (text: string) => {
-    const brief = text.trim();
-    if (!brief || starting) return;
+    const body = text.trim();
+    if (!body || starting) return;
+    const brief = `${BUILD_TYPE_BRIEF[buildType] ?? BUILD_TYPE_BRIEF.web}\n\nRequest: ${body}`;
     setStarting(true);
     try {
       const project = (await makeProject({ data: { prompt: brief } })) as { id: string };
@@ -602,6 +628,8 @@ function DashboardHome() {
               defaultLayout="wide"
               externalTextareaRef={promptRef}
               placeholder="Describe the app you want to build…"
+              buildType={buildType}
+              onBuildTypeChange={pickBuildType}
             />
           </div>
 

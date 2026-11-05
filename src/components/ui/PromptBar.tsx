@@ -42,6 +42,13 @@ const MODE_OPTIONS: { id: BuildMode; label: string; hint: string; icon: LucideIc
 
 export const DEFAULT_ACCENTS = ["#5c8dff", "#3a3a3f", "#ff7a5c", "#4fd1a5", "#c98bff"];
 
+/** What the user is building. Used by the dashboard's Emergent-style chips. */
+export const BUILD_TYPE_OPTIONS: { id: string; label: string; hint: string }[] = [
+  { id: "web", label: "Web application", hint: "Multi-screen product with navigation and real state" },
+  { id: "mobile", label: "Mobile application", hint: "Phone-first, thumb-reachable, installable" },
+  { id: "landing", label: "Landing page", hint: "One page built to convert visitors" },
+];
+
 export interface PromptBarProps {
   /** Prompt text. Controlled — the surface owns the state. */
   value: string;
@@ -65,6 +72,11 @@ export interface PromptBarProps {
   onReasoningChange?: (level: ReasoningLevel) => void;
   /** Optional external textarea ref (the dashboard focuses it after renders). */
   externalTextareaRef?: React.RefObject<HTMLTextAreaElement | null>;
+  /** Where the user starts: web app, mobile app or landing page (opt-in). */
+  buildType?: string;
+  onBuildTypeChange?: (id: string) => void;
+  /** The chip options. Defaults to BUILD_TYPES below. */
+  buildTypeOptions?: { id: string; label: string; hint: string }[];
   className?: string;
 }
 
@@ -89,6 +101,9 @@ export function PromptBar({
   reasoning: reasoningOverride,
   onReasoningChange,
   externalTextareaRef,
+  buildType,
+  onBuildTypeChange,
+  buildTypeOptions = BUILD_TYPE_OPTIONS,
   className,
 }: PromptBarProps) {
   const [openPanel, setOpenPanel] = useState<PanelId>(null);
@@ -192,15 +207,44 @@ export function PromptBar({
       ref={rootRef}
       style={{ ["--pb-accent" as string]: accent }}
       className={cn(
-        "relative mx-auto w-full border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06),0_10px_30px_-14px_rgba(0,0,0,0.35)] transition-[max-width] duration-500",
+        "relative mx-auto w-full overflow-hidden rounded-[26px] border border-border/70 bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05),0_18px_50px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.02] transition-[max-width,box-shadow] duration-500 focus-within:shadow-[0_1px_2px_rgba(0,0,0,0.05),0_22px_60px_-24px_rgba(99,102,241,0.35)]",
         layout === "wide" ? "max-w-[1000px]" : "max-w-[780px]",
         className,
       )}
     >
-      <div className="p-8 pb-5">
+      <div className="p-5 pb-4 sm:p-6 sm:pb-4">
         <label htmlFor="prompt-bar-input" className="sr-only">
           {placeholder}
         </label>
+        {onBuildTypeChange && (
+          <div
+            className="mb-3 flex flex-wrap items-center gap-1.5"
+            role="radiogroup"
+            aria-label="What are you building?"
+          >
+            {buildTypeOptions.map((t) => {
+              const active = buildType === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  title={t.hint}
+                  onClick={() => onBuildTypeChange(t.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-all duration-200 ${
+                    active
+                      ? "border-foreground/25 bg-foreground text-background shadow-sm"
+                      : "border-border bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                  }`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <textarea
           id="prompt-bar-input"
           ref={setRef}
@@ -211,7 +255,7 @@ export function PromptBar({
           rows={1}
           aria-label={placeholder}
           aria-invalid={overLimit}
-          className="mb-5 min-h-[160px] max-h-[400px] w-full resize-none overflow-y-auto bg-transparent text-[18px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="mb-4 min-h-[92px] max-h-[320px] w-full resize-none overflow-y-auto bg-transparent text-[16.5px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -21,6 +21,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  FileText,
+  PenLine,
+  Search,
+  Globe,
+  Package,
+  Hammer,
+  Terminal,
+  Wand2,
+} from "lucide-react";
+import {
   Brain,
   ChevronDown,
   ChevronRight,
@@ -402,6 +412,12 @@ export function SettledStepsSummary({ parts }: { parts: AnyPart[] }) {
                     <StepNode status={step.status === "error" ? "error" : "done"} />
                   </span>
                   <span className="min-w-0 break-words text-muted-foreground">
+                    {(() => {
+                      const Icon = stepIcon(step.label);
+                      return Icon ? (
+                        <Icon className="mr-1.5 inline h-3.5 w-3.5 -translate-y-[1px] text-foreground/55" />
+                      ) : null;
+                    })()}
                     {step.label}
                     {step.detail && (
                       <span className="ml-1 text-muted-foreground/70">{step.detail}</span>
@@ -505,6 +521,21 @@ function TaskRow({ task }: { task: AgentTask }) {
       </span>
     </motion.li>
   );
+}
+
+/** Small, real icons for each kind of step — what actually happened, at a glance. */
+export function stepIcon(label: string) {
+  const t = (label || "").toLowerCase();
+  if (/wrote|write|creat(ed|ing)|generat/.test(t) && /file|\.tsx|\.ts|\.css|\.html|\//.test(t)) return FileText;
+  if (/edit(ed|ing)?|patch|updat/.test(t)) return PenLine;
+  if (/search|look(ed|ing)? up|researc/.test(t)) return Search;
+  if (/fetch|http|url|scrap|brows/.test(t)) return Globe;
+  if (/install|npm|package|dependenc/.test(t)) return Package;
+  if (/command|run|exec|terminal|build|test/.test(t)) return Terminal;
+  if (/image|screenshot|generat(ed|ing) (an )?image|design/.test(t)) return ImageIcon;
+  if (/skill|plan|think|decid/.test(t)) return Wand2;
+  if (/tool/.test(t)) return Hammer;
+  return null;
 }
 
 export function FloatingTasksCard({

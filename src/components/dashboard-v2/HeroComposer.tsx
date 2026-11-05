@@ -19,6 +19,9 @@ import {
   Mic,
   ChevronDown,
   CornerDownLeft,
+  Monitor,
+  Smartphone,
+  LayoutTemplate,
 } from "lucide-react";
 import { CreditPill } from "@/components/agent/CreditPill";
 import type { BuildMode, ReasoningLevel } from "@/hooks/use-build-preferences";
@@ -50,6 +53,40 @@ function getSpeechRecognition(): (new () => SpeechRecognitionLike) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/**
+ * What the user is actually building. Shown as Emergent-style chips at the top
+ * of the composer, and handed to the agent as an explicit build-type line so it
+ * knows which playbook to run instead of guessing from the wording.
+ */
+export const BUILD_TYPES = [
+  {
+    id: "web",
+    label: "Web application",
+    icon: Monitor,
+    hint: "Multi-screen product with navigation, data and real state",
+    brief:
+      "Build type: Web application — a multi-screen product with real navigation, persistent state, a data layer and auth-ready screens. Build the working app shell first, then each screen.",
+  },
+  {
+    id: "mobile",
+    label: "Mobile application",
+    icon: Smartphone,
+    hint: "Phone-first, thumb-reachable, installable",
+    brief:
+      "Build type: Mobile application — design phone-first for a 390px viewport with bottom navigation, thumb-reachable primary actions, native-feeling transitions and an installable web-app manifest. Every desktop view is secondary.",
+  },
+  {
+    id: "landing",
+    label: "Landing page",
+    icon: LayoutTemplate,
+    hint: "One page that converts visitors",
+    brief:
+      "Build type: Landing page — a single scrolling page built to convert: one clear hero promise, proof, features, pricing, FAQ and a strong final call to action. No app navigation, no dead links.",
+  },
+] as const;
+
+export type BuildTypeId = (typeof BUILD_TYPES)[number]["id"];
+
 const MODES: { id: BuildMode; label: string; icon: typeof Hammer; hint: string }[] = [
   { id: "build", label: "Build", icon: Hammer, hint: "Generate code straight away" },
   { id: "plan", label: "Plan", icon: ListChecks, hint: "Outline and inspect steps first" },
@@ -75,6 +112,8 @@ export interface HeroComposerProps {
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   placeholder?: string;
   extraControls?: ReactNode;
+  buildType?: BuildTypeId;
+  onBuildTypeChange?: (id: BuildTypeId) => void;
 }
 
 export function HeroComposer({
@@ -89,6 +128,8 @@ export function HeroComposer({
   textareaRef,
   placeholder = "Describe what you want to exist. We'll plan, build, and publish it…",
   extraControls,
+  buildType,
+  onBuildTypeChange,
 }: HeroComposerProps) {
   const localRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -271,6 +312,36 @@ export function HeroComposer({
             <label htmlFor="hero-prompt-input" className="sr-only">
               {placeholder}
             </label>
+            {onBuildTypeChange && (
+              <div
+                className="mb-3 flex flex-wrap items-center gap-1.5"
+                role="radiogroup"
+                aria-label="What are you building?"
+              >
+                {BUILD_TYPES.map((t) => {
+                  const active = buildType === t.id;
+                  const Icon = t.icon;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      title={t.hint}
+                      onClick={() => onBuildTypeChange(t.id)}
+                      className={`group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-all duration-200 ${
+                        active
+                          ? "border-indigo-300 bg-indigo-50 text-indigo-700 shadow-[0_1px_2px_rgba(79,70,229,0.15)]"
+                          : "border-slate-200 bg-white/70 text-slate-500 hover:border-slate-300 hover:bg-white hover:text-slate-800"
+                      }`}
+                    >
+                      <Icon className={`h-3.5 w-3.5 ${active ? "text-indigo-500" : "text-slate-400"}`} />
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="relative">
               <textarea
                 id="hero-prompt-input"

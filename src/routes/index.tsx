@@ -91,7 +91,7 @@ const FAQS = [
 
 function HomePage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const makeProject = useServerFn(createProject);
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
@@ -187,6 +187,25 @@ function HomePage() {
       publisher: { "@type": "Organization", name: "Black Whole" },
     },
   ];
+
+  // While the stored session resolves, show the brand splash instead of the
+  // marketing page. Signed-in users used to see the whole homepage for 5-10s
+  // and then get yanked to the dashboard — that double landing is gone.
+  if (loading) {
+    return (
+      <div
+        style={BLACK_THEME}
+        className="flex min-h-screen items-center justify-center bg-background"
+        aria-busy="true"
+        aria-label="Loading Black Whole"
+      >
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-foreground/20 border-t-foreground" />
+          <p className="text-sm text-muted-foreground">Opening Black Whole…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">

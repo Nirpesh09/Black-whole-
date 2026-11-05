@@ -313,11 +313,28 @@ export function BuildChat({
   const showTasks = latestTasks.length > 0 && (busy || hasOpenTasks);
   // Base44-style contextual follow-up suggestions: derived from the agent's
   // real last message, offered as chips + a Tab-to-accept ghost when idle.
+  // Real run signals, so the chips describe what THIS run actually produced
+  // instead of offering the same three generic moves every time.
+  const runSignals = useMemo(() => {
+    let files = 0;
+    let error = false;
+    for (const m of messages) {
+      const parts = (m.parts ?? []) as unknown as { type?: string }[];
+      for (const p of parts) {
+        if (p.type === "data-file-edit" || p.type === "data-diff") files += 1;
+        if (p.type === "data-run-error") error = true;
+      }
+    }
+    return { files, error };
+  }, [messages]);
+
   const followUps = useFollowUps({
     messages,
     tasks: latestTasks,
     busy,
     projectFresh: messages.length === 0,
+    filesWritten: runSignals.files,
+    hadError: runSignals.error,
   });
 
   const activityChangeRef = useRef(onActivityChange);

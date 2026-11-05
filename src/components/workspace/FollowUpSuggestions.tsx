@@ -19,9 +19,30 @@ export function buildFollowUps(opts: {
   lastAssistantText: string;
   tasks: AgentTask[];
   projectFresh: boolean;
+  /** Real work the agent did this run, so suggestions track actual state. */
+  filesWritten?: number;
+  hadError?: boolean;
 }): string[] {
   const text = (opts.lastAssistantText || "").toLowerCase();
   const items: string[] = [];
+
+  // 1) What is NOT done yet wins over generic polish: the open tasks are the
+  //    honest to-do list, so offer them back as one-tap prompts.
+  const open = (opts.tasks ?? []).filter((t) => t.status === "pending" || t.status === "running");
+  for (const t of open.slice(0, 2)) {
+    if (t.title) items.push(`Finish: ${t.title}`);
+  }
+
+  // 2) A run that ended in an error gets recovery moves, not growth moves.
+  if (opts.hadError) {
+    items.push("Continue from where it stopped", "Retry the last step with a different approach");
+  }
+
+  // 3) Suggestions follow the real build state: nothing written yet means the
+  //    first move is the scaffold, not colour polish.
+  if (!opts.projectFresh && (opts.filesWritten ?? 0) === 0) {
+    items.push("Write the first screen now", "Start with the page structure and layout");
+  }
 
   const has = (...words: string[]) => words.some((w) => text.includes(w));
 
@@ -87,11 +108,22 @@ export function useFollowUps(opts: {
   tasks: AgentTask[];
   busy: boolean;
   projectFresh: boolean;
+  filesWritten?: number;
+  hadError?: boolean;
 }): string[] {
   const text = useMemo(() => lastAssistantText(opts.messages), [opts.messages]);
   return useMemo(
-    () => (opts.busy ? [] : buildFollowUps({ lastAssistantText: text, tasks: opts.tasks, projectFresh: opts.projectFresh })),
-    [text, opts.tasks, opts.busy, opts.projectFresh],
+    () =>
+      opts.busy
+        ? []
+        : buildFollowUps({
+            lastAssistantText: text,
+            tasks: opts.tasks,
+            projectFresh: opts.projectFresh,
+            filesWritten: opts.filesWritten,
+            hadError: opts.hadError,
+          }),
+    [text, opts.tasks, opts.busy, opts.projectFresh, opts.filesWritten, opts.hadError],
   );
 }
 
