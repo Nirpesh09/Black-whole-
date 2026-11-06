@@ -964,8 +964,10 @@ export const Route = createFileRoute("/api/build-chat")({
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
           `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 and returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps. Advisory only — it NEVER blocks the build.`,
-          `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
-          `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
+          planMode
+            ? `- propose_plan: record the complete plan. The user reviews it in the plan card and approves or changes it before anything is built.`
+            : `- propose_plan: record the internal build approach. In Build mode never ask the user to approve it.`,
+          `- ask_clarification: one structured question card per run (up to 3 short questions with concrete options) when a wrong guess would waste the build.`,
           `- web_search: live Google Search research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
@@ -1008,11 +1010,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 `1. Call review_brief exactly once on the user's brief, then keep going — a low score never stops you.`,
                 `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
                 `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
-                `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
+                `4. Then write a 2-4 sentence recommendation that explains the key decisions and trade-offs, and stop. The interface shows the plan with approve/change controls, so do not describe buttons or ask "shall I proceed?".`,
               ].join("\n")
             : [
                 `BUILD WORKFLOW (never skip a step):`,
-                `1. Call review_brief FIRST on any request to build or change the site — exactly once, for analysis. The score is ADVISORY ONLY: you ALWAYS build in the same run. If the brief is thin, fill every gap yourself with sensible defaults (stack, pages, sections, design direction, palette) and proceed to step 2 immediately. NEVER stop the run, NEVER end with zero files written, NEVER ask the user questions instead of building. The user asked you to build — like a Replit or Codex agent, you build. Use ask_clarification at most once per run, only when the request is truly uninterpretable; otherwise default and go.`,
+                `0. First-action order: (a) any URL in the message → browse_website on it; (b) a bug, error or "not working" report → use_playbook, then diagnose; (c) then review_brief before writing code. These compose — do the ones that apply, in this order.`,
+                `1. Call review_brief before writing any code for a build or change request — exactly once, for analysis. The score is ADVISORY ONLY: you ALWAYS build in the same run. If the brief is thin, fill every gap yourself with sensible defaults (stack, pages, sections, design direction, palette) and proceed to step 2 immediately. NEVER stop the run, NEVER end with zero files written, NEVER ask the user questions instead of building. The user asked you to build — like a Replit or Codex agent, you build. Use ask_clarification at most once per run, only when the request is truly uninterpretable; otherwise default and go.`,
                 `   - If the user's latest message answers earlier questions, fold the answers into your understanding and keep building. Do not re-gate on the score.`,
                 `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
                 `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
@@ -1091,7 +1094,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
         const learningRules = [
           `UNDERSTANDING THE USER (always):`,
-          `- Silently rate your confidence (0-1) that you know what the user wants. Below ${CLARIFY_THRESHOLD}, call ask_clarification (max 3 short questions with options) instead of guessing.`,
+          `- Silently rate your confidence (0-1) that you know what the user wants. Below ${CLARIFY_THRESHOLD}, and only when a wrong guess would waste the build, call ask_clarification once (up to 3 short questions with options). Otherwise build with sensible defaults and state the assumption in one bullet. This is the same single clarification the build workflow allows — never a second one.`,
           `- When the user states a lasting preference, rule or correction, call learn_about_user. When they say forget, call forget_about_user.`,
           `- At the end of real work, call reflect_on_run with 0-3 short lessons that would make you better for THIS user next time (honest confidence).`,
           learnedBlock,
