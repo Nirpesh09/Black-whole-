@@ -83,7 +83,11 @@ function json(body: unknown, status = 200): Response {
  */
 export async function handleSiteRequest(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
-  const host = request.headers.get("host") ?? url.host;
+  const host = (
+    request.headers.get("x-bw-site-host") ??
+    request.headers.get("host") ??
+    url.host
+  ).toLowerCase();
   const route = routeFor(url, host);
   if (!route) return null;
 
