@@ -63,14 +63,18 @@ export async function syncProviderIdentity(userId: string, claims: Claims): Prom
 
 /** The public-safe identity card for one user. */
 export async function resolveIdentity(userId: string): Promise<RawIdentity | null> {
-  const [{ data: profile }, { data: isAdmin }] = await Promise.all([
+  const [{ data: profile }, roleRes, isAdminRes] = await Promise.all([
     supabaseAdmin
       .from("profiles")
       .select("display_name, username, avatar_url, plan, auth_provider, is_owner, staff_tier")
       .eq("id", userId)
       .maybeSingle(),
+    // platform_owners + user_roles, the existing source of truth for staff.
+    supabaseAdmin.rpc("staff_role", { _user_id: userId }),
     supabaseAdmin.rpc("has_role", { _user_id: userId, _role: "admin" }),
   ]);
+  const staffRole = (roleRes.data as string | null) ?? null;
+  const isAdmin = isAdminRes.data;
   if (!profile) return null;
   const row = profile as {
     display_name?: string | null;
@@ -81,13 +85,15 @@ export async function resolveIdentity(userId: string): Promise<RawIdentity | nul
     is_owner?: boolean | null;
     staff_tier?: string | null;
   };
-  const tick = row.is_owner
-    ? "owner"
-    : row.staff_tier === "owner"
+  const tick =
+    staffRole === "owner" || row.is_owner || row.staff_tier === "owner"
       ? "owner"
-      : row.staff_tier === "super_admin"
+      : staffRole === "super_admin" || row.staff_tier === "super_admin"
         ? "super_admin"
-        : row.staff_tier === "admin" || isAdmin
+        : staffRole === "admin" ||
+            staffRole === "moderator" ||
+            row.staff_tier === "admin" ||
+            isAdmin
           ? "admin"
           : null;
   return {

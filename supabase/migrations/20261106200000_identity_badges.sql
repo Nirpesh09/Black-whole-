@@ -46,9 +46,13 @@ AS $$
     'provider', (SELECT auth_provider FROM p),
     'member_since', (SELECT created_date FROM p),
     'tick', CASE
-      WHEN (SELECT is_owner FROM p) THEN 'owner'
-      WHEN (SELECT staff_tier FROM p) = 'super_admin' THEN 'super_admin'
-      WHEN (SELECT staff_tier FROM p) = 'admin'
+      WHEN public.staff_role(p_user_id) = 'owner'
+        OR (SELECT is_owner FROM p)
+        OR (SELECT staff_tier FROM p) = 'owner' THEN 'owner'
+      WHEN public.staff_role(p_user_id) = 'super_admin'
+        OR (SELECT staff_tier FROM p) = 'super_admin' THEN 'super_admin'
+      WHEN public.staff_role(p_user_id) IN ('admin', 'moderator')
+        OR (SELECT staff_tier FROM p) = 'admin'
         OR EXISTS (SELECT 1 FROM public.user_roles r
                    WHERE r.user_id = p_user_id AND r.role = 'admin')
         THEN 'admin'
