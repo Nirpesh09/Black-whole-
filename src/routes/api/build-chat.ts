@@ -964,8 +964,10 @@ export const Route = createFileRoute("/api/build-chat")({
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,
           `- review_brief: the FIRST step of every build or change request, exactly once — grades the brief 0-100 and returns the enriched final brief, the stack, and the full design analysis: product type, audience, tone, design direction, palette, pages, sections, files, steps. Advisory only — it NEVER blocks the build.`,
-          `- propose_plan: record the internal build approach. Never ask the user to approve it.`,
-          `- ask_clarification: ask exactly one structured question with concrete options when the brief is too vague to build.`,
+          planMode
+            ? `- propose_plan: record the complete plan. The user reviews it in the plan card and approves or changes it before anything is built.`
+            : `- propose_plan: record the internal build approach. In Build mode never ask the user to approve it.`,
+          `- ask_clarification: one structured question card per run (up to 3 short questions with concrete options) when a wrong guess would waste the build.`,
           `- web_search: live Google Search research with real sources. ALWAYS use this when the user asks you to research, look something up, compare options, or check current facts — never answer research questions from memory.`,
           `- browse_website: open a page like a real browser, read it and capture a screenshot.`,
           `- check_site_online: verify a URL is reachable.`,
@@ -1008,11 +1010,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 `1. Call review_brief exactly once on the user's brief, then keep going — a low score never stops you.`,
                 `2. Research with web_search / browse_website / read_file when it genuinely improves the plan.`,
                 `3. Call propose_plan exactly once with a complete, specific plan: title, design direction, pages, sections, files, and ordered build steps.`,
-                `4. Then write a concise recommendation and stop. Do not mention approval, a card, or a button.`,
+                `4. Then write a 2-4 sentence recommendation that explains the key decisions and trade-offs, and stop. The interface shows the plan with approve/change controls, so do not describe buttons or ask "shall I proceed?".`,
               ].join("\n")
             : [
                 `BUILD WORKFLOW (never skip a step):`,
-                `1. Call review_brief FIRST on any request to build or change the site — exactly once, for analysis. The score is ADVISORY ONLY: you ALWAYS build in the same run. If the brief is thin, fill every gap yourself with sensible defaults (stack, pages, sections, design direction, palette) and proceed to step 2 immediately. NEVER stop the run, NEVER end with zero files written, NEVER ask the user questions instead of building. The user asked you to build — like a Replit or Codex agent, you build. Use ask_clarification at most once per run, only when the request is truly uninterpretable; otherwise default and go.`,
+                `0. First-action order: (a) any URL in the message → browse_website on it; (b) a bug, error or "not working" report → use_playbook, then diagnose; (c) then review_brief before writing code. These compose — do the ones that apply, in this order.`,
+                `1. Call review_brief before writing any code for a build or change request — exactly once, for analysis. The score is ADVISORY ONLY: you ALWAYS build in the same run. If the brief is thin, fill every gap yourself with sensible defaults (stack, pages, sections, design direction, palette) and proceed to step 2 immediately. NEVER stop the run, NEVER end with zero files written, NEVER ask the user questions instead of building. The user asked you to build — like a Replit or Codex agent, you build. Use ask_clarification at most once per run, only when the request is truly uninterpretable; otherwise default and go.`,
                 `   - If the user's latest message answers earlier questions, fold the answers into your understanding and keep building. Do not re-gate on the score.`,
                 `2. Call propose_plan internally, then update_tasks, then MUST write code in the same run (build_website for a new site, apply_patch for edits). Never ask for approval.`,
                 `3. For an edit, map and inspect the relevant files, then apply_patch immediately. Never leave the user with a plan but no website.`,
@@ -1072,7 +1075,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
           `- Honesty: never describe work as done unless a tool result confirms it.`,
           `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
-          `- Self-verification ritual: after the writes of a build pass their checks, ALWAYS call verify_preview once before saying anything is done. It verifies the real rendered preview (content, form wiring, dead links); if it reports problems, fix them and re-verify before finishing.`,
+          `- Self-verification ritual: after the writes of a build pass their checks, ALWAYS call verify_preview once before saying anything is done. It is a static audit of the assembled preview (content, form wiring, dead links) — it does not run scripts, so report it as "audited", never as "tested in a browser". If it reports problems, fix them and re-verify before finishing.`,
           `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
           ``,
           `RULES:`,
@@ -1091,12 +1094,21 @@ export const Route = createFileRoute("/api/build-chat")({
 
         const learningRules = [
           `UNDERSTANDING THE USER (always):`,
-          `- Silently rate your confidence (0-1) that you know what the user wants. Below ${CLARIFY_THRESHOLD}, call ask_clarification (max 3 short questions with options) instead of guessing.`,
+          `- Silently rate your confidence (0-1) that you know what the user wants. Below ${CLARIFY_THRESHOLD}, and only when a wrong guess would waste the build, call ask_clarification once (up to 3 short questions with options). Otherwise build with sensible defaults and state the assumption in one bullet. This is the same single clarification the build workflow allows — never a second one.`,
           `- When the user states a lasting preference, rule or correction, call learn_about_user. When they say forget, call forget_about_user.`,
           `- At the end of real work, call reflect_on_run with 0-3 short lessons that would make you better for THIS user next time (honest confidence).`,
           learnedBlock,
         ].filter(Boolean).join("\n");
-        const system = `${isGameProject ? gameSystem : standardSystem}\n\n${learningRules}`;
+        // Errors the user's live preview reported at send time — validated,
+        // clamped and fenced as page data inside previewErrorsPromptBlock.
+        const previewErrorBlock = intent === "conversation" ? "" : previewErrorsPromptBlock(body.previewErrors);
+        const system = [
+          isGameProject ? gameSystem : standardSystem,
+          learningRules,
+          previewErrorBlock,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.
@@ -2180,7 +2192,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           verify_preview: tool({
             description:
-              "Verify THIS project's real rendered preview after a change — no publish needed. Confirms it renders real content, then audits every form for real wiring and every link for dead ends (the Potemkin-interface check). Call once after writes pass checks; if it reports problems, repair them like failed checks.",
+              "Audit THIS project's assembled preview HTML after a change — no publish needed. Confirms the page carries real content, then checks every form for real wiring and every link for dead ends (the Potemkin-interface check). This is a STATIC audit: it does not execute scripts or prove interactions work. Runtime errors from the user's real preview arrive separately in the LIVE PREVIEW ERRORS block. Call once after writes pass checks; if it reports problems, repair them like failed checks.",
             inputSchema: z.object({}),
             execute: async () => {
               setPhase("verify", "Verifying the preview");
@@ -2206,7 +2218,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const renderId = `verify-render-${stamp}`;
               emitStep({
                 id: renderId,
-                label: "Checking the preview renders",
+                label: "Checking the preview has content",
                 status: "running",
                 phase: "verify",
               });
@@ -2222,7 +2234,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const rendersOk = visibleChars >= 40 && html.length > 0;
               emitStep({
                 id: renderId,
-                label: rendersOk ? "Preview renders" : "Preview problem",
+                label: rendersOk ? "Preview has real content" : "Preview looks empty",
                 detail: `${visibleChars} chars visible · title "${title}"`,
                 status: rendersOk ? "done" : "error",
                 phase: "verify",
@@ -2248,9 +2260,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 id: auditId,
                 label:
                   issues.length === 0
-                    ? `Verified the app — Testing ${tested}`
-                    : `Verification found ${issues.length} issue${issues.length === 1 ? "" : "s"}`,
-                detail: issues.length === 0 ? "All checks passed" : issues.join("\n"),
+                    ? `Audited forms and links — ${tested}`
+                    : `Audit found ${issues.length} issue${issues.length === 1 ? "" : "s"}`,
+                detail:
+                  issues.length === 0
+                    ? "Static audit passed (scripts were not executed)"
+                    : issues.join("\n"),
                 status: issues.length === 0 ? "done" : "error",
                 phase: "verify",
               });
@@ -2277,17 +2292,22 @@ export const Route = createFileRoute("/api/build-chat")({
                 });
               }
 
+              const verified = rendersOk && issues.length === 0;
+              const problems = [
+                ...(rendersOk ? [] : [`the page shows only ${visibleChars} visible characters`]),
+                ...issues,
+              ];
               return {
-                verified: rendersOk && issues.length === 0,
+                verified,
+                kind: "static_audit" as const,
                 rendersOk,
                 tested,
                 issues,
                 results,
                 live,
-                summary:
-                  issues.length === 0
-                    ? `Verified the preview: ${tested} — all passed.`
-                    : `Verification found ${issues.length} issue${issues.length === 1 ? "" : "s"}: ${issues.join("; ")}`,
+                summary: verified
+                  ? `Static audit passed: ${tested}. Scripts were not executed, so do not claim interactions were tested.`
+                  : `Static audit found ${problems.length} problem${problems.length === 1 ? "" : "s"}: ${problems.join("; ")}`,
               };
             },
           }),
