@@ -19,6 +19,7 @@ import { restorePreviewHtml } from "@/lib/agent-feedback.functions";
 import { trackBehavior } from "@/lib/checkpoints.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
+import { UserMessageHeader, UserMessageMeta } from "@/components/identity/user-identity";
 import {
   PromptInput,
   PromptInputFooter,
@@ -105,9 +106,13 @@ function Bubble({
     const shown = displayPart?.data?.text ?? text;
     return (
       <Message from="user">
+        {/* Who is talking: their provider profile and name, then the message,
+            then their current plan. */}
+        <UserMessageHeader />
         <MessageContent className="max-w-[85%] bg-primary text-primary-foreground">
           {shown}
         </MessageContent>
+        <UserMessageMeta />
       </Message>
     );
   }

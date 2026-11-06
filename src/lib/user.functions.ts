@@ -68,6 +68,11 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
         .eq("id", userId);
     }
 
+    // Provider identity: Google/GitHub name + photo land on the profile the
+    // first time the account signs in, and the provider is recorded.
+    const { syncProviderIdentity } = await import("@/lib/identity.server");
+    await syncProviderIdentity(userId, claims as never);
+
     // Credits (writes go through service role)
     await reconcileCredits(userId);
 
@@ -80,13 +85,19 @@ export const ensureUserSetup = createServerFn({ method: "POST" })
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     ]);
 
-    return { profile, credits, isOwner: !!isAdmin };
+    const identity = await (await import("@/lib/identity.server"))
+      .resolveIdentity(userId)
+      .catch(() => null);
+
+    return { profile, credits, identity, isOwner: !!isAdmin };
   });
 
 export const getMe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context;
+    const { supabase, userId, claims } = context;
+    const { syncProviderIdentity } = await import("@/lib/identity.server");
+    await syncProviderIdentity(userId, claims as never);
     const { data: planRow } = await supabase
       .from("profiles")
       .select("plan")
@@ -101,9 +112,13 @@ export const getMe = createServerFn({ method: "GET" })
       supabase.from("credits").select("*").eq("user_id", userId).maybeSingle(),
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     ]);
+    const identity = await (await import("@/lib/identity.server"))
+      .resolveIdentity(userId)
+      .catch(() => null);
     return {
       profile,
       credits,
+      identity,
       userId,
       isOwner: !!isAdmin,
     };

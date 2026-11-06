@@ -22,6 +22,7 @@ import {
   Bot,
 } from "lucide-react";
 import { useMe } from "@/hooks/use-me";
+import { VerifiedTick } from "@/components/identity/verified-tick";
 import { getUsageStats } from "@/lib/user.functions";
 import { PLAN_BUILD_ALLOTMENTS } from "@/lib/plans";
 import { cleanSignOut } from "@/lib/sign-out";
@@ -89,7 +90,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="z-[90] w-60 border-border bg-popover">
           <DropdownMenuLabel className="flex flex-col gap-0.5">
-            <span className="font-medium">{name}</span>
+            <span className="flex items-center gap-1 font-medium">{name}<VerifiedTick tier={(me?.identity as { tick?: "owner" | "super_admin" | "admin" } | null)?.tick ?? null} size={13} /></span>
             <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
               {paid ? (
                 <>

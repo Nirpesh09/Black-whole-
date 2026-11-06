@@ -1,3 +1,5 @@
+import { VerifiedTick } from "@/components/identity/verified-tick";
+import type { TickTier } from "@/lib/identity";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, Globe, MapPin, Flame, CalendarDays } from "lucide-react";
 import { getPublicProfile } from "@/lib/profiles.functions";
@@ -60,6 +62,14 @@ type ProfileSite = { id: string; slug: string | null; name: string; prompt: stri
 function ProfilePage() {
   const { profile, badges, sites } = Route.useLoaderData();
   const isOwner = badges.some((b: ProfileBadge) => b.key === "warp_owner");
+  // Gold for the owner, blue for super admins, green for admins.
+  const staffTier = (profile as { staff_tier?: string | null }).staff_tier ?? null;
+  const identityTick: TickTier | null =
+    staffTier === "super_admin" || staffTier === "admin"
+      ? staffTier
+      : isOwner
+        ? "owner"
+        : null;
   const joined = new Date(profile.created_at).toLocaleDateString(undefined, {
     month: "long",
     year: "numeric",
@@ -100,6 +110,7 @@ function ProfilePage() {
             <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight text-foreground">
               {isOwner && <OwnerCrest size={28} />}
               <span className="truncate">{profile.display_name || profile.username}</span>
+              <VerifiedTick tier={identityTick} size={22} />
             </h1>
             {profile.username && (
               <p className="text-sm text-muted-foreground">@{profile.username}</p>
