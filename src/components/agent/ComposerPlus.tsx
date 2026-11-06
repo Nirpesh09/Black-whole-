@@ -94,6 +94,7 @@ const CORE: Action[] = [
 ];
 
 const INTEGRATIONS: Action[] = [
+  { icon: Plug, label: "MCP server", hint: "Claude · ChatGPT · Gemini", to: "/agent/mcp" },
   { icon: Plug, label: "Integrations", hint: "One-click connect", to: "/agent/connectors" },
   { icon: Database, label: "Backend & data", hint: "Already connected", to: "/agent/connectors" },
 ];

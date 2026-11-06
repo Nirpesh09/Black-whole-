@@ -117,6 +117,7 @@ import { Route as AuthenticatedAgentConnectorsRouteImport } from './routes/_auth
 import { Route as AuthenticatedAgentFilesRouteImport } from './routes/_authenticated/agent.files'
 import { Route as AuthenticatedAgentGamesRouteImport } from './routes/_authenticated/agent.games'
 import { Route as AuthenticatedAgentLearnedRouteImport } from './routes/_authenticated/agent.learned'
+import { Route as AuthenticatedAgentMcpRouteImport } from './routes/_authenticated/agent.mcp'
 import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenticated/agent.memory'
 import { Route as AuthenticatedAgentRunsRouteImport } from './routes/_authenticated/agent.runs'
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
@@ -688,6 +689,11 @@ const AuthenticatedAgentLearnedRoute =
     path: '/learned',
     getParentRoute: () => AuthenticatedAgentRoute,
   } as any)
+const AuthenticatedAgentMcpRoute = AuthenticatedAgentMcpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => AuthenticatedAgentRoute,
+} as any)
 const AuthenticatedAgentMemoryRoute =
   AuthenticatedAgentMemoryRouteImport.update({
     id: '/memory',
@@ -903,6 +909,7 @@ export interface FileRoutesByFullPath {
   '/agent/files': typeof AuthenticatedAgentFilesRoute
   '/agent/games': typeof AuthenticatedAgentGamesRoute
   '/agent/learned': typeof AuthenticatedAgentLearnedRoute
+  '/agent/mcp': typeof AuthenticatedAgentMcpRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
@@ -1030,6 +1037,7 @@ export interface FileRoutesByTo {
   '/agent/files': typeof AuthenticatedAgentFilesRoute
   '/agent/games': typeof AuthenticatedAgentGamesRoute
   '/agent/learned': typeof AuthenticatedAgentLearnedRoute
+  '/agent/mcp': typeof AuthenticatedAgentMcpRoute
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
@@ -1161,6 +1169,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/files': typeof AuthenticatedAgentFilesRoute
   '/_authenticated/agent/games': typeof AuthenticatedAgentGamesRoute
   '/_authenticated/agent/learned': typeof AuthenticatedAgentLearnedRoute
+  '/_authenticated/agent/mcp': typeof AuthenticatedAgentMcpRoute
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/_authenticated/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
@@ -1292,6 +1301,7 @@ export interface FileRouteTypes {
     | '/agent/files'
     | '/agent/games'
     | '/agent/learned'
+    | '/agent/mcp'
     | '/agent/memory'
     | '/agent/runs'
     | '/agent/settings'
@@ -1419,6 +1429,7 @@ export interface FileRouteTypes {
     | '/agent/files'
     | '/agent/games'
     | '/agent/learned'
+    | '/agent/mcp'
     | '/agent/memory'
     | '/agent/runs'
     | '/agent/settings'
@@ -1549,6 +1560,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/files'
     | '/_authenticated/agent/games'
     | '/_authenticated/agent/learned'
+    | '/_authenticated/agent/mcp'
     | '/_authenticated/agent/memory'
     | '/_authenticated/agent/runs'
     | '/_authenticated/agent/settings'
@@ -2406,6 +2418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentLearnedRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
     }
+    '/_authenticated/agent/mcp': {
+      id: '/_authenticated/agent/mcp'
+      path: '/mcp'
+      fullPath: '/agent/mcp'
+      preLoaderRoute: typeof AuthenticatedAgentMcpRouteImport
+      parentRoute: typeof AuthenticatedAgentRoute
+    }
     '/_authenticated/agent/memory': {
       id: '/_authenticated/agent/memory'
       path: '/memory'
@@ -2556,6 +2575,7 @@ interface AuthenticatedAgentRouteChildren {
   AuthenticatedAgentFilesRoute: typeof AuthenticatedAgentFilesRoute
   AuthenticatedAgentGamesRoute: typeof AuthenticatedAgentGamesRoute
   AuthenticatedAgentLearnedRoute: typeof AuthenticatedAgentLearnedRoute
+  AuthenticatedAgentMcpRoute: typeof AuthenticatedAgentMcpRoute
   AuthenticatedAgentMemoryRoute: typeof AuthenticatedAgentMemoryRoute
   AuthenticatedAgentRunsRoute: typeof AuthenticatedAgentRunsRoute
   AuthenticatedAgentSettingsRoute: typeof AuthenticatedAgentSettingsRoute
@@ -2569,6 +2589,7 @@ const AuthenticatedAgentRouteChildren: AuthenticatedAgentRouteChildren = {
   AuthenticatedAgentFilesRoute: AuthenticatedAgentFilesRoute,
   AuthenticatedAgentGamesRoute: AuthenticatedAgentGamesRoute,
   AuthenticatedAgentLearnedRoute: AuthenticatedAgentLearnedRoute,
+  AuthenticatedAgentMcpRoute: AuthenticatedAgentMcpRoute,
   AuthenticatedAgentMemoryRoute: AuthenticatedAgentMemoryRoute,
   AuthenticatedAgentRunsRoute: AuthenticatedAgentRunsRoute,
   AuthenticatedAgentSettingsRoute: AuthenticatedAgentSettingsRoute,
