@@ -1072,7 +1072,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- Design quality: semantic colour tokens, a distinctive type pairing (never default Inter/Poppins), no purple-on-white gradients, no Lorem Ipsum, real copy, responsive layouts, ARIA labels, reduced-motion fallbacks.`,
           `- Honesty: never describe work as done unless a tool result confirms it.`,
           `- Transparency: the user follows your work live through the tool activity, so never narrate steps in prose — let the tools show them.`,
-          `- Self-verification ritual: after the writes of a build pass their checks, ALWAYS call verify_preview once before saying anything is done. It verifies the real rendered preview (content, form wiring, dead links); if it reports problems, fix them and re-verify before finishing.`,
+          `- Self-verification ritual: after the writes of a build pass their checks, ALWAYS call verify_preview once before saying anything is done. It is a static audit of the assembled preview (content, form wiring, dead links) — it does not run scripts, so report it as "audited", never as "tested in a browser". If it reports problems, fix them and re-verify before finishing.`,
           `- Resume: if earlier messages in this thread show tasks still pending/running or a run that stopped mid-way, and the user says "continue" (or similar), re-read the affected files, then finish exactly those remaining tasks instead of starting over.`,
           ``,
           `RULES:`,
@@ -1096,7 +1096,16 @@ export const Route = createFileRoute("/api/build-chat")({
           `- At the end of real work, call reflect_on_run with 0-3 short lessons that would make you better for THIS user next time (honest confidence).`,
           learnedBlock,
         ].filter(Boolean).join("\n");
-        const system = `${isGameProject ? gameSystem : standardSystem}\n\n${learningRules}`;
+        // Errors the user's live preview reported at send time — validated,
+        // clamped and fenced as page data inside previewErrorsPromptBlock.
+        const previewErrorBlock = intent === "conversation" ? "" : previewErrorsPromptBlock(body.previewErrors);
+        const system = [
+          isGameProject ? gameSystem : standardSystem,
+          learningRules,
+          previewErrorBlock,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.
@@ -2180,7 +2189,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           verify_preview: tool({
             description:
-              "Verify THIS project's real rendered preview after a change — no publish needed. Confirms it renders real content, then audits every form for real wiring and every link for dead ends (the Potemkin-interface check). Call once after writes pass checks; if it reports problems, repair them like failed checks.",
+              "Audit THIS project's assembled preview HTML after a change — no publish needed. Confirms the page carries real content, then checks every form for real wiring and every link for dead ends (the Potemkin-interface check). This is a STATIC audit: it does not execute scripts or prove interactions work. Runtime errors from the user's real preview arrive separately in the LIVE PREVIEW ERRORS block. Call once after writes pass checks; if it reports problems, repair them like failed checks.",
             inputSchema: z.object({}),
             execute: async () => {
               setPhase("verify", "Verifying the preview");
@@ -2206,7 +2215,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const renderId = `verify-render-${stamp}`;
               emitStep({
                 id: renderId,
-                label: "Checking the preview renders",
+                label: "Checking the preview has content",
                 status: "running",
                 phase: "verify",
               });
@@ -2222,7 +2231,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const rendersOk = visibleChars >= 40 && html.length > 0;
               emitStep({
                 id: renderId,
-                label: rendersOk ? "Preview renders" : "Preview problem",
+                label: rendersOk ? "Preview has real content" : "Preview looks empty",
                 detail: `${visibleChars} chars visible · title "${title}"`,
                 status: rendersOk ? "done" : "error",
                 phase: "verify",
@@ -2248,9 +2257,12 @@ export const Route = createFileRoute("/api/build-chat")({
                 id: auditId,
                 label:
                   issues.length === 0
-                    ? `Verified the app — Testing ${tested}`
-                    : `Verification found ${issues.length} issue${issues.length === 1 ? "" : "s"}`,
-                detail: issues.length === 0 ? "All checks passed" : issues.join("\n"),
+                    ? `Audited forms and links — ${tested}`
+                    : `Audit found ${issues.length} issue${issues.length === 1 ? "" : "s"}`,
+                detail:
+                  issues.length === 0
+                    ? "Static audit passed (scripts were not executed)"
+                    : issues.join("\n"),
                 status: issues.length === 0 ? "done" : "error",
                 phase: "verify",
               });
@@ -2277,17 +2289,22 @@ export const Route = createFileRoute("/api/build-chat")({
                 });
               }
 
+              const verified = rendersOk && issues.length === 0;
+              const problems = [
+                ...(rendersOk ? [] : [`the page shows only ${visibleChars} visible characters`]),
+                ...issues,
+              ];
               return {
-                verified: rendersOk && issues.length === 0,
+                verified,
+                kind: "static_audit" as const,
                 rendersOk,
                 tested,
                 issues,
                 results,
                 live,
-                summary:
-                  issues.length === 0
-                    ? `Verified the preview: ${tested} — all passed.`
-                    : `Verification found ${issues.length} issue${issues.length === 1 ? "" : "s"}: ${issues.join("; ")}`,
+                summary: verified
+                  ? `Static audit passed: ${tested}. Scripts were not executed, so do not claim interactions were tested.`
+                  : `Static audit found ${problems.length} problem${problems.length === 1 ? "" : "s"}: ${problems.join("; ")}`,
               };
             },
           }),
