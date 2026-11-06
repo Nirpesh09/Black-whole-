@@ -4274,9 +4274,10 @@ export const Route = createFileRoute("/api/build-chat")({
         // Set when the underlying stream fails; onFinish persists it so history
         // never shows a prompt with no outcome.
         let streamErrorMessage: string | null = null;
-        // Every candidate that failed, in the order it was tried. Shown to the
-        // owner only, because "the run failed" with no provider name is
-        // undiagnosable without server logs, and this site has none.
+        // Every candidate that failed, in the order it was tried. Server log
+        // only — NEVER shown to the user: the switch between providers is
+        // fully silent, and the user-facing error (describeAiError) never
+        // names a model, mode, provider, or key.
         const chainFailures: string[] = [];
 
         const stream = createUIMessageStream({
@@ -4403,11 +4404,10 @@ export const Route = createFileRoute("/api/build-chat")({
                       const failure = describeAiError(error, attemptModelId);
                       // Keep it for onFinish: an errored run still gets an assistant
                       // record, so history never shows a bare prompt with no outcome.
+                      // Provider names stay out of this message entirely (see
+                      // describeAiError) — the user only ever sees that the
+                      // run failed, never which backend failed or was tried.
                       streamErrorMessage = failure.message;
-                      if (isOwner && chainFailures.length) {
-                        streamErrorMessage +=
-                          `\n\nProviders tried: ${chainFailures.join(" · ")}`;
-                      }
                       transientFailure = isTransientAiFailure(
                         failure,
                         error instanceof Error ? error.message : String(error ?? ""),

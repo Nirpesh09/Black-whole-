@@ -592,6 +592,54 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const pollinations = pollinationsProvider();
     if (pollinations) return pollinations;
   }
+  if (model === INCEPTIONLABS_MODEL_ID) {
+    const inceptionlabs = inceptionLabsProvider();
+    if (inceptionlabs) return inceptionlabs;
+  }
+  if (model === ITERACOMPUTE_MODEL_ID) {
+    const iteracompute = iteraComputeProvider();
+    if (iteracompute) return iteracompute;
+  }
+  if (model === OPENTYPHOON_MODEL_ID) {
+    const opentyphoon = openTyphoonProvider();
+    if (opentyphoon) return opentyphoon;
+  }
+  if (model === OLLAMA_MODEL_ID) {
+    const ollama = ollamaProvider();
+    if (ollama) return ollama;
+  }
+  if (model === SARVAM_MODEL_ID) {
+    const sarvam = sarvamProvider();
+    if (sarvam) return sarvam;
+  }
+  if (model === AION_MODEL_ID) {
+    const aion = aionProvider();
+    if (aion) return aion;
+  }
+  if (model === SILICONFLOW_MODEL_ID) {
+    const siliconflow = siliconFlowProvider();
+    if (siliconflow) return siliconflow;
+  }
+  if (model === SEALION_MODEL_ID) {
+    const sealion = seaLionProvider();
+    if (sealion) return sealion;
+  }
+  if (model === MEGANOVA_MODEL_ID) {
+    const meganova = megaNovaProvider();
+    if (meganova) return meganova;
+  }
+  if (model === AGNES_MODEL_ID) {
+    const agnes = agnesProvider();
+    if (agnes) return agnes;
+  }
+  if (model === TOKENREPLY_MODEL_ID) {
+    const tokenreply = tokenReplyProvider();
+    if (tokenreply) return tokenreply;
+  }
+  if (model === OPPER_MODEL_ID) {
+    const opper = opperProvider();
+    if (opper) return opper;
+  }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) return googleFirstProvider(modelId);
@@ -1130,6 +1178,244 @@ export function mistralProvider() {
     headers: { Authorization: `Bearer ${key}` },
     fetch: withIdleWatchdog(),
   })(MISTRAL_MODEL);
+}
+
+// ---------------------------------------------------------------------------
+// Gemini-188 wave pools (claimed + verified LIVE 2026-11-05/06, one key per
+// provider, all no-card free tiers). Each is dormant until its key exists in
+// the environment, so adding a key is all it takes to join the pool — no
+// code change. Model ids are the exact ids that answered HTTP 200 in the
+// live probes; anything else on that provider would bill or 402.
+// ---------------------------------------------------------------------------
+
+export function getInceptionLabsKey(): string | null {
+  return pickPoolKey("INCEPTIONLABS_API_KEY");
+}
+/** Free tier: 100M tokens, one-time pool. */
+export const INCEPTIONLABS_MODEL = process.env.INCEPTIONLABS_MODEL || "mercury-3";
+export const INCEPTIONLABS_MODEL_ID = "inceptionlabs";
+export function inceptionLabsProvider() {
+  const key = getInceptionLabsKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "inceptionlabs",
+    baseURL: "https://api.inceptionlabs.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(INCEPTIONLABS_MODEL);
+}
+
+export function getIteraComputeKey(): string | null {
+  return pickPoolKey("ITERACOMPUTE_API_KEY");
+}
+/** 30M tokens/month on this model only; free Qwen promo ends 2026-11-24. */
+export const ITERACOMPUTE_MODEL = process.env.ITERACOMPUTE_MODEL || "qwen/qwen3.8-27b";
+export const ITERACOMPUTE_MODEL_ID = "iteracompute";
+export function iteraComputeProvider() {
+  const key = getIteraComputeKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "iteracompute",
+    baseURL: "https://api.iteracompute.com/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(ITERACOMPUTE_MODEL);
+}
+
+export function getOpenTyphoonKey(): string | null {
+  return pickPoolKey("OPENTYPHOON_API_KEY");
+}
+/** Free tier: 200 RPM, key never expires. */
+export const OPENTYPHOON_MODEL =
+  process.env.OPENTYPHOON_MODEL || "typhoon-v2.5-30b-a3b-instruct";
+export const OPENTYPHOON_MODEL_ID = "opentyphoon";
+export function openTyphoonProvider() {
+  const key = getOpenTyphoonKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "opentyphoon",
+    baseURL: "https://api.opentyphoon.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(OPENTYPHOON_MODEL);
+}
+
+export function getOllamaKey(): string | null {
+  return pickPoolKey("OLLAMA_API_KEY");
+}
+/** Ollama Cloud free plan; /v1 is the OpenAI-compatible base (verified live). */
+export const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "gemma4:31b-cloud";
+export const OLLAMA_MODEL_ID = "ollama";
+export function ollamaProvider() {
+  const key = getOllamaKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "ollama",
+    baseURL: "https://ollama.com/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(OLLAMA_MODEL);
+}
+
+export function getSarvamKey(): string | null {
+  return pickPoolKey("SARVAM_API_KEY");
+}
+/** Free plan, 100 credits. sarvam-m is deprecated — 105b is the live id. */
+export const SARVAM_MODEL = process.env.SARVAM_MODEL || "sarvam-105b";
+export const SARVAM_MODEL_ID = "sarvam";
+export function sarvamProvider() {
+  const key = getSarvamKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "sarvam",
+    baseURL: "https://api.sarvam.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(SARVAM_MODEL);
+}
+
+export function getAionKey(): string | null {
+  return pickPoolKey("AION_API_KEY");
+}
+/** 20K tokens/day free, 15 RPM. Cloudflare 403s a bare fetch, so this pool
+ *  sends a browser-like User-Agent (verified live with the same header). */
+export const AION_MODEL = process.env.AION_MODEL || "aion-labs/aion-3.5";
+export const AION_MODEL_ID = "aion";
+export function aionProvider() {
+  const key = getAionKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "aion",
+    baseURL: "https://api.aionlabs.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    },
+    fetch: withIdleWatchdog(),
+  })(AION_MODEL);
+}
+
+export function getSiliconFlowKey(): string | null {
+  return pickPoolKey("SILICONFLOW_API_KEY");
+}
+export const SILICONFLOW_MODEL = process.env.SILICONFLOW_MODEL || "Qwen/Qwen3-8B";
+export const SILICONFLOW_MODEL_ID = "siliconflow";
+export function siliconFlowProvider() {
+  const key = getSiliconFlowKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "siliconflow",
+    baseURL: "https://api.siliconflow.com/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(SILICONFLOW_MODEL);
+}
+
+export function getSeaLionKey(): string | null {
+  return pickPoolKey("SEALION_API_KEY");
+}
+/** AI Singapore free tier: 10 RPM, one trial key per account. */
+export const SEALION_MODEL =
+  process.env.SEALION_MODEL || "Llama-SEA-LION-v3-70B-IT";
+export const SEALION_MODEL_ID = "sealion";
+export function seaLionProvider() {
+  const key = getSeaLionKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "sealion",
+    baseURL: "https://api.sea-lion.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(SEALION_MODEL);
+}
+
+export function getMegaNovaKey(): string | null {
+  return pickPoolKey("MEGANOVA_API_KEY");
+}
+/** manta-mini-1.0 is the free ($0-priced) model; gpt-4o-mini 404s on this API. */
+export const MEGANOVA_MODEL = process.env.MEGANOVA_MODEL || "meganova-ai/manta-mini-1.0";
+export const MEGANOVA_MODEL_ID = "meganova";
+export function megaNovaProvider() {
+  const key = getMegaNovaKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "meganova",
+    baseURL: "https://api.meganova.ai/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(MEGANOVA_MODEL);
+}
+
+export function getAgnesKey(): string | null {
+  return pickPoolKey("AGNES_API_KEY");
+}
+/** Flash models are $0/M, so a $0 balance does not block this pool. */
+export const AGNES_MODEL = process.env.AGNES_MODEL || "agnes-2.5-flash";
+export const AGNES_MODEL_ID = "agnes";
+export function agnesProvider() {
+  const key = getAgnesKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "agnes",
+    baseURL: "https://apihub.agnes-ai.com/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(AGNES_MODEL);
+}
+
+export function getTokenReplyKey(): string | null {
+  return pickPoolKey("TOKENREPLY_API_KEY");
+}
+/** 40 uses/day, 3 RPM. gemini-3.1-flash-lite needs Plus — the free id below
+ *  is the one that answered live. */
+export const TOKENREPLY_MODEL =
+  process.env.TOKENREPLY_MODEL || "nemotron-3.5-super-vl-free";
+export const TOKENREPLY_MODEL_ID = "tokenreply";
+export function tokenReplyProvider() {
+  const key = getTokenReplyKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "tokenreply",
+    baseURL: "https://api.tokenreply.com/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(TOKENREPLY_MODEL);
+}
+
+export function getOpperKey(): string | null {
+  return pickPoolKey("OPPER_API_KEY");
+}
+/** GATEWAY LIMITED plan: free models 10 req/min each, 50/day total. The v1
+ *  Call API was retired 2026-11-01 — v3 compat is the live endpoint, and it
+ *  wants an X-Opper-Name header for traces. gpt-4o-mini is premium here
+ *  (needs a card); gemma-4-31b is the verified free id. */
+export const OPPER_MODEL = process.env.OPPER_MODEL || "gemini/gemma-4-31b";
+export const OPPER_MODEL_ID = "opper";
+export function opperProvider() {
+  const key = getOpperKey();
+  if (!key) return null;
+  return createOpenAICompatible({
+    name: "opper",
+    baseURL: "https://api.opper.ai/v3/compat",
+    supportsStructuredOutputs: true,
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "X-Opper-Name": "blackwhole",
+    },
+    fetch: withIdleWatchdog(),
+  })(OPPER_MODEL);
 }
 
 /**

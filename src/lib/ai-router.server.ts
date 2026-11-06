@@ -30,6 +30,18 @@ import {
   getCerebrasKey,
   getGithubModelsKey,
   getMistralKey,
+  getInceptionLabsKey,
+  getIteraComputeKey,
+  getOpenTyphoonKey,
+  getOllamaKey,
+  getSarvamKey,
+  getAionKey,
+  getSiliconFlowKey,
+  getSeaLionKey,
+  getMegaNovaKey,
+  getAgnesKey,
+  getTokenReplyKey,
+  getOpperKey,
 } from "@/lib/ai-gateway.server";
 
 export type RouteClass = "ask" | "edit" | "build" | "deep" | "game";
@@ -296,6 +308,21 @@ export const POOL_DEFS: Array<{
     label: "AgentRouter pool",
     configured: () => !!getAgentRouterKey(),
   },
+  // Gemini-188 wave pools (claimed + verified LIVE 2026-11-05/06). Ordered
+  // by verified quota in the chains below, not here — health re-orders at
+  // runtime, so a dead head drops behind the ones that answer.
+  { id: "inceptionlabs", label: "InceptionLabs pool (100M tokens)", configured: () => !!getInceptionLabsKey() },
+  { id: "iteracompute", label: "IteraCompute pool (30M/mo)", configured: () => !!getIteraComputeKey() },
+  { id: "opentyphoon", label: "OpenTyphoon pool (200 RPM)", configured: () => !!getOpenTyphoonKey() },
+  { id: "ollama", label: "Ollama Cloud pool", configured: () => !!getOllamaKey() },
+  { id: "sarvam", label: "Sarvam pool (100 credits)", configured: () => !!getSarvamKey() },
+  { id: "aion", label: "Aion Labs pool (20K/day)", configured: () => !!getAionKey() },
+  { id: "siliconflow", label: "SiliconFlow pool", configured: () => !!getSiliconFlowKey() },
+  { id: "sealion", label: "SEA-LION pool (10 RPM)", configured: () => !!getSeaLionKey() },
+  { id: "meganova", label: "MegaNova pool (free model)", configured: () => !!getMegaNovaKey() },
+  { id: "agnes", label: "Agnes pool (free flash)", configured: () => !!getAgnesKey() },
+  { id: "tokenreply", label: "TokenReply pool (40/day)", configured: () => !!getTokenReplyKey() },
+  { id: "opper", label: "Opper pool (50/day)", configured: () => !!getOpperKey() },
 ];
 
 const POOL_IDS = new Set(POOL_DEFS.map((p) => p.id));
@@ -309,13 +336,13 @@ function chainFor(routeClass: RouteClass): string[] {
   switch (routeClass) {
     case "ask":
       return [
-        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "xkiro", "llm7", "glm"]),
+        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "inceptionlabs", "iteracompute", "opentyphoon", "ollama", "siliconflow", "sarvam", "sealion", "meganova", "agnes", "aion", "tokenreply", "opper", "xkiro", "llm7", "glm"]),
         "power",
         "max",
       ];
     case "edit":
       return [
-        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7"]),
+        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "inceptionlabs", "iteracompute", "opentyphoon", "ollama", "siliconflow", "sarvam", "sealion", "meganova", "agnes", "aion", "tokenreply", "opper", "glm", "xkiro", "llm7"]),
         "power",
         "max",
       ];
@@ -329,13 +356,13 @@ function chainFor(routeClass: RouteClass): string[] {
       // "starts, two steps, then request failed" failure. Working providers
       // serve first; the rest stay behind them as backups.
       return [
-        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
+        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "inceptionlabs", "iteracompute", "opentyphoon", "ollama", "siliconflow", "sarvam", "sealion", "meganova", "agnes", "aion", "tokenreply", "opper", "glm", "xkiro", "llm7", "dahl", "apmix"]),
         "power",
         "max",
       ];
     case "deep":
       return [
-        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "glm", "xkiro", "llm7", "dahl", "apmix"]),
+        ...poolInOrder(["cloudflare", "cerebras", "sambanova", "sambanova-gemma", "scaleway", "githubmodels", "mistral", "groq", "openrouter", "pollinations", "bazaarlink", "inceptionlabs", "iteracompute", "opentyphoon", "ollama", "siliconflow", "sarvam", "sealion", "meganova", "agnes", "aion", "tokenreply", "opper", "glm", "xkiro", "llm7", "dahl", "apmix"]),
         "max",
         "power",
       ];
