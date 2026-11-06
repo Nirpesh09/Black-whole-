@@ -58,6 +58,7 @@ import { getPreviewUrl } from "@/lib/preview.functions";
 import { reportWatcherError } from "@/lib/watcher.functions";
 import { pushProjectToGithub } from "@/lib/github.functions";
 import { publishProject } from "@/lib/projects.functions";
+import { publishSiteFiles } from "@/lib/site-platform.functions";
 import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
 import { getGameByProjectId } from "@/lib/games.functions";
@@ -105,6 +106,8 @@ function Workspace() {
   const isGame = gameMode || !!gameQ.data;
 
   const publishFn = useServerFn(publishProject);
+  void publishFn;
+  const publishSiteFn = useServerFn(publishSiteFiles);
 
   const [html, setHtml] = useState<string>("");
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
@@ -752,7 +755,26 @@ function Workspace() {
           projectQ.data.published_html === projectQ.data.preview_html
         }
         onPublish={async (name) => {
-          const res = await publishFn({ data: { projectId, siteName: name } });
+          // Publish the project's real file tree, not one merged document: the
+          // site then has pages, assets and working form endpoints.
+          const tree: Record<string, string> = {};
+          for (const f of codeFiles) {
+            const path = f.path.startsWith("/") ? f.path : `/${f.path}`;
+            tree[path] = f.content;
+          }
+          if (!tree["/index.html"] && html) tree["/index.html"] = html;
+
+          const res = await publishSiteFn({
+            data: { projectId, files: tree, siteName: name, subdomain: name },
+          });
+          if (!res.ok) {
+            const first = res.issues?.[0];
+            throw new Error(
+              first
+                ? `${first.reason} — ${first.target} in ${first.file}. Every link and button must work before a site goes live.`
+                : res.error,
+            );
+          }
           qc.invalidateQueries({ queryKey: ["project", projectId] });
           qc.invalidateQueries({ queryKey: ["projects"] });
           return res.slug;

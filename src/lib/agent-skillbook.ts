@@ -406,6 +406,68 @@ export const SKILLBOOK: SkillDef[] = [
     ],
     proof: "Every step has a completion condition the user can verify.",
   },
+  // ------------------------------------------------------- professional sites
+  {
+    id: "working-site",
+    name: "Working sites, not mockups",
+    category: "quality",
+    teaches: "Every button, link and form on the finished site does something real.",
+    triggers: ["website", "landing page", "site", "web page", "homepage", "portfolio", "business site", "shop", "book", "contact"],
+    method: [
+      "Before writing markup, list every control the page will show: each nav link, each CTA button, each form field.",
+      "Give every one a real destination: a page that exists, an #id that exists, a tel:/mailto: link, or a form action.",
+      "Forms get data-bw-form=\"contact\" on the <form> tag. The platform then delivers the submission to the owner's inbox — never point a form at a blank action or javascript:void(0).",
+      "Internal pages are real files: /about.html, /menu.html, /contact.html. Link them relatively, so they work on the published address.",
+      "Never ship placeholder controls: no href=\"#\", no dead <button> without a handler, no 'coming soon' that lies.",
+      "Run the link check after the last write and fix every reported dead target.",
+    ],
+    proof: "Link check reports zero broken links, and each form on the site posts to the platform endpoint.",
+  },
+  {
+    id: "multi-page",
+    name: "Real site architecture",
+    category: "design",
+    teaches: "Structure a site the way a studio would: pages, shared shell, consistent navigation.",
+    triggers: ["website", "multi page", "pages", "about", "services", "menu", "pricing page", "blog", "sections"],
+    method: [
+      "Decide the page set from the business, not the template: home + 2-5 pages that a customer would actually open.",
+      "Keep the shell identical across pages (header, nav, footer) so the site feels like one place.",
+      "Give every page its own <title> and meta description — a shared title across pages reads as unfinished.",
+      "Assets live in /assets and are referenced relatively; never inline a megabyte of base64 into every page.",
+      "Add a 404.html that offers the way back home.",
+    ],
+    proof: "Every nav item resolves to a page with its own title, and the shell matches across pages.",
+  },
+  {
+    id: "pro-craft",
+    name: "Professional craft (not AI-looking)",
+    category: "design",
+    teaches: "Avoid the tells that make a site read as machine-made.",
+    triggers: ["professional", "premium", "agency", "real business", "high quality", "beautiful", "editorial", "brand", "custom"],
+    method: [
+      "Write real copy from the brief: the actual business name, city, prices, hours, phone. No 'Lorem ipsum', no 'Your Company', no 'Innovative solutions for the modern era'.",
+      "One type scale, two families at most, a restrained palette of 3-4 colours with a single accent.",
+      "Use asymmetry, generous negative space and a clear visual hierarchy instead of centred everything with a purple gradient.",
+      "Photography or illustration that matches the business; if there is no image, use typography and colour, not a generic stock gradient blob.",
+      "Motion is a detail: 150-300ms transitions that respond to the pointer, never endless floating animation.",
+      "Check contrast, tap-target size (44px) and line length (55-75 characters) before calling it done.",
+    ],
+    proof: "No placeholder text anywhere; palette, type scale and spacing are consistent across pages.",
+  },
+  {
+    id: "site-handoff",
+    name: "Site handoff and ownership",
+    category: "ops",
+    teaches: "Publish the site so the owner can run it themselves afterwards.",
+    triggers: ["publish", "deploy", "go live", "domain", "hand off", "handoff", "customize", "edit site", "my site"],
+    method: [
+      "Publish the file tree, not a screenshot: index.html plus every page and asset.",
+      "Tell the owner their address (<name>.blackwhole.online), where to edit files, where form messages land, and how to password-protect the site.",
+      "Keep the publish versioned so a bad edit can be rolled back in one click.",
+      "State plainly what still needs a manual step — a custom domain needs its DNS record pointed at us.",
+    ],
+    proof: "The site answers on its published address, and the owner console lists pages, messages and versions.",
+  },
 ];
 
 const BY_ID = new Map(SKILLBOOK.map((s) => [s.id, s]));

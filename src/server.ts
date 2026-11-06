@@ -41,6 +41,13 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // Published sites answer here, before React exists in the picture: their
+      // own HTML, their own status codes, their own form endpoint. Returning
+      // null means "this is the app", and the app renders as usual.
+      const { handleSiteRequest } = await import("./lib/site-platform.request.server");
+      const siteResponse = await handleSiteRequest(request);
+      if (siteResponse) return siteResponse;
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

@@ -1,0 +1,240 @@
+// Request-level glue for the site platform: decides whether a request belongs to
+// a published site, and answers it completely (HTML, assets, form posts, password
+// unlock) without touching the React app.
+
+import {
+  contentTypeFor,
+  escapeHtml,
+  extOf,
+  hasSiteAccess,
+  normalizeSitePath,
+  notFoundHtml,
+  passwordGateHtml,
+  pickFile,
+  prepareHtml,
+  recordSubmission,
+  resolveSite,
+  siteCookieValue,
+} from "./site-platform.server";
+
+const APP_HOST = "blackwhole.online";
+const SITE_PATH_PREFIX = "/s/";
+
+function isReservedHost(host: string): boolean {
+  const h = host.split(":")[0].toLowerCase();
+  return (
+    h === APP_HOST ||
+    h === `www.${APP_HOST}` ||
+    h === "localhost" ||
+    h.endsWith(".base44.com") ||
+    h.endsWith(".lovable.app") ||
+    h.endsWith(".lovableproject.com") ||
+    h.endsWith(".localhost")
+  );
+}
+
+type Route =
+  | { kind: "tenant"; slugHint: string | null; path: string; base: string }
+  | { kind: "path"; slug: string; path: string; base: string };
+
+function routeFor(url: URL, host: string): Route | null {
+  const safeHost = host.split(":")[0].toLowerCase();
+
+  // Custom domain or tenant subdomain.
+  if (!isReservedHost(safeHost)) {
+    return { kind: "tenant", slugHint: null, path: normalizeSitePath(url.pathname), base: "/" };
+  }
+  // /s/<slug>/rest… on the app host.
+  const pathname = url.pathname;
+  if (pathname === SITE_PATH_PREFIX.slice(0, -1)) return null;
+  if (pathname.startsWith(SITE_PATH_PREFIX)) {
+    const rest = pathname.slice(SITE_PATH_PREFIX.length);
+    const slash = rest.indexOf("/");
+    const slug = (slash === -1 ? rest : rest.slice(0, slash)).trim().toLowerCase();
+    if (!slug) return null;
+    const inner = slash === -1 ? "/" : rest.slice(slash);
+    return { kind: "path", slug, path: normalizeSitePath(inner), base: `${SITE_PATH_PREFIX}${slug}/` };
+  }
+  return null;
+}
+
+function html(body: string, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "x-frame-options": "SAMEORIGIN",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      ...extra,
+    },
+  });
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
+}
+
+/**
+ * Returns a Response when this request is a published site, or null when the
+ * app should handle it. Never throws: a broken site must not break the app.
+ */
+export async function handleSiteRequest(request: Request): Promise<Response | null> {
+  const url = new URL(request.url);
+  const host = request.headers.get("host") ?? url.host;
+  const route = routeFor(url, host);
+  if (!route) return null;
+
+  try {
+    const site = await resolveSite({
+      host: route.kind === "tenant" ? host : null,
+      slug: route.kind === "path" ? route.slug : route.slugHint,
+    });
+    if (!site) {
+      // A tenant host that resolves to nothing is a real 404, not the app.
+      if (route.kind === "tenant") {
+        return html(notFoundHtml("This site", "/"), 404);
+      }
+      return null;
+    }
+
+    const base = route.base;
+    const isSubmit = route.path.startsWith("/__bw/submit");
+    const isUnlock = route.path.startsWith("/__bw/unlock");
+    const origin = `${url.protocol}//${host}`;
+
+    // ---- Form submissions (this is what makes a "Contact us" button real) ----
+    if (isSubmit) {
+      if (request.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
+      if (site.access === "password" && !hasSiteAccess(request, site)) {
+        return json({ ok: false, error: "locked" }, 403);
+      }
+      const contentType = request.headers.get("content-type") ?? "";
+      let payload: Record<string, unknown> = {};
+      if (contentType.includes("application/json")) {
+        payload = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      } else {
+        const form = await request.formData().catch(() => null);
+        if (form) {
+          for (const [k, v] of form.entries()) {
+            payload[k] = typeof v === "string" ? v.slice(0, 4000) : "[file]";
+          }
+        }
+      }
+      // Honeypot: agents are told to add one; bots fill it.
+      if (typeof payload._gotcha === "string" && payload._gotcha.trim()) {
+        return json({ ok: true });
+      }
+      delete payload._gotcha;
+      const formName = url.searchParams.get("form") ?? "contact";
+      const result = await recordSubmission(site, formName, payload, request);
+      if (!result.ok) return json({ ok: false, error: "could not save" }, 500);
+      if ((request.headers.get("accept") ?? "").includes("text/html")) {
+        return html(
+          `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thanks — ${escapeHtml(site.name)}</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.6 ui-sans-serif,system-ui,sans-serif;background:#0b0b0c;color:#f5f2ec;text-align:center;padding:24px}a{color:#f5f2ec}</style>
+</head><body><main><h1 style="font-size:22px;margin:0 0 8px">Message sent</h1>
+<p style="color:#a1a1aa">Thanks — the site owner has it.</p>
+<p><a href="${base}">Back to the site</a></p></main></body></html>`,
+        );
+      }
+      return json({ ok: true });
+    }
+
+    // ---- Password unlock for private sites ----
+    if (isUnlock) {
+      if (request.method !== "POST") return html(passwordGateHtml(site, base), 405);
+      const form = await request.formData().catch(() => null);
+      const given = String(form?.get("password") ?? "");
+      const { verifySitePassword } = await import("./site-platform.server");
+      const ok = await verifySitePassword(given, site.passwordHash);
+      if (!ok) return html(passwordGateHtml(site, base, "That password is not right."), 401);
+      const cookie = `${`bw_site_${site.slug.replace(/[^a-z0-9_-]/gi, "")}`}=${siteCookieValue(
+        site.slug,
+        site.passwordHash ?? "",
+      )}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`;
+      return new Response(null, {
+        status: 303,
+        headers: { location: base, "set-cookie": cookie },
+      });
+    }
+
+    // ---- Access gate ----
+    if (!site.published && !hasSiteAccess(request, site)) {
+      // Unpublished sites are the owner's preview; visitors get a 404 unless the
+      // password gate was explicitly configured on a published site.
+      return html(notFoundHtml(site.name, base), 404);
+    }
+    if (site.access === "password" && site.passwordHash && !hasSiteAccess(request, site)) {
+      return html(passwordGateHtml(site, base), 401, { "cache-control": "no-store" });
+    }
+
+    // ---- Files ----
+    const filePath = route.path;
+    const content = pickFile(site.files, filePath === "/__bw/submit" ? "/" : filePath);
+
+    if (content === null) {
+      // SPA-style sites (single index.html) still handle unknown routes.
+      const index = pickFile(site.files, "/");
+      if (index !== null && /\.html?$/i.test(Object.keys(site.files).find((p) => site.files[p] === index) ?? "")) {
+        const indexPath = Object.keys(site.files).find((p) => site.files[p] === index) ?? "/index.html";
+        const body = prepareHtml(index, { base, slug: site.slug, filePath: indexPath });
+        return html(body, 200, { "cache-control": "no-store" });
+      }
+      const notFound = pickFile(site.files, "/404.html");
+      if (notFound) {
+        return html(prepareHtml(notFound, { base, slug: site.slug, filePath: "/404.html" }), 404);
+      }
+      return html(notFoundHtml(site.name, base), 404, { "cache-control": "no-store" });
+    }
+
+    const resolvedPath = Object.keys(site.files).find((p) => site.files[p] === content) ?? filePath;
+    const type = contentTypeFor(resolvedPath);
+    const isHtml = type.startsWith("text/html");
+
+    if (!isHtml) {
+      // Assets: cache hard, they are versioned by the publish that shipped them.
+      return new Response(content, {
+        status: 200,
+        headers: {
+          "content-type": type,
+          "cache-control": "public, max-age=3600",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    }
+
+    const prepared = prepareHtml(content, {
+      base,
+      slug: site.slug,
+      filePath: resolvedPath,
+    });
+
+    const seoHeaders: Record<string, string> = {
+      "cache-control": site.access === "password" ? "no-store" : "public, max-age=60",
+    };
+    if (site.access === "unlisted") seoHeaders["x-robots-tag"] = "noindex, follow";
+
+    // Real addresses get a canonical so search engines never credit the /s/ copy.
+    if (route.kind === "tenant") {
+      seoHeaders["x-bw-address"] = "subdomain";
+    } else if (site.subdomain) {
+      seoHeaders["link"] =
+        `<https://${site.subdomain}.${APP_HOST}${url.pathname.slice(base.length - 1)}>; rel="canonical"`;
+    }
+
+    // A missing extension on an asset path is a 404, not the homepage.
+    if (!extOf(resolvedPath) && route.path !== "/" && !prepared.includes("<html")) {
+      return html(notFoundHtml(site.name, base), 404);
+    }
+
+    return html(prepared, 200, seoHeaders);
+  } catch (error) {
+    console.error("[site-platform] request failed", error);
+    return null;
+  }
+}
