@@ -1,3 +1,4 @@
+import { HumanCheck } from "@/components/auth/HumanCheck";
 import { cn } from "@/lib/utils";
 import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle, useMemo, useCallback, createContext, Children } from "react";
 // Importing class-variance-authority for the built-in button component
@@ -247,6 +248,9 @@ type ModalStatus = 'closed' | 'loading' | 'error' | 'success' | 'emailconfirm' |
 
 export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }) {
   const navigate = useNavigate();
+  const [humanToken, setHumanToken] = useState("");
+  // Turnstile tokens are single use: a new widget per attempt.
+  const [humanKey, setHumanKey] = useState(0);
   const runSignUp = useServerFn(signUpSecure);
   const runSignIn = useServerFn(signInSecure);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
@@ -450,11 +454,13 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     setModalStatus('loading');
     try {
       const result = mode === "signup"
-        ? await runSignUp({ data: { email: email.trim(), password } })
-        : await runSignIn({ data: { email: email.trim(), password } });
+        ? await runSignUp({ data: { email: email.trim(), password, turnstileToken: humanToken } })
+        : await runSignIn({ data: { email: email.trim(), password, turnstileToken: humanToken } });
       if (!result.ok) {
         setModalErrorMessage(typeof result.error === "string" && result.error ? result.error : "Authentication failed. Please try again.");
         setModalStatus('error');
+        setHumanToken("");
+        setHumanKey((k) => k + 1);
         return;
       }
       if ((result as { needsEmailConfirm?: boolean }).needsEmailConfirm) {
@@ -783,6 +789,9 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                             </AnimatePresence>
                         </motion.div>}
                     </AnimatePresence>
+                    {authStep === 'password' && (
+                      <HumanCheck key={humanKey} onToken={setHumanToken} />
+                    )}
                     <AnimatePresence>
                         {authStep === 'confirmPassword' && mode === "signup" && <BlurFade key="confirm-password-field" className="w-full">
                             <div className="relative w-full">

@@ -36,6 +36,8 @@ const credentials = z.object({
     .email("Enter a valid email address."),
   password: z.string().min(1).max(200),
   displayName: z.string().trim().min(2).max(80).optional(),
+  /** Cloudflare Turnstile token from the widget on the form. */
+  turnstileToken: z.string().max(4096).optional(),
 });
 
 
@@ -69,8 +71,21 @@ export const signUpSecure = createServerFn({ method: "POST" })
       "./auth-guard.server"
     );
 
-    // Sign-up is rate limited per network so one machine cannot mint accounts.
     const ip = clientIp(getRequest().headers);
+    // Human check first: a bot should never reach the provider, and a real user
+    // who failed the widget gets a message they can act on.
+    {
+      const { verifyTurnstileToken } = await import("./site-gate.server");
+      const human = await verifyTurnstileToken(data.turnstileToken ?? "", ip);
+      if (!human) {
+        return {
+          ok: false,
+          error: "Security check failed. Complete the Cloudflare check and try again.",
+        };
+      }
+    }
+
+    // Sign-up is rate limited per network so one machine cannot mint accounts.
     if (await ipRateLimited(ip, 10, 60)) return { ok: false, error: TOO_MANY };
     await recordLoginAttempt(data.email, ip, false);
 
@@ -195,6 +210,16 @@ export const signInSecure = createServerFn({ method: "POST" })
     } = await import("./auth-guard.server");
 
     const ip = clientIp(getRequest().headers);
+    {
+      const { verifyTurnstileToken } = await import("./site-gate.server");
+      const human = await verifyTurnstileToken(data.turnstileToken ?? "", ip);
+      if (!human) {
+        return {
+          ok: false,
+          error: "Security check failed. Complete the Cloudflare check and try again.",
+        };
+      }
+    }
     if (await ipRateLimited(ip)) return { ok: false, error: TOO_MANY };
     const locked = await lockoutMinutesRemaining(data.email);
     if (locked > 0) {

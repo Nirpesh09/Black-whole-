@@ -42,8 +42,7 @@ import {
   noteAttempt,
   isPoolModelId,
 } from "@/lib/ai-router.server";
-import { getModelProvider, getModelProviderOptions, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
-import { getNvidiaKey } from "@/lib/ai-gateway.server";
+import { getModelProvider, getModelProviderOptions, getNvidiaKey, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
 import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { createProjectTools } from "@/lib/agent-project-tools";
@@ -603,24 +602,28 @@ export const Route = createFileRoute("/api/build-chat")({
         // prompt and picks the serving mode server-side (the client's model
         // field is ignored for house runs; BYOK passes through untouched).
         const priorTurns = countUserTurns(body.messages);
-        const routed = isGameProject
-          ? null
-          : resolveRoutedModelId(routedBody, {
-              prompt: routedLastUserText(body.messages),
-              isGame: false,
-              hasFiles: priorTurns > 1,
-              priorTurns,
-              access: { isPro, isOwner: !!isOwner, isPremium },
-            });
-        let modelId = isGameProject ? NVIDIA_GAME_MODEL_ID : routed!.modelId;
+        const routed = resolveRoutedModelId(routedBody, {
+          prompt: routedLastUserText(body.messages),
+          isGame: isGameProject,
+          hasFiles: priorTurns > 1,
+          priorTurns,
+          access: { isPro, isOwner: !!isOwner, isPremium },
+        });
+        // Game runs still prefer the NVIDIA game brain, but they are no longer
+        // welded to it: a missing key, a 429 or a dead endpoint used to leave a
+        // game run at 0% with no progress and no error the user could act on.
+        const gameBrainKeyed = isGameProject && !!getNvidiaKey();
+        let modelId = gameBrainKeyed ? NVIDIA_GAME_MODEL_ID : routed.modelId;
         // The run's ordered fallback chain: chain[0] IS the primary modelId;
         // later entries are only ever tried when the head provider fails
         // (the main-stream fallback loop and the brain's provider rotation
         // below). An empty router chain means every candidate was filtered
         // and modelId fell back to the default — a single-candidate chain.
         // Game runs never route: they serve on the NVIDIA game brain alone.
-        let runChain: string[] =
-          routed && routed.chain.length ? [...routed.chain] : [modelId];
+        let runChain: string[] = routed.chain.length ? [...routed.chain] : [routed.modelId];
+        if (gameBrainKeyed) {
+          runChain = [NVIDIA_GAME_MODEL_ID, ...runChain.filter((id) => id !== NVIDIA_GAME_MODEL_ID)];
+        }
         let byokRelease: (() => void) | null = null;
         // Game Builder with user's own NVIDIA key: route through their BYOK
         // connection instead of the platform key.

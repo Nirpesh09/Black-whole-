@@ -194,7 +194,7 @@ export function SiteGate({ children }: { children: ReactNode }) {
             // Re-trigger verification by remounting effect
             window.location.reload();
           }}
-          className="fixed bottom-4 right-4 z-[9999] flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-200 backdrop-blur-md transition-all hover:bg-amber-500/20"
+          className="fixed bottom-4 left-4 z-[60] flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200 backdrop-blur-md transition-all hover:bg-amber-500/20 sm:bottom-5 sm:left-5 sm:text-sm"
           title="Complete security verification"
         >
           <ShieldAlert className="h-4 w-4" />

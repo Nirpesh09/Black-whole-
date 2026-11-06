@@ -86,6 +86,9 @@ export async function probeAllProviders(): Promise<ProbeResult[]> {
   const gatewayClasses: Array<[string, string]> = [
     ["power", "Gateway · power"],
     ["max", "Gateway · max"],
+    // The game agent's brain. Probed like everything else so a dead NVIDIA
+    // endpoint shows up in health instead of as a game build stuck at 0%.
+    ["nvidia-game", "Game brain · NVIDIA NIM"],
   ];
   const results = await Promise.all([
     ...POOL_DEFS.map((p) => probePool(p.id, p.label, p.configured())),

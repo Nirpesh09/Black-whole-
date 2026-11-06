@@ -799,7 +799,7 @@ export function BuildChat({
             )}
             </PromptInputHeader>
 
-            <div className="relative">
+            <div className="relative z-20">
               <GhostSuggestion
                 text={followUps[0] ?? ""}
                 active={!busy && messages.length > 0}
