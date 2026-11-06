@@ -963,6 +963,7 @@ export const Route = createFileRoute("/api/build-chat")({
           ...(armedSkills.length ? [``, skillPromptBlock(armedSkills)] : []),
           ``,
           permanentSeoRule,
+          OPERATING_RULES,
           ...(durableAssetRule ? [``, durableAssetRule] : []),
           ``,
           `You have REAL tools and you must actually use them instead of guessing:`,

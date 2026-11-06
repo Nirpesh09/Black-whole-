@@ -46,6 +46,79 @@ export const CATEGORY_LABEL: Record<SkillCategory, string> = {
 };
 
 export const SKILLBOOK: SkillDef[] = [
+  // ------------------------------------------------- blueprint: platform depth
+  {
+    id: "entities-rls",
+    name: "Entities & access rules",
+    category: "engineering",
+    teaches: "Model the data, then enforce who can read and write each row in the database itself.",
+    triggers: ["entity", "entities", "rls", "row level", "access rule", "permission", "who can see", "who can edit", "tenant", "multi-tenant", "private data"],
+    method: [
+      "Name each entity, its fields and types, and the relationship between them in plain words.",
+      "Decide read and write access per row before writing the rule: owner, team, role, or public.",
+      "Remember the asymmetry: reads may compare and test arrays; writes only accept equality, literal lists, inequality with one value, or an ownership condition.",
+      "Lock any custom user field an access rule trusts against self-update, or users escalate their own role.",
+      "Admin visibility comes from a server-checked role, never from a flag the client can set.",
+    ],
+    proof: "A real write by the wrong user is refused, and the refusal is quoted.",
+  },
+  {
+    id: "server-functions",
+    name: "Server functions & jobs",
+    category: "engineering",
+    teaches: "Clean status codes, bounded concurrency, real timeouts, and resumable long jobs.",
+    triggers: ["function", "endpoint", "webhook", "job", "queue", "cron", "schedule", "background", "batch", "worker", "rate limit"],
+    method: [
+      "Handle expected 401 and 404 as normal outcomes so they never surface as a false 500.",
+      "Validate the payload with a schema and check authorisation on every privileged action.",
+      "Bound every external call with a timeout, retry 429 and 5xx with backoff, and cap the loop.",
+      "Batch parallel work in small groups and look records up by id list.",
+      "For anything long, persist a job row with status, cursor and error count, then resume from the cursor.",
+    ],
+    proof: "One real request returned its real status, error path included.",
+  },
+  {
+    id: "agent-design",
+    name: "In-app agents & workflows",
+    category: "ops",
+    teaches: "Turn a data event into an analysis, a write-back, or a notification a human can act on.",
+    triggers: ["agent", "workflow", "automation", "trigger", "notify", "digest", "enrich", "summarize automatically"],
+    method: [
+      "Pick the pattern: trigger then write back, trigger then notify, schedule then summarize, enrich then store, or parse then structure.",
+      "Give the agent the narrowest tool set that finishes the task, and a written instruction it can follow without you.",
+      "Handle the failure path explicitly: what the agent writes when it cannot decide, and who hears about it.",
+      "Keep long runs inside the chunk, log, resume pattern with a job record.",
+    ],
+    proof: "One real event produced one real record or message, visible end to end.",
+  },
+  {
+    id: "approval-guards",
+    name: "Approval guards",
+    category: "quality",
+    teaches: "Stop at irreversible actions and show the blast radius first.",
+    triggers: ["delete", "drop", "truncate", "send email", "send sms", "invite", "bulk", "all users", "production", "migrate", "irreversible"],
+    method: [
+      "Classify the action: reversible, destructive, or outward-facing.",
+      "For destructive or outward-facing work, preview the exact scope and count before executing.",
+      "Prefer the reversible form: soft delete, dry run, draft, staged migration.",
+      "Confirm once, then act; never ask again for the same approval within the turn.",
+    ],
+    proof: "The scope was shown and the action executed exactly once.",
+  },
+  {
+    id: "build-verification",
+    name: "Build verification",
+    category: "quality",
+    teaches: "Prove the change compiles, passes checks, and is visible in the running app.",
+    triggers: ["verify", "build", "typecheck", "type check", "lint", "test", "deploy", "ship", "make sure it works"],
+    method: [
+      "Run the real build and read the real output; quote the first failing line if it fails.",
+      "Run the type check and lint, and fix what they report instead of suppressing it.",
+      "Open the actual page or call the actual endpoint to confirm behaviour, not just compilation.",
+      "Report the commands, the results, and anything that could not run here.",
+    ],
+    proof: "Build and checks pass, and the behaviour was observed working.",
+  },
   // ------------------------------------------------------------- engineering
   {
     id: "debugging",
