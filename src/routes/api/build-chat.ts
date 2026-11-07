@@ -45,6 +45,11 @@ import {
 import { getModelProvider, getModelProviderOptions, getNvidiaKey, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
 import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
+// The build turn's operating contract. Without this import every build path
+// threw ReferenceError before the stream opened, so the chat showed
+// "Agent chat failed" and nothing was ever written. TypeScript flags it;
+// the bundler does not, which is why it shipped.
+import { OPERATING_RULES } from "@/lib/agent-operating-rules";
 import { createProjectTools } from "@/lib/agent-project-tools";
 // The Superagent's real browser and skills, in the build agent too.
 import {
