@@ -79,6 +79,12 @@ import type { PreviewState } from "@/lib/agent-preview.server";
 import { filterToolsForRun } from "@/lib/agent-tool-policy";
 import { previewErrorsPromptBlock } from "@/lib/preview-error-bridge";
 
+// The routed providers cap TOTAL tokens (prompt + completion) at 24k, so an
+// output budget anywhere near that is rejected with a 400 before a single
+// token streams. Stay comfortably under it: enough for one large file plus a
+// reply, never more than the smallest window accepts.
+const OUTPUT_TOKEN_CAP = 12000;
+
 type ChatBody = {
   messages?: UIMessage[];
   projectId?: string;
@@ -4444,7 +4450,7 @@ export const Route = createFileRoute("/api/build-chat")({
             // a smaller output budget and, if needed, only the tools a build
             // cannot work without. Without this, one size-rejection failed the
             // entire run on every provider in the chain.
-            let outputCap = 32768;
+            let outputCap = OUTPUT_TOKEN_CAP;
             let sizeReliefUsed = false;
             let toolsReliefUsed = false;
             let attemptTools: typeof tools = tools;
@@ -4559,7 +4565,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 );
               if (looksTooBig && !sizeReliefUsed) {
                 sizeReliefUsed = true;
-                outputCap = 8192;
+                outputCap = 4096;
                 attempt -= 1;
                 continue;
               }

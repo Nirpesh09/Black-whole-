@@ -273,6 +273,8 @@ OUTPUT FORMAT — follow exactly:
 - End the whole output with a line containing only: ===END===`;
 
 /** Tolerant parser for the ===FILE: path=== block format. */
+const OUTPUT_TOKEN_CAP = 12000;
+
 export function parseDelimitedFiles(text: string): { path: string; content: string }[] {
   const out: { path: string; content: string }[] = [];
   const re = /^===FILE:[ \t]*(.+?)[ \t]*===[ \t]*$/gm;
@@ -530,7 +532,7 @@ ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
           // A stalled pool stream must fail (and be retried / refunded), never
           // hang the run forever at "Building the site…".
           abortSignal: AbortSignal.timeout(300_000),
-          maxOutputTokens: 32768,
+          maxOutputTokens: OUTPUT_TOKEN_CAP,
           providerOptions: getModelProviderOptions(entry.modelId) as any,
           system,
           prompt:
@@ -660,7 +662,7 @@ Write the complete raw content of ${path} now — nothing else.`;
             // single file and keeps a stalled provider from eating the
             // caller's whole budget the way the 300s monolith did.
             abortSignal: AbortSignal.timeout(150_000),
-            maxOutputTokens: 32768,
+            maxOutputTokens: OUTPUT_TOKEN_CAP,
             providerOptions: getModelProviderOptions(entry.modelId) as any,
             system: fileSystem(path),
             prompt:
