@@ -4454,6 +4454,7 @@ export const Route = createFileRoute("/api/build-chat")({
             let sizeReliefs = 0;
             let estimatedPromptTokens = 0;
             let capUsed = 0;
+            const reliefTrail: string[] = [];
             let toolsReliefUsed = false;
             let attemptTools: typeof tools = tools;
             // The routed providers cap TOTAL tokens (prompt + reasoning + reply)
@@ -4466,8 +4467,10 @@ export const Route = createFileRoute("/api/build-chat")({
                   JSON.stringify(attemptTools).length) /
                   4,
               );
-              const reserve = body.reasoning === "expert" ? 3000 : 1200;
-              const room = 24000 - estPrompt - reserve;
+              // Real tokenizers came out ~8% denser than chars/4 on this prompt,
+              // so pad the estimate before deciding what is left for the reply.
+              const reserve = body.reasoning === "expert" ? 3000 : 1500;
+              const room = 24000 - Math.ceil(estPrompt * 1.2) - reserve;
               if (Number.isFinite(room)) {
                 outputCap = Math.max(1000, Math.min(OUTPUT_TOKEN_CAP, room));
               }
@@ -4584,7 +4587,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 /max_tokens|max output|maximum.{0,20}token|too large|too many tokens|context.{0,12}(length|window)|exceed|413|payload/i.test(
                   lastFailRaw,
                 );
-              if (looksTooBig && sizeReliefs < 3) {
+              if (looksTooBig && sizeReliefs < 4) {
                 // The provider told us exactly where the wall is: honour it and
                 // retry the same model with a budget that provably fits, rather
                 // than guessing a number and failing again.
@@ -4602,9 +4605,15 @@ export const Route = createFileRoute("/api/build-chat")({
                   Number.isFinite(window) && Number.isFinite(promptTokens)
                     ? Math.max(1500, window - promptTokens - 800)
                     : Math.max(1500, Math.floor(outputCap / 2));
-                if (nextCap >= outputCap) break;
+                if (nextCap >= outputCap) {
+                  // The provider's own numbers beat our estimate; if they still
+                  // do not fit, this model simply cannot take this prompt.
+                  reliefTrail.push(`no-room:${nextCap}>=${outputCap}`);
+                  break;
+                }
                 outputCap = nextCap;
                 sizeReliefs += 1;
+                reliefTrail.push(`cap:${outputCap}`);
                 attempt -= 1;
                 continue;
               }
@@ -4720,6 +4729,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     failStatus: lastFailStatus ?? null,
                     capUsed: capUsed || null,
                     estPromptTokens: estimatedPromptTokens || null,
+                    reliefs: reliefTrail.length ? reliefTrail.slice(-5).join(",") : null,
                     // Only when the caller explicitly asks (?diag=1) and they
                     // own this project: the raw failure text, so a broken run
                     // can be diagnosed from the client without server logs.
