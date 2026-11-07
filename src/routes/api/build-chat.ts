@@ -997,7 +997,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- manage_config: non-sensitive env configurations — list, add, delete. Never for passwords or API keys.`,
           `- check_database: database status, known tables, and per-project counts.`,
           `- check_monitoring: live health status and database latency.`,
-          `- run_security_scan: the security checklist with live RLS verification.`,
+          `- run_security_scan: scan the project's own files for real security problems (file:line findings with fixes). Platform protections it cannot measure come back "not tested" — never report them as passing.`,
           `- browser_open / browser_click / browser_type / browser_press_key / browser_scroll / browser_back / browser_extract: the REAL interactive browser — a cloud Chrome session (HyperBrowser) that you DRIVE. Open a URL, click elements by their index, type into inputs, scroll, go back, extract the full text. Sessions start in seconds. Use it whenever a task needs clicking, forms, menus or pagination — e.g. testing the user's own deployed site like a visitor. If the browser fails to start, fall back to browse_website and say so.`,
           `- take_screenshot: screenshot any public URL in the real browser and hand the image to the user — write the raw screenshot URL on its own line so it renders in chat. Use it whenever the user wants to SEE a page, especially their own published site.`,
           `- remember / recall_memory: durable long-term memory shared with your Superagent. Save durable facts, preferences and decisions with remember; recall_memory when the user references earlier context.`,
@@ -2028,7 +2028,7 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
 
-          ...createProjectTools({ supabase, pid, uid, emitStep: emitStep as never }),
+          ...createProjectTools({ supabase, pid, uid, emitStep: emitStep as never, loadFiles }),
           review_brief: tool({
             description:
               "FIRST step of every build or change request — call it exactly once, instead of separate scoring, enhancing and analysing steps. Grades the brief 0-100 and ALWAYS returns the enriched final brief, the stack, and the full design analysis (filling gaps with sensible defaults). Advisory only — never blocks the build.",

@@ -3,11 +3,14 @@
 // called STRIPE_KEY". Wired to the same tables/backends as the ToolsPanel UI.
 import { tool } from "ai";
 import { z } from "zod";
+import { auditProjectFiles } from "./agent-security-audit";
 
 type Ctx = {
   supabase: any;
   pid: string;
   uid: string;
+  /** The project's current files, for the code-level security scan. */
+  loadFiles?: () => Promise<{ path: string; content: string }[]>;
   emitStep: (step: {
     id: string;
     label: string;
@@ -43,7 +46,7 @@ const SECURITY_CHECKS = [
   { label: "Input validation", detail: "Zod schemas on all mutations" },
 ];
 
-export function createProjectTools({ supabase, pid, uid, emitStep }: Ctx) {
+export function createProjectTools({ supabase, pid, uid, emitStep, loadFiles }: Ctx) {
   return {
     manage_secret: tool({
       description:
@@ -231,37 +234,55 @@ export function createProjectTools({ supabase, pid, uid, emitStep }: Ctx) {
 
     run_security_scan: tool({
       description:
-        "Run the project's security checklist: RLS policies, secret encryption, rate limiting, SSRF protection, bot protection, input validation. Returns each check with pass status. Use when the user asks for a security scan or audit.",
+        "Scan THIS project's own files for real security problems (hard-coded secret keys, admin keys in browser code, eval, raw HTML injection, tokens in browser storage, insecure forms and links) and report each finding with file:line and a fix. Also lists the platform protections it cannot measure as 'not tested'. Use when the user asks for a security scan/audit, and before publishing a site that handles user data.",
       inputSchema: z.object({}),
       execute: async () => {
         const id = `sec-${crypto.randomUUID().slice(0, 8)}`;
-        emitStep({ id, label: "Running security scan", status: "running", phase: "command" });
+        emitStep({ id, label: "Scanning the project for security problems", status: "running", phase: "command" });
         try {
-          // Verify RLS is actually on for the user tables we can probe.
+          const files = loadFiles ? await loadFiles() : [];
+          const { findings, filesScanned } = auditProjectFiles(files);
+
+          // Observed fact only: reads scoped to this project succeeded for the
+          // signed-in owner. That does not prove cross-user isolation.
           const probes = await Promise.all(
             ["project_secrets", "project_configs"].map((t) =>
               supabase.from(t).select("id", { count: "exact", head: true }).eq("project_id", pid).limit(1),
             ),
           );
-          const rlsOk = probes.every((p) => !p.error);
-          const checks = SECURITY_CHECKS.map((c, i) => ({
-            ...c,
-            // The first check is verified live; the rest are code-level guarantees.
-            passing: i === 0 ? rlsOk : true,
-          }));
-          const failed = checks.filter((c) => !c.passing);
+          const ownerReadsOk = probes.every((p) => !p.error);
+          const platform = SECURITY_CHECKS.map((c) => ({ ...c, status: "not_tested" as const }));
+
+          const high = findings.filter((f) => f.severity === "high").length;
+          const medium = findings.filter((f) => f.severity === "medium").length;
+          const low = findings.length - high - medium;
+          const counts = [
+            high ? `${high} high` : "",
+            medium ? `${medium} medium` : "",
+            low ? `${low} low` : "",
+          ]
+            .filter(Boolean)
+            .join(", ");
           emitStep({
             id,
-            label: failed.length ? `${failed.length} check(s) failing` : "Security scan complete — all checks passing",
-            status: failed.length ? "error" : "done",
+            label: findings.length
+              ? `Security scan found ${findings.length} issue${findings.length === 1 ? "" : "s"} (${counts})`
+              : `Security scan: no issues in ${filesScanned} file${filesScanned === 1 ? "" : "s"}`,
+            detail: findings
+              .slice(0, 8)
+              .map((f) => `${f.severity.toUpperCase()} ${f.file}:${f.line} — ${f.title}`)
+              .join("\n"),
+            status: high ? "error" : "done",
             phase: "command",
           });
           return {
-            checks,
-            summary:
-              failed.length === 0
-                ? `Security scan complete: all ${checks.length} checks passing.`
-                : `Security scan: ${failed.length} check(s) failing — ${failed.map((f) => f.label).join(", ")}.`,
+            filesScanned,
+            findings: findings.slice(0, 40),
+            ownerScopedReads: ownerReadsOk ? "succeeded" : "failed",
+            platformProtections: platform,
+            summary: findings.length
+              ? `Scanned ${filesScanned} files: ${findings.length} issue(s) (${counts}). Fix high and medium issues with apply_patch, then re-scan. Platform protections were not tested by this scan.`
+              : `Scanned ${filesScanned} files: no code-level issues found. Platform protections (row-level security isolation, rate limits, bot protection) were not tested by this scan — say so rather than calling them passing.`,
           };
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);

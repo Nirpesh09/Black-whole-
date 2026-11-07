@@ -36,6 +36,14 @@ import { UserMenu } from "@/components/cosmic/user-menu";
 import { MadeWithCosmic } from "@/components/cosmic/made-with-cosmic";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 import { injectXray, xrayPromptFor, type XrayEditRequest } from "@/components/workspace/xray";
+import {
+  injectPreviewErrorBridge,
+  mergePreviewError,
+  normalizePreviewError,
+  PREVIEW_BOOT_MESSAGE,
+  PREVIEW_ERROR_MESSAGE,
+  type PreviewError,
+} from "@/lib/preview-error-bridge";
 import { ProjectSwitcher } from "@/components/workspace/ProjectSwitcher";
 import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 import { GithubDialog } from "@/components/github/GithubDialog";
@@ -133,7 +141,33 @@ function Workspace() {
 
   // X-Ray: only inject the picking script while the mode is on, so the preview
   // stays byte-identical to the real site otherwise.
-  const previewDoc = useMemo(() => (xrayOn ? injectXray(html) : html), [html, xrayOn]);
+  // The error bridge reports the preview's runtime errors back to the chat.
+  const previewDoc = useMemo(() => {
+    const withBridge = injectPreviewErrorBridge(html);
+    return xrayOn ? injectXray(withBridge) : withBridge;
+  }, [html, xrayOn]);
+
+  // Errors the CURRENT preview load reported. Each new page load announces
+  // itself (boot) and starts a fresh list, so fixed errors never linger.
+  const [previewErrors, setPreviewErrors] = useState<PreviewError[]>([]);
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const frame = previewFrameRef.current;
+      if (!frame || e.source !== frame.contentWindow) return;
+      const d = e.data as { type?: unknown; error?: unknown } | null;
+      if (!d || typeof d !== "object") return;
+      if (d.type === PREVIEW_BOOT_MESSAGE) {
+        setPreviewErrors((current) => (current.length ? [] : current));
+        return;
+      }
+      if (d.type !== PREVIEW_ERROR_MESSAGE) return;
+      const err = normalizePreviewError(d.error);
+      if (err) setPreviewErrors((current) => mergePreviewError(current, err));
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
+  const dismissPreviewErrors = useCallback(() => setPreviewErrors([]), []);
 
   const projectQ = useQuery({
     queryKey: ["project", projectId],
@@ -450,6 +484,8 @@ function Workspace() {
             onBusyChange={onBusyChange}
             onVerifiedEdit={onVerifiedEdit}
             onActivityChange={setActivity}
+            previewErrors={previewErrors}
+            onDismissPreviewErrors={dismissPreviewErrors}
             onOpenActivity={(a, p) => {
               setActivity(a);
               setActivityParts(p ?? []);
