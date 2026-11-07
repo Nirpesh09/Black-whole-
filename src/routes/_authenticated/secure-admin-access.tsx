@@ -294,7 +294,7 @@ function SecureAdminAccess() {
         ? "VPN detected"
         : state.gate === "host"
           ? "Wrong address"
-          : state.gate === "allowlist"
+          : String(state.gate) === "allowlist"
             ? "Account not permitted"
             : "Browser not approved";
     return (

@@ -43,6 +43,7 @@ import {
   isPoolModelId,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions, getNvidiaKey, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
+import { OPERATING_RULES } from "@/lib/agent-operating-rules";
 import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { createProjectTools } from "@/lib/agent-project-tools";
