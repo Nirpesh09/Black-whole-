@@ -4314,6 +4314,11 @@ export const Route = createFileRoute("/api/build-chat")({
         // Set when the underlying stream fails; onFinish persists it so history
         // never shows a prompt with no outcome.
         let streamErrorMessage: string | null = null;
+        // Diagnostics: the last provider HTTP status (a number only — never a
+        // provider name, model id or response body). Read by the run summary so
+        // a failure can be diagnosed without server logs.
+        let lastFailStatus: number | undefined;
+        let lastFailRaw = "";
         // Every candidate that failed, in the order it was tried. Server log
         // only — NEVER shown to the user: the switch between providers is
         // fully silent, and the user-facing error (describeAiError) never
@@ -4432,6 +4437,14 @@ export const Route = createFileRoute("/api/build-chat")({
             // the run) apart from a real provider error (the drain settles
             // the run failed and refunds).
             let streamAbort: AbortSignal | null = null;
+            // Room to retreat when a provider rejects the request as too big:
+            // a smaller output budget and, if needed, only the tools a build
+            // cannot work without. Without this, one size-rejection failed the
+            // entire run on every provider in the chain.
+            let outputCap = 32768;
+            let sizeReliefUsed = false;
+            let toolsReliefUsed = false;
+            let attemptTools: typeof tools = tools;
             // Whether the failure that ended this round is a temporary one the
             // drain should retry from the last checkpoint instead of failing.
             let transientFailure = false;
@@ -4440,6 +4453,10 @@ export const Route = createFileRoute("/api/build-chat")({
               const attemptStartedAt = Date.now();
               streamAbort = AbortSignal.timeout(600_000);
               transientFailure = false;
+              // A later attempt that actually serves the run must not inherit
+              // the previous attempt's error, or a successful retry is thrown
+              // away and the run is reported failed.
+              streamErrorMessage = null;
               let provider;
               try {
                 provider = getModelProvider(attemptModelId);
@@ -4453,10 +4470,10 @@ export const Route = createFileRoute("/api/build-chat")({
               if (provider) {
                 const result = streamText({
                   model: provider,
-                  maxOutputTokens: 32768,
+                  maxOutputTokens: outputCap,
                   system,
                   messages: modelMessages,
-                  tools,
+                  tools: attemptTools,
                   stopWhen: stepCountIs(150),
                   providerOptions: getModelProviderOptions(
                     attemptModelId,
@@ -4478,6 +4495,16 @@ export const Route = createFileRoute("/api/build-chat")({
                       // describeAiError) — the user only ever sees that the
                       // run failed, never which backend failed or was tried.
                       streamErrorMessage = failure.message;
+                      lastFailStatus = failure.status;
+                      lastFailRaw = [
+                        typeof (error as { responseBody?: unknown })?.responseBody === "string"
+                          ? String((error as { responseBody?: string }).responseBody)
+                          : "",
+                        error instanceof Error ? error.message : String(error ?? ""),
+                      ]
+                        .filter(Boolean)
+                        .join(" ")
+                        .slice(0, 600);
                       transientFailure = isTransientAiFailure(
                         failure,
                         error instanceof Error ? error.message : String(error ?? ""),
@@ -4518,6 +4545,44 @@ export const Route = createFileRoute("/api/build-chat")({
               const retryable = transientFailure
                 ? hasNextCandidate
                 : failedFast && noDurableWork && hasNextCandidate;
+              // A "too big" rejection is ours to fix, not the provider's: retry
+              // the same model with a smaller output budget, then with only the
+              // essential tools, before treating the run as failed.
+              const looksTooBig =
+                /max_tokens|max output|maximum.{0,20}token|too large|too many tokens|context.{0,12}(length|window)|exceed|413|payload/i.test(
+                  lastFailRaw,
+                );
+              if (looksTooBig && !sizeReliefUsed) {
+                sizeReliefUsed = true;
+                outputCap = 8192;
+                attempt -= 1;
+                continue;
+              }
+              if (looksTooBig && !toolsReliefUsed) {
+                toolsReliefUsed = true;
+                const ESSENTIAL = [
+                  "review_brief",
+                  "propose_plan",
+                  "update_tasks",
+                  "list_files",
+                  "read_file",
+                  "write_file",
+                  "apply_patch",
+                  "run_checks",
+                  "build_website",
+                  "ask_clarification",
+                ];
+                const subset = Object.fromEntries(
+                  Object.entries(tools as Record<string, unknown>).filter(([name]) =>
+                    ESSENTIAL.includes(name),
+                  ),
+                ) as typeof tools;
+                if (Object.keys(subset).length > 0) {
+                  attemptTools = subset;
+                  attempt -= 1;
+                  continue;
+                }
+              }
               if (!retryable) break;
               if (transientFailure && !noDurableWork) {
                 // Work has already landed and the conversation is long: a fresh
@@ -4602,6 +4667,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     confidence,
                     intentLabel: intentLabel[intent],
                     durationMs: Date.now() - runStartedAt,
+                    failStatus: lastFailStatus ?? null,
                     tasks: runTasks,
                     filesChanged: changed.map(([path, d]) => ({ path, ...d })),
                     added: changed.filter(([, d]) => d.status === "added").length,
