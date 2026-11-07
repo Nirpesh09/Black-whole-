@@ -4451,28 +4451,36 @@ export const Route = createFileRoute("/api/build-chat")({
             // cannot work without. Without this, one size-rejection failed the
             // entire run on every provider in the chain.
             let outputCap = OUTPUT_TOKEN_CAP;
+            let sizeReliefs = 0;
+            let estimatedPromptTokens = 0;
+            let capUsed = 0;
+            let toolsReliefUsed = false;
+            let attemptTools: typeof tools = tools;
             // The routed providers cap TOTAL tokens (prompt + reasoning + reply)
             // at 24k, and the build prompt is large. Size the reply from what is
             // actually left instead of sending a budget the provider will reject.
             {
               const estPrompt = Math.ceil(
-                (String(system).length + JSON.stringify(modelMessages).length) / 4,
+                (String(system).length +
+                  JSON.stringify(modelMessages).length +
+                  JSON.stringify(attemptTools).length) /
+                  4,
               );
-              const reserve = body.reasoning === "expert" ? 2500 : 900;
+              const reserve = body.reasoning === "expert" ? 3000 : 1200;
               const room = 24000 - estPrompt - reserve;
-              if (estPrompt > 6000 && Number.isFinite(room)) {
-                outputCap = Math.max(1200, Math.min(OUTPUT_TOKEN_CAP, room));
+              if (Number.isFinite(room)) {
+                outputCap = Math.max(1000, Math.min(OUTPUT_TOKEN_CAP, room));
               }
+              estimatedPromptTokens = estPrompt;
             }
-            let sizeReliefs = 0;
-            let toolsReliefUsed = false;
-            let attemptTools: typeof tools = tools;
+
             // Whether the failure that ended this round is a temporary one the
             // drain should retry from the last checkpoint instead of failing.
             let transientFailure = false;
             for (let attempt = 0; attempt < candidates.length; attempt++) {
               const attemptModelId = candidates[attempt];
               const attemptStartedAt = Date.now();
+              capUsed = outputCap;
               streamAbort = AbortSignal.timeout(600_000);
               transientFailure = false;
               // A later attempt that actually serves the run must not inherit
@@ -4710,6 +4718,8 @@ export const Route = createFileRoute("/api/build-chat")({
                     intentLabel: intentLabel[intent],
                     durationMs: Date.now() - runStartedAt,
                     failStatus: lastFailStatus ?? null,
+                    capUsed: capUsed || null,
+                    estPromptTokens: estimatedPromptTokens || null,
                     // Only when the caller explicitly asks (?diag=1) and they
                     // own this project: the raw failure text, so a broken run
                     // can be diagnosed from the client without server logs.
