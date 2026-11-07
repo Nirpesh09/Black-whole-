@@ -127,6 +127,28 @@ export const Route = createFileRoute("/api/superagent-chat")({
           userId = user.id;
         }
 
+        {
+          const { enforceModeration, screenMessage } = await import("@/lib/moderation.server");
+          const blocked = await enforceModeration(supabase, userId);
+          if (blocked) return blocked;
+          const inbound = lastUserText(messages);
+          if (inbound) {
+            const { data: me } = await supabase.auth.getUser();
+            const verdict = await screenMessage({
+              userId,
+              email: me?.user?.email ?? null,
+              text: inbound,
+              surface: "superagent-chat",
+            });
+            if (verdict.banned) {
+              return new Response(
+                "You are banned by the agent. This account can no longer use Black Whole.",
+                { status: 403 },
+              );
+            }
+          }
+        }
+
         const [{ data: sub }, { data: isOwner }] = await Promise.all([
           supabase.from("subscriptions").select("status").eq("user_id", userId).maybeSingle(),
           supabase.rpc("is_owner", { _user_id: userId }),

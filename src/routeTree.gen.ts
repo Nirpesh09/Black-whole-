@@ -69,6 +69,7 @@ import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-c
 import { Route as ApiTelegramBridgeRouteImport } from './routes/api/telegram-bridge'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram-webhook'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
+import { Route as ApiWatcherEnforceRouteImport } from './routes/api/watcher-enforce'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
 import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
@@ -439,6 +440,11 @@ const ApiTelegramWebhookRoute = ApiTelegramWebhookRouteImport.update({
 const ApiUpdateEmailRoute = ApiUpdateEmailRouteImport.update({
   id: '/api/update-email',
   path: '/api/update-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWatcherEnforceRoute = ApiWatcherEnforceRouteImport.update({
+  id: '/api/watcher-enforce',
+  path: '/api/watcher-enforce',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthGithubRoute = AuthGithubRouteImport.update({
@@ -862,6 +868,7 @@ export interface FileRoutesByFullPath {
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
   '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
+  '/api/watcher-enforce': typeof ApiWatcherEnforceRoute
   '/auth/github': typeof AuthGithubRoute
   '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -990,6 +997,7 @@ export interface FileRoutesByTo {
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
   '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
+  '/api/watcher-enforce': typeof ApiWatcherEnforceRoute
   '/auth/github': typeof AuthGithubRoute
   '/auth/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -1122,6 +1130,7 @@ export interface FileRoutesById {
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
   '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
+  '/api/watcher-enforce': typeof ApiWatcherEnforceRoute
   '/auth_/github': typeof AuthGithubRoute
   '/auth_/google': typeof AuthGoogleRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -1254,6 +1263,7 @@ export interface FileRouteTypes {
     | '/api/telegram-bridge'
     | '/api/telegram-webhook'
     | '/api/update-email'
+    | '/api/watcher-enforce'
     | '/auth/github'
     | '/auth/google'
     | '/blog/$slug'
@@ -1382,6 +1392,7 @@ export interface FileRouteTypes {
     | '/api/telegram-bridge'
     | '/api/telegram-webhook'
     | '/api/update-email'
+    | '/api/watcher-enforce'
     | '/auth/github'
     | '/auth/google'
     | '/blog/$slug'
@@ -1513,6 +1524,7 @@ export interface FileRouteTypes {
     | '/api/telegram-bridge'
     | '/api/telegram-webhook'
     | '/api/update-email'
+    | '/api/watcher-enforce'
     | '/auth_/github'
     | '/auth_/google'
     | '/blog/$slug'
@@ -1634,6 +1646,7 @@ export interface RootRouteChildren {
   ApiTelegramBridgeRoute: typeof ApiTelegramBridgeRoute
   ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
+  ApiWatcherEnforceRoute: typeof ApiWatcherEnforceRoute
   AuthGithubRoute: typeof AuthGithubRoute
   AuthGoogleRoute: typeof AuthGoogleRoute
   BlogSlugRoute: typeof BlogSlugRoute
@@ -2080,6 +2093,13 @@ declare module '@tanstack/react-router' {
       path: '/api/update-email'
       fullPath: '/api/update-email'
       preLoaderRoute: typeof ApiUpdateEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/watcher-enforce': {
+      id: '/api/watcher-enforce'
+      path: '/api/watcher-enforce'
+      fullPath: '/api/watcher-enforce'
+      preLoaderRoute: typeof ApiWatcherEnforceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth_/github': {
@@ -2759,6 +2779,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTelegramBridgeRoute: ApiTelegramBridgeRoute,
   ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
+  ApiWatcherEnforceRoute: ApiWatcherEnforceRoute,
   AuthGithubRoute: AuthGithubRoute,
   AuthGoogleRoute: AuthGoogleRoute,
   BlogSlugRoute: BlogSlugRoute,

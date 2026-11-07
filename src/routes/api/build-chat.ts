@@ -479,6 +479,32 @@ export const Route = createFileRoute("/api/build-chat")({
           userId = user.id;
         }
 
+        // ---- Moderation: a banned account never reaches a model ----
+        // The AccountGate only hides the UI; this is the API-level truth, and
+        // it runs before credits, routing or streaming.
+        {
+          const { enforceModeration, screenMessage } = await import("@/lib/moderation.server");
+          const blocked = await enforceModeration(supabase, userId as string);
+          if (blocked) return blocked;
+
+          const inbound = routedLastUserText(messages);
+          if (inbound) {
+            const { data: me } = await supabase.auth.getUser();
+            const verdict = await screenMessage({
+              userId: userId as string,
+              email: me?.user?.email ?? null,
+              text: inbound,
+              surface: "build-chat",
+            });
+            if (verdict.banned) {
+              return new Response(
+                "You are banned by the agent. This account can no longer use Black Whole.",
+                { status: 403 },
+              );
+            }
+          }
+        }
+
         // ---- What the agent has learned about this user (approved rows only) ----
         let learnedBlock = "";
         try {
