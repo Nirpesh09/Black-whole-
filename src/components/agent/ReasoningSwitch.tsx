@@ -1,0 +1,182 @@
+import { useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Brain, Check, Zap, Sparkles, Flame } from "lucide-react";
+import type { ReasoningLevel } from "@/hooks/use-build-preferences";
+import { useSubscription } from "@/hooks/useSubscription";
+import { useIdentity } from "@/components/identity/user-identity";
+
+/**
+ * Reasoning depth — Low / Medium / High.
+ *
+ * Shown to Pro and Ultra (Premium) members only; free accounts never see it,
+ * because the deep routes are paid routes.
+ *
+ * The three levels are the real routing levels the backend already uses:
+ *   standard -> fast chain, low effort
+ *   deep     -> balanced chain, medium effort  (recommended)
+ *   expert   -> strongest chain, maximum effort for every model, most credits
+ */
+export const REASONING_MODES: {
+  id: ReasoningLevel;
+  label: string;
+  blurb: string;
+  cost: string;
+  icon: typeof Zap;
+  recommended?: boolean;
+}[] = [
+  {
+    id: "standard",
+    label: "Low",
+    blurb: "Fastest answers. Good for small edits and quick questions.",
+    cost: "Lightest on credits",
+    icon: Zap,
+  },
+  {
+    id: "deep",
+    label: "Medium",
+    blurb: "Thinks before it writes. The right choice for most builds.",
+    cost: "Balanced credits",
+    icon: Sparkles,
+    recommended: true,
+  },
+  {
+    id: "expert",
+    label: "High",
+    blurb: "Runs our strongest models at full effort — plans, checks and repairs more.",
+    cost: "Exhausts the most credits",
+    icon: Flame,
+  },
+];
+
+export function ReasoningSwitch({
+  value,
+  onChange,
+  align = "left",
+  className = "",
+}: {
+  value: ReasoningLevel;
+  onChange: (level: ReasoningLevel) => void;
+  align?: "left" | "right";
+  className?: string;
+}) {
+  const { isPro, isPremium, loading } = useSubscription();
+  const identity = useIdentity();
+  const staffOwner = identity.tier === "owner";
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const current = REASONING_MODES.find((m) => m.id === value) ?? REASONING_MODES[1];
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  // Pro and Ultra only. Nothing renders for free accounts (and nothing
+  // flashes while the plan is still loading).
+  if (loading) return null;
+  if (!isPro && !isPremium && !staffOwner) return null;
+
+  const CurrentIcon = current.icon;
+
+  return (
+    <div ref={rootRef} className={`relative ${className}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={`Reasoning: ${current.label}`}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+          value === "expert"
+            ? "border-amber-300/70 bg-amber-50 text-amber-700"
+            : "border-border bg-transparent text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+        }`}
+      >
+        <Brain className="h-3.5 w-3.5" />
+        <span>{current.label}</span>
+        <CurrentIcon className="h-3 w-3 opacity-70" />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            role="listbox"
+            aria-label="Reasoning level"
+            className={`absolute z-50 mt-2 w-[300px] overflow-hidden rounded-2xl border border-border bg-popover p-1.5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.45)] ${
+              align === "right" ? "right-0" : "left-0"
+            }`}
+          >
+            <p className="px-2.5 pb-1.5 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Reasoning depth
+            </p>
+            {REASONING_MODES.map((m) => {
+              const Icon = m.icon;
+              const active = value === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    onChange(m.id);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                    active ? "bg-muted" : "hover:bg-muted/60"
+                  }`}
+                >
+                  <Icon
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${
+                      m.id === "expert" ? "text-amber-500" : "text-foreground/60"
+                    }`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[13px] font-semibold text-foreground">{m.label}</span>
+                      {m.recommended && (
+                        <span className="rounded-full bg-emerald-100 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-emerald-700">
+                          Recommended
+                        </span>
+                      )}
+                      {active && <Check className="ml-auto h-3.5 w-3.5 text-foreground" />}
+                    </span>
+                    <span className="mt-0.5 block text-[11.5px] leading-4 text-muted-foreground">
+                      {m.blurb}
+                    </span>
+                    <span
+                      className={`mt-0.5 block text-[10.5px] font-medium ${
+                        m.id === "expert" ? "text-amber-600" : "text-muted-foreground/80"
+                      }`}
+                    >
+                      {m.cost}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+            <p className="mt-1 rounded-xl bg-muted/50 px-2.5 py-2 text-[10.5px] leading-4 text-muted-foreground">
+              High runs the best models on the platform at their maximum effort and can use
+              several times the credits of Medium on the same task.
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

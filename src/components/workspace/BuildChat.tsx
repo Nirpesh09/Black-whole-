@@ -47,6 +47,7 @@ import {
   useFollowUps,
 } from "@/components/workspace/FollowUpSuggestions";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
+import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
 import {
   PlanCard,
   plansFromParts,
@@ -263,7 +264,12 @@ export function BuildChat({
   const seededRef = useRef(false);
   const resumedRef = useRef(false);
   const [runStart, setRunStart] = useState<number | undefined>(undefined);
-  const { mode: buildMode, setMode: setBuildMode, reasoning } = useBuildPreferences();
+  const {
+    mode: buildMode,
+    setMode: setBuildMode,
+    reasoning,
+    setReasoning,
+  } = useBuildPreferences();
 
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
@@ -857,6 +863,7 @@ export function BuildChat({
                     </Button>
                   ))}
                 </div>
+                <ReasoningSwitch value={reasoning} onChange={setReasoning} />
                 <CreditPill />
                 <ComposerPlusMenu
                   onPrompt={(t) => {

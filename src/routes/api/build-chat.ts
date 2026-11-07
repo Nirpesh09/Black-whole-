@@ -4451,6 +4451,19 @@ export const Route = createFileRoute("/api/build-chat")({
             // cannot work without. Without this, one size-rejection failed the
             // entire run on every provider in the chain.
             let outputCap = OUTPUT_TOKEN_CAP;
+            // The routed providers cap TOTAL tokens (prompt + reasoning + reply)
+            // at 24k, and the build prompt is large. Size the reply from what is
+            // actually left instead of sending a budget the provider will reject.
+            {
+              const estPrompt = Math.ceil(
+                (String(system).length + JSON.stringify(modelMessages).length) / 4,
+              );
+              const reserve = body.reasoning === "expert" ? 2500 : 900;
+              const room = 24000 - estPrompt - reserve;
+              if (estPrompt > 6000 && Number.isFinite(room)) {
+                outputCap = Math.max(1200, Math.min(OUTPUT_TOKEN_CAP, room));
+              }
+            }
             let sizeReliefs = 0;
             let toolsReliefUsed = false;
             let attemptTools: typeof tools = tools;

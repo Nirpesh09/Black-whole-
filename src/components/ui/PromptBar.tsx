@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hooks/use-build-preferences";
 import { cn } from "@/lib/utils";
+import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
 
 // Emergent-style box: big textarea, build-type tabs overlapping the top edge,
 // a minimal bottom toolbar (+ / mic / send), and everything else — build mode,
@@ -472,7 +473,7 @@ export function PromptBar({
               </div>
             </div>
 
-            {/* Reasoning level */}
+            {/* Reasoning level — Pro and Ultra only, Low / Medium / High */}
             <div className="flex flex-col gap-2 border-b border-border/50 py-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-[13px] font-medium">Reasoning level</div>
@@ -480,29 +481,8 @@ export function PromptBar({
                   {REASONING_OPTIONS.find((r) => r.id === reasoning)?.hint}
                 </div>
               </div>
-              <div className="flex gap-1 rounded-full border border-border p-1">
-                {REASONING_OPTIONS.map((r) => {
-                  const Icon = REASONING_META[r.id];
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      aria-pressed={reasoning === r.id}
-                      title={r.hint}
-                      onClick={() => setReasoning(r.id)}
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
-                        reasoning === r.id
-                          ? "bg-foreground text-background shadow-sm"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <Icon size={14} />
-                      {r.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <ReasoningSwitch value={reasoning} onChange={setReasoning} align="right" />
+
             </div>
 
             {/* Layout */}
