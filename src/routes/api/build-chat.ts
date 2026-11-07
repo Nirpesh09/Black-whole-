@@ -2122,14 +2122,43 @@ export const Route = createFileRoute("/api/build-chat")({
             inputSchema: z.object({ prompt: z.string() }),
             execute: async ({ prompt }: { prompt: string }) => {
               setPhase("plan", "Reviewing the brief");
-              const { reviewBrief } = await import("@/lib/agent-brain.server");
-              const review = await reviewBrief({
-                prompt,
-                projectName: project.name,
-                existingFiles: existingFiles.map((f) => f.path),
-                modelId,
-                isGame: isGameProject,
-              });
+              // The brief review is advice, not a gate — and it runs its own
+              // model call. If that call fails (busy provider, tight window),
+              // the build must still proceed instead of dying on step one.
+              let review: Awaited<
+                ReturnType<typeof import("@/lib/agent-brain.server")["reviewBrief"]>
+              >;
+              try {
+                const { reviewBrief } = await import("@/lib/agent-brain.server");
+                review = await reviewBrief({
+                  prompt,
+                  projectName: project.name,
+                  existingFiles: existingFiles.map((f) => f.path),
+                  modelId,
+                  isGame: isGameProject,
+                });
+              } catch (reviewError) {
+                console.error("[build-chat] brief review failed, continuing", reviewError);
+                review = {
+                  score: 75,
+                  questions: [],
+                  enhanced: prompt,
+                  stack: "HTML5, Tailwind CSS, Lucide Icons, JavaScript",
+                  productType: "marketing site",
+                  audience: "the site's visitors",
+                  tone: "clear and confident",
+                  designDirection: "modern, generous whitespace, strong type",
+                  palette: "neutral base with one accent colour",
+                  pages: ["Home"],
+                  sections: ["Hero", "Features", "Contact"],
+                  files: ["index.html"],
+                  steps: ["Write the page", "Check it", "Return preview"],
+                  unknowns: [],
+                  clarifyQuestion: undefined,
+                  clarifyOptions: undefined,
+                  title: project.name,
+                } as unknown as typeof review;
+              }
               const value = Math.max(0, Math.min(100, Math.round(review.score)));
               // The brief review is advisory, never a gate: the agent ALWAYS
               // builds in the same run, filling thin briefs with sensible
