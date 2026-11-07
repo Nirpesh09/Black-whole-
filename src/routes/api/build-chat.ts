@@ -83,7 +83,7 @@ import { previewErrorsPromptBlock } from "@/lib/preview-error-bridge";
 // output budget anywhere near that is rejected with a 400 before a single
 // token streams. Stay comfortably under it: enough for one large file plus a
 // reply, never more than the smallest window accepts.
-const OUTPUT_TOKEN_CAP = 6000;
+const OUTPUT_TOKEN_CAP = 8000;
 
 type ChatBody = {
   messages?: UIMessage[];
@@ -471,6 +471,33 @@ function capToolResults(messages: ModelMessage[], perResult = 2000, keepLast = 6
     }
     out.unshift(messages[i]);
   }
+  return out;
+}
+
+
+/**
+ * The build system prompt repeats, in prose bullets, what every tool schema
+ * already says. On a 24k-window provider that prose is what squeezes the reply
+ * budget down until a tool call is truncated mid-JSON ("tool input error").
+ * Drop only those duplicated tool bullets when the prompt is too big, keeping
+ * every rule, workflow and design instruction intact.
+ */
+function trimDuplicatedToolBullets(system: string, toolNames: string[]): string {
+  let out = system;
+  const est = (t: string) => Math.ceil(t.length / 4);
+  if (est(out) <= 9000) return out;
+  const names = new Set(toolNames);
+  const lines = out.split("\n");
+  const kept: string[] = [];
+  for (const line of lines) {
+    const m = /^-\s*([a-z_]+)\s*[:—]/.exec(line.trim());
+    if (m && names.has(m[1]) && est(out) > 8000) {
+      // one duplicated bullet removed; stop listing tools in prose
+      continue;
+    }
+    kept.push(line);
+  }
+  out = kept.join("\n");
   return out;
 }
 
@@ -1193,7 +1220,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // Errors the user's live preview reported at send time — validated,
         // clamped and fenced as page data inside previewErrorsPromptBlock.
         const previewErrorBlock = intent === "conversation" ? "" : previewErrorsPromptBlock(body.previewErrors);
-        const system = [
+        let system = [
           isGameProject ? gameSystem : standardSystem,
           learningRules,
           previewErrorBlock,
@@ -4528,6 +4555,12 @@ export const Route = createFileRoute("/api/build-chat")({
             // at 24k, and the build prompt is large. Size the reply from what is
             // actually left instead of sending a budget the provider will reject.
             {
+              if (intent !== "conversation") {
+                system = trimDuplicatedToolBullets(
+                  system,
+                  Object.keys(tools as Record<string, unknown>),
+                );
+              }
               const estPrompt = Math.ceil(
                 (String(system).length +
                   JSON.stringify(modelMessages).length +
