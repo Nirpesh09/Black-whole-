@@ -4541,6 +4541,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 transientFailure = isTransientAiFailure(described, String(err));
               }
               if (provider) {
+                try {
                 const result = streamText({
                   model: provider,
                   maxOutputTokens: outputCap,
@@ -4592,6 +4593,21 @@ export const Route = createFileRoute("/api/build-chat")({
                     },
                   }),
                 );
+                } catch (thrown) {
+                  // Something threw outside the stream callbacks (a tool, the
+                  // provider adapter, our own code). Record it instead of
+                  // losing the run to a bare "chat failed".
+                  const described = describeAiError(thrown, attemptModelId);
+                  streamErrorMessage = described.message;
+                  lastFailStatus = described.status ?? lastFailStatus;
+                  lastFailRaw = (thrown instanceof Error ? thrown.message : String(thrown)).slice(
+                    0,
+                    600,
+                  );
+                  try {
+                    console.error("[build-chat] attempt threw", thrown);
+                  } catch {}
+                }
               }
               if (!streamErrorMessage) {
                 // This provider served the run: promote it (with its latency)
