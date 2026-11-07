@@ -562,3 +562,96 @@ export function verifySiteLinks(files: Record<string, string>): LinkIssue[] {
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+// ---------------------------------------------------------------------------
+// publishFromFiles — the one path both the console and the agent use.
+//
+// It refuses to ship a site whose own links and buttons go nowhere. That check
+// is the whole promise of a published site here: a visitor never lands on a
+// button that does nothing. Version history is written first so a bad publish
+// can always be rolled back.
+// ---------------------------------------------------------------------------
+export async function publishFromFiles(input: {
+  projectId: string;
+  userId: string;
+  subdomain?: string;
+}): Promise<{
+  ok: boolean;
+  url?: string;
+  issues?: LinkIssue[];
+  error?: string;
+}> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const db = supabaseAdmin as unknown as { from: (t: string) => any };
+
+  const { data: project } = await db
+    .from("projects")
+    .select("id, name, slug, user_id, preview_html")
+    .eq("id", input.projectId)
+    .eq("user_id", input.userId)
+    .maybeSingle();
+  if (!project) return { ok: false, error: "Project not found." };
+
+  const { data: rows } = await db
+    .from("site_files")
+    .select("path, content")
+    .eq("project_id", input.projectId);
+
+  const files: Record<string, string> = Object.fromEntries(
+    (rows ?? []).map((r: { path: string; content: string }) => [r.path, r.content]),
+  );
+
+  // A project built before file publishing only has a merged document.
+  if (Object.keys(files).length === 0 && project.preview_html) {
+    files["/index.html"] = project.preview_html;
+  }
+  if (!files["/index.html"]) {
+    return { ok: false, error: "The site has no /index.html yet." };
+  }
+
+  const issues = verifySiteLinks(files);
+  if (issues.length > 0) {
+    return {
+      ok: false,
+      issues,
+      error: `${issues.length} link${issues.length === 1 ? "" : "s"} go nowhere. Fix them and publish again.`,
+    };
+  }
+
+  const slug = normalizeSitePath(
+    input.subdomain || project.slug || project.name || "site",
+  ).replace(/^\//, "");
+
+  await db.from("site_versions").insert({
+    project_id: input.projectId,
+    user_id: input.userId,
+    files,
+    slug,
+  });
+
+  const { error: upErr } = await db
+    .from("projects")
+    .update({
+      published: true,
+      slug,
+      status: "built",
+      published_html: files["/index.html"],
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", input.projectId);
+  if (upErr) return { ok: false, error: upErr.message };
+
+  if (input.subdomain) {
+    await db.from("project_configs").upsert(
+      {
+        project_id: input.projectId,
+        user_id: input.userId,
+        key: "SUBDOMAIN",
+        value: slug,
+      },
+      { onConflict: "project_id,key" },
+    );
+  }
+
+  return { ok: true, url: `https://${slug}.blackwhole.online` };
+}

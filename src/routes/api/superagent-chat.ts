@@ -173,7 +173,155 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const modelId = routed.modelId;
         const chain = routed.chain;
 
+        const siteDb = async () => {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          return supabaseAdmin as unknown as { from: (t: string) => any };
+        };
+        const assertOwner = async (projectId: string) => {
+          const db = await siteDb();
+          const { data } = await db
+            .from("projects")
+            .select("id, name, slug")
+            .eq("id", projectId)
+            .eq("user_id", userId)
+            .maybeSingle();
+          if (!data) return { ok: false as const, error: "That project does not belong to you." };
+          return { ok: true as const, project: data };
+        };
+
         const tools: ToolSet = {
+          // --- The user's live site: read, edit, delete, publish -----------------
+          // The point of an operator is that "add a contact page" or "remove that
+          // section" actually happens to the published site, without the user
+          // opening an editor. These write through the service role, but every
+          // call is scoped to a project the caller owns.
+          site_overview: tool({
+            description:
+              "List the user's sites with their published address, status and page files. Call this before editing anything so you act on the real project id.",
+            inputSchema: z.object({}),
+            execute: async () => {
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const { data } = await supabaseAdmin
+                .from("projects")
+                .select("id, name, slug, published, status, updated_at")
+                .eq("user_id", userId)
+                .order("updated_at", { ascending: false })
+                .limit(20);
+              return {
+                sites: (data ?? []).map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  published: p.published,
+                  address: p.slug ? `https://${p.slug}.blackwhole.online` : null,
+                  fallback_url: p.slug ? `/s/${p.slug}` : null,
+                  status: p.status,
+                })),
+                count: data?.length ?? 0,
+              };
+            },
+          }),
+          site_read_files: tool({
+            description:
+              "Read every file of a site (path -> content) plus its access settings. Read before rewriting so you keep what already works.",
+            inputSchema: z.object({ projectId: z.string().uuid() }),
+            execute: async ({ projectId }) => {
+              const db = await siteDb();
+              const owned = await assertOwner(projectId);
+              if (!owned.ok) return owned;
+              const { data: files } = await db
+                .from("site_files")
+                .select("path, content, updated_at")
+                .eq("project_id", projectId);
+              const { data: cfg } = await db
+                .from("project_configs")
+                .select("key, value")
+                .eq("project_id", projectId)
+                .in("key", ["SITE_ACCESS", "SUBDOMAIN", "CUSTOM_DOMAIN"]);
+              return {
+                files: files ?? [],
+                settings: Object.fromEntries((cfg ?? []).map((c) => [c.key, c.value])),
+                hint: files?.length
+                  ? "Edit with site_write_file, delete with site_delete_file, then site_publish."
+                  : "No files yet — create /index.html with site_write_file.",
+              };
+            },
+          }),
+          site_write_file: tool({
+            description:
+              "Create or overwrite one file of a site. A new page is just a new path like /menu.html plus a link to it. Pages are static HTML: inline CSS/JS or add /styles.css.",
+            inputSchema: z.object({
+              projectId: z.string().uuid(),
+              path: z.string(),
+              content: z.string(),
+            }),
+            execute: async ({ projectId, path, content }) => {
+              const db = await siteDb();
+              const owned = await assertOwner(projectId);
+              if (!owned.ok) return owned;
+              const clean = path.startsWith("/") ? path : `/${path}`;
+              const { error } = await db.from("site_files").upsert(
+                {
+                  project_id: projectId,
+                  user_id: userId,
+                  path: clean,
+                  content,
+                  updated_at: new Date().toISOString(),
+                },
+                { onConflict: "project_id,path" },
+              );
+              if (error) return { ok: false, error: error.message };
+              return { ok: true, path: clean, bytes: content.length, note: "Saved. Call site_publish to make it live." };
+            },
+          }),
+          site_delete_file: tool({
+            description:
+              "Delete one file or page from a site. Confirm the page is not linked from navigation before removing it.",
+            inputSchema: z.object({ projectId: z.string().uuid(), path: z.string() }),
+            execute: async ({ projectId, path }) => {
+              const db = await siteDb();
+              const owned = await assertOwner(projectId);
+              if (!owned.ok) return owned;
+              const clean = path.startsWith("/") ? path : `/${path}`;
+              const { error } = await db
+                .from("site_files")
+                .delete()
+                .eq("project_id", projectId)
+                .eq("path", clean);
+              if (error) return { ok: false, error: error.message };
+              return { ok: true, deleted: clean, note: "Call site_publish to update the live site." };
+            },
+          }),
+          site_publish: tool({
+            description:
+              "Publish the site: checks every link and button resolves, then serves it at <subdomain>.blackwhole.online. Blocks on dead links and returns them so you can fix and retry.",
+            inputSchema: z.object({
+              projectId: z.string().uuid(),
+              subdomain: z.string().optional(),
+            }),
+            execute: async ({ projectId, subdomain }) => {
+              const owned = await assertOwner(projectId);
+              if (!owned.ok) return owned;
+              const { publishFromFiles } = await import("@/lib/site-platform.server");
+              return publishFromFiles({ projectId, userId, subdomain });
+            },
+          }),
+          site_messages: tool({
+            description:
+              "Read the messages visitors submitted through the site's forms. Use it when the user asks what came in, or when a form needs testing.",
+            inputSchema: z.object({ projectId: z.string().uuid(), limit: z.number().int().min(1).max(50).optional() }),
+            execute: async ({ projectId, limit }) => {
+              const db = await siteDb();
+              const owned = await assertOwner(projectId);
+              if (!owned.ok) return owned;
+              const { data } = await db
+                .from("site_submissions")
+                .select("form, payload, created_at")
+                .eq("project_id", projectId)
+                .order("created_at", { ascending: false })
+                .limit(limit ?? 20);
+              return { messages: data ?? [], count: data?.length ?? 0 };
+            },
+          }),
           web_search: tool({
             description:
               "Search the live web with Perplexity. Use for anything current, factual or comparative. Returns real sources with URLs.",
@@ -650,17 +798,16 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `1. DECONSTRUCT: Mentally enumerate all requirements so none are overlooked.`,
           `2. INVESTIGATE: Execute real tool calls to fetch data; cross-reference multiple queries when researching.`,
           `3. SYNTHESIZE: Blend all data into a cohesive, high-impact answer. Never stop on a tool call.`,
-          ``,
-          `=== PROFESSIONAL OUTPUT STANDARDS ===`,
-          `Format all substantive outputs with clean, high-grade GitHub Markdown:`,
-          `• ⚡ **Executive Summary**: 2-3 concise sentences giving the direct answer upfront.`,
-          `• 🔬 **Deep Technical Findings & Architecture**: Detailed breakdown with exact figures, mechanics, and design rationale.`,
-          `• 📊 **Comparative Analysis & Trade-offs**: When evaluating choices, use a clean Markdown Table with metrics (e.g., Performance, DX, Cost, Scalability).`,
-          `• 💻 **Production-Ready Code**: Fully typed, complete with error boundaries and comments. NO placeholders or cuts.`,
-          `• 🔗 **Sources & Direct Citations**: Format web sources with explicit markdown links: [Source Name](https://...).`,
-          `• 📋 **Actionable Next Steps**: Concrete next steps or commands to run.`,
-          ``,
+          // Replies stay short and fast: the old "PROFESSIONAL OUTPUT STANDARDS"
+          // block (executive summary / deep findings / comparative tables) forced
+          // a long structured essay onto every answer, which is exactly what made
+          // chat feel slow and bloated.
           `For simple greetings or quick one-line questions, a concise, friendly reply is fine.`,
+          ``,
+          `=== YOU OPERATE THEIR SITE ===`,
+          `You have the user's published site under your hands: site_overview, site_read_files, site_write_file, site_delete_file, site_publish, site_messages.`,
+          `When they say add a page, change a headline, remove a section, or ship a feature, DO IT in the same turn — read the files, make the edit, publish, then report the live URL. Do not ask permission, do not ask them to open an editor, and do not hand back instructions instead of doing the work.`,
+          `Only ask a question when a genuine decision is theirs (which page to delete when two match, what the prices are). Then still finish everything else.`,
           `Rules: Never claim you did something a tool did not actually return. Be thorough, specific, and mathematically precise.`,
         ].join("\n");
 

@@ -1,66 +1,45 @@
 /**
- * ThinkingIndicator — a pixel-by-pixel reproduction of tesana.com's
- * "Thinking…" animation (extracted from their live plan chat, Oct 14
- * 2026: PlanChatPage bundle + CSS bundle).
+ * ThinkingIndicator — deliberately plain.
  *
- * Their exact recipe:
- *  - a 3x3 grid of 9 round dots (3px cells, 1px gap, bg = foreground)
- *  - each dot pulses opacity .12 -> 1 -> .12 over an 806ms cycle
- *  - dots are staggered diagonally: delay = (col + |row-1|) * 117ms,
- *    producing a sweep from the middle row outward
- *  - next to it, "Thinking…" text sweeps a 2s gradient shimmer
- *    (muted -> bright -> muted) via background-clip: text
- *  - gap between grid and text: 2.5 (10px); container inline-flex
- *  - reduced motion: dots static at 0.5 opacity, shimmer off
+ * The previous version reproduced a nine-dot diagonal sweep with a gradient
+ * shimmer on the word "Thinking". It looked busy next to ordinary chat and it
+ * rendered on every turn, so the whole page felt noisy. Nothing about the wait
+ * is worth that much motion: three quiet dots and one word.
  *
- * The "idle" state (their ActivityGrid idle variant) is included too:
- * 3.38s cycle, 390ms step, opacity .06 -> .42.
+ * `ActivityGrid` keeps its name and props because the build loader and status
+ * line depend on it; it now renders the same three-dot pulse at two sizes.
  */
 
-import { useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
-
-/** Diagonal stagger delays, straight from their bundle. */
-const CELL_DELAYS = Array.from({ length: 9 }, (_, s) => {
-  const row = Math.floor(s / 3);
-  return (s % 3) + Math.abs(row - 1);
-});
-
-const VARIANTS = {
-  working: { keyframes: "bw-activity-cell-working", cycleMs: 806, stepMs: 117 },
-  idle: { keyframes: "bw-activity-cell-idle", cycleMs: 3380, stepMs: 390 },
-} as const;
 
 export function ActivityGrid({
   state = "working",
   size = "sm",
   className,
 }: {
-  state?: keyof typeof VARIANTS;
+  state?: "working" | "idle";
   size?: "sm" | "lg";
   className?: string;
 }) {
-  const reduceMotion = useReducedMotion();
-  const v = VARIANTS[state];
-  const cell = size === "lg" ? "h-4 w-4" : "h-[3px] w-[3px]";
-  const gap = size === "lg" ? "gap-2" : "gap-[1px]";
-
+  const dot = size === "lg" ? "h-1.5 w-1.5" : "h-1 w-1";
+  const gap = size === "lg" ? "gap-1.5" : "gap-1";
+  // Idle reads calmer: slower pulse, dimmer dots.
+  const idle = state === "idle";
   return (
     <span
-      aria-hidden
-      className={cn("grid w-fit shrink-0 grid-cols-3", gap, className)}
+      className={cn("inline-flex items-center", gap, className)}
+      role="status"
+      aria-label={idle ? "Idle" : "Working"}
     >
-      {CELL_DELAYS.map((delay, i) => (
+      {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className={cn("rounded-full bg-foreground", cell)}
-          style={
-            reduceMotion
-              ? { opacity: state === "working" ? 0.5 : 0.2 }
-              : {
-                  animation: `${v.keyframes} ${v.cycleMs}ms ease-in-out ${delay * v.stepMs}ms infinite both`,
-                }
-          }
+          className={cn(
+            "rounded-full bg-foreground motion-safe:animate-pulse",
+            dot,
+            idle ? "opacity-25 [animation-duration:2.4s]" : "opacity-70 [animation-duration:1.1s]",
+          )}
+          style={{ animationDelay: `${i * 160}ms` }}
         />
       ))}
     </span>
@@ -68,16 +47,20 @@ export function ActivityGrid({
 }
 
 export function ThinkingIndicator({
-  text = "Thinking…",
+  label = "Thinking",
   className,
 }: {
-  text?: string;
+  label?: string;
   className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <ActivityGrid state="working" />
-      <span className="bw-text-shimmer text-[13px] font-medium">{text}</span>
-    </span>
+    <div
+      className={cn("flex items-center gap-2 py-1 text-sm text-muted-foreground", className)}
+      role="status"
+      aria-live="polite"
+    >
+      <ActivityGrid />
+      <span>{label}</span>
+    </div>
   );
 }
