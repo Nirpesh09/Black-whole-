@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, Link, Navigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link, Navigate, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -79,6 +79,16 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
     template: typeof s.template === "string" ? s.template : undefined,
     game: typeof s.game === "string" ? s.game : undefined,
   }),
+  // The project is fetched BEFORE the route mounts: opening a project used to
+  // mount an empty workspace shell ("Loading…", no preview) while the project
+  // query ran, which read as a 2–5s flash. Now the navigation stays on the
+  // loading screen (RouteLoadingOverlay, driven by the router's pending state)
+  // until the project is in hand, and the workspace mounts with data.
+  loader: async ({ params }) => {
+    const project = await getProject({ data: { id: params.projectId } });
+    if (!project) throw notFound();
+    return { project };
+  },
   head: () => ({
     meta: [
       { title: "Workspace — Black Whole" },
@@ -169,9 +179,13 @@ function Workspace() {
   }, []);
   const dismissPreviewErrors = useCallback(() => setPreviewErrors([]), []);
 
+  // Seeded from the loader, so the workspace mounts with the project already
+  // in hand — the query refetches quietly in the background for freshness.
+  const loaderData = Route.useLoaderData();
   const projectQ = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => getProject({ data: { id: projectId } }),
+    initialData: loaderData.project,
   });
 
   // Hydrate the preview from what's already stored for this project.

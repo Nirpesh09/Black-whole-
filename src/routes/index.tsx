@@ -5,6 +5,7 @@ import { Menu } from "lucide-react";
 import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
 import { PromptBar } from "@/components/ui/PromptBar";
+import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
@@ -187,6 +188,12 @@ function HomePage() {
       publisher: { "@type": "Organization", name: "Black Whole" },
     },
   ];
+
+  // While the session is still resolving, show the loading screen instead of
+  // the marketing home — a signed-in user must never see the home page flash
+  // before the dashboard redirect below. Logged-out visitors pass through
+  // here the moment auth settles and see the home page normally.
+  if (loading) return <RouteLoadingOverlay forceVisible />;
 
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">

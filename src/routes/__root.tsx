@@ -24,6 +24,7 @@ import { SiteGate } from "@/components/global/SiteGate";
 import { VisitorTracker } from "@/components/watcher/VisitorTracker";
 import { PageTransition } from "@/components/animations";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
+import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
 
 function NotFoundComponent() {
   return <NotFoundPage />;
@@ -288,6 +289,7 @@ function RootComponent() {
       <ErrorBoundary>
         <VisitorTracker />
         <LoadingScreen />
+        <RouteLoadingOverlay />
         <ClickFX />
         <SplashOverlay />
         <SiteGate>
