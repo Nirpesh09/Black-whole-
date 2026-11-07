@@ -50,7 +50,7 @@ export function UrlHighlightOverlay({ value }: { value: string }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 max-h-40 overflow-hidden whitespace-pre-wrap px-2 py-2 text-sm"
+      className="pointer-events-none absolute inset-0 max-h-40 overflow-hidden whitespace-pre-wrap px-3 py-2 text-sm leading-6"
       style={{ color: "transparent" }}
     >
       {nodes}

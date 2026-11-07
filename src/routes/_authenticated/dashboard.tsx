@@ -25,6 +25,8 @@ import { createProject, listProjects } from "@/lib/projects.functions";
 import { GameBuilderPage } from "./agent.games";
 import { useSubscription } from "@/hooks/useSubscription";
 import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
+import { useIdentity, UserAvatar } from "@/components/identity/user-identity";
+import { VerifiedTick } from "@/components/identity/verified-tick";
 import { PromptBar } from "@/components/ui/PromptBar";
 import ShaderBackground from "@/components/ui/shader-background";
 import { CommandPalette, openCommandPalette } from "@/components/dashboard-v3/command-palette";
@@ -197,6 +199,7 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const ident = useIdentity();
 
   const initial = (user?.email?.[0] ?? "B").toUpperCase();
   const recent = projects.slice(0, 5);
@@ -254,12 +257,21 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
             className="absolute right-0 top-12 z-50 w-80 overflow-hidden rounded-2xl border border-white/10 bg-[#101014]/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl"
           >
-            {/* User header */}
-            <div className="border-b border-white/[0.07] px-5 py-4">
-              <p className="truncate text-sm font-semibold text-white">
-                {user?.email ?? "Account"}
-              </p>
-              <p className="mt-0.5 text-xs text-zinc-500">Personal workspace</p>
+            {/* User header — the same identity line the chat uses: real
+                photo, real display name, and the verified tick. */}
+            <div className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-4">
+              <UserAvatar identity={ident} size={38} />
+              <div className="min-w-0">
+                <p className="flex min-w-0 items-center gap-1">
+                  <span className="truncate text-sm font-semibold text-white">
+                    {ident.displayName}
+                  </span>
+                  <VerifiedTick tier={ident.tier} size={13} />
+                </p>
+                <p className="mt-0.5 truncate text-xs text-zinc-500">
+                  {user?.email ?? "Personal workspace"}
+                </p>
+              </div>
             </div>
 
             {/* My projects */}
@@ -457,10 +469,10 @@ function TemplateCard({
       whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       transition={{ type: "spring", stiffness: 300, damping: 24 }}
       onClick={() => onUse(template)}
-      className="group w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
+      className="group w-full overflow-hidden rounded-none border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
     >
       {/* Real generated preview thumbnail (graceful gradient fallback until JPGs are uploaded) */}
-      <div className="relative aspect-square overflow-hidden bg-zinc-800">
+      <div className="relative aspect-square overflow-hidden rounded-none bg-zinc-800">
         <img
           src={`/templates/thumbs/${template.category}.jpg`}
           alt={`${template.name} preview`}
@@ -472,7 +484,7 @@ function TemplateCard({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-          <span className="rounded-md bg-white px-3 py-1.5 text-[11px] font-semibold text-black">
+          <span className="rounded-none bg-white px-3 py-1.5 text-[11px] font-semibold text-black">
             Use template
           </span>
         </div>

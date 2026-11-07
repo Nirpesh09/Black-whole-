@@ -13,14 +13,31 @@ import { VerifiedTick } from "@/components/identity/verified-tick";
 export function useIdentity() {
   const { user } = useAuth();
   const { data: me } = useMe(!!user);
-  return useMemo(
-    () =>
-      toIdentity(
-        (me?.identity ?? null) as never,
-        (me?.userId as string | undefined) ?? user?.id ?? "",
-      ),
-    [me, user],
-  );
+  return useMemo(() => {
+    const raw = { ...((me?.identity ?? {}) as Record<string, unknown>) } as Record<
+      string,
+      unknown
+    >;
+    // The profile row is often empty for people who signed up with Google or
+    // GitHub, so the chat used to say "Builder" and show no photo. Their real
+    // name and picture already sit in the auth record — use them as fallback.
+    const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+    const pick = (...keys: string[]) => {
+      for (const k of keys) {
+        const v = meta[k];
+        if (typeof v === "string" && v.trim()) return v.trim();
+      }
+      return "";
+    };
+    const metaName = pick("full_name", "name", "user_name", "preferred_username");
+    const metaAvatar = pick("avatar_url", "picture");
+    if (!raw.display_name && !raw.username && metaName) raw.display_name = metaName;
+    if (!raw.avatar_url && metaAvatar) raw.avatar_url = metaAvatar;
+    if (!raw.display_name && !raw.username && !metaName && user?.email) {
+      raw.display_name = user.email.split("@")[0];
+    }
+    return toIdentity(raw as never, (me?.userId as string | undefined) ?? user?.id ?? "");
+  }, [me, user]);
 }
 
 export function UserAvatar({

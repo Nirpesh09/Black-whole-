@@ -832,7 +832,7 @@ export function BuildChat({
                       ? ""
                       : "Ask Black Whole to build or change anything…"
                 }
-                className="relative max-h-52 min-h-[72px] px-3 text-sm leading-6"
+                className="relative z-10 max-h-52 min-h-[72px] w-full resize-none bg-transparent px-3 py-2 text-sm leading-6"
               />
             </div>
 

@@ -206,7 +206,7 @@ export function GhostSuggestion({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="pointer-events-none absolute inset-x-3 top-0 select-none pt-[calc((72px-40px)/2)] text-sm leading-6"
+        className="pointer-events-none absolute inset-x-3 top-0 z-10 select-none py-2 text-sm leading-6"
         aria-hidden="true"
       >
         <span className="text-muted-foreground/45">
