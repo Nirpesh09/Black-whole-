@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { RunKeeper } from "@/components/agent/RunKeeper";
+import { BadgeUnlockWatcher } from "@/components/rewards/BadgeUnlockWatcher";
 import { supabase } from "@/integrations/supabase/client";
 import { StaffPortalGuard } from "@/components/admin/StaffPortalGuard";
 
@@ -70,6 +71,11 @@ export const Route = createFileRoute("/_authenticated")({
     <>
       <StaffPortalGuard />
       <RunKeeper />
+      {/* Awards real badges (owner, verified, streaks) once per session.
+          This route only ever renders signed in, so `enabled` is always
+          true here. Without this mount syncBadges never runs and no badge
+          is ever awarded — profiles show "No badges earned yet" forever. */}
+      <BadgeUnlockWatcher enabled />
       <Outlet />
     </>
   ),
