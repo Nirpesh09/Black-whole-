@@ -1,0 +1,25 @@
+const { chromium } = require("playwright");
+(async()=>{
+ const b=await chromium.launch({headless:true});
+ const c=await b.newContext({viewport:{width:1440,height:900}});
+ const p=await c.newPage();
+ await p.goto("https://blackwhole.online/auth",{waitUntil:"domcontentloaded"});
+ await p.waitForTimeout(5000);
+ await p.getByRole("button",{name:/Accept all/i}).click().catch(()=>{});
+ await p.getByText(/Already have an account/i).first().click().catch(()=>{});
+ await p.waitForTimeout(2500);
+ const email=p.locator('input[type="email"]').first();
+ await email.fill(process.env.T_EMAIL);
+ const pw=p.locator('input[type="password"]').first();
+ if(await pw.count()) await pw.fill(process.env.T_PASS);
+ await p.getByRole("button",{name:/^(Sign in|Log in|Continue)$/i}).first().click().catch(()=>{});
+ await p.waitForTimeout(9000);
+ console.log("after login:",p.url());
+ await p.goto("https://blackwhole.online/dashboard",{waitUntil:"domcontentloaded"});
+ await p.waitForTimeout(9000);
+ console.log("dash url:",p.url());
+ const ta=await p.locator("textarea").count();
+ console.log("textareas:",ta);
+ await p.screenshot({path:"/tmp/shots/dash.png"});
+ await b.close();
+})();

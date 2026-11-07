@@ -44,7 +44,6 @@ import {
 } from "@/components/workspace/AgentUx";
 import {
   FollowUpChips,
-  GhostSuggestion,
   useFollowUps,
 } from "@/components/workspace/FollowUpSuggestions";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
@@ -800,14 +799,10 @@ export function BuildChat({
             </PromptInputHeader>
 
             <div className="relative z-20">
-              <GhostSuggestion
-                text={followUps[0] ?? ""}
-                active={!busy && messages.length > 0}
-                input={input}
-                onAccept={() => {
-                  setInput(followUps[0] ?? "");
-                }}
-              />
+              {/* The ghost line inside the box is gone for good: it printed on
+                  top of the real text and placeholder (the scrambled prompt bar
+                  in the screenshot). The same suggestion is offered as the
+                  first chip above, and Tab still accepts it. */}
               <UrlHighlightOverlay value={input} />
               <PromptInputTextarea
                 ref={inputRef}
