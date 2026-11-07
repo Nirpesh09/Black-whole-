@@ -17,6 +17,7 @@ import {
   Mic,
   X,
   type LucideIcon,
+  Flame,
 } from "lucide-react";
 import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hooks/use-build-preferences";
 import { cn } from "@/lib/utils";
@@ -31,12 +32,14 @@ const REASONING_META: Record<ReasoningLevel, LucideIcon> = {
   standard: Zap,
   deep: Scale,
   expert: Lightbulb,
+  max: Flame,
 };
 
 const REASONING_OPTIONS: { id: ReasoningLevel; label: string; hint: string }[] = [
   { id: "standard", label: "Standard", hint: "Fast, good for most sites" },
   { id: "deep", label: "Deep", hint: "Thinks longer about structure" },
-  { id: "expert", label: "Expert", hint: "Slowest, most careful" },
+  { id: "expert", label: "High", hint: "Deep loop, strongest models" },
+  { id: "max", label: "Max", hint: "Nothing held back: repairs until clean" },
 ];
 
 const MODE_OPTIONS: { id: BuildMode; label: string; hint: string; icon: LucideIcon }[] = [

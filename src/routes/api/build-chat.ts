@@ -93,7 +93,7 @@ type ChatBody = {
   powerMode?: boolean;
   /** "plan" returns recommendations only; "build" writes real code immediately. */
   mode?: "build" | "plan";
-  reasoning?: "standard" | "deep" | "expert";
+  reasoning?: "standard" | "deep" | "expert" | "max";
   isGame?: boolean;
   /** Errors the live preview reported when the user sent this message (untrusted page data). */
   previewErrors?: unknown[];
@@ -431,7 +431,7 @@ const chatBodySchema = z.object({
   model: z.string().max(200).optional(),
   powerMode: z.boolean().optional(),
   mode: z.enum(["build", "plan"]).optional(),
-  reasoning: z.enum(["standard", "deep", "expert"]).optional(),
+  reasoning: z.enum(["standard", "deep", "expert", "max"]).optional(),
   isGame: z.boolean().optional(),
   previewErrors: z.array(z.unknown()).max(12).optional(),
 });
@@ -4507,7 +4507,7 @@ export const Route = createFileRoute("/api/build-chat")({
               );
               // Real tokenizers came out ~8% denser than chars/4 on this prompt,
               // so pad the estimate before deciding what is left for the reply.
-              const reserve = body.reasoning === "expert" ? 3000 : 1500;
+              const reserve = body.reasoning === "expert" || body.reasoning === "max" ? 3000 : 1500;
               const room = 24000 - Math.ceil(estPrompt * 1.2) - reserve;
               if (Number.isFinite(room)) {
                 outputCap = Math.max(1000, Math.min(OUTPUT_TOKEN_CAP, room));

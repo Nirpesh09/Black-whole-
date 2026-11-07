@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 export type BuildMode = "build" | "plan";
-export type ReasoningLevel = "standard" | "deep" | "expert";
+export type ReasoningLevel = "standard" | "deep" | "expert" | "max";
 
 const MODE_KEY = "warp:build-mode";
 const REASONING_KEY = "warp:reasoning";

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Brain, Check, Zap, Sparkles, Flame } from "lucide-react";
+import { Brain, Check, Zap, Sparkles, Flame, Rocket } from "lucide-react";
 import type { ReasoningLevel } from "@/hooks/use-build-preferences";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useIdentity } from "@/components/identity/user-identity";
@@ -43,8 +43,15 @@ export const REASONING_MODES: {
     id: "expert",
     label: "High",
     blurb: "Runs our strongest models at full effort — plans, checks and repairs more.",
-    cost: "Exhausts the most credits",
+    cost: "Heavy on credits",
     icon: Flame,
+  },
+  {
+    id: "max",
+    label: "Max",
+    blurb: "Nothing held back: the deepest loop, every check, repairs until it is clean.",
+    cost: "Exhausts the most credits",
+    icon: Rocket,
   },
 ];
 

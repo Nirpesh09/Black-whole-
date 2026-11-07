@@ -661,7 +661,7 @@ export function usingOwnProviderKey(): boolean {
 /** Request options that make the model stream its real reasoning. */
 export function getModelProviderOptions(
   model?: AIModel | null,
-  reasoning: "standard" | "deep" | "expert" = "standard",
+  reasoning: "standard" | "deep" | "expert" | "max" = "standard",
 ) {
   if (isByok(model)) return undefined;
   if (model === NVIDIA_GAME_MODEL_ID) return undefined;
