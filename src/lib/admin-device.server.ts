@@ -319,7 +319,12 @@ async function requestApproval(
 
 export type GateResult =
   | { ok: true; bootstrap: boolean; intel: IpIntel; fingerprint: string }
-  | { ok: false; reason: "host" | "vpn" | "pending"; error: string; intel: IpIntel | null };
+  | {
+      ok: false;
+      reason: "host" | "vpn" | "pending" | "allowlist";
+      error: string;
+      intel: IpIntel | null;
+    };
 
 /**
  * Hard gate run before any admin unlock: correct domain, no VPN/proxy/Tor,
@@ -342,6 +347,37 @@ export async function enforceAdminGate(args: {
   if (!isAllowedAdminHost(args.headers)) {
     if (log) await admin.logAttempt({ userId: args.userId, email: args.email, ip, ua, outcome: "blocked", detail: "wrong domain" });
     return { ok: false, reason: "host", error: "Admin access is only available on blackwhole.online.", intel: null };
+  }
+
+  // Explicit server-side allowlist. ADMIN_EMAIL_ALLOWLIST is a comma-separated
+  // list; when it is set, an account outside it never reaches an approval email
+  // or any admin data. Empty means "any verified staff member", which the staff
+  // role check above already enforces.
+  const allowlist = (process.env["ADMIN_EMAIL_ALLOWLIST"] ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (
+    allowlist.length > 0 &&
+    !args.isOwner &&
+    (!args.email || !allowlist.includes(args.email.toLowerCase()))
+  ) {
+    if (log) {
+      await admin.logAttempt({
+        userId: args.userId,
+        email: args.email,
+        ip,
+        ua,
+        outcome: "blocked",
+        detail: "account not in ADMIN_EMAIL_ALLOWLIST",
+      });
+    }
+    return {
+      ok: false,
+      reason: "allowlist",
+      error: "This account is not permitted to open the admin console.",
+      intel: null,
+    };
   }
 
   const intel = await ipIntel(ip);
@@ -388,9 +424,27 @@ export async function enforceAdminGate(args: {
     return { ok: true, bootstrap: true, intel, fingerprint };
   }
 
-  await requestApproval(args.userId, fingerprint, ua, ip, intel.country, {
-    email: args.email, city: intel.city, vpn: intel.vpn || intel.proxy || intel.tor,
-  });
+  // Cap the alert email per network so a stranger hammering the page cannot
+  // flood the owner's inbox with approval requests.
+  let recentApprovalRequests = 0;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 15 * 60_000).toISOString();
+    const { count } = await supabaseAdmin
+      .from("admin_login_log")
+      .select("id", { count: "exact", head: true })
+      .eq("ip_address", ip)
+      .gte("created_at", since)
+      .ilike("detail", "%awaiting owner approval%");
+    recentApprovalRequests = count ?? 0;
+  } catch {
+    /* a counting failure must never lock anyone out */
+  }
+  if (recentApprovalRequests < 3) {
+    await requestApproval(args.userId, fingerprint, ua, ip, intel.country, {
+      email: args.email, city: intel.city, vpn: intel.vpn || intel.proxy || intel.tor,
+    });
+  }
   if (log) await admin.logAttempt({ userId: args.userId, email: args.email, ip, ua, outcome: "denied", detail: "browser awaiting owner approval" });
   return {
     ok: false,

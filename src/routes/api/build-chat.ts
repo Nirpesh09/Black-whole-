@@ -105,7 +105,9 @@ function normaliseProjectPath(input: string): string {
     !path ||
     path.startsWith("/") ||
     path.includes("\0") ||
-    path.split("/").some((segment) => segment === "..")
+    path
+      .split("/")
+      .some((segment) => segment === ".." || segment === ".git" || segment === ".env")
   ) {
     throw new Error(`Invalid project file path: ${input}`);
   }
@@ -3155,21 +3157,29 @@ export const Route = createFileRoute("/api/build-chat")({
                   })),
                 };
               });
-              const errors = filesReport.reduce((sum, file) => sum + file.errors.length, 0);
+              // ok is project-wide on purpose: filtering by focus used to return
+              // ok:true while other files were still broken, so the agent
+              // declared a broken build clean.
+              const totalErrors = report.issues.filter((i) => i.severity === "error").length;
+              const totalWarnings = report.issues.filter((i) => i.severity === "warning").length;
+              const focusedErrors = filesReport.reduce((sum, file) => sum + file.errors.length, 0);
               emitStep({
                 id,
-                label: errors
-                  ? `Found ${errors} error(s) in ${filesReport.length} file(s)`
+                label: totalErrors
+                  ? `Found ${totalErrors} error(s) across ${filesReport.length} file(s)`
                   : "No errors found",
-                status: errors ? "error" : "done",
+                status: totalErrors ? "error" : "done",
                 phase: "debug",
               });
               return {
-                ok: errors === 0,
+                ok: totalErrors === 0,
+                totalErrors,
+                totalWarnings,
+                focusedErrors,
                 files: filesReport,
                 focus: focus ?? null,
-                summary: errors
-                  ? `Found ${errors} error(s) in ${filesReport.length} file(s).`
+                summary: totalErrors
+                  ? `Project has ${totalErrors} error(s) and ${totalWarnings} warning(s)${focus ? ` (${focusedErrors} of the errors are in the focused files)` : ""}.`
                   : "No errors found.",
               };
             },
@@ -3435,7 +3445,36 @@ export const Route = createFileRoute("/api/build-chat")({
               const { diffFileSets } = await import("@/lib/project-map.server");
               const { assembleHtml } = await import("@/lib/cosmic-agent.server");
               const before = await loadFiles();
-              const source = before.find((file) => file.path === from);
+              let fromNorm: string;
+              let toNorm: string;
+              try {
+                fromNorm = normaliseProjectPath(from);
+                toNorm = normaliseProjectPath(to);
+              } catch (e) {
+                return { ok: false, error: e instanceof Error ? e.message : "Invalid path" };
+              }
+              if (fromNorm === toNorm) {
+                return {
+                  ok: true,
+                  from: fromNorm,
+                  to: toNorm,
+                  note: "Source and destination paths are identical.",
+                };
+              }
+              // Refuse to shadow: a second row at the destination made
+              // loadFiles return duplicates and assembleHtml silently picked
+              // the first one, so the rename looked applied but the preview
+              // kept serving the old file.
+              const collision = before.find(
+                (file) => normaliseProjectPath(file.path) === toNorm && file.path !== fromNorm,
+              );
+              if (collision) {
+                return {
+                  ok: false,
+                  error: `Destination file "${toNorm}" already exists. Delete or patch it first instead of overwriting it with rename_file.`,
+                };
+              }
+              const source = before.find((file) => normaliseProjectPath(file.path) === fromNorm);
               if (!source) {
                 emitStep({
                   id: parent,

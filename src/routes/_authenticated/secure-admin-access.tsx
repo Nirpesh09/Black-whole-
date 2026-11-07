@@ -290,7 +290,13 @@ function SecureAdminAccess() {
 
   if (state.gate !== "ok") {
     const title =
-      state.gate === "vpn" ? "VPN detected" : state.gate === "host" ? "Wrong address" : "Browser not approved";
+      state.gate === "vpn"
+        ? "VPN detected"
+        : state.gate === "host"
+          ? "Wrong address"
+          : state.gate === "allowlist"
+            ? "Account not permitted"
+            : "Browser not approved";
     return (
       <Shell>
         <ShieldAlert className="h-6 w-6 text-[#ef4444]" />

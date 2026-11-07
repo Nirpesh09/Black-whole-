@@ -25,6 +25,9 @@ const NOISE = [
   /googletag|adsbygoogle|pagead|doubleclick|googlesyndication/i, // ad scripts
   /turnstile|challenges\.cloudflare/i,
   /ChunkLoadError|Loading chunk .* failed|Importing a module script failed|dynamically imported module/i, // stale deploy tab; self-heals on reload
+  /window\.ethereum|selectedAddress/i, // injected wallet hitting our page
+  /__firefox__/i, // Firefox reader mode shim
+  /\b__NEXT|__REACT_DEVTOOLS|hydration failed because the server rendered HTML/i,
 ];
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
