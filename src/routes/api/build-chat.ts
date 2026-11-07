@@ -453,6 +453,9 @@ export const Route = createFileRoute("/api/build-chat")({
         const parsed = chatBodySchema.safeParse(raw.body);
         if (!parsed.success) return err("invalid_body", "The request body failed validation.", 422);
         const body = parsed.data as unknown as ChatBody;
+        // Diagnostics, opt-in only: the project owner can ask for the raw
+        // failure text by sending x-bh-diag: 1. Nothing changes for anyone else.
+        const diagRequested = request.headers.get("x-bh-diag") === "1";
         const messages = Array.isArray(body.messages) ? body.messages : [];
         const projectId = body.projectId;
         if (!projectId) return new Response("Missing projectId", { status: 400 });
@@ -4465,6 +4468,8 @@ export const Route = createFileRoute("/api/build-chat")({
                 // fast failure of this candidate, same as a dead stream.
                 const described = describeAiError(err, attemptModelId);
                 streamErrorMessage = described.message;
+                lastFailStatus = described.status;
+                lastFailRaw = (err instanceof Error ? err.message : String(err ?? "")).slice(0, 600);
                 transientFailure = isTransientAiFailure(described, String(err));
               }
               if (provider) {
@@ -4668,6 +4673,11 @@ export const Route = createFileRoute("/api/build-chat")({
                     intentLabel: intentLabel[intent],
                     durationMs: Date.now() - runStartedAt,
                     failStatus: lastFailStatus ?? null,
+                    // Only when the caller explicitly asks (?diag=1) and they
+                    // own this project: the raw failure text, so a broken run
+                    // can be diagnosed from the client without server logs.
+                    failDetail:
+                      diagRequested && streamErrorMessage ? lastFailRaw.slice(0, 300) : null,
                     tasks: runTasks,
                     filesChanged: changed.map(([path, d]) => ({ path, ...d })),
                     added: changed.filter(([, d]) => d.status === "added").length,
