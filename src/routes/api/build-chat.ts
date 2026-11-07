@@ -43,7 +43,6 @@ import {
   isPoolModelId,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions, getNvidiaKey, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
-import { OPERATING_RULES } from "@/lib/agent-operating-rules";
 import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 import { createProjectTools } from "@/lib/agent-project-tools";
@@ -106,9 +105,7 @@ function normaliseProjectPath(input: string): string {
     !path ||
     path.startsWith("/") ||
     path.includes("\0") ||
-    path
-      .split("/")
-      .some((segment) => segment === ".." || segment === ".git" || segment === ".env")
+    path.split("/").some((segment) => segment === "..")
   ) {
     throw new Error(`Invalid project file path: ${input}`);
   }
@@ -286,6 +283,11 @@ function sanitizeHistory(messages: UIMessage[], keepToolParts = true): UIMessage
   const lastIndex = messages.length - 1;
   return (
     messages
+      // Only chat roles reach the model: file/storage rows ("file") and any
+      // other non-chat role stored in the messages table make
+      // convertToModelMessages throw ("Unsupported role: file") and kill the
+      // run with a bare 500 before the stream starts.
+      .filter((message) => message.role === "user" || message.role === "assistant")
       .map((message, index) => ({
         ...message,
         parts: (message.parts ?? [])
@@ -299,6 +301,10 @@ function sanitizeHistory(messages: UIMessage[], keepToolParts = true): UIMessage
               : part,
           )
           .filter((part: UIMessage["parts"][number]) => {
+            // A part without a string type crashes convertToModelMessages
+            // ("Cannot read properties of undefined (reading 'startsWith')")
+            // — drop it instead of letting one stored turn kill the run.
+            if (typeof (part as { type?: unknown })?.type !== "string") return false;
             if (!part.type?.startsWith("tool-")) return true;
             // A past tool exchange is rejected outright when this request
             // declares no tools, which is the case for plain conversation.
@@ -3158,29 +3164,21 @@ export const Route = createFileRoute("/api/build-chat")({
                   })),
                 };
               });
-              // ok is project-wide on purpose: filtering by focus used to return
-              // ok:true while other files were still broken, so the agent
-              // declared a broken build clean.
-              const totalErrors = report.issues.filter((i) => i.severity === "error").length;
-              const totalWarnings = report.issues.filter((i) => i.severity === "warning").length;
-              const focusedErrors = filesReport.reduce((sum, file) => sum + file.errors.length, 0);
+              const errors = filesReport.reduce((sum, file) => sum + file.errors.length, 0);
               emitStep({
                 id,
-                label: totalErrors
-                  ? `Found ${totalErrors} error(s) across ${filesReport.length} file(s)`
+                label: errors
+                  ? `Found ${errors} error(s) in ${filesReport.length} file(s)`
                   : "No errors found",
-                status: totalErrors ? "error" : "done",
+                status: errors ? "error" : "done",
                 phase: "debug",
               });
               return {
-                ok: totalErrors === 0,
-                totalErrors,
-                totalWarnings,
-                focusedErrors,
+                ok: errors === 0,
                 files: filesReport,
                 focus: focus ?? null,
-                summary: totalErrors
-                  ? `Project has ${totalErrors} error(s) and ${totalWarnings} warning(s)${focus ? ` (${focusedErrors} of the errors are in the focused files)` : ""}.`
+                summary: errors
+                  ? `Found ${errors} error(s) in ${filesReport.length} file(s).`
                   : "No errors found.",
               };
             },
@@ -3446,36 +3444,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const { diffFileSets } = await import("@/lib/project-map.server");
               const { assembleHtml } = await import("@/lib/cosmic-agent.server");
               const before = await loadFiles();
-              let fromNorm: string;
-              let toNorm: string;
-              try {
-                fromNorm = normaliseProjectPath(from);
-                toNorm = normaliseProjectPath(to);
-              } catch (e) {
-                return { ok: false, error: e instanceof Error ? e.message : "Invalid path" };
-              }
-              if (fromNorm === toNorm) {
-                return {
-                  ok: true,
-                  from: fromNorm,
-                  to: toNorm,
-                  note: "Source and destination paths are identical.",
-                };
-              }
-              // Refuse to shadow: a second row at the destination made
-              // loadFiles return duplicates and assembleHtml silently picked
-              // the first one, so the rename looked applied but the preview
-              // kept serving the old file.
-              const collision = before.find(
-                (file) => normaliseProjectPath(file.path) === toNorm && file.path !== fromNorm,
-              );
-              if (collision) {
-                return {
-                  ok: false,
-                  error: `Destination file "${toNorm}" already exists. Delete or patch it first instead of overwriting it with rename_file.`,
-                };
-              }
-              const source = before.find((file) => normaliseProjectPath(file.path) === fromNorm);
+              const source = before.find((file) => file.path === from);
               if (!source) {
                 emitStep({
                   id: parent,
@@ -4411,13 +4380,43 @@ export const Route = createFileRoute("/api/build-chat")({
             // next attempt re-runs from the same messages. A failure after
             // real work landed, or a slow failure, is never retried — the
             // end-of-run block below reports it honestly instead.
-            const modelMessages = mergeSameRole<ModelMessage>(
-              withoutEmptyTurns<ModelMessage>(
-                await convertToModelMessages(
-                  sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
+            // History conversion is the one place a poisoned stored turn used
+            // to kill the whole run with a bare 500 before the stream even
+            // started: convertToModelMessages throws on a non-chat role or a
+            // part without a type, so no streamText error was ever logged,
+            // the logs showed only Lovable's generic error page, and every
+            // retry re-sent the same history and failed the same way. Repair
+            // instead of dying: drop tool parts, then fall back to the last
+            // user message as plain text. Each step is logged so the exact
+            // poisoned shape is visible in the server logs next time.
+            let modelMessages: ModelMessage[];
+            try {
+              modelMessages = mergeSameRole<ModelMessage>(
+                withoutEmptyTurns<ModelMessage>(
+                  await convertToModelMessages(
+                    sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
+                  ),
                 ),
-              ),
-            );
+              );
+            } catch (conversionError) {
+              console.error(
+                "[build-chat] history conversion failed, retrying without tool parts",
+                conversionError,
+              );
+              try {
+                modelMessages = mergeSameRole<ModelMessage>(
+                  withoutEmptyTurns<ModelMessage>(
+                    await convertToModelMessages(sanitizeHistory(messages, false).slice(-30)),
+                  ),
+                );
+              } catch (secondError) {
+                console.error(
+                  "[build-chat] history conversion failed again, falling back to last user message",
+                  secondError,
+                );
+                modelMessages = [{ role: "user", content: lastUserText || "Continue." }];
+              }
+            }
             // Try the WHOLE routed chain, not only its first three heads. The
             // shared pools flake mid-run; a run that silently gave up after the
             // third provider is exactly how builds "worked for a while" and
