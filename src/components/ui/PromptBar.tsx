@@ -3,7 +3,6 @@ import {
   Plus,
   LayoutGrid,
   Palette,
-  ChevronDown,
   ArrowUp,
   File,
   Image as ImageIcon,
@@ -14,14 +13,18 @@ import {
   Lightbulb,
   Hammer,
   ListChecks,
+  SlidersHorizontal,
+  Mic,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hooks/use-build-preferences";
 import { cn } from "@/lib/utils";
 
-type PanelId = "add" | "layout" | "color" | "mode" | "reasoning" | null;
-
-// No dictation mic in the bar: typing is the input here.
+// Emergent-style box: big textarea, build-type tabs overlapping the top edge,
+// a minimal bottom toolbar (+ / mic / send), and everything else — build mode,
+// reasoning, layout, accent — one tap away in the Advanced Controls panel
+// below the box. No model picker anywhere: the backend auto-selects the model.
 
 const REASONING_META: Record<ReasoningLevel, LucideIcon> = {
   standard: Zap,
@@ -42,7 +45,7 @@ const MODE_OPTIONS: { id: BuildMode; label: string; hint: string; icon: LucideIc
 
 export const DEFAULT_ACCENTS = ["#5c8dff", "#3a3a3f", "#ff7a5c", "#4fd1a5", "#c98bff"];
 
-/** What the user is building. Used by the dashboard's Emergent-style chips. */
+/** What the user is building. Used by the dashboard's build-type tabs. */
 export const BUILD_TYPE_OPTIONS: { id: string; label: string; hint: string }[] = [
   { id: "web", label: "Web application", hint: "Multi-screen product with navigation and real state" },
   { id: "mobile", label: "Mobile application", hint: "Phone-first, thumb-reachable, installable" },
@@ -60,7 +63,7 @@ export interface PromptBarProps {
   /** Hard character cap (dashboard enforces 4000). */
   maxLength?: number;
   placeholder?: string;
-  /** Extra controls rendered beside the chips (e.g. the model picker). */
+  /** Extra controls rendered in the Advanced Controls panel. */
   extraControls?: ReactNode;
   /** Bar width preset: compact 620px, wide 760px. User-togglable. */
   defaultLayout?: "compact" | "wide";
@@ -82,10 +85,11 @@ export interface PromptBarProps {
 
 /**
  * The site-wide prompt bar — one design everywhere a prompt is typed.
- * A slow arc of light orbits the rounded border (the "bolt"), the chips
- * expose the real build mode and reasoning level, the mic is real speech
- * recognition where the browser supports it, and the palette recolors
- * the orbit. Everything on it does something real.
+ * A tall textarea, build-type tabs straddling the top edge, and a minimal
+ * toolbar: + for files and advanced controls, a real dictation mic where the
+ * browser supports it, and a send pill that turns solid the moment there is
+ * text. Build mode, reasoning, layout and accent live in the Advanced
+ * Controls panel below the box. Everything on it does something real.
  */
 export function PromptBar({
   value,
@@ -106,7 +110,8 @@ export function PromptBar({
   buildTypeOptions = BUILD_TYPE_OPTIONS,
   className,
 }: PromptBarProps) {
-  const [openPanel, setOpenPanel] = useState<PanelId>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [layout, setLayout] = useState<"compact" | "wide">(defaultLayout);
   const [accent, setAccent] = useState(DEFAULT_ACCENTS[0]);
 
@@ -132,15 +137,15 @@ export function PromptBar({
     [onChange, maxLength],
   );
 
-  /* Close panels on outside pointer press, and on Escape. */
+  /* Close the + menu on outside pointer press, and on Escape. */
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        setOpenPanel(null);
+        setAddOpen(false);
       }
     };
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenPanel(null);
+      if (event.key === "Escape") setAddOpen(false);
     };
     document.addEventListener("mousedown", handleClick);
     document.addEventListener("keydown", handleKey);
@@ -149,9 +154,6 @@ export function PromptBar({
       document.removeEventListener("keydown", handleKey);
     };
   }, []);
-
-  const togglePanel = (id: PanelId) =>
-    setOpenPanel((current) => (current === id ? null : id));
 
   const handleSubmit = () => {
     if (!ready) return;
@@ -184,10 +186,81 @@ export function PromptBar({
   }, []);
   useEffect(grow, [value, grow]);
 
-  /* "Add" panel — a real file picker; picked files are referenced in the prompt. */
+  /* Dictation — real speech recognition where the browser supports it.
+     The button is hidden entirely when it is not supported. */
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<{
+    stop: () => void;
+    start: () => void;
+    onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+    onend: (() => void) | null;
+    onerror: (() => void) | null;
+    lang: string;
+    interimResults: boolean;
+    continuous: boolean;
+  } | null>(null);
+  const speechSupported =
+    typeof window !== "undefined" &&
+    ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+
+  const toggleDictation = useCallback(() => {
+    if (!speechSupported) return;
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const SpeechRecognitionCtor =
+      (window as unknown as Record<string, unknown>).SpeechRecognition ??
+      (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+    if (typeof SpeechRecognitionCtor !== "function") return;
+    const rec = new (SpeechRecognitionCtor as new () => {
+      stop: () => void;
+      start: () => void;
+      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onend: (() => void) | null;
+      onerror: (() => void) | null;
+      lang: string;
+      interimResults: boolean;
+      continuous: boolean;
+    })();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      if (transcript) {
+        update(value ? `${value.trimEnd()} ${transcript}` : transcript);
+      }
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recognitionRef.current = rec;
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+  }, [listening, speechSupported, update, value]);
+
+  /* Stop dictation when the bar unmounts. */
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        /* already stopped */
+      }
+    };
+  }, []);
+
+  /* "Add" menu — a real file picker; picked files are referenced in the prompt. */
   const openFilePicker = (imagesOnly: boolean) => {
     setAcceptImagesOnly(imagesOnly);
-    setOpenPanel(null);
+    setAddOpen(false);
     fileRef.current?.click();
   };
 
@@ -199,28 +272,23 @@ export function PromptBar({
     event.target.value = "";
   };
 
-  const ModeIcon = MODE_OPTIONS.find((m) => m.id === mode)?.icon ?? Hammer;
-  const ReasoningIcon = REASONING_META[reasoning];
-
   return (
     <div
       ref={rootRef}
       style={{ ["--pb-accent" as string]: accent }}
       className={cn(
-        "relative mx-auto w-full overflow-hidden rounded-[26px] border border-border/70 bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05),0_18px_50px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.02] transition-[max-width,box-shadow] duration-500 focus-within:shadow-[0_1px_2px_rgba(0,0,0,0.05),0_22px_60px_-24px_rgba(99,102,241,0.35)]",
+        "relative mx-auto w-full",
         layout === "wide" ? "max-w-[1000px]" : "max-w-[780px]",
         className,
       )}
     >
-      <div className="p-5 pb-4 sm:p-6 sm:pb-4">
-        <label htmlFor="prompt-bar-input" className="sr-only">
-          {placeholder}
-        </label>
-        {onBuildTypeChange && (
+      {/* Build-type tabs straddling the top edge (dashboard only). */}
+      {onBuildTypeChange && (
+        <div className="relative z-20 mb-[-14px] flex justify-center px-2">
           <div
-            className="mb-3 flex flex-wrap items-center gap-1.5"
             role="radiogroup"
             aria-label="What are you building?"
+            className="flex flex-wrap justify-center gap-1.5"
           >
             {buildTypeOptions.map((t) => {
               const active = buildType === t.id;
@@ -232,11 +300,12 @@ export function PromptBar({
                   aria-checked={active}
                   title={t.hint}
                   onClick={() => onBuildTypeChange(t.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-all duration-200 ${
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-all duration-200",
                     active
-                      ? "border-foreground/25 bg-foreground text-background shadow-sm"
-                      : "border-border bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                  }`}
+                      ? "border-foreground/25 bg-foreground text-background shadow-md"
+                      : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                  )}
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
                   {t.label}
@@ -244,38 +313,45 @@ export function PromptBar({
               );
             })}
           </div>
-        )}
-        <textarea
-          id="prompt-bar-input"
-          ref={setRef}
-          value={value}
-          onChange={(event) => update(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          rows={1}
-          aria-label={placeholder}
-          aria-invalid={overLimit}
-          className="mb-4 min-h-[92px] max-h-[320px] w-full resize-none overflow-y-auto bg-transparent text-[16.5px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
-        />
+        </div>
+      )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
+      {/* The box. */}
+      <div className="relative z-10 overflow-hidden rounded-[24px] border border-border/70 bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05),0_18px_50px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.02] transition-shadow duration-500 focus-within:shadow-[0_1px_2px_rgba(0,0,0,0.05),0_22px_60px_-24px_rgba(99,102,241,0.35)]">
+        <div className="p-5 pb-4 sm:p-6 sm:pb-4">
+          <label htmlFor="prompt-bar-input" className="sr-only">
+            {placeholder}
+          </label>
+          <textarea
+            id="prompt-bar-input"
+            ref={setRef}
+            value={value}
+            onChange={(event) => update(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            rows={1}
+            aria-label={placeholder}
+            aria-invalid={overLimit}
+            className="mb-4 min-h-[140px] max-h-[320px] w-full resize-none overflow-y-auto bg-transparent text-[16.5px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Add */}
             <div className="relative">
               <button
                 type="button"
-                aria-label="Add files"
-                aria-expanded={openPanel === "add"}
-                onClick={() => togglePanel("add")}
-                className="flex h-10 w-10 items-center justify-center text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Add files and options"
+                aria-expanded={addOpen}
+                onClick={() => setAddOpen((open) => !open)}
+                className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Plus size={20} />
               </button>
-              {openPanel === "add" && (
-                <div className="absolute left-0 top-11 z-10 min-w-[180px] border border-border bg-popover p-1.5 shadow-xl">
+              {addOpen && (
+                <div className="absolute left-0 top-11 z-10 min-w-[200px] rounded-2xl border border-border bg-popover p-1.5 shadow-xl">
                   <MenuItem
                     icon={File}
-                    label="Import a file"
+                    label="Upload file"
                     onClick={() => openFilePicker(false)}
                   />
                   <MenuItem
@@ -283,198 +359,222 @@ export function PromptBar({
                     label="Import an image"
                     onClick={() => openFilePicker(true)}
                   />
+                  <div className="mx-2 my-1 h-px bg-border" />
+                  <MenuItem
+                    icon={SlidersHorizontal}
+                    label="Advanced controls"
+                    onClick={() => {
+                      setAddOpen(false);
+                      setAdvancedOpen(true);
+                    }}
+                  />
                 </div>
               )}
             </div>
 
-            {/* Layout */}
-            <div className="relative">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* Dictation */}
+              {speechSupported && (
+                <button
+                  type="button"
+                  aria-label={listening ? "Stop dictation" : "Dictate"}
+                  aria-pressed={listening}
+                  title={listening ? "Stop dictation" : "Dictate"}
+                  onClick={toggleDictation}
+                  className={cn(
+                    "flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    listening ? "bg-red-500/10 text-red-500 prompt-bar-mic-recording" : "text-foreground",
+                  )}
+                >
+                  <Mic size={18} />
+                </button>
+              )}
+
+              {/* Send */}
               <button
                 type="button"
-                aria-label="Layout"
-                aria-expanded={openPanel === "layout"}
-                onClick={() => togglePanel("layout")}
-                className="flex h-10 w-10 items-center justify-center text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Send"
+                aria-disabled={!ready}
+                onClick={handleSubmit}
+                disabled={!ready}
+                className={cn(
+                  "flex h-10 items-center justify-center rounded-full px-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  ready
+                    ? "bg-foreground text-background hover:bg-foreground/85"
+                    : "cursor-not-allowed bg-foreground/10 text-foreground/30",
+                  sending && "animate-pulse",
+                )}
               >
-                <LayoutGrid size={18} />
+                <ArrowUp size={16} />
               </button>
-              {openPanel === "layout" && (
-                <div className="absolute left-0 top-11 z-10 min-w-[170px] border border-border bg-popover p-1.5 shadow-xl">
-                  <MenuItem
-                    icon={List}
-                    label="Compact bar"
-                    selected={layout === "compact"}
-                    onClick={() => {
-                      setLayout("compact");
-                      setOpenPanel(null);
-                    }}
-                  />
-                  <MenuItem
-                    icon={LayoutTemplate}
-                    label="Wide bar"
-                    selected={layout === "wide"}
-                    onClick={() => {
-                      setLayout("wide");
-                      setOpenPanel(null);
-                    }}
-                  />
-                </div>
-              )}
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-1">
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          accept={acceptImagesOnly ? "image/*" : undefined}
+          onChange={handleFiles}
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+        />
+      </div>
+
+      {/* Advanced Controls panel — same width as the box, below it. */}
+      {advancedOpen && (
+        <div className="relative z-10 mt-3 overflow-hidden rounded-[24px] border border-border/70 bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05),0_18px_50px_-24px_rgba(0,0,0,0.45)]">
+          <div className="flex items-center justify-between px-5 pt-4 sm:px-6">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <SlidersHorizontal size={16} />
+              Advanced Controls
+            </div>
+            <button
+              type="button"
+              aria-label="Close advanced controls"
+              onClick={() => setAdvancedOpen(false)}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="px-5 pb-5 pt-1 sm:px-6">
             {/* Build mode */}
-            <div className="relative">
-              <button
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded={openPanel === "mode"}
-                onClick={() => togglePanel("mode")}
-                title={MODE_OPTIONS.find((m) => m.id === mode)?.hint}
-                className="mx-1 flex items-center gap-1.5 border border-border bg-transparent px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <ModeIcon size={14} />
-                {MODE_OPTIONS.find((m) => m.id === mode)?.label}
-                <ChevronDown size={15} />
-              </button>
-              {openPanel === "mode" && (
-                <div
-                  role="listbox"
-                  aria-label="Build mode"
-                  className="absolute left-1/2 top-11 z-10 min-w-[240px] -translate-x-1/2 border border-border bg-popover p-1.5 shadow-xl"
-                >
-                  {MODE_OPTIONS.map((m) => (
-                    <MenuItem
-                      key={m.id}
-                      icon={m.icon}
-                      label={m.label}
-                      hint={m.hint}
-                      selected={m.id === mode}
-                      onClick={() => {
-                        setMode(m.id);
-                        setOpenPanel(null);
-                      }}
-                    />
-                  ))}
+            <div className="flex flex-col gap-2 border-b border-border/50 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-[13px] font-medium">Build mode</div>
+                <div className="text-xs text-muted-foreground">
+                  {MODE_OPTIONS.find((m) => m.id === mode)?.hint}
                 </div>
-              )}
+              </div>
+              <div className="flex gap-1 rounded-full border border-border p-1">
+                {MODE_OPTIONS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={mode === m.id}
+                    title={m.hint}
+                    onClick={() => setMode(m.id)}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
+                      mode === m.id
+                        ? "bg-foreground text-background shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <m.icon size={14} />
+                    {m.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Reasoning level */}
-            <div className="relative">
-              <button
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded={openPanel === "reasoning"}
-                onClick={() => togglePanel("reasoning")}
-                title={REASONING_OPTIONS.find((r) => r.id === reasoning)?.hint}
-                className="mx-1 flex items-center gap-1.5 border border-border bg-transparent px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <ReasoningIcon size={14} />
-                {REASONING_OPTIONS.find((r) => r.id === reasoning)?.label}
-                <ChevronDown size={15} />
-              </button>
-              {openPanel === "reasoning" && (
-                <div
-                  role="listbox"
-                  aria-label="Reasoning level"
-                  className="absolute left-1/2 top-11 z-10 min-w-[240px] -translate-x-1/2 border border-border bg-popover p-1.5 shadow-xl"
-                >
-                  {REASONING_OPTIONS.map((r) => (
-                    <MenuItem
-                      key={r.id}
-                      icon={REASONING_META[r.id]}
-                      label={r.label}
-                      hint={r.hint}
-                      selected={r.id === reasoning}
-                      onClick={() => {
-                        setReasoning(r.id);
-                        setOpenPanel(null);
-                      }}
-                    />
-                  ))}
+            <div className="flex flex-col gap-2 border-b border-border/50 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-[13px] font-medium">Reasoning level</div>
+                <div className="text-xs text-muted-foreground">
+                  {REASONING_OPTIONS.find((r) => r.id === reasoning)?.hint}
                 </div>
-              )}
-            </div>
-
-            
-
-            {/* Palette */}
-            <div className="relative">
-              <button
-                type="button"
-                aria-label="Color"
-                aria-expanded={openPanel === "color"}
-                onClick={() => togglePanel("color")}
-                className="flex h-10 w-10 items-center justify-center text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Palette size={18} />
-              </button>
-              {openPanel === "color" && (
-                <div className="absolute right-0 top-11 z-10 flex gap-2 border border-border bg-popover p-2.5 shadow-xl">
-                  {DEFAULT_ACCENTS.map((c) => (
+              </div>
+              <div className="flex gap-1 rounded-full border border-border p-1">
+                {REASONING_OPTIONS.map((r) => {
+                  const Icon = REASONING_META[r.id];
+                  return (
                     <button
-                      key={c}
+                      key={r.id}
                       type="button"
-                      aria-label={`Use ${c}`}
-                      aria-pressed={accent === c}
-                      onClick={() => setAccent(c)}
-                      style={{ background: c }}
+                      aria-pressed={reasoning === r.id}
+                      title={r.hint}
+                      onClick={() => setReasoning(r.id)}
                       className={cn(
-                        "h-5 w-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        accent === c
-                          ? "ring-2 ring-foreground ring-offset-2 ring-offset-popover"
-                          : "",
+                        "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
+                        reasoning === r.id
+                          ? "bg-foreground text-background shadow-sm"
+                          : "text-muted-foreground hover:text-foreground",
                       )}
-                    />
-                  ))}
-                </div>
-              )}
+                    >
+                      <Icon size={14} />
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Send */}
-            <button
-              type="button"
-              aria-label="Send"
-              aria-disabled={!ready}
-              onClick={handleSubmit}
-              disabled={!ready}
-              className={cn(
-                "flex h-10 w-10 items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                ready
-                  ? "bg-foreground text-background hover:bg-foreground/85"
-                  : "cursor-not-allowed bg-foreground/10 text-foreground/30",
-                sending && "animate-pulse",
-              )}
-            >
-              <ArrowUp size={16} />
-            </button>
+            {/* Layout */}
+            <div className="flex flex-col gap-2 border-b border-border/50 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-[13px] font-medium">Layout</div>
+                <div className="text-xs text-muted-foreground">How wide the prompt bar is</div>
+              </div>
+              <div className="flex gap-1 rounded-full border border-border p-1">
+                <button
+                  type="button"
+                  aria-pressed={layout === "compact"}
+                  onClick={() => setLayout("compact")}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
+                    layout === "compact"
+                      ? "bg-foreground text-background shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <List size={14} />
+                  Compact bar
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={layout === "wide"}
+                  onClick={() => setLayout("wide")}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors",
+                    layout === "wide"
+                      ? "bg-foreground text-background shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <LayoutTemplate size={14} />
+                  Wide bar
+                </button>
+              </div>
+            </div>
 
-            {maxLength !== undefined && (
-              <span
-                className={cn(
-                  "ml-1 hidden text-[11px] tabular-nums sm:inline",
-                  overLimit ? "text-destructive" : "text-muted-foreground",
-                )}
-              >
-                {value.length}/{maxLength}
-              </span>
+            {/* Accent */}
+            <div className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-[13px] font-medium">Accent color</div>
+                <div className="text-xs text-muted-foreground">Recolors the bar glow</div>
+              </div>
+              <div className="flex gap-2">
+                {DEFAULT_ACCENTS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={`Use ${c}`}
+                    aria-pressed={accent === c}
+                    onClick={() => setAccent(c)}
+                    style={{ background: c }}
+                    className={cn(
+                      "h-5 w-5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      accent === c ? "ring-2 ring-foreground ring-offset-2 ring-offset-card" : "",
+                    )}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {extraControls && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-3.5">
+                {extraControls}
+              </div>
             )}
           </div>
         </div>
-      </div>
-
-      <input
-        ref={fileRef}
-        type="file"
-        multiple
-        accept={acceptImagesOnly ? "image/*" : undefined}
-        onChange={handleFiles}
-        className="hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-      />
+      )}
     </div>
   );
 }
@@ -498,7 +598,7 @@ function MenuItem({
       role="option"
       aria-selected={selected}
       onClick={onClick}
-      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-popover-foreground transition-colors hover:bg-accent/10 hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-popover-foreground transition-colors hover:bg-accent/10 hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icon size={16} className="shrink-0" />
       <span className="flex flex-col">
@@ -508,4 +608,3 @@ function MenuItem({
     </button>
   );
 }
-

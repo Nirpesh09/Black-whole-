@@ -19,6 +19,7 @@ import {
   LayoutDashboard,
   Gamepad2,
   Lock,
+  Shuffle,
 } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
 import { GameBuilderPage } from "./agent.games";
@@ -57,12 +58,36 @@ type Project = {
 
 /* ── Suggestion chips ─────────────────────────────────────────────────── */
 
-const SUGGESTIONS = [
+/* Rotating pool: three shown at a time, shuffle deals a new set. Clicking a
+   chip fills the prompt box (it never submits on its own). */
+const SUGGESTION_POOL = [
   { icon: Rocket, label: "SaaS landing page", prompt: "Build a modern SaaS landing page with hero, features, pricing, and testimonials sections. Dark theme with indigo accents." },
   { icon: Briefcase, label: "Portfolio", prompt: "Build a stunning personal portfolio website with hero, about, projects gallery, and contact sections." },
   { icon: ShoppingBag, label: "E-commerce store", prompt: "Build an e-commerce store with product grid, product detail views, cart, and checkout flow." },
   { icon: LayoutDashboard, label: "AI dashboard", prompt: "Build an analytics dashboard with stat cards, charts, data tables, and a sidebar navigation. Dark theme." },
+  { icon: FolderKanban, label: "CRM for a salon", prompt: "Build me a CRM for a hair salon with each client's stylist, last visit, and notes." },
+  { icon: ShoppingBag, label: "Coffee shop menu", prompt: "Build a digital menu for a coffee shop with categories, prices, photos, and a daily specials section." },
+  { icon: Briefcase, label: "Tutor marketplace", prompt: "Build a tutor marketplace for a single subject with tutor profiles, ratings, and booking." },
+  { icon: LayoutDashboard, label: "Crypto portfolio", prompt: "Build a portfolio dashboard for a crypto investor with holdings, charts, and price alerts." },
+  { icon: Clock, label: "Yoga class scheduler", prompt: "Build a class scheduler for a yoga studio with a weekly timetable, instructor bios, and booking." },
+  { icon: ShoppingBag, label: "Bakery loyalty card", prompt: "Build a loyalty punch card for a bakery with stamps, rewards, and customer signup." },
+  { icon: LayoutTemplate, label: "Photographer gallery", prompt: "Build a client gallery for a wedding photographer with albums, favorites, and download requests." },
+  { icon: Zap, label: "Tattoo artist site", prompt: "Build a portfolio and booking site for a tattoo artist with a gallery, styles, and appointment requests." },
+  { icon: Search, label: "Cafe directory", prompt: "Build a directory site for cafes in a city with filters, maps, and reviews." },
+  { icon: FolderKanban, label: "Real estate listings", prompt: "Build a listing site for a real estate agent with property cards, filters, and contact forms." },
+  { icon: Rocket, label: "Waitlist page", prompt: "Build a waitlist landing page for a new app with email signup and referral count." },
+  { icon: Zap, label: "Festival landing page", prompt: "Build an event landing page for a music festival with lineup, tickets, and schedule." },
 ];
+
+function pickSuggestions(count = 3) {
+  const pool = [...SUGGESTION_POOL];
+  const picked: typeof SUGGESTION_POOL = [];
+  while (picked.length < count && pool.length > 0) {
+    const i = Math.floor(Math.random() * pool.length);
+    picked.push(pool.splice(i, 1)[0]);
+  }
+  return picked;
+}
 
 /* ── Rotating hero phrases ─────────────────────────────────────────────── */
 
@@ -467,6 +492,8 @@ function DashboardHome() {
   const reduceMotion = useReducedMotion();
   const [prompt, setPrompt] = useState("");
   const [starting, setStarting] = useState(false);
+  const [shownSuggestions, setShownSuggestions] = useState(() => pickSuggestions());
+  const shuffleSuggestions = () => setShownSuggestions(pickSuggestions());
   const promptRef = useRef<HTMLTextAreaElement>(null);
   // What the user is building. Handed to the agent as an explicit build-type
   // line so it runs the right playbook instead of guessing from wording.
@@ -633,24 +660,38 @@ function DashboardHome() {
             />
           </div>
 
-          {/* Suggestion chips */}
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            {SUGGESTIONS.map((s) => (
-              <motion.button
-                key={s.label}
-                whileHover={reduceMotion ? undefined : { scale: 1.04, y: -1 }}
-                whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-                transition={{ type: "spring", stiffness: 400, damping: 22 }}
-                onClick={() => {
-                  setPrompt(s.prompt);
-                  promptRef.current?.focus();
-                }}
-                className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-3.5 py-1.5 text-[13px] text-zinc-200 backdrop-blur-md transition-colors hover:border-indigo-400/40 hover:bg-indigo-500/[0.15] hover:text-white"
+          {/* Suggestion chips — rotating sets of 3, shuffle deals a new set */}
+          <div className="mt-5 flex flex-col items-center gap-3">
+            <div className="flex items-center gap-2 text-[13px] text-zinc-400">
+              <span>Not sure where to start? Try these</span>
+              <button
+                type="button"
+                aria-label="Shuffle suggestions"
+                title="Shuffle suggestions"
+                onClick={shuffleSuggestions}
+                className="flex h-6 w-6 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
               >
-                <s.icon className="h-3.5 w-3.5 text-indigo-300" />
-                {s.label}
-              </motion.button>
-            ))}
+                <Shuffle className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {shownSuggestions.map((s) => (
+                <motion.button
+                  key={s.label}
+                  whileHover={reduceMotion ? undefined : { scale: 1.04, y: -1 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+                  transition={{ type: "spring", stiffness: 400, damping: 22 }}
+                  onClick={() => {
+                    setPrompt(s.prompt);
+                    promptRef.current?.focus();
+                  }}
+                  className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-3.5 py-1.5 text-[13px] text-zinc-200 backdrop-blur-md transition-colors hover:border-indigo-400/40 hover:bg-indigo-500/[0.15] hover:text-white"
+                >
+                  <s.icon className="h-3.5 w-3.5 text-indigo-300" />
+                  {s.label}
+                </motion.button>
+              ))}
+            </div>
           </div>
         </motion.section>
 
