@@ -83,7 +83,7 @@ import { previewErrorsPromptBlock } from "@/lib/preview-error-bridge";
 // output budget anywhere near that is rejected with a 400 before a single
 // token streams. Stay comfortably under it: enough for one large file plus a
 // reply, never more than the smallest window accepts.
-const OUTPUT_TOKEN_CAP = 8000;
+const OUTPUT_TOKEN_CAP = 6000;
 
 type ChatBody = {
   messages?: UIMessage[];
@@ -435,6 +435,44 @@ const chatBodySchema = z.object({
   isGame: z.boolean().optional(),
   previewErrors: z.array(z.unknown()).max(12).optional(),
 });
+
+
+/** Keep one tool result from eating the provider's whole context window. */
+function capToolResults(messages: ModelMessage[], perResult = 2000, keepLast = 6): ModelMessage[] {
+  const out: ModelMessage[] = [];
+  let seen = 0;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i] as unknown as { role?: string; content?: unknown };
+    if (m.role === "tool") {
+      seen += 1;
+      if (seen > keepLast) continue;
+      const content = m.content;
+      if (typeof content === "string" && content.length > perResult) {
+        out.unshift({
+          ...(m as object),
+          content: `${content.slice(0, perResult)}\n…[trimmed ${content.length - perResult} chars]`,
+        } as ModelMessage);
+        continue;
+      }
+      if (Array.isArray(content)) {
+        const clipped = content.map((part) => {
+          const text = (part as { output?: unknown })?.output;
+          if (typeof text === "string" && text.length > perResult) {
+            return {
+              ...(part as object),
+              output: `${text.slice(0, perResult)}\n…[trimmed]`,
+            };
+          }
+          return part;
+        });
+        out.unshift({ ...(m as object), content: clipped } as ModelMessage);
+        continue;
+      }
+    }
+    out.unshift(messages[i]);
+  }
+  return out;
+}
 
 export const Route = createFileRoute("/api/build-chat")({
   server: {
@@ -4509,6 +4547,12 @@ export const Route = createFileRoute("/api/build-chat")({
                   system,
                   messages: modelMessages,
                   tools: attemptTools,
+                  // Rein in each step: a long tool result (a diff, a log, a page)
+                  // would otherwise push the next request past the window and the
+                  // run died right after its first real action.
+                  prepareStep: ({ messages: stepMessages }: { messages: ModelMessage[] }) => ({
+                    messages: capToolResults(stepMessages),
+                  }),
                   stopWhen: stepCountIs(150),
                   providerOptions: getModelProviderOptions(
                     attemptModelId,
