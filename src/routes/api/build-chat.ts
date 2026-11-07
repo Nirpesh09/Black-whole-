@@ -83,7 +83,7 @@ import { previewErrorsPromptBlock } from "@/lib/preview-error-bridge";
 // output budget anywhere near that is rejected with a 400 before a single
 // token streams. Stay comfortably under it: enough for one large file plus a
 // reply, never more than the smallest window accepts.
-const OUTPUT_TOKEN_CAP = 12000;
+const OUTPUT_TOKEN_CAP = 8000;
 
 type ChatBody = {
   messages?: UIMessage[];
@@ -4451,7 +4451,7 @@ export const Route = createFileRoute("/api/build-chat")({
             // cannot work without. Without this, one size-rejection failed the
             // entire run on every provider in the chain.
             let outputCap = OUTPUT_TOKEN_CAP;
-            let sizeReliefUsed = false;
+            let sizeReliefs = 0;
             let toolsReliefUsed = false;
             let attemptTools: typeof tools = tools;
             // Whether the failure that ended this round is a temporary one the
@@ -4563,9 +4563,27 @@ export const Route = createFileRoute("/api/build-chat")({
                 /max_tokens|max output|maximum.{0,20}token|too large|too many tokens|context.{0,12}(length|window)|exceed|413|payload/i.test(
                   lastFailRaw,
                 );
-              if (looksTooBig && !sizeReliefUsed) {
-                sizeReliefUsed = true;
-                outputCap = 4096;
+              if (looksTooBig && sizeReliefs < 3) {
+                // The provider told us exactly where the wall is: honour it and
+                // retry the same model with a budget that provably fits, rather
+                // than guessing a number and failing again.
+                const window = Number(
+                  /maximum context length is (\d+) tokens/i.exec(lastFailRaw)?.[1] ??
+                    /max_model_len=(\d+)/i.exec(lastFailRaw)?.[1] ??
+                    NaN,
+                );
+                const promptTokens = Number(
+                  /at least (\d+) input tokens/i.exec(lastFailRaw)?.[1] ??
+                    /contains at least (\d+) tokens/i.exec(lastFailRaw)?.[1] ??
+                    NaN,
+                );
+                const nextCap =
+                  Number.isFinite(window) && Number.isFinite(promptTokens)
+                    ? Math.max(1500, window - promptTokens - 800)
+                    : Math.max(1500, Math.floor(outputCap / 2));
+                if (nextCap >= outputCap) break;
+                outputCap = nextCap;
+                sizeReliefs += 1;
                 attempt -= 1;
                 continue;
               }
