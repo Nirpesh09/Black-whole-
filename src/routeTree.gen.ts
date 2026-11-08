@@ -122,6 +122,7 @@ import { Route as AuthenticatedAgentMcpRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenticated/agent.memory'
 import { Route as AuthenticatedAgentRunsRouteImport } from './routes/_authenticated/agent.runs'
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
+import { Route as AuthenticatedLabModelRouteImport } from './routes/_authenticated/lab.model'
 import { Route as AuthenticatedSiteProjectIdRouteImport } from './routes/_authenticated/site.$projectId'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as ApiPreviewProjectIdRouteImport } from './routes/api/preview.$projectId'
@@ -718,6 +719,11 @@ const AuthenticatedAgentSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedAgentRoute,
   } as any)
+const AuthenticatedLabModelRoute = AuthenticatedLabModelRouteImport.update({
+  id: '/lab/model',
+  path: '/lab/model',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSiteProjectIdRoute =
   AuthenticatedSiteProjectIdRouteImport.update({
     id: '/site/$projectId',
@@ -927,6 +933,7 @@ export interface FileRoutesByFullPath {
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
+  '/lab/model': typeof AuthenticatedLabModelRoute
   '/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -1057,6 +1064,7 @@ export interface FileRoutesByTo {
   '/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
+  '/lab/model': typeof AuthenticatedLabModelRoute
   '/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -1191,6 +1199,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/memory': typeof AuthenticatedAgentMemoryRoute
   '/_authenticated/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
+  '/_authenticated/lab/model': typeof AuthenticatedLabModelRoute
   '/_authenticated/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -1325,6 +1334,7 @@ export interface FileRouteTypes {
     | '/agent/memory'
     | '/agent/runs'
     | '/agent/settings'
+    | '/lab/model'
     | '/site/$projectId'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -1455,6 +1465,7 @@ export interface FileRouteTypes {
     | '/agent/memory'
     | '/agent/runs'
     | '/agent/settings'
+    | '/lab/model'
     | '/site/$projectId'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -1588,6 +1599,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/memory'
     | '/_authenticated/agent/runs'
     | '/_authenticated/agent/settings'
+    | '/_authenticated/lab/model'
     | '/_authenticated/site/$projectId'
     | '/_authenticated/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -2480,6 +2492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentSettingsRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
     }
+    '/_authenticated/lab/model': {
+      id: '/_authenticated/lab/model'
+      path: '/lab/model'
+      fullPath: '/lab/model'
+      preLoaderRoute: typeof AuthenticatedLabModelRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/site/$projectId': {
       id: '/_authenticated/site/$projectId'
       path: '/site/$projectId'
@@ -2656,6 +2675,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminIssuesRoute: typeof AuthenticatedAdminIssuesRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminWatcherRoute: typeof AuthenticatedAdminWatcherRoute
+  AuthenticatedLabModelRoute: typeof AuthenticatedLabModelRoute
   AuthenticatedSiteProjectIdRoute: typeof AuthenticatedSiteProjectIdRoute
   AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRoute
   AuthenticatedWorkspaceProjectIdSettingsRoute: typeof AuthenticatedWorkspaceProjectIdSettingsRoute
@@ -2678,6 +2698,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminIssuesRoute: AuthenticatedAdminIssuesRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminWatcherRoute: AuthenticatedAdminWatcherRoute,
+  AuthenticatedLabModelRoute: AuthenticatedLabModelRoute,
   AuthenticatedSiteProjectIdRoute: AuthenticatedSiteProjectIdRoute,
   AuthenticatedWorkspaceProjectIdRoute: AuthenticatedWorkspaceProjectIdRoute,
   AuthenticatedWorkspaceProjectIdSettingsRoute:
