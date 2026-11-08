@@ -139,6 +139,7 @@ import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as AuthenticatedAgentGamesBuildProjectIdRouteImport } from './routes/_authenticated/agent_.games.build.$projectId'
+import { Route as ApiBwModelV1ChatCompletionsRouteImport } from './routes/api/bw-model.v1.chat.completions'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -807,6 +808,12 @@ const AuthenticatedAgentGamesBuildProjectIdRoute =
     path: '/agent/games/build/$projectId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiBwModelV1ChatCompletionsRoute =
+  ApiBwModelV1ChatCompletionsRouteImport.update({
+    id: '/api/bw-model/v1/chat/completions',
+    path: '/api/bw-model/v1/chat/completions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -938,6 +945,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/agent/games/build/$projectId': typeof AuthenticatedAgentGamesBuildProjectIdRoute
+  '/api/bw-model/v1/chat/completions': typeof ApiBwModelV1ChatCompletionsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1067,6 +1075,7 @@ export interface FileRoutesByTo {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/agent/games/build/$projectId': typeof AuthenticatedAgentGamesBuildProjectIdRoute
+  '/api/bw-model/v1/chat/completions': typeof ApiBwModelV1ChatCompletionsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1200,6 +1209,7 @@ export interface FileRoutesById {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/agent_/games/build/$projectId': typeof AuthenticatedAgentGamesBuildProjectIdRoute
+  '/api/bw-model/v1/chat/completions': typeof ApiBwModelV1ChatCompletionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1333,6 +1343,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/agent/games/build/$projectId'
+    | '/api/bw-model/v1/chat/completions'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1462,6 +1473,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/agent/games/build/$projectId'
+    | '/api/bw-model/v1/chat/completions'
   id:
     | '__root__'
     | '/'
@@ -1594,6 +1606,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/_authenticated/agent_/games/build/$projectId'
+    | '/api/bw-model/v1/chat/completions'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1671,6 +1684,7 @@ export interface RootRouteChildren {
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+  ApiBwModelV1ChatCompletionsRoute: typeof ApiBwModelV1ChatCompletionsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2585,6 +2599,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentGamesBuildProjectIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/bw-model/v1/chat/completions': {
+      id: '/api/bw-model/v1/chat/completions'
+      path: '/api/bw-model/v1/chat/completions'
+      fullPath: '/api/bw-model/v1/chat/completions'
+      preLoaderRoute: typeof ApiBwModelV1ChatCompletionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -2804,6 +2825,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
+  ApiBwModelV1ChatCompletionsRoute: ApiBwModelV1ChatCompletionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

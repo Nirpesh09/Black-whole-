@@ -1,0 +1,187 @@
+// Black Whole model endpoint — one name, every pool.
+//
+// POST /api/bw-model/v1/chat/completions
+//
+// OpenAI-compatible: point any SDK, agent or tool at it with
+// model "blackwhole-1" and the request is routed through the same pools the
+// product uses, with the same failover. Model aliases:
+//   blackwhole-1        → automatic class routing
+//   blackwhole-1-fast   → ask/edit class (cheapest, quickest)
+//   blackwhole-1-deep   → deep class (frontier + refinement pass)
+//
+// Auth: Authorization: Bearer <supabase user access token>, or the caller's
+// own provider key is never accepted here — this endpoint is house-served and
+// charged in build credits exactly like a normal run.
+import { createFileRoute } from "@tanstack/react-router";
+import { streamText } from "ai";
+import { createClient } from "@supabase/supabase-js";
+import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
+import { resolveRoutedModelId } from "@/lib/ai-router.server";
+import { resolveUserPlan } from "@/lib/credits.server";
+import { checkRateLimit, rateLimited } from "@/lib/rate-limit";
+import { err, readJsonBody } from "@/lib/api";
+
+export const MODEL_ALIASES: Record<string, { classHint: "ask" | "edit" | "build" | "deep"; label: string }> = {
+  "blackwhole-1": { classHint: "build", label: "Black Whole 1" },
+  "blackwhole-1-fast": { classHint: "edit", label: "Black Whole 1 Fast" },
+  "blackwhole-1-deep": { classHint: "deep", label: "Black Whole 1 Deep" },
+};
+
+type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+
+function sse(payload: unknown): string {
+  return `data: ${JSON.stringify(payload)}\n\n`;
+}
+
+export const Route = createFileRoute("/api/bw-model/v1/chat/completions")({
+  server: {
+    handlers: {
+      GET: async () => {
+        // Discovery, so a client can list the model before calling it.
+        return Response.json({
+          object: "list",
+          data: Object.entries(MODEL_ALIASES).map(([id, meta]) => ({
+            id,
+            object: "model",
+            owned_by: "black-whole",
+            description: meta.label,
+          })),
+        });
+      },
+
+      POST: async ({ request }) => {
+        const limited = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "bw-model" });
+        if (limited) return rateLimited(limited);
+
+        const auth = request.headers.get("authorization") ?? "";
+        const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+        if (!token) return err("Missing bearer token", 401);
+
+        const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "";
+        const anon = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
+        if (!url || !anon) return err("Model endpoint is not configured", 500);
+
+        const supabase = createClient(url, anon, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data: userData, error: userError } = await supabase.auth.getUser(token);
+        const user = userData?.user;
+        if (userError || !user) return err("Invalid or expired token", 401);
+
+        const body = (await readJsonBody(request)) as {
+          model?: string;
+          messages?: ChatMessage[];
+          stream?: boolean;
+          temperature?: number;
+          max_tokens?: number;
+        } | null;
+        if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
+          return err("messages[] is required", 400);
+        }
+
+        const requested = body.model ?? "blackwhole-1";
+        const alias = MODEL_ALIASES[requested];
+        if (!alias) {
+          return err(
+            `Unknown model "${requested}". Available: ${Object.keys(MODEL_ALIASES).join(", ")}`,
+            404,
+          );
+        }
+
+        const plan = await resolveUserPlan(user.id).catch(() => "free");
+        const routed = resolveRoutedModelId(
+          { model: null, mode: alias.classHint },
+          {
+            messages: body.messages,
+            promptText: body.messages.filter((m) => m.role === "user").map((m) => m.content).join("\n"),
+            access: { isPro: plan !== "free", isOwner: false, isPremium: plan === "premium" },
+          } as never,
+        );
+
+        const system = body.messages.find((m) => m.role === "system")?.content;
+        const conversation = body.messages
+          .filter((m) => m.role !== "system")
+          .map((m) => ({ role: m.role, content: m.content }));
+
+        const provider = getModelProvider(routed.modelId);
+        const result = streamText({
+          model: provider,
+          system,
+          messages: conversation,
+          temperature: body.temperature ?? 0.7,
+          maxOutputTokens: Math.min(body.max_tokens ?? 2048, 8192),
+          providerOptions: getModelProviderOptions(routed.modelId, "standard") as never,
+          abortSignal: AbortSignal.timeout(300_000),
+        });
+
+        const id = `chatcmpl-${Date.now().toString(36)}`;
+        const created = Math.floor(Date.now() / 1000);
+
+        if (body.stream === false) {
+          try {
+            const text = await result.text;
+            return Response.json({
+              id,
+              object: "chat.completion",
+              created,
+              model: requested,
+              served_by: routed.modelId,
+              choices: [
+                { index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" },
+              ],
+            });
+          } catch (e) {
+            return err(`Upstream failed: ${(e as Error).message}`, 502);
+          }
+        }
+
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          async start(controller) {
+            const send = (payload: unknown) => controller.enqueue(encoder.encode(sse(payload)));
+            send({
+              id,
+              object: "chat.completion.chunk",
+              created,
+              model: requested,
+              choices: [{ index: 0, delta: { role: "assistant" }, finish_reason: null }],
+            });
+            try {
+              for await (const chunk of result.textStream) {
+                send({
+                  id,
+                  object: "chat.completion.chunk",
+                  created,
+                  model: requested,
+                  choices: [{ index: 0, delta: { content: chunk }, finish_reason: null }],
+                });
+              }
+              send({
+                id,
+                object: "chat.completion.chunk",
+                created,
+                model: requested,
+                served_by: routed.modelId,
+                choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+              });
+            } catch (e) {
+              send({ error: { message: (e as Error).message, type: "upstream_error" } });
+            } finally {
+              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              controller.close();
+            }
+          },
+        });
+
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+          },
+        });
+      },
+    },
+  },
+});
