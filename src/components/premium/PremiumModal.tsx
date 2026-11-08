@@ -140,7 +140,7 @@ export function PremiumModal({
         </div>
 
         <p className="px-6 pb-6 text-center text-[11px] text-muted-foreground">
-          Runs are charged in build credits — failed runs are refunded automatically. Cancel anytime · Payments secured by Stripe.
+          Runs are charged in build credits — failed runs are refunded automatically. Cancel anytime · UPI, cards and netbanking · secured by Razorpay.
         </p>
       </DialogContent>
     </Dialog>

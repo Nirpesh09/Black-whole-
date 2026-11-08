@@ -60,6 +60,9 @@ import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiFreeApisRouteImport } from './routes/api/free-apis'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-assets'
+import { Route as ApiRazorpayOrderRouteImport } from './routes/api/razorpay-order'
+import { Route as ApiRazorpayVerifyRouteImport } from './routes/api/razorpay-verify'
+import { Route as ApiRazorpayWebhookRouteImport } from './routes/api/razorpay-webhook'
 import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
 import { Route as ApiRouterCheckRouteImport } from './routes/api/router-check'
 import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
@@ -397,6 +400,21 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
 const ApiProjectAssetsRoute = ApiProjectAssetsRouteImport.update({
   id: '/api/project-assets',
   path: '/api/project-assets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRazorpayOrderRoute = ApiRazorpayOrderRouteImport.update({
+  id: '/api/razorpay-order',
+  path: '/api/razorpay-order',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRazorpayVerifyRoute = ApiRazorpayVerifyRouteImport.update({
+  id: '/api/razorpay-verify',
+  path: '/api/razorpay-verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRazorpayWebhookRoute = ApiRazorpayWebhookRouteImport.update({
+  id: '/api/razorpay-webhook',
+  path: '/api/razorpay-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiReportErrorRoute = ApiReportErrorRouteImport.update({
@@ -872,6 +890,9 @@ export interface FileRoutesByFullPath {
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
+  '/api/razorpay-order': typeof ApiRazorpayOrderRoute
+  '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
+  '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
@@ -1003,6 +1024,9 @@ export interface FileRoutesByTo {
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
+  '/api/razorpay-order': typeof ApiRazorpayOrderRoute
+  '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
+  '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
@@ -1138,6 +1162,9 @@ export interface FileRoutesById {
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
+  '/api/razorpay-order': typeof ApiRazorpayOrderRoute
+  '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
+  '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/report-error': typeof ApiReportErrorRoute
   '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
@@ -1273,6 +1300,9 @@ export interface FileRouteTypes {
     | '/api/free-apis'
     | '/api/health'
     | '/api/project-assets'
+    | '/api/razorpay-order'
+    | '/api/razorpay-verify'
+    | '/api/razorpay-webhook'
     | '/api/report-error'
     | '/api/router-check'
     | '/api/site-alert'
@@ -1404,6 +1434,9 @@ export interface FileRouteTypes {
     | '/api/free-apis'
     | '/api/health'
     | '/api/project-assets'
+    | '/api/razorpay-order'
+    | '/api/razorpay-verify'
+    | '/api/razorpay-webhook'
     | '/api/report-error'
     | '/api/router-check'
     | '/api/site-alert'
@@ -1538,6 +1571,9 @@ export interface FileRouteTypes {
     | '/api/free-apis'
     | '/api/health'
     | '/api/project-assets'
+    | '/api/razorpay-order'
+    | '/api/razorpay-verify'
+    | '/api/razorpay-webhook'
     | '/api/report-error'
     | '/api/router-check'
     | '/api/site-alert'
@@ -1662,6 +1698,9 @@ export interface RootRouteChildren {
   ApiFreeApisRoute: typeof ApiFreeApisRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiProjectAssetsRoute: typeof ApiProjectAssetsRoute
+  ApiRazorpayOrderRoute: typeof ApiRazorpayOrderRoute
+  ApiRazorpayVerifyRoute: typeof ApiRazorpayVerifyRoute
+  ApiRazorpayWebhookRoute: typeof ApiRazorpayWebhookRoute
   ApiReportErrorRoute: typeof ApiReportErrorRoute
   ApiRouterCheckRoute: typeof ApiRouterCheckRoute
   ApiSiteAlertRoute: typeof ApiSiteAlertRoute
@@ -2056,6 +2095,27 @@ declare module '@tanstack/react-router' {
       path: '/api/project-assets'
       fullPath: '/api/project-assets'
       preLoaderRoute: typeof ApiProjectAssetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/razorpay-order': {
+      id: '/api/razorpay-order'
+      path: '/api/razorpay-order'
+      fullPath: '/api/razorpay-order'
+      preLoaderRoute: typeof ApiRazorpayOrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/razorpay-verify': {
+      id: '/api/razorpay-verify'
+      path: '/api/razorpay-verify'
+      fullPath: '/api/razorpay-verify'
+      preLoaderRoute: typeof ApiRazorpayVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/razorpay-webhook': {
+      id: '/api/razorpay-webhook'
+      path: '/api/razorpay-webhook'
+      fullPath: '/api/razorpay-webhook'
+      preLoaderRoute: typeof ApiRazorpayWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/report-error': {
@@ -2812,6 +2872,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFreeApisRoute: ApiFreeApisRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiProjectAssetsRoute: ApiProjectAssetsRoute,
+  ApiRazorpayOrderRoute: ApiRazorpayOrderRoute,
+  ApiRazorpayVerifyRoute: ApiRazorpayVerifyRoute,
+  ApiRazorpayWebhookRoute: ApiRazorpayWebhookRoute,
   ApiReportErrorRoute: ApiReportErrorRoute,
   ApiRouterCheckRoute: ApiRouterCheckRoute,
   ApiSiteAlertRoute: ApiSiteAlertRoute,
