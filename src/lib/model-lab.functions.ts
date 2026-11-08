@@ -283,7 +283,17 @@ const FALLBACK_RUNS: ModelRun[] = [
  * applied yet) is an empty list, never an error: the page must always open.
  */
 export const getModelRuns = createServerFn({ method: "GET" }).handler(async () => {
-  const supabase = publicClient();
+  // model_runs is a lab-only table, so the generated Database types do not know
+  // it. The query is cast rather than regenerating every type in the app.
+  const supabase = publicClient() as unknown as {
+    from: (table: string) => {
+      select: (cols: string) => {
+        order: (col: string, opts: { ascending: boolean }) => {
+          limit: (n: number) => Promise<{ data: unknown[] | null; error: unknown }>;
+        };
+      };
+    };
+  };
   const { data, error } = await supabase
     .from("model_runs")
     .select("*")
