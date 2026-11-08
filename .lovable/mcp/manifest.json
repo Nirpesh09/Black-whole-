@@ -156,6 +156,170 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "list_files",
+        "title": "List project files",
+        "description": "List the files currently in a Black Whole project (paths only). Use before reading or editing so you know what already exists.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID)."
+            }
+          },
+          "required": [
+            "projectId"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "read_file",
+        "title": "Read a project file",
+        "description": "Read the current contents of one file in a Black Whole project. Returns the exact text so you can edit it precisely.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID)."
+            },
+            "path": {
+              "type": "string",
+              "description": "File path, e.g. index.html or src/app.js."
+            }
+          },
+          "required": [
+            "projectId",
+            "path"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "write_file",
+        "title": "Create or update project files",
+        "description": "Write one or more files into a Black Whole project — this is how you actually build the website. Give full file contents (not diffs). Writing index.html also refreshes the project's live preview. Returns the preview URL.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID)."
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "File path, e.g. index.html, styles.css, src/app.js."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "The complete file contents."
+                  }
+                },
+                "required": [
+                  "path",
+                  "content"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "description": "Files to write. Existing paths are overwritten with the new contents."
+            }
+          },
+          "required": [
+            "projectId",
+            "files"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "delete_file",
+        "title": "Delete a project file",
+        "description": "Remove one file from a Black Whole project by path.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID)."
+            },
+            "path": {
+              "type": "string",
+              "description": "File path to delete."
+            }
+          },
+          "required": [
+            "projectId",
+            "path"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_preview_url",
+        "title": "Get the live preview URL",
+        "description": "Return the URL where the project's site can be viewed right now, plus how many files it currently has. Use this to show the user their site after building.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID)."
+            }
+          },
+          "required": [
+            "projectId"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }
