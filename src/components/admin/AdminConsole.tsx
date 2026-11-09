@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { sendBroadcast, listBroadcasts } from "@/lib/rewards.functions";
+import { countEmailRecipients, sendEmailBlast } from "@/lib/admin.functions";
 import { getAdminSplash, uploadSplashImage, saveSplash } from "@/lib/splash.functions";
 import { sendUpdateEmail, updateEmailAudienceCounts } from "@/lib/update-email.functions";
 import { emailHtml, type Audience, type Tier } from "@/lib/update-email-template";
@@ -944,6 +945,7 @@ function BroadcastTab() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <EmailBlastCard />
       <UpdateEmailCard />
 
       <Card>
@@ -1476,6 +1478,93 @@ function SplashTab() {
           ) : null}
         </div>
       </div>
+    </Card>
+  );
+}
+
+// ─── Email everyone: the festival blast, owner only ───────────────────────────
+function EmailBlastCard() {
+  const count = useServerFn(countEmailRecipients);
+  const sendBlast = useServerFn(sendEmailBlast);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [subject, setSubject] = useState("Happy Diwali from Black Whole");
+  const [confirming, setConfirming] = useState(false);
+
+  const { data: audience } = useQuery({
+    queryKey: ["emailBlastCount"],
+    queryFn: () => count(),
+    retry: false,
+  });
+
+  const mutation = useMutation({
+    mutationFn: () => sendBlast({ data: { subject, videoUrl: videoUrl.trim() || null } }),
+    onSuccess: (r) => {
+      toast.success(`Diwali email sent to ${r.sent} of ${r.recipients} people`);
+      setConfirming(false);
+    },
+    onError: (e) =>
+      toast.error(e instanceof Error ? e.message : "Could not send the email"),
+  });
+
+  return (
+    <Card>
+      <h2 className="text-sm font-semibold">Happy Diwali email</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        A gold-on-black greeting with a video card, sent from updates@mail.blackwhole.online to
+        every confirmed account.
+      </p>
+
+      <Label className="mt-3 block text-xs">Subject</Label>
+      <Input
+        value={subject}
+        onChange={(e) => setSubject(e.target.value)}
+        className="mt-1"
+        maxLength={140}
+      />
+
+      <Label className="mt-3 block text-xs">Video link (the play card opens this)</Label>
+      <Input
+        value={videoUrl}
+        onChange={(e) => setVideoUrl(e.target.value)}
+        placeholder="https://… the Diwali video"
+        className="mt-1"
+      />
+
+      <div className="mt-3 rounded-lg border p-3 text-xs" style={{ borderColor: "#E5E5E0" }}>
+        <span className="font-semibold">
+          {audience ? `${audience.recipients} people` : "Counting…"}
+        </span>{" "}
+        will receive it (confirmed addresses only).
+      </div>
+
+      {!confirming ? (
+        <Button
+          className="mt-3 w-full"
+          variant="outline"
+          disabled={!audience || audience.recipients === 0 || mutation.isPending}
+          onClick={() => setConfirming(true)}
+        >
+          Send Diwali email to everyone
+        </Button>
+      ) : (
+        <div className="mt-3 space-y-2">
+          <p className="text-xs font-medium" style={{ color: "#B45309" }}>
+            This sends a real email to {audience?.recipients ?? 0} people and cannot be undone.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {mutation.isPending ? "Sending…" : "Yes, send it"}
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirming(false)} disabled={mutation.isPending}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

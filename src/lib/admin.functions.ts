@@ -548,3 +548,176 @@ export const setUserPlan = createServerFn({ method: "POST" })
     await writeAudit(context.userId, "set_plan", data.userId, { plan: data.plan });
     return { ok: true, plan: data.plan };
   });
+
+// ─── Email everyone ──────────────────────────────────────────────────────────
+// A festival blast goes out from the site's own sender through the Resend
+// connector. Owner-only, quiet on failures per recipient, and it reports the
+// real counts so nobody has to guess what happened.
+
+/** The Diwali email — one table-based layout that survives every mail client. */
+export function diwaliEmailHtml(opts: {
+  name?: string | null;
+  videoUrl?: string | null;
+  siteUrl?: string | null;
+}) {
+  const video = opts.videoUrl?.trim() || "https://blackwhole.online";
+  const site = opts.siteUrl?.trim() || "https://blackwhole.online";
+  const hello = opts.name ? `Happy Diwali, ${opts.name}!` : "Happy Diwali!";
+  return `<!doctype html>
+<html><body style="margin:0;padding:0;background:#0b0b10;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b10;padding:28px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#141019;border-radius:20px;overflow:hidden;border:1px solid rgba(246,196,69,0.28);font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+  <tr><td style="padding:34px 32px 10px;text-align:center;">
+    <div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#f6c445;font-weight:700;">Black Whole</div>
+    <h1 style="margin:14px 0 8px;font-size:29px;line-height:1.25;color:#fff;font-weight:800;">${hello}</h1>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:rgba(255,255,255,0.72);">
+      May this festival of lights fill your home with warmth, your work with momentum,
+      and your ideas with the glow they deserve.
+    </p>
+  </td></tr>
+
+  <tr><td style="padding:22px 32px 6px;">
+    <a href="${video}" style="display:block;text-decoration:none;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#3a1d12 0%,#7a3d12 45%,#f0a63c 100%);">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr><td style="padding:34px 20px;text-align:center;">
+          <div style="width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,0.94);margin:0 auto;line-height:58px;font-size:22px;color:#0b0b10;">&#9654;</div>
+          <div style="margin-top:14px;font-size:13px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#fff;">Watch our Diwali wish</div>
+          <div style="margin-top:4px;font-size:12px;color:rgba(255,255,255,0.82);">A 30-second greeting from the team</div>
+        </td></tr>
+      </table>
+    </a>
+  </td></tr>
+
+  <tr><td style="padding:18px 32px 4px;">
+    <p style="margin:0;font-size:14px;line-height:1.65;color:rgba(255,255,255,0.68);">
+      Thank you for building with us. This Diwali, we are shipping a few gifts:
+      more reasoning depth on Pro and Ultra, faster builds, and a cleaner workspace.
+      Go light something up.
+    </p>
+  </td></tr>
+
+  <tr><td align="center" style="padding:24px 32px 8px;">
+    <a href="${site}" style="display:inline-block;background:#f6c445;color:#1a1206;text-decoration:none;font-weight:800;font-size:14px;padding:13px 26px;border-radius:999px;">Start building &rarr;</a>
+  </td></tr>
+
+  <tr><td style="padding:24px 32px 30px;text-align:center;">
+    <p style="margin:0;font-size:12px;line-height:1.6;color:rgba(255,255,255,0.38);">
+      Black Whole &middot; <a href="${site}" style="color:rgba(255,255,255,0.5);text-decoration:none;">blackwhole.online</a><br />
+      You are receiving this because you have a Black Whole account.
+    </p>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
+/** How many people would receive a blast (owner-only, no sending). */
+export const countEmailRecipients = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isOwner } = await context.supabase.rpc("is_owner", {
+      _user_id: context.userId,
+    });
+    if (!isOwner) throw new Error("Owner only");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const emails = new Set<string>();
+    for (let page = 1; page <= 10; page += 1) {
+      const { data } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+      const users = data?.users ?? [];
+      users.forEach((u) => {
+        if (u.email && u.email_confirmed_at) emails.add(u.email.toLowerCase());
+      });
+      if (users.length < 1000) break;
+    }
+    return { recipients: emails.size };
+  });
+
+/**
+ * Send the festival email to every confirmed account. Owner-only.
+ * Batched, best-effort per address: one bad mailbox never stops the blast.
+ */
+export const sendEmailBlast = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { subject?: string; videoUrl?: string | null; dryRun?: boolean }) =>
+    z
+      .object({
+        subject: z.string().min(3).max(140).optional(),
+        videoUrl: z.string().max(500).optional().nullable(),
+        dryRun: z.boolean().optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: isOwner } = await context.supabase.rpc("is_owner", {
+      _user_id: context.userId,
+    });
+    if (!isOwner) throw new Error("Owner only");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const emails = new Set<string>();
+    const names = new Map<string, string>();
+    for (let page = 1; page <= 10; page += 1) {
+      const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+      const users = list?.users ?? [];
+      users.forEach((u) => {
+        if (u.email && u.email_confirmed_at) {
+          const email = u.email.toLowerCase();
+          emails.add(email);
+          const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+          const name =
+            (typeof meta.full_name === "string" && meta.full_name) ||
+            (typeof meta.name === "string" && meta.name) ||
+            "";
+          if (name) names.set(email, name.split(" ")[0]);
+        }
+      });
+      if (users.length < 1000) break;
+    }
+    const recipients = [...emails];
+    if (data.dryRun) return { recipients: recipients.length, sent: 0, failed: 0 };
+
+    const LOVABLE_API_KEY = process.env.LOVABLE_API_KEY;
+    const RESEND_API_KEY = process.env.RESEND_API_KEY;
+    if (!LOVABLE_API_KEY || !RESEND_API_KEY) {
+      throw new Error("The Resend connector is not linked, so no email can be sent.");
+    }
+
+    const subject = data.subject ?? "Happy Diwali from Black Whole";
+    let sent = 0;
+    let failed = 0;
+    for (let i = 0; i < recipients.length; i += 10) {
+      const batch = recipients.slice(i, i + 10);
+      await Promise.all(
+        batch.map(async (to) => {
+          try {
+            const res = await fetch("https://connector-gateway.lovable.dev/resend/emails", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${LOVABLE_API_KEY}`,
+                "X-Connection-Api-Key": RESEND_API_KEY,
+              },
+              body: JSON.stringify({
+                from: "Black Whole <updates@mail.blackwhole.online>",
+                to: [to],
+                subject,
+                html: diwaliEmailHtml({
+                  name: names.get(to) ?? null,
+                  videoUrl: data.videoUrl ?? null,
+                }),
+              }),
+            });
+            if (res.ok) sent += 1;
+            else failed += 1;
+          } catch {
+            failed += 1;
+          }
+        }),
+      );
+      await new Promise((r) => setTimeout(r, 250));
+    }
+
+    await writeAudit(context.userId, "email_blast", null, { subject, sent, failed });
+    return { recipients: recipients.length, sent, failed };
+  });
