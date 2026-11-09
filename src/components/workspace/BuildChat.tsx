@@ -11,7 +11,14 @@ import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { BuildRunSummary } from "@/components/workspace/BuildRun";
+import { BuildRunIntro, BuildRunSummary } from "@/components/workspace/BuildRun";
+import { AgentMarkdown } from "@/components/workspace/AgentMarkdown";
+import { MessageActions } from "@/components/workspace/MessageActions";
+import { PreviewErrorCard } from "@/components/workspace/PreviewErrorCard";
+import { listAgentRatings } from "@/lib/agent-feedback.functions";
+import { runDurationMs } from "@/lib/agent-answer";
+import { previewFixPrompt, type PreviewError } from "@/lib/preview-error-bridge";
+import { useQuery } from "@tanstack/react-query";
 import { LiveRun } from "@/components/agent/run/LiveRun";
 import { IntentFrame } from "@/components/workspace/IntentFrame";
 import { ThinkingStream } from "@/components/workspace/ThinkingStream";
@@ -73,10 +80,12 @@ function Bubble({
   onStop,
   isLatest,
   monochrome,
+  rating,
 }: {
   message: UIMessage;
   isLatest?: boolean;
   monochrome?: boolean;
+  rating?: 1 | -1;
   streaming: boolean;
   onSend: (text: string) => void;
   onApprovePlan: (plan: import("@/components/agent/PlanCard").AgentPlan) => void;
@@ -104,14 +113,43 @@ function Bubble({
     const displayPart = parts.find((p) => p.type === "data-display-text") as
       { type: "data-display-text"; data?: { text?: string } } | undefined;
     const shown = displayPart?.data?.text ?? text;
+    // What the user attached travels with their message, so show it there.
+    const attached = parts.filter(
+      (p) => p.type === "file" && typeof p.url === "string",
+    ) as { url: string; mediaType?: string; filename?: string }[];
     return (
       <Message from="user">
         {/* Who is talking: their provider profile and name, then the message,
             then their current plan. */}
         <UserMessageHeader />
-        <MessageContent className="max-w-[85%] bg-primary text-primary-foreground">
-          {shown}
-        </MessageContent>
+        {attached.length > 0 && (
+          <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
+            {attached.map((f, i) =>
+              f.mediaType?.startsWith("image/") ? (
+                <img
+                  key={`${f.url.slice(0, 40)}-${i}`}
+                  src={f.url}
+                  alt={f.filename ?? "Attached image"}
+                  loading="lazy"
+                  className="h-20 w-20 rounded-xl border border-border object-cover"
+                />
+              ) : (
+                <span
+                  key={`${f.filename}-${i}`}
+                  className="inline-flex max-w-48 items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-1.5 text-[11.5px] text-foreground"
+                >
+                  <Paperclip className="h-3 w-3 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{f.filename ?? "Attachment"}</span>
+                </span>
+              ),
+            )}
+          </div>
+        )}
+        {shown.trim() && (
+          <MessageContent className="max-w-[85%] bg-primary text-primary-foreground">
+            {shown}
+          </MessageContent>
+        )}
         <UserMessageMeta />
       </Message>
     );
@@ -146,9 +184,10 @@ function Bubble({
           streaming={streaming}
           hasActions={liveActivity.steps.length > 0}
         />
-        {/* Once settled, the run's steps pull up into one collapsible row
-            at the top — and no suggestion banners or buttons are ever
-            rendered under a response. */}
+        {/* Once settled: what the agent said before it started, then the
+            run's steps pulled up into one collapsible row — and no
+            suggestion banners or buttons under a response. */}
+        {!streaming && !awaiting && <BuildRunIntro parts={parts} />}
         {!streaming && !awaiting && <SettledStepsSummary parts={parts} />}
         {/* Inline file diffs, rendered from the real streamed parts. */}
         <InlineDiffs parts={parts} />
@@ -180,9 +219,8 @@ function Bubble({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 30 }}
-            className="whitespace-pre-wrap text-[13.5px] leading-6 text-[color:var(--run-ink,#0A0A0A)]"
           >
-            {plainText}
+            <AgentMarkdown text={plainText} />
           </motion.div>
         ) : (
           <motion.div
@@ -192,10 +230,21 @@ function Bubble({
             transition={{ type: "spring", stiffness: 320, damping: 30, mass: 0.7 }}
           >
             <BuildRunSummary parts={parts} />
-            <div className="flex items-center gap-1.5 pt-0.5">
-              <CopyMessageButton text={plainText} />
-              <RunDuration startedAt={startedAt} />
-            </div>
+            {message.id.startsWith("bg-") ? (
+              <div className="flex items-center gap-1.5 pt-0.5">
+                <CopyMessageButton text={plainText} />
+                <RunDuration startedAt={startedAt} />
+              </div>
+            ) : (
+              <MessageActions
+                projectId={projectId}
+                messageId={message.id}
+                text={plainText}
+                rating={rating}
+                durationMs={runDurationMs(parts)}
+                onUndo={onUndo}
+              />
+            )}
           </motion.div>
         )}
         </AnimatePresence>
