@@ -204,7 +204,7 @@ export function ComposerPlusMenu({
         onClick={() => setOpen((o) => !o)}
         aria-label="More options"
         aria-expanded={open}
-        className="grid h-9 w-9 place-items-center rounded-lg transition hover:bg-[#EDEDEA]"
+        className="grid h-9 w-9 place-items-center transition hover:bg-[#EDEDEA]"
         style={{ background: "#F3F3F1", color: "#1A1A1A" }}
       >
         <Plus className={`h-4 w-4 transition-transform ${open ? "rotate-45" : ""}`} />
@@ -213,7 +213,7 @@ export function ComposerPlusMenu({
       {open && typeof document !== "undefined" && createPortal(
         <div
           ref={menuRef}
-          className="fixed z-[120] w-64 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-elevated"
+          className="fixed z-[120] w-64 overflow-hidden border border-border bg-popover text-popover-foreground shadow-elevated"
           style={{ left: Math.max(8, position.left), bottom: position.bottom }}
         >
           <Section title="Agent actions" items={CORE} />

@@ -27,7 +27,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
 import { useIdentity, UserAvatar } from "@/components/identity/user-identity";
 import { VerifiedTick } from "@/components/identity/verified-tick";
-import { PromptBar } from "@/components/ui/PromptBar";
+import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import ShaderBackground from "@/components/ui/shader-background";
 import { CommandPalette, openCommandPalette } from "@/components/dashboard-v3/command-palette";
 import { WarpLogo } from "@/components/WarpLogo";
@@ -63,7 +63,7 @@ type Project = {
 /* Rotating pool: three shown at a time, shuffle deals a new set. Clicking a
    chip fills the prompt box (it never submits on its own). */
 const SUGGESTION_POOL = [
-  { icon: Rocket, label: "SaaS landing page", prompt: "Build a modern SaaS landing page with hero, features, pricing, and testimonials sections. Dark theme with indigo accents." },
+  { icon: Rocket, label: "SaaS landing page", prompt: "Build a modern SaaS landing page with hero, features, pricing, and testimonials sections. Dark theme." },
   { icon: Briefcase, label: "Portfolio", prompt: "Build a stunning personal portfolio website with hero, about, projects gallery, and contact sections." },
   { icon: ShoppingBag, label: "E-commerce store", prompt: "Build an e-commerce store with product grid, product detail views, cart, and checkout flow." },
   { icon: LayoutDashboard, label: "AI dashboard", prompt: "Build an analytics dashboard with stat cards, charts, data tables, and a sidebar navigation. Dark theme." },
@@ -658,17 +658,17 @@ function DashboardHome() {
           </p>
 
           <div className="mt-8">
-            <PromptBar
+            <RectanglePromptBar
               value={prompt}
               onChange={setPrompt}
               onSubmit={startBuild}
               sending={starting}
               maxLength={4000}
-              defaultLayout="wide"
               externalTextareaRef={promptRef}
               placeholder="Describe the app you want to build…"
               buildType={buildType}
               onBuildTypeChange={pickBuildType}
+              className="mx-auto max-w-[1000px]"
             />
           </div>
 
@@ -681,7 +681,7 @@ function DashboardHome() {
                 aria-label="Shuffle suggestions"
                 title="Shuffle suggestions"
                 onClick={shuffleSuggestions}
-                className="flex h-6 w-6 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                className="flex h-6 w-6 items-center justify-center text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <Shuffle className="h-3.5 w-3.5" />
               </button>
@@ -697,9 +697,9 @@ function DashboardHome() {
                     setPrompt(s.prompt);
                     promptRef.current?.focus();
                   }}
-                  className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-3.5 py-1.5 text-[13px] text-zinc-200 backdrop-blur-md transition-colors hover:border-indigo-400/40 hover:bg-indigo-500/[0.15] hover:text-white"
+                  className="flex items-center gap-1.5 border border-white/10 bg-black/50 px-3.5 py-1.5 text-[13px] text-zinc-200 backdrop-blur-md transition-colors hover:border-white/40 hover:bg-white/10 hover:text-white"
                 >
-                  <s.icon className="h-3.5 w-3.5 text-indigo-300" />
+                  <s.icon className="h-3.5 w-3.5 text-zinc-300" />
                   {s.label}
                 </motion.button>
               ))}
@@ -716,10 +716,10 @@ function DashboardHome() {
           className="relative -mx-6 mt-0 border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-16 sm:py-20"
         >
           {/* Top glow divider */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
           <div className="mb-8 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <LayoutTemplate className="h-5 w-5 text-indigo-300" />
+              <LayoutTemplate className="h-5 w-5 text-zinc-300" />
               <h2 className="text-xl font-semibold tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
                 Start from a template
               </h2>
@@ -775,7 +775,7 @@ function DashboardHome() {
                 transition={{ duration: 0.5, delay: i * 0.12, ease: "easeOut" }}
                 className="rounded-2xl border border-white/10 bg-black/60 p-5 backdrop-blur-md"
               >
-                <f.icon className="h-6 w-6 text-indigo-300" />
+                <f.icon className="h-6 w-6 text-zinc-300" />
                 <h3 className="mt-3 font-semibold text-white">{f.title}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{f.desc}</p>
               </motion.div>
@@ -790,7 +790,7 @@ function DashboardHome() {
               window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
               promptRef.current?.focus();
             }}
-            className="mt-10 inline-flex items-center gap-2 rounded-full bg-white px-8 py-3.5 text-sm font-semibold text-black shadow-[0_8px_40px_-8px_rgba(255,255,255,0.4)] transition-shadow hover:shadow-[0_8px_50px_-4px_rgba(255,255,255,0.5)]"
+            className="mt-10 inline-flex items-center gap-2 bg-white px-8 py-3.5 text-sm font-semibold text-black shadow-[0_8px_40px_-8px_rgba(255,255,255,0.4)] transition-shadow hover:shadow-[0_8px_50px_-4px_rgba(255,255,255,0.5)]"
           >
             Start building free
             <ArrowRight className="h-4 w-4" />

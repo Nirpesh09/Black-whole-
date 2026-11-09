@@ -104,7 +104,7 @@ export function ReasoningSwitch({
         aria-haspopup="listbox"
         aria-expanded={open}
         title={`Reasoning: ${current.label}`}
-        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+        className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
           value === "expert"
             ? "border-amber-300/70 bg-amber-50 text-amber-700"
             : "border-border bg-transparent text-muted-foreground hover:border-foreground/25 hover:text-foreground"
@@ -124,7 +124,7 @@ export function ReasoningSwitch({
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             role="listbox"
             aria-label="Reasoning level"
-            className={`absolute z-50 mt-2 w-[300px] overflow-hidden rounded-2xl border border-border bg-popover p-1.5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.45)] ${
+            className={`absolute z-50 mt-2 w-[300px] overflow-hidden border border-border bg-popover p-1.5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.45)] ${
               align === "right" ? "right-0" : "left-0"
             }`}
           >
@@ -144,7 +144,7 @@ export function ReasoningSwitch({
                     onChange(m.id);
                     setOpen(false);
                   }}
-                  className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                  className={`flex w-full items-start gap-2.5 px-2.5 py-2 text-left transition-colors ${
                     active ? "bg-muted" : "hover:bg-muted/60"
                   }`}
                 >
@@ -157,7 +157,7 @@ export function ReasoningSwitch({
                     <span className="flex items-center gap-1.5">
                       <span className="text-[13px] font-semibold text-foreground">{m.label}</span>
                       {m.recommended && (
-                        <span className="rounded-full bg-emerald-100 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-emerald-700">
+                        <span className="bg-emerald-100 px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-emerald-700">
                           Recommended
                         </span>
                       )}
@@ -177,7 +177,7 @@ export function ReasoningSwitch({
                 </button>
               );
             })}
-            <p className="mt-1 rounded-xl bg-muted/50 px-2.5 py-2 text-[10.5px] leading-4 text-muted-foreground">
+            <p className="mt-1 bg-muted/50 px-2.5 py-2 text-[10.5px] leading-4 text-muted-foreground">
               High runs the best models on the platform at their maximum effort and can use
               several times the credits of Medium on the same task.
             </p>

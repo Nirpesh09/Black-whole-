@@ -1,0 +1,370 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUp, Mic, Square } from "lucide-react";
+import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hooks/use-build-preferences";
+import { cn } from "@/lib/utils";
+import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
+
+// Rectangle-only prompt bar — one design everywhere a prompt is typed.
+// A plain bordered rectangle: big textarea, footer row with the real controls
+// (build type where the surface has one, build/plan, reasoning, credits,
+// + menu, mic, send/stop). No pill, no rounded box, no glow, no accent
+// picker, no model picker anywhere — the backend auto-selects the model.
+// The placeholder is always visible text, never blank.
+
+/** What the user is building. Used by the dashboard's build-type control. */
+export const BUILD_TYPE_OPTIONS: { id: string; short: string; label: string; hint: string }[] = [
+  { id: "web", short: "Web", label: "Web application", hint: "Multi-screen product with navigation and real state" },
+  { id: "mobile", short: "Mobile", label: "Mobile application", hint: "Phone-first, thumb-reachable, installable" },
+  { id: "landing", short: "Landing", label: "Landing page", hint: "One page built to convert visitors" },
+];
+
+export interface RectanglePromptBarProps {
+  /** Prompt text. Controlled — the surface owns the state. */
+  value: string;
+  onChange: (value: string) => void;
+  /** Called with the trimmed prompt when the user submits (Enter included). */
+  onSubmit: (value: string) => void;
+  /** True while the surface is working; disables submission. */
+  sending?: boolean;
+  /** Hard character cap (dashboard enforces 4000). */
+  maxLength?: number;
+  placeholder?: string;
+  /** Extra footer controls (e.g. CreditPill in the workspace). */
+  footerExtra?: ReactNode;
+  /** The + menu (ComposerPlusMenu in the workspace) — omitted where attach isn't real. */
+  plusMenu?: ReactNode;
+  /** Build mode override (the workspace owns this state). */
+  mode?: BuildMode;
+  onModeChange?: (mode: BuildMode) => void;
+  /** Reasoning level override (the workspace owns this state). */
+  reasoning?: ReasoningLevel;
+  onReasoningChange?: (level: ReasoningLevel) => void;
+  /** Optional external textarea ref (the dashboard focuses it after renders). */
+  externalTextareaRef?: React.RefObject<HTMLTextAreaElement | null>;
+  /** Build type (dashboard only) — renders the segmented control in the footer. */
+  buildType?: string;
+  onBuildTypeChange?: (id: string) => void;
+  /** The build-type options. Defaults to BUILD_TYPE_OPTIONS. */
+  buildTypeOptions?: { id: string; short: string; label: string; hint: string }[];
+  /** True while a run streams — the send button becomes a stop button. */
+  busy?: boolean;
+  onStop?: () => void;
+  /** Header content rendered above the textarea (queued prompt, attachments, URL chips). */
+  headerContent?: ReactNode;
+  /** URL highlight overlay under the textarea (workspace). */
+  urlHighlight?: ReactNode;
+  /** Tab-accept: when the box is empty, Tab fills this suggestion. */
+  tabAcceptText?: string | null;
+  onTabAccept?: () => void;
+  /** Placeholder shown while a run streams (workspace: "Anything else while you wait?"). */
+  busyPlaceholder?: string;
+  className?: string;
+}
+
+export function RectanglePromptBar({
+  value,
+  onChange,
+  onSubmit,
+  sending = false,
+  maxLength,
+  placeholder = "What would you like to change or create?",
+  footerExtra,
+  plusMenu,
+  mode: modeOverride,
+  onModeChange,
+  reasoning: reasoningOverride,
+  onReasoningChange,
+  externalTextareaRef,
+  buildType,
+  onBuildTypeChange,
+  buildTypeOptions = BUILD_TYPE_OPTIONS,
+  busy = false,
+  onStop,
+  headerContent,
+  urlHighlight,
+  tabAcceptText,
+  onTabAccept,
+  busyPlaceholder,
+  className,
+}: RectanglePromptBarProps) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const prefs = useBuildPreferences();
+  const mode: BuildMode = modeOverride ?? prefs.mode;
+  const setMode: (m: BuildMode) => void = onModeChange ?? prefs.setMode;
+  const reasoning: ReasoningLevel = reasoningOverride ?? prefs.reasoning;
+  const setReasoning: (r: ReasoningLevel) => void = onReasoningChange ?? prefs.setReasoning;
+
+  const trimmed = value.trim();
+  const overLimit = maxLength !== undefined && value.length > maxLength;
+  // Enter still queues while a run streams (the workspace queues mid-run
+  // prompts); only the button turns into Stop while busy.
+  const canSend = trimmed.length > 0 && !sending && !overLimit;
+  const streaming = busy && !!onStop;
+  const shownPlaceholder = busy && busyPlaceholder ? busyPlaceholder : placeholder;
+
+  const update = useCallback(
+    (next: string) => {
+      onChange(maxLength !== undefined ? next.slice(0, maxLength) : next);
+    },
+    [onChange, maxLength],
+  );
+
+  const handleSubmit = () => {
+    if (!canSend) return;
+    onSubmit(trimmed);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      handleSubmit();
+      return;
+    }
+    if (
+      event.key === "Tab" &&
+      !event.shiftKey &&
+      !busy &&
+      !value.trim() &&
+      tabAcceptText &&
+      onTabAccept
+    ) {
+      event.preventDefault();
+      onTabAccept();
+    }
+  };
+
+  /* Auto-grow between ~4 and ~12 lines. */
+  const setRef = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      textareaRef.current = node;
+      if (externalTextareaRef && typeof externalTextareaRef === "object") {
+        externalTextareaRef.current = node;
+      }
+    },
+    [externalTextareaRef],
+  );
+
+  const grow = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 96), 300)}px`;
+  }, []);
+  useEffect(grow, [value, grow]);
+
+  /* Dictation — real speech recognition where the browser supports it.
+     The button is hidden entirely when it is not supported. */
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<{
+    stop: () => void;
+    start: () => void;
+    onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+    onend: (() => void) | null;
+    onerror: (() => void) | null;
+    lang: string;
+    interimResults: boolean;
+    continuous: boolean;
+  } | null>(null);
+  const speechSupported =
+    typeof window !== "undefined" &&
+    ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+
+  const toggleDictation = useCallback(() => {
+    if (!speechSupported) return;
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const SpeechRecognitionCtor =
+      (window as unknown as Record<string, unknown>).SpeechRecognition ??
+      (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+    if (typeof SpeechRecognitionCtor !== "function") return;
+    const rec = new (SpeechRecognitionCtor as new () => {
+      stop: () => void;
+      start: () => void;
+      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onend: (() => void) | null;
+      onerror: (() => void) | null;
+      lang: string;
+      interimResults: boolean;
+      continuous: boolean;
+    })();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      if (transcript) {
+        update(value ? `${value.trimEnd()} ${transcript}` : transcript);
+      }
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recognitionRef.current = rec;
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+  }, [listening, speechSupported, update, value]);
+
+  /* Stop dictation when the bar unmounts. */
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        /* already stopped */
+      }
+    };
+  }, []);
+
+  return (
+    <div className={cn("relative w-full", className)}>
+      {/* The box: a flat rectangle. Focus is a plain border change, never a glow. */}
+      <div className="relative border border-border bg-card text-card-foreground transition-colors focus-within:border-foreground/40">
+        {headerContent && (
+          <div className="border-b border-border/60 px-3 pt-2">{headerContent}</div>
+        )}
+
+        <div className="relative">
+          {urlHighlight}
+          <label htmlFor="rectangle-prompt-bar-input" className="sr-only">
+            {shownPlaceholder}
+          </label>
+          <textarea
+            id="rectangle-prompt-bar-input"
+            ref={setRef}
+            value={value}
+            onChange={(event) => update(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={shownPlaceholder}
+            rows={1}
+            aria-label={shownPlaceholder}
+            aria-invalid={overLimit}
+            className="relative z-10 max-h-[300px] min-h-[96px] w-full resize-none bg-transparent px-3 py-2 text-sm leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 px-3 py-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {/* Build type (dashboard only) — rectangular segmented control. */}
+            {onBuildTypeChange && (
+              <div
+                role="radiogroup"
+                aria-label="What are you building?"
+                className="flex h-8 shrink-0 items-center border border-border/70 bg-muted/60 p-0.5"
+              >
+                {buildTypeOptions.map((t) => {
+                  const active = buildType === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      title={t.hint}
+                      aria-label={t.label}
+                      onClick={() => onBuildTypeChange(t.id)}
+                      className={cn(
+                        "h-7 px-2.5 text-[12.5px] font-medium transition-colors",
+                        active
+                          ? "bg-background text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {t.short}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Build / Plan */}
+            <div className="flex h-8 shrink-0 items-center border border-border/70 bg-muted/60 p-0.5">
+              {(["build", "plan"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  aria-pressed={mode === m}
+                  title={
+                    m === "plan"
+                      ? "Plan mode: research and return recommendations without changing files"
+                      : "Build mode: build straight away"
+                  }
+                  className={cn(
+                    "h-7 px-2.5 text-[13px] font-medium capitalize transition-colors",
+                    mode === m
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
+            <ReasoningSwitch value={reasoning} onChange={setReasoning} />
+            {footerExtra}
+            {plusMenu}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {/* Dictation */}
+            {speechSupported && (
+              <button
+                type="button"
+                aria-label={listening ? "Stop dictation" : "Dictate"}
+                aria-pressed={listening}
+                title={listening ? "Stop dictation" : "Dictate"}
+                onClick={toggleDictation}
+                className={cn(
+                  "flex h-10 w-10 items-center justify-center transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  listening ? "bg-red-500/10 text-red-500 prompt-bar-mic-recording" : "text-foreground",
+                )}
+              >
+                <Mic size={18} />
+              </button>
+            )}
+
+            {/* Send — a square stop button while a run streams. */}
+            {streaming ? (
+              <button
+                type="button"
+                aria-label="Stop"
+                title="Stop"
+                onClick={onStop}
+                className="flex h-10 w-10 items-center justify-center bg-foreground text-background transition-colors hover:bg-foreground/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Square size={16} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Send"
+                aria-disabled={!canSend}
+                onClick={handleSubmit}
+                disabled={!canSend}
+                className={cn(
+                  "flex h-10 items-center justify-center px-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  canSend
+                    ? "bg-foreground text-background hover:bg-foreground/85"
+                    : "cursor-not-allowed bg-foreground/10 text-foreground/30",
+                  sending && "animate-pulse",
+                )}
+              >
+                <ArrowUp size={16} />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -21,10 +21,13 @@
 // only when the agent finishes it (completed), errors (failed), or the user
 // stops it.
 //
-// Honest limit: while NO request is attached (tab closed and nobody resumed
-// yet), the run cannot make progress — it waits, paused, for the next drain.
-// True fire-and-forget background execution would need a job runner outside
-// the request lifecycle; this design is the closest the platform allows.
+// How the run stays alive with no tab open: every drain spawns a successor
+// request (wait mode) that waits for the drain's lease to go stale, then
+// takes over and spawns its own successor — a self-perpetuating chain capped
+// at MAX_CHAIN_HOPS — and the 2-min guardian tick re-attaches a drain to any
+// run whose chain was cut (deploy, eviction). Honest limit: there is still no
+// job runner outside the request lifecycle, so if the chain is cut AND the
+// guardian cannot reach the run, it waits, paused, for the next drain.
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
@@ -125,8 +128,13 @@ const bgBodySchema = z.object({
  */
 
 
-/** Hard cap on chained successor requests per run (hop ~9 min each). */
-const MAX_CHAIN_HOPS = 40;
+/**
+ * Hard cap on chained successor requests per run (hop ~9 min each).
+ * 160 hops ≈ 24 h of chained keeping, matching the 24 h window after which
+ * markStaleRunsFailed gives up on a silent run. The guardian's 2-min tick
+ * keeps resuming the run even after the chain is exhausted.
+ */
+const MAX_CHAIN_HOPS = 160;
 
 /**
  * Spawn the run's next keeper request BEFORE this one can die.
@@ -137,27 +145,61 @@ const MAX_CHAIN_HOPS = 40;
  * sits quietly until this request's drain lease goes stale, then takes over
  * the run and spawns its own successor. The chain ends by itself the moment
  * the run is completed, failed or stopped, and is capped at MAX_CHAIN_HOPS.
+ *
+ * Returns a promise that resolves once the successor request has been issued
+ * (fetch called) — or false when no successor will be spawned. Callers that
+ * end their own request right after spawning (the wait=1 waiter handing the
+ * watch on) MUST await this: void-ed work is killed once the handler returns,
+ * so the fetch has to be on the wire first. The response body is held open in
+ * the background afterwards; the server-side waiter runs independently from
+ * the moment the request arrives.
  */
-function spawnSuccessor(opts: { runId: string; origin: string }): void {
+function spawnSuccessor(opts: { runId: string; origin: string }): Promise<boolean> {
+  let resolveIssued!: (v: boolean) => void;
+  const issued = new Promise<boolean>((r) => {
+    resolveIssued = r;
+  });
   void (async () => {
+    let issuedDone = false;
+    const resolveOnce = (v: boolean) => {
+      if (!issuedDone) {
+        issuedDone = true;
+        resolveIssued(v);
+      }
+    };
     try {
       const secret = await derivedGuardianSecret();
-      if (!secret) return;
+      if (!secret) return resolveOnce(false);
       const run = await getAgentRun(opts.runId).catch(() => null);
       const progress = (run?.progress ?? {}) as Record<string, unknown>;
       const hops = Number(progress.chainHops ?? 0);
-      if (!run || run.status !== "running" || hops >= MAX_CHAIN_HOPS) return;
+      if (!run || run.status !== "running" || hops >= MAX_CHAIN_HOPS) return resolveOnce(false);
       await updateAgentRun(opts.runId, {
         progress: { ...progress, chainHops: hops + 1 },
       }).catch(() => null);
-      const res = await fetch(`${opts.origin}/api/agent-background?wait=1`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-guardian-secret": secret,
-        },
-        body: JSON.stringify({ runId: opts.runId }),
-      });
+      // The issue itself is retried: a deploy or 500 can drop one attempt,
+      // and a single dropped hop used to end the chain silently.
+      let res: Response | null = null;
+      for (let attempt = 0; attempt < 3 && !res; attempt++) {
+        try {
+          const p = fetch(`${opts.origin}/api/agent-background?wait=1`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-guardian-secret": secret,
+            },
+            body: JSON.stringify({ runId: opts.runId }),
+          });
+          // The request is on the wire as soon as fetch() is called.
+          resolveOnce(true);
+          res = await p;
+          if (!res.ok) throw new Error(`wait=1 http_${res.status}`);
+        } catch {
+          res = null;
+          if (attempt < 2) await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+        }
+      }
+      if (!res) return resolveOnce(false);
       // Hold the response open: this request IS the run's execution context.
       if (res.body) {
         const reader = res.body.getReader();
@@ -168,8 +210,10 @@ function spawnSuccessor(opts: { runId: string; origin: string }): void {
       }
     } catch {
       /* best-effort: a failed successor never affects the live run */
+      resolveOnce(false);
     }
   })();
+  return issued;
 }
 
 /** Runs stuck with no live drain: status running + stale lease. */
@@ -417,7 +461,7 @@ const MAX_CONTINUATION_ROUNDS = 3;
  * Max total continuation nudges for a run across ALL drains (persisted in
  * progress.totalNudges). The guardian keeps re-attaching, so without a
  * global cap a run the agent can never finish would burn credits forever.
- * 12 nudges ≈ up to an hour of retries; then the run fails honestly.
+ * 6 nudges; then the run fails honestly.
  */
 const MAX_TOTAL_NUDGES = 6;
 
@@ -1108,7 +1152,23 @@ export const Route = createFileRoute("/api/agent-background")({
                 const cur = await getAgentRun(runId).catch(() => null);
                 if (!cur || cur.status !== "running") return Response.json({ ok: true, resumed: false, reason: "finished" });
                 if (!drainLeaseAlive(cur)) break;
-                if (Date.now() > deadline) return Response.json({ ok: true, resumed: false, reason: "still-live" });
+                if (Date.now() > deadline) {
+                  // The drain is still alive after a full 9-minute wait. This
+                  // request must end, so hand the watch to a FRESH successor
+                  // before returning — otherwise the run has no keeper the
+                  // moment this request ends (the >9-min hole: any run longer
+                  // than one wait cycle was left unguarded). Await the issue,
+                  // not the wait: void-ed work is killed once this handler
+                  // returns, so the successor fetch must already be on the
+                  // wire. A single request cannot be held indefinitely on
+                  // this platform, so the chain perpetuates across requests
+                  // instead of looping inside one.
+                  await Promise.race([
+                    spawnSuccessor({ runId, origin: getOrigin(request) }),
+                    new Promise<boolean>((r) => setTimeout(() => r(false), 5000)),
+                  ]).catch(() => false);
+                  return Response.json({ ok: true, resumed: false, reason: "still-live" });
+                }
                 await new Promise((r) => setTimeout(r, 3_000));
               }
             }
@@ -1252,8 +1312,10 @@ export const Route = createFileRoute("/api/agent-background")({
             }
             // The run is live in the record but its drain is gone (tab closed,
             // timeout). Reattach a fresh drain to the SAME run and continue —
-            // never start over.
+            // never start over. A reattached drain needs its own keeper, like
+            // every other drain.
             const timeline = Array.isArray(active.timeline) ? (active.timeline as string[]) : [];
+            void spawnSuccessor({ runId: active.id, origin: drainOptsBase.origin });
             return sseRunResponse(
               { runId: active.id, resumed: true, drain: "resuming" },
               active.id,
@@ -1276,6 +1338,8 @@ export const Route = createFileRoute("/api/agent-background")({
           }
           if (stalled && !drainLeaseAlive(stalled)) {
             const timeline = Array.isArray(stalled.timeline) ? (stalled.timeline as string[]) : [];
+            // A reattached drain needs its own keeper, like every other drain.
+            void spawnSuccessor({ runId: stalled.id, origin: drainOptsBase.origin });
             return sseRunResponse(
               { runId: stalled.id, resumed: true, drain: "resuming" },
               stalled.id,
@@ -1365,10 +1429,13 @@ export const Route = createFileRoute("/api/agent-background")({
           // The client reads the envelope and starts polling; the run record
           // carries all progress, so the SSE body itself stays quiet.
           //
-          // Honest limit: the drain lives only as long as this request does. If
-          // the tab closes and the platform tears the request down, the run is
-          // left "running" (paused) — the next request resumes the SAME run via
-          // the drain lease above instead of starting over.
+          // The drain lives only as long as this request does — but the
+          // successor spawned just above waits to take over the moment the
+          // drain's lease goes stale, and the guardian re-attaches if the
+          // chain is ever cut. If the tab closes and the platform tears the
+          // request down, the run is left "running" (paused) until the
+          // successor or the next request resumes the SAME run via the drain
+          // lease above instead of starting over.
           void spawnSuccessor({ runId: run.id as string, origin: drainOptsBase.origin });
           return sseRunResponse(
             { runId: run.id, resumed: false },

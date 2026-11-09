@@ -20,15 +20,7 @@ import { trackBehavior } from "@/lib/checkpoints.functions";
 import { ClarificationCard, clarificationFromParts } from "@/components/agent/ClarificationCard";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import { UserMessageHeader, UserMessageMeta } from "@/components/identity/user-identity";
-import {
-  PromptInput,
-  PromptInputFooter,
-  PromptInputHeader,
-  PromptInputSubmit,
-  PromptInputTextarea,
-  PromptInputTools,
-} from "@/components/ai-elements/prompt-input";
-import { Button } from "@/components/ui/button";
+import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { CreditPill } from "@/components/agent/CreditPill";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
@@ -47,7 +39,6 @@ import {
   useFollowUps,
 } from "@/components/workspace/FollowUpSuggestions";
 import { useBuildPreferences } from "@/hooks/use-build-preferences";
-import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
 import {
   PlanCard,
   plansFromParts,
@@ -723,162 +714,112 @@ export function BuildChat({
         )}
         {/* One-slot queued prompt: sent while a run was busy, it goes out
             when that run finishes (or on "Send now" once idle). */}
-        <div className="prompt-bar-glow rounded-[24px] p-[2px]">
-          <PromptInput
-            onSubmit={() => submit()}
-            className={`rounded-[22px] border bg-background shadow-sm transition-colors ${busy ? "agent-breathe" : ""} ${
-              detectedUrls.length > 0 ? "border-success" : "border-input"
-            }`}
-          >
-            <PromptInputHeader className="flex-col items-stretch gap-1.5 border-b border-border/60 pb-2">
-            {queuedPrompt && (
-              <div className="mb-2 flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2.5 py-1.5">
-                <span className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground">
-                  QUEUED
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
-                  {busy
-                    ? "Will send when this run finishes — "
-                    : "Ready to send — "}
-                  {queuedPrompt}
-                </span>
-                {!busy && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRunStart(Date.now());
-                      void sendMessage({ text: queuedPrompt });
-                      clearQueuedPrompt();
-                    }}
-                    className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-background"
-                  >
-                    Send now
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={clearQueuedPrompt}
-                  aria-label="Discard queued prompt"
-                  className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-            {attachments.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {attachments.map((file, index) => (
-                  <span
-                    key={`${file.name}-${file.lastModified}-${index}`}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-[11px] text-foreground"
-                  >
-                    <Paperclip className="h-3 w-3 shrink-0 text-primary" />
-                    <span className="max-w-48 truncate">{file.name}</span>
+        <RectanglePromptBar
+          value={input}
+          onChange={setInput}
+          onSubmit={() => submit()}
+          busy={busy}
+          onStop={stop}
+          placeholder="Ask Black Whole to build or change anything…"
+          busyPlaceholder="Anything else while you wait?"
+          externalTextareaRef={inputRef}
+          mode={buildMode}
+          onModeChange={setBuildMode}
+          reasoning={reasoning}
+          onReasoningChange={setReasoning}
+          footerExtra={<CreditPill />}
+          plusMenu={
+            <ComposerPlusMenu
+              onPrompt={(t) => {
+                setInput(t);
+                inputRef.current?.focus();
+              }}
+              onFiles={(files) =>
+                setAttachments((current) => [...current, ...files].slice(0, 8))
+              }
+            />
+          }
+          urlHighlight={<UrlHighlightOverlay value={input} />}
+          tabAcceptText={!busy && !input.trim() ? followUps[0] ?? null : null}
+          onTabAccept={() => {
+            if (followUps[0]) setInput(followUps[0]);
+          }}
+          headerContent={
+            <>
+              {queuedPrompt && (
+                <div className="mb-2 flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2.5 py-1.5">
+                  <span className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground">
+                    QUEUED
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
+                    {busy
+                      ? "Will send when this run finishes — "
+                      : "Ready to send — "}
+                    {queuedPrompt}
+                  </span>
+                  {!busy && (
                     <button
                       type="button"
-                      onClick={() => setAttachments((current) => current.filter((_, i) => i !== index))}
-                      aria-label={`Remove ${file.name}`}
-                      className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      onClick={() => {
+                        setRunStart(Date.now());
+                        void sendMessage({ text: queuedPrompt });
+                        clearQueuedPrompt();
+                      }}
+                      className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-background"
                     >
-                      <X className="h-3 w-3" />
+                      Send now
                     </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            {detectedUrls.length > 0 && (
-              <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                {detectedUrls.map((u) => (
-                  <span
-                    key={u}
-                    className="inline-flex items-center gap-1 rounded-md border border-success/20 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success"
+                  )}
+                  <button
+                    type="button"
+                    onClick={clearQueuedPrompt}
+                    aria-label="Discard queued prompt"
+                    className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
                   >
-                    <Globe className="h-3 w-3" />
-                    {u}
-                  </span>
-                ))}
-                <span className="text-[11px] text-muted-foreground">
-                  The agent will open this site and screenshot it
-                </span>
-              </div>
-            )}
-            </PromptInputHeader>
-
-            <div className="relative z-20">
-              {/* The ghost line inside the box is gone for good: it printed on
-                  top of the real text and placeholder (the scrambled prompt bar
-                  in the screenshot). The same suggestion is offered as the
-                  first chip above, and Tab still accepts it. */}
-              <UrlHighlightOverlay value={input} />
-              <PromptInputTextarea
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Tab" &&
-                    !e.shiftKey &&
-                    !busy &&
-                    !input.trim() &&
-                    followUps[0]
-                  ) {
-                    e.preventDefault();
-                    setInput(followUps[0]);
-                  }
-                }}
-                placeholder={
-                  busy
-                    ? "Anything else while you wait?"
-                    : !input.trim() && followUps[0] && messages.length > 0
-                      ? ""
-                      : "Ask Black Whole to build or change anything…"
-                }
-                className="relative z-10 max-h-52 min-h-[72px] w-full resize-none bg-transparent px-3 py-2 text-sm leading-6"
-              />
-            </div>
-
-            <PromptInputFooter className="flex-nowrap items-center gap-1.5">
-              <PromptInputTools className="min-w-0 flex-1 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <div className="flex h-8 shrink-0 items-center rounded-lg border border-border/70 bg-muted/60 p-0.5">
-                  {(["build", "plan"] as const).map((m) => (
-                    <Button
-                      key={m}
-                      type="button"
-                      onClick={() => setBuildMode(m)}
-                      aria-pressed={buildMode === m}
-                      title={
-                        m === "plan"
-                          ? "Plan mode: research and return recommendations without changing files"
-                          : "Build mode: build straight away"
-                      }
-                      variant="ghost"
-                      size="sm"
-                      className={`h-7 px-2.5 capitalize ${
-                        buildMode === m
-                          ? "bg-background text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+              {attachments.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {attachments.map((file, index) => (
+                    <span
+                      key={`${file.name}-${file.lastModified}-${index}`}
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-[11px] text-foreground"
                     >
-                      {m}
-                    </Button>
+                      <Paperclip className="h-3 w-3 shrink-0 text-primary" />
+                      <span className="max-w-48 truncate">{file.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAttachments((current) => current.filter((_, i) => i !== index))}
+                        aria-label={`Remove ${file.name}`}
+                        className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
                   ))}
                 </div>
-                <ReasoningSwitch value={reasoning} onChange={setReasoning} />
-                <CreditPill />
-                <ComposerPlusMenu
-                  onPrompt={(t) => {
-                    setInput(t);
-                    inputRef.current?.focus();
-                  }}
-                  onFiles={(files) =>
-                    setAttachments((current) => [...current, ...files].slice(0, 8))
-                  }
-                />
-              </PromptInputTools>
-              <PromptInputSubmit status={status} onStop={stop} disabled={!busy && !input.trim()} />
-            </PromptInputFooter>
-          </PromptInput>
-        </div>
+              )}
+              {detectedUrls.length > 0 && (
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                  {detectedUrls.map((u) => (
+                    <span
+                      key={u}
+                      className="inline-flex items-center gap-1 rounded-md border border-success/20 bg-success/10 px-2.5 py-1 text-[11px] font-medium text-success"
+                    >
+                      <Globe className="h-3 w-3" />
+                      {u}
+                    </span>
+                  ))}
+                  <span className="text-[11px] text-muted-foreground">
+                    The agent will open this site and screenshot it
+                  </span>
+                </div>
+              )}
+            </>
+          }
+        />
 
       </div>
       </div>

@@ -461,10 +461,16 @@ export function useBackgroundChat(opts: {
     );
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined);
 
-    // Never-pause: the server marks a run "paused" only when no drain holds
-    // its lease, so reattaching a fresh drain immediately is always safe.
-    // The user never sees a stuck "Paused" state and never taps anything.
-    if (s.status === "paused") {
+    // Never-pause: the server never writes a "paused" status — a paused run
+    // stays "running" with current_step "Paused" and a stale drain lease.
+    // So a "running" run whose drain lease is stale IS the paused state:
+    // reattaching a fresh drain immediately is always safe. The user never
+    // sees a stuck "Paused" state and never taps anything.
+    const leaseStale =
+      s.status === "running" &&
+      claimedMs > 0 &&
+      Date.now() - claimedMs > DRAIN_LEASE_CLIENT_MS;
+    if (s.status === "paused" || leaseStale) {
       if (pausedResumeAttemptsRef.current < 5) {
         pausedResumeAttemptsRef.current += 1;
         recordChangeRef.current = Date.now();
@@ -673,7 +679,7 @@ export function useBackgroundChat(opts: {
     if (text) void sendMessage({ text });
   }, [sendMessage]);
 
-  const DRAIN_LEASE_CLIENT_MS = 90_000; // must match the server's DRAIN_LEASE_MS
+  const DRAIN_LEASE_CLIENT_MS = 35_000; // must match the server's DRAIN_LEASE_MS
 
   /**
    * Reattach to a stalled run: ask the server for a fresh drain on the SAME

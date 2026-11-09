@@ -3559,30 +3559,7 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   .agent-black .run-card-live { animation: none; }
 }
 
-/* ── PromptBar — the orbiting arc of light around every prompt ─────────── */
-@property --pb-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-.prompt-bar-glow {
-  --pb-accent: #5c8dff;
-  --pb-angle: 0deg;
-  background-image: conic-gradient(
-    from var(--pb-angle),
-    transparent 0deg,
-    transparent 295deg,
-    color-mix(in oklab, var(--pb-accent) 45%, #000) 308deg,
-    #ffffff 325deg,
-    var(--pb-accent) 342deg,
-    transparent 355deg,
-    transparent 360deg
-  );
-  animation: pb-rotate 7s linear infinite;
-}
-@keyframes pb-rotate {
-  to { --pb-angle: 360deg; }
-}
+/* ── Prompt bar mic — pulsing ring while dictation is recording ─────────── */
 .prompt-bar-mic-recording {
   animation: pb-mic-pulse 1.2s ease-out infinite;
 }
@@ -3591,7 +3568,6 @@ a[href*="lovable.dev"][href*="utm_campaign=lovable-badge"] {
   100% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .prompt-bar-glow { animation: none; background-image: none; }
   .prompt-bar-mic-recording { animation: none; }
 }
 
@@ -3979,9 +3955,6 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
 .editorial-section { padding: 88px 40px; }
 .editorial-inner { max-width: 1120px; margin-inline: auto; }
 .editorial-provider-logo { filter: grayscale(1); }
-.editorial-composer.prompt-bar-glow { background: transparent; padding: 0; isolation: isolate; }
-.editorial-composer.prompt-bar-glow::before,
-.editorial-composer.prompt-bar-glow::after { display: none; }
 .editorial-composer > div {
   background: var(--composer-surface);
   border: 1px solid var(--input);
@@ -4366,9 +4339,6 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
   border-radius: 8px;
 }
 .normal-agent-pane .agent-working-status { border-top: 1px solid var(--border); margin-top: 12px; }
-.normal-agent-pane .prompt-bar-glow { background: transparent; padding: 0; }
-.normal-agent-pane .prompt-bar-glow::before,
-.normal-agent-pane .prompt-bar-glow::after { display: none; }
 .normal-agent-pane .agent-breathe { animation: none; }
 .normal-agent-pane .agent-task-surface { box-shadow: none; }
 .normal-agent-pane :is(.text-zinc-100,.text-zinc-200,.text-zinc-300,.text-slate-500) { color: var(--foreground); }

@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Menu } from "lucide-react";
 import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
-import { PromptBar } from "@/components/ui/PromptBar";
+import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
@@ -358,13 +358,13 @@ function HomePage() {
           <p>Keep the files. Take the code. Free to start.</p>
         </div>
         <div className="relative z-10 w-full max-w-2xl">
-          <PromptBar
+          <RectanglePromptBar
             value={prompt}
             onChange={setPrompt}
             onSubmit={start}
             sending={starting}
             placeholder="What would you like to create?"
-            defaultLayout="wide"
+            className="mx-auto max-w-[1000px]"
           />
         </div>
       </section>
