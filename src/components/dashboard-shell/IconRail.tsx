@@ -30,7 +30,7 @@ export function IconRail({ avatar }: { avatar: ReactNode }) {
   return (
     <nav
       aria-label="Primary"
-      className="flex h-full w-12 shrink-0 flex-col items-center gap-1 border-r border-white/[0.08] bg-black py-3"
+      className="flex h-full w-12 shrink-0 flex-col items-center gap-1 border-r border-border bg-background py-3"
     >
       <Link
         to="/dashboard"
@@ -48,14 +48,14 @@ export function IconRail({ avatar }: { avatar: ReactNode }) {
           aria-label={item.label}
           activeProps={{
             className:
-              "flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white",
+              "flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-foreground",
           }}
           inactiveProps={{
             className:
-              "flex h-10 w-10 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white",
+              "flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
           }}
           className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white",
+            "flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
           )}
         >
           <item.icon className="h-[18px] w-[18px]" />

@@ -237,12 +237,12 @@ function relativeTime(iso?: string | null): string {
 }
 
 const CARD_GRADIENTS = [
-  "bg-zinc-800",
-  "bg-zinc-700",
-  "bg-neutral-800",
-  "bg-stone-800",
-  "bg-zinc-900",
-  "bg-neutral-700",
+  "bg-muted",
+  "bg-muted",
+  "bg-muted",
+  "bg-muted",
+  "bg-muted",
+  "bg-muted",
 ];
 
 function gradientFor(id: string): string {
@@ -269,7 +269,7 @@ function titleForTab(text: string): string {
 /** Slash-command chip token shown at the start of the prompt box. */
 function CodeChip({ label, onRemove, onClick }: { label: string; onRemove: () => void; onClick?: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] py-1 pl-2.5 pr-1 text-xs font-medium text-white">
+    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted py-1 pl-2.5 pr-1 text-xs font-medium text-foreground">
       {onClick ? (
         <button type="button" onClick={onClick} className="hover:underline">
           {label}
@@ -281,7 +281,7 @@ function CodeChip({ label, onRemove, onClick }: { label: string; onRemove: () =>
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${label}`}
-        className="flex h-4 w-4 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+        className="flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         <X className="h-3 w-3" />
       </button>
@@ -340,8 +340,8 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
         aria-label="Account menu"
         aria-expanded={open}
         className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-full bg-zinc-700 text-sm font-semibold text-white ring-2 ring-transparent transition-shadow",
-          open && "ring-white/40",
+          "flex h-9 w-9 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground ring-2 ring-transparent transition-shadow",
+          open && "ring-foreground/40",
         )}
       >
         {initial}
@@ -355,22 +355,22 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
             className={cn(
-              "absolute right-0 z-50 w-80 overflow-hidden rounded-2xl border border-white/10 bg-[#101014]/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl",
+              "absolute right-0 z-50 w-80 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl",
               dropUp ? "bottom-12" : "top-12",
             )}
           >
             {/* User header — the same identity line the chat uses: real
                 photo, real display name, and the verified tick. */}
-            <div className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-4">
+            <div className="flex items-center gap-3 border-b border-border px-5 py-4">
               <UserAvatar identity={ident} size={38} />
               <div className="min-w-0">
                 <p className="flex min-w-0 items-center gap-1">
-                  <span className="truncate text-sm font-semibold text-white">
+                  <span className="truncate text-sm font-semibold text-foreground">
                     {ident.displayName}
                   </span>
                   <VerifiedTick tier={ident.tier} size={13} />
                 </p>
-                <p className="mt-0.5 truncate text-xs text-zinc-500">
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {user?.email ?? "Personal workspace"}
                 </p>
               </div>
@@ -378,11 +378,11 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
 
             {/* My projects */}
             <div className="px-2 py-2">
-              <p className="px-3 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+              <p className="px-3 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
                 My projects
               </p>
               {recent.length === 0 ? (
-                <p className="px-3 py-3 text-[13px] text-zinc-500">
+                <p className="px-3 py-3 text-[13px] text-muted-foreground">
                   No projects yet — describe an idea above to start.
                 </p>
               ) : (
@@ -392,33 +392,33 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
                     to="/workspace/$projectId"
                     params={{ projectId: p.id }}
                     onClick={() => setOpen(false)}
-                    className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/[0.06]"
+                    className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-accent"
                   >
                     <span
                       className={cn(
-                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-sm font-semibold text-white",
+                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-sm font-semibold text-foreground",
                         gradientFor(p.id),
                       )}
                     >
                       {projectTitle(p).charAt(0).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-zinc-100">
+                      <span className="block truncate text-[13px] font-medium text-foreground">
                         {projectTitle(p)}
                       </span>
-                      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-500">
+                      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
                         <Clock className="h-3 w-3" />
                         {relativeTime(p.updated_at)}
                       </span>
                     </span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-zinc-600 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:text-white group-hover:opacity-100" />
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:text-foreground group-hover:opacity-100" />
                   </Link>
                 ))
               )}
               <Link
                 to="/projects"
                 onClick={() => setOpen(false)}
-                className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+                className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <FolderKanban className="h-4 w-4" />
                 View all projects
@@ -426,21 +426,21 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
             </div>
 
             {/* Footer actions */}
-            <div className="border-t border-white/[0.07] px-2 py-2">
+            <div className="border-t border-border px-2 py-2">
               <Link
                 to="/settings"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] text-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
-                <Settings className="h-4 w-4 text-zinc-500" />
+                <Settings className="h-4 w-4 text-muted-foreground" />
                 Settings
               </Link>
               <button
                 onClick={signOut}
                 disabled={signingOut}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] text-zinc-300 transition-colors hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] text-foreground transition-colors hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
               >
-                <LogOut className="h-4 w-4 text-zinc-500" />
+                <LogOut className="h-4 w-4 text-muted-foreground" />
                 {signingOut ? "Signing out…" : "Sign out"}
               </button>
             </div>
@@ -479,10 +479,10 @@ function TemplateCard({
       }}
       tabIndex={0}
       aria-label={`Use template ${template.name}`}
-      className="group w-[240px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-xl border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
+      className="group w-[240px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:border-foreground/40"
     >
       {/* Real generated preview thumbnail (graceful gradient fallback until JPGs are uploaded) */}
-      <div className="relative aspect-square overflow-hidden rounded-none bg-zinc-800">
+      <div className="relative aspect-square overflow-hidden rounded-none bg-muted">
         <img
           src={`/templates/thumbs/${template.category}.jpg`}
           alt={`${template.name} preview`}
@@ -494,14 +494,14 @@ function TemplateCard({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-          <span className="rounded-md bg-white px-3 py-1.5 text-[11px] font-semibold text-black">
+          <span className="rounded-md bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground">
             Use template
           </span>
         </div>
       </div>
       <div className="p-2.5">
-        <h4 className="truncate text-sm font-semibold text-white">{template.name}</h4>
-        <p className="mt-0.5 truncate text-xs capitalize text-zinc-500">{template.category}</p>
+        <h4 className="truncate text-sm font-semibold text-foreground">{template.name}</h4>
+        <p className="mt-0.5 truncate text-xs capitalize text-muted-foreground">{template.category}</p>
       </div>
     </motion.div>
   );
@@ -750,7 +750,7 @@ function DashboardHome() {
   // to normal mode). Free users get the full-page lock screen instead.
   if (gameMode === "game") {
     return (
-      <div className="min-h-screen bg-[#111111] text-white">
+      <div className="min-h-screen bg-background text-foreground">
         <CommandPalette />
         <GameBuilderPage />
       </div>
@@ -818,10 +818,10 @@ function DashboardHome() {
           transition={{ duration: 0.5, ease: "easeOut" }}
           className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center"
         >
-          <h1 className="text-center text-4xl font-semibold tracking-tight text-white drop-shadow-[0_2px_20px_rgba(0,0,0,0.6)] sm:text-5xl md:text-6xl">
+          <h1 className="text-center text-4xl font-semibold tracking-tight text-foreground drop-shadow-[0_2px_20px_rgba(0,0,0,0.6)] sm:text-5xl md:text-6xl">
             {mode === "code" ? "What can I help build?" : "How can I help?"}
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-zinc-300 drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
+          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-foreground drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
             {mode === "code"
               ? "Describe your idea and Black Whole turns it into a real, working web app — design, code, and deployment handled."
               : "Ask anything — plan an idea, fix a bug, or change a project you already started."}
@@ -895,7 +895,7 @@ function DashboardHome() {
               <button
                 type="button"
                 onClick={slash.resumeQueue}
-                className="mx-auto mt-2 block rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.06]"
+                className="mx-auto mt-2 block rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
               >
                 Queue paused — Resume
               </button>
@@ -904,14 +904,14 @@ function DashboardHome() {
 
           {/* Suggestion chips — rotating sets of 3, shuffle deals a new set */}
           <div className="mt-5 flex flex-col items-center gap-3">
-            <div className="flex items-center gap-2 text-[13px] text-zinc-400">
+            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
               <span>Not sure where to start? Try these</span>
               <button
                 type="button"
                 aria-label="Shuffle suggestions"
                 title="Shuffle suggestions"
                 onClick={shuffleSuggestions}
-                className="flex h-6 w-6 items-center justify-center text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                className="flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <Shuffle className="h-3.5 w-3.5" />
               </button>
@@ -927,9 +927,9 @@ function DashboardHome() {
                     setPrompt(s.prompt);
                     promptRef.current?.focus();
                   }}
-                  className="flex items-center gap-1.5 border border-white/10 bg-black/50 px-3.5 py-1.5 text-[13px] text-zinc-200 backdrop-blur-md transition-colors hover:border-white/40 hover:bg-white/10 hover:text-white"
+                  className="flex items-center gap-1.5 border border-border bg-muted/50 px-3.5 py-1.5 text-[13px] text-foreground backdrop-blur-md transition-colors hover:border-foreground/40 hover:bg-accent hover:text-foreground"
                 >
-                  <s.icon className="h-3.5 w-3.5 text-zinc-300" />
+                  <s.icon className="h-3.5 w-3.5 text-foreground" />
                   {s.label}
                 </motion.button>
               ))}
@@ -944,13 +944,13 @@ function DashboardHome() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-80px" }}
             transition={{ duration: 0.5, ease: "easeOut" }}
-            className="relative -mx-6 mt-0 border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-16 sm:py-20"
+            className="relative -mx-6 mt-0 border-t border-border bg-background px-6 py-16 sm:py-20"
           >
             {/* Top glow divider */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-foreground/40 to-transparent" />
             <div className="mb-8 flex items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
-                <LayoutTemplate className="h-5 w-5 text-zinc-300" />
+                <LayoutTemplate className="h-5 w-5 text-foreground" />
                 <h2 className="text-xl font-semibold tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
                   Start with a template
                 </h2>
@@ -961,7 +961,7 @@ function DashboardHome() {
                     type="button"
                     onClick={() => scrollCarousel(-1)}
                     aria-label="Scroll templates left"
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-white/10 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -969,14 +969,14 @@ function DashboardHome() {
                     type="button"
                     onClick={() => scrollCarousel(1)}
                     aria-label="Scroll templates right"
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-white/10 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
                 <Link
                   to="/templates"
-                  className="group flex items-center gap-1 text-sm text-zinc-300 transition-colors hover:text-white"
+                  className="group flex items-center gap-1 text-sm text-foreground transition-colors hover:text-foreground"
                 >
                   Browse all {WEBSITE_COUNT}
                   <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -1001,18 +1001,18 @@ function DashboardHome() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.7, ease: "easeOut" }}
-          className="relative -mx-6 flex flex-col items-center justify-center border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-20 sm:py-28 text-center"
+          className="relative -mx-6 flex flex-col items-center justify-center border-t border-border bg-background px-6 py-20 sm:py-28 text-center"
         >
           <motion.h2
             initial={false}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8, ease: "easeOut" }}
-            className="bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-6xl font-bold tracking-tight text-transparent drop-shadow-[0_4px_30px_rgba(0,0,0,0.5)] sm:text-8xl"
+            className="bg-gradient-to-b from-foreground via-foreground/80 to-muted-foreground bg-clip-text text-6xl font-bold tracking-tight text-transparent drop-shadow-[0_4px_30px_rgba(0,0,0,0.5)] sm:text-8xl"
           >
             Black Whole
           </motion.h2>
-          <p className="mx-auto mt-6 max-w-2xl text-lg text-zinc-300 drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
+          <p className="mx-auto mt-6 max-w-2xl text-lg text-foreground drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
             The AI that builds your ideas into real websites.
           </p>
 
@@ -1040,11 +1040,11 @@ function DashboardHome() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: i * 0.12, ease: "easeOut" }}
-                className="rounded-2xl border border-white/10 bg-black/60 p-5 backdrop-blur-md"
+                className="rounded-2xl border border-border bg-muted/60 p-5 backdrop-blur-md"
               >
-                <f.icon className="h-6 w-6 text-zinc-300" />
-                <h3 className="mt-3 font-semibold text-white">{f.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{f.desc}</p>
+                <f.icon className="h-6 w-6 text-foreground" />
+                <h3 className="mt-3 font-semibold text-foreground">{f.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
               </motion.div>
             ))}
           </div>
@@ -1057,7 +1057,7 @@ function DashboardHome() {
               window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
               promptRef.current?.focus();
             }}
-            className="mt-10 inline-flex items-center gap-2 bg-white px-8 py-3.5 text-sm font-semibold text-black shadow-[0_8px_40px_-8px_rgba(255,255,255,0.4)] transition-shadow hover:shadow-[0_8px_50px_-4px_rgba(255,255,255,0.5)]"
+            className="mt-10 inline-flex items-center gap-2 bg-primary px-8 py-3.5 text-sm font-semibold text-primary-foreground shadow-[0_8px_40px_-8px_rgba(255,255,255,0.4)] transition-shadow hover:shadow-[0_8px_50px_-4px_rgba(255,255,255,0.5)]"
           >
             Start building free
             <ArrowRight className="h-4 w-4" />

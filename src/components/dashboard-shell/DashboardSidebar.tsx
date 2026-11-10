@@ -122,17 +122,17 @@ export function DashboardSidebar({
   };
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col overflow-hidden border-r border-white/[0.08] bg-[#0A0A0B]">
+    <aside className="flex h-full w-64 shrink-0 flex-col overflow-hidden border-r border-border bg-background">
       {/* Header */}
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         <WarpLogo size={20} animated={false} />
-        <span className="flex-1 truncate text-sm font-semibold text-white">Projects and chats</span>
+        <span className="flex-1 truncate text-sm font-semibold text-foreground">Projects and chats</span>
         <button
           type="button"
           onClick={onSearch}
           aria-label="Search chats"
           title="Search chats (Ctrl+K)"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <Search className="h-4 w-4" />
         </button>
@@ -141,7 +141,7 @@ export function DashboardSidebar({
           onClick={onCollapse}
           aria-label="Collapse sidebar"
           title="Collapse sidebar"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <PanelLeftClose className="h-4 w-4" />
         </button>
@@ -153,17 +153,17 @@ export function DashboardSidebar({
           <button
             type="button"
             onClick={onNewChat}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <MessageSquarePlus className="h-4 w-4 text-zinc-400" />
+            <MessageSquarePlus className="h-4 w-4 text-muted-foreground" />
             New chat
           </button>
           <button
             type="button"
             onClick={onNewProject}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <Plus className="h-4 w-4 text-zinc-400" />
+            <Plus className="h-4 w-4 text-muted-foreground" />
             New project
           </button>
         </div>
@@ -171,28 +171,28 @@ export function DashboardSidebar({
         {/* Plan / credits */}
         <Link
           to="/usage"
-          className="mt-3 flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05]"
+          className="mt-3 flex items-center gap-2.5 rounded-lg border border-border bg-muted px-3 py-2.5 transition-colors hover:border-foreground/40 hover:bg-accent"
         >
-          <Zap className="h-4 w-4 shrink-0 text-zinc-300" />
-          <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-300">
+          <Zap className="h-4 w-4 shrink-0 text-foreground" />
+          <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
             {planLabel} plan
           </span>
-          <span className="shrink-0 text-xs text-zinc-500">Usage →</span>
+          <span className="shrink-0 text-xs text-muted-foreground">Usage →</span>
         </Link>
 
         {/* Projects — or Chats in chat mode */}
         <div className="mt-5">
           <div className="flex items-center justify-between px-2.5 pb-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
               {variant === "chats" ? "Chats" : "Projects"}
             </span>
-            <span className="text-[11px] text-zinc-600">
+            <span className="text-[11px] text-muted-foreground">
               {variant === "chats" ? chats.length : projects.length}
             </span>
           </div>
           {variant === "chats" ? (
             chats.length === 0 ? (
-              <p className="px-2.5 py-2 text-[13px] leading-relaxed text-zinc-500">
+              <p className="px-2.5 py-2 text-[13px] leading-relaxed text-muted-foreground">
                 No chats yet — ask anything above to start one.
               </p>
             ) : (
@@ -203,16 +203,16 @@ export function DashboardSidebar({
                       type="button"
                       onClick={() => onOpenChat?.(c.id)}
                       className={cn(
-                        "group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06]",
-                        activeChatId === c.id && "bg-white/[0.08]",
+                        "group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent",
+                        activeChatId === c.id && "bg-accent",
                       )}
                     >
-                      <MessageSquare className="h-4 w-4 shrink-0 text-zinc-500 group-hover:text-zinc-300" />
+                      <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] text-zinc-200 group-hover:text-white">
+                        <span className="block truncate text-[13px] text-foreground group-hover:text-foreground">
                           {c.title || "New chat"}
                         </span>
-                        <span className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-600">
+                        <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
                           <Clock className="h-3 w-3" />
                           {relativeTime(c.updated_at)}
                         </span>
@@ -223,7 +223,7 @@ export function DashboardSidebar({
               </ul>
             )
           ) : projects.length === 0 ? (
-            <p className="px-2.5 py-2 text-[13px] leading-relaxed text-zinc-500">
+            <p className="px-2.5 py-2 text-[13px] leading-relaxed text-muted-foreground">
               Start your first project — describe an idea above.
             </p>
           ) : (
@@ -233,14 +233,14 @@ export function DashboardSidebar({
                   <Link
                     to="/workspace/$projectId"
                     params={{ projectId: p.id }}
-                    className="group flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-white/[0.06]"
+                    className="group flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-accent"
                   >
-                    <FolderKanban className="h-4 w-4 shrink-0 text-zinc-500 group-hover:text-zinc-300" />
+                    <FolderKanban className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-zinc-200 group-hover:text-white">
+                      <span className="block truncate text-[13px] text-foreground group-hover:text-foreground">
                         {projectTitle(p)}
                       </span>
-                      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-600">
+                      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
                         <Clock className="h-3 w-3" />
                         {relativeTime(p.updated_at)}
                       </span>
@@ -253,7 +253,7 @@ export function DashboardSidebar({
           {variant === "chats" ? (
             <Link
               to="/agent/chat"
-              className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <MessageSquare className="h-4 w-4" />
               Open Superagent chat
@@ -261,7 +261,7 @@ export function DashboardSidebar({
           ) : (
             <Link
               to="/projects"
-              className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <FolderKanban className="h-4 w-4" />
               View all projects
@@ -270,61 +270,61 @@ export function DashboardSidebar({
         </div>
 
         {/* Invite friends — real referral link + real count */}
-        <div className="mt-5 border-t border-white/[0.06] pt-4">
+        <div className="mt-5 border-t border-border pt-4">
           <button
             type="button"
             onClick={copyInviteLink}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06]"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent"
             title="Copy your invite link"
           >
-            <Users className="h-4 w-4 shrink-0 text-zinc-400" />
+            <Users className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-medium text-zinc-200">Invite friends</span>
-              <span className="block text-[11px] text-zinc-500">
+              <span className="block text-[13px] font-medium text-foreground">Invite friends</span>
+              <span className="block text-[11px] text-muted-foreground">
                 {referral?.invitedCount ?? 0} joined — you both earn free runs
               </span>
             </span>
             {copied ? (
-              <Check className="h-4 w-4 shrink-0 text-white" />
+              <Check className="h-4 w-4 shrink-0 text-foreground" />
             ) : (
-              <Copy className="h-4 w-4 shrink-0 text-zinc-500" />
+              <Copy className="h-4 w-4 shrink-0 text-muted-foreground" />
             )}
           </button>
         </div>
 
         {/* Docs & guides */}
-        <div className="mt-5 border-t border-white/[0.06] pt-4">
-          <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+        <div className="mt-5 border-t border-border pt-4">
+          <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Docs &amp; guides
           </p>
           <Link
             to="/docs/getting-started"
             className={cn(
-              "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-zinc-300",
-              "transition-colors hover:bg-white/[0.06] hover:text-white",
+              "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground",
+              "transition-colors hover:bg-accent hover:text-foreground",
             )}
           >
-            <Monitor className="h-4 w-4 shrink-0 text-zinc-400" />
+            <Monitor className="h-4 w-4 shrink-0 text-muted-foreground" />
             Getting started
-            <span className="ml-auto text-[11px] text-zinc-600">Guide</span>
+            <span className="ml-auto text-[11px] text-muted-foreground">Guide</span>
           </Link>
           <Link
             to="/docs/secrets"
-            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <Terminal className="h-4 w-4 shrink-0 text-zinc-400" />
+            <Terminal className="h-4 w-4 shrink-0 text-muted-foreground" />
             API keys
-            <span className="ml-auto text-[11px] text-zinc-600">Secrets</span>
+            <span className="ml-auto text-[11px] text-muted-foreground">Secrets</span>
           </Link>
           <Link
             to="/docs/getting-started"
-            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <Smartphone className="h-4 w-4 shrink-0 text-zinc-400" />
+            <Smartphone className="h-4 w-4 shrink-0 text-muted-foreground" />
             Add to home screen
-            <span className="ml-auto text-[11px] text-zinc-600">Guide</span>
+            <span className="ml-auto text-[11px] text-muted-foreground">Guide</span>
           </Link>
-          <p className="flex items-start gap-2 px-2.5 pb-1 pt-2 text-[11px] leading-relaxed text-zinc-600">
+          <p className="flex items-start gap-2 px-2.5 pb-1 pt-2 text-[11px] leading-relaxed text-muted-foreground">
             <Download className="mt-0.5 h-3 w-3 shrink-0" />
             Black Whole runs as a web app on every device — no install needed.
           </p>
