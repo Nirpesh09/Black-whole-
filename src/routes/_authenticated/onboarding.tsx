@@ -2,8 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { completeOnboarding } from "@/lib/security.functions";
+import { getBwTheme, applyBwTheme, type BwTheme } from "@/lib/theme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WarpLogo } from "@/components/WarpLogo";
@@ -26,6 +27,7 @@ function Onboarding() {
   const [age, setAge] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
+  const [theme, setTheme] = useState<BwTheme>(() => getBwTheme());
   const [saving, setSaving] = useState(false);
 
   const ageNum = Number(age);
@@ -41,6 +43,7 @@ function Onboarding() {
     e.preventDefault();
     if (!valid) return;
     setSaving(true);
+    applyBwTheme(theme);
     const res = await save({
       data: {
         displayName: displayName.trim(),
@@ -58,14 +61,14 @@ function Onboarding() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-black px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <form
         onSubmit={submit}
-        className="w-full max-w-md rounded-none border border-white/15 bg-white p-7 text-black shadow-sm"
+        className="w-full max-w-md rounded-none border border-border bg-card p-7 text-card-foreground shadow-sm"
       >
         <WarpLogo size={40} />
         <h1 className="mt-4 text-xl font-semibold">Welcome to Black Whole</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm text-muted-foreground">
           Four quick details — we only ask once.
         </p>
 
@@ -105,6 +108,42 @@ function Onboarding() {
           className="mt-1.5"
           maxLength={100}
         />
+
+        <label className="mt-5 block text-sm font-medium">Theme</label>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Black or white, everywhere in the app. You can change it later in
+          Settings.
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {(["black", "white"] as const).map((t) => {
+            const selected = theme === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => {
+                  setTheme(t);
+                  applyBwTheme(t);
+                }}
+                className={`flex items-center gap-2 rounded-md border px-3 py-2.5 text-sm font-medium ${
+                  selected
+                    ? "border-foreground bg-accent text-foreground"
+                    : "border-border bg-muted text-foreground"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`h-4 w-4 rounded-full border border-border ${
+                    t === "black" ? "bg-black" : "bg-white"
+                  }`}
+                />
+                {t === "black" ? "Black" : "White"}
+                {selected && <Check className="ml-auto h-4 w-4" />}
+              </button>
+            );
+          })}
+        </div>
 
         <Button type="submit" className="mt-7 w-full" disabled={!valid || saving}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Start building"}

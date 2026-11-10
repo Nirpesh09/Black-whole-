@@ -44,12 +44,30 @@ async function tokenFor(userId: string) {
 export const githubStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const row = await tokenFor(context.userId);
-    return {
-      connected: !!row,
-      username: row?.username ?? null,
-      avatarUrl: row?.avatar_url ?? null,
-    };
+    // The status lookup used to hang forever when the auth or DB call stalled,
+    // leaving Settings stuck on "Checking connection…". Bound it: if the
+    // lookup does not settle in 8s, report a timeout instead of hanging.
+    // The underlying hang still needs a Lovable server-log check to pin down
+    // (which hop — getClaims, the github_connections read, or the
+    // user_connector_keys fallback — never settles).
+    try {
+      const row = await Promise.race([
+        tokenFor(context.userId),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("github-status-timeout")), 8_000),
+        ),
+      ]);
+      return {
+        connected: !!row,
+        username: row?.username ?? null,
+        avatarUrl: row?.avatar_url ?? null,
+        timedOut: false,
+      };
+    } catch (err) {
+      const timedOut = err instanceof Error && err.message === "github-status-timeout";
+      if (!timedOut) console.error("[githubStatus] lookup failed", err);
+      return { connected: false, username: null, avatarUrl: null, timedOut };
+    }
   });
 
 export const connectGithub = createServerFn({ method: "POST" })

@@ -43,7 +43,22 @@ const TOKEN_URL =
 
 export function useGithubStatus(enabled = true) {
   const fn = useServerFn(githubStatus);
-  return useQuery({ queryKey: ["github-status"], queryFn: () => fn(), enabled });
+  return useQuery({
+    queryKey: ["github-status"],
+    // Bound the call client-side too: if the server function transport itself
+    // stalls, the query errors after 12s (one retry) instead of spinning
+    // "Checking connection…" forever. The Settings row then falls through to
+    // "Not connected" with its Connect button, which re-runs the check.
+    queryFn: () =>
+      Promise.race([
+        fn(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("github-status-timeout")), 12_000),
+        ),
+      ]),
+    enabled,
+    retry: 1,
+  });
 }
 
 export function GithubDialog({
