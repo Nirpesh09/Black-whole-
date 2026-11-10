@@ -1,0 +1,536 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport, type UIMessage } from "ai";
+import { useServerFn } from "@tanstack/react-start";
+import { Plus, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { MessageResponse } from "@/components/ai-elements/message";
+import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
+import { SlashMenu } from "./SlashMenu";
+import { MissionDialog } from "./MissionDialog";
+import { useSlashCommands } from "./useSlashCommands";
+import { createThread, getThreadMessages } from "@/lib/agent-threads.functions";
+import { threadRowToMessage } from "@/lib/agent-thread-messages";
+import { cn } from "@/lib/utils";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyPart = any;
+
+function textOf(message: UIMessage): string {
+  const parts = (message.parts ?? []) as AnyPart[];
+  const v5 = parts
+    .filter((p: AnyPart) => p.type === "text")
+    .map((p: AnyPart) => p.text as string)
+    .join("");
+  if (v5) return v5;
+  const c = (message as AnyPart).content;
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) {
+    return c.map((p: AnyPart) => (typeof p === "string" ? p : p.text || "")).join("");
+  }
+  return "";
+}
+
+const CHAT_STARTERS = [
+  {
+    label: "Explain a project",
+    prompt: "Explain how my latest project works, in plain language.",
+  },
+  {
+    label: "Research something",
+    prompt: "Research the best pricing model for a solo SaaS and cite live sources.",
+  },
+  {
+    label: "Check my projects",
+    prompt: "List my projects and tell me which ones I haven't touched in a while.",
+  },
+];
+
+/** Small dark "+" menu for the chat prompt bar: real prompt actions only.
+ * There is no file-upload path in the chat API, so no fake Attach row. */
+function ChatPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open ]);
+  const actions = [
+    { label: "Browse a website", hint: "Open a real page and report back", prompt: "Open https:// and tell me what is on the page" },
+    { label: "Deep research", hint: "Live web search with sources", prompt: "Research this and cite live sources: " },
+    { label: "Explain a project", hint: "Plain-language summary of a build", prompt: "Explain how my latest project works, in plain language." },
+  ];
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="More options"
+        aria-expanded={open}
+        className="flex h-9 w-9 items-center justify-center rounded-md text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+      >
+        <Plus className={cn("h-4 w-4 transition-transform", open && "rotate-45")} />
+      </button>
+      {open && (
+        <div className="absolute bottom-11 left-0 z-30 w-72 overflow-hidden rounded-xl border border-white/10 bg-[#141416] shadow-[0_16px_48px_-8px_rgba(0,0,0,0.8)]">
+          {actions.map((a) => (
+            <button
+              key={a.label}
+              type="button"
+              onClick={() => {
+                onPrompt(a.prompt);
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-white/[0.06]"
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-white">{a.label}</span>
+                <span className="block truncate text-xs text-zinc-500">{a.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Dashboard Chat mode — a normal AI chat (ChatGPT/Claude-style) wired to
+ * Black Whole's real superagent chat backend: the same /api/superagent-chat
+ * stream the /agent/chat page uses, with the model auto-selected server-side
+ * (never shown). Messages persist to agent_messages under the tab's thread
+ * (created on the first send), so the thread shows up in the Chats list and
+ * reloads on revisit. No canned replies anywhere.
+ */
+export function DashboardChat({
+  agentId,
+  threadId,
+  onThreadCreated,
+  onCloseTab,
+  onFocusPrompt,
+}: {
+  agentId: string | null;
+  threadId: string | null;
+  onThreadCreated: (threadId: string, title: string) => void;
+  onCloseTab: () => void;
+  onFocusPrompt?: (focus: () => void) => void;
+}) {
+  const [prompt, setPrompt] = useState("");
+  const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(
+    threadId ? null : [],
+  );
+  const slash = useSlashCommands("chat");
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<string | null>(threadId);
+  const sentRef = useRef(false);
+  const prevStatusRef = useRef<string>("");
+
+  const getMessagesFn = useServerFn(getThreadMessages);
+  useEffect(() => {
+    threadRef.current = threadId;
+  }, [threadId]);
+
+  useEffect(() => {
+    if (!threadId) {
+      setInitialMessages([]);
+      return;
+    }
+    let alive = true;
+    setInitialMessages(null);
+    (async () => {
+      try {
+        const rows = await getMessagesFn({ data: { threadId } });
+        if (alive) setInitialMessages((rows ?? []).map(threadRowToMessage));
+      } catch {
+        if (alive) setInitialMessages([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [threadId, getMessagesFn]);
+
+  useEffect(() => {
+    onFocusPrompt?.(() => promptRef.current?.focus());
+  }, [onFocusPrompt]);
+
+  if (initialMessages === null) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <p className="text-sm text-zinc-500">Loading conversation…</p>
+      </div>
+    );
+  }
+  return (
+    <ChatInner
+      key={threadId ?? "new"}
+      agentId={agentId}
+      initialMessages={initialMessages}
+      threadRef={threadRef}
+      sentRef={sentRef}
+      prevStatusRef={prevStatusRef}
+      scrollRef={scrollRef}
+      prompt={prompt}
+      setPrompt={setPrompt}
+      promptRef={promptRef}
+      slash={slash}
+      closeAfterReply={slash.chips.closeAfter}
+      onCloseTab={onCloseTab}
+      onThreadCreated={onThreadCreated}
+    />
+  );
+}
+
+function ChatInner({
+  agentId,
+  initialMessages,
+  threadRef,
+  sentRef,
+  prevStatusRef,
+  scrollRef,
+  prompt,
+  setPrompt,
+  promptRef,
+  slash,
+  closeAfterReply,
+  onCloseTab,
+  onThreadCreated,
+}: {
+  agentId: string | null;
+  initialMessages: UIMessage[];
+  threadRef: { current: string | null };
+  sentRef: { current: boolean };
+  prevStatusRef: { current: string };
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+  prompt: string;
+  setPrompt: (v: string) => void;
+  promptRef: React.RefObject<HTMLTextAreaElement | null>;
+  slash: ReturnType<typeof useSlashCommands>;
+  closeAfterReply: boolean;
+  onCloseTab: () => void;
+  onThreadCreated: (threadId: string, title: string) => void;
+}) {
+  const tokenRef = useRef<string>("");
+  const [creatingThread, setCreatingThread] = useState(false);
+  const createThreadFn = useServerFn(createThread);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      tokenRef.current = data.session?.access_token ?? "";
+    });
+  }, []);
+
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/superagent-chat",
+        prepareSendMessagesRequest: ({ messages }) => ({
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${tokenRef.current}`,
+          },
+          body: {
+            messages,
+            agentId,
+            ...(threadRef.current ? { threadId: threadRef.current } : {}),
+          },
+        }),
+      }),
+    [agentId, threadRef],
+  );
+
+  const { messages, sendMessage, status, stop, error } = useChat({
+    transport,
+    messages: initialMessages,
+    onError: (e) => {
+      toast.error(e instanceof Error && e.message ? e.message : "The chat could not reply. Try again.");
+    },
+  });
+
+  const busy = status === "submitted" || status === "streaming";
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, status]);
+
+  // /close: once the reply finishes, close this tab.
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    if (
+      closeAfterReply &&
+      sentRef.current &&
+      (prev === "streaming" || prev === "submitted") &&
+      status === "ready"
+    ) {
+      sentRef.current = false;
+      onCloseTab();
+    }
+    prevStatusRef.current = status;
+  }, [status, closeAfterReply, onCloseTab, prevStatusRef, sentRef]);
+
+  useEffect(() => {
+    if (error) {
+      toast.error("The chat hit an error — your message is still in the thread, try again.");
+    }
+  }, [error]);
+
+  const submit = useCallback(
+    async (rawText: string) => {
+      const body = rawText.trim();
+      if (!body || busy || creatingThread) return;
+      if (slash.chips.paused) {
+        toast.info("Queue is paused — resume it to send.");
+        return;
+      }
+      if (!agentId) {
+        toast.error("The agent isn't ready yet — try again in a moment.");
+        return;
+      }
+      const prefix = slash.sendPrefix();
+      const text = prefix ? `${prefix}\n\n${body}` : body;
+      // First message in a fresh tab: create the thread first so the reply
+      // is persisted under it and the chat appears in the Chats list.
+      if (!threadRef.current) {
+        setCreatingThread(true);
+        try {
+          const title = body.split(/\s+/).slice(0, 5).join(" ").slice(0, 80) || "New chat";
+          const thread = await createThreadFn({ data: { agentId, title } });
+          threadRef.current = thread.id;
+          onThreadCreated(thread.id, title);
+        } catch {
+          toast.error("Could not start this chat — try again.");
+          setCreatingThread(false);
+          return;
+        }
+        setCreatingThread(false);
+      }
+      sentRef.current = true;
+      setPrompt("");
+      slash.clearChips();
+      sendMessage({ text });
+    },
+    [busy, creatingThread, agentId, slash, threadRef, createThreadFn, onThreadCreated, sendMessage, setPrompt],
+  );
+
+  const chips = slash.chips;
+  const hasChips = chips.plan || chips.compact || chips.mission !== null || chips.paused || chips.closeAfter;
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Thread */}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        {messages.length === 0 ? (
+          <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
+            <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+              How can I help?
+            </h1>
+            <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-zinc-400">
+              Ask anything — plan an idea, research a topic, or get a plain-language answer.
+              The agent picks the model for you.
+            </p>
+            <div className="mt-8 w-full">
+              <ChatPromptBar
+                prompt={prompt}
+                setPrompt={setPrompt}
+                promptRef={promptRef}
+                slash={slash}
+                busy={busy}
+                sending={creatingThread}
+                onSubmit={submit}
+                onStop={stop}
+              />
+            </div>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              {CHAT_STARTERS.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  onClick={() => {
+                    setPrompt(s.prompt);
+                    promptRef.current?.focus();
+                  }}
+                  className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[13px] text-zinc-300 transition-colors hover:border-white/30 hover:text-white"
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-3xl space-y-6 px-6 py-8">
+            {messages.map((m) => {
+              const text = textOf(m);
+              if (!text && m.role !== "assistant") return null;
+              if (m.role === "user") {
+                return (
+                  <div key={m.id} className="flex justify-end">
+                    <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-white px-4 py-3 text-[15px] leading-relaxed text-black">
+                      {text}
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div key={m.id} className="space-y-1.5">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+                    Black Whole
+                  </p>
+                  <div className="text-[15px] leading-[1.7] text-zinc-100 [&_a]:text-white [&_a]:underline [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-white/[0.06] [&_pre]:p-4">
+                    {busy && m.id === messages[messages.length - 1]?.id && !text ? (
+                      <span className="inline-flex gap-1">
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-500 [animation-delay:0ms]" />
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-500 [animation-delay:150ms]" />
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-500 [animation-delay:300ms]" />
+                      </span>
+                    ) : (
+                      <MessageResponse>{text}</MessageResponse>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom prompt bar (once chatting) */}
+      {messages.length > 0 && (
+        <div className="shrink-0 border-t border-white/[0.08] bg-[#08090d] px-6 py-4">
+          <div className="mx-auto max-w-3xl">
+            <ChatPromptBar
+              prompt={prompt}
+              setPrompt={setPrompt}
+              promptRef={promptRef}
+              slash={slash}
+              busy={busy}
+              sending={creatingThread}
+              onSubmit={submit}
+              onStop={stop}
+            />
+            {chips.paused && (
+              <button
+                type="button"
+                onClick={slash.resumeQueue}
+                className="mt-2 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.06]"
+              >
+                Queue paused — Resume
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Prompt bar shared by the empty hero and the bottom bar: slash menu,
+ * chips, mission dialog, + menu, mic, send. */
+function ChatPromptBar({
+  prompt,
+  setPrompt,
+  promptRef,
+  slash,
+  busy,
+  sending,
+  onSubmit,
+  onStop,
+}: {
+  prompt: string;
+  setPrompt: (v: string) => void;
+  promptRef: React.RefObject<HTMLTextAreaElement | null>;
+  slash: ReturnType<typeof useSlashCommands>;
+  busy: boolean;
+  sending: boolean;
+  onSubmit: (text: string) => void;
+  onStop: () => void;
+}) {
+  const chips = slash.chips;
+  const hasChips = chips.plan || chips.compact || chips.mission !== null || chips.paused || chips.closeAfter;
+  return (
+    <div className="relative">
+      {slash.menuOpen && (
+        <SlashMenu
+          commands={slash.commands}
+          selected={slash.selected}
+          onSelect={(cmd) => slash.applyCommand(cmd, prompt, setPrompt)}
+          onHover={(i) => slash.setSelected(i)}
+        />
+      )}
+      <MissionDialog
+        open={slash.missionDialogOpen}
+        config={chips.mission ?? { type: "custom", effort: "High" }}
+        onChange={(c) => slash.setChips((prev) => ({ ...prev, mission: c }))}
+        onClose={() => slash.setMissionDialogOpen(false)}
+      />
+      <RectanglePromptBar
+        value={prompt}
+        onChange={(v) => setPrompt(slash.onPromptChange(v))}
+        onSubmit={onSubmit}
+        sending={sending}
+        busy={busy}
+        onStop={onStop}
+        maxLength={4000}
+        externalTextareaRef={promptRef}
+        placeholder="Ask anything…"
+        chatMode
+        plusMenu={<ChatPlusMenu onPrompt={(t) => { setPrompt((prompt ? `${prompt} ` : "") + t); promptRef.current?.focus(); }} />}
+        onKeyDown={(e) => slash.onPromptKeyDown(e, prompt, setPrompt)}
+        headerContent={
+          hasChips ? (
+            <div className="flex flex-wrap items-center gap-1.5 pb-2">
+              {chips.plan && (
+                <Chip label="/plan" onRemove={() => slash.removeChip("plan")} />
+              )}
+              {chips.compact && (
+                <Chip label="/compact" onRemove={() => slash.removeChip("compact")} />
+              )}
+              {chips.mission && (
+                <Chip
+                  label={`/mission · ${chips.mission.type} · ${chips.mission.effort}`}
+                  onRemove={() => slash.removeChip("mission")}
+                  onClick={() => slash.setMissionDialogOpen(true)}
+                />
+              )}
+              {chips.paused && (
+                <Chip label="/pause — queue paused" onRemove={() => slash.removeChip("paused")} />
+              )}
+              {chips.closeAfter && (
+                <Chip label="/close — closes after reply" onRemove={() => slash.removeChip("closeAfter")} />
+              )}
+            </div>
+          ) : undefined
+        }
+        className="mx-auto max-w-[1000px]"
+      />
+    </div>
+  );
+}
+
+function Chip({ label, onRemove, onClick }: { label: string; onRemove: () => void; onClick?: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] py-1 pl-2.5 pr-1 text-xs font-medium text-white">
+      {onClick ? (
+        <button type="button" onClick={onClick} className="hover:underline">
+          {label}
+        </button>
+      ) : (
+        label
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${label}`}
+        className="flex h-4 w-4 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}

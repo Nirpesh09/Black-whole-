@@ -40,6 +40,7 @@ import { SKILLS, getSkill, skillListForPrompt } from "@/lib/superagent-skills.se
 type Body = {
   messages?: UIMessage[];
   agentId?: string;
+  threadId?: string;
   model?: string;
   reasoning?: "standard" | "deep" | "expert";
 };
@@ -77,6 +78,7 @@ function sanitize(messages: UIMessage[]): UIMessage[] {
 const superagentBodySchema = z.object({
   messages: z.array(z.unknown()).max(200).optional(),
   agentId: z.string().min(1).max(100).optional(),
+  threadId: z.string().uuid().optional(),
   model: z.string().max(200).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
 });
@@ -877,6 +879,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
                 await supabase.from("agent_messages").insert({
                   agent_id: body.agentId,
                   user_id: userId,
+                  thread_id: body.threadId ?? null,
                   role: "user",
                   content: textOf(lastUser),
                   tool_calls: JSON.parse(JSON.stringify(lastUser.parts ?? [])),
@@ -886,6 +889,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
                 await supabase.from("agent_messages").insert({
                   agent_id: body.agentId,
                   user_id: userId,
+                  thread_id: body.threadId ?? null,
                   role: "assistant",
                   content: textOf(responseMessage),
                   tool_calls: JSON.parse(JSON.stringify(responseMessage.parts ?? [])),

@@ -5,32 +5,41 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
+  Briefcase,
+  ChevronLeft,
   ChevronRight,
   Clock,
   FolderKanban,
+  LayoutDashboard,
   LayoutTemplate,
   LogOut,
+  Rocket,
   Search,
   Settings,
-  Zap,
-  Rocket,
-  Briefcase,
   ShoppingBag,
-  LayoutDashboard,
-  Gamepad2,
-  Lock,
   Shuffle,
+  X,
+  Zap,
 } from "lucide-react";
 import { createProject, listProjects } from "@/lib/projects.functions";
+import { ensureAgent } from "@/lib/agent-chat.functions";
+import { listThreads } from "@/lib/agent-threads.functions";
+import { useBuildPreferences } from "@/hooks/use-build-preferences";
 import { GameBuilderPage } from "./agent.games";
 import { useSubscription } from "@/hooks/useSubscription";
-import { WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
+import { WEBSITE_COUNT, WEBSITE_TEMPLATES, type WebsiteTemplate } from "@/lib/website-templates/catalog";
 import { useIdentity, UserAvatar } from "@/components/identity/user-identity";
 import { VerifiedTick } from "@/components/identity/verified-tick";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import ShaderBackground from "@/components/ui/shader-background";
 import { CommandPalette, openCommandPalette } from "@/components/dashboard-v3/command-palette";
-import { WarpLogo } from "@/components/WarpLogo";
+import { DashboardShell } from "@/components/dashboard-shell/DashboardShell";
+import { DashboardSidebar } from "@/components/dashboard-shell/DashboardSidebar";
+import { DashboardChat } from "@/components/dashboard-shell/DashboardChat";
+import { SlashMenu } from "@/components/dashboard-shell/SlashMenu";
+import { MissionDialog } from "@/components/dashboard-shell/MissionDialog";
+import { useSlashCommands } from "@/components/dashboard-shell/useSlashCommands";
+import type { DashboardTab, DashboardTabMode } from "@/components/dashboard-shell/DashboardTabs";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -63,22 +72,97 @@ type Project = {
 /* Rotating pool: three shown at a time, shuffle deals a new set. Clicking a
    chip fills the prompt box (it never submits on its own). */
 const SUGGESTION_POOL = [
-  { icon: Rocket, label: "SaaS landing page", prompt: "Build a modern SaaS landing page with hero, features, pricing, and testimonials sections. Dark theme." },
-  { icon: Briefcase, label: "Portfolio", prompt: "Build a stunning personal portfolio website with hero, about, projects gallery, and contact sections." },
-  { icon: ShoppingBag, label: "E-commerce store", prompt: "Build an e-commerce store with product grid, product detail views, cart, and checkout flow." },
-  { icon: LayoutDashboard, label: "AI dashboard", prompt: "Build an analytics dashboard with stat cards, charts, data tables, and a sidebar navigation. Dark theme." },
-  { icon: FolderKanban, label: "CRM for a salon", prompt: "Build me a CRM for a hair salon with each client's stylist, last visit, and notes." },
-  { icon: ShoppingBag, label: "Coffee shop menu", prompt: "Build a digital menu for a coffee shop with categories, prices, photos, and a daily specials section." },
-  { icon: Briefcase, label: "Tutor marketplace", prompt: "Build a tutor marketplace for a single subject with tutor profiles, ratings, and booking." },
-  { icon: LayoutDashboard, label: "Crypto portfolio", prompt: "Build a portfolio dashboard for a crypto investor with holdings, charts, and price alerts." },
-  { icon: Clock, label: "Yoga class scheduler", prompt: "Build a class scheduler for a yoga studio with a weekly timetable, instructor bios, and booking." },
-  { icon: ShoppingBag, label: "Bakery loyalty card", prompt: "Build a loyalty punch card for a bakery with stamps, rewards, and customer signup." },
-  { icon: LayoutTemplate, label: "Photographer gallery", prompt: "Build a client gallery for a wedding photographer with albums, favorites, and download requests." },
-  { icon: Zap, label: "Tattoo artist site", prompt: "Build a portfolio and booking site for a tattoo artist with a gallery, styles, and appointment requests." },
-  { icon: Search, label: "Cafe directory", prompt: "Build a directory site for cafes in a city with filters, maps, and reviews." },
-  { icon: FolderKanban, label: "Real estate listings", prompt: "Build a listing site for a real estate agent with property cards, filters, and contact forms." },
-  { icon: Rocket, label: "Waitlist page", prompt: "Build a waitlist landing page for a new app with email signup and referral count." },
-  { icon: Zap, label: "Festival landing page", prompt: "Build an event landing page for a music festival with lineup, tickets, and schedule." },
+  {
+    icon: Rocket,
+    label: "SaaS landing page",
+    prompt:
+      "Build a modern SaaS landing page with hero, features, pricing, and testimonials sections. Dark theme.",
+  },
+  {
+    icon: Briefcase,
+    label: "Portfolio",
+    prompt:
+      "Build a stunning personal portfolio website with hero, about, projects gallery, and contact sections.",
+  },
+  {
+    icon: ShoppingBag,
+    label: "E-commerce store",
+    prompt:
+      "Build an e-commerce store with product grid, product detail views, cart, and checkout flow.",
+  },
+  {
+    icon: LayoutDashboard,
+    label: "AI dashboard",
+    prompt:
+      "Build an analytics dashboard with stat cards, charts, data tables, and a sidebar navigation. Dark theme.",
+  },
+  {
+    icon: FolderKanban,
+    label: "CRM for a salon",
+    prompt: "Build me a CRM for a hair salon with each client's stylist, last visit, and notes.",
+  },
+  {
+    icon: ShoppingBag,
+    label: "Coffee shop menu",
+    prompt:
+      "Build a digital menu for a coffee shop with categories, prices, photos, and a daily specials section.",
+  },
+  {
+    icon: Briefcase,
+    label: "Tutor marketplace",
+    prompt:
+      "Build a tutor marketplace for a single subject with tutor profiles, ratings, and booking.",
+  },
+  {
+    icon: LayoutDashboard,
+    label: "Crypto portfolio",
+    prompt:
+      "Build a portfolio dashboard for a crypto investor with holdings, charts, and price alerts.",
+  },
+  {
+    icon: Clock,
+    label: "Yoga class scheduler",
+    prompt:
+      "Build a class scheduler for a yoga studio with a weekly timetable, instructor bios, and booking.",
+  },
+  {
+    icon: ShoppingBag,
+    label: "Bakery loyalty card",
+    prompt: "Build a loyalty punch card for a bakery with stamps, rewards, and customer signup.",
+  },
+  {
+    icon: LayoutTemplate,
+    label: "Photographer gallery",
+    prompt:
+      "Build a client gallery for a wedding photographer with albums, favorites, and download requests.",
+  },
+  {
+    icon: Zap,
+    label: "Tattoo artist site",
+    prompt:
+      "Build a portfolio and booking site for a tattoo artist with a gallery, styles, and appointment requests.",
+  },
+  {
+    icon: Search,
+    label: "Cafe directory",
+    prompt: "Build a directory site for cafes in a city with filters, maps, and reviews.",
+  },
+  {
+    icon: FolderKanban,
+    label: "Real estate listings",
+    prompt:
+      "Build a listing site for a real estate agent with property cards, filters, and contact forms.",
+  },
+  {
+    icon: Rocket,
+    label: "Waitlist page",
+    prompt: "Build a waitlist landing page for a new app with email signup and referral count.",
+  },
+  {
+    icon: Zap,
+    label: "Festival landing page",
+    prompt: "Build an event landing page for a music festival with lineup, tickets, and schedule.",
+  },
 ];
 
 function pickSuggestions(count = 3) {
@@ -91,61 +175,47 @@ function pickSuggestions(count = 3) {
   return picked;
 }
 
-/* ── Rotating hero phrases ─────────────────────────────────────────────── */
-
-const HERO_PHRASES = [
-  "What do you want to build?",
-  "It's 100% free, start building",
-  "Ship your idea tonight",
-];
-
-function RotatingHeadline() {
-  const reduceMotion = useReducedMotion();
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    if (reduceMotion) return;
-    const id = window.setInterval(() => {
-      setIndex((i) => (i + 1) % HERO_PHRASES.length);
-    }, 3500);
-    return () => window.clearInterval(id);
-  }, [reduceMotion]);
-
-  return (
-    <h1 className="flex min-h-[3.2em] items-center justify-center text-center text-4xl font-semibold tracking-tight text-white drop-shadow-[0_2px_20px_rgba(0,0,0,0.6)] sm:text-5xl md:text-6xl">
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={index}
-          initial={false}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -24 }}
-          transition={{ duration: 0.45, ease: "easeOut" }}
-          className="block"
-        >
-          {HERO_PHRASES[index]}
-        </motion.span>
-      </AnimatePresence>
-    </h1>
-  );
-}
-
-/* ── Featured templates ───────────────────────────────────────────────── */
+/* ── Template carousel (12 cards) ─────────────────────────────────────── */
 
 const FEATURED_TEMPLATES: WebsiteTemplate[] = (() => {
   const pick = (category: WebsiteTemplate["category"]) =>
     WEBSITE_TEMPLATES.find((t) => t.category === category);
-  return ([
-    "saas",
-    "portfolio",
-    "ecommerce",
-    "restaurant",
-    "agency",
-    "blog",
-    "fitness",
-    "startup",
-  ] as WebsiteTemplate["category"][])
+  return (
+    [
+      "saas",
+      "portfolio",
+      "ecommerce",
+      "restaurant",
+      "agency",
+      "blog",
+      "fitness",
+      "startup",
+    ] as WebsiteTemplate["category"][]
+  )
     .map(pick)
     .filter((t): t is WebsiteTemplate => Boolean(t));
+})();
+
+/* Only these categories have a real thumbnail in /public/templates/thumbs/;
+   the rest fall back to the gradient. The carousel shows the 8 featured
+   templates first, then fills up to 12 from the thumb categories. */
+const THUMB_CATEGORIES = new Set([
+  "saas",
+  "portfolio",
+  "ecommerce",
+  "restaurant",
+  "agency",
+  "blog",
+  "fitness",
+  "startup",
+]);
+
+const TEMPLATE_CAROUSEL: WebsiteTemplate[] = (() => {
+  const seen = new Set(FEATURED_TEMPLATES.map((t) => t.id));
+  const extra = WEBSITE_TEMPLATES.filter(
+    (t) => THUMB_CATEGORIES.has(t.category) && !seen.has(t.id),
+  ).slice(0, 12 - FEATURED_TEMPLATES.length);
+  return [...FEATURED_TEMPLATES, ...extra];
 })();
 
 /* ── Helpers ──────────────────────────────────────────────────────────── */
@@ -190,9 +260,38 @@ function projectTitle(p: Project): string {
   return "Untitled project";
 }
 
+function titleForTab(text: string): string {
+  const words = text.trim().split(/\s+/).slice(0, 5).join(" ");
+  if (!words) return "New chat";
+  return words.length > 28 ? words.slice(0, 28) + "…" : words;
+}
+
+/** Slash-command chip token shown at the start of the prompt box. */
+function CodeChip({ label, onRemove, onClick }: { label: string; onRemove: () => void; onClick?: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] py-1 pl-2.5 pr-1 text-xs font-medium text-white">
+      {onClick ? (
+        <button type="button" onClick={onClick} className="hover:underline">
+          {label}
+        </button>
+      ) : (
+        label
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${label}`}
+        className="flex h-4 w-4 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
 /* ── Profile dropdown ─────────────────────────────────────────────────── */
 
-function ProfileMenu({ projects }: { projects: Project[] }) {
+function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boolean }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
@@ -218,7 +317,7 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open ]);
+  }, [open]);
 
   const signOut = async () => {
     if (signingOut) return;
@@ -242,7 +341,7 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
         aria-expanded={open}
         className={cn(
           "flex h-9 w-9 items-center justify-center rounded-full bg-zinc-700 text-sm font-semibold text-white ring-2 ring-transparent transition-shadow",
-          open && "ring-indigo-400/60",
+          open && "ring-white/40",
         )}
       >
         {initial}
@@ -255,7 +354,10 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
-            className="absolute right-0 top-12 z-50 w-80 overflow-hidden rounded-2xl border border-white/10 bg-[#101014]/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl"
+            className={cn(
+              "absolute right-0 z-50 w-80 overflow-hidden rounded-2xl border border-white/10 bg-[#101014]/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl",
+              dropUp ? "bottom-12" : "top-12",
+            )}
           >
             {/* User header — the same identity line the chat uses: real
                 photo, real display name, and the verified tick. */}
@@ -316,7 +418,7 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
               <Link
                 to="/projects"
                 onClick={() => setOpen(false)}
-                className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium text-indigo-300 transition-colors hover:bg-indigo-500/10 hover:text-indigo-200"
+                className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 <FolderKanban className="h-4 w-4" />
                 View all projects
@@ -349,108 +451,7 @@ function ProfileMenu({ projects }: { projects: Project[] }) {
   );
 }
 
-/* ── Top bar ──────────────────────────────────────────────────────────── */
-
-const NAV_LINKS = [
-  { label: "Projects", to: "/projects" },
-  { label: "Templates", to: "/templates" },
-  { label: "Connectors", to: "/agent/connectors" },
-  { label: "Docs", to: "/docs" },
-] as const;
-
-function TopBar({
-  projects,
-  mode,
-  onModeChange,
-  gameLocked,
-}: {
-  projects: Project[];
-  mode: "normal" | "game";
-  onModeChange: (m: "normal" | "game") => void;
-  gameLocked: boolean;
-}) {
-  return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/40 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-6">
-        <Link to="/dashboard" className="flex shrink-0 items-center gap-2.5" aria-label="Black Whole home">
-          <WarpLogo size={26} animated={false} />
-        </Link>
-
-        {/* Center nav */}
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-          {NAV_LINKS.map((l) => (
-            <Link
-              key={l.to}
-              to={l.to}
-              className="rounded-full px-3.5 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-
-        <button
-          onClick={openCommandPalette}
-          className="group mx-auto hidden h-9 w-full max-w-xs items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.04] px-4 text-sm text-zinc-500 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-zinc-300 sm:flex"
-        >
-          <Search className="h-3.5 w-3.5" />
-          <span className="flex-1 text-left">Search…</span>
-          <kbd className="rounded border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-            ⌘K
-          </kbd>
-        </button>
-
-        <div className="ml-auto flex items-center gap-3 sm:ml-0">
-          {/* ── Normal / Game mode slider ── */}
-          <div className="flex items-center rounded-full border border-white/10 bg-white/[0.05] p-1">
-            {(["normal", "game"] as const).map((m) => {
-              const active = mode === m;
-              return (
-                <button
-                  key={m}
-                  onClick={() => onModeChange(m)}
-                  className="relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
-                  aria-pressed={active}
-                  title={m === "game" && gameLocked ? "Game Builder — Pro feature" : m === "normal" ? "Normal mode" : "Game Builder"}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="dashboard-mode-thumb"
-                      className="absolute inset-0 rounded-full bg-white"
-                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    />
-                  )}
-                  <span
-                    className={cn(
-                      "relative z-10 flex items-center gap-1.5 transition-colors",
-                      active ? "text-black" : "text-zinc-400 hover:text-white",
-                    )}
-                  >
-                    {m === "game" && <Gamepad2 className="h-3.5 w-3.5" />}
-                    {m === "game" ? "Game" : "Normal"}
-                    {m === "game" && gameLocked && (
-                      <Lock className="h-3 w-3 text-amber-500" aria-label="Pro feature" />
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <Link
-            to="/docs/credits"
-            className="flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/[0.08] px-3 py-1.5 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-400/[0.14]"
-          >
-            <Zap className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Credits</span>
-          </Link>
-          <ProfileMenu projects={projects} />
-        </div>
-      </div>
-    </header>
-  );
-}
-
-/* ── Template card ────────────────────────────────────────────────────── */
+/* ── Template card (carousel) ─────────────────────────────────────────── */
 
 function TemplateCard({
   template,
@@ -460,16 +461,25 @@ function TemplateCard({
   onUse: (t: WebsiteTemplate) => void;
 }) {
   const reduceMotion = useReducedMotion();
+  // A <div>, not a <button>: the site's global button finish forces every
+  // <button> (and [role="button"]) to a 999px pill radius, which turned
+  // these cards into circles. Keyboard activation is wired by hand.
   return (
-    <motion.button
+    <motion.div
       initial={false}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
       whileHover={reduceMotion ? undefined : { y: -4 }}
       whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       transition={{ type: "spring", stiffness: 300, damping: 24 }}
       onClick={() => onUse(template)}
-      className="group w-full overflow-hidden rounded-none border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onUse(template);
+        }
+      }}
+      tabIndex={0}
+      aria-label={`Use template ${template.name}`}
+      className="group w-[240px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-xl border border-white/[0.08] bg-[#141416] text-left transition-colors hover:border-white/[0.16]"
     >
       {/* Real generated preview thumbnail (graceful gradient fallback until JPGs are uploaded) */}
       <div className="relative aspect-square overflow-hidden rounded-none bg-zinc-800">
@@ -484,7 +494,7 @@ function TemplateCard({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-          <span className="rounded-none bg-white px-3 py-1.5 text-[11px] font-semibold text-black">
+          <span className="rounded-md bg-white px-3 py-1.5 text-[11px] font-semibold text-black">
             Use template
           </span>
         </div>
@@ -493,7 +503,7 @@ function TemplateCard({
         <h4 className="truncate text-sm font-semibold text-white">{template.name}</h4>
         <p className="mt-0.5 truncate text-xs capitalize text-zinc-500">{template.category}</p>
       </div>
-    </motion.button>
+    </motion.div>
   );
 }
 
@@ -507,6 +517,7 @@ function DashboardHome() {
   const [shownSuggestions, setShownSuggestions] = useState(() => pickSuggestions());
   const shuffleSuggestions = () => setShownSuggestions(pickSuggestions());
   const promptRef = useRef<HTMLTextAreaElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
   // What the user is building. Handed to the agent as an explicit build-type
   // line so it runs the right playbook instead of guessing from wording.
   const [buildType, setBuildType] = useState<string>(() => {
@@ -523,6 +534,99 @@ function DashboardHome() {
     } catch {
       /* storage unavailable — session-only is fine */
     }
+  };
+
+  /* ── Tabs: one tab per open conversation. The active tab's mode drives
+     the Code/Chat toggle and the hero. New chat → Chat tab, New project →
+     Code tab. Closing the last tab opens a fresh "New chat" tab. */
+  const tabCounter = useRef(1);
+  const [tabs, setTabs] = useState<DashboardTab[]>([
+    { id: "tab-1", title: "New chat", mode: "code" },
+  ]);
+  const [activeTabId, setActiveTabId] = useState("tab-1");
+  const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
+  const mode: DashboardTabMode = activeTab.mode;
+
+  const newTab = (tabMode: DashboardTabMode) => {
+    tabCounter.current += 1;
+    const id = `tab-${tabCounter.current}`;
+    setTabs((prev) => [...prev, { id, title: "New chat", mode: tabMode }]);
+    setActiveTabId(id);
+    setPrompt("");
+    promptRef.current?.focus();
+  };
+  const selectTab = (id: string) => setActiveTabId(id);
+  const closeTab = (id: string) => {
+    const remaining = tabs.filter((t) => t.id !== id);
+    const next =
+      remaining.length > 0
+        ? remaining
+        : [{ id: `tab-${++tabCounter.current}`, title: "New chat", mode: "code" } as DashboardTab];
+    setTabs(next);
+    if (id === activeTabId) setActiveTabId(next[next.length - 1].id);
+  };
+  const changeMode = (m: DashboardTabMode) => {
+    setTabs((prev) => prev.map((t) => (t.id === activeTabId ? { ...t, mode: m } : t)));
+  };
+  const retitleActiveTab = (text: string) => {
+    const title = titleForTab(text);
+    setTabs((prev) => prev.map((t) => (t.id === activeTabId ? { ...t, title } : t)));
+  };
+
+  /* ── Slash commands (Code mode prompt bar) ── */
+  const slash = useSlashCommands("code");
+  const { setMode: setBuildMode } = useBuildPreferences();
+
+  /* ── Chat mode: the user's agent + past chat threads ── */
+  const ensureAgentFn = useServerFn(ensureAgent);
+  const listThreadsFn = useServerFn(listThreads);
+  const [agentId, setAgentId] = useState<string | null>(null);
+  const chatFocusRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (mode !== "chat" || agentId) return;
+    let alive = true;
+    ensureAgentFn()
+      .then((a) => {
+        if (alive) setAgentId(a.id);
+      })
+      .catch(() => {
+        if (alive) toast.error("Could not reach the chat agent — try again in a moment.");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [mode, agentId, ensureAgentFn]);
+
+  const threadsQ = useQuery({
+    queryKey: ["chat-threads", agentId],
+    queryFn: () => listThreadsFn({ data: { agentId: agentId as string } }),
+    enabled: !!agentId,
+  });
+  const threads = (threadsQ.data ?? []) as {
+    id: string;
+    title?: string | null;
+    updated_at?: string | null;
+  }[];
+
+  const openThread = (threadId: string) => {
+    const existing = tabs.find((t) => t.mode === "chat" && t.threadId === threadId);
+    if (existing) {
+      setActiveTabId(existing.id);
+      return;
+    }
+    const title = threads.find((t) => t.id === threadId)?.title ?? "Chat";
+    tabCounter.current += 1;
+    const id = `tab-${tabCounter.current}`;
+    setTabs((prev) => [...prev, { id, title, mode: "chat", threadId }]);
+    setActiveTabId(id);
+  };
+
+  const handleThreadCreated = (threadId: string, title: string) => {
+    setTabs((prev) =>
+      prev.map((t) => (t.id === activeTabId ? { ...t, threadId, title } : t)),
+    );
+    queryClient.invalidateQueries({ queryKey: ["chat-threads", agentId] });
   };
 
   const makeProject = useServerFn(createProject);
@@ -569,8 +673,21 @@ function DashboardHome() {
   const startBuild = async (text: string) => {
     const body = text.trim();
     if (!body || starting) return;
-    const brief = `${BUILD_TYPE_BRIEF[buildType] ?? BUILD_TYPE_BRIEF.web}\n\nRequest: ${body}`;
+    // /pause: the queue is paused — sending is held until the user resumes.
+    if (slash.chips.paused) {
+      toast.info("Queue is paused — resume it to send.");
+      return;
+    }
+    // /plan: switch the build to plan mode for this send, and tell the
+    // agent to plan before changing anything. /compact and /mission add
+    // their instructions to the brief the same way.
+    if (slash.chips.plan) setBuildMode("plan");
+    const prefix = slash.sendPrefix();
+    const briefBody = prefix ? `${prefix}\n\n${body}` : body;
+    const brief = `${BUILD_TYPE_BRIEF[buildType] ?? BUILD_TYPE_BRIEF.web}\n\nRequest: ${briefBody}`;
+    retitleActiveTab(body);
     setStarting(true);
+    slash.clearChips();
     try {
       const project = (await makeProject({ data: { prompt: brief } })) as { id: string };
       primeProjectCaches(project);
@@ -593,6 +710,7 @@ function DashboardHome() {
 
   const useTemplate = async (t: WebsiteTemplate) => {
     if (starting) return;
+    retitleActiveTab(t.name);
     setStarting(true);
     try {
       const project = (await makeProject({ data: { prompt: t.prompt } })) as { id: string };
@@ -615,13 +733,22 @@ function DashboardHome() {
   const projectList = projects as Project[];
 
   // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
-  const [mode, setMode] = useState<"normal" | "game">("normal");
-  const { isPro, loading: subLoading } = useSubscription();
+  const [gameMode, setGameMode] = useState<"normal" | "game">("normal");
+  const { isPro, loading: subLoading, subscription } = useSubscription();
+  const planLabel = subscription?.plan
+    ? subscription.plan.charAt(0).toUpperCase() + subscription.plan.slice(1)
+    : isPro
+      ? "Pro"
+      : "Free";
+
+  const scrollCarousel = (dir: 1 | -1) => {
+    carouselRef.current?.scrollBy({ left: dir * 560, behavior: "smooth" });
+  };
 
   // Game mode = full-site takeover: the whole page becomes the Game Builder
   // portal (dark #111111 world with its own header; "Dashboard" link returns
   // to normal mode). Free users get the full-page lock screen instead.
-  if (mode === "game") {
+  if (gameMode === "game") {
     return (
       <div className="min-h-screen bg-[#111111] text-white">
         <CommandPalette />
@@ -631,45 +758,148 @@ function DashboardHome() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#08090d] text-white">
-      {/* Full-page shader layer behind every dashboard section. */}
-      <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
+    <DashboardShell
+      avatar={<ProfileMenu projects={projectList} dropUp />}
+      renderSidebar={({ onCollapse }) => (
+        <DashboardSidebar
+          projects={projectList}
+          planLabel={planLabel}
+          onSearch={openCommandPalette}
+          onNewChat={() => newTab("chat")}
+          onNewProject={() => newTab("code")}
+          onCollapse={onCollapse}
+          variant={mode === "chat" ? "chats" : "projects"}
+          chats={threads}
+          activeChatId={activeTab.threadId ?? null}
+          onOpenChat={openThread}
+        />
+      )}
+      mode={mode}
+      onModeChange={changeMode}
+      tabs={tabs}
+      activeTabId={activeTabId}
+      onSelectTab={selectTab}
+      onCloseTab={closeTab}
+      onNewTab={() => newTab(mode)}
+      projects={projectList}
+      planLabel={planLabel}
+      onGameMode={() => setGameMode("game")}
+      gameLocked={!subLoading && !isPro}
+      onFocusPrompt={() => {
+        if (mode === "chat") chatFocusRef.current?.();
+        else promptRef.current?.focus();
+      }}
+      chatMode={mode === "chat"}
+    >
+      <CommandPalette />
+      {mode === "chat" ? (
+        <DashboardChat
+          key={activeTab.id}
+          agentId={agentId}
+          threadId={activeTab.threadId ?? null}
+          onThreadCreated={handleThreadCreated}
+          onCloseTab={() => closeTab(activeTab.id)}
+          onFocusPrompt={(fn) => {
+            chatFocusRef.current = fn;
+          }}
+        />
+      ) : (
+        <>
+      {/* Full-page shader layer behind the main column only (absolute, so
+          it never paints over the icon rail or sidebar). */}
+      <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
         <ShaderBackground className="h-full w-full opacity-95" />
       </div>
-      <TopBar
-        projects={projectList}
-        mode={mode}
-        onModeChange={setMode}
-        gameLocked={!subLoading && !isPro}
-      />
-      <CommandPalette />
       <main className="relative z-10 mx-auto max-w-6xl px-6">
         {/* ── Hero: prompt-first ── */}
         <motion.section
           initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center"
+          className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center"
         >
-          <RotatingHeadline />
+          <h1 className="text-center text-4xl font-semibold tracking-tight text-white drop-shadow-[0_2px_20px_rgba(0,0,0,0.6)] sm:text-5xl md:text-6xl">
+            {mode === "code" ? "What can I help build?" : "How can I help?"}
+          </h1>
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-zinc-300 drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
-            Describe your idea and Black Whole turns it into a real, working web app — design,
-            code, and deployment handled.
+            {mode === "code"
+              ? "Describe your idea and Black Whole turns it into a real, working web app — design, code, and deployment handled."
+              : "Ask anything — plan an idea, fix a bug, or change a project you already started."}
           </p>
 
-          <div className="mt-8">
+          <div className="relative mt-8 w-full">
+            {slash.menuOpen && (
+              <SlashMenu
+                commands={slash.commands}
+                selected={slash.selected}
+                onSelect={(cmd) => slash.applyCommand(cmd, prompt, setPrompt)}
+                onHover={(i) => slash.setSelected(i)}
+              />
+            )}
+            <MissionDialog
+              open={slash.missionDialogOpen}
+              config={slash.chips.mission ?? { type: "custom", effort: "High" }}
+              onChange={(c) => slash.setChips((prev) => ({ ...prev, mission: c }))}
+              onClose={() => slash.setMissionDialogOpen(false)}
+            />
             <RectanglePromptBar
               value={prompt}
-              onChange={setPrompt}
+              onChange={(v) => setPrompt(slash.onPromptChange(v))}
               onSubmit={startBuild}
               sending={starting}
               maxLength={4000}
               externalTextareaRef={promptRef}
-              placeholder="Describe the app you want to build…"
-              buildType={buildType}
-              onBuildTypeChange={pickBuildType}
+              placeholder={
+                mode === "code" ? "Describe the app you want to build…" : "Ask anything…"
+              }
+              {...(mode === "code" ? { buildType, onBuildTypeChange: pickBuildType } : {})}
+              onKeyDown={(e) => slash.onPromptKeyDown(e, prompt, setPrompt)}
+              headerContent={
+                slash.chips.plan ||
+                slash.chips.compact ||
+                slash.chips.mission !== null ||
+                slash.chips.paused ||
+                slash.chips.closeAfter ? (
+                  <div className="flex flex-wrap items-center gap-1.5 pb-2">
+                    {slash.chips.plan && (
+                      <CodeChip label="/plan" onRemove={() => slash.removeChip("plan")} />
+                    )}
+                    {slash.chips.compact && (
+                      <CodeChip label="/compact" onRemove={() => slash.removeChip("compact")} />
+                    )}
+                    {slash.chips.mission && (
+                      <CodeChip
+                        label={`/mission · ${slash.chips.mission.type} · ${slash.chips.mission.effort}`}
+                        onRemove={() => slash.removeChip("mission")}
+                        onClick={() => slash.setMissionDialogOpen(true)}
+                      />
+                    )}
+                    {slash.chips.paused && (
+                      <CodeChip
+                        label="/pause — queue paused"
+                        onRemove={() => slash.removeChip("paused")}
+                      />
+                    )}
+                    {slash.chips.closeAfter && (
+                      <CodeChip
+                        label="/close — closes after the build starts"
+                        onRemove={() => slash.removeChip("closeAfter")}
+                      />
+                    )}
+                  </div>
+                ) : undefined
+              }
               className="mx-auto max-w-[1000px]"
             />
+            {slash.chips.paused && (
+              <button
+                type="button"
+                onClick={slash.resumeQueue}
+                className="mx-auto mt-2 block rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.06]"
+              >
+                Queue paused — Resume
+              </button>
+            )}
           </div>
 
           {/* Suggestion chips — rotating sets of 3, shuffle deals a new set */}
@@ -707,38 +937,63 @@ function DashboardHome() {
           </div>
         </motion.section>
 
-        {/* ── Templates (on scroll) ── */}
-        <motion.section
-          initial={false}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
-          className="relative -mx-6 mt-0 border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-16 sm:py-20"
-        >
-          {/* Top glow divider */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
-          <div className="mb-8 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <LayoutTemplate className="h-5 w-5 text-zinc-300" />
-              <h2 className="text-xl font-semibold tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
-                Start from a template
-              </h2>
+        {/* ── Templates carousel (Code mode only) ── */}
+        {mode === "code" && (
+          <motion.section
+            initial={false}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+            className="relative -mx-6 mt-0 border-t border-white/[0.08] bg-[#0A0A0B] px-6 py-16 sm:py-20"
+          >
+            {/* Top glow divider */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+            <div className="mb-8 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <LayoutTemplate className="h-5 w-5 text-zinc-300" />
+                <h2 className="text-xl font-semibold tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
+                  Start with a template
+                </h2>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel(-1)}
+                    aria-label="Scroll templates left"
+                    className="flex h-8 w-8 items-center justify-center rounded-md border border-white/10 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel(1)}
+                    aria-label="Scroll templates right"
+                    className="flex h-8 w-8 items-center justify-center rounded-md border border-white/10 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+                <Link
+                  to="/templates"
+                  className="group flex items-center gap-1 text-sm text-zinc-300 transition-colors hover:text-white"
+                >
+                  Browse all {WEBSITE_COUNT}
+                  <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </div>
             </div>
-            <Link
-              to="/templates"
-              className="group flex items-center gap-1 text-sm text-zinc-300 transition-colors hover:text-white"
-            >
-              Browse all 204
-              <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {FEATURED_TEMPLATES.map((t) => (
-              <TemplateCard key={t.id} template={t} onUse={useTemplate} />
-            ))}
-          </div>
-        </motion.section>
+            <div
+              ref={carouselRef}
+              className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]"
+            >
+              {TEMPLATE_CAROUSEL.map((t) => (
+                <TemplateCard key={t.id} template={t} onUse={useTemplate} />
+              ))}
+            </div>
+          </motion.section>
+        )}
 
         {/* ── Brand section ── */}
         <motion.section
@@ -763,9 +1018,21 @@ function DashboardHome() {
 
           <div className="mx-auto mt-10 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
             {[
-              { icon: Zap, title: "Prompt to website", desc: "Describe it in words. Get a live site in minutes." },
-              { icon: Rocket, title: "Publish instantly", desc: "One click and your site is live for the world." },
-              { icon: LayoutTemplate, title: "100% free to start", desc: "No card required. Build your first apps free." },
+              {
+                icon: Zap,
+                title: "Prompt to website",
+                desc: "Describe it in words. Get a live site in minutes.",
+              },
+              {
+                icon: Rocket,
+                title: "Publish instantly",
+                desc: "One click and your site is live for the world.",
+              },
+              {
+                icon: LayoutTemplate,
+                title: "100% free to start",
+                desc: "No card required. Build your first apps free.",
+              },
             ].map((f, i) => (
               <motion.div
                 key={f.title}
@@ -797,6 +1064,8 @@ function DashboardHome() {
           </motion.button>
         </motion.section>
       </main>
-    </div>
+        </>
+      )}
+    </DashboardShell>
   );
 }
