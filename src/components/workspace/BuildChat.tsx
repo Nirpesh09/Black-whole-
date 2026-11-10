@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
-import { Globe, Paperclip, X, Gamepad2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
@@ -97,6 +97,15 @@ function Bubble({
     .filter((p) => p.type === "text")
     .map((p) => p.text)
     .join("");
+
+  // The live run card starts open while the agent works and folds to its
+  // summary row when the run settles — unless the user toggled it
+  // themselves, in which case their choice wins for this message.
+  const [cardOpen, setCardOpen] = useState(true);
+  const [userToggledCard, setUserToggledCard] = useState(false);
+  useEffect(() => {
+    if (!userToggledCard) setCardOpen(streaming);
+  }, [streaming, userToggledCard]);
 
   if (message.role === "user") {
     // Game briefs are huge folded plans; the chat shows the short "Build this
@@ -201,7 +210,30 @@ function Bubble({
                 gone on purpose — LiveRun now also covers the background
                 run's data-timeline lines (timelineFallback) so no step
                 visibility is lost. */}
-            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback avatarType={botAvatarType} />
+            {/* Expand/collapse the live run card. The status line inside
+                LiveRun stays visible when collapsed, so the run is never
+                hidden entirely — only the thought + step rail folds away. */}
+            <button
+              type="button"
+              aria-expanded={cardOpen}
+              aria-label={cardOpen ? "Collapse agent work" : "Expand agent work"}
+              onClick={() => {
+                setUserToggledCard(true);
+                setCardOpen((v) => !v);
+              }}
+              className="mb-1 flex w-full items-center gap-2 border border-border bg-background px-2.5 py-1.5 text-left text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
+            >
+              {cardOpen ? (
+                <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{cardOpen ? "Hide agent work" : "Show agent work"}</span>
+              <span className="agent-live-chip" data-live="false">
+                {liveActivity.steps.length} step{liveActivity.steps.length === 1 ? "" : "s"}
+              </span>
+            </button>
+            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback avatarType={botAvatarType} collapsed={!cardOpen} />
           </motion.div>
         ) : awaiting ? (
           <motion.div

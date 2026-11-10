@@ -389,12 +389,19 @@ export function LiveRun({
   startedAt,
   timelineFallback = false,
   avatarType = "clover",
+  collapsed = false,
 }: {
   parts: AnyPart[];
   streaming: boolean;
   startedAt?: number;
   /** Brand BotAvatar type so the thinking glow matches the message avatar. */
   avatarType?: BotAvatarType;
+  /**
+   * BuildChat-only: when true, the thought accordion and the step rail fold
+   * away behind the card toggle; the status line stays visible. Absent =
+   * always open (superagent call sites pass nothing, unchanged).
+   */
+  collapsed?: boolean;
   /**
    * Normal-agent only (BuildChat passes it; the superagent chat does not).
    * Background runs stream their progress as a data-timeline part, not as
@@ -511,7 +518,10 @@ export function LiveRun({
         )}
       </div>
 
-      {/* The agent's own summary when it has one (thought accordion). */}
+      {/* The agent's own summary when it has one (thought accordion).
+          Folded away by the BuildChat card toggle; the status line above
+          stays visible so the run is never hidden entirely. */}
+      <Collapse open={!collapsed}>
       {(lead || thinking) && !(timelineFallback && activity.steps.length === 0 && !lead) && (
         <ThoughtAccordion
           live={thinking}
@@ -575,6 +585,7 @@ export function LiveRun({
           </div>
         )}
       </div>
+      </Collapse>
 
     </div>
   );

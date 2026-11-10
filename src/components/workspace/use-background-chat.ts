@@ -783,16 +783,34 @@ export function useBackgroundChat(opts: {
           // starts fresh (history and files persist).
           setError(new Error(cleanErrorMessage(String(latest.error), "The run failed.")));
           // ...plus what it got done and what was left, when recorded.
+          // The summary is appended only once: this effect runs on every
+          // mount, and without the check a once-failed run greeted the
+          // user with the same "Agent chat failed" message on every
+          // return to the project.
           const s = (latest as { result_summary?: string }).result_summary;
           if (typeof s === "string" && s.trim()) {
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: `run-summary-${Date.now()}`,
-                role: "assistant",
-                parts: [{ type: "text", text: s }],
-              } as UIMessage,
-            ]);
+            setMessages((prev) => {
+              const alreadyShown = prev.some(
+                (m) =>
+                  m.role === "assistant" &&
+                  Array.isArray(m.parts) &&
+                  m.parts.some(
+                    (p) =>
+                      (p as { type?: string; text?: string }).type === "text" &&
+                      typeof (p as { text?: string }).text === "string" &&
+                      (p as { text: string }).text.trim() === s.trim(),
+                  ),
+              );
+              if (alreadyShown) return prev;
+              return [
+                ...prev,
+                {
+                  id: `run-summary-${Date.now()}`,
+                  role: "assistant",
+                  parts: [{ type: "text", text: s }],
+                } as UIMessage,
+              ];
+            });
           }
           return;
         }

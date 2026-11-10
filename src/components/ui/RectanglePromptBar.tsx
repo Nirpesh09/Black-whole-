@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Mic, Square } from "lucide-react";
+import { toast } from "sonner";
 import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hooks/use-build-preferences";
 import { cn } from "@/lib/utils";
 import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
@@ -154,14 +155,28 @@ export function RectanglePromptBar({
   useEffect(grow, [value, grow]);
 
   /* Dictation — real speech recognition where the browser supports it.
-     The button is hidden entirely when it is not supported. */
+     The button is hidden entirely when it is not supported.
+     Failures are shown as a toast naming the cause: the old code swallowed
+     every error silently, so a blocked mic looked like a dead button. */
   const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState("");
+  const wantListeningRef = useRef(false);
+  const dictationErrorRef = useRef(false);
+  const valueRef = useRef(value);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
   const recognitionRef = useRef<{
     stop: () => void;
     start: () => void;
-    onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+    onresult:
+      | ((event: {
+          resultIndex: number;
+          results: ArrayLike<{ isFinal: boolean } & ArrayLike<{ transcript: string }>>;
+        }) => void)
+      | null;
     onend: (() => void) | null;
-    onerror: (() => void) | null;
+    onerror: ((event: { error: string }) => void) | null;
     lang: string;
     interimResults: boolean;
     continuous: boolean;
@@ -170,11 +185,27 @@ export function RectanglePromptBar({
     typeof window !== "undefined" &&
     ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
 
-  const toggleDictation = useCallback(() => {
+  const toggleDictation = useCallback(async () => {
     if (!speechSupported) return;
     if (listening) {
+      wantListeningRef.current = false;
       recognitionRef.current?.stop();
       return;
+    }
+    // Pre-flight: ask for the mic first. On Android Chrome a denied or
+    // blocked mic makes recognition fail instantly with "not-allowed" on
+    // every tap — surfacing it here names the real cause instead of
+    // leaving the user staring at a button that does nothing.
+    if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      } catch {
+        toast.error(
+          "Microphone is blocked — allow it in Chrome → ⋮ → Settings → Site settings → Microphone, then tap the mic again.",
+        );
+        return;
+      }
     }
     const SpeechRecognitionCtor =
       (window as unknown as Record<string, unknown>).SpeechRecognition ??
@@ -183,35 +214,87 @@ export function RectanglePromptBar({
     const rec = new (SpeechRecognitionCtor as new () => {
       stop: () => void;
       start: () => void;
-      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onresult:
+        | ((event: {
+            resultIndex: number;
+            results: ArrayLike<{ isFinal: boolean } & ArrayLike<{ transcript: string }>>;
+          }) => void)
+        | null;
       onend: (() => void) | null;
-      onerror: (() => void) | null;
+      onerror: ((event: { error: string }) => void) | null;
       lang: string;
       interimResults: boolean;
       continuous: boolean;
     })();
-    rec.lang = "en-US";
-    rec.interimResults = false;
-    rec.continuous = false;
+    // en-IN: he dictates in Hindi/Hinglish; en-US mishears it. Continuous
+    // + interim results: one tap keeps listening across pauses, with live
+    // text while he speaks instead of one short utterance that cuts off.
+    rec.lang = "en-IN";
+    rec.interimResults = true;
+    rec.continuous = true;
     rec.onresult = (event) => {
-      const transcript = Array.from(event.results)
-        .map((result) => result[0]?.transcript ?? "")
-        .join(" ")
-        .trim();
-      if (transcript) {
-        update(value ? `${value.trimEnd()} ${transcript}` : transcript);
+      // resultIndex marks the new results — without it, continuous mode
+      // re-appends every earlier final result on each event.
+      const fresh = Array.from(event.results).slice(event.resultIndex);
+      let finalText = "";
+      let interimText = "";
+      for (const result of fresh) {
+        const text = result[0]?.transcript ?? "";
+        if (result.isFinal) finalText += `${text} `;
+        else interimText += `${text} `;
+      }
+      if (finalText.trim()) {
+        setInterim("");
+        const current = valueRef.current;
+        update(current ? `${current.trimEnd()} ${finalText.trim()}` : finalText.trim());
+      }
+      setInterim(interimText.trim());
+    };
+    rec.onend = () => {
+      setListening(false);
+      setInterim("");
+      // Keep listening across pauses/network hiccups until the user taps
+      // stop — but never restart after an error, or a blocked mic would
+      // spin forever.
+      if (wantListeningRef.current && !dictationErrorRef.current) {
+        try {
+          rec.start();
+          setListening(true);
+        } catch {
+          wantListeningRef.current = false;
+        }
       }
     };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
+    rec.onerror = (event) => {
+      dictationErrorRef.current = true;
+      wantListeningRef.current = false;
+      setListening(false);
+      setInterim("");
+      if (event.error === "not-allowed") {
+        toast.error(
+          "Microphone is blocked — allow it in Chrome → ⋮ → Settings → Site settings → Microphone, then tap the mic again.",
+        );
+      } else if (event.error === "network") {
+        toast.error("Speech service unreachable — check your connection and tap the mic again.");
+      } else if (event.error === "no-speech") {
+        toast.error("Didn't catch that — tap the mic and speak again.");
+      } else if (event.error === "aborted") {
+        // User tapped stop; not an error.
+      } else {
+        toast.error("Dictation failed — tap the mic and try again.");
+      }
+    };
     recognitionRef.current = rec;
+    dictationErrorRef.current = false;
+    wantListeningRef.current = true;
     try {
       rec.start();
       setListening(true);
     } catch {
+      wantListeningRef.current = false;
       setListening(false);
     }
-  }, [listening, speechSupported, update, value]);
+  }, [listening, speechSupported, update]);
 
   /* Stop dictation when the bar unmounts. */
   useEffect(() => {
@@ -250,6 +333,13 @@ export function RectanglePromptBar({
             className="relative z-10 max-h-[300px] min-h-[96px] w-full resize-none bg-transparent px-3 py-2 text-sm leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
         </div>
+
+        {/* Live dictation feedback: what the mic hears right now. */}
+        {listening && (
+          <div aria-live="polite" className="px-3 pb-1 text-[12px] text-muted-foreground">
+            {interim ? <span className="italic">{interim}…</span> : "Listening…"}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 px-3 py-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
@@ -322,11 +412,11 @@ export function RectanglePromptBar({
                 type="button"
                 aria-label={listening ? "Stop dictation" : "Dictate"}
                 aria-pressed={listening}
-                title={listening ? "Stop dictation" : "Dictate"}
+                title={listening ? "Listening… tap to stop" : "Dictate"}
                 onClick={toggleDictation}
                 className={cn(
                   "flex h-10 w-10 items-center justify-center transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  listening ? "bg-red-500/10 text-red-500 prompt-bar-mic-recording" : "text-foreground",
+                  listening ? "bg-foreground/10 text-foreground prompt-bar-mic-recording" : "text-foreground",
                 )}
               >
                 <Mic size={18} />
