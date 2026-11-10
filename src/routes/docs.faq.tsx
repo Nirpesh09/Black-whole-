@@ -85,7 +85,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "Can I delete my account?",
-    a: "Yes. Request deletion from your account settings and your data is removed.",
+    a: "Not yet from settings — there is no delete button today. To delete your account, contact support and your data is removed.",
   },
 ];
 

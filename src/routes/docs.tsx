@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Menu } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 
 export const Route = createFileRoute("/docs")({
@@ -37,6 +38,8 @@ const NAV: { to: string; label: string; blurb: string }[] = [
 ];
 
 function DocsLayout() {
+  // On phones the sidebar is hidden, so the docs menu lives in the header.
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="workspace-root min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl">
@@ -44,13 +47,43 @@ function DocsLayout() {
           <Link to="/" className="flex items-center gap-2 text-foreground">
             <WarpWordmark />
           </Link>
-          <Link
-            to="/" onClick={(e) => { if (typeof window !== 'undefined' && window.history.length > 1) { e.preventDefault(); window.history.back(); } }}
-            className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Black Whole
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:hidden"
+            >
+              <Menu className="h-4 w-4" /> Docs menu
+            </button>
+            {/* A plain link to the studio — the old version called
+                window.history.back(), so after clicking any docs link it
+                looped back to the previous docs page instead of the app. */}
+            <Link
+              to="/dashboard"
+              className="flex items-center gap-1.5 bg-white px-3 py-1.5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Open Studio
+            </Link>
+          </div>
         </div>
+        {menuOpen && (
+          <nav className="border-t border-border px-5 py-3 lg:hidden" aria-label="Documentation">
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {NAV.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    onClick={() => setMenuOpen(false)}
+                    className="block rounded-lg px-3 py-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </header>
 
       <div className="mx-auto flex max-w-6xl gap-10 px-5 py-10">

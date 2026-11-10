@@ -116,6 +116,12 @@ function DocsOverview() {
         real error from the model or the provider, not a friendly stand-in. If the agent could not
         reach a website you linked, it says so instead of inventing the contents.
       </Note>
+
+      <div className="mt-10">
+        <Link to="/dashboard" className="inline-flex items-center gap-2 bg-white px-4 py-2.5 text-sm font-semibold text-black transition-opacity hover:opacity-90">
+          Open Studio →
+        </Link>
+      </div>
     </article>
   );
 }

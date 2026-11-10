@@ -665,9 +665,9 @@ function IntegrationsSection() {
                   {connected ? (
                     <Button size="sm" variant="ghost" onClick={() => void doDisconnect(i.id, i.name)}>Remove</Button>
                   ) : i.kind === "oauth_live" ? (
-                    <Button size="sm" variant="outline" onClick={() => toast.success("OAuth opens from the agent chat — ask the agent to connect " + i.name + ".")}>
-                      Connect
-                    </Button>
+                    <span className="max-w-44 text-right text-[11px] leading-snug text-zinc-500">
+                      Connect from agent chat — ask the agent to connect {i.name}.
+                    </span>
                   ) : (
                     <Button size="sm" variant="outline" onClick={() => { setConnectFor(i); setKey(""); setLabel(""); }}>
                       Connect

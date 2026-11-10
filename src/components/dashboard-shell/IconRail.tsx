@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Blocks, Gift, Globe, Home, Settings } from "lucide-react";
+import { Blocks, BookOpen, Gift, Globe, Home, Settings } from "lucide-react";
 import { WarpLogo } from "@/components/WarpLogo";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
  * - Home → /dashboard
  * - Sites → /projects
  * - Integrations → /agent/connectors
+ * - Docs → /docs
  * - Settings → /settings
  * - Earn → /badges (rewards you earn)
  * - Avatar (bottom) → account menu, supplied by the dashboard route.
@@ -20,6 +21,7 @@ const RAIL_ITEMS = [
   { label: "Home", to: "/dashboard", icon: Home },
   { label: "Sites", to: "/projects", icon: Globe },
   { label: "Integrations", to: "/agent/connectors", icon: Blocks },
+  { label: "Docs", to: "/docs", icon: BookOpen },
   { label: "Settings", to: "/settings", icon: Settings },
   { label: "Earn", to: "/badges", icon: Gift },
 ] as const;
