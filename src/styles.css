@@ -4821,6 +4821,182 @@ button:hover::after, input[type="submit"]:hover::after, input[type="button"]:hov
 }
 
 /* ------------------------------------------------------------------ */
+/* Black Whole app-wide theme (bw.theme: "black" | "white").            */
+/* Monochrome only — pure black / pure white, no colour accents and    */
+/* no gradients on surfaces. Applied via html[data-bw-theme] + the     */
+/* `.dark` class (see @custom-variant dark above) by src/lib/theme.ts. */
+/* Never applied on /agent paths — the superagent owns its own theme   */
+/* (data-sa-theme block below). --destructive stays a functional red   */
+/* in both themes, for error states only.                              */
+/* ------------------------------------------------------------------ */
+html[data-bw-theme="black"] {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #050505;
+  --card-foreground: #ffffff;
+  --popover: #0a0a0a;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --secondary: #131313;
+  --secondary-foreground: #ffffff;
+  --muted: #0d0d0d;
+  --muted-foreground: #9aa5ad;
+  --accent: #ffffff;
+  --accent-foreground: #000000;
+  --destructive: #f87171;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #ffffff;
+  --sidebar: #000000;
+  --sidebar-foreground: #ffffff;
+  --sidebar-accent: #131313;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+  --sidebar-ring: #ffffff;
+  --workspace-canvas: #000000;
+  --workspace-rail: #030303;
+  --workspace-code: #0a0a0a;
+  --workspace-code-foreground: #e8edf0;
+  color-scheme: dark;
+}
+
+html[data-bw-theme="white"] {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #000000;
+  --muted: #f5f5f5;
+  --muted-foreground: #525252;
+  --accent: #000000;
+  --accent-foreground: #ffffff;
+  --destructive: #dc2626;
+  --border: rgba(0, 0, 0, 0.12);
+  --input: rgba(0, 0, 0, 0.14);
+  --ring: #000000;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #000000;
+  --sidebar-accent: #f5f5f5;
+  --sidebar-accent-foreground: #000000;
+  --sidebar-border: rgba(0, 0, 0, 0.12);
+  --sidebar-ring: #000000;
+  --workspace-canvas: #ffffff;
+  --workspace-rail: #fafafa;
+  --workspace-code: #ffffff;
+  --workspace-code-foreground: #000000;
+  color-scheme: light;
+}
+
+/* Workspace scope: the workspace/agent scopes hardcode cyan accents and
+   dark backgrounds, which would otherwise survive the flip. */
+html[data-bw-theme="black"] .workspace-root {
+  --background: #000000;
+  --card: #050505;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --accent: #ffffff;
+  --accent-foreground: #000000;
+  --ring: #ffffff;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.14);
+  --workspace-canvas: #000000;
+  --workspace-rail: #030303;
+  --workspace-code: #0a0a0a;
+  --workspace-code-foreground: #e8edf0;
+}
+
+html[data-bw-theme="white"] .workspace-root {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #000000;
+  --muted: #f5f5f5;
+  --muted-foreground: #525252;
+  --accent: #000000;
+  --accent-foreground: #ffffff;
+  --border: rgba(0, 0, 0, 0.12);
+  --input: rgba(0, 0, 0, 0.14);
+  --ring: #000000;
+  --workspace-canvas: #ffffff;
+  --workspace-rail: #fafafa;
+  --workspace-code: #ffffff;
+  --workspace-code-foreground: #000000;
+  color-scheme: light;
+}
+
+/* Agent scope: backgrounds are already pure black, so black only needs
+   the accent/ring tokens re-pointed at white. */
+html[data-bw-theme="black"] .agent-black {
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --accent: #ffffff;
+  --accent-foreground: #000000;
+  --ring: #ffffff;
+}
+
+html[data-bw-theme="white"] .agent-black {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #000000;
+  --muted: #f5f5f5;
+  --muted-foreground: #525252;
+  --accent: #000000;
+  --accent-foreground: #ffffff;
+  --border: rgba(0, 0, 0, 0.12);
+  --input: rgba(0, 0, 0, 0.14);
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --ring: #000000;
+  --studio-surface: #ffffff;
+  --studio-hairline: rgba(0, 0, 0, 0.1);
+  --workspace-canvas: #ffffff;
+  --workspace-rail: #fafafa;
+  --workspace-code: #ffffff;
+  --workspace-code-foreground: #000000;
+  --run-ink: #000000;
+  --run-ink-meta: #525252;
+  --run-err: #dc2626;
+  --run-ok: #15803d;
+  --run-ok-strong: #166534;
+  --run-warn: #b45309;
+  color-scheme: light;
+}
+
+/* Studio panels: kill the dark gradient in white mode. */
+html[data-bw-theme="white"] .studio-panel {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.12);
+}
+
+html[data-bw-theme="white"] .agent-black .studio-panel {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.12);
+}
+
+/* Edge-to-edge page background. */
+html[data-bw-theme="black"] body { background: #000000; }
+html[data-bw-theme="white"] body { background: #ffffff; }
+
+/* ------------------------------------------------------------------ */
 /* Superagent white theme — the user's own choice (data-sa-theme).     */
 /* The /agent surface hardcodes dark values; these flip the structural */
 /* surfaces to white while keeping the brand accents.                  */

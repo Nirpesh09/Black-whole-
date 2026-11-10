@@ -5,6 +5,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -13,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
+import { BW_THEME_EVENT, BW_THEME_KEY, applyBwTheme, getBwTheme, type BwTheme } from "../lib/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installUserErrorReporter, reportCrash } from "../lib/user-error-reporter";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -131,6 +133,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     scripts: [
       {
+        // Black Whole theme (bw.theme) — runs before paint so the page never
+        // flashes the wrong theme. Skipped on /agent: the superagent owns
+        // its own theme there (data-sa-theme / sa.theme).
+        children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){}`,
+      },
+      {
         // Google Consent Mode v2 — everything defaults to DENIED until the
         // visitor chooses in the cookie banner (CookieBanner pushes updates).
         // This must run before any Google tag (AdSense) is injected.
@@ -223,11 +231,57 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   // 24/7 watcher: report real-user errors to the owner (de-duplicated server-side).
   useEffect(() => {
     installUserErrorReporter();
   }, []);
+
+  // ─── Black Whole theme (bw.theme) ─────────────────────────────────────────
+  // Applies the stored black/white theme via @/lib/theme on mount and on
+  // every route change, and re-applies on cross-tab storage changes and
+  // local "bw:theme" events. Never applies on /agent paths — the
+  // superagent owns its own theme there (data-sa-theme); on those paths
+  // any bw-theme state is removed instead.
+  useEffect(() => {
+    function apply() {
+      if (window.location.pathname.startsWith("/agent")) {
+        const root = document.documentElement;
+        delete root.dataset.bwTheme;
+        root.classList.remove("dark");
+        return;
+      }
+      applyBwTheme(getBwTheme());
+    }
+
+    apply();
+
+    function onStorage(e: StorageEvent) {
+      if (e.key === BW_THEME_KEY) apply();
+    }
+    function onThemeEvent(e: Event) {
+      const detail = (e as CustomEvent<BwTheme>).detail;
+      if (detail === "white" || detail === "black") {
+        if (window.location.pathname.startsWith("/agent")) {
+          const root = document.documentElement;
+          delete root.dataset.bwTheme;
+          root.classList.remove("dark");
+          return;
+        }
+        applyBwTheme(detail);
+      } else {
+        apply();
+      }
+    }
+
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(BW_THEME_EVENT, onThemeEvent);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(BW_THEME_EVENT, onThemeEvent);
+    };
+  }, [pathname]);
 
   // ─── Google AdSense ───────────────────────────────────────────────────────
   // Only injected after hydration and only when the user has granted ad consent.
