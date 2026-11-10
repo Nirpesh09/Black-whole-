@@ -96,10 +96,23 @@ export async function resolveIdentity(userId: string): Promise<RawIdentity | nul
             isAdmin
           ? "admin"
           : null;
+  // One plan everywhere: the effective plan (profiles.plan backed by the
+  // subscriptions table, so a paid subscription is honoured even when the
+  // profile row is stale) — never the raw row, which is how the chat
+  // bubble could read "Free" while the workspace menu read "Pro".
+  // An owner with no paid plan recorded is the owner plan, not Free.
+  const { resolveUserPlan } = await import("@/lib/credits.server");
+  const effectivePlan = await resolveUserPlan(userId).catch(() => row.plan ?? "free");
+  const plan =
+    tick === "owner"
+      ? effectivePlan !== "free"
+        ? effectivePlan
+        : "premium"
+      : effectivePlan;
   return {
     display_name: row.display_name ?? row.username ?? null,
     avatar_url: row.avatar_url ?? null,
-    plan: row.plan ?? "free",
+    plan,
     provider: row.auth_provider ?? null,
     tick,
   };

@@ -127,19 +127,23 @@ function UsagePage() {
                 </div>
               )}
 
-              {/* Reset date */}
-              <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/60 p-4">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
+              {/* Reset date — meaningless for the owner (unlimited), so it
+                  is hidden there instead of quoting a plan allotment next
+                  to an ∞ balance. */}
+              {!isOwner && (
+                <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/60 p-4">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">Next monthly refresh</p>
+                    <p className="text-xs text-muted-foreground">
+                      {nextReset} — your balance tops up to your plan&rsquo;s {allotment} credits
+                      if it is below that
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-medium">Next monthly refresh</p>
-                  <p className="text-xs text-muted-foreground">
-                    {nextReset} — your balance tops up to your plan&rsquo;s {allotment} credits
-                    if it is below that
-                  </p>
-                </div>
-              </div>
+              )}
 
               {/* Step charges — the metered half of the system */}
               <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">

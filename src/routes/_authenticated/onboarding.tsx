@@ -3,11 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import {
-  completeOnboarding,
-  USER_ROLES,
-  REFERRAL_SOURCES,
-} from "@/lib/security.functions";
+import { completeOnboarding } from "@/lib/security.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WarpLogo } from "@/components/WarpLogo";
@@ -16,7 +12,7 @@ export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({
     meta: [
       { title: "Welcome to Black Whole — set up your account" },
-      { name: "description", content: "Tell us a little about you so Black Whole can tailor your workspace." },
+      { name: "description", content: "Tell us a little about you before you start building." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -27,16 +23,19 @@ function Onboarding() {
   const navigate = useNavigate();
   const save = useServerFn(completeOnboarding);
   const [displayName, setDisplayName] = useState("");
-  const [userRole, setUserRole] = useState<(typeof USER_ROLES)[number] | "">("");
-  const [source, setSource] = useState<(typeof REFERRAL_SOURCES)[number] | "">("");
-  const [other, setOther] = useState("");
+  const [age, setAge] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const ageNum = Number(age);
   const valid =
     displayName.trim().length >= 2 &&
-    userRole !== "" &&
-    source !== "" &&
-    (source !== "Other" || other.trim().length > 0);
+    Number.isInteger(ageNum) &&
+    ageNum >= 1 &&
+    ageNum <= 120 &&
+    address.trim().length >= 2 &&
+    city.trim().length >= 2;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -45,9 +44,9 @@ function Onboarding() {
     const res = await save({
       data: {
         displayName: displayName.trim(),
-        userRole,
-        referralSource: source,
-        referralSourceOther: source === "Other" ? other.trim() : undefined,
+        age: ageNum,
+        address: address.trim(),
+        city: city.trim(),
       },
     });
     setSaving(false);
@@ -59,18 +58,18 @@ function Onboarding() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F7F7F5] px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-black px-4 py-10">
       <form
         onSubmit={submit}
-        className="w-full max-w-md rounded-2xl border border-[#E5E3DE] bg-white p-7 shadow-sm"
+        className="w-full max-w-md rounded-none border border-white/15 bg-white p-7 text-black shadow-sm"
       >
         <WarpLogo size={40} />
-        <h1 className="mt-4 text-xl font-semibold text-[#1C1917]">Welcome to Black Whole</h1>
-        <p className="mt-1 text-sm text-[#78716C]">
-          Three quick questions — we only ask once.
+        <h1 className="mt-4 text-xl font-semibold">Welcome to Black Whole</h1>
+        <p className="mt-1 text-sm text-zinc-500">
+          Four quick details — we only ask once.
         </p>
 
-        <label className="mt-6 block text-sm font-medium text-[#1C1917]">Display name</label>
+        <label className="mt-6 block text-sm font-medium">Your name</label>
         <Input
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
@@ -79,52 +78,33 @@ function Onboarding() {
           maxLength={60}
         />
 
-        <p className="mt-5 text-sm font-medium text-[#1C1917]">What best describes you?</p>
-        <div className="mt-2 grid gap-2">
-          {USER_ROLES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setUserRole(r)}
-              className="rounded-xl border px-3 py-2 text-left text-sm transition"
-              style={{
-                borderColor: userRole === r ? "#F2532A" : "#E5E3DE",
-                background: userRole === r ? "rgba(242,83,42,0.06)" : "#fff",
-                color: "#1C1917",
-              }}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
+        <label className="mt-5 block text-sm font-medium">Age</label>
+        <Input
+          value={age}
+          onChange={(e) => setAge(e.target.value.replace(/[^0-9]/g, ""))}
+          placeholder="e.g. 24"
+          inputMode="numeric"
+          className="mt-1.5"
+          maxLength={3}
+        />
 
-        <p className="mt-5 text-sm font-medium text-[#1C1917]">Where did you hear about Black Whole?</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {REFERRAL_SOURCES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setSource(s)}
-              className="rounded-full border px-3 py-1.5 text-xs font-medium transition"
-              style={{
-                borderColor: source === s ? "#F2532A" : "#E5E3DE",
-                background: source === s ? "rgba(242,83,42,0.08)" : "#fff",
-                color: "#1C1917",
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-        {source === "Other" && (
-          <Input
-            value={other}
-            onChange={(e) => setOther(e.target.value)}
-            placeholder="Tell us where"
-            className="mt-2"
-            maxLength={120}
-          />
-        )}
+        <label className="mt-5 block text-sm font-medium">Address</label>
+        <Input
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Street and area"
+          className="mt-1.5"
+          maxLength={200}
+        />
+
+        <label className="mt-5 block text-sm font-medium">City</label>
+        <Input
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          placeholder="Your city"
+          className="mt-1.5"
+          maxLength={100}
+        />
 
         <Button type="submit" className="mt-7 w-full" disabled={!valid || saving}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Start building"}

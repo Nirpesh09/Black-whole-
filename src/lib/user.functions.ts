@@ -115,8 +115,12 @@ export const getMe = createServerFn({ method: "GET" })
     const identity = await (await import("@/lib/identity.server"))
       .resolveIdentity(userId)
       .catch(() => null);
+    // The profile row's plan is stale for paid users (subscriptions is the
+    // billing source of truth): return the effective plan so every surface
+    // reading me.profile.plan — workspace menu, Billing, Usage — agrees.
+    const effectivePlan = identity?.plan ?? (profile as { plan?: string } | null)?.plan ?? "free";
     return {
-      profile,
+      profile: profile ? { ...profile, plan: effectivePlan } : profile,
       credits,
       identity,
       userId,
@@ -192,6 +196,15 @@ export const getUsageStats = createServerFn({ method: "GET" })
     ]);
 
     const plan = ((profileRes.data as { plan?: string } | null)?.plan ?? "free") as string;
+    // Effective plan (subscriptions-backed) so Usage agrees with Billing
+    // and the workspace menu; falls back to the profile row.
+    let effectivePlan = plan;
+    try {
+      const { resolveUserPlan } = await import("@/lib/credits.server");
+      effectivePlan = await resolveUserPlan(userId);
+    } catch {
+      /* keep the profile plan */
+    }
     const ultraBalance =
       (creditsRes.data as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
     const ledger = (ledgerRes.data ?? []) as Array<{ delta: number; reason: string; created_at: string }>;
@@ -201,8 +214,8 @@ export const getUsageStats = createServerFn({ method: "GET" })
     const nextReset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
     return {
-      plan,
-      isPremium: plan === "premium",
+      plan: effectivePlan,
+      isPremium: effectivePlan === "premium",
       balance: (creditsRes.data as { balance?: number } | null)?.balance ?? 0,
       ultraBalance,
       ultraMonthly: ULTRA_MONTHLY_CREDITS,
@@ -245,8 +258,19 @@ export const getReferralInfo = createServerFn({ method: "GET" })
       .from("referrals")
       .select("id", { count: "exact", head: true })
       .eq("referrer_id", userId);
+    // Older accounts never got a code (ensureUserSetup only backfills on
+    // its own path): generate one now so the invite link is never empty.
+    let code = profile?.referral_code ?? null;
+    if (!code) {
+      code = genReferralCode();
+      try {
+        await supabase.from("profiles").update({ referral_code: code }).eq("id", userId);
+      } catch {
+        code = null;
+      }
+    }
     return {
-      code: profile?.referral_code ?? null,
+      code,
       invitedCount: count ?? 0,
       bonus: REFERRAL_BONUS_ULTRA_RUNS,
     };
@@ -441,8 +465,8 @@ export const ownerGrantCredits = createServerFn({ method: "POST" })
 
 export const ownerSetUserPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { targetUserId: string; plan: "free" | "pro" }) =>
-    z.object({ targetUserId: z.string().uuid(), plan: z.enum(["free", "pro"]) }).parse(d),
+  .inputValidator((d: { targetUserId: string; plan: "free" | "pro" | "premium" }) =>
+    z.object({ targetUserId: z.string().uuid(), plan: z.enum(["free", "pro", "premium"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertOwner(context as never);

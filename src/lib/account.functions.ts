@@ -66,26 +66,30 @@ export const completeOnboarding = createServerFn({ method: "POST" })
     z
       .object({
         displayName: z.string().trim().min(2).max(60),
-        userRole: z.enum(USER_ROLES),
-        referralSource: z.enum(REFERRAL_SOURCES),
-        referralSourceOther: z.string().trim().max(120).optional(),
+        age: z.number().int().min(1).max(120),
+        address: z.string().trim().min(2).max(200),
+        city: z.string().trim().min(2).max(100),
       })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    if (data.referralSource === "Other" && !data.referralSourceOther) {
-      return { ok: false as const, error: "Tell us where you heard about Black Whole." };
-    }
+    // Upsert, not update: a missing profile row must not silently "succeed"
+    // while saving nothing (the old .update() affected 0 rows and still
+    // returned ok — one half of the fail-open that dropped new users
+    // straight into the dashboard).
     const { error } = await context.supabase
       .from("profiles")
-      .update({
-        display_name: data.displayName,
-        user_role: data.userRole,
-        referral_source: data.referralSource,
-        referral_source_other: data.referralSourceOther ?? null,
-        onboarding_completed_at: new Date().toISOString(),
-      })
-      .eq("id", context.userId);
+      .upsert(
+        {
+          id: context.userId,
+          display_name: data.displayName,
+          age: data.age,
+          address: data.address,
+          city: data.city,
+          onboarding_completed_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      );
     if (error) return { ok: false as const, error: error.message };
     return { ok: true as const };
   });

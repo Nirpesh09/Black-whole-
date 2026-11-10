@@ -38,9 +38,17 @@ export function SecurityTab() {
   const verified = factors.filter((f) => f.status === "verified");
 
   async function refresh() {
-    const { data } = await supabase.auth.mfa.listFactors();
-    setFactors((data?.totp ?? []).map((f) => ({ id: f.id, status: f.status })));
-    setLoading(false);
+    try {
+      const { data } = await supabase.auth.mfa.listFactors();
+      setFactors((data?.totp ?? []).map((f) => ({ id: f.id, status: f.status })));
+    } catch {
+      // MFA status unavailable — show "not set up" instead of hanging on
+      // "Loading…" forever (a rejected listFactors used to leave the
+      // section stuck, since setLoading(false) never ran).
+      setFactors([]);
+    } finally {
+      setLoading(false);
+    }
     try {
       const c = await codeCount();
       setRemaining(c.remaining);

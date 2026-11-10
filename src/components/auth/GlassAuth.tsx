@@ -374,12 +374,21 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     }
     if (!window.google?.accounts?.id) return;
     setGisRendered(false);
-    // The SDK normally injects its iframe during renderButton; observe as a
-    // belt-and-braces so the overlay only starts capturing taps once the
-    // button is really there.
-    const observer = new MutationObserver(() => {
-      if (host.childElementCount > 0) setGisRendered(true);
-    });
+    // The SDK injects its iframe during renderButton; the overlay only
+    // starts capturing taps once that iframe has actually LOADED. An
+    // iframe *element* is not enough: its content loads async, and until
+    // it does the overlay would swallow every tap while the button inside
+    // is dead — the styled button's bridge fallback underneath never gets
+    // the click (keyboard still worked, which is how this showed up).
+    // If the iframe never loads, the overlay stays click-through and the
+    // styled button stays reachable.
+    const armLoadGate = () => {
+      const frame = host.querySelector("iframe");
+      if (!frame || frame.dataset.bhLoadWatched) return;
+      frame.dataset.bhLoadWatched = "1";
+      frame.addEventListener("load", () => setGisRendered(true), { once: true });
+    };
+    const observer = new MutationObserver(armLoadGate);
     observer.observe(host, { childList: true });
     try {
       window.google.accounts.id.renderButton(host, {
@@ -389,7 +398,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         shape: "pill",
         width: Math.max(wrap.clientWidth, 120),
       });
-      if (host.childElementCount > 0) setGisRendered(true);
+      armLoadGate();
     } catch {
       // GIS failed to render — leave the overlay click-through so the
       // styled button's bridge fallback stays reachable.

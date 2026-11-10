@@ -57,7 +57,10 @@ export const Route = createFileRoute("/_authenticated")({
         .select("onboarding_completed_at")
         .eq("id", user.id)
         .maybeSingle();
-      if (profile && !profile.onboarding_completed_at) {
+      // A missing profile row must not sail through to the dashboard:
+      // without a row there is nothing to mark complete, so the gate
+      // sends the user to onboarding instead of failing open.
+      if (!profile || !profile.onboarding_completed_at) {
         throw redirect({ to: "/onboarding" });
       }
       if (profile?.onboarding_completed_at) {
