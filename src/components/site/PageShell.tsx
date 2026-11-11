@@ -32,6 +32,7 @@ const FOOTER: { label: string; to: string }[] = [
   { label: "Help", to: "/help" },
   { label: "Changelog", to: "/changelog" },
   { label: "Pricing", to: "/pricing" },
+  { label: "Models Gateway", to: "/models" },
   { label: "Contact", to: "/contact" },
   { label: "Privacy Policy", to: "/privacy" },
   { label: "Terms of Service", to: "/terms" },

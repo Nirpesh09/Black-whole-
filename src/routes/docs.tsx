@@ -27,6 +27,7 @@ const NAV: { to: string; label: string; blurb: string }[] = [
   { to: "/docs/database", label: "Database", blurb: "The tables behind your site's data" },
   { to: "/docs/authentication", label: "Login for your site", blurb: "User accounts on the site you build" },
   { to: "/docs/credits", label: "Credits and plans", blurb: "What each action costs" },
+  { to: "/docs/models-gateway", label: "Models gateway", blurb: "Frontier AI models only — sign up, approval, and API keys" },
   { to: "/docs/security", label: "Security and privacy", blurb: "How your account and keys are protected" },
   { to: "/docs/voice", label: "Voice assistant", blurb: "Build by talking instead of typing" },
   { to: "/docs/watcher", label: "Watcher", blurb: "24/7 monitoring, alerts, and user bans" },

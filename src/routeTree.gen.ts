@@ -26,6 +26,7 @@ import { Route as HelpRouteImport } from './routes/help'
 import { Route as IssueRouteImport } from './routes/issue'
 import { Route as JoinRoomRouteImport } from './routes/join-room'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as ModelsRouteImport } from './routes/models'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -50,11 +51,13 @@ import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedWarRoomRouteImport } from './routes/_authenticated/war-room'
 import { Route as AuthenticatedWarpMasterRouteImport } from './routes/_authenticated/warp-master'
 import { Route as ApiAdminDeviceApproveRouteImport } from './routes/api/admin-device-approve'
+import { Route as ApiAgentAuthRouteImport } from './routes/api/agent-auth'
 import { Route as ApiAgentBackgroundRouteImport } from './routes/api/agent-background'
 import { Route as ApiAgentDurableRouteImport } from './routes/api/agent-durable'
 import { Route as ApiAgentDurableStreamRouteImport } from './routes/api/agent-durable-stream'
 import { Route as ApiAgentHandoffRouteImport } from './routes/api/agent-handoff'
 import { Route as ApiAgentHealRouteImport } from './routes/api/agent-heal'
+import { Route as ApiAgentRegisterRouteImport } from './routes/api/agent-register'
 import { Route as ApiAgentSchedulerRouteImport } from './routes/api/agent-scheduler'
 import { Route as ApiAiHealthRouteImport } from './routes/api/ai-health'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
@@ -92,6 +95,7 @@ import { Route as DocsEditingRouteImport } from './routes/docs.editing'
 import { Route as DocsFaqRouteImport } from './routes/docs.faq'
 import { Route as DocsGamesRouteImport } from './routes/docs.games'
 import { Route as DocsGettingStartedRouteImport } from './routes/docs.getting-started'
+import { Route as DocsModelsGatewayRouteImport } from './routes/docs.models-gateway'
 import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
 import { Route as DocsPublicityRouteImport } from './routes/docs.publicity'
 import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
@@ -231,6 +235,11 @@ const McpRoute = McpRouteImport.update({
   path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ModelsRoute = ModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PeopleRoute = PeopleRouteImport.update({
   id: '/people',
   path: '/people',
@@ -354,6 +363,11 @@ const ApiAdminDeviceApproveRoute = ApiAdminDeviceApproveRouteImport.update({
   path: '/api/admin-device-approve',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAgentAuthRoute = ApiAgentAuthRouteImport.update({
+  id: '/api/agent-auth',
+  path: '/api/agent-auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAgentBackgroundRoute = ApiAgentBackgroundRouteImport.update({
   id: '/api/agent-background',
   path: '/api/agent-background',
@@ -377,6 +391,11 @@ const ApiAgentHandoffRoute = ApiAgentHandoffRouteImport.update({
 const ApiAgentHealRoute = ApiAgentHealRouteImport.update({
   id: '/api/agent-heal',
   path: '/api/agent-heal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAgentRegisterRoute = ApiAgentRegisterRouteImport.update({
+  id: '/api/agent-register',
+  path: '/api/agent-register',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAgentSchedulerRoute = ApiAgentSchedulerRouteImport.update({
@@ -562,6 +581,11 @@ const DocsGamesRoute = DocsGamesRouteImport.update({
 const DocsGettingStartedRoute = DocsGettingStartedRouteImport.update({
   id: '/getting-started',
   path: '/getting-started',
+  getParentRoute: () => DocsRoute,
+} as any)
+const DocsModelsGatewayRoute = DocsModelsGatewayRouteImport.update({
+  id: '/models-gateway',
+  path: '/models-gateway',
   getParentRoute: () => DocsRoute,
 } as any)
 const DocsPromptingRoute = DocsPromptingRouteImport.update({
@@ -868,6 +892,7 @@ export interface FileRoutesByFullPath {
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
+  '/models': typeof ModelsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -892,11 +917,13 @@ export interface FileRoutesByFullPath {
   '/war-room': typeof AuthenticatedWarRoomRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/admin-device-approve': typeof ApiAdminDeviceApproveRoute
+  '/api/agent-auth': typeof ApiAgentAuthRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
   '/api/agent-handoff': typeof ApiAgentHandoffRoute
   '/api/agent-heal': typeof ApiAgentHealRoute
+  '/api/agent-register': typeof ApiAgentRegisterRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
@@ -932,6 +959,7 @@ export interface FileRoutesByFullPath {
   '/docs/faq': typeof DocsFaqRoute
   '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
+  '/docs/models-gateway': typeof DocsModelsGatewayRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
@@ -1005,6 +1033,7 @@ export interface FileRoutesByTo {
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
+  '/models': typeof ModelsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -1028,11 +1057,13 @@ export interface FileRoutesByTo {
   '/war-room': typeof AuthenticatedWarRoomRoute
   '/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/admin-device-approve': typeof ApiAdminDeviceApproveRoute
+  '/api/agent-auth': typeof ApiAgentAuthRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
   '/api/agent-handoff': typeof ApiAgentHandoffRoute
   '/api/agent-heal': typeof ApiAgentHealRoute
+  '/api/agent-register': typeof ApiAgentRegisterRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
@@ -1068,6 +1099,7 @@ export interface FileRoutesByTo {
   '/docs/faq': typeof DocsFaqRoute
   '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
+  '/docs/models-gateway': typeof DocsModelsGatewayRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
@@ -1144,6 +1176,7 @@ export interface FileRoutesById {
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
+  '/models': typeof ModelsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -1168,11 +1201,13 @@ export interface FileRoutesById {
   '/_authenticated/war-room': typeof AuthenticatedWarRoomRoute
   '/_authenticated/warp-master': typeof AuthenticatedWarpMasterRoute
   '/api/admin-device-approve': typeof ApiAdminDeviceApproveRoute
+  '/api/agent-auth': typeof ApiAgentAuthRoute
   '/api/agent-background': typeof ApiAgentBackgroundRoute
   '/api/agent-durable': typeof ApiAgentDurableRoute
   '/api/agent-durable-stream': typeof ApiAgentDurableStreamRoute
   '/api/agent-handoff': typeof ApiAgentHandoffRoute
   '/api/agent-heal': typeof ApiAgentHealRoute
+  '/api/agent-register': typeof ApiAgentRegisterRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
@@ -1208,6 +1243,7 @@ export interface FileRoutesById {
   '/docs/faq': typeof DocsFaqRoute
   '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
+  '/docs/models-gateway': typeof DocsModelsGatewayRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
@@ -1284,6 +1320,7 @@ export interface FileRouteTypes {
     | '/issue'
     | '/join-room'
     | '/mcp'
+    | '/models'
     | '/people'
     | '/pricing'
     | '/privacy'
@@ -1308,11 +1345,13 @@ export interface FileRouteTypes {
     | '/war-room'
     | '/warp-master'
     | '/api/admin-device-approve'
+    | '/api/agent-auth'
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
     | '/api/agent-handoff'
     | '/api/agent-heal'
+    | '/api/agent-register'
     | '/api/agent-scheduler'
     | '/api/ai-health'
     | '/api/build-chat'
@@ -1348,6 +1387,7 @@ export interface FileRouteTypes {
     | '/docs/faq'
     | '/docs/games'
     | '/docs/getting-started'
+    | '/docs/models-gateway'
     | '/docs/prompting'
     | '/docs/publicity'
     | '/docs/publishing'
@@ -1421,6 +1461,7 @@ export interface FileRouteTypes {
     | '/issue'
     | '/join-room'
     | '/mcp'
+    | '/models'
     | '/people'
     | '/pricing'
     | '/privacy'
@@ -1444,11 +1485,13 @@ export interface FileRouteTypes {
     | '/war-room'
     | '/warp-master'
     | '/api/admin-device-approve'
+    | '/api/agent-auth'
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
     | '/api/agent-handoff'
     | '/api/agent-heal'
+    | '/api/agent-register'
     | '/api/agent-scheduler'
     | '/api/ai-health'
     | '/api/build-chat'
@@ -1484,6 +1527,7 @@ export interface FileRouteTypes {
     | '/docs/faq'
     | '/docs/games'
     | '/docs/getting-started'
+    | '/docs/models-gateway'
     | '/docs/prompting'
     | '/docs/publicity'
     | '/docs/publishing'
@@ -1559,6 +1603,7 @@ export interface FileRouteTypes {
     | '/issue'
     | '/join-room'
     | '/mcp'
+    | '/models'
     | '/people'
     | '/pricing'
     | '/privacy'
@@ -1583,11 +1628,13 @@ export interface FileRouteTypes {
     | '/_authenticated/war-room'
     | '/_authenticated/warp-master'
     | '/api/admin-device-approve'
+    | '/api/agent-auth'
     | '/api/agent-background'
     | '/api/agent-durable'
     | '/api/agent-durable-stream'
     | '/api/agent-handoff'
     | '/api/agent-heal'
+    | '/api/agent-register'
     | '/api/agent-scheduler'
     | '/api/ai-health'
     | '/api/build-chat'
@@ -1623,6 +1670,7 @@ export interface FileRouteTypes {
     | '/docs/faq'
     | '/docs/games'
     | '/docs/getting-started'
+    | '/docs/models-gateway'
     | '/docs/prompting'
     | '/docs/publicity'
     | '/docs/publishing'
@@ -1699,6 +1747,7 @@ export interface RootRouteChildren {
   IssueRoute: typeof IssueRoute
   JoinRoomRoute: typeof JoinRoomRoute
   McpRoute: typeof McpRoute
+  ModelsRoute: typeof ModelsRoute
   PeopleRoute: typeof PeopleRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1711,11 +1760,13 @@ export interface RootRouteChildren {
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAdminDeviceApproveRoute: typeof ApiAdminDeviceApproveRoute
+  ApiAgentAuthRoute: typeof ApiAgentAuthRoute
   ApiAgentBackgroundRoute: typeof ApiAgentBackgroundRoute
   ApiAgentDurableRoute: typeof ApiAgentDurableRoute
   ApiAgentDurableStreamRoute: typeof ApiAgentDurableStreamRoute
   ApiAgentHandoffRoute: typeof ApiAgentHandoffRoute
   ApiAgentHealRoute: typeof ApiAgentHealRoute
+  ApiAgentRegisterRoute: typeof ApiAgentRegisterRoute
   ApiAgentSchedulerRoute: typeof ApiAgentSchedulerRoute
   ApiAiHealthRoute: typeof ApiAiHealthRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
@@ -1884,6 +1935,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/models': {
+      id: '/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof ModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/people': {
       id: '/people'
       path: '/people'
@@ -1975,13 +2033,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBadgesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/badges': {
-      id: '/_authenticated/badges'
-      path: '/badges'
-      fullPath: '/badges'
-      preLoaderRoute: typeof AuthenticatedBadgesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/chat': {
       id: '/_authenticated/chat'
       path: '/chat'
@@ -2059,6 +2110,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminDeviceApproveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/agent-auth': {
+      id: '/api/agent-auth'
+      path: '/api/agent-auth'
+      fullPath: '/api/agent-auth'
+      preLoaderRoute: typeof ApiAgentAuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/agent-background': {
       id: '/api/agent-background'
       path: '/api/agent-background'
@@ -2094,6 +2152,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAgentHealRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/agent-register': {
+      id: '/api/agent-register'
+      path: '/api/agent-register'
+      fullPath: '/api/agent-register'
+      preLoaderRoute: typeof ApiAgentRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/agent-scheduler': {
       id: '/api/agent-scheduler'
       path: '/api/agent-scheduler'
@@ -2120,13 +2185,6 @@ declare module '@tanstack/react-router' {
       path: '/api/free-apis'
       fullPath: '/api/free-apis'
       preLoaderRoute: typeof ApiFreeApisRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/health': {
-      id: '/api/health'
-      path: '/api/health'
-      fullPath: '/api/health'
-      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -2358,6 +2416,13 @@ declare module '@tanstack/react-router' {
       path: '/getting-started'
       fullPath: '/docs/getting-started'
       preLoaderRoute: typeof DocsGettingStartedRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/docs/models-gateway': {
+      id: '/docs/models-gateway'
+      path: '/models-gateway'
+      fullPath: '/docs/models-gateway'
+      preLoaderRoute: typeof DocsModelsGatewayRouteImport
       parentRoute: typeof DocsRoute
     }
     '/docs/prompting': {
@@ -2838,6 +2903,7 @@ interface DocsRouteChildren {
   DocsFaqRoute: typeof DocsFaqRoute
   DocsGamesRoute: typeof DocsGamesRoute
   DocsGettingStartedRoute: typeof DocsGettingStartedRoute
+  DocsModelsGatewayRoute: typeof DocsModelsGatewayRoute
   DocsPromptingRoute: typeof DocsPromptingRoute
   DocsPublicityRoute: typeof DocsPublicityRoute
   DocsPublishingRoute: typeof DocsPublishingRoute
@@ -2867,6 +2933,7 @@ const DocsRouteChildren: DocsRouteChildren = {
   DocsFaqRoute: DocsFaqRoute,
   DocsGamesRoute: DocsGamesRoute,
   DocsGettingStartedRoute: DocsGettingStartedRoute,
+  DocsModelsGatewayRoute: DocsModelsGatewayRoute,
   DocsPromptingRoute: DocsPromptingRoute,
   DocsPublicityRoute: DocsPublicityRoute,
   DocsPublishingRoute: DocsPublishingRoute,
@@ -2903,6 +2970,7 @@ const rootRouteChildren: RootRouteChildren = {
   IssueRoute: IssueRoute,
   JoinRoomRoute: JoinRoomRoute,
   McpRoute: McpRoute,
+  ModelsRoute: ModelsRoute,
   PeopleRoute: PeopleRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
@@ -2916,11 +2984,13 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAdminDeviceApproveRoute: ApiAdminDeviceApproveRoute,
+  ApiAgentAuthRoute: ApiAgentAuthRoute,
   ApiAgentBackgroundRoute: ApiAgentBackgroundRoute,
   ApiAgentDurableRoute: ApiAgentDurableRoute,
   ApiAgentDurableStreamRoute: ApiAgentDurableStreamRoute,
   ApiAgentHandoffRoute: ApiAgentHandoffRoute,
   ApiAgentHealRoute: ApiAgentHealRoute,
+  ApiAgentRegisterRoute: ApiAgentRegisterRoute,
   ApiAgentSchedulerRoute: ApiAgentSchedulerRoute,
   ApiAiHealthRoute: ApiAiHealthRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,

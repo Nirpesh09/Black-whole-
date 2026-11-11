@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { amIOwner, listAdmins, grantAdmin, revokeAdmin, listAnomalies } from "@/lib/owner.functions";
+import { GatewayApprovals } from "./GatewayApprovals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -139,6 +140,8 @@ export function OwnerTab() {
           ))}
         </div>
       </Card>
+
+      <GatewayApprovals />
 
       <Card>
         <p className="mb-2 text-sm font-semibold" style={{ color: "#1A1A1A" }}>
