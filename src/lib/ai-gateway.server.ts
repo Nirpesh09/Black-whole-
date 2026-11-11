@@ -2,6 +2,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenAI } from "@ai-sdk/openai";
 import { DEFAULT_MODEL_ID, gatewayModelFor } from "./ai-models";
 import { poolKeyOverride } from "./ai-pool-keys.server";
+import { FABLE_COARENA_MODELS, FABLE_MODEL_IDS } from "./fable-models";
 
 
 declare const process: { env: Record<string, string | undefined> };
@@ -640,6 +641,15 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     const opper = opperProvider();
     if (opper) return opper;
   }
+  // Ultra-only Fable pick (Coarena): the router only ever sends a Fable id
+  // here after the server-side Ultra + $2-limit checks, and only when the
+  // key is configured. If the key is gone, coarenaProvider returns null and
+  // the call falls through to the gateway fallback like any unconfigured
+  // pool — the run still serves, on Auto capacity.
+  if ((FABLE_MODEL_IDS as readonly string[]).includes(model)) {
+    const coarena = coarenaProvider(model);
+    if (coarena) return coarena;
+  }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);
   if (getGoogleKey()) return googleFirstProvider(modelId);
@@ -885,6 +895,35 @@ export function xkiroProvider() {
     headers: { Authorization: `Bearer ${key}` },
     fetch: withIdleWatchdog(),
   })(XKIRO_MODEL);
+}
+
+export function getCoarenaKey(): string | null {
+  return pickPoolKey("COARENA_API_KEY");
+}
+
+/**
+ * Coarena model ids behind each Fable picker id (verified live 2026-11-11:
+ * GET /api/v1/models 200, chat on claude-fable-5-2 → "OK" in 2.6s).
+ * Free tier: $5/day shared across all users, 30 req/min, resets 00:00 UTC.
+ * Privacy: Coarena stores prompts/replies and may use chats for training —
+ * never send passwords, keys, or personal data beyond the user's prompt.
+ * (Ids live in fable-models.ts — single source of truth, shared with the
+ * picker and the router.)
+ */
+
+/** OpenAI-compatible provider backed by the platform Coarena key (Fable models). */
+export function coarenaProvider(modelId: string) {
+  const key = getCoarenaKey();
+  if (!key) return null;
+  const model = FABLE_COARENA_MODELS[modelId as keyof typeof FABLE_COARENA_MODELS];
+  if (!model) return null;
+  return createOpenAICompatible({
+    name: "coarena",
+    baseURL: "https://coarena.ai/api/v1",
+    supportsStructuredOutputs: true,
+    headers: { Authorization: `Bearer ${key}` },
+    fetch: withIdleWatchdog(),
+  })(model);
 }
 
 // ---------------------------------------------------------------------------

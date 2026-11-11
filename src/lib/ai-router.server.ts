@@ -12,6 +12,7 @@
 // entirely: its gateway refuses all requests without a credit card on
 // file (verified 2026-10-21).
 import { canUseModel, DEFAULT_MODEL_ID, isOwnKeyModel } from "@/lib/ai-models";
+import { isFableModelId } from "@/lib/fable-models";
 import {
   getAgentRouterKey,
   getApmixKey,
@@ -42,6 +43,7 @@ import {
   getAgnesKey,
   getTokenReplyKey,
   getOpperKey,
+  getCoarenaKey,
 } from "@/lib/ai-gateway.server";
 
 export type RouteClass = "ask" | "edit" | "build" | "deep" | "game";
@@ -69,6 +71,12 @@ export type RouteContext = {
   priorTurns?: number;
   /** Transitional (picker still visible in slice 2): the mode the client sent. */
   requestedModel?: string | null;
+  /**
+   * Ultra-only Fable pick, decided by the route handler (Ultra access +
+   * $2 monthly limit + key configured). Only an explicit true honours a
+   * Fable pick — every other caller defaults to Auto.
+   */
+  fableAllowed?: boolean;
   /** Only routing needs access; classification alone works without it. */
   access?: { isPro: boolean; isPremium?: boolean; isOwner?: boolean };
 };
@@ -111,6 +119,15 @@ export function classifyRoute(ctx: RouteContext): RouteClass {
   if (reasoning === "expert") return "deep";
   // A Premium Ultra pick (picker still visible in slice 2) is a deep run.
   if (ctx.requestedModel && ctx.requestedModel.startsWith("ultra")) return "deep";
+  // An honoured Ultra Fable pick is a deep run too — but only when the
+  // handler already approved it; an unapproved Fable value classifies like
+  // any other prompt, so a non-Ultra user can never force deep pricing.
+  if (
+    ctx.requestedModel &&
+    isFableModelId(ctx.requestedModel) &&
+    ctx.fableAllowed === true
+  )
+    return "deep";
 
   if (ctx.mode === "plan") return "ask";
 
@@ -323,6 +340,14 @@ export const POOL_DEFS: Array<{
   { id: "agnes", label: "Agnes pool (free flash)", configured: () => !!getAgnesKey() },
   { id: "tokenreply", label: "TokenReply pool (40/day)", configured: () => !!getTokenReplyKey() },
   { id: "opper", label: "Opper pool (50/day)", configured: () => !!getOpperKey() },
+  // Ultra-only Fable models (Coarena gateway, $5/day shared key). These are
+  // never in a chainFor list — they only ever head a chain when an Ultra
+  // user explicitly picked one and the handler approved it (see
+  // routeRequest). Listing them here keeps them visible in poolHealth and
+  // lets isPoolModelId recognise them.
+  { id: "fable-5", label: "Fable 5 · Coarena (Ultra)", configured: () => !!getCoarenaKey() },
+  { id: "fable-5-1", label: "Fable 5.1 · Coarena (Ultra)", configured: () => !!getCoarenaKey() },
+  { id: "fable-5-2", label: "Fable 5.2 · Coarena (Ultra)", configured: () => !!getCoarenaKey() },
 ];
 
 const POOL_IDS = new Set(POOL_DEFS.map((p) => p.id));
@@ -422,6 +447,23 @@ export function routeRequest(ctx: RouteContext): RouteResult {
   // removed, so a single health regression can never leave a run with nowhere
   // to go.
   const chain = byHealth(usable);
+  // Ultra-only Fable pick: an Ultra user who picked a Fable model in the
+  // prompt bar gets it as the chain head (Coarena-backed). The rest of the
+  // chain stays behind it as the fallback, so any Fable failure — including
+  // the shared $5/day key running out — falls back silently to the normal
+  // Auto route. The handler must have approved the pick (fableAllowed ===
+  // true, decided from Ultra access + the $2 monthly limit + the key being
+  // configured); anything else is ignored here and serves on Auto.
+  if (
+    ctx.requestedModel &&
+    isFableModelId(ctx.requestedModel) &&
+    ctx.fableAllowed === true &&
+    (access.isPremium || access.isOwner) &&
+    getCoarenaKey()
+  ) {
+    const picked = ctx.requestedModel;
+    chain.unshift(picked);
+  }
   return {
     routeClass,
     modelId: chain[0] ?? DEFAULT_MODEL_ID,
@@ -490,3 +532,4 @@ export function countUserTurns(messages: unknown): number {
     (m) => (m as { role?: string } | null)?.role === "user",
   ).length;
 }
+

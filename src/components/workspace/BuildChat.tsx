@@ -30,6 +30,8 @@ import { UserMessageHeader, UserMessageMeta } from "@/components/identity/user-i
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { useIdentity } from "@/components/identity/user-identity";
 import type { OwnModelSelection } from "@/lib/own-model";
+import { useFableAccess } from "@/components/agent/FablePicker";
+import type { FableSelection } from "@/lib/fable-models";
 import { CreditPill } from "@/components/agent/CreditPill";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
@@ -356,6 +358,12 @@ export function BuildChat({
   const identity = useIdentity();
   const isOwner = identity.tier === "owner";
   const [ownModel, setOwnModel] = useState<OwnModelSelection>("auto");
+  // Ultra-only Fable picker: the selector renders only for Ultra users
+  // (Premium plan, plus the owner) and only while the Coarena key is
+  // configured. Everyone else sees the bar exactly as before, and the
+  // model field below is only ever sent for a shown pick.
+  const fableAccess = useFableAccess();
+  const [fableModel, setFableModel] = useState<FableSelection>("auto");
   const navigate = useNavigate();
   const heroAvatar = useMemo(() => avatarForProject(projectId), [projectId]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -390,10 +398,18 @@ export function BuildChat({
       isGame: isGame ? true : undefined,
       // Owner-only: when the owner picked one of his own models, the
       // server answers with that model directly (build-chat short-circuit).
-      // "auto" sends nothing — today's behaviour, backend auto-selects.
-      model: isOwner && ownModel !== "auto" ? ownModel : undefined,
+      // Ultra-only Fable: when an Ultra user picked a Fable model, the
+      // server routes that run through Coarena with that model. The owner
+      // pick wins when both are set. "auto" sends nothing — today's
+      // behaviour, backend auto-selects.
+      model:
+        isOwner && ownModel !== "auto"
+          ? ownModel
+          : fableAccess.show && fableModel !== "auto"
+            ? fableModel
+            : undefined,
     }),
-    [projectId, reasoning, isGame, isOwner, ownModel],
+    [projectId, reasoning, isGame, isOwner, ownModel, fableAccess.show, fableModel],
   );
 
   const {
@@ -930,6 +946,11 @@ export function BuildChat({
           showModelPicker={isOwner}
           model={ownModel}
           onModelChange={setOwnModel}
+          showFablePicker={fableAccess.show}
+          fableModel={fableModel}
+          onFableModelChange={setFableModel}
+          fableDisabled={fableAccess.disabled}
+          fableNote={fableAccess.note}
           dropUp
           footerExtra={<CreditPill />}
           plusMenu={

@@ -35,6 +35,7 @@ import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { detectTeachIntent, needsApproval, profileBlock, CLARIFY_THRESHOLD, type LearnedRow } from "@/lib/agent-learning";
 import { canUseModel, findModel, isOwnKeyModel } from "@/lib/ai-models";
 import { isOwnModelId, ownModelLabel } from "@/lib/own-model";
+import { isFableModelId } from "@/lib/fable-models";
 import { runOwnModel } from "@/lib/own-model.server";
 import {
   resolveRoutedModelId,
@@ -717,6 +718,17 @@ export const Route = createFileRoute("/api/build-chat")({
         // Everything else is routed invisibly: the router classifies the
         // prompt and picks the serving mode server-side (the client's model
         // field is ignored for house runs; BYOK passes through untouched).
+        // Ultra-only Fable pick: the prompt-bar selector sends a Fable model
+        // id. Honour it only for Premium/owner users whose $2 monthly Fable
+        // limit is not reached and while the Coarena key is configured.
+        // Anything else falls through to the normal router (silent Auto) —
+        // a non-Ultra value is never honoured, and the router re-checks
+        // access too.
+        let fableAllowed = false;
+        if (isFableModelId(routedBody.model) && (isPremium || !!isOwner)) {
+          const { isFableAllowed } = await import("@/lib/fable-limit.server");
+          fableAllowed = await isFableAllowed(userId);
+        }
         const priorTurns = countUserTurns(body.messages);
         const routed = resolveRoutedModelId(routedBody, {
           prompt: routedLastUserText(body.messages),
@@ -724,6 +736,7 @@ export const Route = createFileRoute("/api/build-chat")({
           hasFiles: priorTurns > 1,
           priorTurns,
           access: { isPro, isOwner: !!isOwner, isPremium },
+          fableAllowed,
         });
         // Game runs still prefer the NVIDIA game brain, but they are no longer
         // welded to it: a missing key, a 429 or a dead endpoint used to leave a
@@ -4687,6 +4700,35 @@ export const Route = createFileRoute("/api/build-chat")({
                     },
                   }),
                 );
+                // Fable (Ultra) spend: the served call's tokens count
+                // against the user's $2 monthly Fable limit. Usage resolves
+                // once the stream is consumed; a missing usage keeps the run
+                // working (fail-open). Only a call that actually went to
+                // Coarena is recorded — if the key was gone the attempt fell
+                // through to the gateway fallback instead.
+                if (isFableModelId(attemptModelId)) {
+                  try {
+                    const { getCoarenaKey } = await import("@/lib/ai-gateway.server");
+                    if (getCoarenaKey()) {
+                      const usage = (await Promise.resolve(
+                        (result as { usage?: unknown }).usage,
+                      ).catch(() => null)) as {
+                        inputTokens?: number;
+                        outputTokens?: number;
+                        promptTokens?: number;
+                        completionTokens?: number;
+                      } | null;
+                      const inTokens = usage?.inputTokens ?? usage?.promptTokens ?? 0;
+                      const outTokens = usage?.outputTokens ?? usage?.completionTokens ?? 0;
+                      if (inTokens > 0 || outTokens > 0) {
+                        const { recordFableUsage } = await import("@/lib/fable-limit.server");
+                        await recordFableUsage(userId, inTokens, outTokens);
+                      }
+                    }
+                  } catch {
+                    /* metering never breaks a run */
+                  }
+                }
                 } catch (thrown) {
                   // Something threw outside the stream callbacks (a tool, the
                   // provider adapter, our own code). Record it instead of
@@ -4723,6 +4765,17 @@ export const Route = createFileRoute("/api/build-chat")({
                 Date.now() - attemptStartedAt,
                 streamErrorMessage ?? "failed",
               );
+              // Shared-key exhaustion: a Fable attempt that failed on
+              // payment/quota marks the Coarena key exhausted until its
+              // next UTC-midnight reset, so the picker says so plainly
+              // instead of offering a dead option.
+              if (isFableModelId(attemptModelId)) {
+                const { fableFailureLooksLikeExhaustion, markCoarenaExhausted } =
+                  await import("@/lib/fable-limit.server");
+                if (fableFailureLooksLikeExhaustion(streamErrorMessage ?? "")) {
+                  markCoarenaExhausted();
+                }
+              }
               const failedFast = Date.now() - attemptStartedAt < 120_000;
               const noDurableWork = runDiffs.size === 0 && commandLog.length === 0;
               const hasNextCandidate = attempt < candidates.length - 1;
@@ -5026,3 +5079,4 @@ export const Route = createFileRoute("/api/build-chat")({
     },
   },
 });
+

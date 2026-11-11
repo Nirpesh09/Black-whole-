@@ -66,6 +66,28 @@ function Credits() {
         above the allotment simply carries over.
       </P>
 
+      <H2 id="fable">Fable models (Ultra)</H2>
+      <P>
+        Premium users get Ultra access, which includes a model picker in the prompt bar:{" "}
+        <strong>Auto</strong> (the normal agent — the backend picks the model silently, as
+        always), <strong>Fable 5</strong>, <strong>Fable 5.1</strong> and <strong>Fable 5.2</strong>.
+        Fable is the most advanced set of models available to Ultra users. Picking a Fable model
+        routes that conversation or build through it; picking nothing keeps the agent exactly as
+        it is today.
+      </P>
+      <P>
+        Each Ultra user gets about <strong>$2 of Fable use per calendar month</strong>. When the
+        limit is reached, the picker is disabled with a plain note and the agent continues on
+        Auto — nothing else changes. The $2 figure is an estimate from the tokens a reply uses,
+        not a metered bill.
+      </P>
+      <Note title="Two honest limits">
+        The Fable models run through a shared platform key with a $5 daily allowance across all
+        users, so on a busy day Fable can run out before your $2 does — the agent then just
+        continues on Auto. And the provider stores prompts and replies and may use chats for
+        training, so never send passwords, keys, or personal details in a Fable run.
+      </Note>
+
       <H2 id="topups">Top-ups</H2>
       <P>
         Out of credits mid-month? Top up 150 build credits for $5 from the usage page. Top-ups

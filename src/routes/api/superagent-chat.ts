@@ -30,6 +30,7 @@ import {
   noteProviderSuccess,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
+import { isFableModelId } from "@/lib/fable-models";
 import {
   browserAct,
   BrowserUnavailableError,
@@ -159,6 +160,20 @@ export const Route = createFileRoute("/api/superagent-chat")({
         if (!isPro && !isOwner) {
           return new Response("Superagent needs a Pro plan.", { status: 402 });
         }
+        // Ultra-only Fable pick (prompt bar): honour a Fable model id only
+        // for Premium/owner users whose $2 monthly Fable limit is not
+        // reached and while the Coarena key is configured. The Premium
+        // check lives here, in this gate — the router's access object is
+        // NOT given isPremium, so which models serve Premium users here
+        // does not change.
+        let fableAllowed = false;
+        if (isFableModelId(body.model)) {
+          const { resolveUserPlan } = await import("@/lib/credits.server");
+          const { isFableAllowed } = await import("@/lib/fable-limit.server");
+          const plan = await resolveUserPlan(userId);
+          fableAllowed =
+            (plan === "premium" || !!isOwner) && (await isFableAllowed(userId));
+        }
         // Superagent runs are always house runs: a stray connection id is
         // ignored here (BYOK opt-in is honored in build-chat only).
         const routed = resolveRoutedModelId(
@@ -171,6 +186,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           hasFiles: false,
           priorTurns: countUserTurns(messages),
           access: { isPro, isOwner: !!isOwner },
+          fableAllowed,
         });
         const modelId = routed.modelId;
         const chain = routed.chain;
@@ -858,11 +874,51 @@ export const Route = createFileRoute("/api/superagent-chat")({
                   console.error("superagent-chat: stream error after partial output", streamError);
                   return;
                 }
+                // Fable (Ultra) spend: the served call's tokens count
+                // against the user's $2 monthly Fable limit. Usage resolves
+                // once the stream is consumed; a missing usage keeps the
+                // run working (fail-open). Only a call that actually went
+                // to Coarena is recorded — if the key was gone the attempt
+                // fell through to the gateway fallback instead.
+                if (isFableModelId(candidate)) {
+                  try {
+                    const { getCoarenaKey } = await import("@/lib/ai-gateway.server");
+                    if (getCoarenaKey()) {
+                      const usage = (await Promise.resolve(
+                        (result as { usage?: unknown }).usage,
+                      ).catch(() => null)) as {
+                        inputTokens?: number;
+                        outputTokens?: number;
+                        promptTokens?: number;
+                        completionTokens?: number;
+                      } | null;
+                      const inTokens = usage?.inputTokens ?? usage?.promptTokens ?? 0;
+                      const outTokens = usage?.outputTokens ?? usage?.completionTokens ?? 0;
+                      if (inTokens > 0 || outTokens > 0) {
+                        const { recordFableUsage } = await import("@/lib/fable-limit.server");
+                        await recordFableUsage(userId, inTokens, outTokens);
+                      }
+                    }
+                  } catch {
+                    /* metering never breaks a run */
+                  }
+                }
                 noteProviderSuccess(candidate);
                 return;
               } catch (e) {
                 lastError = e;
                 noteProviderFailure(candidate);
+                // Shared-key exhaustion: a Fable attempt that failed on
+                // payment/quota marks the Coarena key exhausted until its
+                // next UTC-midnight reset, so the picker says so plainly
+                // instead of offering a dead option.
+                if (isFableModelId(candidate)) {
+                  const { fableFailureLooksLikeExhaustion, markCoarenaExhausted } =
+                    await import("@/lib/fable-limit.server");
+                  if (fableFailureLooksLikeExhaustion(e instanceof Error ? e.message : String(e))) {
+                    markCoarenaExhausted();
+                  }
+                }
                 const failedFast = Date.now() - startedAt < 120_000;
                 const hasNext = candidates.indexOf(candidate) < candidates.length - 1;
                 if (failedFast && hasNext) continue;
@@ -906,3 +962,4 @@ export const Route = createFileRoute("/api/superagent-chat")({
     },
   },
 });
+

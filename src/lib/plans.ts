@@ -97,6 +97,7 @@ export const WARP_PLANS: WarpPlan[] = [
       "Everything in Pro",
       "1,000 build credits every month",
       "Deep builds for the hardest work",
+      "Ultra: pick Fable 5, Fable 5.1 or Fable 5.2 in the prompt bar — the most advanced models on Black Whole (about $2 of Fable use a month)",
       "Top up credits any time — they never expire",
       "Highest build quality on Black Whole",
       "Priority support",

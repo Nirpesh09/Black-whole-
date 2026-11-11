@@ -1,0 +1,41 @@
+// Ultra-only Fable models — served through the platform Coarena key.
+//
+// Standing rule "the model is never shown to the user" is overridden here
+// by the owner's explicit 2026-11-11 order — but ONLY for Ultra users
+// (Premium plan holders, plus the owner): the picker renders only for them,
+// the server re-checks Ultra access on every Fable-routed request, and
+// anyone else never sees the picker and any Fable value they send is
+// ignored. "Auto" is today's behaviour (backend auto-selects silently).
+//
+// Client-safe: pure constants + guards, no server code. The Coarena caller
+// lives in ai-gateway.server.ts; the $2 monthly limit in fable-limit.server.ts.
+export type FableModelId = "fable-5" | "fable-5-1" | "fable-5-2";
+
+export type FableSelection = "auto" | FableModelId;
+
+export const FABLE_MODEL_IDS: FableModelId[] = ["fable-5", "fable-5-1", "fable-5-2"];
+
+/** Coarena model id behind each picker id (verified live 2026-11-11). */
+export const FABLE_COARENA_MODELS: Record<FableModelId, string> = {
+  "fable-5": "claude-fable-5",
+  "fable-5-1": "claude-fable-5-1",
+  "fable-5-2": "claude-fable-5-2",
+};
+
+export const FABLE_OPTIONS: { id: FableSelection; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  { id: "fable-5", label: "Fable 5" },
+  { id: "fable-5-1", label: "Fable 5.1" },
+  { id: "fable-5-2", label: "Fable 5.2" },
+];
+
+/** Fable allowance per Ultra user, per calendar month. */
+export const FABLE_MONTHLY_LIMIT_USD = 2;
+
+export function isFableModelId(value: unknown): value is FableModelId {
+  return value === "fable-5" || value === "fable-5-1" || value === "fable-5-2";
+}
+
+export function fableLabel(id: FableModelId): string {
+  return id === "fable-5" ? "Fable 5" : id === "fable-5-1" ? "Fable 5.1" : "Fable 5.2";
+}
