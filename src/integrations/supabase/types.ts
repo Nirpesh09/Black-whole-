@@ -1516,13 +1516,10 @@ export type Database = {
       profiles: {
         Row: {
           activity_streak: number
-          address: string | null
-          age: number | null
           avatar_url: string | null
           banner_url: string | null
           bio: string | null
           changelog_seen_at: string | null
-          city: string | null
           created_at: string
           display_name: string | null
           email_verified_at: string | null
@@ -1543,13 +1540,10 @@ export type Database = {
         }
         Insert: {
           activity_streak?: number
-          address?: string | null
-          age?: number | null
           avatar_url?: string | null
           banner_url?: string | null
           bio?: string | null
           changelog_seen_at?: string | null
-          city?: string | null
           created_at?: string
           display_name?: string | null
           email_verified_at?: string | null
@@ -1570,13 +1564,10 @@ export type Database = {
         }
         Update: {
           activity_streak?: number
-          address?: string | null
-          age?: number | null
           avatar_url?: string | null
           banner_url?: string | null
           bio?: string | null
           changelog_seen_at?: string | null
-          city?: string | null
           created_at?: string
           display_name?: string | null
           email_verified_at?: string | null
