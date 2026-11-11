@@ -75,7 +75,7 @@ export const signUpSecure = createServerFn({ method: "POST" })
     // Human check first: a bot should never reach the provider, and a real user
     // who failed the widget gets a message they can act on.
     {
-      const { verifyTurnstileToken } = await import("./site-gate.server");
+      const { verifyTurnstileToken, markVerifiedSession } = await import("./site-gate.server");
       const human = await verifyTurnstileToken(data.turnstileToken ?? "", ip);
       if (!human) {
         return {
@@ -83,6 +83,9 @@ export const signUpSecure = createServerFn({ method: "POST" })
           error: "Security check failed. Complete the Cloudflare check and try again.",
         };
       }
+      // Human check passed at sign-up: remember it once (signed cookie, 12h)
+      // so agent calls don't need a fresh challenge per request.
+      markVerifiedSession();
     }
 
     // Sign-up is rate limited per network so one machine cannot mint accounts.
@@ -211,7 +214,7 @@ export const signInSecure = createServerFn({ method: "POST" })
 
     const ip = clientIp(getRequest().headers);
     {
-      const { verifyTurnstileToken } = await import("./site-gate.server");
+      const { verifyTurnstileToken, markVerifiedSession } = await import("./site-gate.server");
       const human = await verifyTurnstileToken(data.turnstileToken ?? "", ip);
       if (!human) {
         return {
@@ -219,6 +222,9 @@ export const signInSecure = createServerFn({ method: "POST" })
           error: "Security check failed. Complete the Cloudflare check and try again.",
         };
       }
+      // Human check passed at sign-in: remember it once (signed cookie, 12h)
+      // so agent calls don't need a fresh challenge per request.
+      markVerifiedSession();
     }
     if (await ipRateLimited(ip)) return { ok: false, error: TOO_MANY };
     const locked = await lockoutMinutesRemaining(data.email);

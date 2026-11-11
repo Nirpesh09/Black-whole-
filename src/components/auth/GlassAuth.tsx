@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { signInSecure, signUpSecure, verifyEmailSecure, resendEmailCode } from "@/lib/security.functions";
 import { beginGithubLogin } from "@/lib/github-login.functions";
 import { beginGoogleLogin } from "@/lib/google-login.functions";
+import { getSiteGateConfig, hasVerifiedSession, verifySiteVisitor } from "@/lib/site-gate.functions";
 import { validatePasswordPolicy } from "@/lib/password-policy";
 import { WarpLogo } from "@/components/WarpLogo";
 import { WEBSITE_COUNT, WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -257,6 +258,73 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const runResendCode = useServerFn(resendEmailCode);
   const beginGitHubLogin = useServerFn(beginGithubLogin);
   const beginGoogle = useServerFn(beginGoogleLogin);
+  const runVerifyVisitor = useServerFn(verifySiteVisitor);
+  const runGateConfig = useServerFn(getSiteGateConfig);
+  const runHasVerified = useServerFn(hasVerifiedSession);
+
+  // One-time human verification at login. The visible checkbox below is the
+  // single check for the whole sign-in: once it succeeds the browser is
+  // remembered (bh_verified cookie, 12h) and agent calls never ask again
+  // while it is valid.
+  // gateNeedsCheck: true = Turnstile is configured, a check is required;
+  // false = not configured, the server accepts an empty token; null = still loading.
+  const [gateNeedsCheck, setGateNeedsCheck] = useState<boolean | null>(null);
+  const [alreadyVerified, setAlreadyVerified] = useState(false);
+  // The token already validated with verifySiteVisitor — Cloudflare rejects
+  // a second validation of the same token ("timeout-or-duplicate").
+  const verifiedTokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    // A browser that already holds a valid bh_verified stamp (verified at
+    // login or by the site gate within the last 12h) needs no checkbox.
+    runHasVerified()
+      .then((s) => { if (!cancelled && s.verified) setAlreadyVerified(true); })
+      .catch(() => { /* unknown — fall through to the checkbox */ });
+    // Learn whether a check is configured at all. If the config never
+    // resolves, don't strand the user: treat it as not configured.
+    const timeout = window.setTimeout(() => {
+      if (!cancelled) setGateNeedsCheck((v) => (v === null ? false : v));
+    }, 4000);
+    runGateConfig()
+      .then((c) => { if (!cancelled) setGateNeedsCheck(!!c.siteKey); })
+      .catch(() => { if (!cancelled) setGateNeedsCheck(false); });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const humanOk = alreadyVerified || humanToken !== "" || gateNeedsCheck === false;
+
+  /**
+   * Validate the current checkbox token exactly once and remember the
+   * browser as verified (bh_verified cookie, 12h). Used by the OAuth
+   * paths, which have no server-side password step to carry the token.
+   * Returns false when there is no token or verification fails — the
+   * caller must then stop sign-in and let the user redo the checkbox.
+   */
+  const ensureHumanVerified = useCallback(async (): Promise<boolean> => {
+    if (alreadyVerified) return true;
+    if (gateNeedsCheck === false) return true;
+    const token = humanToken;
+    if (!token) return false;
+    if (verifiedTokenRef.current === token) return true;
+    try {
+      const result = await runVerifyVisitor({ data: { token } });
+      if (result.ok) {
+        verifiedTokenRef.current = token;
+        return true;
+      }
+      toast.error(result.message || "Security check failed. Complete the Cloudflare check and try again.");
+    } catch {
+      toast.error("Security check failed. Complete the Cloudflare check and try again.");
+    }
+    setHumanToken("");
+    setHumanKey((k) => k + 1);
+    return false;
+  }, [alreadyVerified, gateNeedsCheck, humanToken, runVerifyVisitor]);
 
   // Google ID-token sign-in state. The official Google button is rendered
   // invisibly over the styled button below: a real tap on it opens Google's
@@ -283,6 +351,14 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         toast.error("Google sign-in failed. Please try again.");
         return;
       }
+      // The Google button only renders after the human check, but the token
+      // can expire between the check and the popup — verify (once) before
+      // signing in, never after.
+      if (!(await ensureHumanVerified())) {
+        setOauthLoading(null);
+        googleBusyRef.current = false;
+        return;
+      }
       const { error } = await supabase.auth.signInWithIdToken({
         provider: "google",
         token: credential,
@@ -296,7 +372,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       }
       navigate({ to: redirectTo, replace: true });
     },
-    [navigate, redirectTo],
+    [ensureHumanVerified, navigate, redirectTo],
   );
   const googleCredentialRef = useRef(handleGoogleCredential);
   googleCredentialRef.current = handleGoogleCredential;
@@ -362,9 +438,11 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
 
   // Render Google's official button invisibly over the styled Google
   // button. Re-runs when the email step remounts (the host node is new
-  // then) and renders only into an empty host.
+  // then) and renders only into an empty host. It must not render until
+  // the human check is done — a tap on it would otherwise start Google
+  // sign-in unverified.
   useEffect(() => {
-    if (!gisReady || authStep !== "email") return;
+    if (!gisReady || authStep !== "email" || !humanOk) return;
     const host = googleGisRef.current;
     const wrap = googleWrapRef.current;
     if (!host || !wrap) return;
@@ -404,7 +482,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       // styled button's bridge fallback stays reachable.
     }
     return () => observer.disconnect();
-  }, [gisReady, authStep]);
+  }, [gisReady, authStep, humanOk]);
   const confettiRef = useRef<ConfettiRef>(null);
 
   const isEmailValid = /\S+@\S+\.\S+/.test(email);
@@ -577,14 +655,34 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
 
   const handleGoogle = async () => {
     if (oauthLoading || googleBusyRef.current) return;
+    if (!humanOk) {
+      toast.error("Complete the human check first — one quick check, then you are in.");
+      return;
+    }
     sessionStorage.setItem("warp_auth_redirect", redirectTo);
     setOauthLoading("google");
+    // One-time verification at login: validate the checkbox token once and
+    // set the bh_verified cookie before Google opens.
+    if (!(await ensureHumanVerified())) {
+      setOauthLoading(null);
+      return;
+    }
     await googleBridgeFallback();
   };
 
   const handleGitHub = async () => {
     if (oauthLoading) return;
+    if (!humanOk) {
+      toast.error("Complete the human check first — one quick check, then you are in.");
+      return;
+    }
     setOauthLoading("github");
+    // One-time verification at login: validate the checkbox token once and
+    // set the bh_verified cookie before GitHub opens.
+    if (!(await ensureHumanVerified())) {
+      setOauthLoading(null);
+      return;
+    }
     try {
       // Black Whole's own GitHub bridge: the flow runs through
       // blackwhole.online/auth/github and the session is redeemed
@@ -745,10 +843,10 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                         <BlurFade delay={0.25 * 2}><p className="text-sm font-medium text-muted-foreground">Continue with</p></BlurFade>
                         <BlurFade delay={0.25 * 3}><div className="flex items-center justify-center gap-4 w-full">
                             <div ref={googleWrapRef} className="relative">
-                                <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
-                                <div ref={googleGisRef} className={`absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full ${gisRendered ? "" : "pointer-events-none"}`} />
+                                <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading || !humanOk} title={!humanOk ? "Complete the human check below first" : undefined}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
+                                <div ref={googleGisRef} className={`absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full ${gisRendered && humanOk ? "" : "pointer-events-none"}`} />
                             </div>
-                            <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading}><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
+                            <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading || !humanOk} title={!humanOk ? "Complete the human check below first" : undefined}><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
                         </div></BlurFade>
                         <BlurFade delay={0.25 * 4} className="w-[300px]"><div className="flex items-center w-full gap-2 py-2"><hr className="w-full border-border"/><span className="text-xs font-semibold text-muted-foreground">OR</span><hr className="w-full border-border"/></div></BlurFade>
                     </motion.div>}
@@ -761,6 +859,15 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                          <BlurFade delay={0.25 * 1}><p className="text-sm font-medium text-muted-foreground">Confirm your password to continue</p></BlurFade>
                     </motion.div>}
                 </AnimatePresence>
+
+                {/* One-time human verification for this sign-in: a single visible
+                    checkbox. It stays mounted across the email/password steps so
+                    one check covers the whole login; once it succeeds the browser
+                    is remembered for 12h. Hidden when this browser is already
+                    verified. */}
+                {!alreadyVerified && (
+                  <HumanCheck key={humanKey} onToken={setHumanToken} />
+                )}
 
                 <form onSubmit={handleFinalSubmit} className="w-[300px] space-y-6">
                      <AnimatePresence>
@@ -798,9 +905,6 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                             </AnimatePresence>
                         </motion.div>}
                     </AnimatePresence>
-                    {authStep === 'password' && (
-                      <HumanCheck key={humanKey} onToken={setHumanToken} />
-                    )}
                     <AnimatePresence>
                         {authStep === 'confirmPassword' && mode === "signup" && <BlurFade key="confirm-password-field" className="w-full">
                             <div className="relative w-full">

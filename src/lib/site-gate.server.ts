@@ -97,6 +97,15 @@ function signVerified(timestamp: string): string {
   return createHmac("sha256", gateSecret()).update(`verified.${timestamp}`).digest("hex");
 }
 
+/**
+ * Mark this browser verified (signed bh_verified cookie, 12h). Call after a
+ * human check succeeds — e.g. at sign-in — so later API calls don't need a
+ * fresh challenge per request. One-time verification only.
+ */
+export function markVerifiedSession() {
+  setVerifiedCookie();
+}
+
 /** Set the signed verified cookie after a successful challenge. */
 function setVerifiedCookie() {
   const ts = String(Date.now());
@@ -241,6 +250,13 @@ export function isLimitedSession(req: Request): boolean {
  * Turnstile token per request. Returns null when allowed, else 403 Response.
  */
 export async function assertVisitorAllowed(req: Request): Promise<Response | null> {
+  // One-time verification (at login, or via the site-wide gate) sets the
+  // signed bh_verified cookie: a verified browser never re-proves itself
+  // per request. Honour it before the limited-session token path — the
+  // per-request token is only the fallback for unverified limited sessions.
+  const cookieHeader = req.headers.get("cookie") ?? "";
+  const verifiedMatch = cookieHeader.match(/(?:^|;\s*)bh_verified=([^;]+)/);
+  if (verifiedMatch?.[1] && isVerifiedCookieValid(verifiedMatch[1])) return null;
   if (!isLimitedSession(req)) return null;
   const token = req.headers.get("x-turnstile-token") ?? "";
   const ok = await verifyTurnstileToken(token);
