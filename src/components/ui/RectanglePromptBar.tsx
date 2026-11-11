@@ -4,13 +4,18 @@ import { toast } from "sonner";
 import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hooks/use-build-preferences";
 import { cn } from "@/lib/utils";
 import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
+import { OWN_MODEL_OPTIONS, type OwnModelSelection } from "@/lib/own-model";
 
 // Rectangle-only prompt bar — one design everywhere a prompt is typed.
 // A plain bordered rectangle: big textarea, footer row with the real controls
 // (build type where the surface has one, build/plan, reasoning, credits,
 // + menu, mic, send/stop). No pill, no rounded box, no glow, no accent
-// picker, no model picker anywhere — the backend auto-selects the model.
-// The placeholder is always visible text, never blank.
+// picker, and no model picker — the backend auto-selects the model —
+// EXCEPT the owner-only picker below: the owner's explicit order
+// (2026-11-11) adds a model selector visible only to the owner, in the
+// workspace agent bar only. The placeholder is always visible text,
+// never blank.
+
 
 /** What the user is building. Used by the dashboard's build-type control. */
 export const BUILD_TYPE_OPTIONS: { id: string; short: string; label: string; hint: string }[] = [
@@ -59,6 +64,16 @@ export interface RectanglePromptBarProps {
   onTabAccept?: () => void;
   /** Placeholder shown while a run streams (workspace: "Anything else while you wait?"). */
   busyPlaceholder?: string;
+  /**
+   * Owner-only model picker (workspace agent only, never the public home
+   * bar). Rendered only when true AND onModelChange is set; the caller
+   * gates it on the signed-in identity being the owner. Off by default,
+   * so every other surface sees zero change.
+   */
+  showModelPicker?: boolean;
+  /** The picked model; "auto" is today's behaviour (backend auto-selects). */
+  model?: OwnModelSelection;
+  onModelChange?: (model: OwnModelSelection) => void;
   className?: string;
 }
 
@@ -86,6 +101,9 @@ export function RectanglePromptBar({
   tabAcceptText,
   onTabAccept,
   busyPlaceholder,
+  showModelPicker = false,
+  model = "auto",
+  onModelChange,
   className,
 }: RectanglePromptBarProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -399,6 +417,32 @@ export function RectanglePromptBar({
                 </button>
               ))}
             </div>
+
+            {/* Owner-only model picker — a plain monochrome select, same
+                tokens as the Build/Plan control. Only the workspace agent
+                passes showModelPicker, and only for the owner. */}
+            {showModelPicker && onModelChange && (
+              <label
+                className="flex h-8 shrink-0 items-center gap-1 border border-border/70 bg-muted/60 px-2"
+                title="Owner only — pick which model answers"
+              >
+                <span className="text-[11px] font-medium text-muted-foreground">Model</span>
+                <select
+                  aria-label="Model"
+                  value={model}
+                  onChange={(event) =>
+                    onModelChange(event.target.value as OwnModelSelection)
+                  }
+                  className="h-7 max-w-56 bg-transparent text-[12.5px] font-medium text-foreground focus:outline-none"
+                >
+                  {OWN_MODEL_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <ReasoningSwitch value={reasoning} onChange={setReasoning} />
             {footerExtra}

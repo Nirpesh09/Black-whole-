@@ -34,6 +34,8 @@ import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { detectTeachIntent, needsApproval, profileBlock, CLARIFY_THRESHOLD, type LearnedRow } from "@/lib/agent-learning";
 import { canUseModel, findModel, isOwnKeyModel } from "@/lib/ai-models";
+import { isOwnModelId, ownModelLabel } from "@/lib/own-model";
+import { runOwnModel } from "@/lib/own-model.server";
 import {
   resolveRoutedModelId,
   lastUserText as routedLastUserText,
@@ -4432,6 +4434,36 @@ export const Route = createFileRoute("/api/build-chat")({
           originalMessages: messages,
           execute: async ({ writer }) => {
             streamWriter = writer as unknown as { write: (part: unknown) => void };
+            // Owner-only own model (slice 1): when the owner picked one of
+            // his trained models in the prompt bar, answer with that model
+            // directly — a single-shot completion from its live Gradio page,
+            // NOT an agent run (the Gradio model returns plain text and
+            // cannot call tools, so it can never build or edit files).
+            // The client only sends the field for the owner, and this branch
+            // re-checks isOwner server-side, so a non-owner value is never
+            // honoured. On ANY failure (page down, timeout, bad response)
+            // fall through silently to the normal agent run — the user never
+            // sees the failure. A served answer writes a data-own-model part
+            // first: the drain treats it as a finished run (no auto-continue
+            // nudge — there is nothing to continue), and onFinish persists
+            // the text as the assistant message like any other reply.
+            if (isOwner && isOwnModelId(body.model) && lastUserText.trim()) {
+              const answer = await runOwnModel(body.model, lastUserText);
+              if (answer !== null) {
+                const label = `Answered by your own model — ${ownModelLabel(body.model)}`;
+                writer.write({
+                  type: "data-own-model",
+                  data: { model: body.model, label },
+                });
+                writer.write({ type: "text-start", id: "own-model-text" });
+                writer.write({ type: "text-delta", id: "own-model-text", delta: answer });
+                writer.write({ type: "text-end", id: "own-model-text" });
+                return;
+              }
+              console.error(
+                "[build-chat] own-model call failed, falling back to the agent run",
+              );
+            }
             writer.write({
               type: "data-classify",
               data: { intent, confidence, path: intentLabel[intent] },

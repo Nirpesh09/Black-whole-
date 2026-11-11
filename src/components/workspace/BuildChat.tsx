@@ -28,6 +28,8 @@ import { ClarificationCard, clarificationFromParts } from "@/components/agent/Cl
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import { UserMessageHeader, UserMessageMeta } from "@/components/identity/user-identity";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
+import { useIdentity } from "@/components/identity/user-identity";
+import type { OwnModelSelection } from "@/lib/own-model";
 import { CreditPill } from "@/components/agent/CreditPill";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
@@ -166,6 +168,14 @@ function Bubble({
     .map((p) => p.text)
     .join("")
     .trim();
+  // Owner-only own-model answer: a small monochrome label above the text.
+  // Only the owner can ever produce such a message (server-gated), so the
+  // label is owner-only visible by construction.
+  const ownModelPart = parts.find((p) => p.type === "data-own-model") as
+    | { data?: { label?: string } }
+    | undefined;
+  const ownModelLabel =
+    typeof ownModelPart?.data?.label === "string" ? ownModelPart.data.label : null;
 
   return (
     <div className="flex gap-2.5">
@@ -252,6 +262,11 @@ function Bubble({
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 30, mass: 0.7 }}
           >
+            {ownModelLabel && (
+              <div className="text-[11px] font-medium tracking-wide text-muted-foreground">
+                {ownModelLabel}
+              </div>
+            )}
             <BuildRunSummary parts={parts} />
             {message.id.startsWith("bg-") ? (
               <div className="flex items-center gap-1.5 pt-0.5">
@@ -329,6 +344,13 @@ export function BuildChat({
 }) {
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
+  // Owner-only model picker: the selector renders only for the owner
+  // (identity.tier === "owner" — the same tier that drives the verified
+  // owner tick). Everyone else sees the bar exactly as before, and the
+  // model field below is only ever sent for the owner.
+  const identity = useIdentity();
+  const isOwner = identity.tier === "owner";
+  const [ownModel, setOwnModel] = useState<OwnModelSelection>("auto");
   const navigate = useNavigate();
   const heroAvatar = useMemo(() => avatarForProject(projectId), [projectId]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -356,8 +378,12 @@ export function BuildChat({
       mode: modeRef.current,
       reasoning,
       isGame: isGame ? true : undefined,
+      // Owner-only: when the owner picked one of his own models, the
+      // server answers with that model directly (build-chat short-circuit).
+      // "auto" sends nothing — today's behaviour, backend auto-selects.
+      model: isOwner && ownModel !== "auto" ? ownModel : undefined,
     }),
-    [projectId, reasoning, isGame],
+    [projectId, reasoning, isGame, isOwner, ownModel],
   );
 
   const {
@@ -808,6 +834,9 @@ export function BuildChat({
           onModeChange={setBuildMode}
           reasoning={reasoning}
           onReasoningChange={setReasoning}
+          showModelPicker={isOwner}
+          model={ownModel}
+          onModelChange={setOwnModel}
           footerExtra={<CreditPill />}
           plusMenu={
             <ComposerPlusMenu

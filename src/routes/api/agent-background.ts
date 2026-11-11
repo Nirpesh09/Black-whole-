@@ -334,6 +334,8 @@ function mapStreamEvent(
       const cmds = Number(d.commandsRun ?? 0);
       return `✓ Finished — ${files} file${files === 1 ? "" : "s"} changed · ${cmds} command${cmds === 1 ? "" : "s"}`;
     }
+    case "data-own-model":
+      return "✓ Answered with your own model";
     case "data-machine": {
       const cmds = ((d.commands as unknown[]) ?? []).length;
       return cmds > 0
@@ -570,6 +572,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let currentStep = opts.resumeTimeline?.length ? "Resuming…" : "Starting…";
   let lastFlush = 0;
   let sawSummary = false;
+  /** build-chat's own-model branch served this round's answer. */
+  let ownModelServed = false;
   /** Shape of the latest data-summary: files changed + commands run. */
   let summaryFiles = 0;
   let summaryCommands = 0;
@@ -779,6 +783,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
                   : null,
             };
           }
+          // Owner-only own model: build-chat answered with the owner's
+          // trained model (plain text, no tools, no summary). A clean
+          // stream end is a finished run — never nudge it to "continue".
+          if (evt?.type === "data-own-model") {
+            ownModelServed = true;
+          }
           // The agent's real task list (update_tasks): keep it on the run
           // record so the floating task card above the prompt bar renders
           // the live state, not a text approximation.
@@ -903,6 +913,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         runError = null;
         streamDropped = false;
         sawSummary = false;
+        ownModelServed = false;
         summaryFiles = 0;
         summaryCommands = 0;
         await flush(true);
@@ -923,7 +934,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
 
     const totalNudges = (progress.totalNudges as number | undefined) ?? 0;
     const terminal =
-      (sawSummary && !isEmptyBuildSummary()) || runError || streamDropped
+      (sawSummary && !isEmptyBuildSummary()) || ownModelServed || runError || streamDropped
         ? true
         : // A stream that ended cleanly but with no summary and no error means
           // the agent stopped mid-task — nudge it to finish (Lovable/Replit
@@ -987,7 +998,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
   // stopped (or otherwise terminal) record with completed/failed/paused.
   const current = await getAgentRun(runId).catch(() => null);
   if (!current || current.status === "running") {
-    if (sawSummary && !isEmptyBuildSummary()) {
+    if ((sawSummary && !isEmptyBuildSummary()) || ownModelServed) {
       pushLine("✓ Run complete");
       await settleRunCredits(runId);
       // The class price paid for starting the run; the meter pays for the work
