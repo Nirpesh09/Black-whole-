@@ -35,9 +35,10 @@ function createSupabaseAdminClient() {
   // it left the admin client on a different project than the service key,
   // so every admin call failed with "unrecognized JWT kid".
   const SUPABASE_URL = process.env.SUPABASE_URL;
-  // Prefer the Lovable-managed service key; BW_SERVICE_ROLE_KEY stays as an
-  // explicit override for local/self-hosted runs.
-  const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
+  // BW_SERVICE_ROLE_KEY first: Lovable injects its own managed
+  // SUPABASE_SERVICE_ROLE_KEY, which points at the wrong (paused) project —
+  // the verified BW_ secret must win.
+  const SUPABASE_SERVICE_ROLE_KEY = (process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [
