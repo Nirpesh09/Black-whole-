@@ -37,6 +37,61 @@ const ULTRA_PACK_CREDITS = 3;
 const CREDIT_PACK_AMOUNT = 500; // $5 one-time
 const CREDIT_PACK_CREDITS = 150;
 
+// Selectable credit packs (src/lib/credit-packs.ts is the source of truth;
+// this edge function is standalone Deno, so the USD-cent amounts are
+// copied here and must stay in sync). Normal: $0.0333 per build credit
+// (the 150/$5 CREDIT_PACK rate). Fable: $1 per $1 of Fable use.
+// NOTE: Stripe rejects charges under $0.50, so the Normal 2/5/10 packs
+// ($0.07/$0.17/$0.33) cannot complete on Stripe — Razorpay is the working
+// rail for them. Fable packs ($2/$5/$10) work on both rails.
+const SELECTABLE_PACKS: Record<
+  string,
+  { amount: number; credits: number; pack: string; name: string; description: string }
+> = {
+  normal_2: {
+    amount: 7,
+    credits: 2,
+    pack: "normal_credits",
+    name: "2 Normal credits",
+    description: "2 build credits for AI website builds. They never expire.",
+  },
+  normal_5: {
+    amount: 17,
+    credits: 5,
+    pack: "normal_credits",
+    name: "5 Normal credits",
+    description: "5 build credits for AI website builds. They never expire.",
+  },
+  normal_10: {
+    amount: 33,
+    credits: 10,
+    pack: "normal_credits",
+    name: "10 Normal credits",
+    description: "10 build credits for AI website builds. They never expire.",
+  },
+  fable_2: {
+    amount: 200,
+    credits: 2,
+    pack: "fable_credits",
+    name: "2 Fable credits",
+    description: "$2 of Fable use (Fable 5, 5.1 or 5.2), on top of the $2 monthly allowance.",
+  },
+  fable_5: {
+    amount: 500,
+    credits: 5,
+    pack: "fable_credits",
+    name: "5 Fable credits",
+    description: "$5 of Fable use (Fable 5, 5.1 or 5.2), on top of the $2 monthly allowance.",
+  },
+  fable_10: {
+    amount: 1000,
+    credits: 10,
+    pack: "fable_credits",
+    name: "10 Fable credits",
+    description: "$10 of Fable use (Fable 5, 5.1 or 5.2), on top of the $2 monthly allowance.",
+  },
+};
+
 // Resolve a usable price ID for the Pro plan: explicit price, configured
 // price, or the default price of the configured product.
 async function resolveProPriceId(bodyPriceId?: string): Promise<string> {
@@ -109,7 +164,41 @@ Deno.serve(async (req) => {
 
     let session;
 
-    if (plan === "credit_pack") {
+    const selectable = SELECTABLE_PACKS[plan];
+    if (selectable) {
+      // One-time selectable credit pack (Normal or Fable), fulfilled by the webhook.
+      session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        mode: "payment",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: selectable.amount,
+              product_data: {
+                name: `${selectable.name} — Black Whole`,
+                description: selectable.description,
+              },
+            },
+          },
+        ],
+        metadata: {
+          supabase_user_id: user.id,
+          pack: selectable.pack,
+          credits: String(selectable.credits),
+        },
+        payment_intent_data: {
+          metadata: {
+            supabase_user_id: user.id,
+            pack: selectable.pack,
+            credits: String(selectable.credits),
+          },
+        },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+    } else if (plan === "credit_pack") {
       // One-time top-up: build credits, fulfilled by the webhook.
       session = await stripe.checkout.sessions.create({
         customer: customerId,

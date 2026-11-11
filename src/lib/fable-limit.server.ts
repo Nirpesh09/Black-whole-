@@ -11,6 +11,16 @@
 // fable_period, migration 20261111000000_fable_spend.sql), following the
 // ultra_balance / ultra_period pattern in premium.functions.ts.
 //
+// Purchased Fable credit (migration 20261111000001_fable_purchased.sql)
+// lives in the same row as fable_purchased_usd_microcents: a persistent
+// balance in micro-dollars that NEVER expires and never resets. Each month
+// the user's effective allowance is the $2 base PLUS whatever purchased
+// balance remains; spend above the $2 base draws the purchased balance
+// down, spend within the base does not touch it. So a user who buys $2 of
+// Fable credit has a $4 cap that month, and any of the purchased $2 they
+// do not use survives into later months until Fable spend above the base
+// consumes it.
+//
 // The dollar figure is an ESTIMATE, not Coarena's own billing: Coarena's
 // chat responses report tokens, not dollars. The rate below is derived
 // from the live test on 2026-11-11 (22 prompt + 4 completion tokens cost
@@ -37,6 +47,7 @@ function thisMonth(): string {
 type FableRow = {
   fable_usd_microcents?: number | null;
   fable_period?: string | null;
+  fable_purchased_usd_microcents?: number | null;
 };
 
 /** Micro-dollars of Fable use this calendar month (0 when the period rolled over). */
@@ -56,12 +67,82 @@ export async function getFableSpendMicrocents(userId: string): Promise<number> {
   }
 }
 
+/** Remaining purchased Fable balance in micro-dollars (0 when the
+ *  migration has not run yet, the row is missing, or storage fails). */
+export async function getFablePurchasedMicrocents(userId: string): Promise<number> {
+  try {
+    const { data } = await supabaseAdmin
+      .from("credits")
+      .select("fable_purchased_usd_microcents")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const row = (data ?? null) as FableRow | null;
+    return Math.max(0, row?.fable_purchased_usd_microcents ?? 0);
+  } catch (e) {
+    console.error("[fable-limit] purchased read failed", e);
+    return 0;
+  }
+}
+
+/** Effective Fable allowance this month in micro-dollars: the $2 base
+ *  plus whatever purchased balance remains. */
+export async function getFableEffectiveLimitMicrocents(userId: string): Promise<number> {
+  const purchased = await getFablePurchasedMicrocents(userId);
+  return FABLE_MONTHLY_LIMIT_MICROCENTS + purchased;
+}
+
 /** True when the user may still use Fable this month (key configured + under the cap). */
 export async function isFableAllowed(userId: string): Promise<boolean> {
   if (!getCoarenaKey()) return false;
   if (isCoarenaExhaustedToday()) return false;
-  const spent = await getFableSpendMicrocents(userId);
-  return spent < FABLE_MONTHLY_LIMIT_MICROCENTS;
+  const [spent, limit] = await Promise.all([
+    getFableSpendMicrocents(userId),
+    getFableEffectiveLimitMicrocents(userId),
+  ]);
+  return spent < limit;
+}
+
+/**
+ * Add purchased Fable credit (fulfilment for a paid Fable pack). The
+ * balance never expires and never resets — it adds to the effective
+ * allowance of every month until Fable spend above the $2 base draws it
+ * down. Returns true when the grant landed; callers log a false return —
+ * a paid purchase that does not land is a failed fulfilment.
+ */
+export async function addFablePurchasedMicrocents(
+  userId: string,
+  microcents: number,
+): Promise<boolean> {
+  try {
+    const amount = Math.max(0, Math.floor(microcents));
+    if (amount <= 0) return false;
+    const { data } = await supabaseAdmin
+      .from("credits")
+      .select("fable_purchased_usd_microcents")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const row = (data ?? null) as FableRow | null;
+    const prior = row?.fable_purchased_usd_microcents ?? 0;
+    if (!row) {
+      const { error } = await supabaseAdmin
+        .from("credits")
+        .insert({
+          user_id: userId,
+          fable_purchased_usd_microcents: amount,
+        } as never);
+      if (error) throw error;
+      return true;
+    }
+    const { error } = await supabaseAdmin
+      .from("credits")
+      .update({ fable_purchased_usd_microcents: prior + amount } as never)
+      .eq("user_id", userId);
+    if (error) throw error;
+    return true;
+  } catch (e) {
+    console.error("[fable-limit] purchased grant failed", e);
+    return false;
+  }
 }
 
 /** Record one served Fable call's tokens against the user's monthly limit. Never throws. */
@@ -100,6 +181,28 @@ export async function recordFableUsage(
         fable_period: period,
       } as never)
       .eq("user_id", userId);
+    // Draw down the purchased balance for the part of this call's cost
+    // that sits above the $2 base. Separate best-effort update: if the
+    // purchased column does not exist yet (migration not applied), the
+    // spend above is still recorded and the cap simply stays at $2.
+    const aboveBaseNow = Math.max(0, prior + microcents - FABLE_MONTHLY_LIMIT_MICROCENTS);
+    const aboveBaseBefore = Math.max(0, prior - FABLE_MONTHLY_LIMIT_MICROCENTS);
+    const drawdown = aboveBaseNow - aboveBaseBefore;
+    if (drawdown > 0) {
+      try {
+        const purchased = await getFablePurchasedMicrocents(userId);
+        if (purchased > 0) {
+          await supabaseAdmin
+            .from("credits")
+            .update({
+              fable_purchased_usd_microcents: Math.max(0, purchased - drawdown),
+            } as never)
+            .eq("user_id", userId);
+        }
+      } catch (e) {
+        console.error("[fable-limit] purchased drawdown failed", e);
+      }
+    }
   } catch (e) {
     console.error("[fable-limit] record failed", e);
   }

@@ -10,7 +10,9 @@ import { toast } from "sonner";
 import { loadRazorpayCheckout } from "@/hooks/useRazorpay";
 import { supabase } from "@/integrations/supabase/client";
 
-export type CheckoutTarget = "pro" | "premium" | "credit_pack";
+import type { CreditPackId } from "@/lib/credit-packs";
+
+export type CheckoutTarget = "pro" | "premium" | "credit_pack" | CreditPackId;
 
 type OrderResponse = {
   orderId?: string;
@@ -117,7 +119,11 @@ export function useCheckout() {
         throw err;
       });
       if (razorpay === "paid") {
-        toast.success("Payment received. Your plan is active.");
+        const isCredit =
+          plan === "credit_pack" || plan.startsWith("normal_") || plan.startsWith("fable_");
+        toast.success(
+          isCredit ? "Payment received. Your credits are added." : "Payment received. Your plan is active.",
+        );
         window.location.href = "/success";
         return;
       }

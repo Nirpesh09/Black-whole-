@@ -14,33 +14,97 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { CREDIT_PACKS, type CreditPackId } from "@/lib/credit-packs";
 
 declare const process: { env: Record<string, string | undefined> };
 
-export type CheckoutTarget = "pro" | "premium" | "credit_pack";
+export type CheckoutTarget = "pro" | "premium" | "credit_pack" | CreditPackId;
 
-/** Target → INR paise, membership months, and credits granted. */
+/**
+ * Target → INR paise, membership months, and credits granted.
+ * `kind` marks what the purchase grants: a plan ("pro"/"premium"), build
+ * credits ("normal"), or Fable dollars ("fable"). `fableUsd` is whole
+ * dollars of Fable use for fable packs. Amounts for the selectable packs
+ * come from credit-packs.ts (single source of truth) — Normal at ₹1 per
+ * build credit (the live credit_pack rate, ₹299 for 300), Fable at ₹90
+ * per $1 of Fable use.
+ */
 export const RAZORPAY_CATALOGUE: Record<
   CheckoutTarget,
-  { label: string; amount: number; months: number; credits: number }
+  {
+    label: string;
+    amount: number;
+    months: number;
+    credits: number;
+    kind?: "plan" | "normal" | "fable";
+    fableUsd?: number;
+  }
 > = {
   pro: {
     label: "Black Whole Pro",
     amount: Number(process.env["RAZORPAY_PRICE_PRO"] ?? 79_900), // ₹799
     months: 1,
     credits: 300,
+    kind: "plan",
   },
   premium: {
     label: "Black Whole Premium",
     amount: Number(process.env["RAZORPAY_PRICE_PREMIUM"] ?? 149_900), // ₹1,499
     months: 1,
     credits: 1_000,
+    kind: "plan",
   },
   credit_pack: {
     label: "Build credits top-up",
     amount: Number(process.env["RAZORPAY_PRICE_CREDIT_PACK"] ?? 29_900), // ₹299
     months: 0,
     credits: 300,
+    kind: "normal",
+  },
+  normal_2: {
+    label: "2 Normal credits",
+    amount: CREDIT_PACKS.normal_2.inrPaise,
+    months: 0,
+    credits: 2,
+    kind: "normal",
+  },
+  normal_5: {
+    label: "5 Normal credits",
+    amount: CREDIT_PACKS.normal_5.inrPaise,
+    months: 0,
+    credits: 5,
+    kind: "normal",
+  },
+  normal_10: {
+    label: "10 Normal credits",
+    amount: CREDIT_PACKS.normal_10.inrPaise,
+    months: 0,
+    credits: 10,
+    kind: "normal",
+  },
+  fable_2: {
+    label: "2 Fable credits",
+    amount: CREDIT_PACKS.fable_2.inrPaise,
+    months: 0,
+    credits: 2,
+    kind: "fable",
+    fableUsd: 2,
+  },
+  fable_5: {
+    label: "5 Fable credits",
+    amount: CREDIT_PACKS.fable_5.inrPaise,
+    months: 0,
+    credits: 5,
+    kind: "fable",
+    fableUsd: 5,
+  },
+  fable_10: {
+    label: "10 Fable credits",
+    amount: CREDIT_PACKS.fable_10.inrPaise,
+    months: 0,
+    credits: 10,
+    kind: "fable",
+    fableUsd: 10,
   },
 };
 
@@ -149,7 +213,10 @@ export async function fulfilRazorpayPayment(args: {
     reason: `${marker} fulfilled ${args.target}${args.amount ? ` · ₹${(args.amount / 100).toFixed(2)}` : ""}`,
   });
 
-  if (args.target === "credit_pack") {
+  // Build-credit top-ups: the legacy 300-credit pack and the selectable
+  // Normal packs (2 / 5 / 10). One-time payment, topped-up credits never
+  // expire and are never taken away by the monthly refresh.
+  if (entry.kind === "normal") {
     const { data: row } = await supabaseAdmin
       .from("credits")
       .select("balance")
@@ -165,6 +232,34 @@ export async function fulfilRazorpayPayment(args: {
       reason: `Top-up purchase (Razorpay ${args.paymentId.slice(-8)})`,
     });
     return { granted: true, reason: "credit-pack" };
+  }
+
+  // Fable-credit top-ups: selectable Fable packs (2 / 5 / 10). The dollars
+  // add to the buyer's Fable allowance on top of the $2 monthly base and
+  // never expire (see fable-limit.server.ts). The marker above is already
+  // written, matching the existing credit-pack flow: if this grant fails
+  // it is logged loudly and needs manual reconciliation — a retry would
+  // hit the marker, exactly as for a failed build-credit grant today.
+  if (entry.kind === "fable") {
+    const { addFablePurchasedMicrocents } = await import("@/lib/fable-limit.server");
+    const granted = await addFablePurchasedMicrocents(
+      args.userId,
+      (entry.fableUsd ?? 0) * 1_000_000,
+    );
+    if (!granted) {
+      console.error("[razorpay] fable grant failed", {
+        userId: args.userId,
+        target: args.target,
+        paymentId: args.paymentId,
+      });
+      return { granted: false, reason: "fable-grant-failed" };
+    }
+    await supabaseAdmin.from("credit_ledger").insert({
+      user_id: args.userId,
+      delta: 0,
+      reason: `Fable credit purchase (Razorpay ${args.paymentId.slice(-8)}) · $${entry.fableUsd} Fable use`,
+    });
+    return { granted: true, reason: "fable-credit" };
   }
 
   const until = new Date();

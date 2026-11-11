@@ -2,6 +2,7 @@ import { Check, Loader2, Sparkles, Zap, Crown } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
+import { BuyCredits } from "@/components/premium/BuyCredits";
 import { WARP_PLANS, CREDIT_PACK } from "@/lib/plans";
 
 export type PremiumReason = "plan" | "credits" | "pro";
@@ -113,6 +114,10 @@ export function PremiumModal({
               </div>
             );
           })}
+        </div>
+
+        <div className="mx-6 mb-4">
+          <BuyCredits />
         </div>
 
         <div className="mx-6 mb-6 flex flex-col gap-3 rounded-2xl border border-border bg-muted/40 p-5 sm:flex-row sm:items-center sm:justify-between">

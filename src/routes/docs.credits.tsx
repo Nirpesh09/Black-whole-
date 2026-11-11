@@ -81,11 +81,84 @@ function Credits() {
         Auto — nothing else changes. The $2 figure is an estimate from the tokens a reply uses,
         not a metered bill.
       </P>
+      <P>
+        Need more Fable than the monthly $2? Buy <strong>Fable credit</strong> from the Premium
+        section (see{" "}
+        <a href="#buying-credits" className="font-medium text-[#B23A18] underline">
+          Buying credits
+        </a>{" "}
+        below): 1 Fable credit is $1 of Fable use, added on top of the $2 base allowance for
+        the current month. Bought Fable credit never expires — what you do not use carries
+        into later months until Fable spend above the $2 base uses it up.
+      </P>
       <Note title="Two honest limits">
         The Fable models run through a shared platform key with a $5 daily allowance across all
         users, so on a busy day Fable can run out before your $2 does — the agent then just
         continues on Auto. And the provider stores prompts and replies and may use chats for
         training, so never send passwords, keys, or personal details in a Fable run.
+      </Note>
+
+      <H2 id="buying-credits">Buying credits</H2>
+      <P>
+        Out of credits mid-month? Buy more from the Premium section, on the pricing page or
+        in the upgrade popup. There are two kinds of credit, and you pick how much you want
+        before you pay — the price is always shown first, and nothing is charged until you
+        confirm in checkout. Buying credits never changes the agent by itself: picking no
+        Fable model still means Auto, exactly as today.
+      </P>
+      <Table
+        head={["Credit", "What 1 credit buys", "Who can buy it", "Never expires?"]}
+        rows={[
+          [
+            "Normal credit",
+            "1 build credit — questions, edits and builds, like your monthly allotment",
+            "Premium and Ultra users",
+            "Yes",
+          ],
+          [
+            "Fable credit",
+            "$1 of Fable use (Fable 5, 5.1 or 5.2), on top of the $2 monthly base",
+            "Ultra users only",
+            "Yes — unused bought credit carries over",
+          ],
+        ]}
+      />
+      <P>
+        Normal credit is for Premium and Ultra users; Fable credit is only for Ultra users
+        right now (Premium members get Ultra access). If you cannot use a type, its Buy
+        button is disabled with the reason shown — you will never see a buy button that
+        does nothing.
+      </P>
+      <H3>Amounts — Level 1 is the highest</H3>
+      <P>
+        The amount selector has three levels. Level 1 is the highest amount; the default is
+        Level 3 (2 credits).
+      </P>
+      <Table
+        head={["Level", "Credits", "Normal price", "Fable price"]}
+        rows={[
+          ["Level 1", "10", "$0.33", "$10.00"],
+          ["Level 2", "5", "$0.17", "$5.00"],
+          ["Level 3 (default)", "2", "$0.07", "$2.00"],
+        ]}
+      />
+      <P>
+        Normal credit is priced at the standard top-up rate (150 build credits for $5).
+        Fable credit is $1 per credit, so the default 2 credits is $2 — exactly the monthly
+        Fable allowance. Indian payments go through Razorpay (UPI, cards, netbanking) and are
+        charged in rupees at the same rates: Normal ₹1 per credit (₹2 / ₹5 / ₹10), Fable ₹90
+        per $1 of Fable use (₹180 / ₹450 / ₹900).
+      </P>
+      <P>
+        The older 150 build credits for $5 top-up is still there on the pricing page and the
+        usage page — it is the same Normal credit, just a bigger pack.
+      </P>
+      <Note title="Fable credit and the shared daily key">
+        Bought Fable credit is still subject to the shared platform key&rsquo;s $5 daily
+        allowance across all users: on a busy day Fable can run out before your balance does,
+        and the agent then just continues on Auto. Your bought balance itself is not lost —
+        it stays for the next day. And the provider stores prompts and replies and may use
+        chats for training, so never send passwords, keys, or personal details in a Fable run.
       </Note>
 
       <H2 id="topups">Top-ups</H2>
@@ -102,10 +175,11 @@ function Credits() {
 
       <H2 id="billing">Billing</H2>
       <P>
-        Payments run through Stripe. Black Whole never receives or stores your card number — the
-        card details are entered on Stripe&rsquo;s own payment page and stay with Stripe. Your
-        plan updates automatically when Stripe confirms the payment, usually within a few
-        seconds.
+        Payments run through Razorpay first (UPI, cards, netbanking and wallets — your bank
+        details are entered on Razorpay&rsquo;s own checkout page and stay with Razorpay), with
+        Stripe as the fallback where Razorpay is not set up. Black Whole never receives or
+        stores your card number. Your plan or credits update automatically when the payment
+        is confirmed, usually within a few seconds.
       </P>
       <H3>Cancelling</H3>
       <P>

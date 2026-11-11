@@ -11,6 +11,7 @@ import {
   razorpayConfigured,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
+import { isCreditPackId } from "@/lib/credit-packs";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -43,7 +44,13 @@ export const Route = createFileRoute("/api/razorpay-order")({
         let target: CheckoutTarget = "pro";
         try {
           const body = (await request.json()) as { target?: string };
-          if (body.target === "premium" || body.target === "credit_pack") target = body.target;
+          if (
+            body.target === "premium" ||
+            body.target === "credit_pack" ||
+            isCreditPackId(body.target)
+          ) {
+            target = body.target as CheckoutTarget;
+          }
         } catch {
           return json({ error: "Bad request." }, 400);
         }

@@ -43,6 +43,51 @@ async function addBuildCredits(sb: any, userId: string, amount: number) {
   });
 }
 
+/**
+ * Adds purchased Fable credit (whole dollars → micro-dollars). The balance
+ * never expires; each month the effective Fable allowance is the $2 base
+ * plus whatever purchased balance remains (see fable-limit.server.ts).
+ * Inline here because this edge function is standalone Deno.
+ */
+async function addFablePurchased(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  sb: any,
+  userId: string,
+  dollars: number,
+): Promise<boolean> {
+  try {
+    const microcents = Math.max(0, Math.floor(dollars)) * 1_000_000;
+    if (microcents <= 0) return false;
+    const { data } = await sb
+      .from("credits")
+      .select("fable_purchased_usd_microcents")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const current =
+      (data as { fable_purchased_usd_microcents?: number } | null)
+        ?.fable_purchased_usd_microcents ?? 0;
+    const { error } = data
+      ? await sb
+          .from("credits")
+          .update({ fable_purchased_usd_microcents: current + microcents })
+          .eq("user_id", userId)
+      : await sb
+          .from("credits")
+          .insert({ user_id: userId, fable_purchased_usd_microcents: microcents });
+    if (error) throw error;
+    await sb.from("credit_ledger").insert({
+      user_id: userId,
+      delta: 0,
+      reason: `Fable credit purchase · $${dollars} Fable use`,
+      kind: "purchase",
+    });
+    return true;
+  } catch (e) {
+    console.error("[stripe-webhook] fable grant failed", e);
+    return false;
+  }
+}
+
 /** Adds Ultra runs to a user's balance (used for both Premium and top-ups). */
 async function addUltraCredits(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,6 +142,21 @@ Deno.serve(async (req) => {
       const uid = s.metadata?.supabase_user_id;
       const credits = Number(s.metadata?.credits ?? 0);
       if (uid && credits > 0) await addBuildCredits(sb, uid, credits);
+    }
+    // One-time selectable Normal credit pack (build credits, 2 / 5 / 10).
+    if (s.mode === "payment" && s.metadata?.pack === "normal_credits") {
+      const uid = s.metadata?.supabase_user_id;
+      const credits = Number(s.metadata?.credits ?? 0);
+      if (uid && credits > 0) await addBuildCredits(sb, uid, credits);
+    }
+    // One-time selectable Fable credit pack ($1 of Fable use per credit).
+    if (s.mode === "payment" && s.metadata?.pack === "fable_credits") {
+      const uid = s.metadata?.supabase_user_id;
+      const credits = Number(s.metadata?.credits ?? 0);
+      if (uid && credits > 0) {
+        const ok = await addFablePurchased(sb, uid, credits);
+        if (!ok) console.error("[stripe-webhook] fable grant failed", { uid, credits });
+      }
     }
     // One-time Ultra top-up (legacy).
     if (s.mode === "payment" && s.metadata?.pack === "ultra") {

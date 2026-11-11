@@ -13,6 +13,7 @@ import {
   verifyPaymentSignature,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
+import { isCreditPackId } from "@/lib/credit-packs";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -55,8 +56,10 @@ export const Route = createFileRoute("/api/razorpay-verify")({
         const paymentId = body.razorpay_payment_id ?? "";
         const signature = body.razorpay_signature ?? "";
         const target: CheckoutTarget =
-          body.target === "premium" || body.target === "credit_pack"
-            ? body.target
+          body.target === "premium" ||
+          body.target === "credit_pack" ||
+          isCreditPackId(body.target)
+            ? (body.target as CheckoutTarget)
             : body.target === "pro"
               ? "pro"
               : "pro";

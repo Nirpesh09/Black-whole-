@@ -10,17 +10,27 @@ export const getFableStatus = createServerFn({ method: "GET" })
     const { getCoarenaKey } = await import("@/lib/ai-gateway.server");
     const {
       getFableSpendMicrocents,
+      getFablePurchasedMicrocents,
+      getFableEffectiveLimitMicrocents,
       isCoarenaExhaustedToday,
-      FABLE_MONTHLY_LIMIT_MICROCENTS,
     } = await import("@/lib/fable-limit.server");
     const keyConfigured = !!getCoarenaKey();
-    const spentMicrocents = keyConfigured ? await getFableSpendMicrocents(userId) : 0;
+    const [spentMicrocents, purchasedMicrocents, limitMicrocents] = keyConfigured
+      ? await Promise.all([
+          getFableSpendMicrocents(userId),
+          getFablePurchasedMicrocents(userId),
+          getFableEffectiveLimitMicrocents(userId),
+        ])
+      : [0, 0, FABLE_MONTHLY_LIMIT_USD * 1_000_000];
     return {
       keyConfigured,
-      /** Under the $2 monthly cap (and key configured). */
-      allowed: keyConfigured && spentMicrocents < FABLE_MONTHLY_LIMIT_MICROCENTS,
+      /** Under the effective monthly cap ($2 base + purchased balance). */
+      allowed: keyConfigured && spentMicrocents < limitMicrocents,
       spentUsd: Math.round((spentMicrocents / 1_000_000) * 100) / 100,
-      limitUsd: FABLE_MONTHLY_LIMIT_USD,
+      /** Effective limit this month, $2 base + purchased balance. */
+      limitUsd: Math.round((limitMicrocents / 1_000_000) * 100) / 100,
+      /** Purchased Fable credit still unused. */
+      purchasedUsd: Math.round((purchasedMicrocents / 1_000_000) * 100) / 100,
       exhaustedToday: isCoarenaExhaustedToday(),
     };
   });

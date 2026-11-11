@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Sparkles, Loader2, Crown, ShieldCheck, Zap, ChevronDo
 import { WarpWordmark } from "@/components/WarpLogo";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
+import { BuyCredits } from "@/components/premium/BuyCredits";
 import { WARP_PLANS, CREDIT_PACK } from "@/lib/plans";
 
 export const Route = createFileRoute("/pricing")({
@@ -157,6 +158,12 @@ function PricingPage() {
                   </li>
                 ))}
               </ul>
+
+              {premium && (
+                <div className="mt-6">
+                  <BuyCredits />
+                </div>
+              )}
 
               {plan.id === "free" ? (
                 <Link
