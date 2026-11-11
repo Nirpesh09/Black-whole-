@@ -930,6 +930,7 @@ export function BuildChat({
           showModelPicker={isOwner}
           model={ownModel}
           onModelChange={setOwnModel}
+          dropUp
           footerExtra={<CreditPill />}
           plusMenu={
             <ComposerPlusMenu

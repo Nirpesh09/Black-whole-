@@ -355,7 +355,7 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 400, damping: 28 }}
             className={cn(
-              "absolute right-0 z-50 w-80 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl",
+              "absolute left-0 z-50 w-80 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl",
               dropUp ? "bottom-12" : "top-12",
             )}
           >

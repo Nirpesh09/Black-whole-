@@ -59,11 +59,19 @@ export function ReasoningSwitch({
   value,
   onChange,
   align = "left",
+  dropUp = false,
   className = "",
 }: {
   value: ReasoningLevel;
   onChange: (level: ReasoningLevel) => void;
   align?: "left" | "right";
+  /**
+   * Opens the menu upward instead of downward — for buttons that sit at
+   * the bottom of the viewport (workspace prompt bar footer), where a
+   * downward menu would render below the screen edge. Default false:
+   * every other surface opens downward as before.
+   */
+  dropUp?: boolean;
   className?: string;
 }) {
   const { isPro, isPremium, loading } = useSubscription();
@@ -124,9 +132,9 @@ export function ReasoningSwitch({
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             role="listbox"
             aria-label="Reasoning level"
-            className={`absolute z-50 mt-2 w-[300px] overflow-hidden border border-border bg-popover p-1.5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.45)] ${
-              align === "right" ? "right-0" : "left-0"
-            }`}
+            className={`absolute z-50 w-[300px] overflow-hidden border border-border bg-popover p-1.5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.45)] ${
+              dropUp ? "bottom-full mb-2" : "mt-2"
+            } ${align === "right" ? "right-0" : "left-0"}`}
           >
             <p className="px-2.5 pb-1.5 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Reasoning depth

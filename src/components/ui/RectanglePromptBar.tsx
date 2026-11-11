@@ -74,6 +74,12 @@ export interface RectanglePromptBarProps {
   /** The picked model; "auto" is today's behaviour (backend auto-selects). */
   model?: OwnModelSelection;
   onModelChange?: (model: OwnModelSelection) => void;
+  /**
+   * Opens the reasoning menu upward — set by bottom-docked bars (the
+   * workspace agent), where a downward menu would fall below the viewport
+   * edge. Default false: home and dashboard bars open downward as before.
+   */
+  dropUp?: boolean;
   className?: string;
 }
 
@@ -104,6 +110,7 @@ export function RectanglePromptBar({
   showModelPicker = false,
   model = "auto",
   onModelChange,
+  dropUp = false,
   className,
 }: RectanglePromptBarProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -444,7 +451,7 @@ export function RectanglePromptBar({
               </label>
             )}
 
-            <ReasoningSwitch value={reasoning} onChange={setReasoning} />
+            <ReasoningSwitch value={reasoning} onChange={setReasoning} dropUp={dropUp} />
             {footerExtra}
             {plusMenu}
           </div>
