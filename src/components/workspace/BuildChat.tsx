@@ -268,7 +268,7 @@ function Bubble({
               </div>
             )}
             <BuildRunSummary parts={parts} />
-            {message.id.startsWith("bg-") ? (
+            {message.id.startsWith("__bg") ? (
               <div className="flex items-center gap-1.5 pt-0.5">
                 <CopyMessageButton text={plainText} />
                 <RunDuration startedAt={startedAt} />
@@ -325,6 +325,8 @@ export function BuildChat({
   onVerifiedEdit,
   onActivityChange,
   isGame,
+  previewErrors,
+  onDismissPreviewErrors,
 }: {
   projectId: string;
   /** Sent automatically once for a brand-new project. */
@@ -341,6 +343,9 @@ export function BuildChat({
   onVerifiedEdit?: () => void;
   onActivityChange?: (activity: Activity) => void;
   isGame?: boolean;
+  /** Errors the live preview reported since it last loaded. */
+  previewErrors?: PreviewError[];
+  onDismissPreviewErrors?: () => void;
 }) {
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -371,9 +376,14 @@ export function BuildChat({
 
   // Background-first chat: the agent runs server-side even if the tab closes.
   // getBody mirrors the old DefaultChatTransport payload for /api/build-chat.
+  // The preview's current errors ride along with every message, so the
+  // agent sees what the user sees (as untrusted page data, server-side).
+  const previewErrorsRef = useRef<PreviewError[]>([]);
+  previewErrorsRef.current = previewErrors ?? [];
   const getBody = useCallback(
     (msgs: UIMessage[]) => ({
       messages: msgs,
+      previewErrors: previewErrorsRef.current.length ? previewErrorsRef.current.slice(0, 12) : undefined,
       projectId,
       mode: modeRef.current,
       reasoning,
@@ -400,6 +410,51 @@ export function BuildChat({
     queuedPrompt,
     clearQueuedPrompt,
   } = useBackgroundChat({ projectId, getBody });
+
+  // Saved thumbs for this project, so ratings stay lit after a reload.
+  const listRatings = useServerFn(listAgentRatings);
+  const ratingsQuery = useQuery({
+    queryKey: ["agent-ratings", projectId],
+    queryFn: () => listRatings({ data: { projectId } }),
+    enabled: historyLoaded && !isGame,
+    staleTime: 60_000,
+  });
+  const ratings = ratingsQuery.data?.ratings ?? {};
+
+  // One place every attachment path goes through (picker, paste, drop):
+  // size-capped so a huge file can never stall the send.
+  const addAttachments = useCallback((incoming: File[]) => {
+    const MAX_IMAGE = 10 * 1024 * 1024;
+    const MAX_OTHER = 2 * 1024 * 1024;
+    const ok: File[] = [];
+    const skipped: string[] = [];
+    for (const f of incoming) {
+      const limit = f.type.startsWith("image/") ? MAX_IMAGE : MAX_OTHER;
+      if (f.size > limit) skipped.push(f.name || "file");
+      else ok.push(f);
+    }
+    if (skipped.length) {
+      toast.error(
+        `${skipped.length === 1 ? skipped[0] : `${skipped.length} files`} too large — images up to 10 MB, other files up to 2 MB.`,
+      );
+    }
+    if (ok.length) setAttachments((current) => [...current, ...ok].slice(0, 8));
+  }, []);
+  const [dragging, setDragging] = useState(false);
+
+  // Paste a screenshot or file straight into the prompt box.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (!files.length) return;
+      e.preventDefault();
+      addAttachments(files);
+    };
+    el.addEventListener("paste", onPaste);
+    return () => el.removeEventListener("paste", onPaste);
+  }, [addAttachments, historyLoaded]);
 
   // The agent's REAL task list: the latest data-tasks part across all
   // assistant messages (live synthetic message during a background run,
@@ -756,6 +811,7 @@ export function BuildChat({
             projectId={projectId}
             monochrome={!isGame}
             onUndo={undoFor(m.id)}
+            rating={ratings[m.id]}
             // Only the latest run gets a "Worked for …" duration — older
             // messages keep no stale timer.
             startedAt={m.id === messages[messages.length - 1]?.id ? runStart : undefined}
@@ -821,6 +877,43 @@ export function BuildChat({
         )}
         {/* One-slot queued prompt: sent while a run was busy, it goes out
             when that run finishes (or on "Send now" once idle). */}
+        {!isGame && !busy && previewErrors && previewErrors.length > 0 && (
+          <PreviewErrorCard
+            errors={previewErrors}
+            disabled={busy}
+            onDismiss={() => onDismissPreviewErrors?.()}
+            onFix={() => {
+              setRunStart(Date.now());
+              void sendMessage({
+                text: previewFixPrompt(previewErrors),
+                displayText: "Fix the errors in my preview",
+              });
+              onDismissPreviewErrors?.();
+            }}
+          />
+        )}
+        <div
+          className="relative"
+          onDragOver={(e) => {
+            if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+            e.preventDefault();
+            if (!dragging) setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.files.length) return;
+            e.preventDefault();
+            setDragging(false);
+            addAttachments(Array.from(e.dataTransfer.files));
+          }}
+        >
+          {dragging && (
+            <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center border-2 border-dashed border-foreground/40 bg-background/90 text-[12.5px] font-medium text-foreground">
+              Drop files to attach
+            </div>
+          )}
         <RectanglePromptBar
           value={input}
           onChange={setInput}
@@ -844,9 +937,7 @@ export function BuildChat({
                 setInput(t);
                 inputRef.current?.focus();
               }}
-              onFiles={(files) =>
-                setAttachments((current) => [...current, ...files].slice(0, 8))
-              }
+              onFiles={(files) => addAttachments(files)}
             />
           }
           urlHighlight={<UrlHighlightOverlay value={input} />}
@@ -930,6 +1021,7 @@ export function BuildChat({
             </>
           }
         />
+        </div>
 
       </div>
       </div>
