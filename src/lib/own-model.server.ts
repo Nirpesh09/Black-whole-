@@ -17,10 +17,10 @@ import { type OwnModelId } from "@/lib/own-model";
  * every restart, so the Lovable secret BW_OWN_MODEL_URL must be updated to
  * the new URL each time the GLM page is restarted (same for
  * BW_OWN_MODEL_QWEN_URL when the Qwen page is restarted). The GLM fallback
- * below is the URL live at slice-1 time (2026-11-11, verified answering);
+ * below is the URL live at the 2026-11-11 09:30 restart (verified answering);
  * it goes stale on the next restart.
  */
-const FALLBACK_GLM_URL = "https://87b02bf2564b667fe8.gradio.live";
+const FALLBACK_GLM_URL = "https://c554df77524da85c32.gradio.live";
 
 function baseUrlFor(model: OwnModelId): string | null {
   if (model === "bw-glm-9b") {
@@ -93,5 +93,15 @@ export async function runOwnModel(model: OwnModelId, prompt: string): Promise<st
   if (!clean) return null;
   const base = baseUrlFor(model);
   if (!base) return null;
-  return callGradioChat(base.replace(/\/$/, ""), clean);
+  // Identity: the base model answers "ChatGLM" to "what is your name"
+  // because that is its baked-in name. Black Whole's own model must answer
+  // as Black Whole, built by Nirpesh — so every prompt carries this line
+  // (the standard way products set a model's name). Same text as the
+  // Gradio test page's gen() system line.
+  const withIdentity =
+    "You are Black Whole, the AI model built by Nirpesh for the Black Whole website. " +
+    "Your name is Black Whole. If anyone asks who you are or who made you, " +
+    "say you are Black Whole, built by Nirpesh.\n\n" +
+    clean;
+  return callGradioChat(base.replace(/\/$/, ""), withIdentity);
 }

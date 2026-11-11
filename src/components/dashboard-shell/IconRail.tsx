@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Blocks, BookOpen, Gift, Globe, Home, Settings } from "lucide-react";
+import { Blocks, BookOpen, Gift, Globe, Home, MessageSquare, Settings } from "lucide-react";
 import { WarpLogo } from "@/components/WarpLogo";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
  * design). Every item is a real route — no dead buttons.
  *
  * - Home → /dashboard
+ * - Chat → /chat (chat with Black Whole, the site's own model)
  * - Sites → /projects
  * - Integrations → /agent/connectors
  * - Docs → /docs
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 
 const RAIL_ITEMS = [
   { label: "Home", to: "/dashboard", icon: Home },
+  { label: "Chat", to: "/chat", icon: MessageSquare },
   { label: "Sites", to: "/projects", icon: Globe },
   { label: "Integrations", to: "/agent/connectors", icon: Blocks },
   { label: "Docs", to: "/docs", icon: BookOpen },

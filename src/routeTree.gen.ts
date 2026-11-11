@@ -39,6 +39,7 @@ import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
 import { Route as AuthenticatedBadgesRouteImport } from './routes/_authenticated/badges'
+import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
@@ -59,6 +60,7 @@ import { Route as ApiAiHealthRouteImport } from './routes/api/ai-health'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiFreeApisRouteImport } from './routes/api/free-apis'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiOwnChatRouteImport } from './routes/api/own-chat'
 import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-assets'
 import { Route as ApiRazorpayOrderRouteImport } from './routes/api/razorpay-order'
 import { Route as ApiRazorpayVerifyRouteImport } from './routes/api/razorpay-verify'
@@ -296,6 +298,11 @@ const AuthenticatedBadgesRoute = AuthenticatedBadgesRouteImport.update({
   path: '/badges',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -395,6 +402,11 @@ const ApiFreeApisRoute = ApiFreeApisRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOwnChatRoute = ApiOwnChatRouteImport.update({
+  id: '/api/own-chat',
+  path: '/api/own-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiProjectAssetsRoute = ApiProjectAssetsRouteImport.update({
@@ -869,6 +881,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/agent': typeof AuthenticatedAgentRouteWithChildren
   '/badges': typeof AuthenticatedBadgesRoute
+  '/chat': typeof AuthenticatedChatRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -889,6 +902,7 @@ export interface FileRoutesByFullPath {
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/own-chat': typeof ApiOwnChatRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/razorpay-order': typeof ApiRazorpayOrderRoute
   '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
@@ -1003,6 +1017,7 @@ export interface FileRoutesByTo {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/badges': typeof AuthenticatedBadgesRoute
+  '/chat': typeof AuthenticatedChatRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -1023,6 +1038,7 @@ export interface FileRoutesByTo {
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/own-chat': typeof ApiOwnChatRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/razorpay-order': typeof ApiRazorpayOrderRoute
   '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
@@ -1141,6 +1157,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/agent': typeof AuthenticatedAgentRouteWithChildren
   '/_authenticated/badges': typeof AuthenticatedBadgesRoute
+  '/_authenticated/chat': typeof AuthenticatedChatRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -1161,6 +1178,7 @@ export interface FileRoutesById {
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/own-chat': typeof ApiOwnChatRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/razorpay-order': typeof ApiRazorpayOrderRoute
   '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
@@ -1279,6 +1297,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/agent'
     | '/badges'
+    | '/chat'
     | '/dashboard'
     | '/onboarding'
     | '/profile'
@@ -1299,6 +1318,7 @@ export interface FileRouteTypes {
     | '/api/build-chat'
     | '/api/free-apis'
     | '/api/health'
+    | '/api/own-chat'
     | '/api/project-assets'
     | '/api/razorpay-order'
     | '/api/razorpay-verify'
@@ -1413,6 +1433,7 @@ export interface FileRouteTypes {
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/badges'
+    | '/chat'
     | '/dashboard'
     | '/onboarding'
     | '/profile'
@@ -1433,6 +1454,7 @@ export interface FileRouteTypes {
     | '/api/build-chat'
     | '/api/free-apis'
     | '/api/health'
+    | '/api/own-chat'
     | '/api/project-assets'
     | '/api/razorpay-order'
     | '/api/razorpay-verify'
@@ -1550,6 +1572,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/agent'
     | '/_authenticated/badges'
+    | '/_authenticated/chat'
     | '/_authenticated/dashboard'
     | '/_authenticated/onboarding'
     | '/_authenticated/profile'
@@ -1570,6 +1593,7 @@ export interface FileRouteTypes {
     | '/api/build-chat'
     | '/api/free-apis'
     | '/api/health'
+    | '/api/own-chat'
     | '/api/project-assets'
     | '/api/razorpay-order'
     | '/api/razorpay-verify'
@@ -1697,6 +1721,7 @@ export interface RootRouteChildren {
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiFreeApisRoute: typeof ApiFreeApisRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiOwnChatRoute: typeof ApiOwnChatRoute
   ApiProjectAssetsRoute: typeof ApiProjectAssetsRoute
   ApiRazorpayOrderRoute: typeof ApiRazorpayOrderRoute
   ApiRazorpayVerifyRoute: typeof ApiRazorpayVerifyRoute
@@ -1950,6 +1975,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBadgesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/badges': {
+      id: '/_authenticated/badges'
+      path: '/badges'
+      fullPath: '/badges'
+      preLoaderRoute: typeof AuthenticatedBadgesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/chat': {
+      id: '/_authenticated/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof AuthenticatedChatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -2088,6 +2127,20 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/own-chat': {
+      id: '/api/own-chat'
+      path: '/api/own-chat'
+      fullPath: '/api/own-chat'
+      preLoaderRoute: typeof ApiOwnChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/project-assets': {
@@ -2722,6 +2775,7 @@ const AuthenticatedAgentRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgentRoute: typeof AuthenticatedAgentRouteWithChildren
   AuthenticatedBadgesRoute: typeof AuthenticatedBadgesRoute
+  AuthenticatedChatRoute: typeof AuthenticatedChatRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -2745,6 +2799,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgentRoute: AuthenticatedAgentRouteWithChildren,
   AuthenticatedBadgesRoute: AuthenticatedBadgesRoute,
+  AuthenticatedChatRoute: AuthenticatedChatRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
@@ -2871,6 +2926,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiFreeApisRoute: ApiFreeApisRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiOwnChatRoute: ApiOwnChatRoute,
   ApiProjectAssetsRoute: ApiProjectAssetsRoute,
   ApiRazorpayOrderRoute: ApiRazorpayOrderRoute,
   ApiRazorpayVerifyRoute: ApiRazorpayVerifyRoute,
