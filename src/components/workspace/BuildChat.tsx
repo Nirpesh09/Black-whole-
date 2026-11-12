@@ -327,6 +327,7 @@ export function BuildChat({
   onVerifiedEdit,
   onActivityChange,
   isGame,
+  isOs,
   previewErrors,
   onDismissPreviewErrors,
 }: {
@@ -345,6 +346,8 @@ export function BuildChat({
   onVerifiedEdit?: () => void;
   onActivityChange?: (activity: Activity) => void;
   isGame?: boolean;
+  /** OS project: the run carries buildKind "os" so build-chat loads the OS spec. */
+  isOs?: boolean;
   /** Errors the live preview reported since it last loaded. */
   previewErrors?: PreviewError[];
   onDismissPreviewErrors?: () => void;
@@ -396,6 +399,8 @@ export function BuildChat({
       mode: modeRef.current,
       reasoning,
       isGame: isGame ? true : undefined,
+      // OS project: the server loads the OS Builder spec for this run.
+      buildKind: isOs ? "os" : undefined,
       // Owner-only: when the owner picked one of his own models, the
       // server answers with that model directly (build-chat short-circuit).
       // Ultra-only Fable: when an Ultra user picked a Fable model, the
@@ -409,7 +414,7 @@ export function BuildChat({
             ? fableModel
             : undefined,
     }),
-    [projectId, reasoning, isGame, isOwner, ownModel, fableAccess.show, fableModel],
+    [projectId, reasoning, isGame, isOs, isOwner, ownModel, fableAccess.show, fableModel],
   );
 
   const {

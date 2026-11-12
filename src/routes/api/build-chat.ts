@@ -6,6 +6,8 @@
 // result confirms it.
 import { createFileRoute } from "@tanstack/react-router";
 import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
+import { detectOsKind, isOsBuild } from "@/lib/os-mode";
+import { OS_CONVERSATION_CONTEXT, OS_SYSTEM_PROMPT } from "@/lib/os-builder.server";
 import { guardianSecretOk } from "@/lib/guardian-auth.server";
 import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
@@ -98,6 +100,8 @@ type ChatBody = {
   mode?: "build" | "plan";
   reasoning?: "standard" | "deep" | "expert" | "max";
   isGame?: boolean;
+  /** OS Builder: "os" when the workspace sends an OS project run. */
+  buildKind?: "os";
   /** Errors the live preview reported when the user sent this message (untrusted page data). */
   previewErrors?: unknown[];
 };
@@ -436,6 +440,10 @@ const chatBodySchema = z.object({
   mode: z.enum(["build", "plan"]).optional(),
   reasoning: z.enum(["standard", "deep", "expert", "max"]).optional(),
   isGame: z.boolean().optional(),
+  // OS Builder: the workspace sends this for OS projects; the server
+  // also detects OS builds from the stored project prompt, so a run
+  // stays an OS run even when the flag is missing.
+  buildKind: z.enum(["os"]).optional(),
   previewErrors: z.array(z.unknown()).max(12).optional(),
 });
 
@@ -1242,6 +1250,18 @@ export const Route = createFileRoute("/api/build-chat")({
         ]
           .filter(Boolean)
           .join("\n\n");
+
+        // OS Builder: an OS project loads the OS spec — the agent learns
+        // to build the whole operating system end to end (boot, lock,
+        // apps, files, settings) as one self-contained index.html.
+        // Detection is the buildKind flag OR the marker in the stored
+        // prompt, so follow-up runs in the project stay OS runs.
+        const isOsProject = body.buildKind === "os" || isOsBuild(project.prompt ?? "");
+        if (isOsProject) {
+          const osKind =
+            detectOsKind(`${project.prompt ?? ""} ${lastUserText}`) ?? "windows";
+          system += `\n\n${intent === "conversation" ? OS_CONVERSATION_CONTEXT(osKind) : OS_SYSTEM_PROMPT(osKind)}`;
+        }
 
         // Live step emitter. Every row the UI shows comes from one of these calls,
         // and each call sits immediately around the real operation it describes.

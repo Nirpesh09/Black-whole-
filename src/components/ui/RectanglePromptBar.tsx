@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
 import { OWN_MODEL_OPTIONS, type OwnModelSelection } from "@/lib/own-model";
 import { FABLE_OPTIONS, type FableSelection } from "@/lib/fable-models";
+import { OS_KINDS, type OsKind } from "@/lib/os-mode";
 
 // Rectangle-only prompt bar — one design everywhere a prompt is typed.
 // A plain bordered rectangle: big textarea, footer row with the real controls
@@ -23,6 +24,7 @@ export const BUILD_TYPE_OPTIONS: { id: string; short: string; label: string; hin
   { id: "web", short: "Web", label: "Web application", hint: "Multi-screen product with navigation and real state" },
   { id: "mobile", short: "Mobile", label: "Mobile application", hint: "Phone-first, thumb-reachable, installable" },
   { id: "landing", short: "Landing", label: "Landing page", hint: "One page built to convert visitors" },
+  { id: "os", short: "OS", label: "Operating system", hint: "A full working OS — Windows desktop or Android phone, with its own apps" },
 ];
 
 export interface RectanglePromptBarProps {
@@ -53,6 +55,14 @@ export interface RectanglePromptBarProps {
   onBuildTypeChange?: (id: string) => void;
   /** The build-type options. Defaults to BUILD_TYPE_OPTIONS. */
   buildTypeOptions?: { id: string; short: string; label: string; hint: string }[];
+  /**
+   * OS kind (dashboard only, OS builds) — renders the Windows/Android
+   * switch next to the build-type control, only while buildType is "os".
+   * The caller owns the state; the prompt can still override it by
+   * naming a kind (see os-mode detectOsKind).
+   */
+  osKind?: OsKind;
+  onOsKindChange?: (kind: OsKind) => void;
   /** True while a run streams — the send button becomes a stop button. */
   busy?: boolean;
   onStop?: () => void;
@@ -117,6 +127,8 @@ export function RectanglePromptBar({
   buildType,
   onBuildTypeChange,
   buildTypeOptions = BUILD_TYPE_OPTIONS,
+  osKind = "windows",
+  onOsKindChange,
   busy = false,
   onStop,
   headerContent,
@@ -416,6 +428,40 @@ export function RectanglePromptBar({
                       )}
                     >
                       {t.short}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* OS kind (dashboard only) — Windows / Android switch, shown
+                only while the OS build type is selected. Same segmented
+                style as the build-type control. */}
+            {onBuildTypeChange && buildType === "os" && onOsKindChange && (
+              <div
+                role="radiogroup"
+                aria-label="Which operating system?"
+                className="flex h-8 shrink-0 items-center border border-border/70 bg-muted/60 p-0.5"
+              >
+                {OS_KINDS.map((k) => {
+                  const active = osKind === k.id;
+                  return (
+                    <button
+                      key={k.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      title={k.hint}
+                      aria-label={k.label}
+                      onClick={() => onOsKindChange(k.id)}
+                      className={cn(
+                        "h-7 px-2.5 text-[12.5px] font-medium transition-colors",
+                        active
+                          ? "bg-background text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {k.short}
                     </button>
                   );
                 })}

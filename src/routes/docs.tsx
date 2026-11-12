@@ -14,6 +14,7 @@ const NAV: { to: string; label: string; blurb: string }[] = [
   { to: "/guides/how-to-build-a-website-with-ai", label: "AI website guide", blurb: "From prompt to published site" },
   { to: "/docs/prompting", label: "Writing good prompts", blurb: "Get the site you actually pictured" },
   { to: "/docs/games", label: "Games", blurb: "Build, publish, and share a playable game" },
+  { to: "/docs/os-builder", label: "OS Builder", blurb: "Build your own Windows or Android OS" },
   { to: "/docs/superagent", label: "The super agent", blurb: "The assistant beside the builder" },
   { to: "/docs/showcase", label: "Showcase and templates", blurb: "Start from real, working examples" },
   { to: "/docs/editing", label: "Editing and iterating", blurb: "Refining a build after the first pass" },

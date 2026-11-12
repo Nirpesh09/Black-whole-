@@ -70,6 +70,8 @@ import { publishSiteFiles } from "@/lib/site-platform.functions";
 import { useMe } from "@/hooks/use-me";
 import { Button } from "@/components/ui/button";
 import { getGameByProjectId } from "@/lib/games.functions";
+import { detectOsKind, isOsBuild, type OsKind } from "@/lib/os-mode";
+import { OsDeviceFrame, OsFrameToggle } from "@/components/os/OsDeviceFrame";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (
@@ -187,6 +189,14 @@ function Workspace() {
     queryFn: () => getProject({ data: { id: projectId } }),
     initialData: loaderData.project,
   });
+
+  // OS Builder: the project is an OS build when its stored prompt carries
+  // the OS marker (the dashboard prepends it). The frame kind comes from
+  // the prompt, and the toolbar toggle can override how it is shown.
+  const isOs = isOsBuild(projectQ.data?.prompt ?? "");
+  const detectedOsKind = detectOsKind(projectQ.data?.prompt ?? "") ?? "windows";
+  const [frameKind, setFrameKind] = useState<OsKind | null>(null);
+  const osKind: OsKind = frameKind ?? detectedOsKind;
 
   // Hydrate the preview from what's already stored for this project.
   useEffect(() => {
@@ -500,6 +510,7 @@ function Workspace() {
             onActivityChange={setActivity}
             previewErrors={previewErrors}
             onDismissPreviewErrors={dismissPreviewErrors}
+            isOs={isOs}
             onOpenActivity={(a, p) => {
               setActivity(a);
               setActivityParts(p ?? []);
@@ -563,7 +574,13 @@ function Workspace() {
                   </span>
                 </div>
               )}
-              {html && view === "preview" && (
+              {/* OS preview frame switch — Phone / Desktop. The OS is
+                  shown in its device frame, so the generic width buttons
+                  are hidden for OS projects. */}
+              {html && view === "preview" && isOs && (
+                <OsFrameToggle kind={osKind} onChange={setFrameKind} />
+              )}
+              {html && view === "preview" && !isOs && (
                 <div
                   role="group"
                   aria-label="Preview device width"
@@ -638,9 +655,20 @@ function Workspace() {
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                onClick={() => setPreviewFull((f) => !f)}
-                aria-label={previewFull ? "Exit full screen" : "Open full screen"}
-                title={previewFull ? "Exit full screen" : "Full screen preview"}
+                // OS projects open the full-screen OS viewer (/os/$projectId)
+                // instead of the plain fullscreen preview — clicking the
+                // preview opens the OS in its frame.
+                onClick={() =>
+                  isOs
+                    ? navigate({ to: "/os/$projectId", params: { projectId } })
+                    : setPreviewFull((f) => !f)
+                }
+                aria-label={
+                  previewFull ? "Exit full screen" : isOs ? "Open the OS full screen" : "Open full screen"
+                }
+                title={
+                  previewFull ? "Exit full screen" : isOs ? "Open the OS full screen" : "Full screen preview"
+                }
               >
                 {previewFull ? (
                   <Minimize2 className="h-4 w-4" />
@@ -678,7 +706,26 @@ function Workspace() {
               </div>
             )}
             {view !== "activity" && busy && !html && <BusyCanvas activity={activity} />}
-            {html && view === "preview" && (
+            {html && view === "preview" && isOs && (
+              <div className="flex h-full w-full items-stretch justify-center overflow-auto bg-secondary/40 p-4 sm:p-6">
+                <OsDeviceFrame
+                  kind={osKind}
+                  title={projectQ.data?.name ?? "My OS"}
+                  onOpenFull={() => navigate({ to: "/os/$projectId", params: { projectId } })}
+                  className="max-h-full"
+                >
+                  <iframe
+                    ref={previewFrameRef}
+                    title="Live preview"
+                    src={previewUrl ? (xrayOn ? `${previewUrl}&xray=1` : previewUrl) : undefined}
+                    srcDoc={previewUrl ? undefined : previewDoc}
+                    sandbox="allow-scripts allow-forms allow-modals"
+                    className="h-full w-full border-0 bg-white"
+                  />
+                </OsDeviceFrame>
+              </div>
+            )}
+            {html && view === "preview" && !isOs && (
               <div
                 className={
                   device === "desktop"

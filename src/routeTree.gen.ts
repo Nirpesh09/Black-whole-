@@ -27,6 +27,7 @@ import { Route as IssueRouteImport } from './routes/issue'
 import { Route as JoinRoomRouteImport } from './routes/join-room'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ModelsRouteImport } from './routes/models'
+import { Route as OsRouteImport } from './routes/os'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -96,6 +97,7 @@ import { Route as DocsFaqRouteImport } from './routes/docs.faq'
 import { Route as DocsGamesRouteImport } from './routes/docs.games'
 import { Route as DocsGettingStartedRouteImport } from './routes/docs.getting-started'
 import { Route as DocsModelsGatewayRouteImport } from './routes/docs.models-gateway'
+import { Route as DocsOsBuilderRouteImport } from './routes/docs.os-builder'
 import { Route as DocsPromptingRouteImport } from './routes/docs.prompting'
 import { Route as DocsPublicityRouteImport } from './routes/docs.publicity'
 import { Route as DocsPublishingRouteImport } from './routes/docs.publishing'
@@ -132,6 +134,7 @@ import { Route as AuthenticatedAgentMemoryRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAgentRunsRouteImport } from './routes/_authenticated/agent.runs'
 import { Route as AuthenticatedAgentSettingsRouteImport } from './routes/_authenticated/agent.settings'
 import { Route as AuthenticatedLabModelRouteImport } from './routes/_authenticated/lab.model'
+import { Route as AuthenticatedOsProjectIdRouteImport } from './routes/_authenticated/os.$projectId'
 import { Route as AuthenticatedSiteProjectIdRouteImport } from './routes/_authenticated/site.$projectId'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
 import { Route as ApiPreviewProjectIdRouteImport } from './routes/api/preview.$projectId'
@@ -238,6 +241,11 @@ const McpRoute = McpRouteImport.update({
 const ModelsRoute = ModelsRouteImport.update({
   id: '/models',
   path: '/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OsRoute = OsRouteImport.update({
+  id: '/os',
+  path: '/os',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PeopleRoute = PeopleRouteImport.update({
@@ -588,6 +596,11 @@ const DocsModelsGatewayRoute = DocsModelsGatewayRouteImport.update({
   path: '/models-gateway',
   getParentRoute: () => DocsRoute,
 } as any)
+const DocsOsBuilderRoute = DocsOsBuilderRouteImport.update({
+  id: '/os-builder',
+  path: '/os-builder',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsPromptingRoute = DocsPromptingRouteImport.update({
   id: '/prompting',
   path: '/prompting',
@@ -778,6 +791,12 @@ const AuthenticatedLabModelRoute = AuthenticatedLabModelRouteImport.update({
   path: '/lab/model',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedOsProjectIdRoute =
+  AuthenticatedOsProjectIdRouteImport.update({
+    id: '/os/$projectId',
+    path: '/os/$projectId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSiteProjectIdRoute =
   AuthenticatedSiteProjectIdRouteImport.update({
     id: '/site/$projectId',
@@ -893,6 +912,7 @@ export interface FileRoutesByFullPath {
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
   '/models': typeof ModelsRoute
+  '/os': typeof OsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -960,6 +980,7 @@ export interface FileRoutesByFullPath {
   '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/models-gateway': typeof DocsModelsGatewayRoute
+  '/docs/os-builder': typeof DocsOsBuilderRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
@@ -997,6 +1018,7 @@ export interface FileRoutesByFullPath {
   '/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/lab/model': typeof AuthenticatedLabModelRoute
+  '/os/$projectId': typeof AuthenticatedOsProjectIdRoute
   '/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -1034,6 +1056,7 @@ export interface FileRoutesByTo {
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
   '/models': typeof ModelsRoute
+  '/os': typeof OsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -1100,6 +1123,7 @@ export interface FileRoutesByTo {
   '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/models-gateway': typeof DocsModelsGatewayRoute
+  '/docs/os-builder': typeof DocsOsBuilderRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
@@ -1137,6 +1161,7 @@ export interface FileRoutesByTo {
   '/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/lab/model': typeof AuthenticatedLabModelRoute
+  '/os/$projectId': typeof AuthenticatedOsProjectIdRoute
   '/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -1177,6 +1202,7 @@ export interface FileRoutesById {
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
   '/models': typeof ModelsRoute
+  '/os': typeof OsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -1244,6 +1270,7 @@ export interface FileRoutesById {
   '/docs/games': typeof DocsGamesRoute
   '/docs/getting-started': typeof DocsGettingStartedRoute
   '/docs/models-gateway': typeof DocsModelsGatewayRoute
+  '/docs/os-builder': typeof DocsOsBuilderRoute
   '/docs/prompting': typeof DocsPromptingRoute
   '/docs/publicity': typeof DocsPublicityRoute
   '/docs/publishing': typeof DocsPublishingRoute
@@ -1281,6 +1308,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/runs': typeof AuthenticatedAgentRunsRoute
   '/_authenticated/agent/settings': typeof AuthenticatedAgentSettingsRoute
   '/_authenticated/lab/model': typeof AuthenticatedLabModelRoute
+  '/_authenticated/os/$projectId': typeof AuthenticatedOsProjectIdRoute
   '/_authenticated/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
@@ -1321,6 +1349,7 @@ export interface FileRouteTypes {
     | '/join-room'
     | '/mcp'
     | '/models'
+    | '/os'
     | '/people'
     | '/pricing'
     | '/privacy'
@@ -1388,6 +1417,7 @@ export interface FileRouteTypes {
     | '/docs/games'
     | '/docs/getting-started'
     | '/docs/models-gateway'
+    | '/docs/os-builder'
     | '/docs/prompting'
     | '/docs/publicity'
     | '/docs/publishing'
@@ -1425,6 +1455,7 @@ export interface FileRouteTypes {
     | '/agent/runs'
     | '/agent/settings'
     | '/lab/model'
+    | '/os/$projectId'
     | '/site/$projectId'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -1462,6 +1493,7 @@ export interface FileRouteTypes {
     | '/join-room'
     | '/mcp'
     | '/models'
+    | '/os'
     | '/people'
     | '/pricing'
     | '/privacy'
@@ -1528,6 +1560,7 @@ export interface FileRouteTypes {
     | '/docs/games'
     | '/docs/getting-started'
     | '/docs/models-gateway'
+    | '/docs/os-builder'
     | '/docs/prompting'
     | '/docs/publicity'
     | '/docs/publishing'
@@ -1565,6 +1598,7 @@ export interface FileRouteTypes {
     | '/agent/runs'
     | '/agent/settings'
     | '/lab/model'
+    | '/os/$projectId'
     | '/site/$projectId'
     | '/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -1604,6 +1638,7 @@ export interface FileRouteTypes {
     | '/join-room'
     | '/mcp'
     | '/models'
+    | '/os'
     | '/people'
     | '/pricing'
     | '/privacy'
@@ -1671,6 +1706,7 @@ export interface FileRouteTypes {
     | '/docs/games'
     | '/docs/getting-started'
     | '/docs/models-gateway'
+    | '/docs/os-builder'
     | '/docs/prompting'
     | '/docs/publicity'
     | '/docs/publishing'
@@ -1708,6 +1744,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/runs'
     | '/_authenticated/agent/settings'
     | '/_authenticated/lab/model'
+    | '/_authenticated/os/$projectId'
     | '/_authenticated/site/$projectId'
     | '/_authenticated/workspace/$projectId'
     | '/api/preview/$projectId'
@@ -1748,6 +1785,7 @@ export interface RootRouteChildren {
   JoinRoomRoute: typeof JoinRoomRoute
   McpRoute: typeof McpRoute
   ModelsRoute: typeof ModelsRoute
+  OsRoute: typeof OsRoute
   PeopleRoute: typeof PeopleRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1940,6 +1978,13 @@ declare module '@tanstack/react-router' {
       path: '/models'
       fullPath: '/models'
       preLoaderRoute: typeof ModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/os': {
+      id: '/os'
+      path: '/os'
+      fullPath: '/os'
+      preLoaderRoute: typeof OsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/people': {
@@ -2425,6 +2470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsModelsGatewayRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/docs/os-builder': {
+      id: '/docs/os-builder'
+      path: '/os-builder'
+      fullPath: '/docs/os-builder'
+      preLoaderRoute: typeof DocsOsBuilderRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/prompting': {
       id: '/docs/prompting'
       path: '/prompting'
@@ -2677,6 +2729,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLabModelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/os/$projectId': {
+      id: '/_authenticated/os/$projectId'
+      path: '/os/$projectId'
+      fullPath: '/os/$projectId'
+      preLoaderRoute: typeof AuthenticatedOsProjectIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/site/$projectId': {
       id: '/_authenticated/site/$projectId'
       path: '/site/$projectId'
@@ -2855,6 +2914,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminWatcherRoute: typeof AuthenticatedAdminWatcherRoute
   AuthenticatedLabModelRoute: typeof AuthenticatedLabModelRoute
+  AuthenticatedOsProjectIdRoute: typeof AuthenticatedOsProjectIdRoute
   AuthenticatedSiteProjectIdRoute: typeof AuthenticatedSiteProjectIdRoute
   AuthenticatedWorkspaceProjectIdRoute: typeof AuthenticatedWorkspaceProjectIdRoute
   AuthenticatedWorkspaceProjectIdSettingsRoute: typeof AuthenticatedWorkspaceProjectIdSettingsRoute
@@ -2879,6 +2939,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminWatcherRoute: AuthenticatedAdminWatcherRoute,
   AuthenticatedLabModelRoute: AuthenticatedLabModelRoute,
+  AuthenticatedOsProjectIdRoute: AuthenticatedOsProjectIdRoute,
   AuthenticatedSiteProjectIdRoute: AuthenticatedSiteProjectIdRoute,
   AuthenticatedWorkspaceProjectIdRoute: AuthenticatedWorkspaceProjectIdRoute,
   AuthenticatedWorkspaceProjectIdSettingsRoute:
@@ -2904,6 +2965,7 @@ interface DocsRouteChildren {
   DocsGamesRoute: typeof DocsGamesRoute
   DocsGettingStartedRoute: typeof DocsGettingStartedRoute
   DocsModelsGatewayRoute: typeof DocsModelsGatewayRoute
+  DocsOsBuilderRoute: typeof DocsOsBuilderRoute
   DocsPromptingRoute: typeof DocsPromptingRoute
   DocsPublicityRoute: typeof DocsPublicityRoute
   DocsPublishingRoute: typeof DocsPublishingRoute
@@ -2934,6 +2996,7 @@ const DocsRouteChildren: DocsRouteChildren = {
   DocsGamesRoute: DocsGamesRoute,
   DocsGettingStartedRoute: DocsGettingStartedRoute,
   DocsModelsGatewayRoute: DocsModelsGatewayRoute,
+  DocsOsBuilderRoute: DocsOsBuilderRoute,
   DocsPromptingRoute: DocsPromptingRoute,
   DocsPublicityRoute: DocsPublicityRoute,
   DocsPublishingRoute: DocsPublishingRoute,
@@ -2971,6 +3034,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinRoomRoute: JoinRoomRoute,
   McpRoute: McpRoute,
   ModelsRoute: ModelsRoute,
+  OsRoute: OsRoute,
   PeopleRoute: PeopleRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,

@@ -39,6 +39,7 @@ import { DashboardChat } from "@/components/dashboard-shell/DashboardChat";
 import { SlashMenu } from "@/components/dashboard-shell/SlashMenu";
 import { MissionDialog } from "@/components/dashboard-shell/MissionDialog";
 import { useSlashCommands } from "@/components/dashboard-shell/useSlashCommands";
+import { detectOsKind, osBrief, type OsKind } from "@/lib/os-mode";
 import type { DashboardTab, DashboardTabMode } from "@/components/dashboard-shell/DashboardTabs";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -535,6 +536,23 @@ function DashboardHome() {
       /* storage unavailable — session-only is fine */
     }
   };
+  // OS kind for OS builds (Windows desktop / Android phone). The prompt
+  // can still override it by naming a kind (see startBuild).
+  const [osKind, setOsKind] = useState<OsKind>(() => {
+    try {
+      return (localStorage.getItem("bw-os-kind") as OsKind | null) ?? "windows";
+    } catch {
+      return "windows";
+    }
+  });
+  const pickOsKind = (kind: OsKind) => {
+    setOsKind(kind);
+    try {
+      localStorage.setItem("bw-os-kind", kind);
+    } catch {
+      /* storage unavailable — session-only is fine */
+    }
+  };
 
   /* ── Tabs: one tab per open conversation. The active tab's mode drives
      the Code/Chat toggle and the hero. New chat → Chat tab, New project →
@@ -684,7 +702,14 @@ function DashboardHome() {
     if (slash.chips.plan) setBuildMode("plan");
     const prefix = slash.sendPrefix();
     const briefBody = prefix ? `${prefix}\n\n${body}` : body;
-    const brief = `${BUILD_TYPE_BRIEF[buildType] ?? BUILD_TYPE_BRIEF.web}\n\nRequest: ${briefBody}`;
+    // OS builds: the kind named in the prompt wins over the switch
+    // (e.g. "make me an Android OS" beats a Windows switch); otherwise
+    // the switch decides. The brief line marks the project as an OS
+    // build so every later run in it loads the OS spec.
+    const brief =
+      buildType === "os"
+        ? osBrief(detectOsKind(body) ?? osKind, briefBody)
+        : `${BUILD_TYPE_BRIEF[buildType] ?? BUILD_TYPE_BRIEF.web}\n\nRequest: ${briefBody}`;
     retitleActiveTab(body);
     setStarting(true);
     slash.clearChips();
@@ -852,7 +877,9 @@ function DashboardHome() {
               placeholder={
                 mode === "code" ? "Describe the app you want to build…" : "Ask anything…"
               }
-              {...(mode === "code" ? { buildType, onBuildTypeChange: pickBuildType } : {})}
+              {...(mode === "code"
+                ? { buildType, onBuildTypeChange: pickBuildType, osKind, onOsKindChange: pickOsKind }
+                : {})}
               onKeyDown={(e) => slash.onPromptKeyDown(e, prompt, setPrompt)}
               headerContent={
                 slash.chips.plan ||
