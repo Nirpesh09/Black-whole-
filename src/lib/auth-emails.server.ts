@@ -61,7 +61,7 @@ export async function sendVerificationCodeEmail(to: string, code: string): Promi
   const link = `https://blackwhole.online/auth?verify=${code}&email=${encodeURIComponent(to)}`;
   const html = await render(React.createElement(SignupEmail, {
     siteName: 'Black Whole', siteUrl: 'https://blackwhole.online',
-    recipient: to, confirmationUrl: link,
+    recipient: to, confirmationUrl: link, code,
   }));
   return sendMail(to, 'Verify your email for Black Whole', html);
 }

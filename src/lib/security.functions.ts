@@ -108,7 +108,23 @@ export const signUpSecure = createServerFn({ method: "POST" })
     if (error) return { ok: false, error: error.message };
     await recordLoginAttempt(data.email, ip, true);
 
-    if (!result.session || !result.user) return { ok: true, needsEmailConfirm: true };
+    if (!result.session || !result.user) {
+      // The provider wants email confirmation before it hands out a session,
+      // but the sign-in screen asks for OUR 6-digit code — so issue it here
+      // and email it now. Without this the user gets a code modal and no
+      // code: the provider's own email carries only a link, never digits.
+      if (result.user) {
+        try {
+          const issued = await issueEmailVerificationCode(data.email, result.user.id);
+          if (!issued) {
+            console.error("Verification code email failed to send on sign-up; the confirm modal's Resend can recover.");
+          }
+        } catch (err) {
+          console.error("Verification code issue failed on sign-up:", err);
+        }
+      }
+      return { ok: true, needsEmailConfirm: true };
+    }
 
     // The provider auto-confirmed the address and handed back a session, but
     // the account still has to prove it owns the mailbox: issue a 6-digit

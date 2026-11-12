@@ -332,6 +332,11 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   // mobile browsers, so it is never relied on as the click path).
   const gisNonceRef = useRef<string | null>(null);
   const gisReadyRef = useRef(false);
+  // True once the Google button's iframe has actually loaded. The
+  // already-rendered path below must check this, not just that the host
+  // has children — otherwise a still-loading iframe is treated as live
+  // and the overlay swallows taps for a dead button.
+  const gisIframeLoadedRef = useRef(false);
   const [gisReady, setGisReady] = useState(false);
   // True only once Google's button has actually rendered inside the overlay.
   // Until then the overlay must not capture taps — an empty invisible layer
@@ -438,20 +443,18 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
 
   // Render Google's official button invisibly over the styled Google
   // button. Re-runs when the email step remounts (the host node is new
-  // then) and renders only into an empty host. It must not render until
-  // the human check is done — a tap on it would otherwise start Google
-  // sign-in unverified.
+  // then). The button renders as soon as Google's script is ready — NOT
+  // gated on the human check: the iframe needs time to load, and waiting
+  // for the checkbox first left a window where every tap fell through to
+  // the styled button's bridge fallback. Taps are still gated separately:
+  // the overlay only captures them once the iframe has loaded AND the
+  // human check is done (see the overlay's class below), and the
+  // credential callback verifies the human check before signing in.
   useEffect(() => {
-    if (!gisReady || authStep !== "email" || !humanOk) return;
+    if (!gisReady || authStep !== "email") return;
     const host = googleGisRef.current;
     const wrap = googleWrapRef.current;
     if (!host || !wrap) return;
-    if (host.childElementCount > 0) {
-      setGisRendered(true);
-      return;
-    }
-    if (!window.google?.accounts?.id) return;
-    setGisRendered(false);
     // The SDK injects its iframe during renderButton; the overlay only
     // starts capturing taps once that iframe has actually LOADED. An
     // iframe *element* is not enough: its content loads async, and until
@@ -464,8 +467,27 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       const frame = host.querySelector("iframe");
       if (!frame || frame.dataset.bhLoadWatched) return;
       frame.dataset.bhLoadWatched = "1";
-      frame.addEventListener("load", () => setGisRendered(true), { once: true });
+      frame.addEventListener("load", () => {
+        gisIframeLoadedRef.current = true;
+        setGisRendered(true);
+      }, { once: true });
     };
+    if (host.childElementCount > 0) {
+      // Already rendered (e.g. the human check just completed and the
+      // effect re-ran). Only trust it when the iframe actually loaded;
+      // a still-loading iframe must keep the overlay click-through.
+      const frame = host.querySelector("iframe");
+      if (gisIframeLoadedRef.current || !frame) {
+        setGisRendered(true);
+        return;
+      }
+      armLoadGate();
+      const observer = new MutationObserver(armLoadGate);
+      observer.observe(host, { childList: true });
+      return () => observer.disconnect();
+    }
+    if (!window.google?.accounts?.id) return;
+    setGisRendered(false);
     const observer = new MutationObserver(armLoadGate);
     observer.observe(host, { childList: true });
     try {
@@ -843,10 +865,10 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                         <BlurFade delay={0.25 * 2}><p className="text-sm font-medium text-muted-foreground">Continue with</p></BlurFade>
                         <BlurFade delay={0.25 * 3}><div className="flex items-center justify-center gap-4 w-full">
                             <div ref={googleWrapRef} className="relative">
-                                <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading || !humanOk} title={!humanOk ? "Complete the human check below first" : undefined}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
+                                <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGoogle} disabled={!!oauthLoading} title={!humanOk ? "Complete the human check below first" : undefined}><GoogleIcon /><span className="font-semibold text-foreground">{oauthLoading === "google" ? "..." : "Google"}</span></GlassButton>
                                 <div ref={googleGisRef} className={`absolute inset-0 z-20 opacity-0 overflow-hidden rounded-full ${gisRendered && humanOk ? "" : "pointer-events-none"}`} />
                             </div>
-                            <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading || !humanOk} title={!humanOk ? "Complete the human check below first" : undefined}><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
+                            <GlassButton contentClassName="flex items-center justify-center gap-2" size="sm" onClick={handleGitHub} disabled={!!oauthLoading} title={!humanOk ? "Complete the human check below first" : undefined}><GitHubIcon /><span className="font-semibold text-foreground">{oauthLoading === "github" ? "..." : "GitHub"}</span></GlassButton>
                         </div></BlurFade>
                         <BlurFade delay={0.25 * 4} className="w-[300px]"><div className="flex items-center w-full gap-2 py-2"><hr className="w-full border-border"/><span className="text-xs font-semibold text-muted-foreground">OR</span><hr className="w-full border-border"/></div></BlurFade>
                     </motion.div>}
