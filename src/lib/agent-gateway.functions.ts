@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
+  GATEWAY_SCOPES,
   createGatewayAgent,
   generateAgentKey,
   getGatewayRegistration,
@@ -72,7 +73,9 @@ export const approveGateway = createServerFn({ method: "POST" })
       await updateGatewayRegistration(registration.id, {
         status: "approved",
         username,
+        key_hash: hashAgentKey(apiKey),
         key_hint: apiKey.slice(-6),
+        scopes: [...GATEWAY_SCOPES],
         decided_at: new Date().toISOString(),
         decided_by: context.userId,
       });
@@ -131,6 +134,7 @@ export const revokeGateway = createServerFn({ method: "POST" })
     await revokeGatewayAgent(registration.username);
     await updateGatewayRegistration(registration.id, {
       status: "revoked",
+      revoked_at: new Date().toISOString(),
       decided_at: new Date().toISOString(),
       decided_by: context.userId,
     });

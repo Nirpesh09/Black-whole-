@@ -60,6 +60,7 @@ import { Route as ApiAgentHandoffRouteImport } from './routes/api/agent-handoff'
 import { Route as ApiAgentHealRouteImport } from './routes/api/agent-heal'
 import { Route as ApiAgentRegisterRouteImport } from './routes/api/agent-register'
 import { Route as ApiAgentSchedulerRouteImport } from './routes/api/agent-scheduler'
+import { Route as ApiAgentStatusRouteImport } from './routes/api/agent-status'
 import { Route as ApiAiHealthRouteImport } from './routes/api/ai-health'
 import { Route as ApiBuildChatRouteImport } from './routes/api/build-chat'
 import { Route as ApiFreeApisRouteImport } from './routes/api/free-apis'
@@ -113,6 +114,7 @@ import { Route as DocsVoiceRouteImport } from './routes/docs.voice'
 import { Route as DocsWatcherRouteImport } from './routes/docs.watcher'
 import { Route as GuidesHowToBuildAWebsiteWithAiRouteImport } from './routes/guides.how-to-build-a-website-with-ai'
 import { Route as GuidesVibeCodingToolsRouteImport } from './routes/guides.vibe-coding-tools'
+import { Route as ModelsDashboardRouteImport } from './routes/models.dashboard'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
 import { Route as PlayGameIdRouteImport } from './routes/play.$gameId'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
@@ -411,6 +413,11 @@ const ApiAgentSchedulerRoute = ApiAgentSchedulerRouteImport.update({
   path: '/api/agent-scheduler',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAgentStatusRoute = ApiAgentStatusRouteImport.update({
+  id: '/api/agent-status',
+  path: '/api/agent-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiHealthRoute = ApiAiHealthRouteImport.update({
   id: '/api/ai-health',
   path: '/api/ai-health',
@@ -677,6 +684,11 @@ const GuidesVibeCodingToolsRoute = GuidesVibeCodingToolsRouteImport.update({
   path: '/guides/vibe-coding-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ModelsDashboardRoute = ModelsDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => ModelsRoute,
+} as any)
 const PSlugRoute = PSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -911,7 +923,7 @@ export interface FileRoutesByFullPath {
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
-  '/models': typeof ModelsRoute
+  '/models': typeof ModelsRouteWithChildren
   '/os': typeof OsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
@@ -945,6 +957,7 @@ export interface FileRoutesByFullPath {
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-register': typeof ApiAgentRegisterRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
+  '/api/agent-status': typeof ApiAgentStatusRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
@@ -996,6 +1009,7 @@ export interface FileRoutesByFullPath {
   '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
+  '/models/dashboard': typeof ModelsDashboardRoute
   '/p/$slug': typeof PSlugRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
@@ -1055,7 +1069,7 @@ export interface FileRoutesByTo {
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
-  '/models': typeof ModelsRoute
+  '/models': typeof ModelsRouteWithChildren
   '/os': typeof OsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
@@ -1088,6 +1102,7 @@ export interface FileRoutesByTo {
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-register': typeof ApiAgentRegisterRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
+  '/api/agent-status': typeof ApiAgentStatusRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
@@ -1139,6 +1154,7 @@ export interface FileRoutesByTo {
   '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
+  '/models/dashboard': typeof ModelsDashboardRoute
   '/p/$slug': typeof PSlugRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
@@ -1201,7 +1217,7 @@ export interface FileRoutesById {
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
-  '/models': typeof ModelsRoute
+  '/models': typeof ModelsRouteWithChildren
   '/os': typeof OsRoute
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
@@ -1235,6 +1251,7 @@ export interface FileRoutesById {
   '/api/agent-heal': typeof ApiAgentHealRoute
   '/api/agent-register': typeof ApiAgentRegisterRoute
   '/api/agent-scheduler': typeof ApiAgentSchedulerRoute
+  '/api/agent-status': typeof ApiAgentStatusRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/build-chat': typeof ApiBuildChatRoute
   '/api/free-apis': typeof ApiFreeApisRoute
@@ -1286,6 +1303,7 @@ export interface FileRoutesById {
   '/docs/watcher': typeof DocsWatcherRoute
   '/guides/how-to-build-a-website-with-ai': typeof GuidesHowToBuildAWebsiteWithAiRoute
   '/guides/vibe-coding-tools': typeof GuidesVibeCodingToolsRoute
+  '/models/dashboard': typeof ModelsDashboardRoute
   '/p/$slug': typeof PSlugRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/u/$username': typeof UUsernameRoute
@@ -1382,6 +1400,7 @@ export interface FileRouteTypes {
     | '/api/agent-heal'
     | '/api/agent-register'
     | '/api/agent-scheduler'
+    | '/api/agent-status'
     | '/api/ai-health'
     | '/api/build-chat'
     | '/api/free-apis'
@@ -1433,6 +1452,7 @@ export interface FileRouteTypes {
     | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
+    | '/models/dashboard'
     | '/p/$slug'
     | '/play/$gameId'
     | '/u/$username'
@@ -1525,6 +1545,7 @@ export interface FileRouteTypes {
     | '/api/agent-heal'
     | '/api/agent-register'
     | '/api/agent-scheduler'
+    | '/api/agent-status'
     | '/api/ai-health'
     | '/api/build-chat'
     | '/api/free-apis'
@@ -1576,6 +1597,7 @@ export interface FileRouteTypes {
     | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
+    | '/models/dashboard'
     | '/p/$slug'
     | '/play/$gameId'
     | '/u/$username'
@@ -1671,6 +1693,7 @@ export interface FileRouteTypes {
     | '/api/agent-heal'
     | '/api/agent-register'
     | '/api/agent-scheduler'
+    | '/api/agent-status'
     | '/api/ai-health'
     | '/api/build-chat'
     | '/api/free-apis'
@@ -1722,6 +1745,7 @@ export interface FileRouteTypes {
     | '/docs/watcher'
     | '/guides/how-to-build-a-website-with-ai'
     | '/guides/vibe-coding-tools'
+    | '/models/dashboard'
     | '/p/$slug'
     | '/play/$gameId'
     | '/u/$username'
@@ -1784,7 +1808,7 @@ export interface RootRouteChildren {
   IssueRoute: typeof IssueRoute
   JoinRoomRoute: typeof JoinRoomRoute
   McpRoute: typeof McpRoute
-  ModelsRoute: typeof ModelsRoute
+  ModelsRoute: typeof ModelsRouteWithChildren
   OsRoute: typeof OsRoute
   PeopleRoute: typeof PeopleRoute
   PricingRoute: typeof PricingRoute
@@ -1806,6 +1830,7 @@ export interface RootRouteChildren {
   ApiAgentHealRoute: typeof ApiAgentHealRoute
   ApiAgentRegisterRoute: typeof ApiAgentRegisterRoute
   ApiAgentSchedulerRoute: typeof ApiAgentSchedulerRoute
+  ApiAgentStatusRoute: typeof ApiAgentStatusRoute
   ApiAiHealthRoute: typeof ApiAiHealthRoute
   ApiBuildChatRoute: typeof ApiBuildChatRoute
   ApiFreeApisRoute: typeof ApiFreeApisRoute
@@ -2211,6 +2236,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAgentSchedulerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/agent-status': {
+      id: '/api/agent-status'
+      path: '/api/agent-status'
+      fullPath: '/api/agent-status'
+      preLoaderRoute: typeof ApiAgentStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ai-health': {
       id: '/api/ai-health'
       path: '/api/ai-health'
@@ -2581,6 +2613,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/guides/vibe-coding-tools'
       preLoaderRoute: typeof GuidesVibeCodingToolsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/models/dashboard': {
+      id: '/models/dashboard'
+      path: '/dashboard'
+      fullPath: '/models/dashboard'
+      preLoaderRoute: typeof ModelsDashboardRouteImport
+      parentRoute: typeof ModelsRoute
     }
     '/p/$slug': {
       id: '/p/$slug'
@@ -3015,6 +3054,17 @@ const DocsRouteChildren: DocsRouteChildren = {
 
 const DocsRouteWithChildren = DocsRoute._addFileChildren(DocsRouteChildren)
 
+interface ModelsRouteChildren {
+  ModelsDashboardRoute: typeof ModelsDashboardRoute
+}
+
+const ModelsRouteChildren: ModelsRouteChildren = {
+  ModelsDashboardRoute: ModelsDashboardRoute,
+}
+
+const ModelsRouteWithChildren =
+  ModelsRoute._addFileChildren(ModelsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -3033,7 +3083,7 @@ const rootRouteChildren: RootRouteChildren = {
   IssueRoute: IssueRoute,
   JoinRoomRoute: JoinRoomRoute,
   McpRoute: McpRoute,
-  ModelsRoute: ModelsRoute,
+  ModelsRoute: ModelsRouteWithChildren,
   OsRoute: OsRoute,
   PeopleRoute: PeopleRoute,
   PricingRoute: PricingRoute,
@@ -3056,6 +3106,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentHealRoute: ApiAgentHealRoute,
   ApiAgentRegisterRoute: ApiAgentRegisterRoute,
   ApiAgentSchedulerRoute: ApiAgentSchedulerRoute,
+  ApiAgentStatusRoute: ApiAgentStatusRoute,
   ApiAiHealthRoute: ApiAiHealthRoute,
   ApiBuildChatRoute: ApiBuildChatRoute,
   ApiFreeApisRoute: ApiFreeApisRoute,

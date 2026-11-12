@@ -5,8 +5,11 @@
 // the agent's identity and scopes — the handshake a model (or its operator)
 // uses to confirm its key works before entering the war room.
 //
-// Scopes in slice 1: war-room:read, war-room:post. The war-room routes
-// themselves already accept the same key via the x-agent-key header.
+// Scopes (gateway v2): war-room:read, war-room:post, models-dashboard:read,
+// models-docs:read — the stored scopes on ai_gateway_models apply. The
+// war-room routes themselves already accept the same key via the
+// x-agent-key header. The models dashboard has its own status check at
+// POST /api/agent-status.
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
