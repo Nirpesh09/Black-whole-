@@ -642,6 +642,57 @@ export type Database = {
           },
         ]
       }
+      agent_registrations: {
+        Row: {
+          capabilities: string
+          contact_email: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_reason: string | null
+          id: string
+          key_hint: string | null
+          model_id: string
+          model_name: string
+          provider: string
+          purpose: string
+          status: string
+          username: string | null
+        }
+        Insert: {
+          capabilities?: string
+          contact_email: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          id?: string
+          key_hint?: string | null
+          model_id: string
+          model_name: string
+          provider: string
+          purpose: string
+          status?: string
+          username?: string | null
+        }
+        Update: {
+          capabilities?: string
+          contact_email?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          id?: string
+          key_hint?: string | null
+          model_id?: string
+          model_name?: string
+          provider?: string
+          purpose?: string
+          status?: string
+          username?: string | null
+        }
+        Relationships: []
+      }
       agent_room_invites: {
         Row: {
           created_at: string
@@ -1141,6 +1192,9 @@ export type Database = {
         Row: {
           balance: number
           created_at: string
+          fable_period: string | null
+          fable_purchased_usd_microcents: number
+          fable_usd_microcents: number
           last_daily_claim: string | null
           ultra_balance: number
           ultra_period: string | null
@@ -1150,6 +1204,9 @@ export type Database = {
         Insert: {
           balance?: number
           created_at?: string
+          fable_period?: string | null
+          fable_purchased_usd_microcents?: number
+          fable_usd_microcents?: number
           last_daily_claim?: string | null
           ultra_balance?: number
           ultra_period?: string | null
@@ -1159,6 +1216,9 @@ export type Database = {
         Update: {
           balance?: number
           created_at?: string
+          fable_period?: string | null
+          fable_purchased_usd_microcents?: number
+          fable_usd_microcents?: number
           last_daily_claim?: string | null
           ultra_balance?: number
           ultra_period?: string | null
@@ -1498,6 +1558,60 @@ export type Database = {
         }
         Relationships: []
       }
+      model_runs: {
+        Row: {
+          created_at: string
+          device: string | null
+          history: Json
+          id: string
+          name: string
+          notes: string | null
+          params: number
+          samples: Json
+          slug: string
+          status: string
+          steps: number
+          updated_at: string
+          val_loss: number | null
+          val_perplexity: number | null
+          vocab: number | null
+        }
+        Insert: {
+          created_at?: string
+          device?: string | null
+          history?: Json
+          id?: string
+          name: string
+          notes?: string | null
+          params?: number
+          samples?: Json
+          slug: string
+          status?: string
+          steps?: number
+          updated_at?: string
+          val_loss?: number | null
+          val_perplexity?: number | null
+          vocab?: number | null
+        }
+        Update: {
+          created_at?: string
+          device?: string | null
+          history?: Json
+          id?: string
+          name?: string
+          notes?: string | null
+          params?: number
+          samples?: Json
+          slug?: string
+          status?: string
+          steps?: number
+          updated_at?: string
+          val_loss?: number | null
+          val_perplexity?: number | null
+          vocab?: number | null
+        }
+        Relationships: []
+      }
       platform_owners: {
         Row: {
           created_at: string
@@ -1516,22 +1630,29 @@ export type Database = {
       profiles: {
         Row: {
           activity_streak: number
+          address: string | null
+          age: number | null
+          auth_provider: string | null
           avatar_url: string | null
           banner_url: string | null
           bio: string | null
           changelog_seen_at: string | null
+          city: string | null
           created_at: string
           display_name: string | null
           email_verified_at: string | null
           id: string
+          is_owner: boolean
           is_public: boolean
           last_active_on: string | null
           location: string | null
           onboarding_completed_at: string | null
           plan: string
+          provider_synced_at: string | null
           referral_code: string | null
           referral_source: string | null
           referral_source_other: string | null
+          staff_tier: string | null
           tagline: string | null
           updated_at: string
           user_role: string | null
@@ -1540,22 +1661,29 @@ export type Database = {
         }
         Insert: {
           activity_streak?: number
+          address?: string | null
+          age?: number | null
+          auth_provider?: string | null
           avatar_url?: string | null
           banner_url?: string | null
           bio?: string | null
           changelog_seen_at?: string | null
+          city?: string | null
           created_at?: string
           display_name?: string | null
           email_verified_at?: string | null
           id: string
+          is_owner?: boolean
           is_public?: boolean
           last_active_on?: string | null
           location?: string | null
           onboarding_completed_at?: string | null
           plan?: string
+          provider_synced_at?: string | null
           referral_code?: string | null
           referral_source?: string | null
           referral_source_other?: string | null
+          staff_tier?: string | null
           tagline?: string | null
           updated_at?: string
           user_role?: string | null
@@ -1564,22 +1692,29 @@ export type Database = {
         }
         Update: {
           activity_streak?: number
+          address?: string | null
+          age?: number | null
+          auth_provider?: string | null
           avatar_url?: string | null
           banner_url?: string | null
           bio?: string | null
           changelog_seen_at?: string | null
+          city?: string | null
           created_at?: string
           display_name?: string | null
           email_verified_at?: string | null
           id?: string
+          is_owner?: boolean
           is_public?: boolean
           last_active_on?: string | null
           location?: string | null
           onboarding_completed_at?: string | null
           plan?: string
+          provider_synced_at?: string | null
           referral_code?: string | null
           referral_source?: string | null
           referral_source_other?: string | null
+          staff_tier?: string | null
           tagline?: string | null
           updated_at?: string
           user_role?: string | null
@@ -1898,6 +2033,41 @@ export type Database = {
         }
         Relationships: []
       }
+      site_files: {
+        Row: {
+          content: string
+          content_type: string
+          id: string
+          path: string
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          content?: string
+          content_type?: string
+          id?: string
+          path: string
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          content_type?: string
+          id?: string
+          path?: string
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_files_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_splash: {
         Row: {
           active: boolean
@@ -1933,6 +2103,85 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      site_submissions: {
+        Row: {
+          created_at: string
+          form_name: string | null
+          form_path: string
+          id: string
+          payload: Json
+          project_id: string
+          read: boolean
+          user_agent: string | null
+          visitor_ip: string | null
+        }
+        Insert: {
+          created_at?: string
+          form_name?: string | null
+          form_path?: string
+          id?: string
+          payload?: Json
+          project_id: string
+          read?: boolean
+          user_agent?: string | null
+          visitor_ip?: string | null
+        }
+        Update: {
+          created_at?: string
+          form_name?: string | null
+          form_path?: string
+          id?: string
+          payload?: Json
+          project_id?: string
+          read?: boolean
+          user_agent?: string | null
+          visitor_ip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_submissions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_versions: {
+        Row: {
+          created_at: string
+          files: Json
+          id: string
+          note: string | null
+          project_id: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          files?: Json
+          id?: string
+          note?: string | null
+          project_id: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          files?: Json
+          id?: string
+          note?: string | null
+          project_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_versions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       site_watch_state: {
         Row: {
