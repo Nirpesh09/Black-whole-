@@ -264,7 +264,12 @@ function ChatInner({
     [agentId, threadRef],
   );
 
-  const { messages, sendMessage, status, stop, error } = useChat({
+  // onError above is the single toast for a failed send: @ai-sdk/react
+  // calls onError AND sets `error` for the same failure, so a second
+  // toast here would only ever add a generic duplicate next to the real
+  // message. (The server now describes the failure honestly — see
+  // superagent-chat — so this toast carries the real reason.)
+  const { messages, sendMessage, status, stop } = useChat({
     transport,
     messages: initialMessages,
     onError: (e) => {
@@ -292,12 +297,6 @@ function ChatInner({
     }
     prevStatusRef.current = status;
   }, [status, closeAfterReply, onCloseTab, prevStatusRef, sentRef]);
-
-  useEffect(() => {
-    if (error) {
-      toast.error("The chat hit an error — your message is still in the thread, try again.");
-    }
-  }, [error]);
 
   const submit = useCallback(
     async (rawText: string) => {

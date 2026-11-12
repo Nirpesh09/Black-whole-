@@ -16,6 +16,7 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
+import { describeAiError } from "@/lib/ai-errors";
 import { checkSiteOnline } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
@@ -54,12 +55,25 @@ function textOf(message: UIMessage): string {
     .trim();
 }
 
-/** Unfinished tool calls from an interrupted run break every later request. */
+/**
+ * Unfinished tool calls from an interrupted run break every later request —
+ * and so do non-chat roles ("file") and parts without a string type, which
+ * make convertToModelMessages throw ("Unsupported role: file" /
+ * "Cannot read properties of undefined (reading 'startsWith')") and kill
+ * the send with a bare stream error before any provider is tried. The
+ * build agent's sanitizeHistory already guards all three; this mirrors it
+ * so one stored turn can never kill a chat send.
+ */
 function sanitize(messages: UIMessage[]): UIMessage[] {
   return messages
+    // Only chat roles reach the model.
+    .filter((message) => message.role === "user" || message.role === "assistant")
     .map((message) => ({
       ...message,
       parts: (message.parts ?? []).filter((part) => {
+        // A part without a string type crashes convertToModelMessages —
+        // drop it instead of letting one stored turn kill the send.
+        if (typeof (part as { type?: unknown })?.type !== "string") return false;
         if (!part.type?.startsWith("tool-")) return true;
         const state = (part as { state?: string }).state;
         return state === "output-available" || state === "output-error";
@@ -829,8 +843,26 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `Rules: Never claim you did something a tool did not actually return. Be thorough, specific, and mathematically precise.`,
         ].join("\n");
 
+        // The last honest failure message from a stream attempt (see the
+        // toUIMessageStream onError below). The outer onError returns it
+        // verbatim so a described error is never described twice — describing
+        // "The AI service is busy right now..." again would degrade it to
+        // the generic "Agent chat failed" fallback. Same pattern as
+        // build-chat's streamErrorMessage.
+        let lastStreamErrorMessage: string | null = null;
+
         const stream = createUIMessageStream({
           originalMessages: messages,
+          onError: (error: unknown) => {
+            // The AI SDK's default here is the bare "An error occurred." —
+            // the toast the user saw on every failed Chat send. Describe
+            // the real failure instead (same as build-chat) and keep the
+            // raw error in the server log so the next failure is
+            // diagnosable from Lovable logs.
+            noteProviderFailure(modelId);
+            console.error("[superagent-chat] stream error", error);
+            return lastStreamErrorMessage ?? describeAiError(error, modelId).message;
+          },
           execute: async ({ writer }) => {
             // Candidate fallback (restored 2026-11-02): walk the routed chain so a
             // failing head provider (e.g. "max" → 429 quota) falls through to the
@@ -856,7 +888,18 @@ export const Route = createFileRoute("/api/superagent-chat")({
                 let sawText = false;
                 let streamError: unknown = null;
                 try {
-                  for await (const chunk of result.toUIMessageStream()) {
+                  for await (const chunk of result.toUIMessageStream({
+                    // Without this the SDK's default error text is the bare
+                    // "An error occurred." — describe the failure honestly
+                    // (same as build-chat) so the user sees the real reason
+                    // and the fallback walk still works off a real message.
+                    onError: (error: unknown) => {
+                      const failure = describeAiError(error, candidate);
+                      console.error("[superagent-chat] stream error", error);
+                      lastStreamErrorMessage = failure.message;
+                      return failure.message;
+                    },
+                  })) {
                     const type = (chunk as { type?: string }).type;
                     if (type === "text-delta" || type === "text") sawText = true;
                     if (type === "error") {
