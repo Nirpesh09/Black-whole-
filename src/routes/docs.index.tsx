@@ -34,6 +34,18 @@ export const Route = createFileRoute("/docs/")({
 function DocsOverview() {
   return (
     <article>
+      <figure className="mb-8 overflow-hidden rounded-2xl border border-border bg-black">
+        <video
+          src="/blackwhole-docs-intro.mp4"
+          className="aspect-[21/9] w-full object-cover"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-label="Black Whole logo animation"
+        />
+      </figure>
       <DocTitle kicker="Documentation">How Black Whole works</DocTitle>
       <Lead>
         Black Whole turns a plain-language description into a working website. You write what you want,
