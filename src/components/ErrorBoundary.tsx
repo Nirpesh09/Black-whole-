@@ -10,6 +10,45 @@ interface State {
   errorText: string;
 }
 
+// ─── Stale-chunk self-heal ───────────────────────────────────────────────────
+// After a deploy, an open tab still holds the previous build's HTML, which
+// references hashed chunks the new deploy has replaced. The next lazy route
+// load then throws "Failed to fetch dynamically imported module" and the
+// visitor lands on this screen even though the site itself is fine. When the
+// caught error is a chunk-load failure, reload once so the tab fetches fresh
+// HTML and the current chunks. The timestamp guard (one auto-reload per
+// minute per tab) keeps a genuinely broken chunk from reload-looping: on a
+// second failure inside the window the error screen shows as normal and the
+// visitor can tap Refresh Page.
+const STALE_CHUNK_RELOAD_KEY = "bw-chunk-reload-at";
+const STALE_CHUNK_RELOAD_WINDOW_MS = 60_000;
+
+function isStaleChunkError(error: unknown): boolean {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "";
+  return (
+    message.includes("Failed to fetch dynamically imported module") ||
+    message.includes("Loading chunk") ||
+    message.includes("Importing a module script failed")
+  );
+}
+
+function reloadOnceForStaleChunk(): boolean {
+  try {
+    const last = Number(window.sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY) || 0);
+    if (Date.now() - last < STALE_CHUNK_RELOAD_WINDOW_MS) return false;
+    window.sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, String(Date.now()));
+    window.location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
@@ -29,6 +68,10 @@ class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown, info: ErrorInfo) {
     // eslint-disable-next-line no-console
     console.error("Black Whole ErrorBoundary caught:", error, info?.componentStack);
+    // Stale chunk from an older deploy: reload once for fresh HTML/chunks.
+    // If it reloads, the visitor never sees this screen; if the guard
+    // blocks a second reload, fall through to the normal error screen.
+    if (isStaleChunkError(error) && reloadOnceForStaleChunk()) return;
     // 24/7 watcher: tell the owner a real visitor just saw the crash screen.
     reportCrash(error);
   }
