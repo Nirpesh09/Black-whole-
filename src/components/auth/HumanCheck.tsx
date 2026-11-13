@@ -2,18 +2,25 @@
 //
 // The site-wide gate already runs an invisible challenge, but a login form needs
 // its own token: the server checks it with the same TURNSTILE_SECRET_KEY before
-// it will look at a password. One component, one job: render the widget, hand
-// the token up, and stay invisible when Turnstile is not configured so the form
-// never blocks on a missing key.
+// it will look at a password.
+//
+// The site key comes from the parent (GlassAuth), which already fetches the
+// gate config once: one fetch, one verdict. This component must never fetch
+// the config a second time — two independent fetches can disagree (one fails,
+// one succeeds) and strand the user with a required check that never renders
+// while the form still blocks on a token.
 //
 // A failed load must never fail silently: if Cloudflare's script is blocked
 // (a browser's tracking protection, an ad-blocker) or the widget never
 // appears, the box says so and offers a retry — an empty box with dead
 // buttons is the "login is fully broken" report.
+//
+// The watchdog must not cry wolf on a slow connection: on 4G the Turnstile
+// script can take longer than 8s to arrive. It only declares failure once
+// the script has settled (loaded with no widget, or failed to load) — while
+// the script is still in flight it waits and re-checks instead.
 
 import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { getSiteGateConfig } from "@/lib/site-gate.functions";
 
 declare global {
   interface Window {
@@ -53,50 +60,57 @@ function loadTurnstile(): Promise<void> {
 }
 
 export function HumanCheck({
+  siteKey,
   onToken,
   theme = "dark",
 }: {
+  // null = config still loading (parent is fetching); "" = not configured.
+  siteKey: string | null;
   onToken: (token: string) => void;
   theme?: "dark" | "light" | "auto";
 }) {
-  const cfg = useServerFn(getSiteGateConfig);
   const box = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
-  const [siteKey, setSiteKey] = useState<string | null>(null);
   // True when the widget could not be shown: script blocked, or the
   // iframe never appeared. Shows a retry instead of an empty box.
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    cfg()
-      .then((c) => {
-        if (!cancelled) setSiteKey(c.siteKey || "");
-      })
-      .catch(() => {
-        if (!cancelled) setSiteKey("");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cfg]);
+  // "pending" while the Turnstile script is still in flight. The watchdog
+  // must not declare failure in that state — only once it settles.
+  const scriptState = useRef<"pending" | "loaded" | "failed">("pending");
 
   useEffect(() => {
     if (!siteKey || !box.current) return;
     let cancelled = false;
     setFailed(false);
-    // Watchdog: if Turnstile's iframe never appears in the box, say so
-    // instead of leaving an empty box and dead sign-in buttons.
-    const watchdog = window.setTimeout(() => {
-      if (!cancelled && !box.current?.querySelector("iframe")) {
+    scriptState.current = "pending";
+    let timer: number | undefined;
+    let checks = 0;
+    // First check at 8s; while the script is still in flight, re-check
+    // twice more (13s, 18s) before giving up, so a slow connection is
+    // never mistaken for a blocked one.
+    const checkWidget = () => {
+      if (cancelled) return;
+      if (box.current?.querySelector("iframe")) return;
+      if (scriptState.current === "loaded" || scriptState.current === "failed") {
         setFailed(true);
         onToken("");
+        return;
       }
-    }, 8000);
+      checks += 1;
+      if (checks >= 3) {
+        setFailed(true);
+        onToken("");
+        return;
+      }
+      timer = window.setTimeout(checkWidget, 5000);
+    };
+    timer = window.setTimeout(checkWidget, 8000);
     loadTurnstile()
       .then(() => {
-        if (cancelled || !box.current || !window.turnstile || widgetId.current) return;
+        if (cancelled) return;
+        scriptState.current = "loaded";
+        if (!box.current || !window.turnstile || widgetId.current) return;
         widgetId.current = window.turnstile.render(box.current, {
           sitekey: siteKey,
           theme,
@@ -121,12 +135,13 @@ export function HumanCheck({
         });
       })
       .catch(() => {
+        scriptState.current = "failed";
         if (!cancelled) setFailed(true);
         onToken("");
       });
     return () => {
       cancelled = true;
-      window.clearTimeout(watchdog);
+      window.clearTimeout(timer);
       if (widgetId.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetId.current);
@@ -140,6 +155,18 @@ export function HumanCheck({
     // the widget or Turnstile issues a fresh challenge on every keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteKey, theme, attempt]);
+
+  // Config still loading: say so instead of rendering nothing — a blank gap
+  // with dead buttons reads as "login is fully broken".
+  if (siteKey === null) {
+    return (
+      <div className="mt-3">
+        <p className="text-center text-[11px] text-muted-foreground">
+          Loading security check…
+        </p>
+      </div>
+    );
+  }
 
   // No key configured: nothing to render, the server accepts the request.
   if (!siteKey) return null;

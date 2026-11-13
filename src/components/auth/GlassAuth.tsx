@@ -266,9 +266,15 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   // single check for the whole sign-in: once it succeeds the browser is
   // remembered (bh_verified cookie, 12h) and agent calls never ask again
   // while it is valid.
+  // The Turnstile site key from the server, fetched once here and passed
+  // down to HumanCheck: one fetch, one verdict. The child must never fetch
+  // the config a second time — two fetches can disagree and strand the user
+  // with a required check that never renders.
+  // null = still loading; "" = not configured (server accepts an empty token).
+  const [gateSiteKey, setGateSiteKey] = useState<string | null>(null);
   // gateNeedsCheck: true = Turnstile is configured, a check is required;
   // false = not configured, the server accepts an empty token; null = still loading.
-  const [gateNeedsCheck, setGateNeedsCheck] = useState<boolean | null>(null);
+  const gateNeedsCheck = gateSiteKey === null ? null : gateSiteKey !== "";
   const [alreadyVerified, setAlreadyVerified] = useState(false);
   // The token already validated with verifySiteVisitor — Cloudflare rejects
   // a second validation of the same token ("timeout-or-duplicate").
@@ -284,11 +290,11 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     // Learn whether a check is configured at all. If the config never
     // resolves, don't strand the user: treat it as not configured.
     const timeout = window.setTimeout(() => {
-      if (!cancelled) setGateNeedsCheck((v) => (v === null ? false : v));
+      if (!cancelled) setGateSiteKey((v) => (v === null ? "" : v));
     }, 4000);
     runGateConfig()
-      .then((c) => { if (!cancelled) setGateNeedsCheck(!!c.siteKey); })
-      .catch(() => { if (!cancelled) setGateNeedsCheck(false); });
+      .then((c) => { if (!cancelled) setGateSiteKey(c.siteKey || ""); })
+      .catch(() => { if (!cancelled) setGateSiteKey(""); });
     return () => {
       cancelled = true;
       window.clearTimeout(timeout);
@@ -888,7 +894,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                     is remembered for 12h. Hidden when this browser is already
                     verified. */}
                 {!alreadyVerified && (
-                  <HumanCheck key={humanKey} onToken={setHumanToken} />
+                  <HumanCheck key={humanKey} siteKey={gateSiteKey} onToken={setHumanToken} />
                 )}
 
                 <form onSubmit={handleFinalSubmit} className="w-[300px] space-y-6">
