@@ -15,6 +15,14 @@ import { BotAvatar, BOT_AVATAR_TYPES } from "./BotAvatar";
 // strip/bar, no text. Background is black or white from the user's own theme
 // choice (localStorage "bw.theme"; black is the default until a choice exists).
 //
+// Centering must not depend on the flex container's height alone: on mobile
+// browsers with collapsing toolbars (Brave/Android) `fixed inset-0` can
+// resolve against the wrong viewport and the avatar ends up hugging the top
+// edge, half cut off. So the overlay also carries an explicit `h-dvh`
+// (exact dynamic-viewport height) and the avatar wrapper has `m-auto`,
+// which centers a flex item on both axes even if align-items is ignored.
+// On desktop both render exactly as before — dead centre.
+//
 // Two guards keep it honest:
 // - It only appears when the new page is actually slow (>250ms), so instant
 //   navigations never flash it.
@@ -85,8 +93,8 @@ export function RouteLoadingOverlay({ forceVisible = false }: { forceVisible?: b
         <motion.div
           className={
             theme === "white"
-              ? "fixed inset-0 z-[90] flex items-center justify-center bg-white"
-              : "fixed inset-0 z-[90] flex items-center justify-center bg-black"
+              ? "fixed inset-0 z-[90] flex h-dvh items-center justify-center bg-white"
+              : "fixed inset-0 z-[90] flex h-dvh items-center justify-center bg-black"
           }
           exit={{ opacity: 0 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
@@ -99,6 +107,7 @@ export function RouteLoadingOverlay({ forceVisible = false }: { forceVisible?: b
               replays from the start each time the orb changes. */}
           <motion.div
             key={orbIndex}
+            className="m-auto"
             initial={reduceMotion ? false : { rotate: 0, y: 0, x: 0 }}
             animate={
               reduceMotion

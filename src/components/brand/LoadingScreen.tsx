@@ -14,6 +14,14 @@ import { BotAvatar, BOT_AVATAR_TYPES } from "./BotAvatar";
 // ring, no loading strip/bar, no text, no glow. Background is black or white
 // from the user's own theme choice (localStorage "bw.theme", set by
 // onboarding; black is the default until a choice exists).
+//
+// Centering must not depend on the flex container's height alone: on mobile
+// browsers with collapsing toolbars (Brave/Android) `fixed inset-0` can
+// resolve against the wrong viewport and the avatar ends up hugging the top
+// edge, half cut off. So the overlay also carries an explicit `h-dvh`
+// (exact dynamic-viewport height) and the avatar wrapper has `m-auto`,
+// which centers a flex item on both axes even if align-items is ignored.
+// On desktop both render exactly as before — dead centre.
 
 const MIN_VISIBLE_MS = 1500;
 const FALLBACK_HIDE_MS = 6000;
@@ -79,8 +87,8 @@ export function LoadingScreen() {
         <motion.div
           className={
             theme === "white"
-              ? "bw-boot-screen fixed inset-0 z-[100] flex items-center justify-center bg-white"
-              : "bw-boot-screen fixed inset-0 z-[100] flex items-center justify-center bg-black"
+              ? "bw-boot-screen fixed inset-0 z-[100] flex h-dvh items-center justify-center bg-white"
+              : "bw-boot-screen fixed inset-0 z-[100] flex h-dvh items-center justify-center bg-black"
           }
           exit={{ opacity: 0 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
@@ -93,6 +101,7 @@ export function LoadingScreen() {
               replays from the start each time the orb changes. */}
           <motion.div
             key={orbIndex}
+            className="m-auto"
             initial={reduceMotion ? false : { rotate: 0, y: 0, x: 0 }}
             animate={
               reduceMotion
