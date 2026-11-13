@@ -250,7 +250,9 @@ function ChatInner({
           },
           body: {
             messages,
-            agentId,
+            // agentId starts as null until ensureAgent resolves it — never
+            // send null on the wire (the server schema rejects it).
+            ...(agentId ? { agentId } : {}),
             ...(threadRef.current ? { threadId: threadRef.current } : {}),
             // Ultra-only Fable: when an Ultra user picked a Fable model,
             // the server routes that chat through Coarena with that model.
@@ -273,7 +275,21 @@ function ChatInner({
     transport,
     messages: initialMessages,
     onError: (e) => {
-      toast.error(e instanceof Error && e.message ? e.message : "The chat could not reply. Try again.");
+      const raw = e instanceof Error && e.message ? e.message : "The chat could not reply. Try again.";
+      // The transport surfaces the server's raw error body (a JSON blob like
+      // {"ok":false,"error":{...}}) as the message — toast the inner reason.
+      let message = raw;
+      if (raw.trim().startsWith("{")) {
+        try {
+          const parsed = JSON.parse(raw) as { error?: { message?: unknown } };
+          if (typeof parsed.error?.message === "string" && parsed.error.message) {
+            message = parsed.error.message;
+          }
+        } catch {
+          // Not JSON — keep the raw message.
+        }
+      }
+      toast.error(message);
     },
   });
 

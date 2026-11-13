@@ -92,7 +92,7 @@ function sanitize(messages: UIMessage[]): UIMessage[] {
 /** Validated envelope for the POST body; unknown extra fields are ignored. */
 const superagentBodySchema = z.object({
   messages: z.array(z.unknown()).max(200).optional(),
-  agentId: z.string().min(1).max(100).optional(),
+  agentId: z.string().min(1).max(100).nullable().optional(),
   threadId: z.string().uuid().optional(),
   model: z.string().max(200).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
