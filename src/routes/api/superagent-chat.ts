@@ -214,6 +214,44 @@ export const Route = createFileRoute("/api/superagent-chat")({
         }
         // Superagent runs are always house runs: a stray connection id is
         // ignored here (BYOK opt-in is honored in build-chat only).
+        // Persist the user's message the moment the send is accepted —
+        // not only in onFinish below. The dashboard used to remount the
+        // chat the instant its thread id arrived, aborting the in-flight
+        // stream before onFinish ran, so the question was never saved and
+        // the thread reopened empty (the client remount is fixed too, but
+        // a user who navigates away mid-stream would still lose the
+        // message without this). Deduplicated against the thread's latest
+        // user message so a retried send never saves twice. A failed
+        // persist never breaks the run.
+        if (body.agentId && body.threadId) {
+          try {
+            const lastUser = [...messages].reverse().find((m) => m.role === "user");
+            const userText = lastUser ? textOf(lastUser) : "";
+            if (userText) {
+              const { data: existing } = await supabase
+                .from("agent_messages")
+                .select("content")
+                .eq("thread_id", body.threadId)
+                .eq("user_id", userId)
+                .eq("role", "user")
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+              if ((existing as { content?: string } | null)?.content !== userText) {
+                await supabase.from("agent_messages").insert({
+                  agent_id: body.agentId,
+                  user_id: userId,
+                  thread_id: body.threadId,
+                  role: "user",
+                  content: userText,
+                  tool_calls: JSON.parse(JSON.stringify(lastUser?.parts ?? [])),
+                });
+              }
+            }
+          } catch (e) {
+            console.error("superagent-chat persist user message error", e);
+          }
+        }
         const routed = resolveRoutedModelId(
           body.model?.startsWith("connection:")
             ? { ...body, model: undefined }
@@ -1031,16 +1069,22 @@ export const Route = createFileRoute("/api/superagent-chat")({
           onFinish: async ({ responseMessage }) => {
             if (!body.agentId) return;
             try {
-              const lastUser = [...messages].reverse().find((m) => m.role === "user");
-              if (lastUser) {
-                await supabase.from("agent_messages").insert({
-                  agent_id: body.agentId,
-                  user_id: userId,
-                  thread_id: body.threadId ?? null,
-                  role: "user",
-                  content: textOf(lastUser),
-                  tool_calls: JSON.parse(JSON.stringify(lastUser.parts ?? [])),
-                });
+              // The user message was already saved up-front when the send
+              // was accepted (above); only thread-less sends still save
+              // it here, so a standalone chat without a thread keeps the
+              // old behaviour instead of losing the question.
+              if (!body.threadId) {
+                const lastUser = [...messages].reverse().find((m) => m.role === "user");
+                if (lastUser) {
+                  await supabase.from("agent_messages").insert({
+                    agent_id: body.agentId,
+                    user_id: userId,
+                    thread_id: body.threadId ?? null,
+                    role: "user",
+                    content: textOf(lastUser),
+                    tool_calls: JSON.parse(JSON.stringify(lastUser.parts ?? [])),
+                  });
+                }
               }
               if (responseMessage) {
                 await supabase.from("agent_messages").insert({

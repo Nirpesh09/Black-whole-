@@ -67,6 +67,42 @@ const BROWSER_TOOL_TYPES = [
   "tool-browser_extract",
 ];
 
+/** Live step labels for the activity row: the agent's current tool call,
+ * in plain words. Tool names are the superagent-chat route's real tool
+ * ids (part type is `tool-<name>`). Anything unlisted falls back to
+ * "Working…"; plain text streaming with no tool call is "Thinking…". */
+const TOOL_STEP_LABELS: Record<string, string> = {
+  web_search: "Searching…",
+  browse_website: "Browsing the web…",
+  browser_open: "Browsing the web…",
+  browser_click: "Browsing the web…",
+  browser_type: "Browsing the web…",
+  browser_press_key: "Browsing the web…",
+  browser_scroll: "Browsing the web…",
+  browser_back: "Browsing the web…",
+  browser_extract: "Browsing the web…",
+  fetch_url: "Browsing the web…",
+  check_site_online: "Checking the site…",
+  site_write_file: "Writing code…",
+  site_delete_file: "Writing code…",
+  site_read_files: "Reading your site…",
+  site_overview: "Reading your site…",
+  site_messages: "Checking site messages…",
+  site_publish: "Publishing your site…",
+  run_command: "Running a command…",
+  run_skill: "Running a skill…",
+  take_screenshot: "Taking a screenshot…",
+  list_projects: "Checking your projects…",
+  remember: "Remembering…",
+  recall_memory: "Remembering…",
+  recall_chapters: "Remembering…",
+  save_chapter: "Remembering…",
+};
+
+function stepLabelForTool(toolName: string): string {
+  return TOOL_STEP_LABELS[toolName] ?? "Working…";
+}
+
 /** Small dark "+" menu for the chat prompt bar: real prompt actions only.
  * There is no file-upload path in the chat API, so no fake Attach row. */
 function ChatPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {
@@ -142,9 +178,6 @@ export function DashboardChat({
   onFocusPrompt?: (focus: () => void) => void;
 }) {
   const [prompt, setPrompt] = useState("");
-  const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(
-    threadId ? null : [],
-  );
   const slash = useSlashCommands("chat");
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -152,47 +185,24 @@ export function DashboardChat({
   const sentRef = useRef(false);
   const prevStatusRef = useRef<string>("");
 
-  const getMessagesFn = useServerFn(getThreadMessages);
   useEffect(() => {
     threadRef.current = threadId;
   }, [threadId]);
 
   useEffect(() => {
-    if (!threadId) {
-      setInitialMessages([]);
-      return;
-    }
-    let alive = true;
-    setInitialMessages(null);
-    (async () => {
-      try {
-        const rows = await getMessagesFn({ data: { threadId } });
-        if (alive) setInitialMessages((rows ?? []).map(threadRowToMessage));
-      } catch {
-        if (alive) setInitialMessages([]);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [threadId, getMessagesFn]);
-
-  useEffect(() => {
     onFocusPrompt?.(() => promptRef.current?.focus());
   }, [onFocusPrompt]);
 
-  if (initialMessages === null) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <p className="text-sm text-zinc-500">Loading conversation…</p>
-      </div>
-    );
-  }
+  // No loading gate here on purpose, and ChatInner is NOT keyed by
+  // threadId: unmounting the chat the moment a tab gained its thread id
+  // (or the user opened a thread) aborted the in-flight stream, wiped
+  // the reply from the screen, and kept the server from ever saving it
+  // — the thread then reopened empty forever. History loads inside
+  // ChatInner via setMessages, without ever unmounting useChat.
   return (
     <ChatInner
-      key={threadId ?? "new"}
       agentId={agentId}
-      initialMessages={initialMessages}
+      threadId={threadId}
       threadRef={threadRef}
       sentRef={sentRef}
       prevStatusRef={prevStatusRef}
@@ -210,7 +220,7 @@ export function DashboardChat({
 
 function ChatInner({
   agentId,
-  initialMessages,
+  threadId,
   threadRef,
   sentRef,
   prevStatusRef,
@@ -224,7 +234,7 @@ function ChatInner({
   onThreadCreated,
 }: {
   agentId: string | null;
-  initialMessages: UIMessage[];
+  threadId: string | null;
   threadRef: { current: string | null };
   sentRef: { current: boolean };
   prevStatusRef: { current: string };
@@ -300,9 +310,12 @@ function ChatInner({
   // toast here would only ever add a generic duplicate next to the real
   // message. (The server now describes the failure honestly — see
   // superagent-chat — so this toast carries the real reason.)
-  const { messages, sendMessage, status, stop } = useChat({
+  const { messages, sendMessage, status, stop, setMessages } = useChat({
     transport,
-    messages: initialMessages,
+    // The chat instance is created once per dashboard tab and never
+    // remounted for a thread change — history for a saved thread is
+    // loaded into it with setMessages (see the thread effect below).
+    messages: [],
     onError: (e) => {
       const raw = e instanceof Error && e.message ? e.message : "The chat could not reply. Try again.";
       // The transport surfaces the server's raw error body (a JSON blob like
@@ -323,6 +336,116 @@ function ChatInner({
   });
 
   const busy = status === "submitted" || status === "streaming";
+
+  /* ── Thread history: load a saved thread into the LIVE chat ────────
+     Root cause of both reported bugs: the old code remounted this whole
+     component (key={threadId}) and swapped in a "Loading…" screen the
+     moment a tab gained its thread id — which happens on the FIRST send,
+     while the reply is still streaming. The remount aborted the stream,
+     the server's onFinish never ran, the messages were never saved, and
+     the thread reopened empty forever (only older threads, saved before
+     the merge, still opened). This effect never unmounts the chat:
+     - same thread as the one already shown → nothing to do;
+     - this tab's own just-created thread → the live messages ARE the
+       thread, never refetch them (a fetch mid-stream would return []
+       and wipe the reply from the screen);
+     - a different saved thread → stop the old stream, then fetch and
+       setMessages. A failed fetch shows an error instead of silently
+       pretending the thread is empty. */
+  const getMessagesFn = useServerFn(getThreadMessages);
+  const getMessagesRef = useRef(getMessagesFn);
+  getMessagesRef.current = getMessagesFn;
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const loadedThreadRef = useRef<string | null>(null);
+  const createdHereRef = useRef(false);
+  const [loadingHistory, setLoadingHistory] = useState(() => threadId != null);
+
+  useEffect(() => {
+    if (threadId && threadId === loadedThreadRef.current) return;
+    if (
+      threadId &&
+      createdHereRef.current &&
+      threadId === threadRef.current
+    ) {
+      // Our own just-created thread (streaming or just finished): the
+      // live messages are authoritative — do not refetch.
+      loadedThreadRef.current = threadId;
+      setLoadingHistory(false);
+      return;
+    }
+    if (!threadId) {
+      loadedThreadRef.current = null;
+      createdHereRef.current = false;
+      setLoadingHistory(false);
+      return;
+    }
+    // A different saved thread: stop the old stream so its deltas can't
+    // land in this thread's view, then load this thread's history.
+    stopRef.current();
+    sentRef.current = false;
+    prevStatusRef.current = "ready";
+    createdHereRef.current = false;
+    let alive = true;
+    setLoadingHistory(true);
+    (async () => {
+      try {
+        const rows = await getMessagesRef.current({ data: { threadId } });
+        if (!alive) return;
+        const mapped = (rows ?? []).map(threadRowToMessage);
+        // Same-thread race guard: if the live view already holds
+        // messages for this thread (reply landed while we fetched),
+        // an empty server answer must not wipe them.
+        if (
+          mapped.length === 0 &&
+          messagesRef.current.length > 0 &&
+          threadRef.current === threadId
+        ) {
+          loadedThreadRef.current = threadId;
+          return;
+        }
+        setMessages(mapped);
+        loadedThreadRef.current = threadId;
+      } catch {
+        if (!alive) return;
+        setMessages([]);
+        loadedThreadRef.current = threadId;
+        toast.error("Could not load this conversation — try again.");
+      } finally {
+        if (alive) setLoadingHistory(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // Deliberately [threadId] only: the fetch function is read through a
+    // ref so an unstable server-fn identity can never re-fire this
+    // effect (and wipe the chat) on an unrelated render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threadId]);
+
+  // Live activity label: the newest UNFINISHED tool call in the message
+  // currently streaming, named in plain words. Finished calls are
+  // skipped (the step is done); with no live tool call the agent is
+  // writing its answer, so it reads "Thinking…".
+  const activityLabel = useMemo(() => {
+    if (!busy) return "Thinking…";
+    const last = messages[messages.length - 1];
+    if (last && last.role === "assistant") {
+      const parts = (last.parts ?? []) as AnyPart[];
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        if (typeof p?.type !== "string" || !p.type.startsWith("tool-")) continue;
+        if (p.state === "output-available" || p.state === "output-error") continue;
+        return stepLabelForTool(p.type.slice("tool-".length));
+      }
+    }
+    return "Thinking…";
+  }, [busy, messages]);
 
   // Browser takeover — the same flow as the standalone agent page's
   // LiveBrowser, driven by the same signal agent.chat.tsx derives its
@@ -405,6 +528,10 @@ function ChatInner({
         toast.error("The agent isn't ready yet — try again in a moment.");
         return;
       }
+      if (loadingHistory) {
+        toast.info("Loading this conversation — try again in a moment.");
+        return;
+      }
       const prefix = slash.sendPrefix();
       const text = prefix ? `${prefix}\n\n${body}` : body;
       // First message in a fresh tab: create the thread first so the reply
@@ -415,6 +542,9 @@ function ChatInner({
           const title = body.split(/\s+/).slice(0, 5).join(" ").slice(0, 80) || "New Superagent chat";
           const thread = await createThreadFn({ data: { agentId, title } });
           threadRef.current = thread.id;
+          // Mark it ours: the thread effect must NOT refetch (and wipe)
+          // the live messages when the tab's thread id arrives below.
+          createdHereRef.current = true;
           onThreadCreated(thread.id, title);
         } catch {
           toast.error("Could not start this chat — try again.");
@@ -428,7 +558,7 @@ function ChatInner({
       slash.clearChips();
       sendMessage({ text });
     },
-    [busy, creatingThread, agentId, slash, threadRef, createThreadFn, onThreadCreated, sendMessage, setPrompt],
+    [busy, creatingThread, agentId, loadingHistory, slash, threadRef, createThreadFn, onThreadCreated, sendMessage, setPrompt],
   );
 
   const chips = slash.chips;
@@ -474,9 +604,15 @@ function ChatInner({
         </div>
       )}
 
-      {/* Thread */}
+      {/* Thread — the loading row is inline here, never a full-screen
+          swap: swapping the whole chat out is what used to kill the
+          in-flight reply (see the thread effect above). */}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        {messages.length === 0 ? (
+        {loadingHistory && messages.length === 0 ? (
+          <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
+            <p className="text-sm text-zinc-500">Loading conversation…</p>
+          </div>
+        ) : messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
             <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
               How can I help?
@@ -548,6 +684,11 @@ function ChatInner({
             })}
           </div>
         )}
+        {/* Live activity — a small breathing row (gently pulsing dots +
+            the current step in plain words), inline in the thread, never
+            a card. It follows the live stream and vanishes the moment
+            the reply finishes. */}
+        {busy && <ActivityRow label={activityLabel} />}
       </div>
 
       {/* Bottom prompt bar (once chatting) */}
@@ -576,6 +717,26 @@ function ChatInner({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Small inline "breathing" activity row: three gently pulsing dots
+ * plus the agent's current step in plain words. Not a card — just a
+ * quiet line at the end of the thread, shown only while a reply is
+ * streaming. Black/white only. */
+function ActivityRow({ label }: { label: string }) {
+  return (
+    <div
+      className="mx-auto flex max-w-3xl items-center gap-2.5 px-6 pb-2 pt-1"
+      aria-live="polite"
+    >
+      <span className="inline-flex items-center gap-1" aria-hidden="true">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500" />
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:200ms]" />
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:400ms]" />
+      </span>
+      <span className="text-[13px] text-zinc-400">{label}</span>
     </div>
   );
 }
