@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
+import { SeoContent, SeoFaqSchema } from "@/components/home/SeoContent";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
@@ -193,7 +194,9 @@ function HomePage() {
   // the marketing home — a signed-in user must never see the home page flash
   // before the dashboard redirect below. Logged-out visitors pass through
   // here the moment auth settles and see the home page normally.
-  if (loading) return <RouteLoadingOverlay forceVisible />;
+  // SSR must ship the real page. Gating the document on `loading` meant
+  // Googlebot received a spinner and thirteen words, so nothing here could
+  // rank. Loading now only disables the interactive prompt.
 
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
@@ -410,6 +413,8 @@ function HomePage() {
           </div>
         </div>
       </footer>
+      <SeoFaqSchema />
+      <SeoContent />
     </div>
   );
 }
