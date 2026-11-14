@@ -37,7 +37,7 @@ import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { detectTeachIntent, needsApproval, profileBlock, CLARIFY_THRESHOLD, type LearnedRow } from "@/lib/agent-learning";
 import { canUseModel, findModel, isOwnKeyModel } from "@/lib/ai-models";
 import { isOwnModelId, ownModelLabel } from "@/lib/own-model";
-import { isFableModelId, fableIdentityLine } from "@/lib/fable-models";
+import { isFableModelId, fableIdentityLine, fableFailureMessage } from "@/lib/fable-models";
 import { runOwnModel } from "@/lib/own-model.server";
 import {
   resolveRoutedModelId,
@@ -726,7 +726,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // Everything else is routed invisibly: the router classifies the
         // prompt and picks the serving mode server-side (the client's model
         // field is ignored for house runs; BYOK passes through untouched).
-        // Ultra-only Fable pick: the prompt-bar selector sends a Fable model
+        // Ultra-only Fable pick: the section selector sends a Fable model
         // id. Honour it only for Ultra users (plan "ultra", or staff:
         // owner / super_admin / admin) whose $2 monthly Fable limit is not
         // reached and while the Coarena key is configured. Anything else
@@ -738,6 +738,32 @@ export const Route = createFileRoute("/api/build-chat")({
           const { hasFableAccess, isFableAllowed } = await import("@/lib/fable-limit.server");
           fableEligible = await hasFableAccess(userId);
           fableAllowed = fableEligible && (await isFableAllowed(userId));
+        }
+        // An Ultra/staff user who explicitly picked a Fable model that
+        // cannot run right now (cap reached / key gone / shared daily
+        // allowance used up) gets an honest error NAMING that model —
+        // never a silent Auto serve. The drain surfaces a non-OK build-
+        // chat response as the run's error, so this plain text reaches
+        // the user. A non-eligible user's Fable value is still ignored
+        // below (Auto), as before.
+        if (isFableModelId(routedBody.model) && fableEligible && !fableAllowed) {
+          const { getCoarenaKey } = await import("@/lib/ai-gateway.server");
+          const { isCoarenaExhaustedToday, getFableEffectiveLimitMicrocents } =
+            await import("@/lib/fable-limit.server");
+          const { fableGateErrorMessage } = await import("@/lib/fable-models");
+          const reason = !getCoarenaKey()
+            ? "key"
+            : isCoarenaExhaustedToday()
+              ? "exhausted"
+              : "cap";
+          const limitUsd =
+            reason === "cap"
+              ? (await getFableEffectiveLimitMicrocents(userId)) / 1_000_000
+              : undefined;
+          return new Response(
+            fableGateErrorMessage(routedBody.model, reason, limitUsd),
+            { status: reason === "key" ? 503 : 429 },
+          );
         }
         const priorTurns = countUserTurns(body.messages);
         const routed = resolveRoutedModelId(routedBody, {
@@ -4713,7 +4739,12 @@ export const Route = createFileRoute("/api/build-chat")({
                       // Provider names stay out of this message entirely (see
                       // describeAiError) — the user only ever sees that the
                       // run failed, never which backend failed or was tried.
-                      streamErrorMessage = failure.message;
+                      // One exception: a PICKED Fable model names itself — the
+                      // picker is the user's explicit choice, so the failure
+                      // says which model failed.
+                      streamErrorMessage = isFableModelId(attemptModelId)
+                        ? fableFailureMessage(attemptModelId, failure.message)
+                        : failure.message;
                       lastFailStatus = failure.status;
                       lastFailRaw = [
                         typeof (error as { responseBody?: unknown })?.responseBody === "string"
@@ -4728,7 +4759,7 @@ export const Route = createFileRoute("/api/build-chat")({
                         failure,
                         error instanceof Error ? error.message : String(error ?? ""),
                       );
-                      return failure.message;
+                      return streamErrorMessage;
                     },
                   }),
                 );
@@ -4766,7 +4797,9 @@ export const Route = createFileRoute("/api/build-chat")({
                   // provider adapter, our own code). Record it instead of
                   // losing the run to a bare "chat failed".
                   const described = describeAiError(thrown, attemptModelId);
-                  streamErrorMessage = described.message;
+                  streamErrorMessage = isFableModelId(attemptModelId)
+                    ? fableFailureMessage(attemptModelId, described.message)
+                    : described.message;
                   lastFailStatus = described.status ?? lastFailStatus;
                   lastFailRaw = (thrown instanceof Error ? thrown.message : String(thrown)).slice(
                     0,

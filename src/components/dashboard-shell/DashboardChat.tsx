@@ -16,7 +16,8 @@ import { MissionDialog } from "./MissionDialog";
 import { useSlashCommands } from "./useSlashCommands";
 import { createThread, getThreadMessages } from "@/lib/agent-threads.functions";
 import { threadRowToMessage } from "@/lib/agent-thread-messages";
-import { useFableAccess, type FableAccess } from "@/components/agent/FablePicker";
+import { useFableAccess } from "@/components/agent/FablePicker";
+import { FableModelBar, useFableSelection } from "@/components/agent/FableModelBar";
 import type { FableSelection } from "@/lib/fable-models";
 import { cn } from "@/lib/utils";
 
@@ -239,16 +240,22 @@ function ChatInner({
   const tokenRef = useRef<string>("");
   const [creatingThread, setCreatingThread] = useState(false);
   const createThreadFn = useServerFn(createThread);
-  // Ultra-only Fable picker: the selector renders only for Ultra users
-  // (Premium plan, plus the owner) and only while the Coarena key is
-  // configured. Everyone else sees the bar exactly as before.
+  // Ultra-only Fable: the section selector (workspace header) renders
+  // only for Ultra users (Premium plan, plus the owner) and only while
+  // the Coarena key is configured. Everyone else sees the workspace
+  // exactly as before. The pick persists per workspace (localStorage),
+  // so switching threads no longer resets it to Auto.
   const fableAccess = useFableAccess();
-  const [fableModel, setFableModel] = useState<FableSelection>("auto");
+  const [fableModel, setFableModel] = useFableSelection("superagent");
   // The transport is created once per agent/thread — read the live pick
   // through a ref (like tokenRef) so a late-arriving access status never
   // recreates the transport mid-chat.
-  const fableRef = useRef<{ show: boolean; model: FableSelection }>({ show: false, model: "auto" });
-  fableRef.current = { show: fableAccess.show, model: fableModel };
+  const fableRef = useRef<{ show: boolean; disabled: boolean; model: FableSelection }>({
+    show: false,
+    disabled: false,
+    model: "auto",
+  });
+  fableRef.current = { show: fableAccess.show, disabled: fableAccess.disabled, model: fableModel };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -274,7 +281,12 @@ function ChatInner({
             // Ultra-only Fable: when an Ultra user picked a Fable model,
             // the server routes that chat through Coarena with that model.
             // "auto" sends nothing — today's behaviour, backend auto-selects.
-            ...(fableRef.current.show && fableRef.current.model !== "auto"
+            // A disabled pick (cap reached / daily allowance used up) also
+            // sends nothing, so the send runs on Auto exactly as the note
+            // next to the selector says.
+            ...(fableRef.current.show &&
+            !fableRef.current.disabled &&
+            fableRef.current.model !== "auto"
               ? { model: fableRef.current.model }
               : {}),
           },
@@ -424,6 +436,15 @@ function ChatInner({
 
   return (
     <div className="flex h-full flex-col">
+      {/* Section-level Fable control — always visible in the workspace
+          header for Ultra/staff, never in the prompt bar. Renders
+          nothing for everyone else. */}
+      <FableModelBar
+        label="Superagent"
+        fableAccess={fableAccess}
+        fableModel={fableModel}
+        onFableModelChange={setFableModel}
+      />
       {/* Takeover bar — only while the agent is actively using the browser
           (or while the user holds control, so they can release it). The
           button runs the existing LiveBrowser takeover flow. */}
@@ -474,9 +495,6 @@ function ChatInner({
                 sending={creatingThread}
                 onSubmit={submit}
                 onStop={stop}
-                fableAccess={fableAccess}
-                fableModel={fableModel}
-                onFableModelChange={setFableModel}
               />
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -541,9 +559,6 @@ function ChatInner({
               setPrompt={setPrompt}
               promptRef={promptRef}
               slash={slash}
-              fableAccess={fableAccess}
-              fableModel={fableModel}
-              onFableModelChange={setFableModel}
               busy={busy}
               sending={creatingThread}
               onSubmit={submit}
@@ -576,9 +591,6 @@ function ChatPromptBar({
   sending,
   onSubmit,
   onStop,
-  fableAccess,
-  fableModel,
-  onFableModelChange,
 }: {
   prompt: string;
   setPrompt: (v: string) => void;
@@ -588,10 +600,6 @@ function ChatPromptBar({
   sending: boolean;
   onSubmit: (text: string) => void;
   onStop: () => void;
-  /** Ultra-only Fable picker state, owned by ChatInner (which also feeds the transport). */
-  fableAccess: FableAccess;
-  fableModel: FableSelection;
-  onFableModelChange: (model: FableSelection) => void;
 }) {
   const chips = slash.chips;
   const hasChips = chips.plan || chips.compact || chips.mission !== null || chips.paused || chips.closeAfter;
@@ -622,11 +630,6 @@ function ChatPromptBar({
         externalTextareaRef={promptRef}
         placeholder="Ask anything…"
         hideModeSwitch
-        showFablePicker={fableAccess.show}
-        fableModel={fableModel}
-        onFableModelChange={onFableModelChange}
-        fableDisabled={fableAccess.disabled}
-        fableNote={fableAccess.note}
         plusMenu={<ChatPlusMenu onPrompt={(t) => { setPrompt((prompt ? `${prompt} ` : "") + t); promptRef.current?.focus(); }} />}
         onKeyDown={(e) => slash.onPromptKeyDown(e, prompt, setPrompt)}
         headerContent={

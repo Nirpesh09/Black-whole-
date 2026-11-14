@@ -5,7 +5,6 @@ import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hook
 import { cn } from "@/lib/utils";
 import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
 import { OWN_MODEL_OPTIONS, type OwnModelSelection } from "@/lib/own-model";
-import { FABLE_OPTIONS, type FableSelection } from "@/lib/fable-models";
 import { OS_KINDS, type OsKind } from "@/lib/os-mode";
 
 // Rectangle-only prompt bar — one design everywhere a prompt is typed.
@@ -101,22 +100,6 @@ export interface RectanglePromptBarProps {
   model?: OwnModelSelection;
   onModelChange?: (model: OwnModelSelection) => void;
   /**
-   * Ultra-only Fable picker (workspace agent + dashboard chat, never the
-   * public home bar). Rendered only when true AND onFableModelChange is
-   * set; the caller gates it on the signed-in user having Ultra access
-   * (Premium plan) and on the Coarena key being configured. Off by
-   * default, so every other surface sees zero change. When both pickers
-   * are visible, the owner pick wins server-side.
-   */
-  showFablePicker?: boolean;
-  /** The picked Fable model; "auto" is today's behaviour (backend auto-selects). */
-  fableModel?: FableSelection;
-  onFableModelChange?: (model: FableSelection) => void;
-  /** True while the user's $2 monthly Fable limit is reached (or the shared daily allowance is used up) — the select renders disabled. */
-  fableDisabled?: boolean;
-  /** Plain note shown next to the select when it is disabled, else null. */
-  fableNote?: string | null;
-  /**
    * Opens the reasoning menu upward — set by bottom-docked bars (the
    * workspace agent), where a downward menu would fall below the viewport
    * edge. Default false: home and dashboard bars open downward as before.
@@ -156,11 +139,6 @@ export function RectanglePromptBar({
   showModelPicker = false,
   model = "auto",
   onModelChange,
-  showFablePicker = false,
-  fableModel = "auto",
-  onFableModelChange,
-  fableDisabled = false,
-  fableNote = null,
   dropUp = false,
   className,
 }: RectanglePromptBarProps) {
@@ -540,43 +518,8 @@ export function RectanglePromptBar({
               </label>
             )}
 
-            {/* Ultra-only Fable picker — a plain monochrome select, same
-                tokens as the Build/Plan control. Only the workspace agent
-                and dashboard chat pass showFablePicker, and only for Ultra
-                users (Premium) while the Coarena key is configured. "Auto"
-                is the normal agent; a Fable pick routes that run through
-                Coarena (Fable 5 / 5.1 / 5.2, $2/month per Ultra user). */}
-            {showFablePicker && onFableModelChange && (
-              <label
-                className="flex h-8 shrink-0 items-center gap-1 border border-border/70 bg-muted/60 px-2"
-                title="Ultra only — pick a Fable model, or Auto for the normal agent"
-              >
-                <span className="text-[11px] font-medium text-muted-foreground">Fable</span>
-                <select
-                  aria-label="Fable model"
-                  value={fableModel}
-                  disabled={fableDisabled}
-                  onChange={(event) =>
-                    onFableModelChange(event.target.value as FableSelection)
-                  }
-                  className="h-7 max-w-56 bg-transparent text-[12.5px] font-medium text-foreground focus:outline-none disabled:cursor-not-allowed disabled:text-foreground/40"
-                >
-                  {FABLE_OPTIONS.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-                {fableNote && (
-                  <span
-                    className="max-w-56 truncate text-[11px] text-muted-foreground"
-                    title={fableNote}
-                  >
-                    {fableNote}
-                  </span>
-                )}
-              </label>
-            )}
+            {/* Fable lives in the workspace header now (FableModelBar) —
+                the prompt bar no longer renders a model selector for it. */}
 
             <ReasoningSwitch value={reasoning} onChange={setReasoning} dropUp={dropUp} />
             {footerExtra}

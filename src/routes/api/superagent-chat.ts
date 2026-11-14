@@ -31,7 +31,7 @@ import {
   noteProviderSuccess,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
-import { isFableModelId, fableIdentityLine } from "@/lib/fable-models";
+import { isFableModelId, fableIdentityLine, fableLabel, fableFailureMessage } from "@/lib/fable-models";
 import {
   browserAct,
   BrowserUnavailableError,
@@ -174,7 +174,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         if (!isPro && !isOwner) {
           return new Response("Superagent needs a Pro plan.", { status: 402 });
         }
-        // Ultra-only Fable pick (prompt bar): honour a Fable model id only
+        // Ultra-only Fable pick (section selector): honour a Fable model id only
         // for Ultra users (plan "ultra", or staff: owner / super_admin /
         // admin) whose $2 monthly Fable limit is not reached and while the
         // Coarena key is configured. The gate lives in fable-limit.server.ts
@@ -188,6 +188,29 @@ export const Route = createFileRoute("/api/superagent-chat")({
           const { hasFableAccess, isFableAllowed } = await import("@/lib/fable-limit.server");
           fableEligible = await hasFableAccess(userId);
           fableAllowed = fableEligible && (await isFableAllowed(userId));
+        }
+        // An Ultra/staff user who explicitly picked a Fable model that
+        // cannot run right now (cap reached / key gone / shared daily
+        // allowance used up) gets an honest error NAMING that model —
+        // never a silent Auto serve. A non-eligible user's Fable value
+        // is still ignored below (Auto), as before.
+        if (isFableModelId(body.model) && fableEligible && !fableAllowed) {
+          const { getCoarenaKey } = await import("@/lib/ai-gateway.server");
+          const { isCoarenaExhaustedToday, getFableEffectiveLimitMicrocents } =
+            await import("@/lib/fable-limit.server");
+          const { fableGateErrorMessage } = await import("@/lib/fable-models");
+          const reason = !getCoarenaKey()
+            ? "key"
+            : isCoarenaExhaustedToday()
+              ? "exhausted"
+              : "cap";
+          const limitUsd =
+            reason === "cap"
+              ? (await getFableEffectiveLimitMicrocents(userId)) / 1_000_000
+              : undefined;
+          return new Response(fableGateErrorMessage(body.model, reason, limitUsd), {
+            status: reason === "key" ? 503 : 429,
+          });
         }
         // Superagent runs are always house runs: a stray connection id is
         // ignored here (BYOK opt-in is honored in build-chat only).
@@ -868,6 +891,17 @@ export const Route = createFileRoute("/api/superagent-chat")({
             // diagnosable from Lovable logs.
             noteProviderFailure(modelId);
             console.error("[superagent-chat] stream error", error);
+            // Our own named Fable errors (the pre-flight gate, or a
+            // picked Fable model with no provider behind it) reach the
+            // user verbatim — describeAiError would genericise them back
+            // to "Agent chat failed", hiding which model failed.
+            if (
+              fablePicked &&
+              error instanceof Error &&
+              error.message.startsWith(fableLabel(fablePicked))
+            ) {
+              return error.message;
+            }
             return lastStreamErrorMessage ?? describeAiError(error, modelId).message;
           },
           execute: async ({ writer }) => {
@@ -881,7 +915,16 @@ export const Route = createFileRoute("/api/superagent-chat")({
             let lastError: unknown = null;
             for (const candidate of candidates) {
               const provider = getModelProvider(candidate);
-              if (!provider) continue; // unconfigured pool → try next candidate
+              if (!provider) {
+                // A picked Fable model with no provider behind it is a
+                // named failure, not a silent skip to nothing.
+                if (isFableModelId(candidate)) {
+                  lastError = new Error(
+                    fableFailureMessage(candidate, "the Fable service isn't available right now"),
+                  );
+                }
+                continue; // unconfigured pool → try next candidate
+              }
               try {
                 const result = streamText({
                   model: provider,
@@ -903,8 +946,14 @@ export const Route = createFileRoute("/api/superagent-chat")({
                     onError: (error: unknown) => {
                       const failure = describeAiError(error, candidate);
                       console.error("[superagent-chat] stream error", error);
-                      lastStreamErrorMessage = failure.message;
-                      return failure.message;
+                      // A picked Fable model that fails names itself —
+                      // the picker is the user's explicit choice, so the
+                      // failure says which model failed. Auto failures
+                      // stay generic (see ai-errors).
+                      lastStreamErrorMessage = isFableModelId(candidate)
+                        ? fableFailureMessage(candidate, failure.message)
+                        : failure.message;
+                      return lastStreamErrorMessage;
                     },
                   })) {
                     const type = (chunk as { type?: string }).type;

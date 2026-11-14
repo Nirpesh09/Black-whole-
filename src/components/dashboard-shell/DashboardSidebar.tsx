@@ -21,6 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 import { WarpLogo } from "@/components/WarpLogo";
+import { FableCreditsCard } from "@/components/agent/FableCreditsCard";
 import { getReferralInfo } from "@/lib/user.functions";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -325,6 +326,11 @@ export function DashboardSidebar({
             Black Whole runs as a web app on every device — no install needed.
           </p>
         </div>
+
+        {/* Fable balance — Ultra + staff only; renders nothing for
+            everyone else (the card gates itself on the same access
+            check as the picker). */}
+        <FableCreditsCard />
       </div>
     </aside>
   );

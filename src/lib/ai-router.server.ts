@@ -455,7 +455,7 @@ export function routeRequest(ctx: RouteContext): RouteResult {
   // to go.
   let chain = byHealth(usable);
   // Ultra-only Fable pick: an Ultra user who picked a Fable model in the
-  // prompt bar gets it — and ONLY it. The chain is the picked model alone,
+  // section selector gets it — and ONLY it. The chain is the picked model alone,
   // so a Fable failure surfaces as an honest error instead of silently
   // switching to another model (no Auto fallback for this send). The
   // handler must have approved the pick (fableAllowed === true, decided

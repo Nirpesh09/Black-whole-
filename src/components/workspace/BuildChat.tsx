@@ -31,7 +31,7 @@ import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { useIdentity } from "@/components/identity/user-identity";
 import type { OwnModelSelection } from "@/lib/own-model";
 import { useFableAccess } from "@/components/agent/FablePicker";
-import type { FableSelection } from "@/lib/fable-models";
+import { FableModelBar, useFableSelection } from "@/components/agent/FableModelBar";
 import { CreditPill } from "@/components/agent/CreditPill";
 import { collectActivity, type Activity } from "@/components/agent/activity";
 import {
@@ -361,12 +361,14 @@ export function BuildChat({
   const identity = useIdentity();
   const isOwner = identity.tier === "owner";
   const [ownModel, setOwnModel] = useState<OwnModelSelection>("auto");
-  // Ultra-only Fable picker: the selector renders only for Ultra users
-  // (Premium plan, plus the owner) and only while the Coarena key is
-  // configured. Everyone else sees the bar exactly as before, and the
-  // model field below is only ever sent for a shown pick.
+  // Ultra-only Fable: the section selector (workspace header) renders
+  // only for Ultra users (Premium plan, plus the owner) and only while
+  // the Coarena key is configured. Everyone else sees the workspace
+  // exactly as before, and the model field below is only ever sent for
+  // a shown pick. The pick persists per workspace (localStorage), so
+  // switching projects no longer resets it to Auto.
   const fableAccess = useFableAccess();
-  const [fableModel, setFableModel] = useState<FableSelection>("auto");
+  const [fableModel, setFableModel] = useFableSelection("code");
   const navigate = useNavigate();
   const heroAvatar = useMemo(() => avatarForProject(projectId), [projectId]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -406,15 +408,19 @@ export function BuildChat({
       // Ultra-only Fable: when an Ultra user picked a Fable model, the
       // server routes that run through Coarena with that model. The owner
       // pick wins when both are set. "auto" sends nothing — today's
-      // behaviour, backend auto-selects.
+      // behaviour, backend auto-selects. A disabled pick (cap reached /
+      // daily allowance used up) also sends nothing, so the run goes on
+      // Auto exactly as the note next to the selector says. Game projects
+      // never send a Fable model: the NVIDIA game brain serves them, and
+      // the section control does not render there.
       model:
         isOwner && ownModel !== "auto"
           ? ownModel
-          : fableAccess.show && fableModel !== "auto"
+          : !isGame && fableAccess.show && !fableAccess.disabled && fableModel !== "auto"
             ? fableModel
             : undefined,
     }),
-    [projectId, reasoning, isGame, isOs, isOwner, ownModel, fableAccess.show, fableModel],
+    [projectId, reasoning, isGame, isOs, isOwner, ownModel, fableAccess.show, fableAccess.disabled, fableModel],
   );
 
   const {
@@ -720,6 +726,18 @@ export function BuildChat({
   return (
     <>
       <div className={`${isGame ? "contents" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}`}>
+      {/* Section-level Fable control — always visible in the workspace
+          header for Ultra/staff, never in the prompt bar. Game projects
+          don't get it: the NVIDIA game brain serves them. Renders
+          nothing for everyone else. */}
+      {!isGame && (
+        <FableModelBar
+          label="Code"
+          fableAccess={fableAccess}
+          fableModel={fableModel}
+          onFableModelChange={setFableModel}
+        />
+      )}
       <div
         ref={scrollRef}
         className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
@@ -951,11 +969,6 @@ export function BuildChat({
           showModelPicker={isOwner}
           model={ownModel}
           onModelChange={setOwnModel}
-          showFablePicker={fableAccess.show}
-          fableModel={fableModel}
-          onFableModelChange={setFableModel}
-          fableDisabled={fableAccess.disabled}
-          fableNote={fableAccess.note}
           dropUp
           footerExtra={<CreditPill />}
           plusMenu={

@@ -42,6 +42,35 @@ export function fableLabel(id: FableModelId): string {
 }
 
 /**
+ * Which Fable model a send answers as — and the honest error when a
+ * picked Fable model cannot run. These messages NAME the picked model
+ * on purpose: the picker is an explicit Ultra/staff choice, so a failure
+ * of that choice says which model failed instead of hiding behind a
+ * generic "try again". Auto sends never name a model (see ai-errors).
+ */
+export function fableGateErrorMessage(
+  id: FableModelId,
+  reason: "cap" | "exhausted" | "key",
+  limitUsd?: number,
+): string {
+  const label = fableLabel(id);
+  if (reason === "key") {
+    return `${label} is unavailable right now — the Fable service isn't set up. Try Auto for now.`;
+  }
+  if (reason === "exhausted") {
+    return `${label} is unavailable right now — the shared daily Fable allowance is used up. Try again tomorrow.`;
+  }
+  const limit =
+    typeof limitUsd === "number" && limitUsd > 0 ? `$${limitUsd.toFixed(2)}` : "$2";
+  return `${label} can't run this send — your ${limit} Fable allowance for this month is used up. Buy more Fable credit or use Auto.`;
+}
+
+/** Name a picked Fable model in a stream failure: "Fable 5.2: <cause>". */
+export function fableFailureMessage(id: FableModelId, detail: string): string {
+  return `${fableLabel(id)}: ${detail}`;
+}
+
+/**
  * Identity instruction injected into a send's system prompt ONLY when the
  * user explicitly picked this Fable model and the server approved it.
  * It answers "which model are you?" (or similar) as the selected Fable
