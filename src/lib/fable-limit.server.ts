@@ -7,8 +7,10 @@
 // keep the normal $2 cap. Fable calls are served through the platform Coarena key,
 // whose own allowance is $5/day SHARED across all users — so the $2/user
 // cap is a per-user fairness limit, not a guarantee that Fable is available:
-// when the shared daily allowance runs out, Fable attempts fail and the
-// agent falls back silently to Auto (see markCoarenaExhausted).
+// when the shared daily allowance runs out, Fable attempts fail and
+// the user gets an honest error naming the reset time (see
+// markCoarenaExhausted) — a Fable pick NEVER falls back silently to
+// Auto.
 //
 // Spend is tracked in the `credits` table (fable_usd_microcents +
 // fable_period, migration 20261111000000_fable_spend.sql), following the
@@ -35,6 +37,7 @@
 // run — metering must never break a build.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getCoarenaKey } from "@/lib/ai-gateway.server";
+import { unwrapProviderError } from "@/lib/ai-errors";
 import { FABLE_MONTHLY_LIMIT_USD } from "@/lib/fable-models";
 
 export const FABLE_MONTHLY_LIMIT_MICROCENTS = FABLE_MONTHLY_LIMIT_USD * 1_000_000;
@@ -280,7 +283,39 @@ export function isCoarenaExhaustedToday(): boolean {
   return Date.now() < coarenaExhaustedUntil;
 }
 
-/** True when a provider error reads like the shared key running out (402 / quota / rate limit). */
-export function fableFailureLooksLikeExhaustion(raw: string): boolean {
-  return /402|payment_required|insufficient|quota|rate.?limit|429|exceeded/i.test(raw ?? "");
+/**
+ * True when provider failure text reads like the shared Coarena key
+ * running out. Matched against Coarena's REAL messages, verified live
+ * 2026-11-14: HTTP 429 `insufficient_quota`, "Daily free limit reached:
+ * $5.00 of model usage today. It resets at 00:00 UTC".
+ *
+ * `raw` is raw provider text (a response body or an unwrapped error
+ * message) — NOT a describeAiError message, which is already
+ * genericised and carries none of these words. Prefer
+ * fableErrorLooksLikeExhaustion(err), which unwraps first.
+ */
+export function fableFailureLooksLikeExhaustion(raw: string, status?: number): boolean {
+  const text = String(raw ?? "");
+  if (
+    /daily free limit|free limit reached|insufficient_quota|quota[ _]?exceeded|payment_required|limit reached|usage limit/i.test(
+      text,
+    )
+  ) {
+    return true;
+  }
+  // A bare 429 with quota/limit language is exhaustion; a bare 429
+  // alone (rate limit) is not — it clears by waiting, not at reset.
+  if (status === 429 && /quota|limit|exhausted|insufficient/i.test(text)) return true;
+  return false;
+}
+
+/**
+ * True when a thrown provider error is the shared key running out.
+ * Unwraps the AI SDK's RetryError first (see unwrapProviderError):
+ * the wrapper's own message carries neither the status nor Coarena's
+ * words, so testing the top-level error always misses.
+ */
+export function fableErrorLooksLikeExhaustion(err: unknown): boolean {
+  const { status, text } = unwrapProviderError(err);
+  return fableFailureLooksLikeExhaustion(text, status);
 }

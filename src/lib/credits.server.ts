@@ -128,6 +128,76 @@ export async function refundRunCredits(runId: string): Promise<void> {
   }
 }
 
+// ─── Superagent (Auto) sends ────────────────────────────────────────────────
+// Superagent sends have no agent_runs row, so the bw_*_credits RPCs cannot
+// settle/refund them — bw_refund_credits reads the reserved amount from
+// agent_runs.credits_reserved, which does not exist for a Superagent send.
+// These wrappers call the separate ledger-based RPCs in migration
+// 20261114000000_superagent_credits.sql, which key the reservation to a
+// fresh charge id recorded in credit_ledger (kind='reserve', run_id=<charge
+// id>) instead of an agent_runs row. The build path is untouched.
+//
+// Only AUTO sends are charged here: a Fable pick pays Fable credit only
+// (recordFableUsage) and never calls these. The owner is exempt inside
+// the reserve RPC, same as the build path.
+
+/**
+ * Reserve normal credits for one Superagent Auto send. Verdicts mirror
+ * reserveRunCredits: "reserved" / "insufficient" (caller must refuse the
+ * send) / "error" (caller fails open and lets the send proceed uncharged).
+ */
+export async function reserveSuperagentCredits(
+  userId: string,
+  chargeId: string,
+  amount: number,
+  reason: string,
+): Promise<"reserved" | "insufficient" | "error"> {
+  try {
+    const plan = await resolveUserPlan(userId);
+    const { data, error } = await rpc("bw_reserve_superagent_credits", {
+      p_user_id: userId,
+      p_charge_id: chargeId,
+      p_amount: amount,
+      p_allotment: allotmentForPlan(plan),
+      p_reason: reason,
+    });
+    if (error) {
+      console.error("[credits] superagent reserve rpc failed", error);
+      return "error";
+    }
+    return data === true ? "reserved" : "insufficient";
+  } catch (e) {
+    console.error("[credits] superagent reserve threw", e);
+    return "error";
+  }
+}
+
+/** Settle a Superagent send's reservation after it completes. Idempotent. Never throws. */
+export async function settleSuperagentCredits(userId: string, chargeId: string): Promise<void> {
+  try {
+    const { error } = await rpc("bw_settle_superagent_credits", {
+      p_user_id: userId,
+      p_charge_id: chargeId,
+    });
+    if (error) console.error("[credits] superagent settle rpc failed", error);
+  } catch (e) {
+    console.error("[credits] superagent settle threw", e);
+  }
+}
+
+/** Refund a Superagent send's reservation after it fails. Idempotent. Never throws. */
+export async function refundSuperagentCredits(userId: string, chargeId: string): Promise<void> {
+  try {
+    const { error } = await rpc("bw_refund_superagent_credits", {
+      p_user_id: userId,
+      p_charge_id: chargeId,
+    });
+    if (error) console.error("[credits] superagent refund rpc failed", error);
+  } catch (e) {
+    console.error("[credits] superagent refund threw", e);
+  }
+}
+
 /** Current build-credit balance with the monthly allotment reconciled. */
 export async function reconciledBuildBalance(userId: string): Promise<number | null> {
   try {

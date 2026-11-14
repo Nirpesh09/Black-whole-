@@ -29,6 +29,7 @@ import {
   countUserTurns,
   noteProviderFailure,
   noteProviderSuccess,
+  ROUTE_PRICES,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
 import { isFableModelId, fableIdentityLine, fableLabel, fableFailureMessage } from "@/lib/fable-models";
@@ -212,6 +213,101 @@ export const Route = createFileRoute("/api/superagent-chat")({
             status: reason === "key" ? 503 : 429,
           });
         }
+        // Route FIRST, then persist: the route class decides the
+        // normal-credit price of an Auto send, and an Auto send the user
+        // cannot afford is refused BEFORE the question is saved — a
+        // refused send must not leave an orphaned question in the thread.
+        const routed = resolveRoutedModelId(
+          body.model?.startsWith("connection:")
+            ? { ...body, model: undefined }
+            : body,
+          {
+          prompt: lastUserText(messages),
+          isGame: false,
+          hasFiles: false,
+          priorTurns: countUserTurns(messages),
+          access: { isPro, isOwner: !!isOwner, isUltra: fableEligible },
+          fableAllowed,
+        });
+        const modelId = routed.modelId;
+        const chain = routed.chain;
+        // Selected-model-only: when the router approved the Fable pick,
+        // the chain is that model alone. This is the served model, so the
+        // identity line below names it — and only it. Auto sends (modelId
+        // never a Fable id) get no identity line and reveal nothing.
+        const fablePicked = isFableModelId(modelId) ? modelId : null;
+
+        // Normal-credit charge for AUTO sends. Auto never touches Fable
+        // — the router's chainFor lists contain no Fable ids, and a
+        // Fable-only chain needs an explicit pick + Ultra + key — so an
+        // Auto send is always a normal-agent send, and it deducts the
+        // user's bought NORMAL credits (ROUTE_PRICES: ask 1 / edit 1 /
+        // build 2 / deep 4 / game 2), never Fable credit. Fable picks
+        // skip this entirely: they pay Fable credit only
+        // (recordFableUsage below). Reserve up-front after routing,
+        // settle on success in onFinish, refund on failure (outer
+        // onError fire-and-forget + onFinish by the outcome flag). Both
+        // RPCs are idempotent, so a settle racing a refund is harmless.
+        // The owner is exempt inside the reserve RPC. "insufficient"
+        // refuses the send with an honest 402; "error" fails open
+        // (proceed uncharged) per the existing convention.
+        let superagentChargeId: string | null = null;
+        let superagentOutcome: "ok" | "failed" = "ok";
+        if (!fablePicked) {
+          const price = ROUTE_PRICES[routed.routeClass];
+          const chargeId = crypto.randomUUID();
+          const { reserveSuperagentCredits, CLASS_LEDGER_REASONS } =
+            await import("@/lib/credits.server");
+          const verdict = await reserveSuperagentCredits(
+            userId,
+            chargeId,
+            price,
+            CLASS_LEDGER_REASONS[routed.routeClass],
+          );
+          if (verdict === "insufficient") {
+            return new Response(
+              "You are out of build credits for now. They refresh on the 1st, or upgrade for more.",
+              { status: 402 },
+            );
+          }
+          if (verdict === "reserved") superagentChargeId = chargeId;
+        }
+
+        // The honest answer for a failed Fable pick: what happened and
+        // what to do — written INTO the stream as the assistant's reply
+        // (see execute below), so the thread is never left with an empty
+        // assistant bubble. Exhaustion names the 05:30 IST reset; any
+        // other failure names the real reason from describeAiError.
+        const fableFailureAnswer = async (err: unknown): Promise<string> => {
+          if (!fablePicked) return describeAiError(err, modelId).message;
+          const { fableErrorLooksLikeExhaustion } = await import("@/lib/fable-limit.server");
+          if (fableErrorLooksLikeExhaustion(err)) {
+            return fableFailureMessage(
+              fablePicked,
+              "The shared daily Fable allowance is used up — it resets at 05:30 IST. Try again after that, or switch to Auto for now.",
+            );
+          }
+          return fableFailureMessage(fablePicked, describeAiError(err, fablePicked).message);
+        };
+
+        // Best-effort refund when the client disconnects mid-stream
+        // (abort): the platform may tear the handler down before
+        // onFinish/onError run, leaving a dangling reservation.
+        if (superagentChargeId) {
+          const chargeId = superagentChargeId;
+          request.signal.addEventListener(
+            "abort",
+            () => {
+              void import("@/lib/credits.server")
+                .then(({ refundSuperagentCredits }) =>
+                  refundSuperagentCredits(userId, chargeId).catch(() => null),
+                )
+                .catch(() => null);
+            },
+            { once: true },
+          );
+        }
+
         // Superagent runs are always house runs: a stray connection id is
         // ignored here (BYOK opt-in is honored in build-chat only).
         // Persist the user's message the moment the send is accepted —
@@ -252,25 +348,6 @@ export const Route = createFileRoute("/api/superagent-chat")({
             console.error("superagent-chat persist user message error", e);
           }
         }
-        const routed = resolveRoutedModelId(
-          body.model?.startsWith("connection:")
-            ? { ...body, model: undefined }
-            : body,
-          {
-          prompt: lastUserText(messages),
-          isGame: false,
-          hasFiles: false,
-          priorTurns: countUserTurns(messages),
-          access: { isPro, isOwner: !!isOwner, isUltra: fableEligible },
-          fableAllowed,
-        });
-        const modelId = routed.modelId;
-        const chain = routed.chain;
-        // Selected-model-only: when the router approved the Fable pick,
-        // the chain is that model alone. This is the served model, so the
-        // identity line below names it — and only it. Auto sends (modelId
-        // never a Fable id) get no identity line and reveal nothing.
-        const fablePicked = isFableModelId(modelId) ? modelId : null;
 
         const siteDb = async () => {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -973,6 +1050,20 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const stream = createUIMessageStream({
           originalMessages: messages,
           onError: (error: unknown) => {
+            // A stream-level failure means the send did not complete:
+            // mark the outcome so onFinish refunds instead of settling,
+            // and refund here too (fire-and-forget — onError is sync).
+            // The RPC is idempotent, so a refund racing onFinish is
+            // harmless; onFinish may not run at all on an error.
+            superagentOutcome = "failed";
+            if (superagentChargeId) {
+              const chargeId = superagentChargeId;
+              void import("@/lib/credits.server")
+                .then(({ refundSuperagentCredits }) =>
+                  refundSuperagentCredits(userId, chargeId).catch(() => null),
+                )
+                .catch(() => null);
+            }
             // The AI SDK's default here is the bare "An error occurred." —
             // the toast the user saw on every failed Chat send. Describe
             // the real failure instead (same as build-chat) and keep the
@@ -1002,6 +1093,21 @@ export const Route = createFileRoute("/api/superagent-chat")({
             const candidates = chain.length > 0 ? chain : [modelId];
             const startedAt = Date.now();
             let lastError: unknown = null;
+            // The raw error behind a stream failure, before describeAiError
+            // genericises it (the inner onError stashes it). The exhaustion
+            // check and the honest failure answer need the RAW error: the
+            // described text carries neither the status nor Coarena's words.
+            let lastRawStreamError: unknown = null;
+            // Write an honest answer into the stream as the assistant's
+            // reply (text-start/delta/end, same pattern build-chat uses
+            // for its own-model branch) so a failed Fable pick never
+            // leaves the thread with an empty assistant bubble.
+            const writeFailureAnswer = (text: string) => {
+              const id = "fable-failure-answer";
+              writer.write({ type: "text-start", id });
+              writer.write({ type: "text-delta", id, delta: text });
+              writer.write({ type: "text-end", id });
+            };
             for (const candidate of candidates) {
               const provider = getModelProvider(candidate);
               if (!provider) {
@@ -1033,6 +1139,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
                     // (same as build-chat) so the user sees the real reason
                     // and the fallback walk still works off a real message.
                     onError: (error: unknown) => {
+                      lastRawStreamError = error;
                       const failure = describeAiError(error, candidate);
                       console.error("[superagent-chat] stream error", error);
                       // A picked Fable model that fails names itself —
@@ -1058,8 +1165,29 @@ export const Route = createFileRoute("/api/superagent-chat")({
                   streamError = e;
                 }
                 if (streamError) {
+                  // Exhaustion is marked on EVERY Fable failure path, not
+                  // just the thrown ones: the old code only checked in the
+                  // catch below, so a failure AFTER partial text returned
+                  // early here and the pre-flight gate kept allowing
+                  // doomed Fable sends. The raw error is what carries
+                  // Coarena's words (the described text does not).
+                  if (isFableModelId(candidate)) {
+                    const { fableErrorLooksLikeExhaustion, markCoarenaExhausted } =
+                      await import("@/lib/fable-limit.server");
+                    if (fableErrorLooksLikeExhaustion(lastRawStreamError ?? streamError)) {
+                      markCoarenaExhausted();
+                    }
+                  }
                   if (!sawText) throw streamError; // failed fast → next candidate
                   console.error("superagent-chat: stream error after partial output", streamError);
+                  // Failed AFTER partial text: the partial reply stays, but
+                  // the turn must not end silently — append the honest
+                  // reason so the user knows what happened and what to do.
+                  superagentOutcome = "failed";
+                  if (fablePicked && isFableModelId(candidate)) {
+                    const text = await fableFailureAnswer(lastRawStreamError ?? streamError);
+                    writeFailureAnswer(`\n\n${text}`);
+                  }
                   return;
                 }
                 // Fable (Ultra) spend: the served call's tokens count
@@ -1099,23 +1227,64 @@ export const Route = createFileRoute("/api/superagent-chat")({
                 // Shared-key exhaustion: a Fable attempt that failed on
                 // payment/quota marks the Coarena key exhausted until its
                 // next UTC-midnight reset, so the picker says so plainly
-                // instead of offering a dead option.
+                // instead of offering a dead option. The check unwraps
+                // the SDK's RetryError first — the wrapper's own message
+                // carries neither the status nor Coarena's words.
                 if (isFableModelId(candidate)) {
-                  const { fableFailureLooksLikeExhaustion, markCoarenaExhausted } =
+                  const { fableErrorLooksLikeExhaustion, markCoarenaExhausted } =
                     await import("@/lib/fable-limit.server");
-                  if (fableFailureLooksLikeExhaustion(e instanceof Error ? e.message : String(e))) {
+                  if (fableErrorLooksLikeExhaustion(e)) {
                     markCoarenaExhausted();
                   }
                 }
                 const failedFast = Date.now() - startedAt < 120_000;
                 const hasNext = candidates.indexOf(candidate) < candidates.length - 1;
                 if (failedFast && hasNext) continue;
+                // Final failure of the run. A Fable pick answers honestly
+                // IN the stream instead of throwing: a throw leaves the
+                // thread with an empty assistant bubble and only a toast.
+                // A Fable pick NEVER falls back to Auto.
+                superagentOutcome = "failed";
+                if (fablePicked && isFableModelId(candidate)) {
+                  const text = await fableFailureAnswer(e);
+                  writeFailureAnswer(text);
+                  return;
+                }
                 throw e;
               }
+            }
+            // Every candidate failed without a provider (e.g. a picked
+            // Fable model with no provider behind it). Same rule as the
+            // catch above: a Fable pick answers in the stream, never a
+            // bare throw with an empty bubble.
+            if (
+              fablePicked &&
+              lastError instanceof Error &&
+              lastError.message.startsWith(fableLabel(fablePicked))
+            ) {
+              superagentOutcome = "failed";
+              writeFailureAnswer(lastError.message);
+              return;
             }
             throw lastError ?? new Error("superagent: all model candidates failed");
           },
           onFinish: async ({ responseMessage }) => {
+            // Normal-credit settlement for Auto sends (see the reserve
+            // above): a completed stream settles, a failed one refunds
+            // (the failure-answer paths return normally, so onFinish runs
+            // for them too — the outcome flag tells them apart). Both
+            // RPCs are idempotent, so an outer-onError refund racing
+            // this is harmless. A Fable pick never reserved, so this is
+            // a no-op for it.
+            if (superagentChargeId) {
+              const { settleSuperagentCredits, refundSuperagentCredits } =
+                await import("@/lib/credits.server");
+              if (superagentOutcome === "failed") {
+                await refundSuperagentCredits(userId, superagentChargeId).catch(() => null);
+              } else {
+                await settleSuperagentCredits(userId, superagentChargeId).catch(() => null);
+              }
+            }
             if (!body.agentId) return;
             try {
               // The user message was already saved up-front when the send

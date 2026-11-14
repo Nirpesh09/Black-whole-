@@ -4833,11 +4833,16 @@ export const Route = createFileRoute("/api/build-chat")({
               // Shared-key exhaustion: a Fable attempt that failed on
               // payment/quota marks the Coarena key exhausted until its
               // next UTC-midnight reset, so the picker says so plainly
-              // instead of offering a dead option.
+              // instead of offering a dead option. The check reads the
+              // RAW provider text (lastFailRaw) and status — NOT the
+              // described streamErrorMessage, which is already
+              // genericised ("Agent chat failed...") and carries neither
+              // the status nor Coarena's words, so the old check never
+              // matched and the gate kept allowing doomed Fable sends.
               if (isFableModelId(attemptModelId)) {
                 const { fableFailureLooksLikeExhaustion, markCoarenaExhausted } =
                   await import("@/lib/fable-limit.server");
-                if (fableFailureLooksLikeExhaustion(streamErrorMessage ?? "")) {
+                if (fableFailureLooksLikeExhaustion(lastFailRaw, lastFailStatus)) {
                   markCoarenaExhausted();
                 }
               }

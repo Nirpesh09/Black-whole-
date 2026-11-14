@@ -58,7 +58,9 @@ export function fableGateErrorMessage(
     return `${label} is unavailable right now — the Fable service isn't set up. Try Auto for now.`;
   }
   if (reason === "exhausted") {
-    return `${label} is unavailable right now — the shared daily Fable allowance is used up. Try again tomorrow.`;
+    // Coarena's shared $5/day allowance resets at 00:00 UTC = 05:30 IST.
+    // Name the time: "try again tomorrow" left users guessing when.
+    return `${label} is unavailable right now — the shared daily Fable allowance is used up. It resets at 05:30 IST — try again after that, or use Auto for now.`;
   }
   const limit =
     typeof limitUsd === "number" && limitUsd > 0 ? `$${limitUsd.toFixed(2)}` : "$2";

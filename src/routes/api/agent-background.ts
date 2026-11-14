@@ -47,6 +47,7 @@ import {
 import { sanitizeUserText } from "@/lib/ai-errors";
 import { derivedGuardianSecret, guardianSecretOk } from "@/lib/guardian-auth.server";
 import { classifyRoute, ROUTE_PRICES } from "@/lib/ai-router.server";
+import { isFableModelId } from "@/lib/fable-models";
 import {
   reserveRunCredits,
   settleRunCredits,
@@ -1410,7 +1411,20 @@ export const Route = createFileRoute("/api/agent-background")({
             byokEnabled &&
             typeof body.model === "string" &&
             body.model.startsWith("connection:");
-          if (!isByokRun) {
+          // Fable picks pay Fable credit ONLY (recordFableUsage in the
+          // drain's build-chat stream) — never normal build credits.
+          // Skip the reservation for an ELIGIBLE Fable pick (Ultra/staff
+          // + under the cap + key configured + shared allowance left,
+          // the same gate build-chat enforces). A Fable value that is
+          // NOT eligible is ignored by the router and serves on Auto, so
+          // it is still charged. Settle/refund below are no-ops when
+          // nothing was reserved (the RPCs only flip a 'reserved' row).
+          let isFablePick = false;
+          if (typeof body.model === "string" && isFableModelId(body.model)) {
+            const { isFableAllowed } = await import("@/lib/fable-limit.server");
+            isFablePick = await isFableAllowed(user.id);
+          }
+          if (!isByokRun && !isFablePick) {
             const verdict = await reserveRunCredits(
               user.id,
               run.id,

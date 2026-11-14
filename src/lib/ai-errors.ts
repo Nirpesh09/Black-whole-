@@ -9,27 +9,71 @@ function pick(err: unknown, key: string): unknown {
 export type AiFailure = {
   /** HTTP status when the provider returned one. */
   status?: number;
-  /** Short machine tag: credits | rate_limit | auth | model | unknown */
-  kind: "credits" | "rate_limit" | "auth" | "model" | "unknown";
+  /** Short machine tag: credits | rate_limit | auth | model | exhausted | unknown */
+  // "exhausted" is a provider's daily allowance being used up (Coarena's
+  // shared $5/day budget, a free-tier key's daily quota): unlike
+  // "rate_limit" it will NOT clear by waiting a minute — it clears at
+  // the provider's next reset, so the message must say so instead of
+  // "try again later". It is NOT transient (see isTransientAiFailure):
+  // retrying before the reset is pointless.
+  kind: "credits" | "rate_limit" | "auth" | "model" | "exhausted" | "unknown";
   /** Human message safe to show in chat. */
   message: string;
 };
 
-export function describeAiError(err: unknown, modelId?: string): AiFailure {
-  const raw = [
-    typeof pick(err, "responseBody") === "string" ? (pick(err, "responseBody") as string) : "",
-    err instanceof Error ? err.message : String(err ?? ""),
-  ]
-    .filter(Boolean)
-    .join(" ");
+/**
+ * The real error under the AI SDK's wrappers.
+ *
+ * The SDK retries a failed provider call (3 attempts) and wraps the
+ * real failure in a RetryError ("Failed after 3 attempts. Last error:
+ * ..."). The wrapper itself carries no statusCode, and its message is
+ * the wrapper's own text, so reading only the top level degrades every
+ * retried failure to "unknown" and the user gets the generic "Agent
+ * chat failed, try again later." Walk down through lastError / errors[]
+ * / cause / error to the innermost failure and collect the status code
+ * and message text from every level, so the real reason survives.
+ *
+ * RetryError shape (ai v6): { reason, lastError, errors: Array<unknown> }.
+ * APICallError shape: { statusCode, status, responseBody, message }.
+ */
+export function unwrapProviderError(err: unknown): {
+  innermost: unknown;
+  status?: number;
+  text: string;
+} {
+  const texts: string[] = [];
+  let status: number | undefined;
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
+    const rec = current as Record<string, unknown>;
+    const candidateStatus = Number(rec.statusCode ?? rec.status);
+    if (Number.isFinite(candidateStatus) && status === undefined) {
+      status = candidateStatus;
+    }
+    if (typeof rec.responseBody === "string" && rec.responseBody) {
+      texts.push(rec.responseBody);
+    }
+    if (current instanceof Error && current.message) {
+      texts.push(current.message);
+    } else if (typeof rec.message === "string" && rec.message) {
+      texts.push(rec.message);
+    }
+    const next =
+      rec.lastError ??
+      (Array.isArray(rec.errors) ? rec.errors[rec.errors.length - 1] : undefined) ??
+      rec.cause ??
+      rec.error;
+    if (!next || typeof next !== "object" || next === current) break;
+    current = next;
+  }
+  if (typeof err === "string" && err) texts.push(err);
+  return { innermost: current, status, text: texts.filter(Boolean).join(" ") };
+}
 
-  const statusFromField = Number(pick(err, "statusCode") ?? pick(err, "status"));
+export function describeAiError(err: unknown, modelId?: string): AiFailure {
+  const { status: wrappedStatus, text: raw } = unwrapProviderError(err);
   const statusFromBody = Number(/"status"\s*:\s*(\d{3})/.exec(raw)?.[1] ?? NaN);
-  const status = Number.isFinite(statusFromField)
-    ? statusFromField
-    : Number.isFinite(statusFromBody)
-      ? statusFromBody
-      : undefined;
+  const status = wrappedStatus ?? (Number.isFinite(statusFromBody) ? statusFromBody : undefined);
 
   // NOTE: user-facing messages NEVER name a model, mode, provider, or key.
   // Black Whole picks the model silently in the backend; surfacing any of
@@ -43,6 +87,19 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
       kind: "credits",
       message:
         "The AI service is temporarily out of capacity, so the run stopped before generating. Please try again in a little while.",
+    };
+  }
+  if (
+    status === 429 &&
+    /daily free limit|free limit reached|insufficient_quota|quota[ _]?exceeded|daily limit|usage limit|limit reached/i.test(
+      raw,
+    )
+  ) {
+    return {
+      status,
+      kind: "exhausted",
+      message:
+        "The AI service has reached its daily usage limit. Please try again after the limit resets.",
     };
   }
   if (status === 429 || /rate_limit|rate limited/i.test(raw)) {
