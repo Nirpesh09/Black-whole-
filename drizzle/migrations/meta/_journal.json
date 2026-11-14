@@ -148,6 +148,13 @@
       "when": 1794481008560,
       "tag": "0020_sync_site_platform_identity_fable_registrations",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794634160522,
+      "tag": "0021_profile_staff_fields_guard_by_role",
+      "breakpoints": true
     }
   ]
 }

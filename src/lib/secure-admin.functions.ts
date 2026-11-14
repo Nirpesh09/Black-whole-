@@ -28,7 +28,7 @@ export type AdminEntryState = {
   knownDevice: boolean;
   ipFlagged: boolean;
   ipReason: string | null;
-  gate: "ok" | "host" | "vpn" | "pending";
+  gate: "ok" | "host" | "vpn" | "pending" | "allowlist";
   gateMessage: string | null;
 };
 

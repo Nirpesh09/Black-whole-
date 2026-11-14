@@ -50,16 +50,17 @@ export const Route = createFileRoute("/api/bw-model/v1/chat/completions")({
       },
 
       POST: async ({ request }) => {
-        const limited = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "bw-model" });
-        if (limited) return rateLimited(limited);
+        // The verdict is always an object; only a refused verdict limits.
+        const verdict = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "bw-model" });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const auth = request.headers.get("authorization") ?? "";
         const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-        if (!token) return err("Missing bearer token", 401);
+        if (!token) return err("unauthorized", "Missing bearer token", 401);
 
         const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "";
         const anon = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
-        if (!url || !anon) return err("Model endpoint is not configured", 500);
+        if (!url || !anon) return err("not_configured", "Model endpoint is not configured", 500);
 
         const supabase = createClient(url, anon, {
           global: { headers: { Authorization: `Bearer ${token}` } },
@@ -67,7 +68,7 @@ export const Route = createFileRoute("/api/bw-model/v1/chat/completions")({
         });
         const { data: userData, error: userError } = await supabase.auth.getUser(token);
         const user = userData?.user;
-        if (userError || !user) return err("Invalid or expired token", 401);
+        if (userError || !user) return err("unauthorized", "Invalid or expired token", 401);
 
         const body = (await readJsonBody(request)) as {
           model?: string;
@@ -77,13 +78,14 @@ export const Route = createFileRoute("/api/bw-model/v1/chat/completions")({
           max_tokens?: number;
         } | null;
         if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
-          return err("messages[] is required", 400);
+          return err("bad_request", "messages[] is required", 400);
         }
 
         const requested = body.model ?? "blackwhole-1";
         const alias = MODEL_ALIASES[requested];
         if (!alias) {
           return err(
+            "unknown_model",
             `Unknown model "${requested}". Available: ${Object.keys(MODEL_ALIASES).join(", ")}`,
             404,
           );
@@ -132,7 +134,7 @@ export const Route = createFileRoute("/api/bw-model/v1/chat/completions")({
               ],
             });
           } catch (e) {
-            return err(`Upstream failed: ${(e as Error).message}`, 502);
+            return err("upstream_failed", `Upstream failed: ${(e as Error).message}`, 502);
           }
         }
 

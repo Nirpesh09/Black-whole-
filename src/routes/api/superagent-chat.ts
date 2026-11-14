@@ -300,7 +300,9 @@ export const Route = createFileRoute("/api/superagent-chat")({
                 .in("key", ["SITE_ACCESS", "SUBDOMAIN", "CUSTOM_DOMAIN"]);
               return {
                 files: files ?? [],
-                settings: Object.fromEntries((cfg ?? []).map((c) => [c.key, c.value])),
+                settings: Object.fromEntries(
+                  ((cfg ?? []) as { key: string; value: string | null }[]).map((c) => [c.key, c.value]),
+                ),
                 hint: files?.length
                   ? "Edit with site_write_file, delete with site_delete_file, then site_publish."
                   : "No files yet — create /index.html with site_write_file.",

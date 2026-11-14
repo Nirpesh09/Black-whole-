@@ -30,6 +30,8 @@ declare global {
         opts: Record<string, unknown>,
       ) => string;
       reset: (id?: string) => void;
+      // Same shape as the site gate's declaration (one global type).
+      execute: (id?: string) => void;
       remove: (id?: string) => void;
     };
   }

@@ -14,9 +14,11 @@
 // yet), a broken site or a database hiccup must never take the app down with it.
 // ---------------------------------------------------------------------------
 
-import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/integrations/supabase/types";
 
-type Admin = ReturnType<typeof createClient>;
+// Typed against the generated schema so every query is checked.
+type Admin = SupabaseClient<Database>;
 
 const APP_HOST_SUFFIX = "blackwhole.online";
 /** Hosts that are the APP, never a tenant site. */
@@ -471,7 +473,7 @@ export async function recordSubmission(
       project_id: site.id,
       form_path: request.headers.get("referer") ?? "/",
       form_name: formName,
-      payload,
+      payload: payload as Json,
       visitor_ip: request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? null,
       user_agent: request.headers.get("user-agent") ?? null,
     });
