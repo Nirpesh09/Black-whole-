@@ -1,24 +1,7 @@
-// Model Lab: read the in-house training runs (public read, service-role write)
-// and test whatever is serving right now through the branded endpoint.
+// Model Lab: read the in-house training runs (server-side read via service
+// role, service-role write) and test whatever is serving right now through
+// the branded endpoint.
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
-
-function publicClient() {
-  const key = (process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_ANON_KEY"])!;
-  return createClient<Database>(process.env["SUPABASE_URL"]!, key, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input, init) => {
-        const h = new Headers(init?.headers);
-        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
-          h.delete("Authorization");
-        h.set("apikey", key);
-        return fetch(input, { ...init, headers: h });
-      },
-    },
-  });
-}
 
 export type ModelRun = {
   id: string;
@@ -283,9 +266,14 @@ const FALLBACK_RUNS: ModelRun[] = [
  * applied yet) is an empty list, never an error: the page must always open.
  */
 export const getModelRuns = createServerFn({ method: "GET" }).handler(async () => {
+  // model_runs is server-only (RLS on, no client policies — see migration
+  // 0022): read it with the service role. Dynamic import: this file ships
+  // to the client bundle, so the admin client must never be a top-level
+  // import (same pattern as user.functions.ts).
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // model_runs is a lab-only table, so the generated Database types do not know
   // it. The query is cast rather than regenerating every type in the app.
-  const supabase = publicClient() as unknown as {
+  const supabase = supabaseAdmin as unknown as {
     from: (table: string) => {
       select: (cols: string) => {
         order: (col: string, opts: { ascending: boolean }) => {

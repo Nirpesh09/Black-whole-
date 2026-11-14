@@ -1,160 +1,167 @@
 {
-  "version": "7",
-  "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1790041142438,
-      "tag": "0000_create_agent_feedback",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1790059756015,
-      "tag": "0001_checkpoints_behavior_admin_devices_owners",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1790078111845,
-      "tag": "0002_project_collaborators",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1790152736418,
-      "tag": "0003_premium_ultra_credits",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1790250253614,
-      "tag": "0004_admin_device_approval",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1790250816253,
-      "tag": "0005_reset_admin_devices_new_fingerprint",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1790334324184,
-      "tag": "0006_staff_levels",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1791686888149,
-      "tag": "0007_issue_reports_ai_verdict",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1791686902259,
-      "tag": "0008_issue_reports_admin_status",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1791686939024,
-      "tag": "0009_restore_user_ai_instructions_access",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1791971336781,
-      "tag": "0010_google_model_cleanup_avatars_policies",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1791971358376,
-      "tag": "0011_user_integration_keys",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1791971402369,
-      "tag": "0012_games",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1791971434747,
-      "tag": "0013_games_plan_publish",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1791971562082,
-      "tag": "0014_restore_project_tools_tables",
-      "breakpoints": true
-    },
-    {
-      "idx": 15,
-      "version": "7",
-      "when": 1792030215109,
-      "tag": "0015_games_thumbnail",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "7",
-      "when": 1792148490693,
-      "tag": "0016_site_splash",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1793018192327,
-      "tag": "0017_agent_room",
-      "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1793018233238,
-      "tag": "0018_agent_room_complete",
-      "breakpoints": true
-    },
-    {
-      "idx": 19,
-      "version": "7",
-      "when": 1793250494930,
-      "tag": "0019_agent_user_profile",
-      "breakpoints": true
-    },
-    {
-      "idx": 20,
-      "version": "7",
-      "when": 1794481008560,
-      "tag": "0020_sync_site_platform_identity_fable_registrations",
-      "breakpoints": true
-    },
-    {
-      "idx": 21,
-      "version": "7",
-      "when": 1794634160522,
-      "tag": "0021_profile_staff_fields_guard_by_role",
-      "breakpoints": true
-    }
-  ]
+ "version": "7",
+ "dialect": "postgresql",
+ "entries": [
+  {
+   "idx": 0,
+   "version": "7",
+   "when": 1790041142438,
+   "tag": "0000_create_agent_feedback",
+   "breakpoints": true
+  },
+  {
+   "idx": 1,
+   "version": "7",
+   "when": 1790059756015,
+   "tag": "0001_checkpoints_behavior_admin_devices_owners",
+   "breakpoints": true
+  },
+  {
+   "idx": 2,
+   "version": "7",
+   "when": 1790078111845,
+   "tag": "0002_project_collaborators",
+   "breakpoints": true
+  },
+  {
+   "idx": 3,
+   "version": "7",
+   "when": 1790152736418,
+   "tag": "0003_premium_ultra_credits",
+   "breakpoints": true
+  },
+  {
+   "idx": 4,
+   "version": "7",
+   "when": 1790250253614,
+   "tag": "0004_admin_device_approval",
+   "breakpoints": true
+  },
+  {
+   "idx": 5,
+   "version": "7",
+   "when": 1790250816253,
+   "tag": "0005_reset_admin_devices_new_fingerprint",
+   "breakpoints": true
+  },
+  {
+   "idx": 6,
+   "version": "7",
+   "when": 1790334324184,
+   "tag": "0006_staff_levels",
+   "breakpoints": true
+  },
+  {
+   "idx": 7,
+   "version": "7",
+   "when": 1791686888149,
+   "tag": "0007_issue_reports_ai_verdict",
+   "breakpoints": true
+  },
+  {
+   "idx": 8,
+   "version": "7",
+   "when": 1791686902259,
+   "tag": "0008_issue_reports_admin_status",
+   "breakpoints": true
+  },
+  {
+   "idx": 9,
+   "version": "7",
+   "when": 1791686939024,
+   "tag": "0009_restore_user_ai_instructions_access",
+   "breakpoints": true
+  },
+  {
+   "idx": 10,
+   "version": "7",
+   "when": 1791971336781,
+   "tag": "0010_google_model_cleanup_avatars_policies",
+   "breakpoints": true
+  },
+  {
+   "idx": 11,
+   "version": "7",
+   "when": 1791971358376,
+   "tag": "0011_user_integration_keys",
+   "breakpoints": true
+  },
+  {
+   "idx": 12,
+   "version": "7",
+   "when": 1791971402369,
+   "tag": "0012_games",
+   "breakpoints": true
+  },
+  {
+   "idx": 13,
+   "version": "7",
+   "when": 1791971434747,
+   "tag": "0013_games_plan_publish",
+   "breakpoints": true
+  },
+  {
+   "idx": 14,
+   "version": "7",
+   "when": 1791971562082,
+   "tag": "0014_restore_project_tools_tables",
+   "breakpoints": true
+  },
+  {
+   "idx": 15,
+   "version": "7",
+   "when": 1792030215109,
+   "tag": "0015_games_thumbnail",
+   "breakpoints": true
+  },
+  {
+   "idx": 16,
+   "version": "7",
+   "when": 1792148490693,
+   "tag": "0016_site_splash",
+   "breakpoints": true
+  },
+  {
+   "idx": 17,
+   "version": "7",
+   "when": 1793018192327,
+   "tag": "0017_agent_room",
+   "breakpoints": true
+  },
+  {
+   "idx": 18,
+   "version": "7",
+   "when": 1793018233238,
+   "tag": "0018_agent_room_complete",
+   "breakpoints": true
+  },
+  {
+   "idx": 19,
+   "version": "7",
+   "when": 1793250494930,
+   "tag": "0019_agent_user_profile",
+   "breakpoints": true
+  },
+  {
+   "idx": 20,
+   "version": "7",
+   "when": 1794481008560,
+   "tag": "0020_sync_site_platform_identity_fable_registrations",
+   "breakpoints": true
+  },
+  {
+   "idx": 21,
+   "version": "7",
+   "when": 1794634160522,
+   "tag": "0021_profile_staff_fields_guard_by_role",
+   "breakpoints": true
+  },
+  {
+   "idx": 22,
+   "version": "7",
+   "when": 1794636369107,
+   "tag": "0022_lock_model_runs_and_avatars",
+   "breakpoints": true
+  }
+ ]
 }
