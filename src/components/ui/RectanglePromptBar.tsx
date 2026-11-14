@@ -45,6 +45,21 @@ export interface RectanglePromptBarProps {
   /** Build mode override (the workspace owns this state). */
   mode?: BuildMode;
   onModeChange?: (mode: BuildMode) => void;
+  /**
+   * Key handler the caller owns — the dashboard bars pass their slash-menu
+   * handler here (Escape / arrows / Enter while the slash menu is open).
+   * Called first; returning true means the key was handled and the bar
+   * must not submit. Previously the dashboard bars passed this prop but it
+   * was undeclared and silently ignored, so slash-menu keyboard nav was
+   * dead in the dashboard bars.
+   */
+  onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean | void;
+  /**
+   * Hides the Build / Plan switch entirely — the dashboard Superagent bar
+   * is a pure chat bar (no Plan mode there). Off by default, so the Code /
+   * Build bar and the workspace agent bar keep the switch exactly as before.
+   */
+  hideModeSwitch?: boolean;
   /** Reasoning level override (the workspace owns this state). */
   reasoning?: ReasoningLevel;
   onReasoningChange?: (level: ReasoningLevel) => void;
@@ -121,6 +136,8 @@ export function RectanglePromptBar({
   plusMenu,
   mode: modeOverride,
   onModeChange,
+  hideModeSwitch = false,
+  onKeyDown,
   reasoning: reasoningOverride,
   onReasoningChange,
   externalTextareaRef,
@@ -176,6 +193,8 @@ export function RectanglePromptBar({
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Caller-owned keys first (slash menu): a handled key never submits.
+    if (onKeyDown?.(event)) return;
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       handleSubmit();
@@ -468,30 +487,32 @@ export function RectanglePromptBar({
               </div>
             )}
 
-            {/* Build / Plan */}
-            <div className="flex h-8 shrink-0 items-center border border-border/70 bg-muted/60 p-0.5">
-              {(["build", "plan"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMode(m)}
-                  aria-pressed={mode === m}
-                  title={
-                    m === "plan"
-                      ? "Plan mode: research and return recommendations without changing files"
-                      : "Build mode: build straight away"
-                  }
-                  className={cn(
-                    "h-7 px-2.5 text-[13px] font-medium capitalize transition-colors",
-                    mode === m
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
+            {/* Build / Plan — hidden on pure chat bars (Superagent). */}
+            {!hideModeSwitch && (
+              <div className="flex h-8 shrink-0 items-center border border-border/70 bg-muted/60 p-0.5">
+                {(["build", "plan"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMode(m)}
+                    aria-pressed={mode === m}
+                    title={
+                      m === "plan"
+                        ? "Plan mode: research and return recommendations without changing files"
+                        : "Build mode: build straight away"
+                    }
+                    className={cn(
+                      "h-7 px-2.5 text-[13px] font-medium capitalize transition-colors",
+                      mode === m
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Owner-only model picker — a plain monochrome select, same
                 tokens as the Build/Plan control. Only the workspace agent

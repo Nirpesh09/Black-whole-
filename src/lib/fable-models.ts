@@ -2,10 +2,11 @@
 //
 // Standing rule "the model is never shown to the user" is overridden here
 // by the owner's explicit 2026-11-11 order — but ONLY for Ultra users
-// (Premium plan holders, plus the owner): the picker renders only for them,
-// the server re-checks Ultra access on every Fable-routed request, and
-// anyone else never sees the picker and any Fable value they send is
-// ignored. "Auto" is today's behaviour (backend auto-selects silently).
+// (the Ultra plan, plus staff: owner / super_admin / admin): the picker
+// renders only for them, the server re-checks Ultra access on every
+// Fable-routed request, and anyone else never sees the picker and any
+// Fable value they send is ignored. "Auto" is today's behaviour (backend
+// auto-selects silently).
 //
 // Client-safe: pure constants + guards, no server code. The Coarena caller
 // lives in ai-gateway.server.ts; the $2 monthly limit in fable-limit.server.ts.
@@ -38,4 +39,18 @@ export function isFableModelId(value: unknown): value is FableModelId {
 
 export function fableLabel(id: FableModelId): string {
   return id === "fable-5" ? "Fable 5" : id === "fable-5-1" ? "Fable 5.1" : "Fable 5.2";
+}
+
+/**
+ * Identity instruction injected into a send's system prompt ONLY when the
+ * user explicitly picked this Fable model and the server approved it.
+ * It answers "which model are you?" (or similar) as the selected Fable
+ * model — and names no other model. Auto sends never get this line, so
+ * Auto reveals nothing about any model.
+ */
+export function fableIdentityLine(id: FableModelId): string {
+  return (
+    `When the user asks which model you are, answer that you are ${fableLabel(id)} — ` +
+    `the model serving this conversation. Do not name any other model.`
+  );
 }

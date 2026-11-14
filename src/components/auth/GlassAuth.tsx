@@ -12,6 +12,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { redirectToAppSubdomain } from "@/lib/app-subdomain";
 import { signInSecure, signUpSecure, verifyEmailSecure, resendEmailCode } from "@/lib/security.functions";
 import { beginGithubLogin } from "@/lib/github-login.functions";
 import { beginGoogleLogin } from "@/lib/google-login.functions";
@@ -381,7 +382,11 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
         toast.error("Google sign-in failed. Please try again.");
         return;
       }
-      navigate({ to: redirectTo, replace: true });
+      // Signed in via Google one-tap: hop to the app subdomain when we
+      // are on the main host; stay here if the subdomain is not ready.
+      if (!redirectToAppSubdomain(redirectTo)) {
+        navigate({ to: redirectTo, replace: true });
+      }
     },
     [ensureHumanVerified, navigate, redirectTo],
   );
@@ -762,11 +767,15 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
       else if (authStep === 'confirmPassword') setTimeout(() => confirmPasswordInputRef.current?.focus(), 500);
   }, [authStep]);
 
-  // Celebration, then into the app.
+  // Celebration, then into the app (app subdomain when on the main host).
   useEffect(() => {
       if (modalStatus === 'success') {
           fireSideCanons();
-          const t = setTimeout(() => navigate({ to: redirectTo, replace: true }), 1600);
+          const t = setTimeout(() => {
+            if (!redirectToAppSubdomain(redirectTo)) {
+              navigate({ to: redirectTo, replace: true });
+            }
+          }, 1600);
           return () => clearTimeout(t);
       }
   }, [modalStatus, navigate, redirectTo]);

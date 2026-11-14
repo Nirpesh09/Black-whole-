@@ -9,9 +9,13 @@
  *   free    — 25 build credits a month.
  *   pro     — $9/mo, 300 build credits a month.
  *   premium — $14/mo, 1,000 build credits a month.
+ *   ultra   — above Premium; Fable models (Fable 5 / 5.1 / 5.2) in the
+ *             prompt bar, about $2 of Fable use a month. The Ultra plan
+ *             has no catalogue entry yet (no price set) — it is granted
+ *             by plan value ("ultra") or staff, not sold here.
  */
 
-export type PlanId = "free" | "pro" | "premium";
+export type PlanId = "free" | "pro" | "premium" | "ultra";
 
 export type WarpPlan = {
   id: PlanId;
@@ -25,11 +29,14 @@ export type WarpPlan = {
 };
 
 /** Monthly build-credit allotment per plan (single source of truth —
- *  credits.server.ts enforces these numbers). */
+ *  credits.server.ts enforces these numbers). Ultra has no priced
+ *  allotment of its own yet, so it keeps at least Premium's — Ultra is
+ *  above Premium by definition, never below it. */
 export const PLAN_BUILD_ALLOTMENTS: Record<string, number> = {
   free: 25,
   pro: 300,
   premium: 1000,
+  ultra: 1000,
 };
 
 /** Ultra runs included with Premium every month. */
@@ -97,9 +104,8 @@ export const WARP_PLANS: WarpPlan[] = [
       "Everything in Pro",
       "1,000 build credits every month",
       "Deep builds for the hardest work",
-      "Ultra: pick Fable 5, Fable 5.1 or Fable 5.2 in the prompt bar — the most advanced models on Black Whole (about $2 of Fable use a month)",
       "Top up credits any time — they never expire",
-      "Buy extra credits — Normal or Fable, 2, 5 or 10 at a time",
+      "Buy extra Normal credits — 2, 5 or 10 at a time",
       "Highest build quality on Black Whole",
       "Priority support",
     ],

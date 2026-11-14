@@ -15,6 +15,7 @@ import {
   Plus,
   Search,
   Smartphone,
+  Sparkles,
   Terminal,
   Users,
   Zap,
@@ -58,7 +59,7 @@ function relativeTime(iso?: string | null): string {
 /**
  * 256px "Projects and chats" sidebar. All rows are real:
  * - Search opens the command palette (Ctrl+K).
- * - New chat / New project open a fresh tab in Chat / Code mode.
+ * - New Superagent chat / New project open a fresh tab in Superagent / Code mode.
  * - Projects lists the user's real projects (click opens the workspace).
  * - Plan row links to real usage; Invite copies the real referral link.
  * - Apps & downloads links to the real docs pages for each surface.
@@ -87,7 +88,7 @@ export function DashboardSidebar({
   onNewChat: () => void;
   onNewProject: () => void;
   onCollapse: () => void;
-  /** Chat mode: the list section shows chats (past threads) instead of projects. */
+  /** Superagent mode: the list section shows chats (past threads) instead of projects. */
   variant?: "projects" | "chats";
   chats?: SidebarChat[];
   activeChatId?: string | null;
@@ -148,7 +149,7 @@ export function DashboardSidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 pb-4">
-        {/* New chat / New project */}
+        {/* New Superagent chat / New project */}
         <div className="space-y-1">
           <button
             type="button"
@@ -156,7 +157,7 @@ export function DashboardSidebar({
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <MessageSquarePlus className="h-4 w-4 text-muted-foreground" />
-            New chat
+            New Superagent chat
           </button>
           <button
             type="button"
@@ -180,11 +181,12 @@ export function DashboardSidebar({
           <span className="shrink-0 text-xs text-muted-foreground">Usage →</span>
         </Link>
 
-        {/* Projects — or Chats in chat mode */}
+        {/* Projects — or Superagent chats in Superagent mode */}
         <div className="mt-5">
           <div className="flex items-center justify-between px-2.5 pb-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-              {variant === "chats" ? "Chats" : "Projects"}
+            <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              {variant === "chats" && <Sparkles className="h-3.5 w-3.5" />}
+              {variant === "chats" ? "Superagent" : "Projects"}
             </span>
             <span className="text-[11px] text-muted-foreground">
               {variant === "chats" ? chats.length : projects.length}
@@ -193,7 +195,7 @@ export function DashboardSidebar({
           {variant === "chats" ? (
             chats.length === 0 ? (
               <p className="px-2.5 py-2 text-[13px] leading-relaxed text-muted-foreground">
-                No chats yet — ask anything above to start one.
+                No Superagent chats yet — ask anything above to start one.
               </p>
             ) : (
               <ul className="space-y-0.5">
@@ -210,7 +212,7 @@ export function DashboardSidebar({
                       <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] text-foreground group-hover:text-foreground">
-                          {c.title || "New chat"}
+                          {c.title || "New Superagent chat"}
                         </span>
                         <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
                           <Clock className="h-3 w-3" />
@@ -250,15 +252,9 @@ export function DashboardSidebar({
               ))}
             </ul>
           )}
-          {variant === "chats" ? (
-            <Link
-              to="/agent/chat"
-              className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <MessageSquare className="h-4 w-4" />
-              Open Superagent chat
-            </Link>
-          ) : (
+          {/* No separate Superagent surface: Superagent IS the chat mode —
+              its threads are the list above, so there is no extra link here. */}
+          {variant !== "chats" && (
             <Link
               to="/projects"
               className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

@@ -5,7 +5,8 @@
 //     exactly like the monthly allotment. For Premium AND Ultra users.
 //   fable  — Fable-model usage credit. 1 credit = $1 of Fable use, added on
 //     top of the $2/month base allowance (see fable-limit.server.ts).
-//     ONLY for Ultra users (Premium plan holders, plus the owner).
+//     ONLY for Ultra users (the Ultra plan, plus staff). Premium users
+//     cannot buy Fable credit.
 //
 // Amount levels (the user's order, stated so a correction is one word):
 //   Level 1 is the HIGHEST amount. Level 1 = 10 credits, Level 2 = 5,

@@ -2,9 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, X } from "lucide-react";
+import { Globe, Monitor, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  releaseBrowserControl,
+  takeBrowserControl,
+} from "@/lib/superagent-browser.functions";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { SlashMenu } from "./SlashMenu";
@@ -47,6 +51,19 @@ const CHAT_STARTERS = [
     label: "Check my projects",
     prompt: "List my projects and tell me which ones I haven't touched in a while.",
   },
+];
+
+/** Browser tool calls — the same set agent.chat.tsx treats as the agent
+ * using the real browser (its browsed-pages list + step labels). */
+const BROWSER_TOOL_TYPES = [
+  "tool-browse_website",
+  "tool-browser_open",
+  "tool-browser_click",
+  "tool-browser_type",
+  "tool-browser_press_key",
+  "tool-browser_scroll",
+  "tool-browser_back",
+  "tool-browser_extract",
 ];
 
 /** Small dark "+" menu for the chat prompt bar: real prompt actions only.
@@ -103,12 +120,12 @@ function ChatPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {
 }
 
 /**
- * Dashboard Chat mode — a normal AI chat (ChatGPT/Claude-style) wired to
+ * Dashboard Superagent mode — a normal AI chat (ChatGPT/Claude-style) wired to
  * Black Whole's real superagent chat backend: the same /api/superagent-chat
  * stream the /agent/chat page uses, with the model auto-selected server-side
  * (never shown). Messages persist to agent_messages under the tab's thread
- * (created on the first send), so the thread shows up in the Chats list and
- * reloads on revisit. No canned replies anywhere.
+ * (created on the first send), so the thread shows up in the Superagent list
+ * and reloads on revisit. No canned replies anywhere.
  */
 export function DashboardChat({
   agentId,
@@ -295,6 +312,56 @@ function ChatInner({
 
   const busy = status === "submitted" || status === "streaming";
 
+  // Browser takeover — the same flow as the standalone agent page's
+  // LiveBrowser, driven by the same signal agent.chat.tsx derives its
+  // browsed pages from: the agent's browser tool calls arrive as message
+  // parts on this same /api/superagent-chat stream. While a run is
+  // streaming and a browser tool call has not finished yet, the agent is
+  // actively using the browser and the takeover button shows in the
+  // workspace top bar. It stays visible while the user holds control so
+  // they can hand the browser back; at all other times it is absent.
+  const browserActive = useMemo(() => {
+    if (!busy) return false;
+    for (const m of messages) {
+      for (const part of (m.parts ?? []) as AnyPart[]) {
+        if (
+          BROWSER_TOOL_TYPES.includes(part.type) &&
+          part.state !== "output-available" &&
+          part.state !== "output-error"
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }, [busy, messages]);
+  const [takeover, setTakeover] = useState(false);
+  const [takeoverBusy, setTakeoverBusy] = useState(false);
+
+  async function onTakeControl() {
+    setTakeoverBusy(true);
+    try {
+      await takeBrowserControl({});
+      setTakeover(true);
+    } catch {
+      toast.error("Could not take over the browser — try again.");
+    } finally {
+      setTakeoverBusy(false);
+    }
+  }
+
+  async function onReleaseControl() {
+    setTakeoverBusy(true);
+    try {
+      await releaseBrowserControl({});
+      setTakeover(false);
+    } catch {
+      toast.error("Could not release the browser — try again.");
+    } finally {
+      setTakeoverBusy(false);
+    }
+  }
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, status]);
@@ -329,11 +396,11 @@ function ChatInner({
       const prefix = slash.sendPrefix();
       const text = prefix ? `${prefix}\n\n${body}` : body;
       // First message in a fresh tab: create the thread first so the reply
-      // is persisted under it and the chat appears in the Chats list.
+      // is persisted under it and the chat appears in the Superagent list.
       if (!threadRef.current) {
         setCreatingThread(true);
         try {
-          const title = body.split(/\s+/).slice(0, 5).join(" ").slice(0, 80) || "New chat";
+          const title = body.split(/\s+/).slice(0, 5).join(" ").slice(0, 80) || "New Superagent chat";
           const thread = await createThreadFn({ data: { agentId, title } });
           threadRef.current = thread.id;
           onThreadCreated(thread.id, title);
@@ -357,6 +424,35 @@ function ChatInner({
 
   return (
     <div className="flex h-full flex-col">
+      {/* Takeover bar — only while the agent is actively using the browser
+          (or while the user holds control, so they can release it). The
+          button runs the existing LiveBrowser takeover flow. */}
+      {(browserActive || takeover) && (
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-white/[0.08] bg-black/40 px-4">
+          <Globe className="h-4 w-4 shrink-0 text-zinc-400" />
+          <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-300">
+            {takeover
+              ? "You have control of the browser — the agent is waiting."
+              : "Superagent is using the browser right now."}
+          </span>
+          <button
+            type="button"
+            onClick={takeover ? onReleaseControl : onTakeControl}
+            disabled={takeoverBusy}
+            aria-label={takeover ? "Release browser to agent" : "Take over the browser"}
+            title={
+              takeover
+                ? "Hand the browser back to the agent"
+                : "Take over the browser the agent is using"
+            }
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-white/15 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Monitor className="h-3.5 w-3.5" />
+            {takeover ? "Release to agent" : "Take over"}
+          </button>
+        </div>
+      )}
+
       {/* Thread */}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {messages.length === 0 ? (
@@ -525,7 +621,7 @@ function ChatPromptBar({
         maxLength={4000}
         externalTextareaRef={promptRef}
         placeholder="Ask anything…"
-        chatMode
+        hideModeSwitch
         showFablePicker={fableAccess.show}
         fableModel={fableModel}
         onFableModelChange={onFableModelChange}

@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { GlassAuth } from "@/components/auth/GlassAuth";
+import { redirectToAppSubdomain } from "@/lib/app-subdomain";
 import { verifyEmailSecure } from "@/lib/security.functions";
 
 
@@ -49,11 +50,13 @@ function AuthPage() {
   const target = safeRedirect(redirectParam);
   const runVerifyEmail = useServerFn(verifyEmailSecure);
 
-  // NOTE (2026-10-29): the marketing→app-subdomain bounce was removed.
-  // app.blackwhole.online currently 302-redirects everything back to
-  // blackwhole.online, so bouncing sign-in there created an infinite
-  // redirect loop and broke sign-in for every visitor. The app (dashboard,
-  // workspace) is served on this origin, so sign-in stays here.
+  // NOTE (2026-10-29, updated 2026-11-13): the marketing→app-subdomain
+  // bounce was removed once because app.blackwhole.online 302-redirected
+  // everything back to blackwhole.online, which looped sign-in. The hop is
+  // back now, but only as a guarded post-auth landing (see
+  // redirectToAppSubdomain): it fires only on the main host and stands
+  // down for a couple of minutes if the subdomain just bounced us back,
+  // so sign-in keeps working on this host until the subdomain is live.
 
 
   // Someone clicked "Verify my email" in their inbox: confirm the code,
@@ -90,7 +93,14 @@ function AuthPage() {
     const go = () => {
       const stored = sessionStorage.getItem("warp_auth_redirect");
       sessionStorage.removeItem("warp_auth_redirect");
-      navigate({ to: safeRedirect(stored ?? target), replace: true });
+      const dest = safeRedirect(stored ?? target);
+      // Post-auth landing: hop to the app subdomain when we are on the
+      // main host. redirectToAppSubdomain() returns false (no hop) when
+      // the subdomain is not ready yet, and we navigate in-app as before
+      // so login never breaks.
+      if (!redirectToAppSubdomain(dest)) {
+        navigate({ to: dest, replace: true });
+      }
     };
     supabase.auth.getSession().then(({ data }) => {
       if (active && data.session?.user) go();

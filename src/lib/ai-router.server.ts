@@ -78,7 +78,13 @@ export type RouteContext = {
    */
   fableAllowed?: boolean;
   /** Only routing needs access; classification alone works without it. */
-  access?: { isPro: boolean; isPremium?: boolean; isOwner?: boolean };
+  access?: {
+    isPro: boolean;
+    isPremium?: boolean;
+    isOwner?: boolean;
+    /** Ultra eligibility for the Fable pick (plan "ultra", or staff). */
+    isUltra?: boolean;
+  };
 };
 
 export type RouteResult = {
@@ -436,6 +442,7 @@ export function routeRequest(ctx: RouteContext): RouteResult {
     isPro: ctx.access?.isPro ?? false,
     isOwner: ctx.access?.isOwner,
     isPremium: ctx.access?.isPremium,
+    isUltra: ctx.access?.isUltra,
   };
 
   // Pool backends are credit-gated (slice 4) and open to every plan;
@@ -446,23 +453,22 @@ export function routeRequest(ctx: RouteContext): RouteResult {
   // Health decides the order; a cooling-down provider is last resort, not
   // removed, so a single health regression can never leave a run with nowhere
   // to go.
-  const chain = byHealth(usable);
+  let chain = byHealth(usable);
   // Ultra-only Fable pick: an Ultra user who picked a Fable model in the
-  // prompt bar gets it as the chain head (Coarena-backed). The rest of the
-  // chain stays behind it as the fallback, so any Fable failure — including
-  // the shared $5/day key running out — falls back silently to the normal
-  // Auto route. The handler must have approved the pick (fableAllowed ===
-  // true, decided from Ultra access + the $2 monthly limit + the key being
-  // configured); anything else is ignored here and serves on Auto.
+  // prompt bar gets it — and ONLY it. The chain is the picked model alone,
+  // so a Fable failure surfaces as an honest error instead of silently
+  // switching to another model (no Auto fallback for this send). The
+  // handler must have approved the pick (fableAllowed === true, decided
+  // from Ultra access + the $2 monthly limit + the key being configured);
+  // anything else is ignored here and serves on Auto.
   if (
     ctx.requestedModel &&
     isFableModelId(ctx.requestedModel) &&
     ctx.fableAllowed === true &&
-    (access.isPremium || access.isOwner) &&
+    access.isUltra === true &&
     getCoarenaKey()
   ) {
-    const picked = ctx.requestedModel;
-    chain.unshift(picked);
+    chain = [ctx.requestedModel];
   }
   return {
     routeClass,

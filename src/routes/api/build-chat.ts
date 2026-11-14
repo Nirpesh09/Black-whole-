@@ -37,7 +37,7 @@ import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { detectTeachIntent, needsApproval, profileBlock, CLARIFY_THRESHOLD, type LearnedRow } from "@/lib/agent-learning";
 import { canUseModel, findModel, isOwnKeyModel } from "@/lib/ai-models";
 import { isOwnModelId, ownModelLabel } from "@/lib/own-model";
-import { isFableModelId } from "@/lib/fable-models";
+import { isFableModelId, fableIdentityLine } from "@/lib/fable-models";
 import { runOwnModel } from "@/lib/own-model.server";
 import {
   resolveRoutedModelId,
@@ -727,15 +727,17 @@ export const Route = createFileRoute("/api/build-chat")({
         // prompt and picks the serving mode server-side (the client's model
         // field is ignored for house runs; BYOK passes through untouched).
         // Ultra-only Fable pick: the prompt-bar selector sends a Fable model
-        // id. Honour it only for Premium/owner users whose $2 monthly Fable
-        // limit is not reached and while the Coarena key is configured.
-        // Anything else falls through to the normal router (silent Auto) —
-        // a non-Ultra value is never honoured, and the router re-checks
-        // access too.
+        // id. Honour it only for Ultra users (plan "ultra", or staff:
+        // owner / super_admin / admin) whose $2 monthly Fable limit is not
+        // reached and while the Coarena key is configured. Anything else
+        // falls through to the normal router (silent Auto) — a non-Ultra
+        // value is never honoured, and the router re-checks access too.
         let fableAllowed = false;
-        if (isFableModelId(routedBody.model) && (isPremium || !!isOwner)) {
-          const { isFableAllowed } = await import("@/lib/fable-limit.server");
-          fableAllowed = await isFableAllowed(userId);
+        let fableEligible = false;
+        if (isFableModelId(routedBody.model)) {
+          const { hasFableAccess, isFableAllowed } = await import("@/lib/fable-limit.server");
+          fableEligible = await hasFableAccess(userId);
+          fableAllowed = fableEligible && (await isFableAllowed(userId));
         }
         const priorTurns = countUserTurns(body.messages);
         const routed = resolveRoutedModelId(routedBody, {
@@ -743,7 +745,7 @@ export const Route = createFileRoute("/api/build-chat")({
           isGame: isGameProject,
           hasFiles: priorTurns > 1,
           priorTurns,
-          access: { isPro, isOwner: !!isOwner, isPremium },
+          access: { isPro, isOwner: !!isOwner, isPremium, isUltra: fableEligible },
           fableAllowed,
         });
         // Game runs still prefer the NVIDIA game brain, but they are no longer
@@ -1250,6 +1252,16 @@ export const Route = createFileRoute("/api/build-chat")({
         ]
           .filter(Boolean)
           .join("\n\n");
+
+        // Selected-model-only: when the router approved the Fable pick,
+        // the served model is that Fable model alone — say so when asked
+        // which model this is. Auto sends get no identity line and reveal
+        // nothing. (A game project forces the NVIDIA brain and BYOK forces
+        // the user's own key, so modelId is never a Fable id there and no
+        // line is added.)
+        if (isFableModelId(modelId)) {
+          system += `\n\n${fableIdentityLine(modelId)}`;
+        }
 
         // OS Builder: an OS project loads the OS spec — the agent learns
         // to build the whole operating system end to end (boot, lock,

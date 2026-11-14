@@ -5,7 +5,8 @@
 //     Ultra users. Topped-up credits never expire.
 //   Fable  — Fable-model usage credit, 1 credit = $1 of Fable use, added
 //     on top of the $2 monthly base allowance. ONLY for Ultra users
-//     (Premium plan holders, plus the owner).
+//     (the Ultra plan, plus staff: owner / super_admin / admin).
+//     Premium users cannot buy Fable credit.
 // Levels: Level 1 = 10 credits, Level 2 = 5, Level 3 = 2 (the default).
 // Prices come from credit-packs.ts and are always shown before purchase.
 //
@@ -37,7 +38,7 @@ import {
 export function BuyCredits() {
   const { user } = useAuth();
   const { data: me } = useMe(!!user);
-  const { isPremium, loading: subLoading } = useSubscription();
+  const { isPremium, subscription, loading: subLoading } = useSubscription();
   const premiumStatus = useServerFn(getPremiumStatus);
   const fableStatus = useServerFn(getFableStatus);
   const { startCheckout, loading, pending } = useCheckout();
@@ -61,7 +62,17 @@ export function BuyCredits() {
   });
 
   const owner = !!me?.isOwner;
-  const ultra = isPremium || !!premium?.isPremium || owner;
+  // Normal credit stays Premium-and-Ultra; Fable credit is Ultra-only
+  // (Ultra plan, or staff) — Premium alone no longer qualifies. The
+  // server status is the source of truth (premium.isUltra); the
+  // subscription row and the resolved identity are the fallback.
+  const premiumAccess = isPremium || !!premium?.isPremium || owner;
+  const ultra =
+    !!premium?.isUltra ||
+    subscription?.plan === "ultra" ||
+    me?.identity?.plan === "ultra" ||
+    !!me?.identity?.tick ||
+    owner;
   const keyConfigured = !!fable?.keyConfigured;
   const busy = subLoading || loading;
 
@@ -76,11 +87,11 @@ export function BuyCredits() {
     gateNote = "Sign in to buy credits.";
   } else if (kind === "fable" && !ultra) {
     canBuy = false;
-    gateNote = "Fable credit is only for Ultra users — Premium members get Ultra access.";
+    gateNote = "Fable credit is only for Ultra users.";
   } else if (kind === "fable" && !keyConfigured) {
     canBuy = false;
     gateNote = "Fable isn't available right now — the Fable key isn't set up yet.";
-  } else if (kind === "normal" && !ultra) {
+  } else if (kind === "normal" && !premiumAccess) {
     canBuy = false;
     gateNote = "Normal credit is for Premium and Ultra users — upgrade to Premium to buy credits.";
   }

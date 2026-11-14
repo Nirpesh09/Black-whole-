@@ -6,6 +6,7 @@ import { CheckCircle2, Github, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { WarpLogo } from "@/components/WarpLogo";
 import { supabase } from "@/integrations/supabase/client";
+import { redirectToAppSubdomain } from "@/lib/app-subdomain";
 import { completeGithubOAuth } from "@/lib/github.functions";
 import {
   completeGithubLogin,
@@ -56,7 +57,9 @@ function GithubCallbackPage() {
     if (isLogin) {
       // GitHub sign-in: the server exchanged the code and redeemed the
       // session link itself, so all that remains is storing the session
-      // here — the browser never leaves blackwhole.online.
+      // here. The provider handshake stays on blackwhole.online; the
+      // final landing hops to the app subdomain (guarded: if the
+      // subdomain is not ready yet we stay here).
       setStatus("working");
       completeLogin({ data: { code, state } })
         .then(async (res) => {
@@ -70,7 +73,11 @@ function GithubCallbackPage() {
           toast.success(`Signed in as ${res.username}`);
           const target = sessionStorage.getItem("warp_auth_redirect") || "/dashboard";
           sessionStorage.removeItem("warp_auth_redirect");
-          window.setTimeout(() => navigate({ to: target, replace: true }), 400);
+          window.setTimeout(() => {
+            if (!redirectToAppSubdomain(target)) {
+              navigate({ to: target, replace: true });
+            }
+          }, 400);
         })
         .catch((e) => {
           setStatus("failed");

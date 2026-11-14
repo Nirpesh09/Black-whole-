@@ -24,6 +24,7 @@ export const PLAN_LABEL: Record<string, string> = {
   free: "Free",
   pro: "Pro",
   premium: "Premium",
+  ultra: "Ultra",
 };
 
 export type Identity = {

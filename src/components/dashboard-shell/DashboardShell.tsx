@@ -7,9 +7,9 @@ import {
   FolderKanban,
   Gamepad2,
   Lock,
-  MessageSquare,
   PanelLeftOpen,
   PanelRight,
+  Sparkles,
   SquareTerminal,
   X,
 } from "lucide-react";
@@ -48,7 +48,7 @@ function relativeTime(iso?: string | null): string {
 
 /**
  * Freebuff-style dashboard shell in Black Whole black/white: 48px icon rail,
- * 256px sidebar, top bar with Code/Chat toggle + tab strip + layout toggles,
+ * 256px sidebar, top bar with Code/Superagent toggle + tab strip + layout toggles,
  * toggleable right panel (Files / Details) and bottom terminal panel.
  * The panels show real data where it exists and honest empty states where a
  * chat hasn't started yet — the same pattern Freebuff itself uses.
@@ -85,7 +85,7 @@ export function DashboardShell({
   onGameMode?: () => void;
   gameLocked?: boolean;
   onFocusPrompt: () => void;
-  /** Chat mode: only the right-panel toggle shows top-right. */
+  /** Superagent mode: only the right-panel toggle shows top-right. */
   chatMode?: boolean;
   children: ReactNode;
 }) {
@@ -123,7 +123,7 @@ export function DashboardShell({
       {!sidebarCollapsed && renderSidebar({ onCollapse: () => setSidebarCollapsed(true) })}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar: Code/Chat toggle, tab strip, layout toggles */}
+        {/* Top bar: Code/Superagent toggle, tab strip, layout toggles */}
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-white/[0.08] bg-black/40 px-3">
           {sidebarCollapsed && (
             <button
@@ -137,7 +137,7 @@ export function DashboardShell({
             </button>
           )}
 
-          {/* Code / Chat segmented toggle */}
+          {/* Code / Superagent segmented toggle */}
           <div
             role="tablist"
             aria-label="Workspace mode"
@@ -146,7 +146,7 @@ export function DashboardShell({
             {(
               [
                 { id: "code", label: "Code", icon: Code2 },
-                { id: "chat", label: "Chat", icon: MessageSquare },
+                { id: "chat", label: "Superagent", icon: Sparkles },
               ] as const
             ).map((m) => {
               const active = mode === m.id;
@@ -190,7 +190,7 @@ export function DashboardShell({
             </button>
           )}
 
-          {/* Layout toggles — chat mode keeps only the right panel */}
+          {/* Layout toggles — Superagent mode keeps only the right panel */}
           <div className="flex shrink-0 items-center gap-1">
             {!chatMode && (
               <button

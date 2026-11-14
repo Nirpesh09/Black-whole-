@@ -555,8 +555,9 @@ function DashboardHome() {
   };
 
   /* ── Tabs: one tab per open conversation. The active tab's mode drives
-     the Code/Chat toggle and the hero. New chat → Chat tab, New project →
-     Code tab. Closing the last tab opens a fresh "New chat" tab. */
+     the Code/Superagent toggle and the hero. New Superagent chat → Superagent
+     tab, New project → Code tab. Closing the last tab opens a fresh
+     "New chat" tab. */
   const tabCounter = useRef(1);
   const [tabs, setTabs] = useState<DashboardTab[]>([
     { id: "tab-1", title: "New chat", mode: "code" },
@@ -568,7 +569,14 @@ function DashboardHome() {
   const newTab = (tabMode: DashboardTabMode) => {
     tabCounter.current += 1;
     const id = `tab-${tabCounter.current}`;
-    setTabs((prev) => [...prev, { id, title: "New chat", mode: tabMode }]);
+    setTabs((prev) => [
+      ...prev,
+      {
+        id,
+        title: tabMode === "chat" ? "New Superagent chat" : "New chat",
+        mode: tabMode,
+      },
+    ]);
     setActiveTabId(id);
     setPrompt("");
     promptRef.current?.focus();
@@ -595,7 +603,7 @@ function DashboardHome() {
   const slash = useSlashCommands("code");
   const { setMode: setBuildMode } = useBuildPreferences();
 
-  /* ── Chat mode: the user's agent + past chat threads ── */
+  /* ── Superagent mode: the user's agent + past chat threads ── */
   const ensureAgentFn = useServerFn(ensureAgent);
   const listThreadsFn = useServerFn(listThreads);
   const [agentId, setAgentId] = useState<string | null>(null);
@@ -633,7 +641,7 @@ function DashboardHome() {
       setActiveTabId(existing.id);
       return;
     }
-    const title = threads.find((t) => t.id === threadId)?.title ?? "Chat";
+    const title = threads.find((t) => t.id === threadId)?.title ?? "Superagent";
     tabCounter.current += 1;
     const id = `tab-${tabCounter.current}`;
     setTabs((prev) => [...prev, { id, title, mode: "chat", threadId }]);

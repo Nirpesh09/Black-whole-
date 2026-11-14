@@ -68,7 +68,7 @@ function Credits() {
 
       <H2 id="fable">Fable models (Ultra)</H2>
       <P>
-        Premium users get Ultra access, which includes a model picker in the prompt bar:{" "}
+        Ultra users — the Ultra plan, or staff — get a model picker in the prompt bar:{" "}
         <strong>Auto</strong> (the normal agent — the backend picks the model silently, as
         always), <strong>Fable 5</strong>, <strong>Fable 5.1</strong> and <strong>Fable 5.2</strong>.
         Fable is the most advanced set of models available to Ultra users. Picking a Fable model
@@ -82,8 +82,8 @@ function Credits() {
         not a metered bill.
       </P>
       <P>
-        Need more Fable than the monthly $2? Buy <strong>Fable credit</strong> from the Premium
-        section (see{" "}
+        Need more Fable than the monthly $2? Buy <strong>Fable credit</strong> from the Buy
+        credits section (see{" "}
         <a href="#buying-credits" className="font-medium text-[#B23A18] underline">
           Buying credits
         </a>{" "}
@@ -125,7 +125,7 @@ function Credits() {
       />
       <P>
         Normal credit is for Premium and Ultra users; Fable credit is only for Ultra users
-        right now (Premium members get Ultra access). If you cannot use a type, its Buy
+        right now. If you cannot use a type, its Buy
         button is disabled with the reason shown — you will never see a buy button that
         does nothing.
       </P>

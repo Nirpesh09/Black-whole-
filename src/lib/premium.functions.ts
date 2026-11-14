@@ -63,11 +63,22 @@ export const getPremiumStatus = createServerFn({ method: "GET" })
     ]);
     const isPremium = plan === "premium" || !!isOwner;
     const ultraBalance = await reconcileUltra(userId, isPremium);
+    // Fable's Ultra gate, server-side (see hasFableAccess in
+    // fable-limit.server.ts): plan "ultra", or staff per resolveIdentity's
+    // tick (owner / super_admin / admin). Premium alone is NOT Ultra.
+    const identity = await (await import("@/lib/identity.server"))
+      .resolveIdentity(userId)
+      .catch(() => null);
+    const isStaff = !!identity?.tick;
+    const isUltra = identity?.plan === "ultra" || isStaff;
     return {
       plan,
       isPro: isPro || !!isOwner,
       isPremium,
       isOwner: !!isOwner,
+      /** Fable access: Ultra plan, or staff. */
+      isUltra,
+      isStaff,
       ultraBalance: isOwner ? Math.max(ultraBalance, ULTRA_MONTHLY_CREDITS) : ultraBalance,
       included: ULTRA_MONTHLY_CREDITS,
     };

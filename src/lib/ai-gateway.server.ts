@@ -643,12 +643,14 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
   }
   // Ultra-only Fable pick (Coarena): the router only ever sends a Fable id
   // here after the server-side Ultra + $2-limit checks, and only when the
-  // key is configured. If the key is gone, coarenaProvider returns null and
-  // the call falls through to the gateway fallback like any unconfigured
-  // pool — the run still serves, on Auto capacity.
+  // key is configured. A Fable id must NEVER silently serve on another
+  // provider: if the key is gone (it vanished mid-send), fail honestly
+  // instead of answering as a different model. Callers treat the throw
+  // as a failed candidate and surface the real error.
   if ((FABLE_MODEL_IDS as readonly string[]).includes(model)) {
     const coarena = coarenaProvider(model);
     if (coarena) return coarena;
+    throw new Error("Fable is unavailable right now — the Fable key isn't configured.");
   }
   if (isByok(model)) return byokProvider(model as string);
   const modelId = resolveGatewayModelId(model);

@@ -6,6 +6,7 @@ import { CheckCircle2, Chrome, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { WarpLogo } from "@/components/WarpLogo";
 import { supabase } from "@/integrations/supabase/client";
+import { redirectToAppSubdomain } from "@/lib/app-subdomain";
 import { completeGoogleLogin, isGoogleLoginState } from "@/lib/google-login.functions";
 
 export const Route = createFileRoute("/auth_/google")({
@@ -48,8 +49,9 @@ function GoogleCallbackPage() {
     }
 
     // The server exchanges the code and redeems the session link itself;
-    // here we only store the session — the browser never leaves
-    // blackwhole.online.
+    // here we only store the session. The provider handshake stays on
+    // blackwhole.online; the final landing hops to the app subdomain
+    // (guarded: if the subdomain is not ready yet we stay here).
     completeLogin({ data: { code, state } })
       .then(async (res) => {
         const { error: sessionError } = await supabase.auth.setSession({
@@ -62,7 +64,11 @@ function GoogleCallbackPage() {
         toast.success("Signed in with Google");
         const target = sessionStorage.getItem("warp_auth_redirect") || "/dashboard";
         sessionStorage.removeItem("warp_auth_redirect");
-        window.setTimeout(() => navigate({ to: target, replace: true }), 400);
+        window.setTimeout(() => {
+          if (!redirectToAppSubdomain(target)) {
+            navigate({ to: target, replace: true });
+          }
+        }, 400);
       })
       .catch((e) => {
         setStatus("failed");

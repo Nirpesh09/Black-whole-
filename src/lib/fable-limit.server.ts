@@ -1,7 +1,7 @@
 // Fable (Ultra) monthly spend limit — server-only.
 //
-// Each Ultra user (Premium plan, plus the owner) gets $2 of Fable use per
-// calendar month. Fable calls are served through the platform Coarena key,
+// Each Ultra user (the Ultra plan, plus staff: owner / super_admin /
+// admin) gets $2 of Fable use per calendar month. Fable calls are served through the platform Coarena key,
 // whose own allowance is $5/day SHARED across all users — so the $2/user
 // cap is a per-user fairness limit, not a guarantee that Fable is available:
 // when the shared daily allowance runs out, Fable attempts fail and the
@@ -91,10 +91,37 @@ export async function getFableEffectiveLimitMicrocents(userId: string): Promise<
   return FABLE_MONTHLY_LIMIT_MICROCENTS + purchased;
 }
 
-/** True when the user may still use Fable this month (key configured + under the cap). */
+/** True when the user may use Fable at all — the Ultra gate, and the
+ *  single definition of it server-side. Ultra is profiles.plan ===
+ *  "ultra" (via resolveUserPlan, which reads profiles + subscriptions)
+ *  OR staff per resolveIdentity's tick (owner / super_admin / admin).
+ *  The owner qualifies via staff. Premium and Normal users do not.
+ *  Fail-closed: an identity read that errors denies Fable (the send
+ *  still runs, on Auto) rather than granting a paid model on an error. */
+export async function hasFableAccess(userId: string): Promise<boolean> {
+  try {
+    const { resolveIdentity } = await import("@/lib/identity.server");
+    const identity = await resolveIdentity(userId);
+    if (!identity) return false;
+    const tick = identity.tick ?? null;
+    return (
+      identity.plan === "ultra" ||
+      tick === "owner" ||
+      tick === "super_admin" ||
+      tick === "admin"
+    );
+  } catch (e) {
+    console.error("[fable-limit] fable access check failed", e);
+    return false;
+  }
+}
+
+/** True when the user may still use Fable this month (Ultra access + key
+ *  configured + under the cap). */
 export async function isFableAllowed(userId: string): Promise<boolean> {
   if (!getCoarenaKey()) return false;
   if (isCoarenaExhaustedToday()) return false;
+  if (!(await hasFableAccess(userId))) return false;
   const [spent, limit] = await Promise.all([
     getFableSpendMicrocents(userId),
     getFableEffectiveLimitMicrocents(userId),

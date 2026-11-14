@@ -465,8 +465,12 @@ export const ownerGrantCredits = createServerFn({ method: "POST" })
 
 export const ownerSetUserPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { targetUserId: string; plan: "free" | "pro" | "premium" }) =>
-    z.object({ targetUserId: z.string().uuid(), plan: z.enum(["free", "pro", "premium"]) }).parse(d),
+  // "ultra" is settable here so the owner can grant the Ultra plan (the
+  // Fable gate reads profiles.plan === "ultra" — see hasFableAccess).
+  // There is no priced Ultra tier in the catalogue yet; this is a grant,
+  // not a sale.
+  .inputValidator((d: { targetUserId: string; plan: "free" | "pro" | "premium" | "ultra" }) =>
+    z.object({ targetUserId: z.string().uuid(), plan: z.enum(["free", "pro", "premium", "ultra"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertOwner(context as never);

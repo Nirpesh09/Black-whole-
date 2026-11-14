@@ -31,7 +31,7 @@ import {
   noteProviderSuccess,
 } from "@/lib/ai-router.server";
 import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
-import { isFableModelId } from "@/lib/fable-models";
+import { isFableModelId, fableIdentityLine } from "@/lib/fable-models";
 import {
   browserAct,
   BrowserUnavailableError,
@@ -175,18 +175,19 @@ export const Route = createFileRoute("/api/superagent-chat")({
           return new Response("Superagent needs a Pro plan.", { status: 402 });
         }
         // Ultra-only Fable pick (prompt bar): honour a Fable model id only
-        // for Premium/owner users whose $2 monthly Fable limit is not
-        // reached and while the Coarena key is configured. The Premium
-        // check lives here, in this gate — the router's access object is
-        // NOT given isPremium, so which models serve Premium users here
-        // does not change.
+        // for Ultra users (plan "ultra", or staff: owner / super_admin /
+        // admin) whose $2 monthly Fable limit is not reached and while the
+        // Coarena key is configured. The gate lives in fable-limit.server.ts
+        // (hasFableAccess / isFableAllowed); the router re-checks
+        // eligibility too, via the isUltra access flag. A non-Ultra,
+        // non-staff Fable value is never honoured — the send runs on Auto
+        // silently instead.
         let fableAllowed = false;
+        let fableEligible = false;
         if (isFableModelId(body.model)) {
-          const { resolveUserPlan } = await import("@/lib/credits.server");
-          const { isFableAllowed } = await import("@/lib/fable-limit.server");
-          const plan = await resolveUserPlan(userId);
-          fableAllowed =
-            (plan === "premium" || !!isOwner) && (await isFableAllowed(userId));
+          const { hasFableAccess, isFableAllowed } = await import("@/lib/fable-limit.server");
+          fableEligible = await hasFableAccess(userId);
+          fableAllowed = fableEligible && (await isFableAllowed(userId));
         }
         // Superagent runs are always house runs: a stray connection id is
         // ignored here (BYOK opt-in is honored in build-chat only).
@@ -199,11 +200,16 @@ export const Route = createFileRoute("/api/superagent-chat")({
           isGame: false,
           hasFiles: false,
           priorTurns: countUserTurns(messages),
-          access: { isPro, isOwner: !!isOwner },
+          access: { isPro, isOwner: !!isOwner, isUltra: fableEligible },
           fableAllowed,
         });
         const modelId = routed.modelId;
         const chain = routed.chain;
+        // Selected-model-only: when the router approved the Fable pick,
+        // the chain is that model alone. This is the served model, so the
+        // identity line below names it — and only it. Auto sends (modelId
+        // never a Fable id) get no identity line and reveal nothing.
+        const fablePicked = isFableModelId(modelId) ? modelId : null;
 
         const siteDb = async () => {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -801,6 +807,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
         const system = [
           `You are Black Whole Superagent — an elite autonomous AI systems engineer, deep researcher, and technical operator.`,
           `You combine the architectural depth of a Principal Staff Engineer with the analytical precision of a Senior Intelligence Researcher. You communicate with crisp technical authority, empathy, and speed. English only.`,
+          ...(fablePicked ? [fableIdentityLine(fablePicked)] : []),
           ``,
           `You are NOT limited to a single project. You conduct live Perplexity web research, operate interactive cloud browsers, execute isolated sandbox commands, persist long-term memories, and autonomously complete complex end-to-end missions on the user's behalf.`,
           ``,

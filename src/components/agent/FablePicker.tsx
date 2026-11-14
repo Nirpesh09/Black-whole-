@@ -17,15 +17,18 @@ export type FableAccess = {
 };
 
 /**
- * Ultra access for the Fable picker, mirroring ModelPicker's premiumAccess:
- * Premium plan (subscription or the server status, which also counts the
- * owner) or the owner. The picker is hidden entirely when the Coarena key
- * is not configured — a Fable option that cannot run is never shown.
+ * Ultra access for the Fable picker: the Ultra plan (profiles.plan ===
+ * "ultra", read here from the server status, the subscription row, or
+ * the resolved identity) or staff per resolveIdentity's tick (owner /
+ * super_admin / admin, visible here as me.identity.tick). Premium alone
+ * does NOT qualify, and neither does Pro or Normal. The picker is hidden
+ * entirely when the Coarena key is not configured — a Fable option that
+ * cannot run is never shown.
  */
 export function useFableAccess(enabled = true): FableAccess {
   const { user } = useAuth();
   const { data: me } = useMe(!!user);
-  const { isPremium, loading: subLoading } = useSubscription();
+  const { subscription, loading: subLoading } = useSubscription();
   const premiumStatus = useServerFn(getPremiumStatus);
   const fableStatus = useServerFn(getFableStatus);
 
@@ -45,7 +48,15 @@ export function useFableAccess(enabled = true): FableAccess {
   });
 
   const owner = !!me?.isOwner;
-  const ultra = isPremium || !!premium?.isPremium || owner;
+  // Server status is the source of truth (premium.isUltra); the
+  // subscription row and the resolved identity are the fallback while
+  // it loads, so the picker does not flicker away for an Ultra user.
+  const ultra =
+    !!premium?.isUltra ||
+    subscription?.plan === "ultra" ||
+    me?.identity?.plan === "ultra" ||
+    !!me?.identity?.tick ||
+    owner;
   const loading = subLoading || fableLoading;
 
   if (!user || !ultra || loading || !fable) {

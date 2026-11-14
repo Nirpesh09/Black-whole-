@@ -44,6 +44,9 @@ export async function resolveUserPlan(userId: string): Promise<string> {
   ]);
   const profilePlan = (profile as PlanRow)?.plan ?? null;
   const subRow = sub as PlanRow;
+  // Ultra sits above Premium: a plan value of "ultra" on either row wins
+  // over Premium/Pro (Fable's Ultra gate reads this — see hasFableAccess).
+  if (profilePlan === "ultra" || subRow?.plan === "ultra") return "ultra";
   if (profilePlan === "premium" || subRow?.plan === "premium") return "premium";
   if (profilePlan === "pro" || subRow?.plan === "pro" || subRow?.status === "pro") {
     return "pro";
