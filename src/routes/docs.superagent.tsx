@@ -87,9 +87,9 @@ function SuperAgent() {
         head={["Comparison", "Build agent", "Super agent"]}
         rows={[
           ["Where it lives", "Inside a specific project workspace", "At /agent/chat inside the same account"],
-          ["What it produces", "Writes and publishes a website inside a project", "Questions, research, writing, planning, and files"],
+          ["What it produces", "Writes and publishes a website inside a project", "Builds, publishes and edits websites from chat and shares the live URL — plus questions, research, writing, planning, and files"],
           ["What it remembers", "Project build context and files", "Durable memory at /agent/memory across conversations"],
-          ["How it publishes", "Deploys website builds directly", "Does not publish websites (helps plan builds before starting)"],
+          ["How it publishes", "Deploys website builds directly", "Builds and publishes websites in chat, then shares the live URL"],
         ]}
       />
 

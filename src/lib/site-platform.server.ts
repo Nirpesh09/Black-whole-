@@ -573,6 +573,18 @@ function escapeRegExp(s: string): string {
 // button that does nothing. Version history is written first so a bad publish
 // can always be rolled back.
 // ---------------------------------------------------------------------------
+/** Slugify a site name into a URL-safe subdomain piece. */
+function slugifySiteName(input: string): string {
+  return (
+    input
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "site"
+  );
+}
+
 export async function publishFromFiles(input: {
   projectId: string;
   userId: string;
@@ -580,6 +592,7 @@ export async function publishFromFiles(input: {
 }): Promise<{
   ok: boolean;
   url?: string;
+  fallback_url?: string;
   issues?: LinkIssue[];
   error?: string;
 }> {
@@ -588,7 +601,7 @@ export async function publishFromFiles(input: {
 
   const { data: project } = await db
     .from("projects")
-    .select("id, name, slug, user_id, preview_html")
+    .select("id, name, slug, user_id, preview_html, published")
     .eq("id", input.projectId)
     .eq("user_id", input.userId)
     .maybeSingle();
@@ -620,9 +633,52 @@ export async function publishFromFiles(input: {
     };
   }
 
-  const slug = normalizeSitePath(
-    input.subdomain || project.slug || project.name || "site",
-  ).replace(/^\//, "");
+  // Slug stability (same rule as the dashboard's publishProject): a project
+  // that already has a working slug keeps its address forever — a republish
+  // never moves the live URL, whatever subdomain is passed this time. Only
+  // a first publish mints one: from the requested subdomain, else the
+  // project name — slugified (the old code kept raw spaces and capitals, so
+  // a fresh "New Project" published as the invalid address "New Project"),
+  // never a reserved subdomain (app / www / api never resolve), and unique
+  // across projects (a random suffix on clash — every fresh project used to
+  // be named "New Project", so they all collided on one address and the
+  // second one 404d). A stored slug that could never have worked (spaces,
+  // capitals, reserved) is re-minted instead of kept.
+  const existingSlug =
+    typeof project.slug === "string" &&
+    /^[a-z0-9][a-z0-9-]*$/.test(project.slug) &&
+    !RESERVED_SUBS.has(project.slug)
+      ? project.slug
+      : null;
+  let slug = existingSlug;
+  let mintedFromSubdomain = false;
+  if (!slug) {
+    const base = slugifySiteName(input.subdomain || project.name || "site");
+    if (RESERVED_SUBS.has(base)) {
+      return { ok: false, error: `The address "${base}" is reserved — pick another name.` };
+    }
+    slug = base;
+    let attempt = 0;
+    while (attempt < 20) {
+      const { data: clash } = await db
+        .from("projects")
+        .select("id")
+        .eq("slug", slug)
+        .neq("id", input.projectId)
+        .maybeSingle();
+      const { data: subClash } = await db
+        .from("project_configs")
+        .select("project_id")
+        .eq("key", "SUBDOMAIN")
+        .ilike("value", slug)
+        .neq("project_id", input.projectId)
+        .maybeSingle();
+      if (!clash && !subClash) break;
+      attempt += 1;
+      slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+    }
+    mintedFromSubdomain = Boolean(input.subdomain);
+  }
 
   await db.from("site_versions").insert({
     project_id: input.projectId,
@@ -643,7 +699,7 @@ export async function publishFromFiles(input: {
     .eq("id", input.projectId);
   if (upErr) return { ok: false, error: upErr.message };
 
-  if (input.subdomain) {
+  if (mintedFromSubdomain) {
     await db.from("project_configs").upsert(
       {
         project_id: input.projectId,
@@ -655,5 +711,13 @@ export async function publishFromFiles(input: {
     );
   }
 
-  return { ok: true, url: `https://${slug}.blackwhole.online` };
+  // url is the site's real address. fallback_url is the same site served
+  // from inside the app (/p/ shows the published homepage) — it needs no
+  // wildcard DNS, so it is the link to share if the subdomain does not
+  // open for the user.
+  return {
+    ok: true,
+    url: `https://${slug}.blackwhole.online`,
+    fallback_url: `https://blackwhole.online/p/${slug}`,
+  };
 }

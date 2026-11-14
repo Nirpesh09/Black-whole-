@@ -289,14 +289,58 @@ export const Route = createFileRoute("/api/superagent-chat")({
         };
 
         const tools: ToolSet = {
-          // --- The user's live site: read, edit, delete, publish -----------------
-          // The point of an operator is that "add a contact page" or "remove that
-          // section" actually happens to the published site, without the user
-          // opening an editor. These write through the service role, but every
-          // call is scoped to a project the caller owns.
+          // --- The user's live site: create, read, edit, delete, publish -----
+          // The point of an operator is that "make me a website" actually
+          // creates, builds and hosts the site in this chat, and "change
+          // the colour" edits the SAME site — without the user opening an
+          // editor. These write through the service role, but every call
+          // is scoped to a project the caller owns.
+          site_create_project: tool({
+            description:
+              "Create a new website project for the user. Call this FIRST when they ask for a new website — one project per site, named after the site (e.g. \"Bakery Website\"). Returns the project id — use it for every file write and publish, and keep it for follow-up edits in this conversation instead of creating another project.",
+            inputSchema: z.object({
+              name: z.string().trim().min(1).max(60),
+              prompt: z.string().max(4000).optional(),
+            }),
+            execute: async ({ name, prompt }) => {
+              const db = await siteDb();
+              const { data, error } = await db
+                .from("projects")
+                .insert({
+                  user_id: userId,
+                  name,
+                  prompt: prompt ?? null,
+                  status: "draft",
+                })
+                .select("id, name, slug, status")
+                .single();
+              if (error || !data) {
+                return { ok: false, error: error?.message ?? "Could not create the project." };
+              }
+              // Mirror the dashboard flow: keep the opening prompt on the
+              // project so its workspace shows what was asked for. A
+              // failure here never blocks the build.
+              try {
+                await db.from("messages").insert({
+                  project_id: data.id,
+                  user_id: userId,
+                  role: "user",
+                  content: prompt ?? `Build a website: ${name}`,
+                });
+              } catch {
+                /* non-blocking */
+              }
+              return {
+                ok: true,
+                projectId: data.id,
+                name: data.name,
+                note: "Now write /index.html with site_write_file, then site_publish to make it live.",
+              };
+            },
+          }),
           site_overview: tool({
             description:
-              "List the user's sites with their published address, status and page files. Call this before editing anything so you act on the real project id.",
+              "List the user's sites with their published address, status and page files. Call this before editing anything so you act on the real project id. The address is only shown for sites that are actually published — an unpublished draft has no live address.",
             inputSchema: z.object({}),
             execute: async () => {
               const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -311,8 +355,10 @@ export const Route = createFileRoute("/api/superagent-chat")({
                   id: p.id,
                   name: p.name,
                   published: p.published,
-                  address: p.slug ? `https://${p.slug}.blackwhole.online` : null,
-                  fallback_url: p.slug ? `/s/${p.slug}` : null,
+                  address:
+                    p.published && p.slug ? `https://${p.slug}.blackwhole.online` : null,
+                  fallback_url:
+                    p.published && p.slug ? `https://blackwhole.online/p/${p.slug}` : null,
                   status: p.status,
                 })),
                 count: data?.length ?? 0,
@@ -394,7 +440,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           }),
           site_publish: tool({
             description:
-              "Publish the site: checks every link and button resolves, then serves it at <subdomain>.blackwhole.online. Blocks on dead links and returns them so you can fix and retry.",
+              "Publish the site: checks every link and button resolves, then serves it at <subdomain>.blackwhole.online. Blocks on dead links and returns them so you can fix and retry. Returns the live url plus a fallback_url (the same site inside the app) — the url is the ONLY address to share with the user. A republish keeps the same address: pass no subdomain when updating an already-published site; the subdomain argument only names the address on the FIRST publish.",
             inputSchema: z.object({
               projectId: z.string().uuid(),
               subdomain: z.string().optional(),
@@ -907,7 +953,10 @@ export const Route = createFileRoute("/api/superagent-chat")({
           `For simple greetings or quick one-line questions, a concise, friendly reply is fine.`,
           ``,
           `=== YOU OPERATE THEIR SITE ===`,
-          `You have the user's published site under your hands: site_overview, site_read_files, site_write_file, site_delete_file, site_publish, site_messages.`,
+          `You have the user's published site under your hands: site_create_project, site_overview, site_read_files, site_write_file, site_delete_file, site_publish, site_messages.`,
+          `BUILDING A NEW WEBSITE — when the user asks for a website, do the whole job in this chat: (1) create the project with site_create_project — one project per site, named after the site; (2) write the pages with site_write_file (/index.html first, then any other pages, styles and scripts); (3) publish with site_publish; (4) end your reply with the live URL site_publish returned, as a clickable markdown link, plus one short line saying what you built. Do not ask permission, do not ask them to open an editor, and do not hand back instructions instead of doing the work.`,
+          `SAME SITE, SAME ADDRESS — in this conversation, keep the project id you created or published and reuse it for every follow-up edit ("change the colour", "add a page"). Never create a second project for an edit to the same site, and never pass a subdomain when republishing — the site keeps the same address. If the user names a different site, or starts a new conversation about one, find it with site_overview first (most recently updated first) and say which site you are editing.`,
+          `THE LIVE URL — share ONLY the url field returned by a successful site_publish call in THIS turn. Never quote site_overview's address (it can be an unpublished draft that 404s), never guess, invent or shorten a URL, and never show a link before publishing. If publish fails, say so with the real error from the tool and share NO link. If the user says the link does not open, share the fallback_url from the same publish result instead and say the main address is still propagating.`,
           `When they say add a page, change a headline, remove a section, or ship a feature, DO IT in the same turn — read the files, make the edit, publish, then report the live URL. Do not ask permission, do not ask them to open an editor, and do not hand back instructions instead of doing the work.`,
           `Only ask a question when a genuine decision is theirs (which page to delete when two match, what the prices are). Then still finish everything else.`,
           `Rules: Never claim you did something a tool did not actually return. Be thorough, specific, and mathematically precise.`,
