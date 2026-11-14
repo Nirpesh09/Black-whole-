@@ -4,12 +4,12 @@
 // admin) gets $2 of Fable use per calendar month. The OWNER is the one
 // exception: the cap never applies to them (isFableAllowed returns true
 // regardless of spend — see isFableOwner). Staff who are not the owner
-// keep the normal $2 cap. Fable calls are served through the platform Coarena key,
-// whose own allowance is $5/day SHARED across all users — so the $2/user
-// cap is a per-user fairness limit, not a guarantee that Fable is available:
-// when the shared daily allowance runs out, Fable attempts fail and
-// the user gets an honest error naming the reset time (see
-// markCoarenaExhausted) — a Fable pick NEVER falls back silently to
+// keep the normal $2 cap. Fable calls are served through the platform
+// Coarena key pool — $5/day PER KEY, pooled ($10/day with 2 keys) — so
+// the $2/user cap is a per-user fairness limit, not a guarantee that
+// Fable is available: when every key's daily allowance runs out, Fable
+// attempts fail and the user gets an honest error naming the reset time
+// (see markCoarenaExhausted) — a Fable pick NEVER falls back silently to
 // Auto.
 //
 // Spend is tracked in the `credits` table (fable_usd_microcents +
@@ -36,7 +36,12 @@
 // Fail-open, like the usage meter: any storage error logs and allows the
 // run — metering must never break a build.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getCoarenaKey } from "@/lib/ai-gateway.server";
+import {
+  getCoarenaKey,
+  getCoarenaKeyCount,
+  availableCoarenaKeyIndices,
+  markCoarenaKeyExhausted,
+} from "@/lib/ai-gateway.server";
 import { unwrapProviderError } from "@/lib/ai-errors";
 import { FABLE_MONTHLY_LIMIT_USD } from "@/lib/fable-models";
 
@@ -140,7 +145,7 @@ export async function isFableOwner(userId: string): Promise<boolean> {
 
 /** True when the user may still use Fable this month (Ultra access + key
  *  configured + under the cap). The owner bypasses the cap entirely —
- *  only the key being configured and the shared daily allowance still
+ *  only a key being configured and an available daily allowance still
  *  gate them, because those are platform realities, not a per-user cap. */
 export async function isFableAllowed(userId: string): Promise<boolean> {
   if (!getCoarenaKey()) return false;
@@ -260,31 +265,37 @@ export async function recordFableUsage(
   }
 }
 
-// ─── Shared-key exhaustion ──────────────────────────────────────────────────
-// The Coarena key's $5/day allowance is shared across ALL users. When a
-// Fable attempt fails with a payment/quota error, the key is treated as
-// exhausted until the next UTC midnight (when Coarena resets). This is
-// per-isolate, best-effort state — a cold worker simply re-learns it from
-// the next failure — and it only affects the Fable picker display and the
-// Fable gate, never the normal Auto route.
+// ─── Per-key daily exhaustion ───────────────────────────────────────────────
+// Each Coarena key has its own $5/day allowance, resetting at 00:00 UTC
+// (05:30 IST). The per-key state lives in ai-gateway.server.ts (next to
+// the pool); these wrappers keep the names existing callers use, now
+// pool-aware: marking marks ONE key, and "exhausted today" means NO key
+// can serve. A cold worker re-learns a key's exhaustion from the next
+// failure — the state is per-isolate and best-effort, and it only
+// affects the Fable picker display and the Fable gate, never the normal
+// Auto route.
 
-let coarenaExhaustedUntil = 0;
-
-function nextUtcMidnight(): number {
-  const now = new Date();
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-}
-
-export function markCoarenaExhausted(): void {
-  coarenaExhaustedUntil = nextUtcMidnight();
-}
-
-export function isCoarenaExhaustedToday(): boolean {
-  return Date.now() < coarenaExhaustedUntil;
+/**
+ * Mark one pool key exhausted until its next UTC-midnight reset. Pass
+ * the key index the failed attempt actually used; no-arg marks key #1
+ * (index 0) — the legacy single-key call.
+ */
+export function markCoarenaExhausted(keyIndex = 0): void {
+  markCoarenaKeyExhausted(keyIndex);
 }
 
 /**
- * True when provider failure text reads like the shared Coarena key
+ * True when NO Coarena key can serve right now — every configured key
+ * is exhausted for today. False when no key is configured at all (that
+ * is the gate's "key" reason, not exhaustion) and false while any key
+ * is still available.
+ */
+export function isCoarenaExhaustedToday(): boolean {
+  return getCoarenaKeyCount() > 0 && availableCoarenaKeyIndices().length === 0;
+}
+
+/**
+ * True when provider failure text reads like one Coarena pool key
  * running out. Matched against Coarena's REAL messages, verified live
  * 2026-11-14: HTTP 429 `insufficient_quota`, "Daily free limit reached:
  * $5.00 of model usage today. It resets at 00:00 UTC".
@@ -310,7 +321,7 @@ export function fableFailureLooksLikeExhaustion(raw: string, status?: number): b
 }
 
 /**
- * True when a thrown provider error is the shared key running out.
+ * True when a thrown provider error is one pool key running out.
  * Unwraps the AI SDK's RetryError first (see unwrapProviderError):
  * the wrapper's own message carries neither the status nor Coarena's
  * words, so testing the top-level error always misses.

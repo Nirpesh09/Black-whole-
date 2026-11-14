@@ -31,7 +31,11 @@ import {
   noteProviderSuccess,
   ROUTE_PRICES,
 } from "@/lib/ai-router.server";
-import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.server";
+import {
+  getModelProvider,
+  getModelProviderOptions,
+  availableCoarenaKeyIndices,
+} from "@/lib/ai-gateway.server";
 import { isFableModelId, fableIdentityLine, fableLabel, fableFailureMessage } from "@/lib/fable-models";
 import {
   browserAct,
@@ -191,8 +195,8 @@ export const Route = createFileRoute("/api/superagent-chat")({
           fableAllowed = fableEligible && (await isFableAllowed(userId));
         }
         // An Ultra/staff user who explicitly picked a Fable model that
-        // cannot run right now (cap reached / key gone / shared daily
-        // allowance used up) gets an honest error NAMING that model —
+        // cannot run right now (cap reached / key gone / daily allowance
+        // used up on every key) gets an honest error NAMING that model —
         // never a silent Auto serve. A non-eligible user's Fable value
         // is still ignored below (Auto), as before.
         if (isFableModelId(body.model) && fableEligible && !fableAllowed) {
@@ -284,7 +288,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
           if (fableErrorLooksLikeExhaustion(err)) {
             return fableFailureMessage(
               fablePicked,
-              "The shared daily Fable allowance is used up — it resets at 05:30 IST. Try again after that, or switch to Auto for now.",
+              "The daily Fable allowance is used up on every key — it resets at 05:30 IST. Try again after that, or switch to Auto for now.",
             );
           }
           return fableFailureMessage(fablePicked, describeAiError(err, fablePicked).message);
@@ -1091,8 +1095,12 @@ export const Route = createFileRoute("/api/superagent-chat")({
             // errors before producing output is marked failed and skipped; one that
             // fails after 120s of output is rethrown (no duplicate long runs).
             const candidates = chain.length > 0 ? chain : [modelId];
-            const startedAt = Date.now();
             let lastError: unknown = null;
+            // Coarena key cursor for a Fable pick (see the candidate loop
+            // below): which pool key the current attempt is on, and which
+            // keys this send has already tried.
+            let fableKeyIndex: number | null = null;
+            const fableKeysTried = new Set<number>();
             // The raw error behind a stream failure, before describeAiError
             // genericises it (the inner onError stashes it). The exhaustion
             // check and the honest failure answer need the RAW error: the
@@ -1108,8 +1116,37 @@ export const Route = createFileRoute("/api/superagent-chat")({
               writer.write({ type: "text-delta", id, delta: text });
               writer.write({ type: "text-end", id });
             };
-            for (const candidate of candidates) {
-              const provider = getModelProvider(candidate);
+            for (let ci = 0; ci < candidates.length; ci++) {
+              const candidate = candidates[ci];
+              // Coarena key failover for a Fable pick: each pool key has
+              // its own $5/day allowance, so a fast failure on key #1
+              // retries the SAME attempt on key #2 instead of failing
+              // the send. The cursor (fableKeyIndex, declared above)
+              // survives a re-run of this candidate (ci -= 1 in the
+              // catch); a key is never tried twice in one attempt, and
+              // a failure after partial text never retries (the partial
+              // reply is already in the stream). A Fable pick NEVER
+              // falls back to Auto.
+              const keyAttemptStartedAt = Date.now();
+              if (isFableModelId(candidate) && fableKeyIndex === null) {
+                const available = availableCoarenaKeyIndices();
+                if (available.length === 0) {
+                  // Every key exhausted — the pre-flight gate normally
+                  // refuses this send, but a race can still reach here.
+                  // Name it so the post-loop handler writes the honest
+                  // answer in-stream instead of a bare throw.
+                  lastError = new Error(
+                    fableFailureMessage(
+                      candidate,
+                      "the daily Fable allowance is used up — it resets at 05:30 IST",
+                    ),
+                  );
+                  continue;
+                }
+                fableKeyIndex = available[0];
+                fableKeysTried.add(fableKeyIndex);
+              }
+              const provider = getModelProvider(candidate, fableKeyIndex ?? undefined);
               if (!provider) {
                 // A picked Fable model with no provider behind it is a
                 // named failure, not a silent skip to nothing.
@@ -1175,7 +1212,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
                     const { fableErrorLooksLikeExhaustion, markCoarenaExhausted } =
                       await import("@/lib/fable-limit.server");
                     if (fableErrorLooksLikeExhaustion(lastRawStreamError ?? streamError)) {
-                      markCoarenaExhausted();
+                      markCoarenaExhausted(fableKeyIndex ?? 0);
                     }
                   }
                   if (!sawText) throw streamError; // failed fast → next candidate
@@ -1224,8 +1261,8 @@ export const Route = createFileRoute("/api/superagent-chat")({
               } catch (e) {
                 lastError = e;
                 noteProviderFailure(candidate);
-                // Shared-key exhaustion: a Fable attempt that failed on
-                // payment/quota marks the Coarena key exhausted until its
+                // Per-key exhaustion: a Fable attempt that failed on
+                // payment/quota marks THAT Coarena key exhausted until its
                 // next UTC-midnight reset, so the picker says so plainly
                 // instead of offering a dead option. The check unwraps
                 // the SDK's RetryError first — the wrapper's own message
@@ -1234,11 +1271,32 @@ export const Route = createFileRoute("/api/superagent-chat")({
                   const { fableErrorLooksLikeExhaustion, markCoarenaExhausted } =
                     await import("@/lib/fable-limit.server");
                   if (fableErrorLooksLikeExhaustion(e)) {
-                    markCoarenaExhausted();
+                    markCoarenaExhausted(fableKeyIndex ?? 0);
                   }
                 }
-                const failedFast = Date.now() - startedAt < 120_000;
+                const failedFast = Date.now() - keyAttemptStartedAt < 120_000;
                 const hasNext = candidates.indexOf(candidate) < candidates.length - 1;
+                // Fast failure on a Fable pick retries the SAME model on
+                // the next untried pool key first (each key has its own
+                // $5/day allowance) before falling through to the next
+                // candidate. A plain per-minute 429 retries the next key
+                // too, but does NOT mark the key exhausted for the day
+                // (only daily-limit language marks, above). Bounded by
+                // the pool: a key is never tried twice in one attempt.
+                if (isFableModelId(candidate) && failedFast) {
+                  const nextKey = availableCoarenaKeyIndices().find(
+                    (i) => !fableKeysTried.has(i),
+                  );
+                  if (nextKey !== undefined) {
+                    console.error(
+                      `[superagent-chat] Fable key #${(fableKeyIndex ?? 0) + 1} failed; retrying on key #${nextKey + 1}`,
+                    );
+                    fableKeyIndex = nextKey;
+                    fableKeysTried.add(nextKey);
+                    ci -= 1;
+                    continue;
+                  }
+                }
                 if (failedFast && hasNext) continue;
                 // Final failure of the run. A Fable pick answers honestly
                 // IN the stream instead of throwing: a throw leaves the

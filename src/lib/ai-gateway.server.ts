@@ -516,7 +516,13 @@ function googleFirstProvider(gatewayModelId: string) {
  * and falls back to the Lovable gateway automatically when it is exhausted.
  *
  */
-export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
+/**
+ * Resolve a model id to its provider. `coarenaKeyIndex` threads a
+ * specific Coarena pool key through for a Fable pick (failover: the
+ * caller walks availableCoarenaKeyIndices()); with no index the first
+ * available key is used.
+ */
+export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID, coarenaKeyIndex?: number) {
   if (model === NVIDIA_GAME_MODEL_ID) {
     const nvidia = nvidiaGameProvider();
     if (nvidia) return nvidia;
@@ -642,14 +648,21 @@ export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID) {
     if (opper) return opper;
   }
   // Ultra-only Fable pick (Coarena): the router only ever sends a Fable id
-  // here after the server-side Ultra + $2-limit checks, and only when the
+  // here after the server-side Ultra + $2-limit checks, and only when a
   // key is configured. A Fable id must NEVER silently serve on another
   // provider: if the key is gone (it vanished mid-send), fail honestly
   // instead of answering as a different model. Callers treat the throw
-  // as a failed candidate and surface the real error.
+  // as a failed candidate and surface the real error. A throw here also
+  // covers the pool being fully exhausted for the day — the message says
+  // so (and names the 05:30 IST reset) instead of claiming no key exists.
   if ((FABLE_MODEL_IDS as readonly string[]).includes(model)) {
-    const coarena = coarenaProvider(model);
+    const coarena = coarenaProvider(model, coarenaKeyIndex);
     if (coarena) return coarena;
+    if (getCoarenaKey()) {
+      throw new Error(
+        "Fable is unavailable right now — the daily Fable allowance is used up. It resets at 05:30 IST.",
+      );
+    }
     throw new Error("Fable is unavailable right now — the Fable key isn't configured.");
   }
   if (isByok(model)) return byokProvider(model as string);
@@ -899,23 +912,126 @@ export function xkiroProvider() {
   })(XKIRO_MODEL);
 }
 
+// ─── Coarena key pool (Fable) ───────────────────────────────────────────────
+// The user adds Coarena keys as numbered Lovable secrets — COARENA_API_KEY,
+// COARENA_API_KEY_2, COARENA_API_KEY_3, ... — one $5/day free allowance per
+// key, so 2 keys = $10/day. The pool is auto-detected from the environment
+// on every read: adding a key is a secret paste + Publish, never a code
+// change. A gap (e.g. _2 missing, _3 present) is still found — the scan
+// matches every COARENA_API_KEY_<n> name, not just consecutive ones.
+// Keys are NEVER logged, printed, or stored anywhere; callers refer to
+// them only by pool index ("key #2").
+//
+// Index scheme (stable when keys are added later): 0 = COARENA_API_KEY,
+// n-1 = COARENA_API_KEY_n, 1000+ = the COARENA_API_KEYS comma list /
+// in-app override, in order. Exhaustion is tracked per index (below), so
+// a key added later never shifts an existing key's index.
+type CoarenaPoolEntry = { index: number; key: string };
+
+function coarenaPoolEntries(): CoarenaPoolEntry[] {
+  const entries: CoarenaPoolEntry[] = [];
+  const seen = new Set<string>();
+  const add = (index: number, raw: string | null | undefined) => {
+    const key = (raw ?? "").trim();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    entries.push({ index, key });
+  };
+  add(0, process.env.COARENA_API_KEY);
+  const numbered = Object.keys(process.env)
+    .map((name) => /^COARENA_API_KEY_(\d+)$/.exec(name))
+    .filter((m): m is RegExpExecArray => m !== null)
+    .map((m) => Number(m[1]))
+    .filter((n) => Number.isInteger(n) && n >= 2 && n <= 999)
+    .sort((a, b) => a - b);
+  for (const n of numbered) add(n - 1, process.env[`COARENA_API_KEY_${n}`]);
+  let extraIndex = 1000;
+  for (const k of (process.env.COARENA_API_KEYS ?? "").split(/[,\n\s]+/)) {
+    add(extraIndex++, k);
+  }
+  add(2000, poolKeyOverride("COARENA_API_KEY"));
+  return entries;
+}
+
+/** All configured Coarena keys, in pool order (base first, then _2, _3, ...). */
+export function getCoarenaKeys(): string[] {
+  return coarenaPoolEntries().map((e) => e.key);
+}
+
+/** Number of configured Coarena keys — the pool total is $5/day per key. */
+export function getCoarenaKeyCount(): number {
+  return coarenaPoolEntries().length;
+}
+
+/** First configured Coarena key — the "is Fable configured?" check. */
 export function getCoarenaKey(): string | null {
-  return pickPoolKey("COARENA_API_KEY");
+  return coarenaPoolEntries()[0]?.key ?? null;
+}
+
+/** The Coarena key at a pool index (null when that index is not configured). */
+export function getCoarenaKeyAt(index: number): string | null {
+  return coarenaPoolEntries().find((e) => e.index === index)?.key ?? null;
+}
+
+// ─── Per-key daily exhaustion ───────────────────────────────────────────────
+// Each Coarena key has its own $5/day allowance, resetting at 00:00 UTC
+// (05:30 IST). When a key fails with a daily-limit error it is marked
+// exhausted until the next UTC midnight; the other keys keep serving.
+// Per-isolate, best-effort state — a cold worker simply re-learns it from
+// the next failure — and it only affects the Fable gate/picker, never the
+// normal Auto route. Keyed by pool index (stable), never by key value.
+const coarenaKeyExhaustedUntil = new Map<number, number>();
+
+function coarenaNextUtcMidnight(): number {
+  const now = new Date();
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+}
+
+/** Mark one pool key exhausted until its next UTC-midnight reset. */
+export function markCoarenaKeyExhausted(index: number): void {
+  coarenaKeyExhaustedUntil.set(index, coarenaNextUtcMidnight());
+}
+
+/** True when this pool key is exhausted for today. */
+export function isCoarenaKeyExhausted(index: number): boolean {
+  const until = coarenaKeyExhaustedUntil.get(index) ?? 0;
+  return Date.now() < until;
+}
+
+/** Pool indices that can serve right now (configured + not exhausted today). */
+export function availableCoarenaKeyIndices(): number[] {
+  return coarenaPoolEntries()
+    .filter((e) => !isCoarenaKeyExhausted(e.index))
+    .map((e) => e.index);
+}
+
+/** First available Coarena key (null when none can serve right now). */
+export function getAvailableCoarenaKey(): string | null {
+  const first = availableCoarenaKeyIndices()[0];
+  return first === undefined ? null : getCoarenaKeyAt(first);
 }
 
 /**
  * Coarena model ids behind each Fable picker id (verified live 2026-11-11:
  * GET /api/v1/models 200, chat on claude-fable-5-2 → "OK" in 2.6s).
- * Free tier: $5/day shared across all users, 30 req/min, resets 00:00 UTC.
- * Privacy: Coarena stores prompts/replies and may use chats for training —
- * never send passwords, keys, or personal data beyond the user's prompt.
- * (Ids live in fable-models.ts — single source of truth, shared with the
- * picker and the router.)
+ * Free tier: $5/day PER KEY — one allowance per Coarena key, so the pool
+ * total is $5 × key count ($10/day with 2 keys) — 30 req/min per key,
+ * resets 00:00 UTC. Privacy: Coarena stores prompts/replies and may use
+ * chats for training — never send passwords, keys, or personal data
+ * beyond the user's prompt. (Ids live in fable-models.ts — single source
+ * of truth, shared with the picker and the router.)
  */
 
-/** OpenAI-compatible provider backed by the platform Coarena key (Fable models). */
-export function coarenaProvider(modelId: string) {
-  const key = getCoarenaKey();
+/**
+ * OpenAI-compatible provider backed by one platform Coarena key (Fable
+ * models). `keyIndex` picks a specific pool key (failover: the caller
+ * walks availableCoarenaKeyIndices()); with no index it uses the first
+ * available key. Returns null when the model is unknown or no key can
+ * serve right now (none configured, or every key exhausted today).
+ */
+export function coarenaProvider(modelId: string, keyIndex?: number) {
+  const key =
+    keyIndex === undefined ? getAvailableCoarenaKey() : getCoarenaKeyAt(keyIndex);
   if (!key) return null;
   const model = FABLE_COARENA_MODELS[modelId as keyof typeof FABLE_COARENA_MODELS];
   if (!model) return null;

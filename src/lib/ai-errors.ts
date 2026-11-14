@@ -10,10 +10,10 @@ export type AiFailure = {
   /** HTTP status when the provider returned one. */
   status?: number;
   /** Short machine tag: credits | rate_limit | auth | model | exhausted | unknown */
-  // "exhausted" is a provider's daily allowance being used up (Coarena's
-  // shared $5/day budget, a free-tier key's daily quota): unlike
-  // "rate_limit" it will NOT clear by waiting a minute — it clears at
-  // the provider's next reset, so the message must say so instead of
+  // "exhausted" is a provider's daily allowance being used up (one
+  // Coarena pool key's $5/day allowance, a free-tier key's daily quota):
+  // unlike "rate_limit" it will NOT clear by waiting a minute — it clears
+  // at the provider's next reset, so the message must say so instead of
   // "try again later". It is NOT transient (see isTransientAiFailure):
   // retrying before the reset is pointless.
   kind: "credits" | "rate_limit" | "auth" | "model" | "exhausted" | "unknown";

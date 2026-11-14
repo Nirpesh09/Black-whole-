@@ -346,7 +346,7 @@ export const POOL_DEFS: Array<{
   { id: "agnes", label: "Agnes pool (free flash)", configured: () => !!getAgnesKey() },
   { id: "tokenreply", label: "TokenReply pool (40/day)", configured: () => !!getTokenReplyKey() },
   { id: "opper", label: "Opper pool (50/day)", configured: () => !!getOpperKey() },
-  // Ultra-only Fable models (Coarena gateway, $5/day shared key). These are
+  // Ultra-only Fable models (Coarena gateway, $5/day per key, pooled). These are
   // never in a chainFor list — they only ever head a chain when an Ultra
   // user explicitly picked one and the handler approved it (see
   // routeRequest). Listing them here keeps them visible in poolHealth and

@@ -82,7 +82,7 @@ export function FableCreditsCard() {
             </p>
             {fable.exhaustedToday && (
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                The shared daily Fable allowance is used up — back tomorrow.
+                The daily Fable allowance is used up on every key — back at 05:30 IST.
               </p>
             )}
             {!fable.allowed && !fable.exhaustedToday && (

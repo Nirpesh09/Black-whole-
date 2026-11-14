@@ -47,7 +47,7 @@ import {
   noteAttempt,
   isPoolModelId,
 } from "@/lib/ai-router.server";
-import { getModelProvider, getModelProviderOptions, getNvidiaKey, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
+import { getModelProvider, getModelProviderOptions, getNvidiaKey, availableCoarenaKeyIndices, NVIDIA_GAME_MODEL_ID, NVIDIA_GAME_MODEL } from "@/lib/ai-gateway.server";
 import { describeAiError, isTransientAiFailure } from "@/lib/ai-errors";
 import { PHASE_LABEL, type AgentPhase } from "@/lib/agent-phase";
 // The build turn's operating contract. Without this import every build path
@@ -740,8 +740,8 @@ export const Route = createFileRoute("/api/build-chat")({
           fableAllowed = fableEligible && (await isFableAllowed(userId));
         }
         // An Ultra/staff user who explicitly picked a Fable model that
-        // cannot run right now (cap reached / key gone / shared daily
-        // allowance used up) gets an honest error NAMING that model —
+        // cannot run right now (cap reached / key gone / daily allowance
+        // used up on every key) gets an honest error NAMING that model —
         // never a silent Auto serve. The drain surfaces a non-OK build-
         // chat response as the run's error, so this plain text reaches
         // the user. A non-eligible user's Fable value is still ignored
@@ -4654,6 +4654,13 @@ export const Route = createFileRoute("/api/build-chat")({
             const reliefTrail: string[] = [];
             let toolsReliefUsed = false;
             let attemptTools: typeof tools = tools;
+            // Coarena key failover for a Fable pick (see the attempt loop
+            // below): the attempt walks the key pool (one $5/day allowance
+            // per key) instead of dying on the first dead key. Keys tried
+            // in this round are never retried; a key that fails on a
+            // daily-limit error is marked exhausted globally.
+            let fableKeyIndex: number | null = null;
+            const fableKeysTried = new Set<number>();
             // The routed providers cap TOTAL tokens (prompt + reasoning + reply)
             // at 24k, and the build prompt is large. Size the reply from what is
             // actually left instead of sending a budget the provider will reject.
@@ -4695,7 +4702,21 @@ export const Route = createFileRoute("/api/build-chat")({
               streamErrorMessage = null;
               let provider;
               try {
-                provider = getModelProvider(attemptModelId);
+                // A Fable pick serves on one pool key at a time: resolve
+                // which key this attempt uses (first available, or the
+                // failover key chosen after the previous attempt failed)
+                // so a failure marks THAT key, not a global flag.
+                if (isFableModelId(attemptModelId) && fableKeyIndex === null) {
+                  const first = availableCoarenaKeyIndices()[0];
+                  if (first !== undefined) {
+                    fableKeyIndex = first;
+                    fableKeysTried.add(first);
+                  }
+                }
+                provider = getModelProvider(
+                  attemptModelId,
+                  isFableModelId(attemptModelId) ? (fableKeyIndex ?? undefined) : undefined,
+                );
               } catch (err) {
                 // A provider that cannot even be constructed counts as a
                 // fast failure of this candidate, same as a dead stream.
@@ -4830,8 +4851,8 @@ export const Route = createFileRoute("/api/build-chat")({
                 Date.now() - attemptStartedAt,
                 streamErrorMessage ?? "failed",
               );
-              // Shared-key exhaustion: a Fable attempt that failed on
-              // payment/quota marks the Coarena key exhausted until its
+              // Per-key exhaustion: a Fable attempt that failed on
+              // payment/quota marks THAT Coarena key exhausted until its
               // next UTC-midnight reset, so the picker says so plainly
               // instead of offering a dead option. The check reads the
               // RAW provider text (lastFailRaw) and status — NOT the
@@ -4843,7 +4864,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 const { fableFailureLooksLikeExhaustion, markCoarenaExhausted } =
                   await import("@/lib/fable-limit.server");
                 if (fableFailureLooksLikeExhaustion(lastFailRaw, lastFailStatus)) {
-                  markCoarenaExhausted();
+                  markCoarenaExhausted(fableKeyIndex ?? 0);
                 }
               }
               const failedFast = Date.now() - attemptStartedAt < 120_000;
@@ -4857,6 +4878,32 @@ export const Route = createFileRoute("/api/build-chat")({
               const retryable = transientFailure
                 ? hasNextCandidate
                 : failedFast && noDurableWork && hasNextCandidate;
+              // Coarena key failover: a Fable attempt that failed on a dead
+              // key retries the SAME model on the next available key instead
+              // of failing the run — each key has its own $5/day allowance.
+              // Same retry rule as the candidate walk (fast + no durable
+              // work): a failure after real work landed does not replay
+              // the stream, it ends the run here (the drain's fresh round
+              // re-resolves the key). A plain per-minute 429 retries the
+              // next key too, but does NOT mark the key exhausted for the
+              // day (only daily-limit language marks, above). Bounded by
+              // the pool: a key is never tried twice in one attempt. A
+              // Fable pick NEVER falls back to Auto — the retry stays on
+              // the picked model, only the key changes.
+              if (isFableModelId(attemptModelId) && failedFast && noDurableWork) {
+                const nextKey = availableCoarenaKeyIndices().find(
+                  (i) => !fableKeysTried.has(i),
+                );
+                if (nextKey !== undefined) {
+                  console.error(
+                    `[build-chat] Fable key #${(fableKeyIndex ?? 0) + 1} failed; retrying on key #${nextKey + 1}`,
+                  );
+                  fableKeyIndex = nextKey;
+                  fableKeysTried.add(nextKey);
+                  attempt -= 1;
+                  continue;
+                }
+              }
               // A "too big" rejection is ours to fix, not the provider's: retry
               // the same model with a smaller output budget, then with only the
               // essential tools, before treating the run as failed.
