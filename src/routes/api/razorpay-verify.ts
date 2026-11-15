@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   fulfilRazorpayPayment,
   razorpayConfigured,
+  razorpayRefusesTestKeys,
   verifyPaymentSignature,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/api/razorpay-verify")({
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         if (!razorpayConfigured()) return json({ ok: false, error: "not-configured" }, 503);
+        if (razorpayRefusesTestKeys()) return json({ ok: false, error: "not-live" }, 503);
         const auth = request.headers.get("authorization") ?? "";
         const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
         if (!token) return json({ ok: false, error: "Sign in first." }, 401);

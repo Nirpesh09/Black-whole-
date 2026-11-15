@@ -112,6 +112,24 @@ export function razorpayConfigured(): boolean {
   return !!(process.env["RAZORPAY_KEY_ID"] && process.env["RAZORPAY_KEY_SECRET"]);
 }
 
+/**
+ * Which Razorpay mode the deployment is pointed at.
+ *
+ * Test keys in a production build are a money bug with a fraud edge: a test
+ * payment verifies against the same test secret, so fulfilment would grant real
+ * credits for money that never moved. Both payment routes refuse instead.
+ */
+export function razorpayKeyMode(): "live" | "test" | "unknown" {
+  const id = process.env["RAZORPAY_KEY_ID"] ?? "";
+  if (id.startsWith("rzp_live_")) return "live";
+  if (id.startsWith("rzp_test_")) return "test";
+  return "unknown";
+}
+
+export function razorpayRefusesTestKeys(): boolean {
+  return razorpayKeyMode() === "test" && process.env.NODE_ENV === "production";
+}
+
 export function razorpayKeyId(): string | null {
   return razorpayConfigured() ? (process.env["RAZORPAY_KEY_ID"] ?? null) : null;
 }

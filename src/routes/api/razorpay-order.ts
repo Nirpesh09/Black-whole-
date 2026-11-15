@@ -9,6 +9,7 @@ import {
   RAZORPAY_CATALOGUE,
   createRazorpayOrder,
   razorpayConfigured,
+  razorpayRefusesTestKeys,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
 import { isCreditPackId } from "@/lib/credit-packs";
@@ -24,6 +25,9 @@ export const Route = createFileRoute("/api/razorpay-order")({
       POST: async ({ request }: { request: Request }) => {
         if (!razorpayConfigured()) {
           return json({ error: "Card and UPI payments are not configured yet." }, 503);
+        }
+        if (razorpayRefusesTestKeys()) {
+          return json({ error: "Payments are not live yet — no charge was made." }, 503);
         }
         const auth = request.headers.get("authorization") ?? "";
         const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";

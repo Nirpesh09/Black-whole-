@@ -7,6 +7,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   fulfilRazorpayPayment,
+  razorpayRefusesTestKeys,
   verifyWebhookSignature,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
@@ -22,6 +23,11 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
         const signature = request.headers.get("x-razorpay-signature");
         if (!verifyWebhookSignature(raw, signature)) {
           return json({ ok: false, error: "bad-signature" }, 400);
+        }
+        // A test-mode delivery must never fulfil a production account. Answer
+        // 200 so Razorpay stops retrying, but grant nothing.
+        if (razorpayRefusesTestKeys()) {
+          return json({ ok: true, skipped: "test-keys-in-production" });
         }
         let event: {
           event?: string;
