@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod } from "@/lib/api";
 
 /**
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/api/public/vercel/callback")({
         // Public URL: bound the rate so stolen/guessed `state` values can't be
         // brute-forced at speed.
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "vercel-callback" });
+        const verdict = await checkRateLimitShared(request, { limit: 30, windowMs: 60_000, scope: "vercel-callback" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const url = new URL(request.url);

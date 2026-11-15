@@ -11,6 +11,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod, readJsonBody } from "@/lib/api";
 import { REALERT_AFTER_MS, sendOwnerAlert } from "@/lib/site-alert.server";
 
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/api/site-alert")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "site-alert" });
+        const verdict = await checkRateLimitShared(request, { limit: 30, windowMs: 60_000, scope: "site-alert" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         if (!secretOk(request.headers.get("x-watch-secret") ?? undefined)) {

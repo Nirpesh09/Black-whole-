@@ -15,6 +15,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod, readJsonBody } from "@/lib/api";
 import {
   announcementInputSchema,
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/api/update-email")({
       try {
       // A secret-holder could otherwise spam audience mailing lists at will.
       sweepRateLimitBuckets();
-      const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "update-email" });
+      const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "update-email" });
       if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
       const provided = request.headers.get("x-update-secret") ?? undefined;

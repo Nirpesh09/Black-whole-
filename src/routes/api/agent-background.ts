@@ -32,6 +32,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { err, readJsonBody } from "@/lib/api";
 import {
   createAgentRun,
@@ -1213,7 +1214,7 @@ export const Route = createFileRoute("/api/agent-background")({
           }
         }
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, {
+        const verdict = await checkRateLimitShared(request, {
           limit: 10,
           windowMs: 60_000,
           scope: "agent-background",

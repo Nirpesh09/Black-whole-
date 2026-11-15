@@ -15,6 +15,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { healOrphanedRuns } from "@/lib/agent-heal.server";
 import { refreshProviderHealthIfDue } from "@/lib/ai-health.server";
 
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/api/agent-heal")({
       GET: () => json({ ok: true, endpoint: "agent-heal", method: "POST" }),
       async POST({ request }: { request: Request }) {
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, {
+        const verdict = await checkRateLimitShared(request, {
           limit: 1,
           windowMs: 5 * 60_000,
           scope: "agent-heal",

@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod } from "@/lib/api";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifyPreviewToken } from "@/lib/preview-token.server";
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/preview/$projectId")({
 
         // Cheap route, but the token check is CPU-only — keep it bounded.
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 120, windowMs: 60_000, scope: "preview" });
+        const verdict = await checkRateLimitShared(request, { limit: 120, windowMs: 60_000, scope: "preview" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const { projectId } = params;

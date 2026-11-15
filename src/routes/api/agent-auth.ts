@@ -14,6 +14,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { verifyAgentKey } from "@/lib/agent-gateway.server";
 
 type Body = {
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/api/agent-auth")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 60, windowMs: 60_000, scope: "agent-auth" });
+        const verdict = await checkRateLimitShared(request, { limit: 60, windowMs: 60_000, scope: "agent-auth" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const parsed = await readJsonBody<Body>(request, 16 * 1024);

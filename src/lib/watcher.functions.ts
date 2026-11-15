@@ -37,7 +37,7 @@ export const trackVisitor = createServerFn({ method: "POST" })
     // Rate-limit by nothing yet (no IP until we read it) — use a loose global bucket.
     const req = getRequest();
     const ip = getClientIp(req);
-    const verdict = checkRateLimit(req, { limit: 60, windowMs: 60_000, scope: "watcher-track" });
+    const verdict = await (await import("@/lib/rate-limit-shared.server")).checkRateLimitShared(req, { limit: 60, windowMs: 60_000, scope: "watcher-track" });
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
     const db = watcherDb();
@@ -210,7 +210,7 @@ export const reportWatcherError = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const req = getRequest();
     sweepRateLimitBuckets();
-    const verdict = checkRateLimit(req, { limit: 20, windowMs: 60_000, scope: "watcher-error" });
+    const verdict = await (await import("@/lib/rate-limit-shared.server")).checkRateLimitShared(req, { limit: 20, windowMs: 60_000, scope: "watcher-error" });
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
     const message = clip(data.message, 1000);
@@ -571,7 +571,7 @@ export const trackAction = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     sweepRateLimitBuckets();
     const req = getRequest();
-    const verdict = checkRateLimit(req, { limit: 120, windowMs: 60_000, scope: "watcher-action" });
+    const verdict = await (await import("@/lib/rate-limit-shared.server")).checkRateLimitShared(req, { limit: 120, windowMs: 60_000, scope: "watcher-action" });
     if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
     const db = watcherDb();

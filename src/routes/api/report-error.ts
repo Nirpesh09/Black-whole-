@@ -7,6 +7,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash } from "node:crypto";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod } from "@/lib/api";
 import { REALERT_AFTER_MS, sendUserErrorEmail } from "@/lib/site-alert.server";
 
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/api/report-error")({
 
         // Per-IP: a single browser in a render loop must not hammer us.
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 20, windowMs: 60_000, scope: "report-error" });
+        const verdict = await checkRateLimitShared(request, { limit: 20, windowMs: 60_000, scope: "report-error" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         // Hard body cap (~16 KB) before parsing.

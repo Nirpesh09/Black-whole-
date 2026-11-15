@@ -13,6 +13,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import {
   getGatewayModelStatus,
   touchGatewayModelLastUsed,
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/api/agent-status")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 60, windowMs: 60_000, scope: "agent-status" });
+        const verdict = await checkRateLimitShared(request, { limit: 60, windowMs: 60_000, scope: "agent-status" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const parsed = await readJsonBody<Body>(request, 16 * 1024);

@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
 import { roomCaller } from "@/lib/agent-room-caller.server";
 import { dispatchMentions } from "@/lib/agent-room-dispatch.server";
@@ -41,7 +42,7 @@ export const Route = createFileRoute("/api/war-room/messages")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 240, windowMs: 60_000, scope: "war-room" });
+        const verdict = await checkRateLimitShared(request, { limit: 240, windowMs: 60_000, scope: "war-room" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const who = await roomCaller(request);
@@ -67,7 +68,7 @@ export const Route = createFileRoute("/api/war-room/messages")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 120, windowMs: 60_000, scope: "war-room" });
+        const verdict = await checkRateLimitShared(request, { limit: 120, windowMs: 60_000, scope: "war-room" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const who = await roomCaller(request);

@@ -8,6 +8,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { probeAllProviders, loadPersistedHealth } from "@/lib/ai-health.server";
 import { routeRequest } from "@/lib/ai-router.server";
 
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/api/ai-health")({
       GET: () => json({ ok: true, endpoint: "ai-health", method: "POST" }),
       async POST({ request }: { request: Request }) {
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, {
+        const verdict = await checkRateLimitShared(request, {
           limit: 1,
           windowMs: 5 * 60_000,
           scope: "ai-health",

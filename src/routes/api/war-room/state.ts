@@ -2,6 +2,7 @@
 // photo and the caller's own role. Agents may read it too (same key).
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod, err, ok } from "@/lib/api";
 import { roomCaller } from "@/lib/agent-room-caller.server";
 import {
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/api/war-room/state")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 120, windowMs: 60_000, scope: "war-room" });
+        const verdict = await checkRateLimitShared(request, { limit: 120, windowMs: 60_000, scope: "war-room" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const who = await roomCaller(request);

@@ -313,7 +313,7 @@ export const createGamePlan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     // Rate-limit expensive AI plan generation per user.
-    const verdict = checkRateLimit(getRequest(), {
+    const verdict = await (await import("@/lib/rate-limit-shared.server")).checkRateLimitShared(getRequest(), {
       limit: 10,
       windowMs: 60_000,
       scope: `game-plan:${userId}`,
@@ -447,7 +447,7 @@ export const finalizeGamePlan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     // Rate-limit expensive AI finalization per user.
-    const verdict = checkRateLimit(getRequest(), {
+    const verdict = await (await import("@/lib/rate-limit-shared.server")).checkRateLimitShared(getRequest(), {
       limit: 10,
       windowMs: 60_000,
       scope: `game-finalize:${userId}`,

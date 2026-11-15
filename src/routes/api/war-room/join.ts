@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { getInvite, joinWithInvite } from "@/lib/agent-room.server";
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/api/war-room/join")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "war-room" });
+        const verdict = await checkRateLimitShared(request, { limit: 30, windowMs: 60_000, scope: "war-room" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const parsed = await readJsonBody<Body>(request, 4 * 1024);

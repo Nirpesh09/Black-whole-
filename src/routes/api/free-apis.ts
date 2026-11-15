@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { ok, assertMethod } from "@/lib/api";
 import { FREE_APIS, FREE_API_SUMMARY, type ApiCategory, type ApiCardRule } from "@/data/free-api-catalog";
 
@@ -91,7 +92,7 @@ export const Route = createFileRoute("/api/free-apis")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 60, windowMs: 60_000, scope: "free-apis" });
+        const verdict = await checkRateLimitShared(request, { limit: 60, windowMs: 60_000, scope: "free-apis" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const url = new URL(request.url);

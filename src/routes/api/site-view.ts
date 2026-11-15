@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod } from "@/lib/api";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -69,7 +70,7 @@ export const Route = createFileRoute("/api/site-view")({
         // Generous but bounded: a busy published site is many IPs, and the
         // bucket is per-IP — this only stops a single client flooding us.
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, {
+        const verdict = await checkRateLimitShared(request, {
           limit: 600,
           windowMs: 60_000,
           scope: "site-view",
