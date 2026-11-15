@@ -2,6 +2,7 @@
 // role, service-role write) and test whatever is serving right now through
 // the branded endpoint.
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type ModelRun = {
   id: string;
@@ -265,7 +266,7 @@ const FALLBACK_RUNS: ModelRun[] = [
  * Every run the lab knows about, newest first. A missing table (migration not
  * applied yet) is an empty list, never an error: the page must always open.
  */
-export const getModelRuns = createServerFn({ method: "GET" }).handler(async () => {
+export const getModelRuns = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async () => {
   // model_runs is server-only (RLS on, no client policies — see migration
   // 0022): read it with the service role. Dynamic import: this file ships
   // to the client bundle, so the admin client must never be a top-level
