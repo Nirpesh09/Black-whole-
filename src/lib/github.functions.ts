@@ -1,6 +1,44 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { FREE_PROJECT_LIMIT } from "@/lib/projects.functions";
+
+/**
+ * Throws "Project not found" unless the caller may touch this project:
+ * the owner, or an accepted collaborator with an editor/admin role
+ * (RLS policies "Collaborators read shared projects" /
+ * "Editors update shared projects" agree). The old handlers selected or
+ * updated by project id alone and relied on RLS only. Reads use
+ * `editor: false`; mutations use `editor: true`.
+ */
+async function assertProjectAccess(
+  supabase: SupabaseClient<Database>,
+  projectId: string,
+  userId: string,
+  editor: boolean,
+): Promise<void> {
+  const { data: owned } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("id", projectId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (owned) return;
+  const { data: shared } = await supabase
+    .from("project_collaborators")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .eq("status", "accepted")
+    .maybeSingle();
+  const role = (shared as { role?: string } | null)?.role;
+  if (!role) throw new Error("Project not found");
+  if (editor && role !== "editor" && role !== "admin") {
+    throw new Error("Project not found");
+  }
+}
 
 async function tokenFor(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -131,6 +169,7 @@ export const linkGithubRepo = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
+    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
     const { getRepo, readFile } = await import("@/lib/github.server");
     const repo = await getRepo(row.access_token, data.repo);
     const html = await readFile(row.access_token, data.repo, "index.html");
@@ -141,6 +180,9 @@ export const linkGithubRepo = createServerFn({ method: "POST" })
       ...(html ? { preview_html: html } : {}),
     };
 
+    // Access already proven by assertProjectAccess above (owner or
+    // editor-collaborator); RLS scopes the write. No user_id filter here
+    // — one would silently no-op for editor-collaborators.
     const { error } = await context.supabase
       .from("projects")
       .update(update)
@@ -155,6 +197,7 @@ export const setGithubSync = createServerFn({ method: "POST" })
     z.object({ projectId: z.string().uuid(), autoSync: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
     const { error } = await context.supabase
       .from("projects")
       .update({ github_sync: data.autoSync })
@@ -191,6 +234,7 @@ export const pushProjectToGithub = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
+    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
 
     const { data: project, error: pErr } = await context.supabase
       .from("projects")
@@ -253,6 +297,7 @@ export const pullProjectFromGithub = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
+    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
     const { data: project } = await context.supabase
       .from("projects")
       .select("github_repo")
@@ -279,6 +324,22 @@ export const importGithubRepo = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
+
+    // Free-plan limit (audit 3.4): same 3-website cap as createProject,
+    // enforced before the download so a capped import fails fast.
+    const { resolveIdentity } = await import("@/lib/identity.server");
+    const identity = await resolveIdentity(context.userId).catch(() => null);
+    if ((identity?.plan ?? "free") === "free") {
+      const { count } = await context.supabase
+        .from("projects")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", context.userId);
+      if ((count ?? 0) >= FREE_PROJECT_LIMIT) {
+        throw new Error(
+          "The Free plan includes up to 3 websites. Upgrade to Pro to create more.",
+        );
+      }
+    }
 
     const { downloadRepo } = await import("@/lib/github.server");
     const files = await downloadRepo(row.access_token, data.repo);
@@ -464,6 +525,7 @@ export const openProjectPullRequest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
+    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
 
     const { data: project, error: pErr } = await context.supabase
       .from("projects")
@@ -555,6 +617,7 @@ export const listProjectPullRequests = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) return [];
+    await assertProjectAccess(context.supabase, data.projectId, context.userId, false);
     const { data: project } = await context.supabase
       .from("projects")
       .select("github_repo")
@@ -588,6 +651,7 @@ export const mergeProjectPullRequest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const row = await tokenFor(context.userId);
     if (!row) throw new Error("Connect GitHub first");
+    await assertProjectAccess(context.supabase, data.projectId, context.userId, true);
     const { data: project } = await context.supabase
       .from("projects")
       .select("github_repo")

@@ -1445,8 +1445,28 @@ export const Route = createFileRoute("/api/agent-background")({
                 402,
               );
             }
-            // "error" fails open by design (see credits.server.ts) so a
-            // credits-backend hiccup can never break every build.
+            if (verdict === "error") {
+              // Fail CLOSED: the credits backend could not confirm the
+              // charge, so the run is refused instead of proceeding
+              // uncharged (a credits outage must never mean unlimited
+              // free builds). Alert the server log — the outage must be
+              // visible, not silent.
+              console.error(
+                "[agent-background] ALERT: credit reserve failed (credits backend error); refusing run uncharged",
+                { userId: user.id, runId: run.id, routeClass },
+              );
+              await updateAgentRun(run.id, {
+                status: "failed",
+                error:
+                  "Billing is temporarily unavailable — your credits were not charged. Try again in a moment.",
+                completed_at: new Date().toISOString(),
+              }).catch(() => null);
+              return err(
+                "billing_unavailable",
+                "Billing is temporarily unavailable — your credits were not charged. Try again in a moment.",
+                503,
+              );
+            }
           }
 
           // The drain runs INSIDE this request: Lovable kills void-ed work

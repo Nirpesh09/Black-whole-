@@ -32,7 +32,9 @@ export const Route = createFileRoute("/")({
             name: item.q,
             acceptedAnswer: { "@type": "Answer", text: item.a },
           })),
-        }),
+          // Escape "<" so a value can never close this script tag
+          // (defense in depth: JSON.stringify alone does not escape it).
+        }).replace(/</g, "\\u003c"),
       },
     ],
   }),
@@ -202,7 +204,7 @@ function HomePage() {
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
       {/* Upper-side menu: three lines, opening downward as a big strip. */}
       <div className="fixed right-4 top-4 z-50 sm:right-6 sm:top-6">

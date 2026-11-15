@@ -130,7 +130,11 @@ function PlayGamePage() {
               <iframe
                 title={game.title}
                 srcDoc={game.html ?? ""}
-                sandbox="allow-scripts allow-pointer-lock allow-same-origin"
+                // No allow-same-origin: the framed game is AI-generated HTML, so
+                // it must stay a unique opaque origin and never read the parent
+                // page, localStorage or session tokens. Pointer lock works
+                // without same-origin.
+                sandbox="allow-scripts allow-pointer-lock"
                 className="h-[70vh] w-full"
               />
             ) : (

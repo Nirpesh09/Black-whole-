@@ -4,6 +4,9 @@
 // x-durable-worker, which never leaves the server). Everything else is the
 // signed-in owner acting on their own runs.
 import { createFileRoute } from "@tanstack/react-router";
+import { readJsonBody } from "@/lib/api";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { agentRunsDb } from "@/lib/agent-runs.server";
 import {
@@ -51,12 +54,11 @@ export const Route = createFileRoute("/api/agent-durable")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let body: Body;
-        try {
-          body = (await request.json()) as Body;
-        } catch {
-          return json({ error: "invalid json" }, 400);
-        }
+        // readJsonBody caps the body at 1 MB (the old request.json() had no
+        // size cap) and maps oversized/malformed bodies to 413/400.
+        const raw = await readJsonBody<Body>(request);
+        if (!raw.ok) return raw.response;
+        const body = raw.body;
         const action = String(body.action ?? "");
 
         // ---- provider probe: which endpoint/model actually answers --------
@@ -72,13 +74,14 @@ export const Route = createFileRoute("/api/agent-durable")({
             const out = await generateText({ model: geminiModel("flash"), prompt: "Reply with the single word ok." });
             return json({ ok: true, has, text: out.text.slice(0, 80) });
           } catch (e) {
-            const err = e as { message?: string; statusCode?: number; cause?: { message?: string } };
+            // Provider error text is logged server-side only — the client
+            // gets a generic message, never raw provider text.
+            console.error("[agent-durable] probe failed:", e);
             return json({
               ok: false,
               has,
-              message: String(err?.message ?? e).slice(0, 400),
-              statusCode: err?.statusCode ?? null,
-              cause: String(err?.cause?.message ?? "").slice(0, 400),
+              message: "The probe failed.",
+              statusCode: null,
             });
           }
         }
@@ -120,7 +123,10 @@ export const Route = createFileRoute("/api/agent-durable")({
           const { data, error } = await sweepQuery
             .order("created_at", { ascending: true })
             .limit(25);
-          if (error) return json({ error: error.message }, 500);
+          if (error) {
+            console.error("[agent-durable] watchdog query failed:", error);
+            return json({ error: "Could not list runs." }, 500);
+          }
 
           const picked = (data ?? []).filter((r) => {
             const row = r as { status: string; lease_expires_at: string; heartbeat_at: string };
@@ -152,13 +158,40 @@ export const Route = createFileRoute("/api/agent-durable")({
         if (!user) return json({ error: "unauthorized" }, 401);
 
         if (action === "create") {
-          const goal = String(body.goal ?? "").trim();
+          // Per-account limit: create runs up to 30 s of AI slices inside
+          // this request, so it gets its own budget (10/min per account).
+          sweepRateLimitBuckets();
+          const createVerdict = await checkRateLimitShared(request, {
+            limit: 10,
+            windowMs: 60_000,
+            scope: "agent-durable-create",
+            identity: user.id,
+          });
+          if (!createVerdict.ok) return rateLimited(createVerdict.retryAfterMs);
+
+          // Clamps: an unbounded durable run burns provider spend until
+          // someone stops it. Goal 4000 chars, at most 20 criteria of 500
+          // chars each, steps 1–100, tokens 1k–1M, deadline at most 24 h.
+          const goal = String(body.goal ?? "").trim().slice(0, 4000);
           if (!goal) return json({ error: "goal required" }, 422);
           const rawCriteria = body.acceptanceCriteria ?? (body as { acceptance_criteria?: unknown }).acceptance_criteria;
-          const criteria = Array.isArray(rawCriteria) ? rawCriteria.map(String).filter(Boolean) : [];
+          const criteria = (Array.isArray(rawCriteria) ? rawCriteria.map(String).filter(Boolean) : [])
+            .slice(0, 20)
+            .map((c) => c.slice(0, 500));
+          const maxStepsRaw = Number(body.maxSteps ?? (body as { max_steps?: number }).max_steps ?? 12);
+          const maxSteps = Number.isFinite(maxStepsRaw)
+            ? Math.min(Math.max(Math.floor(maxStepsRaw), 1), 100)
+            : 12;
+          const maxTokensRaw = Number(body.maxTokens ?? (body as { max_tokens_budget?: number }).max_tokens_budget ?? 120000);
+          const maxTokens = Number.isFinite(maxTokensRaw)
+            ? Math.min(Math.max(Math.floor(maxTokensRaw), 1000), 1_000_000)
+            : 120000;
+          const deadlineMinutesRaw = Number(body.deadlineMinutes);
           const deadline =
-            typeof body.deadlineMinutes === "number" && body.deadlineMinutes > 0
-              ? new Date(Date.now() + body.deadlineMinutes * 60_000).toISOString()
+            Number.isFinite(deadlineMinutesRaw) && deadlineMinutesRaw > 0
+              ? new Date(
+                  Date.now() + Math.min(deadlineMinutesRaw, 1440) * 60_000,
+                ).toISOString()
               : null;
 
           const { data, error } = await db
@@ -169,13 +202,16 @@ export const Route = createFileRoute("/api/agent-durable")({
               goal,
               acceptance_criteria: criteria,
               status: "queued",
-              max_steps: Number(body.maxSteps ?? (body as { max_steps?: number }).max_steps ?? 12),
-              max_tokens_budget: Number(body.maxTokens ?? (body as { max_tokens_budget?: number }).max_tokens_budget ?? 120000),
+              max_steps: maxSteps,
+              max_tokens_budget: maxTokens,
               deadline_at: deadline,
             })
             .select("*")
             .single();
-          if (error) return json({ error: error.message }, 500);
+          if (error) {
+            console.error("[agent-durable] create failed:", error);
+            return json({ error: "Could not create the run." }, 500);
+          }
 
           const run = data as DurableRun;
           await appendEvent(run.id, "status", { status: "queued", goal });
@@ -193,7 +229,10 @@ export const Route = createFileRoute("/api/agent-durable")({
             .eq("user_id", user.id)
             .order("created_at", { ascending: false })
             .limit(Math.min(body.limit ?? 25, 100));
-          if (error) return json({ error: error.message }, 500);
+          if (error) {
+            console.error("[agent-durable] list failed:", error);
+            return json({ error: "Could not list runs." }, 500);
+          }
           return json({ ok: true, runs: data ?? [] });
         }
 
@@ -213,7 +252,8 @@ export const Route = createFileRoute("/api/agent-durable")({
             .from("agent_files")
             .select("path, version, updated_at")
             .eq("run_id", run.id)
-            .order("path");
+            .order("path")
+            .limit(500);
           return json({ ok: true, run, events: events ?? [], files: files ?? [] });
         }
 

@@ -61,7 +61,7 @@ function AiWebsiteGuide() {
 
   return (
     <PageShell eyebrow="Practical guide" title="How to build a website with AI: from prompt to published site" intro="This tutorial follows one example from a rough idea to a live website. You will see what to put in the first prompt, what the AI website creator does, what to review, and how to publish without writing code." updated="September 23, 2026">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-5">
         {STEPS.map((step, index) => { const Icon = step.icon; return <a key={step.label} href={`#step-${index + 1}`} className="bg-card p-4 text-foreground no-underline transition-colors hover:bg-muted"><span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span><strong className="mt-3 block text-sm">{index + 1}. {step.label}</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">{step.detail}</span></a>; })}
       </div>

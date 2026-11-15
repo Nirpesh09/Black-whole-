@@ -14,11 +14,25 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 const TTL_MS = 15 * 60 * 1000;
 
+/**
+ * Key that HMAC-signs preview tokens. Fail-closed (audit 1.3/2.5): the
+ * old literal fallback meant preview
+ * tokens were forgeable with a publicly known key whenever the env vars
+ * were unset. PREVIEW_SIGNING_SECRET is preferred; the service-role key
+ * is an acceptable server-only fallback (it is a real secret, never a
+ * literal). Throws when nothing is configured — set
+ * PREVIEW_SIGNING_SECRET in Lovable Build secrets.
+ */
 function signingKey(): string {
   const base =
     process.env.PREVIEW_SIGNING_SECRET ||
-    (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY) ||
-    "blackhole-dev-preview-secret";
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.BW_SERVICE_ROLE_KEY;
+  if (!base) {
+    throw new Error(
+      "Preview signing is not configured: set PREVIEW_SIGNING_SECRET (or a service-role key) in Lovable secrets.",
+    );
+  }
   return createHash("sha256").update(`${base}/preview-url-signing/v1`).digest("hex");
 }
 

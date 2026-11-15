@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { readJsonBody } from "@/lib/api";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { telegramLinks } from "@/lib/telegram-links.server";
 
 /**
@@ -18,6 +21,26 @@ const TG_API = "https://api.telegram.org";
 // Telegram retries the webhook after ~60s if we haven't responded; without
 // this, each retry would start a duplicate agent run and typing loop.
 const inFlight = new Map<number, { promise: Promise<void>; startedAt: number }>();
+
+// Dedup Telegram retries by update_id: the in-flight map above only covers
+// retries that arrive while a run is still going — a retry after completion
+// used to start a duplicate agent run and re-insert messages. In-memory
+// only: a restart or a second instance can still double-process, so the
+// handlers stay idempotent where it matters. Entries expire after 10
+// minutes; the set is pruned when it grows past 5000 entries.
+const seenUpdateIds = new Map<number, number>();
+function isDuplicateUpdate(updateId: unknown): boolean {
+  if (typeof updateId !== "number" || !Number.isFinite(updateId)) return false;
+  const now = Date.now();
+  if (seenUpdateIds.size > 5000) {
+    for (const [id, at] of seenUpdateIds) {
+      if (now - at > 600_000) seenUpdateIds.delete(id);
+    }
+  }
+  if (seenUpdateIds.has(updateId)) return true;
+  seenUpdateIds.set(updateId, now);
+  return false;
+}
 
 async function tgSend(token: string, chatId: number, text: string) {
   const chunks: string[] = [];
@@ -418,16 +441,42 @@ export const Route = createFileRoute("/api/telegram-webhook")({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
-        // Optional shared secret (?secret=) to prove the call is from Telegram.
-        const url = new URL(request.url);
+        // The webhook secret is REQUIRED (fail closed): when
+        // TELEGRAM_WEBHOOK_SECRET is unset, every call is refused instead
+        // of letting anyone POST forged updates. The secret travels in the
+        // X-Telegram-Bot-Api-Secret-Token header Telegram sends for a
+        // webhook registered with secret_token — never in the ?secret=
+        // query string (URLs end up in logs).
+        // LIVE-APP ITEM: re-register the Telegram webhook with secret_token
+        // (Bot API setWebhook) after this ships, or Telegram stops
+        // delivering updates — the old ?secret= URL no longer works.
         const expected = process.env.TELEGRAM_WEBHOOK_SECRET;
-        if (expected && url.searchParams.get("secret") !== expected) {
+        if (!expected) {
+          console.error(
+            "[telegram-webhook] ALERT: TELEGRAM_WEBHOOK_SECRET is not set; refusing webhook calls",
+          );
+          return new Response("Service unavailable", { status: 503 });
+        }
+        if (request.headers.get("x-telegram-bot-api-secret-token") !== expected) {
           return new Response("Forbidden", { status: 403 });
         }
-        const update = (await request.json().catch(() => null)) as any;
+        // Shared rate limit (120/min per IP): Telegram retries on 429, so
+        // a burst is delayed, not lost.
+        sweepRateLimitBuckets();
+        const verdict = await checkRateLimitShared(request, {
+          limit: 120,
+          windowMs: 60_000,
+          scope: "telegram-webhook",
+        });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+        // readJsonBody caps the body at 1 MB (the old request.json() had
+        // no size cap).
+        const parsed = await readJsonBody<unknown>(request);
+        const update = (parsed.ok ? parsed.body : null) as any;
         // Process synchronously and await: the platform may kill background
         // work after the response is sent. Telegram allows up to ~60s.
         if (update) {
+          if (isDuplicateUpdate(update.update_id)) return new Response("OK");
           try {
             await processUpdate(update);
           } catch {

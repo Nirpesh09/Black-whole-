@@ -4,8 +4,8 @@
 // parts.project_file payload {file_set_id, path, content} — the same shape the
 // build agent and the GitHub importer write. Reads take the newest row per
 // path inside the newest file set; writes append a new row, so history is kept
-// and the newest wins. RLS does the ownership check: every query runs on the
-// user's own token, so a project they do not own simply returns nothing.
+// and the newest wins. Ownership is checked explicitly in every entry point
+// (assertProjectAccess) with RLS as the backstop — never RLS alone.
 import { createClient } from "@supabase/supabase-js";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -25,6 +25,42 @@ export function supabaseForUser(ctx: ToolContext) {
 
 export type ProjectFile = { path: string; content: string };
 
+/**
+ * Explicit owner-or-accepted-collaborator check (audit 3.1): the old
+ * tools selected by id alone and relied on RLS only. RLS is the
+ * backstop, not the only check. `editor` restricts to owner or
+ * editor/admin collaborators (mutations); reads allow viewer
+ * collaborators too.
+ */
+export async function assertProjectAccess(
+  ctx: ToolContext,
+  projectId: string,
+  editor: boolean,
+): Promise<void> {
+  const userId = ctx.getUserId();
+  if (!userId) throw new Error("Not authenticated");
+  const supabase = supabaseForUser(ctx);
+  const { data: owned } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("id", projectId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (owned) return;
+  const { data: shared } = await supabase
+    .from("project_collaborators")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .eq("status", "accepted")
+    .maybeSingle();
+  const role = (shared as { role?: string } | null)?.role;
+  if (!role) throw new Error("Project not found");
+  if (editor && role !== "editor" && role !== "admin") {
+    throw new Error("Project not found");
+  }
+}
+
 /** Newest file rows for a project, newest first. */
 async function loadRows(ctx: ToolContext, projectId: string) {
   const { data, error } = await supabaseForUser(ctx)
@@ -43,6 +79,11 @@ export async function loadFiles(
   ctx: ToolContext,
   projectId: string,
 ): Promise<{ fileSetId: string | null; files: ProjectFile[] }> {
+  // Explicit access check (audit 3.1): the old code relied on RLS alone
+  // ("RLS does the ownership check" header comment). A missing or
+  // misapplied messages policy would have let one user read or plant
+  // file rows in another user's project.
+  await assertProjectAccess(ctx, projectId, false);
   const rows = await loadRows(ctx, projectId);
   const withFiles = rows
     .map((r) => r.parts?.project_file)
@@ -74,6 +115,8 @@ export async function writeFiles(
   writes: ProjectFile[],
 ): Promise<{ fileSetId: string; written: number }> {
   if (!writes.length) throw new Error("No files given");
+  // Owner or editor-collaborator only — before any read or write.
+  await assertProjectAccess(ctx, projectId, true);
   const { fileSetId: existing } = await loadFiles(ctx, projectId);
   const fileSetId = existing ?? crypto.randomUUID();
 
@@ -113,6 +156,8 @@ export async function deleteFile(
   projectId: string,
   path: string,
 ): Promise<{ deleted: number }> {
+  // Owner or editor-collaborator only — before any read or delete.
+  await assertProjectAccess(ctx, projectId, true);
   const { data, error } = await supabaseForUser(ctx)
     .from("messages")
     .select("id, parts")

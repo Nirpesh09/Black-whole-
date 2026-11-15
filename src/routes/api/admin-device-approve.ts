@@ -13,6 +13,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { verifyApprovalToken } from "@/lib/admin-device.server";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 
 const CONSOLE = "https://blackwhole.online/secure-admin-access";
 
@@ -23,6 +24,21 @@ export const Route = createFileRoute("/api/admin-device-approve")({
   server: {
     handlers: {
       GET: async ({ request }: { request: Request }) => {
+        // Shared rate limit (audit 6.1): this route had none, so the
+        // signed approval token could be probed without limit. 10/min
+        // per IP is generous for a one-click email link and stops
+        // token-guessing floods.
+        const verdict = await checkRateLimitShared(request, {
+          scope: "admin-device-approve",
+          limit: 10,
+          windowMs: 60_000,
+        });
+        if (!verdict.ok) {
+          return new Response("Too many attempts. Try again in a minute.", {
+            status: 429,
+            headers: { "Retry-After": "60", "Content-Type": "text/plain" },
+          });
+        }
         const token = new URL(request.url).searchParams.get("token") ?? "";
         const verified = await verifyApprovalToken(token);
         if (!verified) return redirect("device=invalid");

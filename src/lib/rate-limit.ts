@@ -36,17 +36,13 @@ export interface RateLimitVerdict {
 }
 
 function clientIp(req: Request): string {
-  // cf-connecting-ip is set by Cloudflare and cannot be spoofed by the
-  // client; x-forwarded-for can, so it must never win over it.
+  // Trust ONLY cf-connecting-ip: Cloudflare sets it and the client cannot
+  // spoof it. x-forwarded-for / x-real-ip are client-controlled (anyone can
+  // send "x-forwarded-for: 1.2.3.4" and get a fresh rate-limit bucket), so
+  // they are never used. Without the Cloudflare header the client is
+  // "unknown" — one shared bucket, never a spoofable per-IP bucket.
   const cf = req.headers.get("cf-connecting-ip");
   if (cf) return cf.trim();
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0];
-    if (first) return first.trim();
-  }
-  const real = req.headers.get("x-real-ip");
-  if (real) return real.trim();
   return "unknown";
 }
 

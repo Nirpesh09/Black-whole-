@@ -34,6 +34,14 @@ export async function issueEmailVerificationCode(
   const code = await randomSixDigits();
   const now = new Date().toISOString();
 
+  // Per-code salt (audit 2.3): the old code stored an unsalted SHA-256 of
+  // a 6-digit code — trivially brute-forceable offline if the table ever
+  // leaked (1M possibilities). The hash is now SHA-256(salt + ":" +
+  // code) with a fresh 128-bit salt per code (column code_salt,
+  // migration 20261115000002).
+  const { randomBytes } = await import("node:crypto");
+  const salt = randomBytes(16).toString("hex");
+
   // Consume older live codes so only the newest one is valid.
   await supabaseAdmin
     .from("email_verifications")
@@ -44,9 +52,10 @@ export async function issueEmailVerificationCode(
   const { error } = await supabaseAdmin.from("email_verifications").insert({
     user_id: userId,
     email,
-    code_hash: sha256(code),
+    code_hash: sha256(`${salt}:${code}`),
+    code_salt: salt,
     expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-  });
+  } as never);
   if (error) throw new Error(error.message);
 
   return sendVerificationCodeEmail(email, code);
@@ -105,7 +114,13 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
       if (row.attempts >= 5) {
         return { ok: false, error: "Too many incorrect codes. Send yourself a new one." };
       }
-      if (row.code_hash !== sha256(data.code)) {
+      // Salted hash (audit 2.3): SHA-256(salt + ":" + code). Rows issued
+      // before migration 20261115000002 have no salt — those verify
+      // against the legacy unsalted hash. They expire within 15 minutes
+      // of the deploy, so the fallback window is tiny by construction.
+      const salt = (row as unknown as { code_salt?: string | null }).code_salt ?? null;
+      const expected = salt ? sha256(`${salt}:${data.code}`) : sha256(data.code);
+      if (row.code_hash !== expected) {
         await supabaseAdmin
           .from("email_verifications")
           .update({ attempts: row.attempts + 1 })

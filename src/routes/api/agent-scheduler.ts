@@ -17,6 +17,8 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { healOrphanedRuns } from "@/lib/agent-heal.server";
 import { markStaleRunsFailed } from "@/lib/agent-runs.server";
 import { refreshProviderHealthIfDue } from "@/lib/ai-health.server";
@@ -42,6 +44,16 @@ export const Route = createFileRoute("/api/agent-scheduler")({
         if (!sweepKeyOk(request.headers.get("x-sweep-key") ?? undefined)) {
           return json({ error: "unauthorized" }, 401);
         }
+
+        // Secret-gated, but a leaked key must not allow unlimited ticks:
+        // 30/min is far above the every-few-minutes schedule.
+        sweepRateLimitBuckets();
+        const verdict = await checkRateLimitShared(request, {
+          limit: 30,
+          windowMs: 60_000,
+          scope: "agent-scheduler",
+        });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         // Housekeeping: only runs silent for 24h are abandoned. A run paused
         // because every tab closed stays resumable all day, by design.

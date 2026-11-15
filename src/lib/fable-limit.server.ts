@@ -33,8 +33,16 @@
 // 1k tokens, so the cap trips slightly early rather than late. The docs
 // say "about $2" for exactly this reason.
 //
-// Fail-open, like the usage meter: any storage error logs and allows the
-// run — metering must never break a build.
+// Fail-open / fail-closed, split by stage (audit 3.4): the GATE
+// (isFableAllowed) fails CLOSED — a metering read that errors denies
+// Fable rather than granting a paid model on an error. The RECORDING
+// (recordFableUsage) happens after the call was already served, so there
+// is nothing to refuse — it logs loudly ([fable-limit] record failed)
+// so an unmetered run is visible. Spend updates are a single atomic
+// statement in the bw_fable_* RPCs (migration
+// 20261115000002_profile_plan_freeze.sql): concurrent sends can neither
+// lose charges nor jointly overshoot the cap, and the cap itself is
+// enforced inside the same statement.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   getCoarenaKey,
@@ -46,6 +54,14 @@ import { unwrapProviderError } from "@/lib/ai-errors";
 import { FABLE_MONTHLY_LIMIT_USD } from "@/lib/fable-models";
 
 export const FABLE_MONTHLY_LIMIT_MICROCENTS = FABLE_MONTHLY_LIMIT_USD * 1_000_000;
+
+// The bw_fable_* functions arrive with migration
+// 20261115000002_profile_plan_freeze.sql and are not in the generated
+// Supabase types yet, so RPC calls go through this alias.
+const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  fn: string,
+  args: Record<string, unknown>,
+) => Promise<{ data: unknown; error: { message: string } | null }>;
 
 /** Estimated blended Coarena cost, USD per 1k tokens (see header). */
 export const FABLE_USD_PER_1K_TOKENS = 0.015;
@@ -103,10 +119,11 @@ export async function getFableEffectiveLimitMicrocents(userId: string): Promise<
 }
 
 /** True when the user may use Fable at all — the Ultra gate, and the
- *  single definition of it server-side. Ultra is profiles.plan ===
- *  "ultra" (via resolveUserPlan, which reads profiles + subscriptions)
- *  OR staff per resolveIdentity's tick (owner / super_admin / admin).
- *  The owner qualifies via staff. Premium and Normal users do not.
+ *  single definition of it server-side. Ultra is a subscriptions-derived
+ *  plan of "ultra" (via resolveUserPlan, which reads subscriptions only
+ *  — never profiles.plan) OR staff per resolveIdentity's tick (owner /
+ *  super_admin / admin). The owner qualifies via staff. Premium and
+ *  Normal users do not.
  *  Fail-closed: an identity read that errors denies Fable (the send
  *  still runs, on Auto) rather than granting a paid model on an error. */
 export async function hasFableAccess(userId: string): Promise<boolean> {
@@ -146,24 +163,38 @@ export async function isFableOwner(userId: string): Promise<boolean> {
 /** True when the user may still use Fable this month (Ultra access + key
  *  configured + under the cap). The owner bypasses the cap entirely —
  *  only a key being configured and an available daily allowance still
- *  gate them, because those are platform realities, not a per-user cap. */
+ *  gate them, because those are platform realities, not a per-user cap.
+ *  The spend-vs-allowance check is one atomic RPC read
+ *  (bw_fable_allowed): the old code read spend and limit in two
+ *  queries, so a purchase landing between them could admit a send over
+ *  the cap. Fail-closed: a metering read that errors denies Fable.
+ *  (Deploy order: apply migration 20261115000002 before publishing, or
+ *  the missing RPC denies all Fable until it lands.) */
 export async function isFableAllowed(userId: string): Promise<boolean> {
   if (!getCoarenaKey()) return false;
   if (isCoarenaExhaustedToday()) return false;
   if (!(await hasFableAccess(userId))) return false;
   if (await isFableOwner(userId)) return true;
-  const [spent, limit] = await Promise.all([
-    getFableSpendMicrocents(userId),
-    getFableEffectiveLimitMicrocents(userId),
-  ]);
-  return spent < limit;
+  try {
+    const { data, error } = await rpc("bw_fable_allowed", {
+      p_user_id: userId,
+      p_period: thisMonth(),
+    });
+    if (error) throw error;
+    return data === true;
+  } catch (e) {
+    console.error("[fable-limit] allowed check failed, denying Fable", e);
+    return false;
+  }
 }
 
 /**
  * Add purchased Fable credit (fulfilment for a paid Fable pack). The
  * balance never expires and never resets — it adds to the effective
  * allowance of every month until Fable spend above the $2 base draws it
- * down. Returns true when the grant landed; callers log a false return —
+ * down. Atomic: a single upsert (bw_fable_add_purchased) — the old
+ * read-modify-write could lose a grant when two fulfilments raced.
+ * Returns true when the grant landed; callers log a false return —
  * a paid purchase that does not land is a failed fulfilment.
  */
 export async function addFablePurchasedMicrocents(
@@ -173,27 +204,10 @@ export async function addFablePurchasedMicrocents(
   try {
     const amount = Math.max(0, Math.floor(microcents));
     if (amount <= 0) return false;
-    const { data } = await supabaseAdmin
-      .from("credits")
-      .select("fable_purchased_usd_microcents")
-      .eq("user_id", userId)
-      .maybeSingle();
-    const row = (data ?? null) as FableRow | null;
-    const prior = row?.fable_purchased_usd_microcents ?? 0;
-    if (!row) {
-      const { error } = await supabaseAdmin
-        .from("credits")
-        .insert({
-          user_id: userId,
-          fable_purchased_usd_microcents: amount,
-        } as never);
-      if (error) throw error;
-      return true;
-    }
-    const { error } = await supabaseAdmin
-      .from("credits")
-      .update({ fable_purchased_usd_microcents: prior + amount } as never)
-      .eq("user_id", userId);
+    const { error } = await rpc("bw_fable_add_purchased", {
+      p_user_id: userId,
+      p_microcents: amount,
+    });
     if (error) throw error;
     return true;
   } catch (e) {
@@ -202,7 +216,20 @@ export async function addFablePurchasedMicrocents(
   }
 }
 
-/** Record one served Fable call's tokens against the user's monthly limit. Never throws. */
+/**
+ * Record one served Fable call's tokens against the user's monthly
+ * limit. Never throws. Atomic: a single RPC
+ * (bw_fable_record_usage) adds the spend, enforces the effective cap
+ * (base $2 + purchased balance) in the same statement, and draws the
+ * purchased balance down for the part above the base — the old
+ * read-modify-write (plus a separate drawdown update) could lose
+ * charges and let concurrent sends jointly overshoot the cap. The
+ * spend is capped at the effective allowance as recorded: a send that
+ * pushes past the cap is recorded AT the cap, and the next gate check
+ * denies further Fable. A metering failure logs loudly — the call was
+ * already served, so there is nothing to refuse, but an unmetered run
+ * must be visible.
+ */
 export async function recordFableUsage(
   userId: string,
   inputTokens: number,
@@ -213,55 +240,14 @@ export async function recordFableUsage(
     if (tokens <= 0) return;
     const microcents = Math.round((tokens / 1000) * FABLE_USD_PER_1K_TOKENS * 1_000_000);
     if (microcents <= 0) return;
-    const period = thisMonth();
-    const { data } = await supabaseAdmin
-      .from("credits")
-      .select("fable_usd_microcents, fable_period")
-      .eq("user_id", userId)
-      .maybeSingle();
-    const row = (data ?? null) as FableRow | null;
-    if (!row) {
-      await supabaseAdmin
-        .from("credits")
-        .insert({
-          user_id: userId,
-          fable_usd_microcents: microcents,
-          fable_period: period,
-        } as never);
-      return;
-    }
-    const prior = (row.fable_period ?? "") === period ? (row.fable_usd_microcents ?? 0) : 0;
-    await supabaseAdmin
-      .from("credits")
-      .update({
-        fable_usd_microcents: prior + microcents,
-        fable_period: period,
-      } as never)
-      .eq("user_id", userId);
-    // Draw down the purchased balance for the part of this call's cost
-    // that sits above the $2 base. Separate best-effort update: if the
-    // purchased column does not exist yet (migration not applied), the
-    // spend above is still recorded and the cap simply stays at $2.
-    const aboveBaseNow = Math.max(0, prior + microcents - FABLE_MONTHLY_LIMIT_MICROCENTS);
-    const aboveBaseBefore = Math.max(0, prior - FABLE_MONTHLY_LIMIT_MICROCENTS);
-    const drawdown = aboveBaseNow - aboveBaseBefore;
-    if (drawdown > 0) {
-      try {
-        const purchased = await getFablePurchasedMicrocents(userId);
-        if (purchased > 0) {
-          await supabaseAdmin
-            .from("credits")
-            .update({
-              fable_purchased_usd_microcents: Math.max(0, purchased - drawdown),
-            } as never)
-            .eq("user_id", userId);
-        }
-      } catch (e) {
-        console.error("[fable-limit] purchased drawdown failed", e);
-      }
-    }
+    const { error } = await rpc("bw_fable_record_usage", {
+      p_user_id: userId,
+      p_microcents: microcents,
+      p_period: thisMonth(),
+    });
+    if (error) throw error;
   } catch (e) {
-    console.error("[fable-limit] record failed", e);
+    console.error("[fable-limit] record failed — Fable usage went unmetered", e);
   }
 }
 

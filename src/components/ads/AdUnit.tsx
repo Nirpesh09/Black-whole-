@@ -116,13 +116,19 @@ export function AdUnit({
       }
     };
 
-    // If AdSense hasn't loaded yet, wait for it
+    // If AdSense hasn't loaded yet, wait for it — at most 25 ticks (10 s).
+    // Without a cap this interval runs forever when AdSense never loads
+    // (blocked script, offline), waking the tab every 400 ms for nothing.
     if ((window as any).adsbygoogle) {
       push();
     } else {
+      let attempts = 0;
       const t = setInterval(() => {
+        attempts += 1;
         if ((window as any).adsbygoogle) {
           push();
+          clearInterval(t);
+        } else if (attempts >= 25) {
           clearInterval(t);
         }
       }, 400);

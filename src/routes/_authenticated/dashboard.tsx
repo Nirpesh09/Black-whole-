@@ -324,7 +324,9 @@ function ProfileMenu({ projects, dropUp }: { projects: Project[]; dropUp?: boole
     if (signingOut) return;
     setSigningOut(true);
     try {
-      await supabase.auth.signOut();
+      // Global scope (audit 2.5): revoke every refresh token, so logging
+      // out ends a hijacked session too — not just this browser's.
+      await supabase.auth.signOut({ scope: "global" });
     } catch {
       /* ignore */
     }

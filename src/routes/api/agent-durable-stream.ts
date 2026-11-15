@@ -3,6 +3,8 @@
 // heartbeat comment every 15s. The client reconnects with EventSource.
 import { createFileRoute } from "@tanstack/react-router";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { agentRunsDb } from "@/lib/agent-runs.server";
 import { getRun } from "@/lib/durable-agent.server";
 
@@ -23,6 +25,17 @@ export const Route = createFileRoute("/api/agent-durable-stream")({
           data: { user },
         } = await supabase.auth.getUser();
         if (!user) return new Response("unauthorized", { status: 401 });
+
+        // Long-lived SSE stream: per-account budget (10 new streams/min)
+        // so one account cannot hold many concurrent streams open.
+        sweepRateLimitBuckets();
+        const verdict = await checkRateLimitShared(request, {
+          limit: 10,
+          windowMs: 60_000,
+          scope: "agent-durable-stream",
+          identity: user.id,
+        });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const run = await getRun(runId);
         if (!run || run.user_id !== user.id) return new Response("not found", { status: 404 });

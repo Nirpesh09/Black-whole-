@@ -126,11 +126,12 @@ function DurableRunsPage() {
     [loadRuns],
   );
 
+  // No polling interval: the open run's EventSource pushes every event, and
+  // its "done" handler reloads the list. The list only changes otherwise
+  // when the user acts (create/cancel/resume reload it) or taps Refresh.
   useEffect(() => {
     void loadRuns();
-    const t = window.setInterval(() => void loadRuns(), 15_000);
     return () => {
-      window.clearInterval(t);
       esRef.current?.close();
     };
   }, [loadRuns]);

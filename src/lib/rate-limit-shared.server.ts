@@ -17,13 +17,13 @@ import { checkRateLimit, type RateLimitOptions, type RateLimitVerdict } from "@/
 
 const warned = new Set<string>();
 
-/** Client IP, preferring the Cloudflare-set header (client cannot spoof it). */
+/** Client IP, trusting ONLY the Cloudflare-set header (client cannot spoof it).
+ * x-forwarded-for / x-real-ip are client-controlled and must never be used:
+ * without cf-connecting-ip the client is "unknown" (one shared bucket). */
 function clientIp(req: Request): string {
   const cf = req.headers.get("cf-connecting-ip");
   if (cf) return cf.trim();
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) return (xff.split(",")[0] ?? "").trim();
-  return req.headers.get("x-real-ip")?.trim() || "unknown";
+  return "unknown";
 }
 
 export interface SharedLimitOptions extends RateLimitOptions {
@@ -75,6 +75,16 @@ export async function checkRateLimitShared(
         `[rate-limit-shared] shared store unavailable for "${scope}", falling back to in-memory:`,
         e instanceof Error ? e.message : e,
       );
+      // Loud in production: a missing/failed shared-rate-limit migration
+      // silently removes the global cap, and the in-memory fallback must
+      // never pass unnoticed. Grep logs for [rate-limit-shared-fallback].
+      if (process.env.NODE_ENV === "production") {
+        console.error(
+          `[rate-limit-shared-fallback] scope="${scope}" shared store unavailable in production — ` +
+            `global rate limit is OFF, in-memory only. Apply supabase/migrations/20261115000000_shared_rate_limit.sql. ` +
+            `Cause: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
     }
     return { ...local, shared: false };
   }

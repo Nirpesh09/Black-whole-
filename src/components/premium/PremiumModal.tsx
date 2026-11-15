@@ -70,8 +70,14 @@ export function PremiumModal({
                       {plan.name}
                     </p>
                     <p className="mt-1 text-2xl font-bold text-foreground">
-                      ${plan.price}
-                      <span className="text-sm font-normal text-muted-foreground">/mo</span>
+                      ₹{plan.inr.toLocaleString("en-IN")}
+                      <span className="text-sm font-normal text-muted-foreground">
+                        {" "}
+                        · one-time, 1 month
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      One-time payment · does not auto-renew
                     </p>
                   </div>
                   {plan.highlight && (
@@ -145,7 +151,9 @@ export function PremiumModal({
         </div>
 
         <p className="px-6 pb-6 text-center text-[11px] text-muted-foreground">
-          Runs are charged in build credits — failed runs are refunded automatically. Cancel anytime · UPI, cards and netbanking · secured by Razorpay.
+          Runs are charged in build credits — failed runs are refunded automatically. One-time
+          payment · 1 month · does not auto-renew · UPI, cards and netbanking · secured by
+          Razorpay.
         </p>
       </DialogContent>
     </Dialog>

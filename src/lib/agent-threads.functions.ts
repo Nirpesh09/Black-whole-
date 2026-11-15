@@ -1,7 +1,30 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import type { Json } from "@/integrations/supabase/types";
+
+/**
+ * Throws "Agent not found" unless the agent row belongs to the caller —
+ * createThread used to insert an agent_threads row for any
+ * client-supplied agentId with no ownership check (cross-user row
+ * pollution; reads are user-scoped by RLS, so the damage was pollution,
+ * not theft).
+ */
+async function assertOwnAgent(
+  supabase: SupabaseClient<Database>,
+  agentId: string,
+  userId: string,
+): Promise<void> {
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("id")
+    .eq("id", agentId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!agent) throw new Error("Agent not found");
+}
 
 // List all conversation threads for an agent, most-recently-updated first.
 export const listThreads = createServerFn({ method: "GET" })
@@ -31,6 +54,7 @@ export const createThread = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await assertOwnAgent(supabase, data.agentId, userId);
     const { data: row, error } = await supabase
       .from("agent_threads")
       .insert({

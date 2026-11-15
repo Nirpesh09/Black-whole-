@@ -48,17 +48,18 @@ function projectFromConfigToml(): string {
 
 const CONFIG_PROJECT_ID = projectFromConfigToml();
 const FALLBACK_PROJECT_ID = CONFIG_PROJECT_ID || "mwefmfjwdhwmvqpygftd";
-const FALLBACK_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZWx1dWl3YWtiZ3RjZGx5dGlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxOTQwODUsImV4cCI6MjA5Nzc3MDA4NX0.e79ShyQ2odimHDP7OZaI41vLkmmpyF7C4_MBk9CBhmQ";
-
+// No hardcoded publishable-key fallback: the previous one pointed at the
+// retired paused project (eael…), so a build without env vars silently
+// read and wrote the wrong database. Without env vars the key below is
+// empty and the build fails loudly instead (see the warning below).
 const SUPABASE_URL =
   pick("SUPABASE_URL", "VITE_SUPABASE_URL") || `https://${FALLBACK_PROJECT_ID}.supabase.co`;
-const SUPABASE_KEY =
-  pick(
-    "SUPABASE_PUBLISHABLE_KEY",
-    "SUPABASE_ANON_KEY",
-    "VITE_SUPABASE_PUBLISHABLE_KEY",
-    "VITE_SUPABASE_ANON_KEY",
-  ) || FALLBACK_PUBLISHABLE_KEY;
+const SUPABASE_KEY = pick(
+  "SUPABASE_PUBLISHABLE_KEY",
+  "SUPABASE_ANON_KEY",
+  "VITE_SUPABASE_PUBLISHABLE_KEY",
+  "VITE_SUPABASE_ANON_KEY",
+);
 
 // Fail loudly rather than silently building against the wrong database.
 if (

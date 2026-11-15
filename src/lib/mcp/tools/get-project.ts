@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { defineTool, type ToolContext } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
+import { assertProjectAccess } from "../project-files";
 
 function supabaseForUser(ctx: ToolContext) {
   return createClient<Database>(process.env.SUPABASE_URL!, (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)!, {
@@ -21,6 +22,11 @@ export default defineTool({
   handler: async ({ id }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
+    try {
+      await assertProjectAccess(ctx, id, false);
+    } catch {
+      return { content: [{ type: "text", text: "Project not found" }], isError: true };
+    }
     const { data, error } = await supabaseForUser(ctx)
       .from("projects")
       .select("*")

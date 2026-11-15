@@ -118,7 +118,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Google AdSense site-ownership verification. This must be in the
       // server-rendered HTML (not injected after hydration), otherwise the
       // AdSense crawler cannot see the tag and reports "We couldn't verify
-      // your site" / "AdSense code not found" on every check.
+      // your site" / "AdSense code not found" on every check. It is now
+      // the only AdSense tag on the page before consent: the loader script
+      // itself loads only after ad consent (see the AdSense effect below),
+      // so no ad request is made to Google before the visitor chooses.
       { name: "google-adsense-account", content: "ca-pub-3649936420461243" },
     ],
     links: [
@@ -126,7 +129,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "preconnect", href: "https://challenges.cloudflare.com" },
-      { rel: "preconnect", href: "https://pagead2.googlesyndication.com" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.json" },
@@ -144,16 +146,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // This must run before any Google tag (AdSense) is injected.
         children: `window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
       },
-      {
-        // AdSense loader, server-rendered so Google's crawler always finds the
-        // code on the page (a consent-gated, post-hydration injection is
-        // invisible to it and triggers "AdSense code not found"). Ad requests
-        // stay gated on Consent Mode v2 below: ad_storage/ad_user_data default
-        // to DENIED and the ad slots themselves only render after consent.
-        src: "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3649936420461243",
-        async: true,
-        crossOrigin: "anonymous",
-      },
+      // NOTE: the AdSense loader script is deliberately NOT in this head
+      // list anymore. It used to load unconditionally on every page view,
+      // which sent a request to Google before the visitor had consented
+      // to advertising. It now loads only after ad consent, from the
+      // consent-gated effect below; Consent Mode v2 defaults (above) stay
+      // DENIED until the banner choice, and the google-adsense-account
+      // meta tag above remains as the crawler-visible verification signal.
+      // If AdSense ever reports "code not found" again, re-check that the
+      // meta tag is present rather than re-adding the unconditional script.
       {
         type: "application/ld+json",
         children: JSON.stringify({
@@ -204,7 +205,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               },
             },
           ],
-        }),
+          // Escape "<" so a value can never close this script tag
+          // (defense in depth: JSON.stringify alone does not escape it).
+        }).replace(/</g, "\\u003c"),
       },
     ],
   }),

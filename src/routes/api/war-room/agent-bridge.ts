@@ -10,6 +10,8 @@
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import {
   DEFAULT_ROOM,
   MAX_CONTENT,
@@ -43,6 +45,16 @@ export const Route = createFileRoute("/api/war-room/agent-bridge")({
           return err("forbidden", "Not allowed.", 403);
         }
 
+        // Shared-token gate only — no per-user identity exists here, so the
+        // limit is per IP (60/min): a leaked token still cannot flood the room.
+        sweepRateLimitBuckets();
+        const verdict = await checkRateLimitShared(request, {
+          limit: 60,
+          windowMs: 60_000,
+          scope: "war-room-agent-bridge",
+        });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+
         const room = String(parsed.body.room ?? DEFAULT_ROOM).trim() || DEFAULT_ROOM;
         const action = String(parsed.body.action ?? "read");
 
@@ -72,13 +84,13 @@ export const Route = createFileRoute("/api/war-room/agent-bridge")({
 
           return err("bad_action", "action must be read or say.", 400);
         } catch (error) {
-          // The token holder is the only caller, so the underlying cause is
-          // surfaced instead of being swallowed — otherwise a schema or key
-          // fault looks identical to an outage every time.
-          const detail = error instanceof Error ? error.message : String(error);
+          // The token holder is the only caller, but the underlying cause
+          // is still logged server-side only — the client gets the generic
+          // envelope, never raw error text.
+          console.error("[war-room/agent-bridge] room call failed:", error);
           return err(
             "room_unavailable",
-            `The room could not be reached: ${detail.slice(0, 300)}`,
+            "The room could not be reached. Try again in a moment.",
             500,
           );
         }

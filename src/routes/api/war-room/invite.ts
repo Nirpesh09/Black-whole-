@@ -51,15 +51,23 @@ export const Route = createFileRoute("/api/war-room/invite")({
         if (!parsed.ok) return parsed.response;
 
         const role: RoomRole = parsed.body.role === "admin" ? "admin" : "member";
-        const maxUses = Number(parsed.body.maxUses);
-        const ttlDays = Number(parsed.body.ttlDays);
+        // Clamp: an unbounded invite is a standing open door. Caps match
+        // the values createInvite already treats as sane defaults.
+        const maxUsesRaw = Number(parsed.body.maxUses);
+        const ttlDaysRaw = Number(parsed.body.ttlDays);
+        const maxUses = Number.isFinite(maxUsesRaw)
+          ? Math.min(Math.max(Math.floor(maxUsesRaw), 1), 100)
+          : 50;
+        const ttlDays = Number.isFinite(ttlDaysRaw)
+          ? Math.min(Math.max(Math.floor(ttlDaysRaw), 1), 90)
+          : 30;
 
         try {
           const invite = await createInvite({
             createdBy: who.name,
             role,
-            maxUses: Number.isFinite(maxUses) ? maxUses : 50,
-            ttlDays: Number.isFinite(ttlDays) ? ttlDays : 30,
+            maxUses,
+            ttlDays,
           });
           return ok({ invite: { ...invite, link: joinLink(invite.token) } }, 201);
         } catch {

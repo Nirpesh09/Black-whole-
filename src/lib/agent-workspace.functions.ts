@@ -1,7 +1,30 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import type { Json } from "@/integrations/supabase/types";
+
+/**
+ * Throws "Agent not found" unless the agent row belongs to the caller.
+ * The old inserts took a client-supplied agentId and never checked it,
+ * so one user could plant memory rows on another user's agent (RLS
+ * scopes reads by user_id, so this was cross-user pollution, not
+ * theft — still fixed: inserts must prove ownership first).
+ */
+async function assertOwnAgent(
+  supabase: SupabaseClient<Database>,
+  agentId: string,
+  userId: string,
+): Promise<void> {
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("id")
+    .eq("id", agentId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!agent) throw new Error("Agent not found");
+}
 
 /* =========================================================================
  * FILES TAB — real workspace inventory
@@ -109,6 +132,7 @@ export const addReferenceFile = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await assertOwnAgent(supabase, data.agentId, userId);
     const name = data.name.trim().replace(/[\r\n]/g, " ");
     const { data: row, error } = await supabase
       .from("agent_memory")
@@ -157,6 +181,7 @@ export const addSavedFact = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await assertOwnAgent(supabase, data.agentId, userId);
     const { data: row, error } = await supabase
       .from("agent_memory")
       .insert({

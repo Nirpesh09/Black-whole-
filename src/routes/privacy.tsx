@@ -37,8 +37,8 @@ function PrivacyPage() {
         </p>
         <p>
           <strong className="text-zinc-200">Payment data:</strong> subscription and billing
-          status. Card details are processed directly by our payment provider (Stripe); we
-          never see or store full card numbers.
+          status. Card details are processed directly by our payment providers
+          (Razorpay, with Stripe as a fallback); we never see or store full card numbers.
         </p>
         <p>
           <strong className="text-zinc-200">Cookies and similar tech:</strong> see our{" "}
@@ -63,10 +63,24 @@ function PrivacyPage() {
         <p>We share data only with the processors needed to run the service:</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>Supabase — authentication, database, and storage infrastructure.</li>
-          <li>Stripe — subscription billing.</li>
-          <li>AI model providers — to generate your websites.</li>
+          <li>Razorpay (and Stripe as a fallback) — subscription billing.</li>
+          <li>
+            AI model providers — to generate your websites. Your prompts and project
+            context are sent to the providers in our model pool, including Cloudflare,
+            Groq, OpenRouter, Mistral, Z.ai, SiliconFlow, Coarena, and others. The
+            current provider list is published in our{" "}
+            <a href="/docs" className="underline decoration-zinc-700 underline-offset-2">
+              documentation
+            </a>
+            .
+          </li>
+          <li>PostHog — analytics, only if you consent to analytics cookies.</li>
           <li>Google AdSense — only if you consent to advertising cookies.</li>
           <li>Cloudflare Turnstile — bot protection on our pages.</li>
+          <li>
+            E2B and Daytona — sandboxes that run the code our agents build and the
+            browser sessions they operate for you.
+          </li>
         </ul>
         <p>We do not sell your personal data to anyone.</p>
       </Section>
@@ -119,9 +133,12 @@ function PrivacyPage() {
       <Section title="Retention">
         <p>
           We keep your account and projects for as long as your account is active. You can
-          delete projects at any time; deleting your account removes your personal data
-          within a reasonable period, except where we must retain records for legal or
-          billing purposes.
+          delete projects at any time. Deleting your account removes your profile,
+          projects, published sites, chats, uploaded files, credit balance, and
+          visitor-tracking records; we complete the deletion within 30 days of your
+          request. We keep only what the law requires us to retain (for example,
+          billing records needed for tax or fraud prevention), and only for as long as
+          the law requires.
         </p>
       </Section>
 

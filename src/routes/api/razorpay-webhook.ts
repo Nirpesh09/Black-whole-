@@ -1,19 +1,56 @@
 // POST /api/razorpay-webhook — the authoritative fulfilment path.
 //
 // Configure this URL in the Razorpay dashboard with RAZORPAY_WEBHOOK_SECRET.
-// payment.captured and payment_link.paid both land here; fulfilment is
-// idempotent, so this plus the checkout callback can never double-grant.
+// Only payment.captured (and payment_link.paid) with a captured payment
+// entity can fulfil, and only for the amount the catalogue charges for the
+// target recorded on the order — the payment is fetched back from Razorpay
+// server-side before granting (audit 7.1, 7.2, 6.6). Failed/authorized
+// payments grant nothing. payment.refunded revokes what was bought (audit
+// 7.3). Every event is logged to payment_events (audit 10.5) — never the
+// webhook secret, the signature value, or card/bank details.
 
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  RAZORPAY_CATALOGUE,
+  fetchRazorpayPayment,
+  findPaidTarget,
   fulfilRazorpayPayment,
+  isCheckoutTarget,
+  logPaymentEvent,
   razorpayRefusesTestKeys,
+  revokeRazorpayPayment,
   verifyWebhookSignature,
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+type WebhookPaymentEntity = {
+  id?: string;
+  order_id?: string;
+  amount?: number;
+  status?: string;
+  notes?: Record<string, string>;
+};
+
+type WebhookEvent = {
+  event?: string;
+  payload?: {
+    payment?: { entity?: WebhookPaymentEntity };
+    refund?: { entity?: { payment_id?: string } };
+  };
+};
+
+/** Best-effort event-type sniff for logging a rejected (untrusted) body. */
+function sniffEventType(raw: string): string | null {
+  try {
+    const parsed = JSON.parse(raw) as { event?: unknown };
+    return typeof parsed.event === "string" ? parsed.event : null;
+  } catch {
+    return null;
+  }
+}
 
 export const Route = createFileRoute("/api/razorpay-webhook")({
   server: {
@@ -22,44 +59,189 @@ export const Route = createFileRoute("/api/razorpay-webhook")({
         const raw = await request.text();
         const signature = request.headers.get("x-razorpay-signature");
         if (!verifyWebhookSignature(raw, signature)) {
+          // Log the failure (event type only — never the signature value).
+          await logPaymentEvent({
+            event: sniffEventType(raw) ?? "unknown",
+            outcome: "rejected-bad-signature",
+          });
           return json({ ok: false, error: "bad-signature" }, 400);
         }
         // A test-mode delivery must never fulfil a production account. Answer
         // 200 so Razorpay stops retrying, but grant nothing.
         if (razorpayRefusesTestKeys()) {
+          await logPaymentEvent({
+            event: sniffEventType(raw) ?? "unknown",
+            outcome: "skipped-test-keys",
+          });
           return json({ ok: true, skipped: "test-keys-in-production" });
         }
-        let event: {
-          event?: string;
-          payload?: {
-            payment?: {
-              entity?: {
-                id?: string;
-                amount?: number;
-                notes?: Record<string, string>;
-              };
-            };
-          };
-        };
+        let event: WebhookEvent;
         try {
-          event = JSON.parse(raw) as typeof event;
+          event = JSON.parse(raw) as WebhookEvent;
         } catch {
+          await logPaymentEvent({ event: "unknown", outcome: "rejected-bad-json" });
           return json({ ok: false, error: "bad-json" }, 400);
         }
+        const eventType = event.event ?? "unknown";
         const entity = event.payload?.payment?.entity;
-        const notes = entity?.notes ?? {};
-        const userId = notes.user_id ?? "";
-        const target = (notes.target ?? "pro") as CheckoutTarget;
-        const paymentId = entity?.id ?? "";
-        if (!userId || !paymentId) return json({ ok: true, ignored: "no-payment" });
 
-        const result = await fulfilRazorpayPayment({
-          userId,
-          target,
-          paymentId,
-          amount: entity?.amount ?? null,
+        // ── Capture: the only fulfilment path ──────────────────────────
+        if (eventType === "payment.captured" || eventType === "payment_link.paid") {
+          const paymentId = entity?.id ?? "";
+          if (!entity || !paymentId) {
+            await logPaymentEvent({ event: eventType, outcome: "ignored-no-payment" });
+            return json({ ok: true, ignored: "no-payment" });
+          }
+          // The webhook payload is HMAC-authenticated, but fulfilment
+          // still requires a captured payment — a failed/authorized
+          // delivery must never grant (audit 7.2).
+          if (entity.status !== "captured") {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              orderId: entity.order_id ?? null,
+              outcome: "ignored-not-captured",
+            });
+            return json({ ok: true, ignored: "not-captured" });
+          }
+          const notes = entity.notes ?? {};
+          const userId = notes.user_id ?? "";
+          const target = notes.target ?? "";
+          if (!userId || !isCheckoutTarget(target)) {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              orderId: entity.order_id ?? null,
+              outcome: "ignored-missing-notes",
+            });
+            return json({ ok: true, ignored: "missing-notes" });
+          }
+          const entry = RAZORPAY_CATALOGUE[target as CheckoutTarget];
+          // Server-side check (audit 7.1): fetch the payment from
+          // Razorpay and confirm the captured amount is the catalogue
+          // price for this target. A transient fetch failure returns 502
+          // so Razorpay retries the delivery.
+          const fetched = await fetchRazorpayPayment(paymentId);
+          if (!fetched) {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              orderId: entity.order_id ?? null,
+              userId,
+              target: target as CheckoutTarget,
+              outcome: "verify-fetch-failed",
+            });
+            return json({ ok: false, error: "verify-fetch-failed" }, 502);
+          }
+          if (
+            fetched.status !== "captured" ||
+            fetched.amount !== entry.amount ||
+            (entity.order_id && fetched.order_id !== entity.order_id)
+          ) {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              orderId: entity.order_id ?? null,
+              userId,
+              target: target as CheckoutTarget,
+              amountPaise: fetched.amount,
+              outcome: "amount-mismatch",
+            });
+            return json({ ok: true, ignored: "amount-mismatch" });
+          }
+          const result = await fulfilRazorpayPayment({
+            userId,
+            target: target as CheckoutTarget,
+            paymentId,
+            amount: fetched.amount,
+          });
+          await logPaymentEvent({
+            event: eventType,
+            paymentId,
+            orderId: entity.order_id ?? null,
+            userId,
+            target: target as CheckoutTarget,
+            amountPaise: fetched.amount,
+            outcome: result.granted ? "granted" : result.reason,
+          });
+          return json({ ok: true, event: eventType, ...result });
+        }
+
+        // ── Refund: revoke what the payment bought (audit 7.3) ────────
+        if (eventType === "payment.refunded") {
+          const paymentId =
+            entity?.id ?? event.payload?.refund?.entity?.payment_id ?? "";
+          if (!paymentId) {
+            await logPaymentEvent({ event: eventType, outcome: "ignored-no-payment" });
+            return json({ ok: true, ignored: "no-payment" });
+          }
+          const notes = entity?.notes ?? {};
+          let userId = notes.user_id ?? "";
+          let target = notes.target ?? "";
+          if (!userId || !isCheckoutTarget(target)) {
+            // Fall back to the fulfilment log: who was granted for this
+            // payment id, and what.
+            const prior = await findPaidTarget(paymentId);
+            if (prior) {
+              userId = prior.userId;
+              target = prior.target;
+            }
+          }
+          if (!userId || !isCheckoutTarget(target)) {
+            await logPaymentEvent({
+              event: eventType,
+              paymentId,
+              outcome: "refunded-unknown-payment",
+            });
+            return json({ ok: true, ignored: "unknown-payment" });
+          }
+          const revoked = await revokeRazorpayPayment({
+            userId,
+            target: target as CheckoutTarget,
+            paymentId,
+          });
+          await logPaymentEvent({
+            event: eventType,
+            paymentId,
+            userId,
+            target: target as CheckoutTarget,
+            outcome: revoked.revoked ? "refunded-revoked" : revoked.reason,
+          });
+          return json({ ok: true, event: eventType, ...revoked });
+        }
+
+        // ── Defensive lifecycle handling (audit 7.3) ───────────────────
+        // Purchases are one-time Orders — no Razorpay Subscriptions API
+        // is used and nothing auto-renews — so subscription events have
+        // no grant to change. They are logged and ignored, never
+        // fulfilled. Same for disputes: logged for a human to follow up,
+        // never auto-revoked (a dispute is not a confirmed refund).
+        if (eventType.startsWith("subscription.")) {
+          await logPaymentEvent({
+            event: eventType,
+            paymentId: entity?.id ?? null,
+            outcome: "ignored-subscription-event",
+          });
+          return json({ ok: true, ignored: "subscription-event" });
+        }
+        if (eventType.startsWith("payment.dispute.")) {
+          await logPaymentEvent({
+            event: eventType,
+            paymentId: entity?.id ?? null,
+            outcome: "ignored-dispute",
+          });
+          return json({ ok: true, ignored: "dispute-event" });
+        }
+
+        // Everything else (payment.failed, payment.authorized, order.paid,
+        // …) is logged and ignored — it must never fulfil.
+        await logPaymentEvent({
+          event: eventType,
+          paymentId: entity?.id ?? null,
+          orderId: entity?.order_id ?? null,
+          outcome: "ignored",
         });
-        return json({ ok: true, event: event.event ?? null, ...result });
+        return json({ ok: true, event: eventType, ignored: eventType });
       },
     },
   },

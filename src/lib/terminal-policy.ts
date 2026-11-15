@@ -13,6 +13,10 @@ const DENIED = [
   /\/proc\/|\/sys\/|\/dev\//i,
   /(^|\s)(curl|wget|nc|ncat|socat|ssh|scp)\b/i,
   /\b(chmod\s+[0-7]*7[0-7]*|chown)\b/i,
+  // Destructive git: history/branch rewrites and forced deletes. The
+  // prompt-only "never destructive git" rule was bypassable — enforce it
+  // here. --force-with-lease stays allowed: it refuses when the remote moved.
+  /\bgit\s+(reset\s+--hard|push\s+(--force(?!-with-lease)|-f)\b|clean\s+-[a-z]*f[a-z]*)/i,
 ];
 
 /**
@@ -26,6 +30,8 @@ const SUPERAGENT_DENIED = [
   /\/proc\/|\/sys\/|\/dev\//i,
   /(^|\s)(ssh|scp)\b/i,
   /\brm\s+-rf\s+\/(\s|$)/i,
+  // Destructive git (same rule as the project level — see DENIED above).
+  /\bgit\s+(reset\s+--hard|push\s+(--force(?!-with-lease)|-f)\b|clean\s+-[a-z]*f[a-z]*)/i,
 ];
 
 export const SUPERAGENT_COMMAND_TIMEOUT_MS = 120_000;

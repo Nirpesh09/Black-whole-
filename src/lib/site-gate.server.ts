@@ -41,8 +41,12 @@ function breakerFail(key: string) {
 
 /**
  * Verify a Cloudflare Turnstile token server-side.
- * Returns true when Turnstile is not configured (nothing to verify against),
- * so the site keeps working in network-check-only mode.
+ * Fail-closed (audit 2.5): when TURNSTILE_SECRET_KEY is unset there is
+ * nothing to verify against, so verification FAILS — the old code
+ * returned true, letting limited visitors (and sign-ups/sign-ins) pass
+ * with no human check at all whenever the secret was missing. Live
+ * requirement: TURNSTILE_SECRET_KEY must be set in Lovable secrets, or
+ * sign-up, sign-in and the site gate all refuse.
  * Protected by a circuit breaker: repeated Turnstile API failures short-circuit
  * fast (fail-closed) instead of timing out on every request.
  */
@@ -51,7 +55,7 @@ export async function verifyTurnstileToken(
   remoteIp?: string | null,
 ): Promise<boolean> {
   const secret = process.env["TURNSTILE_SECRET_KEY"];
-  if (!secret) return true;
+  if (!secret) return false;
   if (!token) return false;
   // Circuit open → fail fast (closed) instead of timing out again and again.
   if (!breakerAllows("turnstile")) return false;
@@ -85,12 +89,22 @@ export async function verifyTurnstileToken(
 const VERIFIED_COOKIE = "bh_verified";
 const VERIFIED_MAX_AGE = 12 * 60 * 60; // 12h
 
+/**
+ * Secret that signs the verified/limited cookies. Fail-closed (audit
+ * 2.5): the old literal fallback meant any
+ * deployment without SITE_GATE_SECRET minted cookies forgeable with a
+ * repo-published value. Throws when neither SITE_GATE_SECRET nor
+ * TURNSTILE_SECRET_KEY is set — set one of them in Lovable secrets.
+ */
 function gateSecret(): string {
-  return (
-    process.env["SITE_GATE_SECRET"] ??
-    process.env["TURNSTILE_SECRET_KEY"] ??
-    "dev-only-insecure-secret"
-  );
+  const secret =
+    process.env["SITE_GATE_SECRET"] ?? process.env["TURNSTILE_SECRET_KEY"];
+  if (!secret) {
+    throw new Error(
+      "Site gate is not configured: set SITE_GATE_SECRET (or TURNSTILE_SECRET_KEY) in Lovable secrets.",
+    );
+  }
+  return secret;
 }
 
 function signVerified(timestamp: string): string {
@@ -128,7 +142,14 @@ export function isVerifiedCookieValid(raw: string | null | undefined): boolean {
   if (!ts || !sig) return false;
   const age = Date.now() - Number(ts);
   if (!Number.isFinite(age) || age < 0 || age > VERIFIED_MAX_AGE * 1000) return false;
-  const expected = signVerified(ts);
+  // gateSecret() throws when unconfigured — a cookie can never be valid
+  // then, so deny instead of crashing the request.
+  let expected: string;
+  try {
+    expected = signVerified(ts);
+  } catch {
+    return false;
+  }
   if (sig.length !== expected.length) return false;
   try {
     return timingSafeEqual(Buffer.from(sig, "utf8"), Buffer.from(expected, "utf8"));
@@ -236,7 +257,13 @@ export function isLimitedSession(req: Request): boolean {
   if (!raw) return false;
   const [value, sig] = raw.split(".");
   if (value !== LIMITED_VALUE || !sig) return false;
-  const expected = signLimited();
+  // gateSecret() throws when unconfigured — deny instead of crashing.
+  let expected: string;
+  try {
+    expected = signLimited();
+  } catch {
+    return false;
+  }
   if (sig.length !== expected.length) return false;
   try {
     return timingSafeEqual(Buffer.from(sig, "utf8"), Buffer.from(expected, "utf8"));

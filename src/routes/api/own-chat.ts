@@ -115,6 +115,18 @@ export const Route = createFileRoute("/api/own-chat")({
         } = await supabase.auth.getUser();
         if (!user) return new Response("Unauthorized", { status: 401 });
 
+        // Per-account limit, on top of the per-IP check above (which runs
+        // before auth, when no user id exists yet): one account behind many
+        // IPs is throttled too. Same 10/min budget, separate scope so the
+        // two counters do not double-count each other.
+        const userVerdict = await checkRateLimitShared(request, {
+          limit: 10,
+          windowMs: 60_000,
+          scope: "own-chat-user",
+          identity: user.id,
+        });
+        if (!userVerdict.ok) return rateLimited(userVerdict.retryAfterMs);
+
         // 1. The owner's own model first.
         const own = await runOwnModel("bw-glm-9b", message);
         if (own) return ok({ reply: own, source: "own" as const });

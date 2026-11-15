@@ -1,7 +1,7 @@
 // RunKeeper — keeps the agent working while the user is away from the chat.
 //
 // Mounted in the authenticated layout, so it lives on EVERY signed-in page.
-// Every 30s (and whenever the tab becomes visible or regains focus) it asks
+// Every 10s (and whenever the tab becomes visible or regains focus) it asks
 // the server which of this user's runs are still "running" with no live
 // drain, and re-attaches a drain to each of them. The drain runs inside the
 // keeper's own long-lived request, so the agent continues where it stopped

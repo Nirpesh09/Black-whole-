@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { assertMethod } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -104,7 +105,9 @@ export const Route = createFileRoute("/api/project-assets")({
           .from(BUCKET)
           .upload(path, bytes, { contentType: file.type, upsert: false });
         if (uploadError) {
-          return Response.json({ error: "upload_failed", detail: uploadError.message }, { status: 500 });
+          // Audit 5.6: log the raw error server-side, never return it.
+          console.error("[project-assets] upload failed", uploadError.message);
+          return Response.json({ error: "upload_failed" }, { status: 500 });
         }
         const { data } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
         if (!data?.publicUrl) {

@@ -22,7 +22,12 @@ export async function cleanSignOut(
   queryClient.clear();
 
   try {
-    await supabase.auth.signOut({ scope: "local" });
+    // Global scope (audit 2.5): the old "local" scope left a stolen
+    // refresh token usable after an ordinary logout until expiry —
+    // logging out did not end a hijacked session. Global revokes every
+    // refresh token for the account; "sign out everywhere" in Settings
+    // is now the same action, kept as the explicit button.
+    await supabase.auth.signOut({ scope: "global" });
   } catch {
     /* the session is being discarded regardless */
   }

@@ -72,7 +72,7 @@ function BlogPostPage() {
     <PageShell eyebrow="Blog" title={post.title} intro={post.description} updated={post.date}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
       <div
         className="flex flex-wrap items-center gap-2 border-b pb-6"

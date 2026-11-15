@@ -30,28 +30,67 @@ const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
   args: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-type PlanRow = { plan?: string | null; status?: string | null } | null;
+type PlanRow = { plan?: string | null; status?: string | null; current_period_end?: string | null } | null;
 
-/** The user's effective plan: profiles.plan wins, subscriptions backs it. */
+/**
+ * The user's effective plan, derived ONLY from the `subscriptions` table
+ * (the billing source of truth) — never from `profiles.plan`.
+ *
+ * Why: `profiles.plan` was writable by the signed-in user (the 3.2
+ * Critical hole: any free user could set plan='ultra' from devtools and
+ * collect 1000 credits/month + Fable). Migration
+ * 20261115000002_profile_plan_freeze.sql revokes UPDATE on the plan
+ * column and freezes it in the trigger, but server code must not trust
+ * the column regardless, so a future grant/policy regression cannot
+ * re-open the hole.
+ *
+ * Rules:
+ * - A subscription row honours its plan only when it is live: status
+ *   'active' AND (no expiry recorded OR current_period_end in the
+ *   future). An expired row (period in the past) is free.
+ * - `current_period_end` NULL means "no expiry recorded": admin grants
+ *   (setUserPlan mirrors into subscriptions with status 'active' and no
+ *   period) stay honoured.
+ * - Legacy rows that stored the plan in `status` itself ('pro' /
+ *   'premium' / 'ultra') are honoured as that plan.
+ * - Anything else, no row, or a DB error → 'free' (fail closed: a
+ *   billing read that fails must never grant a paid plan).
+ * - Ultra is granted by a subscriptions row with plan 'ultra' (owner
+ *   grants go through ownerSetUserPlan, which MUST mirror into
+ *   subscriptions — see the audit status file; until it does,
+ *   owner-granted Ultra is not honoured here).
+ */
 export async function resolveUserPlan(userId: string): Promise<string> {
-  const [{ data: profile }, { data: sub }] = await Promise.all([
-    supabaseAdmin.from("profiles").select("plan").eq("id", userId).maybeSingle(),
-    supabaseAdmin
+  try {
+    const { data: sub } = await supabaseAdmin
       .from("subscriptions")
-      .select("status, plan")
+      .select("status, plan, current_period_end")
       .eq("user_id", userId)
-      .maybeSingle(),
-  ]);
-  const profilePlan = (profile as PlanRow)?.plan ?? null;
-  const subRow = sub as PlanRow;
-  // Ultra sits above Premium: a plan value of "ultra" on either row wins
-  // over Premium/Pro (Fable's Ultra gate reads this — see hasFableAccess).
-  if (profilePlan === "ultra" || subRow?.plan === "ultra") return "ultra";
-  if (profilePlan === "premium" || subRow?.plan === "premium") return "premium";
-  if (profilePlan === "pro" || subRow?.plan === "pro" || subRow?.status === "pro") {
-    return "pro";
+      .maybeSingle();
+    const subRow = sub as PlanRow;
+    const plan = (subRow?.plan ?? "").toLowerCase();
+    const status = (subRow?.status ?? "").toLowerCase();
+    const known = plan === "pro" || plan === "premium" || plan === "ultra";
+    const legacyStatusPlan =
+      status === "pro" || status === "premium" || status === "ultra" ? status : null;
+    if (!known && !legacyStatusPlan) return "free";
+    // A live subscription: status 'active', or a legacy row whose status
+    // itself names the plan. Anything else (canceled / past_due / free)
+    // is not a paid plan.
+    if (status !== "active" && !legacyStatusPlan) return "free";
+    // Expired: a recorded period in the past ends the plan. A NULL period
+    // is an admin/legacy grant with no expiry — honoured.
+    const periodEnd = subRow?.current_period_end
+      ? new Date(subRow.current_period_end).getTime()
+      : null;
+    if (periodEnd !== null && Number.isFinite(periodEnd) && periodEnd <= Date.now()) {
+      return "free";
+    }
+    return known ? plan : legacyStatusPlan!;
+  } catch (e) {
+    console.error("[credits] resolveUserPlan failed, defaulting to free", e);
+    return "free";
   }
-  return "free";
 }
 
 /**
@@ -60,8 +99,14 @@ export async function resolveUserPlan(userId: string): Promise<string> {
  * - "insufficient": the balance genuinely cannot cover the price — the
  *   caller must refuse the run.
  * - "error": the credits backend itself failed (e.g. migration not applied
- *   yet during a rollout) — the caller FAILS OPEN and lets the run proceed
- *   uncharged rather than breaking every build.
+ *   yet during a rollout). The caller MUST FAIL CLOSED on "error" —
+ *   refuse the run with 402/503 — and NEVER proceed uncharged. Failing
+ *   open on a credits outage gives the paid product away for free until
+ *   someone notices. This function still returns "error" (rather than
+ *   throwing) so existing callers keep compiling; the fail-closed
+ *   behaviour lives at the call sites (agent-background.ts,
+ *   superagent-chat.ts), and every "error" return is logged with the
+ *   [credits-fail-open] tag so a credits outage is loud in the logs.
  */
 export async function reserveRunCredits(
   userId: string,
@@ -79,12 +124,18 @@ export async function reserveRunCredits(
       p_reason: reason,
     });
     if (error) {
-      console.error("[credits] reserve rpc failed", error);
+      console.error(
+        "[credits-fail-open] reserve rpc failed — callers must fail closed (402/503), never proceed uncharged",
+        { userId, runId, amount, error },
+      );
       return "error";
     }
     return data === true ? "reserved" : "insufficient";
   } catch (e) {
-    console.error("[credits] reserve threw", e);
+    console.error(
+      "[credits-fail-open] reserve threw — callers must fail closed (402/503), never proceed uncharged",
+      { userId, runId, amount, error: e },
+    );
     return "error";
   }
 }
@@ -144,7 +195,10 @@ export async function refundRunCredits(runId: string): Promise<void> {
 /**
  * Reserve normal credits for one Superagent Auto send. Verdicts mirror
  * reserveRunCredits: "reserved" / "insufficient" (caller must refuse the
- * send) / "error" (caller fails open and lets the send proceed uncharged).
+ * send) / "error" (the credits backend failed — the caller MUST FAIL
+ * CLOSED on "error" with 402/503 and NEVER let the send proceed
+ * uncharged; see reserveRunCredits. Every "error" return is logged with
+ * the [credits-fail-open] tag).
  */
 export async function reserveSuperagentCredits(
   userId: string,
@@ -162,17 +216,28 @@ export async function reserveSuperagentCredits(
       p_reason: reason,
     });
     if (error) {
-      console.error("[credits] superagent reserve rpc failed", error);
+      console.error(
+        "[credits-fail-open] superagent reserve rpc failed — callers must fail closed (402/503), never proceed uncharged",
+        { userId, chargeId, amount, error },
+      );
       return "error";
     }
     return data === true ? "reserved" : "insufficient";
   } catch (e) {
-    console.error("[credits] superagent reserve threw", e);
+    console.error(
+      "[credits-fail-open] superagent reserve threw — callers must fail closed (402/503), never proceed uncharged",
+      { userId, chargeId, amount, error: e },
+    );
     return "error";
   }
 }
 
-/** Settle a Superagent send's reservation after it completes. Idempotent. Never throws. */
+/**
+ * Settle a Superagent send's reservation after it completes. Idempotent.
+ * Never throws. The RPC serializes settle/refund per charge id with a
+ * transaction advisory lock (migration 20261115000002), so a settle
+ * racing a refund can no longer double-apply.
+ */
 export async function settleSuperagentCredits(userId: string, chargeId: string): Promise<void> {
   try {
     const { error } = await rpc("bw_settle_superagent_credits", {
@@ -185,7 +250,12 @@ export async function settleSuperagentCredits(userId: string, chargeId: string):
   }
 }
 
-/** Refund a Superagent send's reservation after it fails. Idempotent. Never throws. */
+/**
+ * Refund a Superagent send's reservation after it fails. Idempotent.
+ * Never throws. The RPC serializes settle/refund per charge id with a
+ * transaction advisory lock (migration 20261115000002), so a refund
+ * racing a settle can no longer double-apply.
+ */
 export async function refundSuperagentCredits(userId: string, chargeId: string): Promise<void> {
   try {
     const { error } = await rpc("bw_refund_superagent_credits", {

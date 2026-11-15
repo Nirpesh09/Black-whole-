@@ -298,7 +298,7 @@ function AccountSection({ mock }: { mock?: SettingsMock }) {
   async function removeAccount() {
     if (deleting) return;
     const okToDelete = window.confirm(
-      "Delete your account permanently?\n\nThis removes your profile, projects, sites, chats and credit balance. It cannot be undone.",
+      "Delete your account permanently?\n\nThis removes your profile, projects, published sites and games, chats, uploaded files, and visitor-tracking records. Billing records are kept only where the law requires. It cannot be undone.",
     );
     if (!okToDelete) return;
     setDeleting(true);
@@ -391,7 +391,9 @@ function AccountSection({ mock }: { mock?: SettingsMock }) {
       <div className="border-t border-border pt-5">
         <h3 className="text-sm font-medium text-foreground">Delete account</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Permanently removes your profile, projects, sites, chats and credits. This cannot be undone.
+          Permanently removes your profile, projects, published sites and games, chats,
+          uploaded files, and visitor-tracking records. This cannot be undone. Billing
+          records are kept only where the law requires.
         </p>
         <button
           onClick={removeAccount}

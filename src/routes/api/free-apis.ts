@@ -70,12 +70,15 @@ async function runProbes(): Promise<ProbeResult[]> {
             : {}),
         };
       } catch (err) {
+        // Raw fetch error text never reaches the client — logged server-side
+        // only; the probe row carries a generic note.
+        console.error(`[free-apis] probe "${id}" failed:`, err instanceof Error ? err.message : err);
         return {
           id,
           status: null,
           ok: false,
           ms: Date.now() - started,
-          note: err instanceof Error ? err.message.slice(0, 80) : "request failed",
+          note: "probe request failed",
         };
       }
     }),

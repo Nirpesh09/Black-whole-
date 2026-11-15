@@ -285,7 +285,7 @@ export function CookieBanner() {
                     <ConsentRow
                       icon={BarChart2}
                       title="Analytics"
-                      description="Helps us understand how visitors use Black Whole so we can improve it (PostHog)."
+                      description="Helps us understand how visitors use Black Whole so we can improve it (PostHog and our own visitor tracker). When signed in, usage is linked to your account."
                       checked={analytics}
                       onChange={setAnalytics}
                     />

@@ -25,9 +25,12 @@ const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) :
 const trackInput = z.object({
   userAgent: z.string().max(500).optional().default(""),
   url: z.string().max(500).optional().default(""),
-  userId: z.string().uuid().optional(),
-  displayName: z.string().max(200).optional(),
-  userEmail: z.string().max(200).optional(),
+  // NOTE (audit 2.1): no identity fields. An earlier version accepted
+  // caller-supplied userId/displayName/userEmail and wrote them into
+  // visitor_sessions — spoofable analytics attribution. Identity is now
+  // resolved server-side from the session below; anonymous visitors are
+  // stored with nulls. Unknown keys are stripped by zod, so older clients
+  // that still send those fields keep working.
 });
 
 export const trackVisitor = createServerFn({ method: "POST" })
@@ -44,6 +47,28 @@ export const trackVisitor = createServerFn({ method: "POST" })
     const ipHash = hashIp(ip);
     const ua = clip(data.userAgent, 500) || req.headers.get("user-agent") || "";
     const parsed = parseUserAgent(ua);
+
+    // Identity resolved server-side from the session, never trusted from
+    // client input (same pattern as checkBanStatus below).
+    let sessionUserId: string | null = null;
+    let sessionEmail: string | null = null;
+    let sessionDisplayName: string | null = null;
+    try {
+      const { userClientFromRequest } = await import("@/lib/agent-auth.server");
+      const supabase = userClientFromRequest(req);
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      sessionUserId = user?.id ?? null;
+      sessionEmail = user?.email ?? null;
+      const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+      const displayName = meta.display_name ?? meta.full_name;
+      sessionDisplayName = typeof displayName === "string" ? clip(displayName, 200) : null;
+    } catch {
+      sessionUserId = null;
+      sessionEmail = null;
+      sessionDisplayName = null;
+    }
 
     // Upsert: find today's session for this IP hash, else create.
     const { data: existing } = await db
@@ -63,9 +88,9 @@ export const trackVisitor = createServerFn({ method: "POST" })
           last_seen: new Date().toISOString(),
           page_views: (existing.page_views || 1) + 1,
           user_agent: ua || undefined,
-          user_id: data.userId || undefined,
-          display_name: clip(data.displayName, 200) || undefined,
-          user_email: clip(data.userEmail, 200) || undefined,
+          user_id: sessionUserId || undefined,
+          display_name: sessionDisplayName || undefined,
+          user_email: sessionEmail || undefined,
           ip_raw: ip, // backfill for sessions created before ip_raw existed
         })
         .eq("id", sessionId);
@@ -80,9 +105,9 @@ export const trackVisitor = createServerFn({ method: "POST" })
           browser: parsed.browser,
           os: parsed.os,
           device: parsed.device,
-          user_id: data.userId || null,
-          display_name: clip(data.displayName, 200) || null,
-          user_email: clip(data.userEmail, 200) || null,
+          user_id: sessionUserId || null,
+          display_name: sessionDisplayName || null,
+          user_email: sessionEmail || null,
         })
         .select("id")
         .single();
@@ -99,11 +124,11 @@ export const trackVisitor = createServerFn({ method: "POST" })
       .maybeSingle();
 
     let accountBan: { reason: string; expires_at: string | null } | null = null;
-    if (data.userId) {
+    if (sessionUserId) {
       const { data: ab } = await db
         .from("watcher_bans")
         .select("reason, expires_at")
-        .eq("user_id", data.userId)
+        .eq("user_id", sessionUserId)
         .maybeSingle();
       accountBan = ab;
     }

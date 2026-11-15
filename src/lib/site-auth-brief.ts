@@ -17,12 +17,22 @@
  *     the service-role key in a page.
  */
 
-export const SUPABASE_JS_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+// Pinned to the exact @supabase/supabase-js version in package-lock.json
+// (2.110.8), pointing at the published UMD file — NOT the bare "@2" specifier
+// (which floats to the newest 2.x) and NOT the bare package URL (jsDelivr
+// serves that one dynamically minified, so no SRI hash can match it).
+// SRI is the sha384 of that exact file, verified against two jsDelivr
+// downloads on 2026-11-15. Bump version + hash together when the app's
+// locked supabase-js version changes.
+export const SUPABASE_JS_CDN =
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.8/dist/umd/supabase.js";
+export const SUPABASE_JS_CDN_SRI =
+  "sha384-M65KxMm/JqBppck6onbmAgPVMBHrmPCf1L17Q+71EcvI9/VVI8j5cqoxQf6lj6h2";
 
 export const SITE_AUTH_PATTERN = `Sign-in pattern (Supabase Auth — follow it exactly):
 
-1. Client. Load the Supabase JS client from the CDN in a script tag placed before the auth code:
-   ${SUPABASE_JS_CDN}
+1. Client. Load the Supabase JS client from the CDN in a script tag placed before the auth code. Use the pinned version and the SRI hash exactly as written — never the bare "@2" URL and never without the integrity attribute:
+   <script src="${SUPABASE_JS_CDN}" integrity="${SUPABASE_JS_CDN_SRI}" crossorigin="anonymous"></script>
    Create exactly one client, and only when the config in step 2 is filled in:
    const sb = window.supabase.createClient(BW_AUTH.url, BW_AUTH.anonKey);
 

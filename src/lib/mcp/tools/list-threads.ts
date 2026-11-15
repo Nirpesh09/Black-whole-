@@ -25,10 +25,16 @@ export default defineTool({
   handler: async ({ limit }, ctx) => {
     if (!ctx.isAuthenticated())
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
+    const userId = ctx.getUserId();
+    if (!userId)
+      return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const take = Math.min(Math.max(limit ?? 25, 1), 100);
     const { data, error } = await supabaseForUser(ctx)
       .from("agent_threads")
       .select("id, title, created_at, updated_at")
+      // Explicit owner filter (audit 3.1): the old list relied on RLS
+      // only, with no user_id filter in the handler at all.
+      .eq("user_id", userId)
       .order("updated_at", { ascending: false })
       .limit(take);
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };

@@ -8,7 +8,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getRequest, getRequestHeader } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 
 export type GameRow = {
   id: string;
@@ -670,6 +671,17 @@ const playSchema = z.object({ gameId: z.string().uuid() });
 export const incrementGamePlays = createServerFn({ method: "POST" })
   .validator((input: unknown) => playSchema.parse(input))
   .handler(async ({ data }) => {
+    // Audit 2.1/4.5: the fn stays public (anonymous play counts) but is
+    // now per-IP throttled — 60/min is far above real play rates and bounds
+    // the inflation vector the open RPC grant used to allow.
+    sweepRateLimitBuckets();
+    const req = getRequest();
+    const verdict = await checkRateLimitShared(req, {
+      limit: 60,
+      windowMs: 60_000,
+      scope: "game-play",
+    });
+    if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     try {
       await supabaseAdmin.rpc("increment_game_plays", { game_id: data.gameId });

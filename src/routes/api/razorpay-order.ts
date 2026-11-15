@@ -13,6 +13,8 @@ import {
   type CheckoutTarget,
 } from "@/lib/razorpay.server";
 import { isCreditPackId } from "@/lib/credit-packs";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { readJsonBody } from "@/lib/api";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -45,18 +47,38 @@ export const Route = createFileRoute("/api/razorpay-order")({
         const userId = userData?.user?.id;
         if (userError || !userId) return json({ error: "Sign in to pay." }, 401);
 
+        // Audit 6.1: order creation mints a real Razorpay order per call, so
+        // it gets the shared (per-IP + per-account) rate limit.
+        const rl = await checkRateLimitShared(request, {
+          limit: 10,
+          windowMs: 60_000,
+          scope: "razorpay-order",
+          identity: userId,
+        });
+        if (!rl.ok) {
+          return new Response(
+            JSON.stringify({ error: "Too many payment attempts. Try again shortly." }),
+            {
+              status: 429,
+              headers: {
+                "Content-Type": "application/json",
+                "Retry-After": String(Math.ceil((rl.retryAfterMs ?? 60_000) / 1000)),
+              },
+            },
+          );
+        }
+
+        // Audit 5.1: byte-capped body read instead of unbounded request.json().
+        const parsed = await readJsonBody<{ target?: string }>(request, 8192);
+        if (!parsed.ok) return parsed.response;
+        const body = parsed.body;
         let target: CheckoutTarget = "pro";
-        try {
-          const body = (await request.json()) as { target?: string };
-          if (
-            body.target === "premium" ||
-            body.target === "credit_pack" ||
-            isCreditPackId(body.target)
-          ) {
-            target = body.target as CheckoutTarget;
-          }
-        } catch {
-          return json({ error: "Bad request." }, 400);
+        if (
+          body.target === "premium" ||
+          body.target === "credit_pack" ||
+          isCreditPackId(body.target)
+        ) {
+          target = body.target as CheckoutTarget;
         }
 
         try {

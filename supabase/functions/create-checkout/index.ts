@@ -92,11 +92,12 @@ const SELECTABLE_PACKS: Record<
   },
 };
 
-// Resolve a usable price ID for the Pro plan: explicit price, configured
-// price, or the default price of the configured product.
-async function resolveProPriceId(bodyPriceId?: string): Promise<string> {
-  if (bodyPriceId) return bodyPriceId;
-
+// Resolve a usable price ID for the Pro plan from server-side config only:
+// the configured price, or the default price of the configured product.
+// A client-supplied priceId is NEVER accepted (audit 7.1 family — the same
+// client-chosen-price flaw as the Razorpay verify path): the body may still
+// carry one, but it is ignored here by design.
+async function resolveProPriceId(): Promise<string> {
   const envPrice = Deno.env.get("STRIPE_PRICE_ID");
   if (envPrice) return envPrice;
 
@@ -293,7 +294,7 @@ Deno.serve(async (req) => {
         cancel_url: cancelUrl,
       });
     } else {
-      const priceId = await resolveProPriceId(body.priceId);
+      const priceId = await resolveProPriceId();
       session = await stripe.checkout.sessions.create({
         customer: customerId,
         payment_method_types: ["card"],
@@ -312,8 +313,11 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (err) {
+    // Never return raw error text to the client (upstream messages can
+    // leak configuration); log server-side, return a generic envelope.
+    console.error("[create-checkout]", err instanceof Error ? err.message : String(err));
     return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+      JSON.stringify({ error: "Could not start checkout. Please try again." }),
       { status: 400, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
     );
   }

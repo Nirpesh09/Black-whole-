@@ -72,7 +72,6 @@ interface RoomState {
 const ROOM = "war-room";
 const TOKEN_KEY = "bw_war_room_invite";
 const POLL_MS = 2000;
-const BUCKET = "war-room";
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 async function authHeaders(): Promise<Record<string, string>> {
@@ -527,17 +526,24 @@ function WarRoomPage() {
     }
   }, []);
 
-  const uploadAttachment = useCallback(async (file: File, name?: string) => {
-    const ext = (name ?? file.name).split(".").pop() ?? "bin";
-    const path = `${ROOM}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-      cacheControl: "31536000",
-      upsert: false,
-      contentType: file.type || "application/octet-stream",
+  // Attachments go through /api/war-room-attachment, which verifies the
+  // real file type from magic bytes server-side. The browser never uploads
+  // straight to Storage anymore, and the returned type/name are the
+  // server-verified ones — never the client-declared contentType.
+  const uploadAttachment = useCallback(async (file: File, name?: string, kind?: "voice" | "file") => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("name", name ?? file.name);
+    if (kind) form.append("kind", kind);
+    const res = await fetch("/api/war-room-attachment", {
+      method: "POST",
+      headers: await authHeaders(),
+      body: form,
     });
-    if (error) throw new Error("upload_failed");
-    const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-    return { url: data.publicUrl, type: file.type || "file", name: name ?? file.name };
+    if (!res.ok) throw new Error("upload_failed");
+    const json = (await res.json()) as { data?: { url: string; type: string; name: string } };
+    if (!json.data?.url) throw new Error("upload_failed");
+    return { url: json.data.url, type: json.data.type, name: json.data.name };
   }, []);
 
   const onSend = useCallback(async () => {
@@ -556,6 +562,7 @@ function WarRoomPage() {
             type: voiceNote.blob.type || "audio/webm",
           }),
           "voice-note.webm",
+          "voice",
         );
         await postMessage({ content, attachment });
       } else if (hasFiles) {

@@ -6,7 +6,7 @@ import { CheckCircle2, Github, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { WarpLogo } from "@/components/WarpLogo";
 import { supabase } from "@/integrations/supabase/client";
-import { redirectToAppSubdomain } from "@/lib/app-subdomain";
+import { redirectToAppSubdomain, safeAppPath } from "@/lib/app-subdomain";
 import { completeGithubOAuth } from "@/lib/github.functions";
 import {
   completeGithubLogin,
@@ -71,7 +71,10 @@ function GithubCallbackPage() {
           setStatus("done");
           setMessage(`Signed in as ${res.username}`);
           toast.success(`Signed in as ${res.username}`);
-          const target = sessionStorage.getItem("warp_auth_redirect") || "/dashboard";
+          // Re-sanitize the stored landing path: the sole writer sanitizes
+          // today, but this page must not trust that — a future unsanitized
+          // writer would otherwise turn this into an open redirect.
+          const target = safeAppPath(sessionStorage.getItem("warp_auth_redirect"));
           sessionStorage.removeItem("warp_auth_redirect");
           window.setTimeout(() => {
             if (!redirectToAppSubdomain(target)) {

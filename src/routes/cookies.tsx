@@ -41,8 +41,12 @@ function CookiesPage() {
 
       <Section title="Analytics — only with your consent">
         <p>
-          If you accept analytics cookies, we measure anonymous usage (pages visited,
-          features used) to improve Black Whole. No advertising identifiers are involved.
+          If you accept analytics cookies, we measure usage (pages visited, features
+          used) to improve Black Whole, via PostHog and our own visitor tracker. When
+          you are signed in, that usage is linked to your account — it is not
+          anonymous. Nothing is tracked for analytics until you accept; the only
+          check that runs without analytics consent is whether your visit is
+          blocked for abuse.
         </p>
       </Section>
 
@@ -50,7 +54,10 @@ function CookiesPage() {
         <p>
           If you accept advertising cookies, Google AdSense may set cookies to show
           personalized ads and measure their performance, under Google&apos;s own privacy
-          policy. Ads only load after you consent — never before.
+          policy. The AdSense script loads only after you consent — never before — and
+          no ad request is made before then. The only Google tag on the page before
+          consent is the AdSense account meta tag used to verify site ownership; it
+          sets no cookies.
         </p>
       </Section>
 

@@ -62,13 +62,9 @@ function TermsPage() {
           Black Whole offers free and paid plans (Free, Pro and Premium). Every plan
           includes a monthly allotment of build credits; runs are charged in credits as
           they complete, and failed runs are refunded automatically. Paid features are
-          billed through Stripe. Subscriptions renew automatically until cancelled.
-          One-time credit top-ups are non-refundable once spent, except where required
+          billed through Razorpay as a one-time payment for one month. Plans do
+          not auto-renew. One-time credit top-ups are non-refundable once spent, except where required
           by law.
-        </p>
-        <p>
-          If you connect your own provider API key (&ldquo;BYOK&rdquo;), that provider
-          bills you directly under their terms; we are not responsible for their charges.
         </p>
       </Section>
 

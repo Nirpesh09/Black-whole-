@@ -63,8 +63,8 @@ function VibeCodingToolsGuide() {
   };
   return (
     <PageShell eyebrow="Vibe Coding Guide" title="The 10 Best Vibe Coding Tools in 2026" intro="Vibe coding went from a joke to the fastest way to ship software. Here is what it is, the ten tools that matter, and how to pick one.">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema).replace(/</g, "\\u003c") }} />
       <Section title="What is vibe coding?">
         <p className="text-muted-foreground leading-relaxed">
           Vibe coding means you never open the code editor. You describe the product you want in normal language, an AI agent plans the architecture, writes the code, and deploys it, and you review the result and iterate by chatting. The phrase was coined by Andrej Karpathy in early 2025 and is now a whole category: website builders, app builders, agentic IDEs, and terminal agents all vibe-code in different ways.

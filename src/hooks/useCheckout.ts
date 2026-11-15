@@ -76,11 +76,12 @@ export function useCheckout() {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${token}`,
               },
+              // The server derives the target from the Razorpay order itself
+              // (audit 7.1) — the browser never tells it what was bought.
               body: JSON.stringify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
-                target: plan,
               }),
             });
             const out = (await verify.json()) as { ok?: boolean; error?: string };

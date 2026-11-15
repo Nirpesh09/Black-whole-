@@ -20,7 +20,7 @@ export const Route = createFileRoute("/pricing")({
       {
         property: "og:description",
         content:
-          "Free with 25 build credits a month, Pro at $9/mo with 300, Premium at $14/mo with 1,000. Top up credits any time — they never expire.",
+          "Free with 25 build credits a month, Pro at ₹799 one-time for 1 month with 300, Premium at ₹1,499 one-time for 1 month with 1,000. Top up credits any time — they never expire.",
       },
       { property: "og:image", content: "https://blackwhole.online/og-image.jpg" },
       { name: "twitter:image", content: "https://blackwhole.online/og-image.jpg" },
@@ -49,8 +49,8 @@ const PRICING_FAQ: { q: string; a: string }[] = [
     a: "Yes. Connecting your own provider key is an opt-in under Settings → AI Providers on every plan, including Free.",
   },
   {
-    q: "What happens if I cancel?",
-    a: "Your sites stay live and your account drops back to the Free plan at the end of the billing cycle. Top-up credits you bought stay on the account.",
+    q: "Do plans auto-renew?",
+    a: "No. Pro (₹799) and Premium (₹1,499) are one-time payments for 1 month — they never auto-renew. When the month ends, your account drops back to the Free plan. Top-up credits you bought stay on the account.",
   },
   {
     q: "How does publishing work?",
@@ -58,7 +58,7 @@ const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How do payments work?",
-    a: "Subscriptions and top-ups are one-time or recurring Stripe checkout sessions. Cancel anytime from Settings — no lock-in, no hidden fees.",
+    a: "One-time payments through Razorpay — UPI, cards and netbanking. No auto-renewal, no lock-in, no hidden fees. Top-ups are one-time too and never expire.",
   },
 ];
 
@@ -146,8 +146,10 @@ function PricingPage() {
                 {plan.name}
               </h2>
               <p className="mt-2 text-4xl font-bold">
-                ${plan.price}
-                <span className="text-base font-normal opacity-60">/mo</span>
+                ₹{plan.inr.toLocaleString("en-IN")}
+                <span className="text-base font-normal opacity-60">
+                  {plan.id === "free" ? "/mo" : " · one-time, 1 month"}
+                </span>
               </p>
               <p className="mt-1 text-sm opacity-60">{plan.tagline}</p>
               <ul className="mt-6 space-y-3">
@@ -180,21 +182,27 @@ function PricingPage() {
                   <Check className="h-4 w-4" /> Active plan
                 </button>
               ) : (
-                <button
-                  onClick={() => startCheckout(premium ? "premium" : "pro")}
-                  disabled={loading || subLoading}
-                   className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-70"
-                >
-                  {loading && pending === plan.id ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Redirecting to payment…
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" /> Get {plan.name}
-                    </>
-                  )}
-                </button>
+                <>
+                  <p className="mt-auto text-center text-xs opacity-60">
+                    One-time payment of ₹{plan.inr.toLocaleString("en-IN")} · 1 month · does not
+                    auto-renew
+                  </p>
+                  <button
+                    onClick={() => startCheckout(premium ? "premium" : "pro")}
+                    disabled={loading || subLoading}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-70"
+                  >
+                    {loading && pending === plan.id ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" /> Redirecting to payment…
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4" /> Get {plan.name}
+                      </>
+                    )}
+                  </button>
+                </>
               )}
             </div>
           );
@@ -229,7 +237,7 @@ function PricingPage() {
       <PricingFaq />
 
       <p className="mt-10 text-center text-xs opacity-50">
-        Cancel anytime. Payments secured by Stripe.
+        One-time payments via Razorpay (UPI, cards, netbanking). Plans do not auto-renew.
       </p>
     </main>
   );

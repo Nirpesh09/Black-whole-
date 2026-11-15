@@ -98,11 +98,17 @@ export async function recordLoginAttempt(email: string, ip: string | null, succe
   });
 }
 
+/**
+ * Client IP, from the Cloudflare header ONLY. Never fall back to
+ * X-Forwarded-For (audit 6.1): the first XFF value is client-controlled
+ * on any path that is not behind Cloudflare, so trusting it lets an
+ * attacker spoof their IP past the rate limits and pollute the audit
+ * log. When the Cloudflare header is absent the IP is unknown (null)
+ * and callers treat it as unthrottled-by-IP — the per-account lockout
+ * still applies. NOTE: rate-limit-shared.server.ts and rate-limit.ts
+ * still read XFF as a fallback; they are outside this fix round and
+ * need the same treatment.
+ */
 export function clientIp(headers: Headers): string | null {
-  return (
-    headers.get("cf-connecting-ip") ??
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    headers.get("x-real-ip") ??
-    null
-  );
+  return headers.get("cf-connecting-ip")?.trim() || null;
 }

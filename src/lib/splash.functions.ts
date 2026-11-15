@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { sniffImage } from "./image-sniff.server";
 
 export type SiteSplash = {
   id: string;
@@ -14,6 +15,10 @@ export type SiteSplash = {
 };
 
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB banner
+// Base64 inflates by 4/3: 4 MiB of bytes is at most ~5.6M chars. Cap the
+// string itself so an unbounded base64 payload cannot be decoded first
+// and size-checked second.
+const MAX_BASE64_CHARS = 5_600_000;
 const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -56,7 +61,7 @@ export const uploadSplashImage = createServerFn({ method: "POST" })
     (d: { base64: string; contentType: string }) =>
       z
         .object({
-          base64: z.string().min(16),
+          base64: z.string().min(16).max(MAX_BASE64_CHARS),
           contentType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
         })
         .parse(d),
@@ -68,11 +73,25 @@ export const uploadSplashImage = createServerFn({ method: "POST" })
     if (!bytes.length || bytes.length > MAX_BYTES) {
       throw new Error("Image must be between 1 byte and 4 MB.");
     }
-    const path = `splash/splash-${Date.now()}.${EXT[data.contentType]}`;
+    // The declared content type is a hint, never proof: the magic bytes
+    // must be a real raster image of the declared type, so a renamed
+    // .svg / .html cannot slip through as "image/png".
+    const sniffed = sniffImage(bytes);
+    if (!sniffed || sniffed.mime !== data.contentType) {
+      throw new Error("That file is not a supported image.");
+    }
+    // Under the admin's own folder, not a shared "splash/" prefix: the
+    // avatars INSERT policy only allows writes under the caller's own
+    // folder, and nothing reads the splash path prefix (the image URL is
+    // stored on the site_splash row).
+    const path = `${context.userId}/splash-${Date.now()}.${EXT[data.contentType]}`;
     const { error } = await context.supabase.storage
       .from("avatars")
       .upload(path, bytes, { contentType: data.contentType, upsert: false });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[splash] splash upload failed:", error.message);
+      throw new Error("Could not save that banner image. Try again.");
+    }
     const { data: urlData } = context.supabase.storage.from("avatars").getPublicUrl(path);
     if (!urlData?.publicUrl) throw new Error("Couldn't build the image URL.");
     return { url: urlData.publicUrl };
@@ -116,7 +135,10 @@ export const saveSplash = createServerFn({ method: "POST" })
         .from("site_splash")
         .update({ active: false, updated_at: new Date().toISOString() })
         .eq("active", true);
-      if (error) throw new Error(`Could not deactivate: ${error.message}`);
+      if (error) {
+        console.error("[splash] could not deactivate:", error.message);
+        throw new Error("Could not deactivate the splash.");
+      }
       return { active: false };
     }
 
@@ -124,7 +146,10 @@ export const saveSplash = createServerFn({ method: "POST" })
       .from("site_splash")
       .update({ active: false, updated_at: new Date().toISOString() })
       .eq("active", true);
-    if (offErr) throw new Error(offErr.message);
+    if (offErr) {
+      console.error("[splash] could not deactivate previous splash:", offErr.message);
+      throw new Error("Could not publish the splash.");
+    }
 
     const { data: row, error } = await supabaseAdmin
       .from("site_splash")
@@ -138,7 +163,10 @@ export const saveSplash = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(`Could not publish the splash: ${error.message}`);
+    if (error) {
+      console.error("[splash] could not publish:", error.message);
+      throw new Error("Could not publish the splash.");
+    }
     return { active: true, id: row.id };
   });
 

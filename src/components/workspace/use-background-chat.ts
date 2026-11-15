@@ -419,6 +419,11 @@ export function useBackgroundChat(opts: {
   );
 
   const pollOnce = useCallback(async () => {
+    // Hidden tabs do not poll: a run left running for hours would otherwise
+    // hit the server every 2 s for status nobody is reading. The interval
+    // keeps ticking but does no work; the visibilitychange effect below
+    // fires one fresh poll the moment the tab is visible again.
+    if (typeof document !== "undefined" && document.hidden) return;
     const r = runRef.current;
     if (!r) return;
     let json: { run?: AnyPart };
@@ -506,12 +511,25 @@ export function useBackgroundChat(opts: {
     [pollOnce, renderProgress, stopPolling],
   );
 
+  // Hidden tabs skip polls (see pollOnce); resume immediately on return so
+  // the timeline is fresh without waiting for the next 2 s tick.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void pollOnce();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [pollOnce]);
+
   // Stall watchdog: the server heartbeats the run record every ~5s while the
   // drain is alive. 90s of silence means the server-side run died.
   useEffect(() => {
     if (!run) return;
     const t = window.setInterval(() => {
       if (!runRef.current) return;
+      // Paused with the polls: a hidden tab must never declare a stall for
+      // silence its own skipped polls caused.
+      if (typeof document !== "undefined" && document.hidden) return;
       if (Date.now() - recordChangeRef.current <= STALL_AFTER_MS) return;
       if (!stallReportedRef.current) {
         stallReportedRef.current = true;

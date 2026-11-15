@@ -56,7 +56,7 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
             </p>
           )}
           <button
-            onClick={() => supabase.auth.signOut()}
+            onClick={() => supabase.auth.signOut({ scope: "global" })}
             className="mt-5 rounded-full bg-[#6366F1] px-4 py-2 text-sm font-medium text-white"
           >
             Sign out

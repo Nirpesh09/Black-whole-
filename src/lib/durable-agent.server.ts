@@ -221,12 +221,68 @@ async function httpFetch(url: string): Promise<string> {
   if (!hostAllowed(url)) {
     throw new Error(`host not allowed: ${url}. Allowed: ${FETCH_ALLOWLIST.join(", ")}`);
   }
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: { "user-agent": "BlackWholeDurableAgent/1.0" },
-  });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}: ${text.slice(0, 200)}`);
+  // Manual redirect handling: every hop must stay on the allowlist, so a
+  // 302 off the allowlist (or to a private address) is refused instead of
+  // followed blindly. The body is capped on the wire, not after res.text().
+  // Residual TOCTOU risk: fetch() re-resolves DNS itself, so the app does
+  // not connect to the exact address checked — a DNS-rebinding host could
+  // pass the allowlist check and resolve privately at fetch time. The
+  // allowlist (public hosts only) is the mitigation; the checked IP is
+  // not pinned.
+  let current = url;
+  let res: Response | null = null;
+  for (let hop = 0; hop < 5; hop++) {
+    const r = await fetch(current, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: { "user-agent": "BlackWholeDurableAgent/1.0" },
+    });
+    const location = r.headers.get("location");
+    if (r.status >= 300 && r.status < 400 && location) {
+      await r.arrayBuffer().catch(() => null); // drain
+      const next = new URL(location, current).toString();
+      if (!hostAllowed(next)) {
+        throw new Error(`redirect target not allowed: ${next}`);
+      }
+      current = next;
+      continue;
+    }
+    res = r;
+    break;
+  }
+  if (!res) throw new Error("too many redirects");
+  // Cap on the wire: read at most 8001 bytes, then stop — a huge body is
+  // never buffered in full.
+  const reader = res.body?.getReader();
+  let text = "";
+  if (reader) {
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 8000) {
+        const keep = 8000 - (total - value.byteLength);
+        if (keep > 0) chunks.push(value.subarray(0, keep));
+        try {
+          await reader.cancel();
+        } catch {
+          /* ignore */
+        }
+        break;
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0));
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    text = new TextDecoder().decode(merged);
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status} from ${current}: ${text.slice(0, 200)}`);
   return text.slice(0, 8000);
 }
 

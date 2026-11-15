@@ -1,45 +1,26 @@
 // Watcher visitor tracker — mounts once at the app root.
-// 1. Tracks every visitor (signed in or not): browser, OS, device, page view.
-// 2. Tracks every page view (route, load time, time on page) across SPA navigations.
+// 1. Checks the ban status for every visitor (no identity data sent).
+// 2. Tracks visits/page views/errors ONLY after the visitor accepts
+//    analytics cookies (same hasAnalyticsConsent() gate as PostHog).
 // 3. Exposes window.__watcherTrackAction(action, meta) for key user actions.
-// 4. Checks ban status — banned visitors see the full-screen BannedScreen.
-// 5. Installs a global error hook that reports JS errors to the Watcher.
 
 import { useEffect, useRef, useState } from "react";
-import { trackVisitor, trackPageView, reportWatcherError } from "@/lib/watcher.functions";
+import { trackVisitor, trackPageView, reportWatcherError, checkBanStatus } from "@/lib/watcher.functions";
+import { hasAnalyticsConsent } from "@/components/ads/CookieBanner";
 import { BannedScreen } from "./BannedScreen";
-
-function currentIdentity(): { userId?: string; email?: string; displayName?: string } {
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && /^sb-.*-auth-token$/.test(k)) {
-        const v = JSON.parse(localStorage.getItem(k) || "null");
-        const user = v?.user ?? v?.currentSession?.user;
-        if (user && typeof user.id === "string") {
-          const md = user.user_metadata || {};
-          return {
-            userId: user.id,
-            email: typeof user.email === "string" ? user.email : undefined,
-            displayName:
-              md.display_name || md.full_name || md.name || undefined,
-          };
-        }
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-  return {};
-}
 
 const seenErrors = new Set<string>();
 let sessionId: string | null = null;
+// Analytics consent gate (12.2): no visit, page view, action, or error
+// is sent until the visitor accepts analytics cookies. The ban check is
+// separate and runs regardless — it sends no identity data.
+let analyticsAllowed = false;
 let errorCount = 0;
 const MAX_ERRORS_PER_LOAD = 8;
 
 function sendError(errorType: "js_error" | "api_error" | "crash", message: string, stack?: string) {
   try {
+    if (!analyticsAllowed) return;
     if (errorCount >= MAX_ERRORS_PER_LOAD) return;
     const key = `${errorType}|${message}`.slice(0, 300);
     if (seenErrors.has(key)) return;
@@ -76,7 +57,7 @@ function measureLoadTime(): number | undefined {
 
 function sendPageView(path: string, durationMs?: number) {
   try {
-    if (!sessionId) return;
+    if (!analyticsAllowed || !sessionId) return;
     const loadMs = durationMs === undefined ? measureLoadTime() : undefined;
     trackPageView({ data: {
       sessionId,
@@ -134,28 +115,48 @@ export function VisitorTracker() {
     if (installed.current) return;
     installed.current = true;
 
-    // 1. Track this visit (identity hints help the admin Users page show names).
-    const ident = currentIdentity();
-    trackVisitor({ data: {
-      userAgent: navigator.userAgent,
-      url: location.href,
-      userId: ident.userId,
-      displayName: ident.displayName,
-      userEmail: ident.email,
-    } })
-      .then((res: unknown) => {
-        const r = res as { sessionId?: string; banned?: boolean; banReason?: string | null; expiresAt?: string | null };
-        if (r?.sessionId) {
-          sessionId = r.sessionId;
-          window.__watcherSessionId = r.sessionId;
-        }
-        if (r?.banned) setBan({ reason: r.banReason || "Restricted by Watcher", expiresAt: r.expiresAt || null });
-        // First page view once we have a session.
-        onRouteChange();
+    // 1. Ban check — runs for every visitor, with or without analytics
+    // consent. It sends no identity data: the server derives the IP hash
+    // from the request and resolves the account from the session itself.
+    checkBanStatus()
+      .then((r: unknown) => {
+        const res = r as { banned?: boolean; reason?: string | null; expiresAt?: string | null };
+        if (res?.banned) setBan({ reason: res.reason || "Restricted by Watcher", expiresAt: res.expiresAt || null });
       })
       .catch(() => {});
 
-    // 2. SPA route tracking.
+    // 2. Analytics tracking — only after the visitor accepts analytics
+    // cookies (same gate as PostHog). Consent granted later in the
+    // session starts tracking then; revoking it stops further sends.
+    const startTracking = () => {
+      if (sessionId) return; // already tracking
+      analyticsAllowed = true;
+      // Audit 2.1: no identity is sent — the server resolves it from the
+      // session. (currentIdentity() was removed with the client-supplied
+      // userId/displayName/userEmail fields.)
+      trackVisitor({ data: {
+        userAgent: navigator.userAgent,
+        url: location.href,
+      } })
+        .then((res: unknown) => {
+          const r = res as { sessionId?: string };
+          if (r?.sessionId) {
+            sessionId = r.sessionId;
+            window.__watcherSessionId = r.sessionId;
+          }
+          // First page view once we have a session.
+          onRouteChange();
+        })
+        .catch(() => {});
+    };
+    if (hasAnalyticsConsent()) startTracking();
+    const onConsent = () => {
+      if (hasAnalyticsConsent()) startTracking();
+      else analyticsAllowed = false;
+    };
+    window.addEventListener("warp:consent", onConsent);
+
+    // 3. SPA route tracking.
     patchHistory();
     window.addEventListener("popstate", onRouteChange);
     // Fallback poll for router-driven changes that bypass history patching.
@@ -177,10 +178,10 @@ export function VisitorTracker() {
       }
     });
 
-    // 3. Global action helper.
+    // 4. Global action helper.
     window.__watcherTrackAction = (action: string, meta?: Record<string, unknown>) => {
       try {
-        if (!sessionId) return;
+        if (!analyticsAllowed || !sessionId) return;
         // Dynamically import to avoid circulars; watcher.functions is client-safe (server fns).
         import("@/lib/watcher.functions").then((m) => {
           m.trackAction({ data: { sessionId: sessionId as string, action: action.slice(0, 100), path: location.pathname.slice(0, 300), meta: meta ? JSON.stringify(meta).slice(0, 2000) : undefined } }).catch(() => {});
@@ -190,7 +191,7 @@ export function VisitorTracker() {
       }
     };
 
-    // 4. Global error hooks → Watcher.
+    // 5. Global error hooks → Watcher (analytics-consented only, via sendError).
     const onError = (e: ErrorEvent) => {
       sendError("js_error", e.message || "Unknown JS error", e.error?.stack);
     };
@@ -205,6 +206,7 @@ export function VisitorTracker() {
     return () => {
       clearInterval(poll);
       window.removeEventListener("popstate", onRouteChange);
+      window.removeEventListener("warp:consent", onConsent);
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
     };

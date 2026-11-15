@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
@@ -25,12 +26,15 @@ export const startCodexLogin = createServerFn({ method: "POST" })
       });
       const text = await res.text();
       if (!res.ok) {
+        // Provider error text is logged server-side only — the client gets
+        // a generic message, never raw upstream text.
+        console.error("[codex-login] device-code request failed:", res.status, text.slice(0, 200));
         return {
           ok: false as const,
           error:
             res.status === 403
               ? "OpenAI blocked this request (bot protection on the Codex device-login endpoint). Sign-in with ChatGPT is not available from a server; paste an OpenAI API key instead."
-              : `OpenAI returned ${res.status}: ${text.slice(0, 200)}`,
+              : "OpenAI sign-in failed. Try again in a moment.",
         };
       }
       const json = JSON.parse(text) as {
@@ -42,13 +46,14 @@ export const startCodexLogin = createServerFn({ method: "POST" })
       };
       return { ok: true as const, ...json };
     } catch (e) {
-      return { ok: false as const, error: e instanceof Error ? e.message : String(e) };
+      console.error("[codex-login] device-code request threw:", e);
+      return { ok: false as const, error: "OpenAI sign-in failed. Try again in a moment." };
     }
   });
 
 export const pollCodexLogin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { deviceCode: string }) => d)
+  .inputValidator(z.object({ deviceCode: z.string().min(1).max(200) }).parse)
   .handler(async ({ data }) => {
     const res = await fetch("https://auth.openai.com/oauth/token", {
       method: "POST",
@@ -60,6 +65,9 @@ export const pollCodexLogin = createServerFn({ method: "POST" })
       }),
     });
     const text = await res.text();
-    if (!res.ok) return { ok: false as const, error: `${res.status}: ${text.slice(0, 200)}` };
+    if (!res.ok) {
+      console.error("[codex-login] token poll failed:", res.status, text.slice(0, 200));
+      return { ok: false as const, error: "OpenAI sign-in failed. Try again in a moment." };
+    }
     return { ok: true as const, token: text.slice(0, 4000) };
   });

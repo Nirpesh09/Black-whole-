@@ -17,6 +17,8 @@ import { classifyRoute, routeRequest, noteProviderFailure, noteProviderSuccess }
 import { getModelProvider } from "@/lib/ai-gateway.server";
 import { ok, err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 
 type Attempt = {
   provider: string;
@@ -49,6 +51,13 @@ async function authorize(request: Request): Promise<Response | null> {
 async function run(request: Request): Promise<Response> {
   const denied = await authorize(request);
   if (denied) return denied;
+
+  // Shared limit (10/min, like the other AI entry points): one probe walks
+  // the whole provider chain with a live model call per candidate, so an
+  // unguarded caller could burn provider spend by hammering this route.
+  sweepRateLimitBuckets();
+  const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "router-check" });
+  if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
   const isGet = request.method === "GET";
   let prompt = "";
@@ -128,11 +137,14 @@ async function run(request: Request): Promise<Response> {
       served = { provider, text: trimmed };
       break;
     } catch (e) {
+      // Raw provider/DB error text never reaches the client — it is logged
+      // server-side and the attempt carries only a generic failure marker.
+      console.error(`[router-check] provider "${provider}" probe failed:`, e instanceof Error ? e.message : e);
       attempts.push({
         provider,
         ok: false,
         ms: Date.now() - started,
-        error: e instanceof Error ? e.message.slice(0, 240) : "failed",
+        error: "provider_error",
       });
       noteProviderFailure(provider);
     }

@@ -163,6 +163,30 @@ export const requestPasswordResetSecure = createServerFn({ method: "POST" })
     z.object({ email: z.string().trim().toLowerCase().email() }).parse(data),
   )
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
+    // Rate limits (audit 2.4): the old code had none here, so anyone could
+    // trigger unlimited reset emails for any address — inbox flooding +
+    // Resend spend. Per-IP (10/min, same as sign-up) AND per-email
+    // (5/15 min via the shared limiter, keyed on the address). Still
+    // answers { ok: true } when throttled, so the form can't be used to
+    // probe which emails exist or whether a limit tripped.
+    const { ipRateLimited, clientIp } = await import("./auth-guard.server");
+    const ip = clientIp(getRequest().headers);
+    if (await ipRateLimited(ip, 10, 60)) return { ok: true };
+    try {
+      const { checkRateLimitShared } = await import("./rate-limit-shared.server");
+      const emailVerdict = await checkRateLimitShared(getRequest(), {
+        scope: "password-reset-email",
+        identity: `email:${data.email}`,
+        limit: 5,
+        windowMs: 15 * 60_000,
+      });
+      if (!emailVerdict.ok) return { ok: true };
+    } catch (e) {
+      // The shared limiter fails open to in-memory when its store is
+      // missing; the IP limit above still applies. Never block a real
+      // reset on a limiter error — log and continue.
+      console.error("[password-reset] email throttle check failed", e);
+    }
     const redirectTo = `${process.env.SITE_URL || "https://blackwhole.online"}/reset-password`;
     let sent = false;
     try {

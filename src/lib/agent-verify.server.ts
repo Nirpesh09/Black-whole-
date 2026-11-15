@@ -110,6 +110,39 @@ function analyzeForms(html: string): { issues: string[]; notes: string[] } {
   return { issues, notes };
 }
 
+/** Read at most maxBytes from a response body, on the wire. */
+async function readCappedText(res: Response, maxBytes: number): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      // Keep only the first maxBytes; stop reading so a huge body is
+      // never buffered in full.
+      const keep = maxBytes - (total - value.byteLength);
+      if (keep > 0) chunks.push(value.subarray(0, keep));
+      try {
+        await reader.cancel();
+      } catch {
+        /* ignore */
+      }
+      break;
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
 async function fetchPage(
   base: string,
   path: string,
@@ -124,14 +157,36 @@ async function fetchPage(
     return { html: "", status: 0, error: `blocked URL: ${joined}` };
   }
   try {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0; +https://blackwhole.online)",
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(12_000),
-    });
-    const html = (await res.text()).slice(0, 400_000);
+    // Manual redirect handling: every hop is re-validated by
+    // safeWebsiteUrl, so a 302 to a private/internal address (e.g. cloud
+    // metadata) is refused instead of followed blindly. The body is
+    // capped on the wire, not after res.text().
+    // Residual TOCTOU risk: fetch() re-resolves DNS itself, so the app
+    // does not connect to the exact address safeWebsiteUrl checked — a
+    // DNS-rebinding host could pass the check and resolve privately at
+    // fetch time. Pinning the checked IP (fetch by IP + Host header) was
+    // not done here; the check + per-hop re-validation is the mitigation.
+    let current = url.toString();
+    let res: Response | null = null;
+    for (let hop = 0; hop < 5; hop++) {
+      const r = await fetch(current, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; WarpAgent/1.0; +https://blackwhole.online)",
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(12_000),
+      });
+      const location = r.headers.get("location");
+      if (r.status >= 300 && r.status < 400 && location) {
+        await r.arrayBuffer().catch(() => null); // drain
+        current = (await safeWebsiteUrl(new URL(location, current).toString())).toString();
+        continue;
+      }
+      res = r;
+      break;
+    }
+    if (!res) return { html: "", status: 0, error: "too many redirects" };
+    const html = await readCappedText(res, 400_000);
     return { html, status: res.status };
   } catch (err) {
     return { html: "", status: 0, error: err instanceof Error ? err.message : String(err) };

@@ -35,9 +35,44 @@ export const CUSTOM_AD_SCRIPT_SRC: string = (import.meta.env.VITE_AD_CUSTOM_SCRI
 export const CUSTOM_AD_SLOT_ID: string = (import.meta.env.VITE_AD_CUSTOM_SLOT_ID ?? "").trim();
 export const CUSTOM_AD_GLOBAL: string = (import.meta.env.VITE_AD_CUSTOM_GLOBAL ?? "").trim();
 
+/**
+ * Hosts a custom ad-network loader may come from. Anything else is refused:
+ * VITE_AD_CUSTOM_SCRIPT_SRC is an env var, and a mis-set or compromised
+ * value must never turn into arbitrary JavaScript on every page. Only the
+ * loader hosts of the networks this module documents are allowed, over
+ * https, including their subdomains.
+ *
+ *   Monetag   libtl.com
+ *   Adsterra  profitableratecpm.com
+ *   Infolinks resources.infolinks.com
+ *   Media.net context.media.net
+ *
+ * A direct-sponsor loader on any other host is NOT allowed by this list —
+ * add its host here deliberately (and only its host) if one is ever used.
+ */
+const ALLOWED_CUSTOM_AD_SCRIPT_HOSTS = [
+  "libtl.com",
+  "profitableratecpm.com",
+  "resources.infolinks.com",
+  "context.media.net",
+] as const;
+
+export function isAllowedCustomAdScriptSrc(src: string): boolean {
+  if (!src) return true; // no loader configured — nothing to check
+  let url: URL;
+  try {
+    url = new URL(src);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  const host = url.hostname.toLowerCase();
+  return ALLOWED_CUSTOM_AD_SCRIPT_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
 /** True when the custom provider has enough configuration to render anything. */
 export function isCustomAdConfigured(): boolean {
-  return AD_PROVIDER === "custom" && CUSTOM_AD_SLOT_ID !== "";
+  return AD_PROVIDER === "custom" && CUSTOM_AD_SLOT_ID !== "" && isAllowedCustomAdScriptSrc(CUSTOM_AD_SCRIPT_SRC);
 }
 
 /**
@@ -50,6 +85,15 @@ export function loadCustomAdScript(): Promise<void> {
   if (typeof document === "undefined") return Promise.resolve();
   if (loaderPromise) return loaderPromise;
   if (!CUSTOM_AD_SCRIPT_SRC) return Promise.resolve();
+  if (!isAllowedCustomAdScriptSrc(CUSTOM_AD_SCRIPT_SRC)) {
+    // Fail closed: never inject a loader from an unlisted host. The slot
+    // stays empty (isCustomAdConfigured() is false) instead of running
+    // arbitrary third-party JavaScript.
+    console.warn(
+      `[ad-network] refusing to load custom ad script from unlisted host: ${CUSTOM_AD_SCRIPT_SRC}`,
+    );
+    return Promise.resolve();
+  }
 
   loaderPromise = new Promise<void>((resolve) => {
     const existing = document.querySelector<HTMLScriptElement>(

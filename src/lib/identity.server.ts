@@ -66,7 +66,14 @@ export async function resolveIdentity(userId: string): Promise<RawIdentity | nul
   const [{ data: profile }, roleRes, isAdminRes] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("display_name, username, avatar_url, plan, auth_provider, is_owner, staff_tier")
+      // NOTE: `plan` is deliberately NOT selected here. The plan is never
+      // read from profiles (3.2 Critical: the column was user-writable);
+      // it comes from resolveUserPlan, which derives it from subscriptions
+      // only. The staff ticks below are trigger-frozen for non-service
+      // roles (migration 20261115000002), and staff_role() is the primary
+      // source — the profile columns are only a fallback for rows the
+      // staff tables have not caught up with.
+      .select("display_name, username, avatar_url, auth_provider, is_owner, staff_tier")
       .eq("id", userId)
       .maybeSingle(),
     // platform_owners + user_roles, the existing source of truth for staff.
@@ -80,7 +87,6 @@ export async function resolveIdentity(userId: string): Promise<RawIdentity | nul
     display_name?: string | null;
     username?: string | null;
     avatar_url?: string | null;
-    plan?: string | null;
     auth_provider?: string | null;
     is_owner?: boolean | null;
     staff_tier?: string | null;
@@ -96,13 +102,15 @@ export async function resolveIdentity(userId: string): Promise<RawIdentity | nul
             isAdmin
           ? "admin"
           : null;
-  // One plan everywhere: the effective plan (profiles.plan backed by the
-  // subscriptions table, so a paid subscription is honoured even when the
-  // profile row is stale) — never the raw row, which is how the chat
-  // bubble could read "Free" while the workspace menu read "Pro".
-  // An owner with no paid plan recorded is the owner plan, not Free.
+  // One plan everywhere: the effective plan from subscriptions only
+  // (resolveUserPlan) — never the profiles row, which is how the chat
+  // bubble could read "Free" while the workspace menu read "Pro". A
+  // resolveUserPlan failure falls back to "free", never to a stored
+  // profile value: a billing read that fails must never grant a paid
+  // plan. An owner with no paid plan recorded is the owner plan, not
+  // Free.
   const { resolveUserPlan } = await import("@/lib/credits.server");
-  const effectivePlan = await resolveUserPlan(userId).catch(() => row.plan ?? "free");
+  const effectivePlan = await resolveUserPlan(userId).catch(() => "free");
   const plan =
     tick === "owner"
       ? effectivePlan !== "free"

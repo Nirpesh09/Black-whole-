@@ -7,12 +7,19 @@
  * a monthly credit allotment and anyone can top up. Connecting your own
  * provider key stays available as an opt-in under Settings → AI Providers.
  *   free    — 25 build credits a month.
- *   pro     — $9/mo, 300 build credits a month.
- *   premium — $14/mo, 1,000 build credits a month.
+ *   pro     — ₹799 one-time for 1 month, 300 build credits a month.
+ *   premium — ₹1,499 one-time for 1 month, 1,000 build credits a month.
  *   ultra   — above Premium; Fable models (Fable 5 / 5.1 / 5.2) in the
  *             prompt bar, about $2 of Fable use a month. The Ultra plan
  *             has no catalogue entry yet (no price set) — it is granted
  *             by plan value ("ultra") or staff, not sold here.
+ *
+ * Prices: `inr` is what the pay button actually charges (Razorpay, one-time
+ * INR, audit 7.6). `price`/`amount` are the legacy USD Stripe-fallback
+ * amounts, kept only because the Stripe fallback rail still bills in USD —
+ * never show them as the price. The Razorpay catalogue in
+ * razorpay.server.ts is the server-side source of truth; keep `inr` in
+ * sync with it (pro ₹799, premium ₹1,499).
  */
 
 export type PlanId = "free" | "pro" | "premium" | "ultra";
@@ -23,6 +30,10 @@ export type WarpPlan = {
   price: number;
   /** Stripe-facing amount in cents. */
   amount: number;
+  /** True price in whole rupees (Razorpay one-time charge). Shown to users. */
+  inr: number;
+  /** True price in INR paise (matches RAZORPAY_CATALOGUE). */
+  inrPaise: number;
   tagline: string;
   features: string[];
   highlight?: string;
@@ -68,6 +79,8 @@ export const WARP_PLANS: WarpPlan[] = [
     name: "Free",
     price: 0,
     amount: 0,
+    inr: 0,
+    inrPaise: 0,
     tagline: "Start building — no API key, no card.",
     features: [
       "25 build credits every month",
@@ -82,6 +95,8 @@ export const WARP_PLANS: WarpPlan[] = [
     name: "Pro",
     price: 9,
     amount: 900,
+    inr: 799,
+    inrPaise: 79_900,
     tagline: "Everything you need to ship for real.",
     highlight: "Most popular",
     features: [
@@ -98,6 +113,8 @@ export const WARP_PLANS: WarpPlan[] = [
     name: "Premium",
     price: 14,
     amount: 1400,
+    inr: 1499,
+    inrPaise: 149_900,
     tagline: "The most building capacity Black Whole offers.",
     highlight: "Most powerful",
     features: [

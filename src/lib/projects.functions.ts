@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { sanitizeUserText } from "@/lib/ai-errors";
 
 /** Stored pre-redesign error messages embedded the serving backend and
@@ -39,6 +41,37 @@ function slugify(input: string) {
     .slice(0, 40) || "site";
 }
 
+/** Free-plan website cap (plans.ts: free includes "3 websites"). */
+export const FREE_PROJECT_LIMIT = 3;
+
+/**
+ * True when the caller may read this project: the owner, or an accepted
+ * collaborator (RLS policy "Collaborators read shared projects" agrees —
+ * this is the explicit handler-side check so a missing or misapplied
+ * policy cannot turn the endpoint into a cross-user read).
+ */
+async function canReadProject(
+  supabase: SupabaseClient<Database>,
+  projectId: string,
+  userId: string,
+): Promise<boolean> {
+  const { data: owned } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("id", projectId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (owned) return true;
+  const { data: shared } = await supabase
+    .from("project_collaborators")
+    .select("id")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .eq("status", "accepted")
+    .maybeSingle();
+  return !!shared;
+}
+
 export const createProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { prompt: string }) =>
@@ -46,6 +79,23 @@ export const createProject = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    // Free-plan limit: 3 websites (plans.ts). Paid plans and the owner
+    // (resolveIdentity reports the owner as premium) are unlimited.
+    // Counted on the projects table, so imports and game-linked projects
+    // count toward the same 3.
+    const { resolveIdentity } = await import("@/lib/identity.server");
+    const identity = await resolveIdentity(userId).catch(() => null);
+    if ((identity?.plan ?? "free") === "free") {
+      const { count } = await supabase
+        .from("projects")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId);
+      if ((count ?? 0) >= FREE_PROJECT_LIMIT) {
+        throw new Error(
+          "The Free plan includes up to 3 websites. Upgrade to Pro to create more.",
+        );
+      }
+    }
     const { data: project, error } = await supabase
       .from("projects")
       .insert({
@@ -72,14 +122,25 @@ export const getProject = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
-    const { data: project, error } = await supabase
+    const { supabase, userId } = context;
+    // Explicit owner filter first; accepted collaborators may read a
+    // shared project too (canReadProject). RLS is the backstop, not the
+    // only check — the old code selected by id alone.
+    const { data: owned } = await supabase
+      .from("projects")
+      .select("*")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (owned) return owned;
+    if (!(await canReadProject(supabase, data.id, userId))) return null;
+    const { data: shared, error } = await supabase
       .from("projects")
       .select("*")
       .eq("id", data.id)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return project;
+    return shared;
   });
 
 export const listProjects = createServerFn({ method: "GET" })
@@ -115,7 +176,11 @@ export const getMessages = createServerFn({ method: "GET" })
     z.object({ projectId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
+    // Explicit access check: owner or accepted collaborator (RLS policy
+    // "Collaborators read shared messages" agrees). The old code selected
+    // by project_id alone.
+    if (!(await canReadProject(supabase, data.projectId, userId))) return [];
     const { data: messages } = await supabase
       .from("messages")
       .select("*")

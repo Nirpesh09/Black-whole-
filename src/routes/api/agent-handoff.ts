@@ -19,6 +19,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getAgentRun, updateAgentRun } from "@/lib/agent-runs.server";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { readJsonBody } from "@/lib/api";
 
 const json = (body: unknown, status = 200) =>
@@ -35,6 +37,17 @@ export const Route = createFileRoute("/api/agent-handoff")({
             data: { user },
           } = await supabase.auth.getUser();
           if (!user) return json({ error: "unauthorized" }, 401);
+
+          // Cheap call, but unauthenticated-adjacent volume still gets a
+          // per-account budget (30/min) so a loop cannot hammer the lease.
+          sweepRateLimitBuckets();
+          const verdict = await checkRateLimitShared(request, {
+            limit: 30,
+            windowMs: 60_000,
+            scope: "agent-handoff",
+            identity: user.id,
+          });
+          if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
           const raw = await readJsonBody<{ runId?: string }>(request);
           if (!raw.ok) return raw.response;

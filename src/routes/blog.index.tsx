@@ -56,7 +56,7 @@ function BlogIndex() {
     >
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
       <div className="grid gap-4">
         {BLOG_POSTS.map((post) => (

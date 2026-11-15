@@ -515,8 +515,12 @@ export function GameWorkspace({
                 key={previewNonce}
                 title={game?.title ?? projectName}
                 srcDoc={renderedHtml}
-                // Same sandbox permissions as the public player route /play/$gameId
-                sandbox="allow-scripts allow-pointer-lock allow-same-origin"
+                // Same sandbox permissions as the public player route /play/$gameId.
+                // No allow-same-origin: the framed game is AI-generated HTML, so
+                // it must stay a unique opaque origin and never read the parent
+                // page, localStorage or session tokens. Pointer lock works
+                // without same-origin.
+                sandbox="allow-scripts allow-pointer-lock"
                 className="h-full w-full border-0 bg-[#0c0c0c]"
               />
             ) : (

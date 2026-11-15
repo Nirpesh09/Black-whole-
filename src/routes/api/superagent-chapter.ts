@@ -10,6 +10,9 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { readJsonBody } from "@/lib/api";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
+import { rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import {
   generateChapterSummary,
   getRelevantChapters,
@@ -43,9 +46,21 @@ export const Route = createFileRoute("/api/superagent-chapter")({
       POST: async ({ request }: { request: Request }) => {
         const userId = await authedUserId(request);
         if (!userId) return new Response("Unauthorized", { status: 401 });
-        const body = (await request.json().catch(() => null)) as {
-          threadId?: string;
-        } | null;
+        // Chapter generation runs a model call, so it gets a per-account
+        // budget (10/min) on top of nothing else guarding this route.
+        sweepRateLimitBuckets();
+        const verdict = await checkRateLimitShared(request, {
+          limit: 10,
+          windowMs: 60_000,
+          scope: "superagent-chapter",
+          identity: userId,
+        });
+        if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
+        // readJsonBody caps the body at 1 MB (the old request.json() had
+        // no size cap).
+        const parsed = await readJsonBody<{ threadId?: string }>(request);
+        if (!parsed.ok) return parsed.response;
+        const body = parsed.body;
         const threadId = body?.threadId?.trim();
         if (!threadId)
           return Response.json({ ok: false, error: "threadId required" }, { status: 400 });

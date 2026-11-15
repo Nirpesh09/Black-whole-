@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ULTRA_MONTHLY_CREDITS } from "./plans";
 
 /**
@@ -143,7 +144,10 @@ export const updateProfile = createServerFn({ method: "POST" })
       .eq("id", userId)
       .select()
       .single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[user] updateProfile failed:", error.message);
+      throw new Error("Could not save your profile.");
+    }
     return profile;
   });
 
@@ -203,7 +207,9 @@ export const getUsageStats = createServerFn({ method: "GET" })
       const { resolveUserPlan } = await import("@/lib/credits.server");
       effectivePlan = await resolveUserPlan(userId);
     } catch {
-      /* keep the profile plan */
+      // Fail closed (audit 3.2): never fall back to the profile plan —
+      // a stale self-promoted row must not resurrect paid access here.
+      effectivePlan = "free";
     }
     const ultraBalance =
       (creditsRes.data as { ultra_balance?: number } | null)?.ultra_balance ?? 0;
@@ -465,10 +471,14 @@ export const ownerGrantCredits = createServerFn({ method: "POST" })
 
 export const ownerSetUserPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  // "ultra" is settable here so the owner can grant the Ultra plan (the
-  // Fable gate reads profiles.plan === "ultra" — see hasFableAccess).
+  // "ultra" is settable here so the owner can grant the Ultra plan.
   // There is no priced Ultra tier in the catalogue yet; this is a grant,
   // not a sale.
+  // Audit 3.2: plan is derived server-side from `subscriptions` only
+  // (resolveUserPlan), so the grant MUST be mirrored there — a
+  // profiles-only write is no longer honoured. Same mapping as
+  // setUserPlan: a grant is an active subscription with no expiry
+  // (current_period_end NULL = admin grant); "free" cancels it.
   .inputValidator((d: { targetUserId: string; plan: "free" | "pro" | "premium" | "ultra" }) =>
     z.object({ targetUserId: z.string().uuid(), plan: z.enum(["free", "pro", "premium", "ultra"]) }).parse(d),
   )
@@ -476,6 +486,15 @@ export const ownerSetUserPlan = createServerFn({ method: "POST" })
     await assertOwner(context as never);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("profiles").update({ plan: data.plan }).eq("id", data.targetUserId);
+    await supabaseAdmin.from("subscriptions").upsert(
+      {
+        user_id: data.targetUserId,
+        plan: data.plan,
+        status: data.plan === "free" ? "canceled" : "active",
+        current_period_end: null,
+      },
+      { onConflict: "user_id" },
+    );
     return { ok: true };
   });
 
@@ -484,18 +503,252 @@ export const ownerSetUserPlan = createServerFn({ method: "POST" })
  *
  * Self-service on purpose: both the App Store and Google Play require it, and
  * a privacy policy that promises deletion is only true if the button exists.
- * Deleting the auth user cascades to every table keyed on auth.users(id)
- * (profiles, projects, messages, credits, keys), so it is a real delete and
- * not a flag. The caller can only ever delete themselves — the id comes from
- * the verified session, never from the request body.
+ * The caller can only ever delete themselves — the id comes from the verified
+ * session, never from the request body.
+ *
+ * Order matters: cleanup runs first, while the user row still exists, and
+ * deleteUser runs last — its FK cascades then remove the remaining rows
+ * (profiles, projects, messages, credits, keys). What the cascades do NOT
+ * cover is deleted here explicitly:
+ * - Published sites + games are unpublished first. The public site is
+ *   served from the projects row, so clearing published/published_html
+ *   takes the live URL down even if the row delete were ever delayed.
+ *   (The Cloudflare worker that serves /p/<slug> lives outside this
+ *   repo — if it ever caches HTML elsewhere, that cache is a live-app
+ *   item to verify with a test-account delete.)
+ * - Storage objects are never cascade-deleted by Supabase, so every
+ *   object under the user's own prefixes is removed (avatars, screenshots,
+ *   project-assets, war-room attachments, game thumbnails).
+ * - Watcher rows do not cascade: visitor_sessions is ON DELETE SET NULL
+ *   and watcher_bans.user_id has no ON DELETE action at all, so a ban row
+ *   would make deleteUser fail outright. Sessions, their errors, and the
+ *   user's bans are deleted explicitly.
+ * - War-room messages + person row are keyed by email/display name, not
+ *   by user id, so they are removed by email match.
+ * - Payment customers: Razorpay creates no customer objects (Orders API
+ *   only), so there is nothing to close there. A Stripe customer exists
+ *   only if the Stripe-fallback checkout was used; its id lives on the
+ *   subscriptions row (which cascades), but the Stripe-side customer is
+ *   NOT deleted here — no Stripe secret is available to this function.
+ *   That is a manual/dashboard step (see the audit status file).
+ *
+ * Every cleanup step is best-effort and logged server-side: a cleanup
+ * failure never blocks the account delete itself, and the outcome is
+ * reported in the return value so the UI (and the owner, via logs) can
+ * see what was left behind.
  */
 export const deleteMyAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  // Takes no input by design (the id always comes from the verified
+  // session). The empty-object validator keeps the existing
+  // `deleteAccount({ data: {} })` call site type-correct.
+  .inputValidator((_d: unknown) => z.object({}).parse(_d))
   .handler(async ({ context }) => {
     const { userId } = context;
     if (!userId) throw new Error("Not signed in");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const warnings: string[] = [];
+    let sitesUnpublished = 0;
+    let gamesUnpublished = 0;
+    let storageRemoved = 0;
+    let watcherRemoved = 0;
+    let roomRemoved = 0;
+
+    const fail = (area: string, e: unknown) => {
+      console.error(`[deleteMyAccount] ${area} cleanup failed:`, e instanceof Error ? e.message : e);
+      warnings.push(area);
+    };
+
+    // The user's email: matches watcher_bans.user_email and the war-room
+    // person row (keyed by email).
+    let email: string | null = null;
+    try {
+      const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+      email = data?.user?.email ?? null;
+    } catch (e) {
+      fail("load-user", e);
+    }
+
+    // Remove every object under one Storage prefix (paged, bounded).
+    const removePrefix = async (bucket: string, prefix: string) => {
+      let offset = 0;
+      for (let page = 0; page < 5; page++) {
+        const { data, error } = await supabaseAdmin.storage
+          .from(bucket)
+          .list(prefix, { limit: 1000, offset });
+        if (error) throw error;
+        const items = (data ?? []).filter((o: { name?: string }) => o.name);
+        if (!items.length) return;
+        const paths = items.map((o: { name: string }) => `${prefix}/${o.name}`);
+        const { error: rmErr } = await supabaseAdmin.storage.from(bucket).remove(paths);
+        if (rmErr) throw rmErr;
+        storageRemoved += paths.length;
+        if (items.length < 1000) return;
+        offset += 1000;
+      }
+    };
+
+    // 1. Unpublish sites and games; drop their stored files.
+    try {
+      const { data: projects, error: pErr } = await supabaseAdmin
+        .from("projects")
+        .select("id")
+        .eq("user_id", userId);
+      if (pErr) throw pErr;
+      const projectIds = (projects ?? []).map((p: { id: string }) => p.id);
+      const { data: published, error: pubErr } = await supabaseAdmin
+        .from("projects")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("published", true);
+      if (pubErr) throw pubErr;
+      const publishedIds = (published ?? []).map((p: { id: string }) => p.id);
+      if (publishedIds.length) {
+        const { error } = await supabaseAdmin
+          .from("projects")
+          .update({ published: false, published_html: null, status: "draft" })
+          .in("id", publishedIds);
+        if (error) throw error;
+        sitesUnpublished = publishedIds.length;
+      }
+      for (const pid of projectIds) {
+        await removePrefix("project-assets", pid);
+      }
+      const { data: games, error: gErr } = await supabaseAdmin
+        .from("games")
+        .select("id")
+        .eq("user_id", userId);
+      if (gErr) throw gErr;
+      const gameIds = (games ?? []).map((g: { id: string }) => g.id);
+      if (gameIds.length) {
+        const { error } = await supabaseAdmin
+          .from("games")
+          .update({ published: false, status: "draft" })
+          .in("id", gameIds);
+        if (error) throw error;
+        gamesUnpublished = gameIds.length;
+        const thumbPaths = gameIds.map((id) => `game-thumbs/${id}.jpg`);
+        const { error: rmErr } = await supabaseAdmin.storage.from("avatars").remove(thumbPaths);
+        if (rmErr) throw rmErr;
+        storageRemoved += thumbPaths.length;
+      }
+    } catch (e) {
+      fail("sites-and-games", e);
+    }
+
+    // 2. The user's own Storage objects.
+    try {
+      await removePrefix("avatars", userId);
+      await removePrefix("screenshots", `agent/${userId}`);
+      await removePrefix("screenshots", `browser/${userId}`);
+    } catch (e) {
+      fail("storage", e);
+    }
+
+    // 3. Watcher rows: sessions, their errors, and the user's bans.
+    // (Errors first: they reference sessions with ON DELETE SET NULL, so
+    // deleting the sessions first would orphan them.)
+    try {
+      // The watcher tables are not in the generated Database types —
+      // use the untyped client for them (same as watcherDb() in
+      // watcher.server.ts). The typed supabaseAdmin would reject the
+      // table names at compile time.
+      const adminDb: SupabaseClient = supabaseAdmin;
+      const { data: sessions, error: sErr } = await adminDb
+        .from("visitor_sessions")
+        .select("id")
+        .eq("user_id", userId);
+      if (sErr) throw sErr;
+      const sessionIds = (sessions ?? []).map((s: { id: string }) => s.id);
+      if (sessionIds.length) {
+        const { error: eErr } = await adminDb
+          .from("watcher_errors")
+          .delete()
+          .in("visitor_id", sessionIds);
+        if (eErr) throw eErr;
+        const { error: dErr, count } = await adminDb
+          .from("visitor_sessions")
+          .delete({ count: "exact" })
+          .in("id", sessionIds);
+        if (dErr) throw dErr;
+        watcherRemoved += count ?? sessionIds.length;
+      }
+      const { error: bErr, count: bCount } = await adminDb
+        .from("watcher_bans")
+        .delete({ count: "exact" })
+        .eq("user_id", userId);
+      if (bErr) throw bErr;
+      watcherRemoved += bCount ?? 0;
+      if (email) {
+        const { error: beErr, count: beCount } = await adminDb
+          .from("watcher_bans")
+          .delete({ count: "exact" })
+          .eq("user_email", email);
+        if (beErr) throw beErr;
+        watcherRemoved += beCount ?? 0;
+      }
+    } catch (e) {
+      fail("watcher", e);
+    }
+
+    // 4. War-room: the person's messages (with their attachments) and
+    // their roster row, matched by email / display name.
+    try {
+      if (email) {
+        const { data: person } = await supabaseAdmin
+          .from("agent_room_people")
+          .select("display_name")
+          .eq("email", email.toLowerCase())
+          .maybeSingle();
+        const authorName = person?.display_name as string | undefined;
+        if (authorName) {
+          const { data: messages, error: mErr } = await supabaseAdmin
+            .from("agent_room_messages")
+            .select("id, attachment_url")
+            .eq("author", authorName);
+          if (mErr) throw mErr;
+          const rows = messages ?? [];
+          const paths = rows
+            .map((m: { attachment_url?: string | null }) => {
+              const url = m.attachment_url ?? "";
+              const marker = "/war-room/";
+              const at = url.indexOf(marker);
+              return at >= 0 ? url.slice(at + marker.length) : "";
+            })
+            .filter(Boolean);
+          if (paths.length) {
+            const { error: rmErr } = await supabaseAdmin.storage.from("war-room").remove(paths);
+            if (rmErr) throw rmErr;
+            storageRemoved += paths.length;
+          }
+          if (rows.length) {
+            const { error: dErr } = await supabaseAdmin
+              .from("agent_room_messages")
+              .delete()
+              .in("id", rows.map((m: { id: string }) => m.id));
+            if (dErr) throw dErr;
+            roomRemoved += rows.length;
+          }
+        }
+        const { error: pErr } = await supabaseAdmin
+          .from("agent_room_people")
+          .delete()
+          .eq("email", email.toLowerCase());
+        if (pErr) throw pErr;
+      }
+    } catch (e) {
+      fail("war-room", e);
+    }
+
+    // 5. The account itself — FK cascades take the remaining rows.
     const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
-    if (error) throw new Error(error.message);
-    return { ok: true as const };
+    if (error) {
+      console.error("[deleteMyAccount] deleteUser failed:", error.message);
+      throw new Error("Could not delete the account.");
+    }
+    return {
+      ok: true as const,
+      cleanup: { sitesUnpublished, gamesUnpublished, storageRemoved, watcherRemoved, roomRemoved, warnings },
+    };
   });
