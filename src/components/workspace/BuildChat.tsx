@@ -245,7 +245,7 @@ function Bubble({
                 {liveActivity.steps.length} step{liveActivity.steps.length === 1 ? "" : "s"}
               </span>
             </button>
-            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback avatarType={botAvatarType} collapsed={!cardOpen} />
+            <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback reasoningShownElsewhere avatarType={botAvatarType} collapsed={!cardOpen} />
           </motion.div>
         ) : awaiting ? (
           <motion.div

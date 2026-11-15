@@ -25,6 +25,17 @@ function reasoningText(parts: AnyPart[]): string {
     .join("");
 }
 
+/** The run's recorded thinking time, when the server wrote one. */
+function thoughtSeconds(parts: AnyPart[]): number | null {
+  for (let i = (parts ?? []).length - 1; i >= 0; i--) {
+    const p = parts[i];
+    if (p?.type === "data-summary" && typeof p.data?.thoughtMs === "number" && p.data.thoughtMs >= 1000) {
+      return Math.max(1, Math.round(p.data.thoughtMs / 1000));
+    }
+  }
+  return null;
+}
+
 function CharCount({ chars }: { chars: number }) {
   const label =
     chars > 999 ? `${(chars / 1000).toFixed(1)}k` : `${chars}`;
@@ -46,6 +57,7 @@ export function ThinkingStream({
   hasActions?: boolean;
 }) {
   const text = reasoningText(parts);
+  const seconds = thoughtSeconds(parts);
   const [open, setOpen] = useState(streaming);
   const [userToggled, setUserToggled] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -84,7 +96,7 @@ export function ThinkingStream({
           <span className="agent-live-label text-[12.5px] font-semibold">Thinking</span>
         ) : (
           <span className="text-[12.5px] font-medium text-muted-foreground group-hover:text-foreground">
-            Thought process
+            {seconds ? `Thought for ${seconds}s` : "Thought process"}
           </span>
         )}
         {streaming && <CharCount chars={text.length} />}

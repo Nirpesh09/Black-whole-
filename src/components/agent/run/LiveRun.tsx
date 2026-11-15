@@ -390,6 +390,7 @@ export function LiveRun({
   timelineFallback = false,
   avatarType = "clover",
   collapsed = false,
+  reasoningShownElsewhere = false,
 }: {
   parts: AnyPart[];
   streaming: boolean;
@@ -412,6 +413,11 @@ export function LiveRun({
    * pass no timeline part and no prop, so their rendering is unchanged.
    */
   timelineFallback?: boolean;
+  /**
+   * The caller already renders the model's reasoning (BuildChat's
+   * ThinkingStream), so the thought block must not repeat it.
+   */
+  reasoningShownElsewhere?: boolean;
 }) {
   const activity = useMemo(() => collectActivity(parts, streaming), [parts, streaming]);
   const { reads, writes, rest, wrotePaths } = useMemo(() => groupSteps(activity), [activity]);
@@ -443,6 +449,8 @@ export function LiveRun({
   // line are the whole live surface.
   const lead = useMemo(() => {
     if (timelineFallback && activity.steps.length === 0) {
+      // One reasoning surface per message: never show the same thoughts twice.
+      if (reasoningShownElsewhere) return "";
       for (const p of parts ?? []) {
         if (p?.type === "reasoning" && typeof p.text === "string" && p.text.trim()) {
           return p.text.trim().slice(0, 600);
@@ -456,7 +464,7 @@ export function LiveRun({
       }
     }
     return "";
-  }, [parts, timelineFallback, activity.steps.length]);
+  }, [parts, timelineFallback, activity.steps.length, reasoningShownElsewhere]);
 
   // Thinking seconds: run start → first real event; ticks live until then.
   const firstTs = activity.steps[0]?.ts;

@@ -68,12 +68,19 @@
 - [ ] Verify authenticated settings and old conversation end-to-end (blocked: managed preview session targets a different backend than the pinned application client)
 
 ## Agent Lovable-level upgrade (2026-11-03)
-- [ ] Preview runtime errors reach the chat with a one-click "Try to fix" that sends the real error to the agent
-- [ ] Plan mode is enforceably read-only (explicit allowlist + execution-time guard)
-- [ ] Settled answers render ordered Markdown (headings, lists, code, links) and an honest result label
-- [ ] Per-message version card: restore earlier build, plus thumbs up/down feedback
-- [ ] Paste and drag-and-drop images/files in the workspace composer reach the agent
-- [ ] Security scan reports measured results and "not tested" instead of blanket passes
+- [x] Preview runtime errors reach the chat with a one-click "Try to fix" that sends the real error to the agent
+- [x] Plan mode is enforceably read-only (explicit allowlist + execution-time guard)
+- [x] Settled answers render ordered Markdown (headings, lists, code, links) and an honest result label
+- [x] Per-message actions: restore earlier build, plus thumbs up/down feedback
+- [x] Paste and drag-and-drop images/files in the workspace composer reach the agent
+- [x] Security scan reports measured results and "not tested" instead of blanket passes
 - [ ] One reasoning disclosure ("Thought for Xs") instead of duplicate thinking surfaces
-- [ ] Preview verification labels static checks honestly; rendered checks only after a real browser run
-- [ ] Resolve system-prompt contradictions (plan approval, clarification limits, first-action order)
+- [x] Preview verification labels static checks honestly; rendered checks only after a real browser run
+- [x] Resolve system-prompt contradictions (plan approval, clarification limits, first-action order)
+- [ ] Verify a live signed-in agent run end-to-end (blocked: app's backend address differs from the managed backend session)
+
+## Pre-launch security audit (2026-11-15)
+- [ ] Audit server routes/functions, auth/sessions, database access rules, payments/credits, AI tools, uploads, integrations, dependencies, headers/CORS, redirects, logging, rate limits, env/secret references
+- [ ] Fix every confirmed Critical/High/Medium finding with minimal root-cause changes; re-run checks after each
+- [ ] Fix the open model_runs public-read finding
+- [ ] Report findings, fixes, can't-verify items and live configuration steps (private AUDIT.md only if gitignored)
