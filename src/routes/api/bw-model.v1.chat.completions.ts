@@ -19,6 +19,7 @@ import { getModelProvider, getModelProviderOptions } from "@/lib/ai-gateway.serv
 import { resolveRoutedModelId } from "@/lib/ai-router.server";
 import { resolveUserPlan } from "@/lib/credits.server";
 import { checkRateLimit, rateLimited } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { err, readJsonBody } from "@/lib/api";
 
 export const MODEL_ALIASES: Record<string, { classHint: "ask" | "edit" | "build" | "deep"; label: string }> = {
@@ -51,7 +52,7 @@ export const Route = createFileRoute("/api/bw-model/v1/chat/completions")({
 
       POST: async ({ request }) => {
         // The verdict is always an object; only a refused verdict limits.
-        const verdict = checkRateLimit(request, { limit: 30, windowMs: 60_000, scope: "bw-model" });
+        const verdict = await checkRateLimitShared(request, { limit: 30, windowMs: 60_000, scope: "bw-model" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const auth = request.headers.get("authorization") ?? "";

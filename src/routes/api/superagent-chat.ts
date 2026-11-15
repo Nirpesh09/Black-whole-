@@ -20,6 +20,7 @@ import { describeAiError } from "@/lib/ai-errors";
 import { checkSiteOnline } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { telegramLinks } from "@/lib/telegram-links.server";
@@ -108,7 +109,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
     handlers: {
       POST: async ({ request }) => {
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "superagent-chat" });
+        const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "superagent-chat" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
         // Visitors on a limited (unverified) gate session must present a valid
         // Turnstile token per request.

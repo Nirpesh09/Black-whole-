@@ -18,6 +18,7 @@ import { z } from "zod";
 import { err, ok, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { runOwnModel } from "@/lib/own-model.server";
 import {
   resolveRoutedModelId,
@@ -93,7 +94,7 @@ export const Route = createFileRoute("/api/own-chat")({
     handlers: {
       POST: async ({ request }) => {
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "own-chat" });
+        const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "own-chat" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
         // Same visitor gate as the other chat routes: a signed-in session
         // with a verified cookie passes; a limited session must present a

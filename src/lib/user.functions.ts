@@ -478,3 +478,24 @@ export const ownerSetUserPlan = createServerFn({ method: "POST" })
     await supabaseAdmin.from("profiles").update({ plan: data.plan }).eq("id", data.targetUserId);
     return { ok: true };
   });
+
+/**
+ * Delete my own account, permanently (audit 12.3).
+ *
+ * Self-service on purpose: both the App Store and Google Play require it, and
+ * a privacy policy that promises deletion is only true if the button exists.
+ * Deleting the auth user cascades to every table keyed on auth.users(id)
+ * (profiles, projects, messages, credits, keys), so it is a real delete and
+ * not a flag. The caller can only ever delete themselves — the id comes from
+ * the verified session, never from the request body.
+ */
+export const deleteMyAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context;
+    if (!userId) throw new Error("Not signed in");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });

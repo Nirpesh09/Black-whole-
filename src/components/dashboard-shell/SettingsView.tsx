@@ -33,6 +33,7 @@ import {
   Keyboard,
   Archive,
   LogOut,
+  Trash2,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -42,7 +43,7 @@ import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
 import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/useSubscription";
-import { updateProfile, getLedger, getReferralInfo, getUsageStats } from "@/lib/user.functions";
+import { updateProfile, getLedger, getReferralInfo, getUsageStats, deleteMyAccount } from "@/lib/user.functions";
 import { SecurityTab } from "@/components/settings/SecurityTab";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -267,6 +268,8 @@ function AccountSection({ mock }: { mock?: SettingsMock }) {
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const deleteAccount = useServerFn(deleteMyAccount);
   const [ghOpen, setGhOpen] = useState(false);
   const ghStatus = useGithubStatus(true);
 
@@ -289,6 +292,25 @@ function AccountSection({ mock }: { mock?: SettingsMock }) {
       toast.error("Could not save");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function removeAccount() {
+    if (deleting) return;
+    const okToDelete = window.confirm(
+      "Delete your account permanently?\n\nThis removes your profile, projects, sites, chats and credit balance. It cannot be undone.",
+    );
+    if (!okToDelete) return;
+    setDeleting(true);
+    try {
+      await deleteAccount({ data: {} });
+      await supabase.auth.signOut().catch(() => null);
+      toast.success("Account deleted");
+      navigate({ to: "/" });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not delete the account");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -364,6 +386,21 @@ function AccountSection({ mock }: { mock?: SettingsMock }) {
         <div className="mt-3 max-w-md">
           <SecurityTab />
         </div>
+      </div>
+
+      <div className="border-t border-border pt-5">
+        <h3 className="text-sm font-medium text-foreground">Delete account</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Permanently removes your profile, projects, sites, chats and credits. This cannot be undone.
+        </p>
+        <button
+          onClick={removeAccount}
+          disabled={deleting}
+          className="mt-3 flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+        >
+          <Trash2 className="h-4 w-4" />
+          {deleting ? "Deleting…" : "Delete my account"}
+        </button>
       </div>
 
       <div className="border-t border-border pt-5">

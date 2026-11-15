@@ -24,6 +24,10 @@ type Finding = {
 export const Route = createFileRoute("/api/watcher-enforce")({
   server: {
     handlers: {
+      // No GET: this endpoint changes state (it bans people). A browser or a
+      // crawler opening the URL must be told the method is wrong instead of
+      // being served the SPA, which looked like a working page and hid the 401.
+      GET: () => err("method_not_allowed", "Method GET is not allowed. POST with x-watch-secret.", 405),
       POST: async ({ request }: { request: Request }) => {
         const expected = process.env.WATCH_SECRET ?? process.env.ROUTER_CHECK_SECRET ?? null;
         if (!expected) return err("not_configured", "No WATCH_SECRET configured.", 503);

@@ -32,6 +32,7 @@ import {
 } from "@/lib/agent-ai.server";
 import { browsePage, safeWebsiteUrl } from "@/lib/web-browse.server";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { err, readJsonBody } from "@/lib/api";
 import { userClientFromRequest } from "@/lib/agent-auth.server";
 import { detectTeachIntent, needsApproval, profileBlock, CLARIFY_THRESHOLD, type LearnedRow } from "@/lib/agent-learning";
@@ -522,7 +523,7 @@ export const Route = createFileRoute("/api/build-chat")({
         await hydratePoolKeys().catch(() => null);
         const internalCall = await guardianSecretOk(request);
         if (!internalCall) {
-          const verdict = checkRateLimit(request, { limit: 10, windowMs: 60_000, scope: "build-chat" });
+          const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "build-chat" });
           if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
         }
         // Visitors on a limited (unverified) gate session must present a valid

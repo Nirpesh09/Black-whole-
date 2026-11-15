@@ -13,6 +13,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
+import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
 import { isFrontierModel } from "@/lib/frontier-models";
 import {
   findDuplicateRegistration,
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/api/agent-register")({
         if (methodError) return methodError;
 
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 10, windowMs: 3_600_000, scope: "agent-register" });
+        const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 3_600_000, scope: "agent-register" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
         const parsed = await readJsonBody<Body>(request, 64 * 1024);

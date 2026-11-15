@@ -27,6 +27,23 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 const BUCKET = "project-assets";
 const MAX_BYTES = 10 * 1024 * 1024;
 
+// SVG is an XML document: an uploaded .svg can carry script. It is never
+// served with a script-friendly content type by Supabase Storage, but it is
+// still a vector we do not need — the agent only uses raster images.
+const BLOCKED_TYPES = new Set(["image/svg+xml", "image/svg", "text/html", "application/xhtml+xml"]);
+
+/** Real type check: the first bytes must match a raster image format. */
+async function looksLikeImage(file: File): Promise<boolean> {
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const b = (i: number) => head[i] ?? 0;
+  const png = b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4e && b(3) === 0x47;
+  const jpg = b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff;
+  const gif = b(0) === 0x47 && b(1) === 0x49 && b(2) === 0x46;
+  const webp = b(0) === 0x52 && b(1) === 0x49 && b(2) === 0x46 && b(3) === 0x46 && b(8) === 0x57 && b(9) === 0x45;
+  const avif = b(4) === 0x66 && b(5) === 0x74 && b(6) === 0x79 && b(7) === 0x70;
+  return png || jpg || gif || webp || avif;
+}
+
 function safeFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "upload";
   const cleaned = base.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").slice(0, 100);
@@ -40,7 +57,7 @@ export const Route = createFileRoute("/api/project-assets")({
         const methodError = assertMethod(request, "POST");
         if (methodError) return methodError;
         sweepRateLimitBuckets();
-        const verdict = checkRateLimit(request, { limit: 20, windowMs: 60_000, scope: "project-assets" });
+        const verdict = await checkRateLimitShared(request, { limit: 20, windowMs: 60_000, scope: "project-assets" });
         if (!verdict.ok)
           return Response.json({ error: "rate_limited" }, { status: 429 });
 
@@ -61,11 +78,16 @@ export const Route = createFileRoute("/api/project-assets")({
         if (!projectId || !(file instanceof File)) {
           return Response.json({ error: "missing_file" }, { status: 400 });
         }
-        if (!file.type.startsWith("image/")) {
+        if (!file.type.startsWith("image/") || BLOCKED_TYPES.has(file.type.toLowerCase())) {
           return Response.json({ error: "images_only" }, { status: 400 });
         }
         if (file.size <= 0 || file.size > MAX_BYTES) {
           return Response.json({ error: "file_too_large" }, { status: 400 });
+        }
+        // The browser-declared type is a hint, never proof: read the magic
+        // bytes so a renamed .svg or .html cannot slip through as "image/png".
+        if (!(await looksLikeImage(file))) {
+          return Response.json({ error: "images_only" }, { status: 400 });
         }
 
         const { data: project } = await supabase

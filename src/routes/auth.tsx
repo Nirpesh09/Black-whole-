@@ -115,7 +115,20 @@ function AuthPage() {
   }, [navigate, target]);
 
 
-  return <GlassAuth redirectTo={target} />;
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <div className="flex-1">
+        <GlassAuth redirectTo={target} />
+      </div>
+      <p className="px-6 pb-6 text-center text-xs text-muted-foreground">
+        By continuing you agree to our{" "}
+        <a href="/terms" className="underline underline-offset-2 hover:text-foreground">Terms of Service</a>{" "}
+        and{" "}
+        <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>, which
+        explain what we store and how to delete your account.
+      </p>
+    </div>
+  );
 }
 
 

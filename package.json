@@ -148,7 +148,8 @@
     }
   },
   "overrides": {
-    "dompurify": "^3.4.17"
+    "dompurify": "^3.4.17",
+    "proxy-addr": "2.0.8"
   },
   "resolutions": {
     "dompurify": "^3.4.17"
