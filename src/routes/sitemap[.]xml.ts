@@ -43,7 +43,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/docs/games", changefreq: "monthly", priority: "0.7" },
           { path: "/guides/how-to-build-a-website-with-ai", lastmod: "2026-09-23", changefreq: "monthly", priority: "0.9" },
           { path: "/guides/vibe-coding-tools", lastmod: "2026-10-07", changefreq: "weekly", priority: "0.95" },
-          { path: "/blog", lastmod: "2026-10-12", changefreq: "weekly", priority: "0.9" },
+          { path: "/blog", lastmod: "2026-11-01", changefreq: "weekly", priority: "0.9" },
           { path: "/blog/vibe-coding-floor-builder-game-agent-superagent", lastmod: "2026-10-30", changefreq: "monthly", priority: "0.8" },
           { path: "/blog/how-to-write-a-website-brief-ai-understands", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },
           { path: "/blog/ai-website-builders-compared-what-to-look-for", lastmod: "2026-10-12", changefreq: "monthly", priority: "0.8" },

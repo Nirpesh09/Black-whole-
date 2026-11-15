@@ -64,8 +64,21 @@ function BlogPostPage() {
     url,
     datePublished: post.datePublished,
     dateModified: post.datePublished,
-    author: { "@type": "Organization", name: "Black Whole", url: "https://blackwhole.online" },
-    publisher: { "@type": "Organization", name: "Black Whole", url: "https://blackwhole.online" },
+    author: {
+      "@type": "Person",
+      name: "Nirpesh",
+      jobTitle: "Founder, Black Whole",
+      url: "https://blackwhole.online/about",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "Black Whole",
+      url: "https://blackwhole.online",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://blackwhole.online/favicon.png",
+      },
+    },
   };
 
   return (
@@ -94,6 +107,15 @@ function BlogPostPage() {
           <Clock className="h-3.5 w-3.5" /> {post.readingMinutes} min read
         </span>
       </div>
+
+      <p className="text-[13.5px]" style={{ color: P.muted }}>
+        By Nirpesh, founder of Black Whole. Published {post.date}. Written from work done on
+        this site and checked against the steps described.{" "}
+        <Link to="/editorial" className="font-semibold underline" style={{ color: P.orange }}>
+          How we write and test articles
+        </Link>
+        .
+      </p>
 
       <AdUnit slot="7391204865" format="auto" className="my-6" />
 
