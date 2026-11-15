@@ -42,6 +42,37 @@ function WatcherDocs() {
         same error are grouped so your inbox isn't spammed.
       </P>
 
+      <H2 id="alert-flow">What happens when an error occurs</H2>
+      <P>
+        An error sets off the same chain every time, with no setup needed on your side:
+      </P>
+      <UL>
+        <li>The error is logged with the page URL and details — JavaScript errors, failed requests, and agent problems all land in the same record.</li>
+        <li>An email goes to the site owner, and the error is queued for the AI agent.</li>
+        <li>Repeat occurrences of the same error are grouped, so a problem that fires a hundred times arrives as one email, not a hundred.</li>
+        <li>The agent investigates and fixes what it can without waiting for you.</li>
+        <li>The Errors tab shows what broke, where, and whether the auto-fix worked.</li>
+      </UL>
+
+      <H2 id="example-storm">A worked example: an error storm</H2>
+      <P>
+        A deploy breaks the checkout button and every visitor who clicks it triggers the same
+        error. Instead of a hundred emails, you get one: the repeats are grouped. The agent is
+        queued on the same error, investigates the broken handler, and attempts a fix. When you
+        open the Errors tab you see the error, the page it happened on, and whether the auto-fix
+        worked — if it did not, the record is still there with the details, ready to hand to the
+        agent as a follow-up.
+      </P>
+
+      <H2 id="risk-score">Reading the risk score</H2>
+      <P>
+        Every visitor carries a risk score in the Visitors tab, next to their IP, browser, device,
+        and page views. The score rises on rapid-fire requests, error spam, and attack signatures.
+        A high-risk visitor is banned automatically — you do not have to watch the tab for it. A
+        low score does not mean the visitor is harmless, only that nothing in their behaviour so
+        far has tripped the signals; the score is a triage aid, not a verdict.
+      </P>
+
       <H2 id="admin">Admin panel</H2>
       <P>Open the Watcher section in your admin panel to see three tabs:</P>
       <UL>

@@ -13,6 +13,13 @@ import { getGame, incrementGamePlays, type PlayableGame } from "@/lib/games.func
 import { WarpWordmark } from "@/components/WarpLogo";
 
 export const Route = createFileRoute("/play/$gameId")({
+  head: () => ({
+    meta: [
+      // The game itself runs in a sandboxed iframe, so this page is a thin
+      // shell with almost no indexable text. Keep it out of the index.
+      { name: "robots", content: "noindex, follow" },
+    ],
+  }),
   component: PlayGamePage,
 });
 

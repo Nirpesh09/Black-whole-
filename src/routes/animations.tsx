@@ -186,6 +186,25 @@ function AnimationsPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+        <section className="mb-8 max-w-3xl">
+          <h2 className="text-lg font-bold">What these are</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            228 ready-to-use CSS animation templates, each one a single class starting with{" "}
+            <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-foreground">at-</code> —
+            copy the class, paste it on any element, and the motion is done. The library covers ten
+            categories: Entrances (48), Exits (24), Emphasis (28), Hover (24), Text Effects (24),
+            Loaders (24), Scroll Reveals (12), Backgrounds (16), 3D (12), and Special FX (16).
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Use entrances for the first thing a visitor sees, hover effects on buttons and cards,
+            loaders while content is still arriving, text effects on headlines, and scroll reveals
+            on long pages. One-shot animations play once and hold their end state; ones tagged
+            "loops" repeat forever. One effect per view beats five competing ones — pick the single
+            motion that draws the eye where you want it, and leave the rest of the page still. You
+            can also ask the Black Whole agent for an animation by name, and it will use these
+            templates in your build.
+          </p>
+        </section>
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-24 text-center">
             <p className="text-lg font-semibold">No animations found</p>

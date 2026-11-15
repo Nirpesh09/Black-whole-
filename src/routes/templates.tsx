@@ -202,6 +202,31 @@ function TemplatesPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+        <section className="mb-8 max-w-3xl">
+          <h2 className="text-lg font-bold">Start from a finished brief, not a blank page</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            205 ready-made templates across 13 categories. Each one is a full brief — a name, a
+            layout, and a prompt the builder starts with — not a finished site pretending to be
+            yours. Pick one and the agent loads that brief, then asks what changes you would like
+            to make. Everything after that is editable in plain words: describe the change and the
+            agent revises the existing build rather than starting over.
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Choose the category closest to your goal — a near match beats a perfect one, because
+            the brief is only the starting point. The counts on the cards are real: how many times
+            other builders have started from that template.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {WEBSITE_CATEGORIES.map((c) => (
+              <span
+                key={c.id}
+                className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-muted-foreground"
+              >
+                {c.name} · {c.count}
+              </span>
+            ))}
+          </div>
+        </section>
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-24 text-center">
             <p className="text-lg font-semibold">No templates found</p>

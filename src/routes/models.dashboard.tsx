@@ -20,6 +20,9 @@ export const Route = createFileRoute("/models/dashboard")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { property: "og:url", content: "https://blackwhole.online/models/dashboard" },
+      // Key-entry form for approved models only — a utility page with no
+      // content worth indexing. Keep it out of the index.
+      { name: "robots", content: "noindex, follow" },
     ],
   }),
   component: ModelsDashboard,

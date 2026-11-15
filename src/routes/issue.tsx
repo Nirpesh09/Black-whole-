@@ -29,6 +29,9 @@ export const Route = createFileRoute("/issue")({
       { property: "og:title", content: "Report an issue — Black Whole" },
       { property: "og:url", content: "https://blackwhole.online/issue" },
       { property: "og:type", content: "website" },
+      // Signed-in-only report form with no content worth indexing.
+      // Keep it out of the index.
+      { name: "robots", content: "noindex, follow" },
     ],
     links: [{ rel: "canonical", href: "https://blackwhole.online/issue" }],
   }),

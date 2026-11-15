@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Sparkles, Mail, Users, Target, Shield } from "lucide-react";
+import { ArrowLeft, Sparkles, Mail, Users, Target, Shield, Rocket, Layers } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 
 export const Route = createFileRoute("/about")({
@@ -98,6 +98,49 @@ function AboutPage() {
           <p>
             Everything Black Whole produces is real output you can inspect, publish, and keep. There are no
             mock screens or stock templates pretending to be your site.
+          </p>
+          <p>
+            Black Whole is built by Nirpesh, its founder. The blog and guides on this site are written
+            by him, from the work of building the product itself — what the agent does well, where it
+            still fails, and how to get a good result out of it.
+          </p>
+        </Section>
+
+        <Section icon={Rocket} title="How it works">
+          <p>
+            Sign up with an email address and password, or with a Google account. Three short
+            onboarding questions — what you do, what you plan to build, and how you found Black
+            Whole — set sensible defaults so the agent does not have to ask you the same things on
+            every build.
+          </p>
+          <p>
+            Describe what you want in normal sentences: name the thing being built, who it is for,
+            and what the visitor should do. The agent only asks questions when the answer genuinely
+            changes what gets built — usually two or three, with suggested answers already
+            highlighted — and you can press Auto-answer to accept them all and start immediately.
+          </p>
+          <p>
+            As the build runs, the activity checklist shows each real step: the brief being
+            analysed, each file being written with its path, and the review pass at the end. If a
+            step fails, it turns red and shows the actual error rather than silently continuing.
+            Read the preview as a visitor would, correct anything in plain words, and publish when
+            it looks right.
+          </p>
+        </Section>
+
+        <Section icon={Layers} title="What you can build">
+          <p>
+            Websites of every common kind: landing pages, portfolios, stores, blogs, restaurant
+            pages, event sites — the template library covers thirteen categories, from SaaS to
+            nonprofits, and every one is a starting brief the agent builds from, not a finished
+            site pretending to be yours. The same agent also builds games you can play in the
+            browser and full desktop-style operating systems you open in a device frame.
+          </p>
+          <p>
+            Whatever it builds, the result is the same shape: real code you can inspect, a live
+            preview you can iterate on by chatting, checkpoints that let you rewind any change, and
+            a publish button that puts it on a public address. Connect GitHub and the code is yours
+            as an ordinary repository — editable anywhere, deployable on any host.
           </p>
         </Section>
 

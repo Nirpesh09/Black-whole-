@@ -63,7 +63,7 @@ const TOPICS: { title: string; body: string; to: string; cta: string }[] = [
   },
 ];
 
-const QUICK: { q: string; a: string }[] = [
+const QUICK: { q: string; a: string; link?: { to: string; label: string } }[] = [
   {
     q: "Do I need my own API key?",
     a: "No. Every account builds on Black Whole with monthly build credits. Adding your own provider key is an optional extra under Settings → AI Providers.",
@@ -78,7 +78,32 @@ const QUICK: { q: string; a: string }[] = [
   },
   {
     q: "Can I use my own domain?",
-    a: "Yes — publishing supports custom domains from the workspace's publishing tools, and the docs walk through the DNS records step by step.",
+    a: "Yes — and the answer depends on how you host the site: your published Black Whole address, the custom domain field, or pointing your own domain at a self-hosted copy. The full answer lives in the docs FAQ.",
+    link: { to: "/docs/faq", label: "Read the full answer in the docs FAQ" },
+  },
+  {
+    q: "How much does a build cost?",
+    a: "Work is priced by the kind of run: a question costs 1 credit, an edit 1, a build 2, a game build 2, and a deep build 4. Credits are reserved when a run starts and settled when it completes — if a run fails, the reservation is refunded automatically, so you only ever pay for work that produced a result.",
+  },
+  {
+    q: "How do I publish my site?",
+    a: "Press Publish at the top of the workspace and confirm the project name — it becomes part of the public address, and the link is shown to you immediately. Republishing after further edits is the same button and the address stays the same; visitors always see the last version you published, never a half-finished edit.",
+  },
+  {
+    q: "Can I export my code?",
+    a: "Yes, through GitHub. Connect a repository and push — you get an ordinary repository with full history that works in any editor and on any host. Pull brings changes made outside Black Whole back into the project, and auto-sync pushes automatically after every successful build.",
+  },
+  {
+    q: "What if a build goes wrong?",
+    a: "The failing step names what went wrong, and a build that ends in an error does not consume credits. If the result is worse than what you had, open History in the workspace top bar and restore the checkpoint from just before the change — one click, and the files and conversation return to that exact state. If the result is mostly right, tell the agent what is wrong in one sentence and let it revise.",
+  },
+  {
+    q: "Is my project private?",
+    a: "Yes. Projects are private until you publish them, and database-level rules mean another account cannot read your rows even if the application asked for them. Published sites are public by definition — anyone with the address can open one.",
+  },
+  {
+    q: "The preview is blank — what do I do?",
+    a: "Wait for the build to finish — the preview only fills in once files exist — then reload the page; a stale preview frame occasionally needs a refresh. If a step failed, fix that first: a half-written build renders as a blank or partial page. Or ask the agent directly: “the preview is blank, check the page for errors”.",
   },
 ];
 
@@ -88,7 +113,7 @@ function Help() {
       eyebrow="Help"
       title="How can we help?"
       intro="Start with the quick answers below. For everything else, the documentation covers the product in depth — and if something is actually broken, the issue reporter sends us live diagnostic evidence with your report, straight to the owner."
-      updated="October 22, 2026"
+      updated="November 13, 2026"
     >
       <div className="grid gap-4 sm:grid-cols-2">
         {TOPICS.map((t) => (
@@ -131,6 +156,16 @@ function Help() {
             <p className="mt-1.5 text-[14.5px] leading-[1.7]" style={{ color: P.muted }}>
               {item.a}
             </p>
+            {item.link && (
+              <Link
+                to={item.link.to}
+                className="mt-2 inline-flex items-center gap-1.5 text-[13.5px] font-semibold"
+                style={{ color: P.orange }}
+              >
+                {item.link.label}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
           </div>
         ))}
       </div>

@@ -35,6 +35,7 @@ const FOOTER: { label: string; to: string }[] = [
   { label: "Models Gateway", to: "/models" },
   { label: "Contact", to: "/contact" },
   { label: "Privacy Policy", to: "/privacy" },
+  { label: "Cookie Policy", to: "/cookies" },
   { label: "Terms of Service", to: "/terms" },
   { label: "Advertising policy", to: "/adsense-policy" },
   { label: "Report an issue", to: "/issue" },
