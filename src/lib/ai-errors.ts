@@ -109,6 +109,18 @@ export function describeAiError(err: unknown, modelId?: string): AiFailure {
       message: "The AI service is busy right now. Wait a moment and try again.",
     };
   }
+  // A provider switching a model off ("… is turned off on the Coarena Model
+  // API right now"). This check sits BEFORE the auth branch on purpose:
+  // the provider reports a switched-off model with an auth-looking status,
+  // and the text — not the status — is what identifies the real cause.
+  if (/turned off|is disabled|no longer available/i.test(raw)) {
+    return {
+      status,
+      kind: "model",
+      message:
+        "The requested model is unavailable right now. Please try again, or use Auto.",
+    };
+  }
   if (status === 401 || status === 403 || /unauthorized|invalid api key/i.test(raw)) {
     return {
       status,

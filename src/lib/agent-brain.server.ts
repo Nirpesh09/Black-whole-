@@ -6,7 +6,18 @@
 // real model call and returns exactly what came back.
 import { Output, streamText } from "ai";
 import { z } from "zod";
-import { getModelProvider, getModelProviderOptions } from "./ai-gateway.server";
+import {
+  getModelProvider,
+  getModelProviderOptions,
+  cloudflareProvider,
+  pollinationsProvider,
+  inceptionLabsProvider,
+  openTyphoonProvider,
+  sarvamProvider,
+  aionProvider,
+  tokenReplyProvider,
+} from "./ai-gateway.server";
+import { isFableModelId } from "./fable-models";
 import { geminiModel } from "./agent-ai.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
 import { throwDescribedAiError } from "./ai-errors";
@@ -452,18 +463,58 @@ export async function buildPremiumSite(opts: {
       }
     }
   }
-  // Guaranteed-alive last leg: the flash model served this run's classify
-  // step moments ago, so it is live right now. When the routed deep/pro
-  // model and every pool fallback are dead (deprecated preview ids at the
-  // gateway, expired pool keys), generation still completes on flash
-  // instead of the run dying at "Building the site…" with zero files.
-  try {
-    const flash = geminiModel("flash");
-    if (!resolvedProviders.some((p) => p.provider === flash)) {
-      resolvedProviders.push({ modelId: "flash", provider: flash });
+  // Guaranteed-alive last leg. It used to be the flash model — which served
+  // this run's classify step moments ago, so it was live right now. But
+  // flash rides the project's own Google key, the SAME key the routed
+  // deep/gateway legs ride: when that key is dead (402 Payment Required)
+  // the "guaranteed" leg dies with them and the run ends at "Building the
+  // site…" with zero files. The last leg therefore rides a shared free pool
+  // instead — the first usable pool of the ones verified live — so at least
+  // one leg never touches the Google key. The pool constructors are called
+  // directly (not via getModelProvider): a missing pool key makes
+  // getModelProvider silently fall through to the Google-backed gateway
+  // path, which would put the dead key right back in as the "pool" leg.
+  // Flash stays only as the final fallback when no pool is usable at all.
+  // A Fable pick keeps today's behaviour (flash only): a picked model
+  // never silently serves on another backend.
+  const poolLastLegs: Array<{
+    id: string;
+    build: () => ReturnType<typeof getModelProvider> | null;
+  }> = [
+    { id: "cloudflare", build: cloudflareProvider },
+    { id: "pollinations", build: pollinationsProvider },
+    { id: "inceptionlabs", build: inceptionLabsProvider },
+    { id: "opentyphoon", build: openTyphoonProvider },
+    { id: "sarvam", build: sarvamProvider },
+    { id: "aion", build: aionProvider },
+    { id: "tokenreply", build: tokenReplyProvider },
+  ];
+  let lastLegAdded = false;
+  if (!isFableModelId(opts.modelId)) {
+    for (const leg of poolLastLegs) {
+      if (resolvedProviders.some((p) => p.modelId === leg.id)) continue;
+      let provider: ReturnType<typeof getModelProvider> | null = null;
+      try {
+        provider = leg.build();
+      } catch (err) {
+        console.error("[buildPremiumSite] skipping unresolvable pool last leg:", leg.id, err);
+        continue;
+      }
+      if (!provider) continue;
+      resolvedProviders.push({ modelId: leg.id, provider });
+      lastLegAdded = true;
+      break;
     }
-  } catch (err) {
-    console.error("[buildPremiumSite] flash fallback leg unavailable:", err);
+  }
+  if (!lastLegAdded) {
+    try {
+      const flash = geminiModel("flash");
+      if (!resolvedProviders.some((p) => p.provider === flash)) {
+        resolvedProviders.push({ modelId: "flash", provider: flash });
+      }
+    } catch (err) {
+      console.error("[buildPremiumSite] flash fallback leg unavailable:", err);
+    }
   }
   // The provider that produced the draft — the Power Mode review pass
   // below stays on it. Starts as the primary; updated on a successful
