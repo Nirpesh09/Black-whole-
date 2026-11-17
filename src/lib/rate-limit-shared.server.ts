@@ -14,6 +14,22 @@
 // and only the service role may touch them.
 // ---------------------------------------------------------------------------
 import { checkRateLimit, type RateLimitOptions, type RateLimitVerdict } from "@/lib/rate-limit";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+// The optional migration is not in the managed generated schema yet.
+// Describe only its existing RPC contract without changing auth or fallback.
+type RateLimitDatabase = {
+  public: {
+    Tables: Record<string, never>;
+    Views: Record<string, never>;
+    Functions: {
+      bw_rate_limit_hit: {
+        Args: { p_key: string; p_window_ms: number };
+        Returns: number;
+      };
+    };
+  };
+};
 
 const warned = new Set<string>();
 
@@ -54,8 +70,9 @@ export async function checkRateLimitShared(
 
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const rateLimitClient = supabaseAdmin as unknown as SupabaseClient<RateLimitDatabase>;
     for (const key of keys) {
-      const { data, error } = await supabaseAdmin.rpc("bw_rate_limit_hit", {
+      const { data, error } = await rateLimitClient.rpc("bw_rate_limit_hit", {
         p_key: key.slice(0, 200),
         p_window_ms: windowMs,
       });
