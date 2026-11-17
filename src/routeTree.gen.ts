@@ -68,6 +68,7 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiOwnChatRouteImport } from './routes/api/own-chat'
 import { Route as ApiProjectAssetsRouteImport } from './routes/api/project-assets'
 import { Route as ApiRazorpayOrderRouteImport } from './routes/api/razorpay-order'
+import { Route as ApiRazorpaySweepRouteImport } from './routes/api/razorpay-sweep'
 import { Route as ApiRazorpayVerifyRouteImport } from './routes/api/razorpay-verify'
 import { Route as ApiRazorpayWebhookRouteImport } from './routes/api/razorpay-webhook'
 import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
@@ -79,6 +80,7 @@ import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-c
 import { Route as ApiTelegramBridgeRouteImport } from './routes/api/telegram-bridge'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram-webhook'
 import { Route as ApiUpdateEmailRouteImport } from './routes/api/update-email'
+import { Route as ApiWarRoomAttachmentRouteImport } from './routes/api/war-room-attachment'
 import { Route as ApiWatcherEnforceRouteImport } from './routes/api/watcher-enforce'
 import { Route as AuthGithubRouteImport } from './routes/auth_.github'
 import { Route as AuthGoogleRouteImport } from './routes/auth_.google'
@@ -453,6 +455,11 @@ const ApiRazorpayOrderRoute = ApiRazorpayOrderRouteImport.update({
   path: '/api/razorpay-order',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRazorpaySweepRoute = ApiRazorpaySweepRouteImport.update({
+  id: '/api/razorpay-sweep',
+  path: '/api/razorpay-sweep',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRazorpayVerifyRoute = ApiRazorpayVerifyRouteImport.update({
   id: '/api/razorpay-verify',
   path: '/api/razorpay-verify',
@@ -506,6 +513,11 @@ const ApiTelegramWebhookRoute = ApiTelegramWebhookRouteImport.update({
 const ApiUpdateEmailRoute = ApiUpdateEmailRouteImport.update({
   id: '/api/update-email',
   path: '/api/update-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWarRoomAttachmentRoute = ApiWarRoomAttachmentRouteImport.update({
+  id: '/api/war-room-attachment',
+  path: '/api/war-room-attachment',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWatcherEnforceRoute = ApiWatcherEnforceRouteImport.update({
@@ -965,6 +977,7 @@ export interface FileRoutesByFullPath {
   '/api/own-chat': typeof ApiOwnChatRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/razorpay-order': typeof ApiRazorpayOrderRoute
+  '/api/razorpay-sweep': typeof ApiRazorpaySweepRoute
   '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/report-error': typeof ApiReportErrorRoute
@@ -976,6 +989,7 @@ export interface FileRoutesByFullPath {
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
   '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
+  '/api/war-room-attachment': typeof ApiWarRoomAttachmentRoute
   '/api/watcher-enforce': typeof ApiWatcherEnforceRoute
   '/auth/github': typeof AuthGithubRoute
   '/auth/google': typeof AuthGoogleRoute
@@ -1110,6 +1124,7 @@ export interface FileRoutesByTo {
   '/api/own-chat': typeof ApiOwnChatRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/razorpay-order': typeof ApiRazorpayOrderRoute
+  '/api/razorpay-sweep': typeof ApiRazorpaySweepRoute
   '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/report-error': typeof ApiReportErrorRoute
@@ -1121,6 +1136,7 @@ export interface FileRoutesByTo {
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
   '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
+  '/api/war-room-attachment': typeof ApiWarRoomAttachmentRoute
   '/api/watcher-enforce': typeof ApiWatcherEnforceRoute
   '/auth/github': typeof AuthGithubRoute
   '/auth/google': typeof AuthGoogleRoute
@@ -1259,6 +1275,7 @@ export interface FileRoutesById {
   '/api/own-chat': typeof ApiOwnChatRoute
   '/api/project-assets': typeof ApiProjectAssetsRoute
   '/api/razorpay-order': typeof ApiRazorpayOrderRoute
+  '/api/razorpay-sweep': typeof ApiRazorpaySweepRoute
   '/api/razorpay-verify': typeof ApiRazorpayVerifyRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/report-error': typeof ApiReportErrorRoute
@@ -1270,6 +1287,7 @@ export interface FileRoutesById {
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
   '/api/telegram-webhook': typeof ApiTelegramWebhookRoute
   '/api/update-email': typeof ApiUpdateEmailRoute
+  '/api/war-room-attachment': typeof ApiWarRoomAttachmentRoute
   '/api/watcher-enforce': typeof ApiWatcherEnforceRoute
   '/auth_/github': typeof AuthGithubRoute
   '/auth_/google': typeof AuthGoogleRoute
@@ -1408,6 +1426,7 @@ export interface FileRouteTypes {
     | '/api/own-chat'
     | '/api/project-assets'
     | '/api/razorpay-order'
+    | '/api/razorpay-sweep'
     | '/api/razorpay-verify'
     | '/api/razorpay-webhook'
     | '/api/report-error'
@@ -1419,6 +1438,7 @@ export interface FileRouteTypes {
     | '/api/telegram-bridge'
     | '/api/telegram-webhook'
     | '/api/update-email'
+    | '/api/war-room-attachment'
     | '/api/watcher-enforce'
     | '/auth/github'
     | '/auth/google'
@@ -1553,6 +1573,7 @@ export interface FileRouteTypes {
     | '/api/own-chat'
     | '/api/project-assets'
     | '/api/razorpay-order'
+    | '/api/razorpay-sweep'
     | '/api/razorpay-verify'
     | '/api/razorpay-webhook'
     | '/api/report-error'
@@ -1564,6 +1585,7 @@ export interface FileRouteTypes {
     | '/api/telegram-bridge'
     | '/api/telegram-webhook'
     | '/api/update-email'
+    | '/api/war-room-attachment'
     | '/api/watcher-enforce'
     | '/auth/github'
     | '/auth/google'
@@ -1701,6 +1723,7 @@ export interface FileRouteTypes {
     | '/api/own-chat'
     | '/api/project-assets'
     | '/api/razorpay-order'
+    | '/api/razorpay-sweep'
     | '/api/razorpay-verify'
     | '/api/razorpay-webhook'
     | '/api/report-error'
@@ -1712,6 +1735,7 @@ export interface FileRouteTypes {
     | '/api/telegram-bridge'
     | '/api/telegram-webhook'
     | '/api/update-email'
+    | '/api/war-room-attachment'
     | '/api/watcher-enforce'
     | '/auth_/github'
     | '/auth_/google'
@@ -1838,6 +1862,7 @@ export interface RootRouteChildren {
   ApiOwnChatRoute: typeof ApiOwnChatRoute
   ApiProjectAssetsRoute: typeof ApiProjectAssetsRoute
   ApiRazorpayOrderRoute: typeof ApiRazorpayOrderRoute
+  ApiRazorpaySweepRoute: typeof ApiRazorpaySweepRoute
   ApiRazorpayVerifyRoute: typeof ApiRazorpayVerifyRoute
   ApiRazorpayWebhookRoute: typeof ApiRazorpayWebhookRoute
   ApiReportErrorRoute: typeof ApiReportErrorRoute
@@ -1849,6 +1874,7 @@ export interface RootRouteChildren {
   ApiTelegramBridgeRoute: typeof ApiTelegramBridgeRoute
   ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
   ApiUpdateEmailRoute: typeof ApiUpdateEmailRoute
+  ApiWarRoomAttachmentRoute: typeof ApiWarRoomAttachmentRoute
   ApiWatcherEnforceRoute: typeof ApiWatcherEnforceRoute
   AuthGithubRoute: typeof AuthGithubRoute
   AuthGoogleRoute: typeof AuthGoogleRoute
@@ -2292,6 +2318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRazorpayOrderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/razorpay-sweep': {
+      id: '/api/razorpay-sweep'
+      path: '/api/razorpay-sweep'
+      fullPath: '/api/razorpay-sweep'
+      preLoaderRoute: typeof ApiRazorpaySweepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/razorpay-verify': {
       id: '/api/razorpay-verify'
       path: '/api/razorpay-verify'
@@ -2367,6 +2400,13 @@ declare module '@tanstack/react-router' {
       path: '/api/update-email'
       fullPath: '/api/update-email'
       preLoaderRoute: typeof ApiUpdateEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/war-room-attachment': {
+      id: '/api/war-room-attachment'
+      path: '/api/war-room-attachment'
+      fullPath: '/api/war-room-attachment'
+      preLoaderRoute: typeof ApiWarRoomAttachmentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/watcher-enforce': {
@@ -3114,6 +3154,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOwnChatRoute: ApiOwnChatRoute,
   ApiProjectAssetsRoute: ApiProjectAssetsRoute,
   ApiRazorpayOrderRoute: ApiRazorpayOrderRoute,
+  ApiRazorpaySweepRoute: ApiRazorpaySweepRoute,
   ApiRazorpayVerifyRoute: ApiRazorpayVerifyRoute,
   ApiRazorpayWebhookRoute: ApiRazorpayWebhookRoute,
   ApiReportErrorRoute: ApiReportErrorRoute,
@@ -3125,6 +3166,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTelegramBridgeRoute: ApiTelegramBridgeRoute,
   ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
   ApiUpdateEmailRoute: ApiUpdateEmailRoute,
+  ApiWarRoomAttachmentRoute: ApiWarRoomAttachmentRoute,
   ApiWatcherEnforceRoute: ApiWatcherEnforceRoute,
   AuthGithubRoute: AuthGithubRoute,
   AuthGoogleRoute: AuthGoogleRoute,
