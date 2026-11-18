@@ -41,9 +41,15 @@ function readUserTheme(): "black" | "white" {
 
 export function LoadingScreen() {
   const [visible, setVisible] = useState(true);
-  const [theme] = useState<"black" | "white">(readUserTheme);
+  const [theme, setTheme] = useState<"black" | "white">("black");
   const [orbIndex, setOrbIndex] = useState(0);
   const reduceMotion = useReducedMotion();
+
+  // Sync the stored theme after hydration so the first paint always matches
+  // the server-rendered overlay (avoids a React #418 hydration mismatch).
+  useEffect(() => {
+    setTheme(readUserTheme());
+  }, []);
 
   // One bot avatar at a time: step through the shapes, changing on a timer.
   useEffect(() => {
