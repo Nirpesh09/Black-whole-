@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import "./normal-agent-motion.css";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
@@ -62,7 +63,12 @@ type AnyPart = any;
 
 export type BuiltSite = { html: string; files: { path: string; content: string }[] };
 
+function OrbitMark() {
+  return <span className="bw-orbit" aria-hidden="true"><i /></span>;
+}
+
 function Bubble({
+  normalMotion,
   message,
   streaming,
   onSend,
@@ -77,6 +83,7 @@ function Bubble({
   monochrome,
   rating,
 }: {
+  normalMotion: boolean;
   message: UIMessage;
   isLatest?: boolean;
   monochrome?: boolean;
@@ -211,6 +218,7 @@ function Bubble({
         {streaming ? (
           <motion.div
             key="live"
+            className={normalMotion ? "bw-work-panel" : undefined}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -5 }}
@@ -235,15 +243,16 @@ function Bubble({
               }}
               className="mb-1 flex w-full items-center gap-2 border border-border bg-background px-2.5 py-1.5 text-left text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
             >
-              {cardOpen ? (
+              {normalMotion ? <OrbitMark /> : cardOpen ? (
                 <ChevronUp className="h-3.5 w-3.5 shrink-0" />
               ) : (
                 <ChevronDown className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>{cardOpen ? "Hide agent work" : "Show agent work"}</span>
+              <span>{normalMotion ? "Agent activity" : cardOpen ? "Hide agent work" : "Show agent work"}</span>
               <span className="agent-live-chip" data-live="false">
                 {liveActivity.steps.length} step{liveActivity.steps.length === 1 ? "" : "s"}
               </span>
+              {normalMotion && <ChevronDown className="bw-work-chevron" aria-hidden="true" />}
             </button>
             <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback reasoningShownElsewhere avatarType={botAvatarType} collapsed={!cardOpen} />
           </motion.div>
@@ -260,9 +269,9 @@ function Bubble({
         ) : (
           <motion.div
             key="settled"
-            initial={{ opacity: 0, y: 8 }}
+            initial={normalMotion && !isLatest ? false : { opacity: 0, y: normalMotion ? 4 : 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", stiffness: 320, damping: 30, mass: 0.7 }}
+            transition={normalMotion ? { duration: 0.2, ease: "easeOut" } : { type: "spring", stiffness: 320, damping: 30, mass: 0.7 }}
           >
             {ownModelLabel && (
               <div className="text-[11px] font-medium tracking-wide text-muted-foreground">
@@ -738,7 +747,8 @@ export function BuildChat({
 
   return (
     <>
-      <div className={`${isGame ? "contents" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}`}>
+      <MotionConfig reducedMotion={!isGame && !isOs ? "user" : undefined}>
+      <div data-normal-motion={!isGame && !isOs ? "" : undefined} className={`${isGame ? "contents" : "normal-agent-pane flex min-h-0 flex-1 flex-col"}`}>
       {/* Section-level Fable control — always visible in the workspace
           header for Ultra/staff, never in the prompt bar. Game projects
           don't get it: the NVIDIA game brain serves them. Renders
@@ -843,6 +853,7 @@ export function BuildChat({
         {messages.map((m) => (
           <Bubble
             key={m.id}
+            normalMotion={!isGame && !isOs}
             message={m}
             streaming={busy && m.id === messages[messages.length - 1]?.id}
             onSend={(text) => {
@@ -877,7 +888,9 @@ export function BuildChat({
             (m) => m.role === "assistant" && m.id === messages[messages.length - 1]?.id,
           ) && (
             <div className="flex items-center gap-2.5 py-1 pl-8">
-              <ThinkingIndicator />
+              {!isGame && !isOs ? (
+                <div className="bw-thinking" role="status"><OrbitMark />Thinking</div>
+              ) : <ThinkingIndicator />}
             </div>
           )}
 
@@ -1078,6 +1091,7 @@ export function BuildChat({
 
       </div>
       </div>
+      </MotionConfig>
     </>
   );
 }
