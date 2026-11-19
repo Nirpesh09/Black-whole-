@@ -169,6 +169,13 @@
       "when": 1794715280762,
       "tag": "0023_lock_model_runs_and_avatar_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795050561459,
+      "tag": "0024_agent_credits_and_rate_limits",
+      "breakpoints": true
     }
   ]
 }

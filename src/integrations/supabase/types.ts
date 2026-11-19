@@ -816,6 +816,8 @@ export type Database = {
           automation_id: string | null
           completed_at: string | null
           created_at: string
+          credits_reserved: number
+          credits_state: string
           current_step: string | null
           duration_ms: number | null
           error: string | null
@@ -826,6 +828,7 @@ export type Database = {
           project_id: string | null
           prompt: string | null
           result_summary: string | null
+          route_class: string | null
           status: string
           summary: string | null
           timeline: Json
@@ -837,6 +840,8 @@ export type Database = {
           automation_id?: string | null
           completed_at?: string | null
           created_at?: string
+          credits_reserved?: number
+          credits_state?: string
           current_step?: string | null
           duration_ms?: number | null
           error?: string | null
@@ -847,6 +852,7 @@ export type Database = {
           project_id?: string | null
           prompt?: string | null
           result_summary?: string | null
+          route_class?: string | null
           status?: string
           summary?: string | null
           timeline?: Json
@@ -858,6 +864,8 @@ export type Database = {
           automation_id?: string | null
           completed_at?: string | null
           created_at?: string
+          credits_reserved?: number
+          credits_state?: string
           current_step?: string | null
           duration_ms?: number | null
           error?: string | null
@@ -868,6 +876,7 @@ export type Database = {
           project_id?: string | null
           prompt?: string | null
           result_summary?: string | null
+          route_class?: string | null
           status?: string
           summary?: string | null
           timeline?: Json
@@ -1169,21 +1178,27 @@ export type Database = {
           created_at: string
           delta: number
           id: string
+          kind: string | null
           reason: string
+          run_id: string | null
           user_id: string
         }
         Insert: {
           created_at?: string
           delta: number
           id?: string
+          kind?: string | null
           reason: string
+          run_id?: string | null
           user_id: string
         }
         Update: {
           created_at?: string
           delta?: number
           id?: string
+          kind?: string | null
           reason?: string
+          run_id?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1191,6 +1206,7 @@ export type Database = {
       credits: {
         Row: {
           balance: number
+          build_period: string | null
           created_at: string
           fable_period: string | null
           fable_purchased_usd_microcents: number
@@ -1203,6 +1219,7 @@ export type Database = {
         }
         Insert: {
           balance?: number
+          build_period?: string | null
           created_at?: string
           fable_period?: string | null
           fable_purchased_usd_microcents?: number
@@ -1215,6 +1232,7 @@ export type Database = {
         }
         Update: {
           balance?: number
+          build_period?: string | null
           created_at?: string
           fable_period?: string | null
           fable_purchased_usd_microcents?: number
@@ -1964,6 +1982,27 @@ export type Database = {
         }
         Relationships: []
       }
+      rate_limit_hits: {
+        Row: {
+          hits: number
+          key: string
+          updated_at: string
+          window_start: string
+        }
+        Insert: {
+          hits?: number
+          key: string
+          updated_at?: string
+          window_start: string
+        }
+        Update: {
+          hits?: number
+          key?: string
+          updated_at?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       referrals: {
         Row: {
           created_at: string
@@ -2685,6 +2724,51 @@ export type Database = {
       }
     }
     Functions: {
+      bw_rate_limit_hit: {
+        Args: { p_key: string; p_window_ms: number }
+        Returns: number
+      }
+      bw_rate_limit_sweep: { Args: never; Returns: number }
+      bw_reconcile_build_credits: {
+        Args: { p_allotment: number; p_user_id: string }
+        Returns: number
+      }
+      bw_refund_credits: {
+        Args: { p_run_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      bw_refund_superagent_credits: {
+        Args: { p_charge_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      bw_reserve_credits: {
+        Args: {
+          p_allotment: number
+          p_amount: number
+          p_reason: string
+          p_run_id: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      bw_reserve_superagent_credits: {
+        Args: {
+          p_allotment: number
+          p_amount: number
+          p_charge_id: string
+          p_reason: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      bw_settle_credits: {
+        Args: { p_run_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      bw_settle_superagent_credits: {
+        Args: { p_charge_id: string; p_user_id: string }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

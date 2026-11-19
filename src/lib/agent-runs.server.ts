@@ -13,7 +13,7 @@ export function agentRunsDb(): SupabaseClient {
   const url = process.env.SUPABASE_URL;
   // BW_ first: Lovable injects its own managed SUPABASE_SERVICE_ROLE_KEY, which
   // points at the wrong (paused) project — the verified BW_ secret must win.
-  const key = (process.env.BW_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
   if (!url || !key) {
     throw new Error("agent-runs: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not configured");
   }
