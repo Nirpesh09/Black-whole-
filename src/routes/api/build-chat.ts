@@ -1367,6 +1367,9 @@ export const Route = createFileRoute("/api/build-chat")({
         // Detection is the buildKind flag OR the marker in the stored
         // prompt, so follow-up runs in the project stay OS runs.
         const isOsProject = body.buildKind === "os" || isOsBuild(project.prompt ?? "");
+        if (canBuild && !isGameProject && !isOsProject) {
+          system += "\n\nAutonomous workspace build: turn the user's goal into observable acceptance criteria. For multi-step builds, use update_tasks to track implementation and verification. Read existing files before editing. On continuation, inspect saved changes and resume at the first unmet criterion. After the final edit run_checks, and exercise the affected entry point with the available project tools. Report the actual result and any remaining blocker.";
+        }
         if (isOsProject) {
           const osKind =
             detectOsKind(`${project.prompt ?? ""} ${lastUserText}`) ?? "windows";
@@ -1572,6 +1575,11 @@ export const Route = createFileRoute("/api/build-chat")({
         function recordDiffs(
           diffs: { path: string; status: string; added: number; removed: number }[] | undefined,
         ) {
+          if (!canBuild || isGameProject || isOsProject) return;
+          if (diffs?.length) {
+            lastChecksOk = null;
+            lastCheckSummary = null;
+          }
           for (const diff of diffs ?? []) {
             runDiffs.set(diff.path, {
               status: diff.status,
@@ -3181,6 +3189,10 @@ export const Route = createFileRoute("/api/build-chat")({
                 reason,
                 runId,
               );
+              if (canBuild && !isGameProject && !isOsProject) {
+                const { diffFileSets } = await import("@/lib/project-map.server");
+                recordDiffs(diffFileSets(before, normalised));
+              }
               // Keep the machine in step with the project files it will build from.
               if (machineSession) {
                 const { syncWorkspace } = await import("@/lib/agent-sandbox.server");
@@ -3706,6 +3718,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 reason,
                 runId,
               );
+              recordDiffs(diffs);
               emitStep({
                 id: `${runId}-patch`,
                 label: "Applied targeted edits",
@@ -3807,6 +3820,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 });
               }
               await persistFileSet(normalised, assembleHtml(normalised as never), reason, runId);
+              recordDiffs(diffs);
               const checks = await autoCheck(normalised, runId);
               emitStep({
                 id: parent,
@@ -4231,6 +4245,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
               const { diffFileSets } = await import("@/lib/project-map.server");
               const diffs = diffFileSets(filesBeforeBuild, normalisedFiles);
+              recordDiffs(diffs);
               const checks = await autoCheck(normalisedFiles, runId);
 
               return {

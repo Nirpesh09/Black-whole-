@@ -105,6 +105,7 @@ const bgBodySchema = z.object({
   mode: z.enum(["build", "plan"]).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
   isGame: z.boolean().optional(),
+  normalBuilder: z.boolean().optional(),
   /** Live preview errors at send time; validated again by build-chat. */
   previewErrors: z.array(z.unknown()).max(12).optional(),
   /** Resume a stalled run instead of starting a new one. */
@@ -556,6 +557,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   } catch {
     /* best-effort */
   }
+  const requestBody = opts.body as Record<string, unknown> | undefined;
+  const normalBuilder = progress.normalBuilder === true || requestBody?.normalBuilder === true;
+  if (normalBuilder) progress.normalBuilder = true;
   // Seed the task/file baselines from the restored record so resume diffs
   // report only genuinely new transitions, not the whole old task list.
   if (Array.isArray(progress.tasks)) {
@@ -633,7 +637,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     const messages = Array.isArray(b.messages) ? [...(b.messages as unknown[])] : [];
     messages.push({
       role: "user",
-      parts: [{ type: "text", text: resumePreamble(opts.resumeTimeline) }],
+      parts: [{ type: "text", text: resumePreamble(opts.resumeTimeline) + (normalBuilder && prevTasks.length
+        ? "\nSaved task checkpoint:\n" + prevTasks.map((t) => `• ${t.status}: ${t.title}`).join("\n")
+        : "") }],
     });
     outBody = { ...b, messages };
   }
@@ -667,7 +673,17 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     sawSummary &&
     (runRouteClass === "build" || runRouteClass === "game") &&
     summaryFiles === 0 &&
-    summaryCommands === 0;
+    summaryCommands === 0 && !(normalBuilder && lastSummary?.checksOk === true);
+
+  let waitingForUser = false;
+  let streamDropped = false;
+  const canFinish = () => {
+    if (!normalBuilder) return sawSummary && !isEmptyBuildSummary();
+    if (!sawSummary || runError || streamDropped) return false;
+    if (waitingForUser) return true;
+    const openTasks = prevTasks.some((task) => ["running", "pending", "failed"].includes(task.status));
+    return !isEmptyBuildSummary() && !openTasks && progress.needsBuildCheck !== true;
+  };
 
   /**
    * Rebuild the next round's body from the conversation the last round really
@@ -764,7 +780,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buf = "";
-    let streamDropped = false;
+    streamDropped = false;
     // toolCallId -> tool name so a tool-output-error line can say WHICH
     // tool failed (the SDK error part carries only the call id).
     const toolCallNames = new Map<string, string>();
@@ -803,6 +819,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             summaryFiles =
               Number(d.added ?? 0) + Number(d.modified ?? 0) + Number(d.removed ?? 0);
             summaryCommands = Number(d.commandsRun ?? 0);
+            if (normalBuilder && summaryFiles > 0) progress.needsBuildCheck = true;
+            if (normalBuilder && d.checksOk === true) progress.needsBuildCheck = false;
+            if (normalBuilder && d.checksOk === false) progress.needsBuildCheck = true;
             // Trimmed copy for the final summary written to the run record.
             lastSummary = {
               tasks: Array.isArray(d.tasks) ? d.tasks : [],
@@ -828,6 +847,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           // Owner-only own model: build-chat answered with the owner's
           // trained model (plain text, no tools, no summary). A clean
           // stream end is a finished run — never nudge it to "continue".
+          if (evt?.type === "tool-input-available" && evt.toolName === "ask_clarification") waitingForUser = true;
           if (evt?.type === "data-own-model") {
             ownModelServed = true;
           }
@@ -976,7 +996,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
 
     const totalNudges = (progress.totalNudges as number | undefined) ?? 0;
     const terminal =
-      (sawSummary && !isEmptyBuildSummary()) || ownModelServed || runError || streamDropped
+      canFinish() || ownModelServed || runError || streamDropped
         ? true
         : // A stream that ended cleanly but with no summary and no error means
           // the agent stopped mid-task — nudge it to finish (Lovable/Replit
@@ -995,7 +1015,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
     const tasksClosed =
       prevTasks.length > 0 &&
       prevTasks.every((t) => t.status === "done" || t.status === "skipped");
-    if (tasksClosed && filesTouched.size > 0) {
+    if (!normalBuilder && tasksClosed && filesTouched.size > 0) {
       sawSummary = true;
       pushLine("✓ Run complete — every planned task is done");
       break;
@@ -1004,7 +1024,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
     // Work is on disk and we already nudged once: the agent is done, it just
     // never wrote a closing line. Finish instead of burning more rounds (this
     // was the endless "round 6, 7, 8 ... 11" loop with an AI-request-failed wall).
-    if (filesTouched.size > 0 && continuationRounds >= 1 && !runError) {
+    if (!normalBuilder && filesTouched.size > 0 && continuationRounds >= 1 && !runError) {
       sawSummary = true;
       pushLine("✓ Run complete — the work is written and verified");
       break;
@@ -1020,7 +1040,9 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
     pushLine(`↻ Continuing — the task is not finished yet (round ${continuationRounds + 1})`);
     await flush(true);
     const continued = await buildContinueBody(
-      emptyBuildRound
+      normalBuilder
+        ? CONTINUE_PREAMBLE + "\nInspect the saved files and latest task checkpoint. Continue unfinished items, repair any failed checks, and run_checks on the current files before reporting completion."
+        : emptyBuildRound
         ? CONTINUE_PREAMBLE +
             `
 
@@ -1040,7 +1062,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
   // stopped (or otherwise terminal) record with completed/failed/paused.
   const current = await getAgentRun(runId).catch(() => null);
   if (!current || current.status === "running") {
-    if ((sawSummary && !isEmptyBuildSummary()) || ownModelServed) {
+    if (canFinish() || ownModelServed) {
       pushLine("✓ Run complete");
       await settleRunCredits(runId);
       // The class price paid for starting the run; the meter pays for the work

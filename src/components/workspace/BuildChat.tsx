@@ -400,6 +400,7 @@ export function BuildChat({
       projectId,
       mode: modeRef.current,
       reasoning,
+      normalBuilder: !isGame && !isOs && modeRef.current === "build",
       isGame: isGame ? true : undefined,
       // OS project: the server loads the OS Builder spec for this run.
       buildKind: isOs ? "os" : undefined,
@@ -487,6 +488,14 @@ export function BuildChat({
   // assistant messages (live synthetic message during a background run,
   // persisted messages after it). Drives the floating card above the bar.
   const latestTasks = useMemo<AgentTask[]>(() => {
+    if (!isGame && !isOs) {
+      const latest = messages[messages.length - 1];
+      if (latest?.role !== "assistant") return [];
+      const snapshot = [...(latest.parts ?? [])].reverse().find(
+        (p) => p.type === "data-tasks" && Array.isArray((p as AnyPart).data?.tasks),
+      ) as AnyPart | undefined;
+      return snapshot?.data.tasks ?? [];
+    }
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i];
       if (m.role !== "assistant") continue;
@@ -496,7 +505,7 @@ export function BuildChat({
       if (part?.data?.tasks?.length) return part.data.tasks as AgentTask[];
     }
     return [];
-  }, [messages]);
+  }, [messages, isGame, isOs]);
   const hasOpenTasks = latestTasks.some((t) => t.status === "pending" || t.status === "running");
   // Show while the run works, or while something is still open; hide once
   // everything is genuinely closed and the run has settled.
@@ -607,10 +616,14 @@ export function BuildChat({
 
   // Keep the separate Activity view in sync with the same streamed parts as chat.
   useEffect(() => {
+    if (!isGame && !isOs && messages[messages.length - 1]?.role !== "assistant") {
+      activityChangeRef.current?.(collectActivity([], busy));
+      return;
+    }
     const latest = [...messages].reverse().find((m) => m.role === "assistant");
     if (latest)
       activityChangeRef.current?.(collectActivity((latest.parts ?? []) as AnyPart[], busy));
-  }, [messages, busy]);
+  }, [messages, busy, isGame, isOs]);
 
   // Push every real build into the live preview panel.
   useEffect(() => {
