@@ -1,3 +1,5 @@
+import "@/components/workspace/workspace-studio.css";
+import { SkillsPanel } from "@/components/workspace/SkillsPanel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,10 +38,11 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId_/sett
 });
 
 type SectionId =
-  | "users" | "analytics" | "database" | "auth" | "publish"
+  | "skills" | "users" | "analytics" | "database" | "auth" | "publish"
   | "integrations" | "seo" | "domains" | "secrets";
 
 const SECTIONS: { id: SectionId; label: string; icon: typeof Users }[] = [
+  { id: "skills", label: "Agent skills", icon: Sparkles },
   { id: "users", label: "Users", icon: Users },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "database", label: "Database", icon: Database },
@@ -57,7 +60,7 @@ function ProjectSettingsPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-[#0a0a0c] text-white">
+    <div className="studio-settings min-h-screen bg-[#0a0a0c] text-white">
       <header className="flex items-center gap-3 border-b border-white/10 px-4 py-3 sm:px-6">
         <Link
           to="/workspace/$projectId"
@@ -75,6 +78,7 @@ function ProjectSettingsPage() {
               <button
                 key={s.id}
                 onClick={() => setSection(s.id)}
+                aria-current={section === s.id ? "page" : undefined}
                 className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition ${
                   section === s.id
                     ? "bg-white/10 font-medium text-white"
@@ -88,6 +92,7 @@ function ProjectSettingsPage() {
           </div>
         </nav>
         <main className="min-w-0 flex-1">
+          {section === "skills" && <SkillsPanel />}
           {section === "users" && <UsersSection projectId={projectId} />}
           {section === "analytics" && <AnalyticsSection projectId={projectId} />}
           {section === "database" && <DatabaseSection projectId={projectId} />}

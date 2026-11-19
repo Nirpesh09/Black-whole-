@@ -46,6 +46,36 @@ export const CATEGORY_LABEL: Record<SkillCategory, string> = {
 };
 
 export const SKILLBOOK: SkillDef[] = [
+  {
+    id: "workspace-interaction",
+    name: "Workspace interaction",
+    category: "design",
+    teaches: "Build productive workspaces with clear navigation, accessible settings, and restrained motion.",
+    triggers: ["workspace", "settings panel", "agent interface", "dashboard", "replit", "bolt"],
+    method: [
+      "Map the primary task and keep its editor, conversation, and preview reachable on desktop and mobile.",
+      "Group settings by user intent, label controls, and show persisted values with save and error feedback.",
+      "Derive progress from actual tool events. Keep pending, running, successful, and failed states distinct.",
+      "Use short opacity and transform transitions for state changes. Animate ongoing work only while it runs, and honor reduced motion.",
+      "Check keyboard focus, narrow screens, long content, empty projects, and recovery after a failed operation.",
+    ],
+    proof: "The primary workflow and settings work with keyboard and mobile input, and every completion indicator corresponds to a verified result.",
+  },
+  {
+    id: "resilient-integration",
+    name: "Reliable integrations",
+    category: "engineering",
+    teaches: "Connect external services with explicit configuration, bounded failures, and truthful connection status.",
+    triggers: ["connect api", "integration", "connect service", "webhook", "api key"],
+    method: [
+      "Inspect the existing server integration and authentication boundary before adding a provider.",
+      "Validate configuration server-side, keep credentials out of browser responses, and verify the current user owns the resource.",
+      "Apply bounded timeouts and retries only to safe operations. Preserve idempotency for writes.",
+      "Show missing configuration, authentication failure, rate limits, and successful connection as separate actionable states.",
+      "Verify the real request and response contract, and report any unavailable credentials as a setup requirement.",
+    ],
+    proof: "Configured requests succeed, failure states are actionable, and secrets remain on the server.",
+  },
   // ------------------------------------------------- blueprint: platform depth
   {
     id: "entities-rls",

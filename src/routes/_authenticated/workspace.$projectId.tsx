@@ -1,3 +1,4 @@
+import "@/components/workspace/workspace-studio.css";
 import { createFileRoute, useNavigate, Link, Navigate, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -335,7 +336,7 @@ function Workspace() {
 
   return (
     <div
-      className={`agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
+      className={`agent-black workspace-root studio-workspace relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
     >
       <div aria-hidden className="fx-aurora" />
       <LiveClock />

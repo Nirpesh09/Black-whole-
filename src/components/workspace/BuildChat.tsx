@@ -841,12 +841,11 @@ export function BuildChat({
                 ) : (
                   <>
                     <h3 className="mt-4 font-display text-base font-semibold">
-                      Your workspace is ready
+                      What will you create?
                     </h3>
                     <p className="mt-2 text-sm text-muted-foreground">
-                      Ask it to build or change your site, research something live, or paste a
-                      website URL — it will open the page, screenshot it, read your files and write
-                      real code.
+                      Describe your idea or the next improvement. Work with your agent to plan,
+                      build, and verify it, with files and progress available as it works.
                     </p>
                   </>
                 )}
