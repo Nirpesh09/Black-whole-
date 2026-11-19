@@ -110,3 +110,27 @@
     scroll-behavior: auto !important;
   }
 }
+
+.bw-sequence { display: grid; gap: .7rem; min-width: 0; }
+.bw-sequence:empty { display: none; }
+.bw-opening { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.bw-log { border: 1px solid var(--border); border-radius: .9rem; background: linear-gradient(130deg,var(--bw-halo),transparent 40%),var(--background); }
+.bw-log > button { width: 100%; display: flex; align-items: center; gap: .6rem; text-align: start; padding: .75rem 1rem; font-size: .875rem; font-weight: 600; border-radius: inherit; }
+.bw-log > button > span { font-size: .75rem; font-weight: 500; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.bw-log ol { list-style: none; padding: 0 1rem .65rem; margin: 0; }
+.bw-log li { display: grid; position: relative; grid-template-columns: 1rem minmax(0,1fr); gap: .7rem; padding: .45rem 0; font-size: .875rem; overflow-wrap: anywhere; }
+.bw-log li:not(:last-child)::before { content: ""; position: absolute; top: 1.55rem; bottom: -.35rem; left: .46rem; width: 1px; background: var(--border); }
+.bw-node { display: grid; place-items: center; height: 1.25rem; color: var(--muted-foreground); }
+.bw-node svg { width: .85rem; height: .85rem; }
+.bw-node i { width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
+.bw-log li[data-active="true"] .bw-node { color: var(--bw-ember); }
+.bw-log li[data-error="true"] .bw-node { color: var(--destructive); }
+.bw-log small, .bw-result { display: block; color: var(--muted-foreground); font-size: .8rem; line-height: 1.5; }
+@keyframes bw-breathe {
+  0%,100% { transform: scale(.88); opacity: .72; }
+  50% { transform: scale(1.18); opacity: 1; box-shadow: 0 0 0 4px var(--bw-halo), 0 0 10px var(--bw-ember); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bw-thinking .bw-orbit::before, .bw-log li[data-active="true"] .bw-node i { animation: bw-breathe 1.9s ease-in-out infinite; }
+  .bw-log li, .bw-result { animation: bw-step-enter 240ms ease-out both; }
+}

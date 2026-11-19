@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
+import { NormalRunTimeline } from "./NormalRunTimeline";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -194,6 +195,9 @@ function Bubble({
       <div className="min-w-0 flex-1 space-y-3">
         {/* What the agent understood, and its real reasoning stream — both
             honest, both streamed from the server, never fabricated. */}
+        {normalMotion ? (
+          <NormalRunTimeline parts={parts} activity={liveActivity} live={streaming} />
+        ) : <>
         <IntentFrame parts={parts} />
         {/* The skillbook: the professional methods this run armed, streamed
             from the server as each one is picked up. */}
@@ -203,11 +207,12 @@ function Bubble({
           streaming={streaming}
           hasActions={liveActivity.steps.length > 0}
         />
+        </>}
         {/* Once settled: what the agent said before it started, then the
             run's steps pulled up into one collapsible row — and no
             suggestion banners or buttons under a response. */}
-        {!streaming && !awaiting && <BuildRunIntro parts={parts} />}
-        {!streaming && !awaiting && <SettledStepsSummary parts={parts} />}
+        {!normalMotion && !streaming && !awaiting && <BuildRunIntro parts={parts} />}
+        {!normalMotion && !streaming && !awaiting && <SettledStepsSummary parts={parts} />}
         {/* Inline file diffs, rendered from the real streamed parts. */}
         <InlineDiffs parts={parts} />
         {/* Real generated images, shown the moment they are ready. */}
@@ -215,7 +220,7 @@ function Bubble({
         {/* The card-free flow: a breathing glowing live stream while the agent
             works, and ONE full summary message when it finishes. */}
         <AnimatePresence mode="wait" initial={false}>
-        {streaming ? (
+        {streaming && normalMotion ? null : streaming ? (
           <motion.div
             key="live"
             className={normalMotion ? "bw-work-panel" : undefined}

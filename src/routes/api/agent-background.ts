@@ -808,6 +808,15 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           } catch {
             continue;
           }
+          if (normalBuilder && !progress.openingClosed) {
+            if (evt.type === "text-delta" && typeof evt.delta === "string") {
+              const opening = typeof progress.publicOpening === "string" ? progress.publicOpening : "";
+              progress.publicOpening = (opening + evt.delta).slice(0, 1200);
+            }
+            if (evt.type === "tool-input-start" || evt.type === "tool-input-available" || evt.type === "text-end") {
+              progress.openingClosed = true;
+            }
+          }
           // The model's real thinking: accumulate reasoning deltas so the
           // thinking pull-down can render them live (and after resume).
           if (evt?.type === "reasoning-delta" && typeof evt.delta === "string") {

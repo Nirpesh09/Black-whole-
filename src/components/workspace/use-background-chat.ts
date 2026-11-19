@@ -329,7 +329,7 @@ export function useBackgroundChat(opts: {
 
   /** Render the run's live timeline as a synthetic assistant message. */
   const renderProgress = useCallback(
-    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number) => {
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
@@ -346,6 +346,7 @@ export function useBackgroundChat(opts: {
       // persisted history.
       const parts: AnyPart[] = [];
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
+      if (opening?.trim()) parts.push({ type: "data-public-opening", data: { text: opening } });
       parts.push({ type: "data-timeline", entries: [...timeline] });
       if (lastServerUpdateMs && lastServerUpdateMs > 0)
         parts.push({ type: "data-heartbeat", data: { updatedAt: lastServerUpdateMs } });
@@ -464,7 +465,8 @@ export function useBackgroundChat(opts: {
     setRun((prev) =>
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
-    renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined);
+    renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined,
+      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined);
 
     // Never-pause: the server never writes a "paused" status — a paused run
     // stays "running" with current_step "Paused" and a stale drain lease.
