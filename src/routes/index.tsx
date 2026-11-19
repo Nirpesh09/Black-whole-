@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
-import { SeoContent, SeoFaqSchema } from "@/components/home/SeoContent";
+import { SeoContent, SEO_FAQ_ITEMS } from "@/components/home/SeoContent";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
@@ -27,11 +27,25 @@ export const Route = createFileRoute("/")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "FAQPage",
-          mainEntity: FAQS.map((item) => ({
-            "@type": "Question",
-            name: item.q,
-            acceptedAnswer: { "@type": "Answer", text: item.a },
-          })),
+          // Both visible FAQ lists in this one node: the short product FAQs
+          // above and the SEO FAQs rendered by <SeoContent /> below. One
+          // FAQPage node (and one ld+json script in <head>) keeps the page
+          // to a single head ld+json fiber: a second <script
+          // type="application/ld+json"> rendered in the body is a lone
+          // hydration fiber, and React 19 throws #418 if a visitor's
+          // extension removes it. See __root.tsx.
+          mainEntity: [
+            ...FAQS.map((item) => ({
+              "@type": "Question",
+              name: item.q,
+              acceptedAnswer: { "@type": "Answer", text: item.a },
+            })),
+            ...SEO_FAQ_ITEMS.map((item) => ({
+              "@type": "Question",
+              name: item.q,
+              acceptedAnswer: { "@type": "Answer", text: item.a },
+            })),
+          ],
           // Escape "<" so a value can never close this script tag
           // (defense in depth: JSON.stringify alone does not escape it).
         }).replace(/</g, "\\u003c"),
@@ -151,46 +165,12 @@ function HomePage() {
   const footBtn =
     "rounded-full border border-white/15 px-3 py-1 text-xs text-foreground/85 transition-colors hover:bg-white/10 hover:text-white";
 
-  // Structured data for rich results: who we are, what the product is, and the
-  // site itself. Search engines read this for brand panels and app rich results.
-  const structuredData = [
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: "Black Whole",
-      alternateName: "Black Whole AI",
-      url: "https://blackwhole.online",
-      logo: "https://blackwhole.online/favicon.png",
-      description:
-        "Black Whole is an AI superagent with a real computer that builds websites, games and apps from plain words.",
-      foundingLocation: { "@type": "Place", name: "Rewari, Haryana, India" },
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      name: "Black Whole AI",
-      applicationCategory: "DeveloperApplication",
-      operatingSystem: "Web",
-      url: "https://blackwhole.online",
-      description:
-        "One superagent with a real computer: describe an idea in plain words and it builds, previews and publishes real websites, games and apps.",
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free tier available" },
-      featureList: [
-        "Build websites from plain-language prompts",
-        "Create games and apps with AI",
-        "Live preview and one-click publishing",
-        "Bring your own AI model or use the free tier",
-      ],
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: "Black Whole",
-      url: "https://blackwhole.online",
-      inLanguage: "en",
-      publisher: { "@type": "Organization", name: "Black Whole" },
-    },
-  ];
+  // NOTE: the structured-data array that used to live here (Organization /
+  // SoftwareApplication / WebSite) was deleted, not moved: every field it
+  // carried now lives in the single @graph ld+json script in __root.tsx
+  // (foundingLocation, featureList, inLanguage, publisher included). It was
+  // rendered as a <script> in the body, i.e. a lone hydration fiber — React
+  // 19 throws #418 if a visitor's extension removes that one tag.
 
   // While the session is still resolving, show the loading screen instead of
   // the marketing home — a signed-in user must never see the home page flash
@@ -202,10 +182,6 @@ function HomePage() {
 
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
-      />
       {/* Upper-side menu: three lines, opening downward as a big strip. */}
       <div className="fixed right-4 top-4 z-50 sm:right-6 sm:top-6">
         <button
@@ -415,7 +391,6 @@ function HomePage() {
           </div>
         </div>
       </footer>
-      <SeoFaqSchema />
       <SeoContent />
     </div>
   );

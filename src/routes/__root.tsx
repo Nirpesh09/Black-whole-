@@ -135,16 +135,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     scripts: [
       {
-        // Black Whole theme (bw.theme) — runs before paint so the page never
-        // flashes the wrong theme. Skipped on /agent: the superagent owns
-        // its own theme there (data-sa-theme / sa.theme).
-        children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){}`,
-      },
-      {
-        // Google Consent Mode v2 — everything defaults to DENIED until the
-        // visitor chooses in the cookie banner (CookieBanner pushes updates).
-        // This must run before any Google tag (AdSense) is injected.
-        children: `window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
+        // ONE pre-paint script, not two. The theme code and the Google
+        // Consent Mode stub used to be two separate <script> tags, i.e. two
+        // separate hydration fibers. React 19 claims head <script> fibers
+        // positionally: if a visitor's tracker-blocker removes two head
+        // scripts (e.g. the gtag stub + Lovable's injected events script),
+        // the last script fiber's walk runs out of <script> nodes and React
+        // throws minified error #418 (args[]=HTML). Merging them into one
+        // tag removes the separately-removable gtag node, so a blocker can
+        // only ever take the events script — which hydration tolerates.
+        // Theme first (pre-paint), then the consent stub, same order as
+        // before; behaviour is unchanged.
+        children: `try{var v=null;try{v=localStorage.getItem('bw.theme')}catch(e){}var w=v==='white';if(location.pathname.indexOf('/agent')!==0){var d=document.documentElement;d.dataset.bwTheme=w?'white':'black';d.classList.toggle('dark',!w);d.style.colorScheme=w?'light':'dark';}}catch(e){};window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});`,
       },
       // NOTE: the AdSense loader script is deliberately NOT in this head
       // list anymore. It used to load unconditionally on every page view,
@@ -167,6 +169,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               alternateName: ["BlackHole AI", "Blackwhole AI", "Black Whole AI"],
               description:
                 "Black Whole AI — a superagent with a real computer. Beyond vibe coding: describe anything and get a real published website, game or app.",
+              inLanguage: "en",
+              publisher: { "@type": "Organization", name: "Black Whole" },
               // NOTE: no SearchAction here. The old one targeted /showcase,
               // which robots.txt disallows, so Google would never grant the
               // sitelinks search box for it.
@@ -180,6 +184,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               applicationCategory: "WebApplication",
               operatingSystem: "Web Browser",
               url: "https://blackwhole.online/",
+              featureList: [
+                "Build websites from plain-language prompts",
+                "Create games and apps with AI",
+                "Live preview and one-click publishing",
+                "Bring your own AI model or use the free tier",
+              ],
               offers: [
                 { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
                 { "@type": "Offer", name: "Pro", price: "9", priceCurrency: "USD" },
@@ -197,6 +207,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               alternateName: ["BlackHole AI", "Blackwhole AI"],
               url: "https://blackwhole.online/",
               logo: "https://blackwhole.online/favicon.png",
+              foundingLocation: { "@type": "Place", name: "Rewari, Haryana, India" },
               sameAs: [],
               contactPoint: {
                 "@type": "ContactPoint",

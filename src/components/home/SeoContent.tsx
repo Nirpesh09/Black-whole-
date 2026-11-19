@@ -97,19 +97,12 @@ const FAQS: Qa[] = [
   },
 ];
 
-/** FAQPage structured data, generated from the same questions rendered below. */
-export function SeoFaqSchema() {
-  const data = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: FAQS.map((f) => ({
-      "@type": "Question",
-      name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.plain },
-    })),
-  };
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
-}
+/** Plain-text form of the SEO FAQs, for the single FAQPage node in the
+ *  homepage head() (src/routes/index.tsx). The <script> this function used
+ *  to render in the body was deleted: a lone body <script> is a lone
+ *  hydration fiber, and React 19 throws #418 if a visitor's extension
+ *  removes it. The visible FAQ section below is untouched. */
+export const SEO_FAQ_ITEMS: { q: string; a: string }[] = FAQS.map((f) => ({ q: f.q, a: f.plain }));
 
 export function SeoContent() {
   return (
