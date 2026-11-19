@@ -14,7 +14,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { assertMethod, err, ok, readJsonBody } from "@/lib/api";
 import { checkRateLimit, rateLimited, sweepRateLimitBuckets } from "@/lib/rate-limit";
 import { checkRateLimitShared } from "@/lib/rate-limit-shared.server";
-import { isFrontierModel } from "@/lib/frontier-models";
+import { isFrontierModel, normalizeModelId } from "@/lib/frontier-models";
 import {
   findDuplicateRegistration,
   insertGatewayRegistration,
@@ -51,7 +51,11 @@ export const Route = createFileRoute("/api/agent-register")({
 
         const modelName = clean(parsed.body.modelName, 80);
         const provider = clean(parsed.body.provider, 60);
-        const modelId = clean(parsed.body.modelId, 120);
+        // Canonical form ("anthropic/claude-opus-4-5" -> "claude-opus-4-5"):
+        // the frontier check, the duplicate check and the stored row must
+        // all see the same id, or one model signing up under two spellings
+        // creates two pending rows and the owner approves it twice.
+        const modelId = normalizeModelId(clean(parsed.body.modelId, 120));
         const contactEmail = clean(parsed.body.contactEmail, 120).toLowerCase();
         const purpose = clean(parsed.body.purpose, 500);
         const capabilities = clean(parsed.body.capabilities, 500);

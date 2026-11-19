@@ -984,7 +984,23 @@ export const Route = createFileRoute("/api/build-chat")({
         // plan) AND the Build toggle is on — a bare "go ahead / start" reply
         // is the real continuation of that thread, not idle chit-chat.
         const buildContinuation = body.mode === "build" && messages.length > 1;
-        const { intent, confidence } = await classifyIntent(lastUserText, false, buildContinuation);
+        // The router already classified this prompt deterministically, with
+        // no model call: "ask" is a genuine question, anything else is
+        // work (build / edit / deep / game). The LLM classifier below can
+        // only DOWNGRADE work to "conversation" — and when its own model
+        // call dies (dead Google key, gateway down) it fails closed to
+        // conversation, which hands the run ZERO tools (filterToolsForRun
+        // rejects everything for conversation): the agent chats, never
+        // builds, and the run still settles — and charges — as completed.
+        // That is the "agent not working" failure (Superagent never calls
+        // this classifier, which is why it kept working). Work the router
+        // already recognised never goes to the classifier at all; only
+        // genuine questions ("ask") do, so the classifier can still tell
+        // a real action ("check if my site is online") from chit-chat.
+        const routerSaysWork = routed.routeClass !== "ask";
+        const { intent, confidence } = routerSaysWork
+          ? { intent: "code_generation" as IntentClass, confidence: 0.99 }
+          : await classifyIntent(lastUserText, false, buildContinuation);
         const intentLabel: Record<IntentClass, string> = {
           conversation: "conversation",
           real_action: "real_action",

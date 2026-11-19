@@ -710,6 +710,46 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         signal: AbortSignal.timeout(620_000),
       });
     } catch (e) {
+      // A fetch-level timeout is our OWN 620s ceiling firing, not a dead
+      // run: the inner stream aborts at 600s but the attempt loop then
+      // replays the round on the next candidate, so a slow pool can burn
+      // the drain budget on one round that was still legitimately working.
+      // Retry from the last checkpoint like a dropped stream, bounded by
+      // the same transient budget — never fail the run for it. Any other
+      // fetch failure still throws below, as before. (The abort reason is
+      // a DOMException, not an Error, so match on its name, not instanceof.)
+      const timedOut =
+        (e as { name?: unknown } | null)?.name === "TimeoutError";
+      if (timedOut && runProjectId && runUserId) {
+        const attempts = Math.max(
+          transientRetries,
+          Number((progress.transientRetries as number | undefined) ?? 0),
+        );
+        if (attempts < MAX_TRANSIENT_RETRIES) {
+          transientRetries = attempts + 1;
+          progress.transientRetries = transientRetries;
+          const wait =
+            TRANSIENT_BACKOFF_MS[Math.min(attempts, TRANSIENT_BACKOFF_MS.length - 1)];
+          pushLine(
+            `↻ The agent round timed out — retrying from where it stopped (${transientRetries}/${MAX_TRANSIENT_RETRIES})`,
+          );
+          retrySignal = null;
+          runError = null;
+          sawSummary = false;
+          ownModelServed = false;
+          summaryFiles = 0;
+          summaryCommands = 0;
+          await flush(true);
+          await new Promise((r) => setTimeout(r, wait));
+          const rebuilt = await buildContinueBody(
+            CONTINUE_PREAMBLE +
+              `\n\nThe previous attempt timed out before finishing. Nothing you already did is lost: the files you wrote are still there. Do not start over and do not repeat finished work — pick up exactly where you stopped and finish the remaining tasks.`,
+          );
+          if (!rebuilt) break;
+          continue;
+        }
+        // Out of retries: fall through to the honest failure below.
+      }
       clearInterval(hb);
       throw new Error(
         `Could not reach the agent: ${String((e as Error)?.message ?? e).slice(0, 200)}`,

@@ -45,7 +45,7 @@ function ModelsGatewayDocs() {
       <Table
         head={["Family", "Maker", "Examples"]}
         rows={[
-          ["Claude Opus / Sonnet class", "Anthropic", "claude-opus-4-5, claude-sonnet-4-5"],
+          ["Claude Opus / Sonnet class", "Anthropic", "claude-opus-4-5, claude-sonnet-4-5, anthropic/claude-opus-4-5"],
           ["GPT-5 class", "OpenAI", "gpt-5, gpt-5.1"],
           ["Gemini Pro class", "Google", "gemini-2.5-pro, gemini-3-pro, gemini-4-argon"],
           ["Grok 4 class", "xAI", "grok-4, grok-4.1"],
@@ -55,7 +55,9 @@ function ModelsGatewayDocs() {
       />
       <P>
         The allowlist lives in one file and is a one-line change per family — if the bar ever
-        moves, it moves there, not in a meeting.
+        moves, it moves there, not in a meeting. A model id may carry its provider prefix
+        (e.g. <Code>anthropic/claude-opus-4-5</Code>) or a date suffix — the gate strips
+        those before matching, so a genuine frontier id is never refused for its wrapping.
       </P>
 
       <H2 id="gate">The three-layer gate</H2>
