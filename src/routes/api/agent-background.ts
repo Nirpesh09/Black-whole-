@@ -1,3 +1,4 @@
+import { latestAgentPhase } from "@/lib/agent-phase";
 import type { TeamReview } from "@/lib/normal-agent-team";
 // Background agent runs: the agent works server-side while the client polls.
 //
@@ -833,6 +834,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           // thinking pull-down can render them live (and after resume).
           if (evt?.type === "reasoning-delta" && typeof evt.delta === "string") {
             reasoningText = (reasoningText + evt.delta).slice(-MAX_REASONING_CHARS);
+          }
+          if (evt.type === "data-phase") {
+            const phase = latestAgentPhase(progress.agentPhase, evt.data);
+            if (phase) progress.agentPhase = phase;
           }
           if (evt.type === "data-team-review" && evt.data) {
             const review = evt.data as TeamReview;

@@ -1,3 +1,4 @@
+import { missionPhaseLabel, readAgentPhase, type AgentPhaseSnapshot } from "@/lib/agent-phase";
 import type { TeamReview } from "@/lib/normal-agent-team";
 // Background-first chat hook: replaces useChat's SSE transport.
 //
@@ -220,10 +221,11 @@ async function consumeRunStream(
 
 export function useBackgroundChat(opts: {
   projectId: string;
+  showMissionControl?: boolean;
   /** Build the POST body for /api/agent-background from the message list. */
   getBody: (messages: UIMessage[]) => Record<string, unknown>;
 }) {
-  const { projectId, getBody } = opts;
+  const { projectId, getBody, showMissionControl } = opts;
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [run, setRun] = useState<BgRunView | null>(null);
@@ -330,7 +332,7 @@ export function useBackgroundChat(opts: {
 
   /** Render the run's live timeline as a synthetic assistant message. */
   const renderProgress = useCallback(
-    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, teamReviews?: TeamReview[]) => {
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, teamReviews?: TeamReview[], phase?: AgentPhaseSnapshot) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
@@ -348,6 +350,9 @@ export function useBackgroundChat(opts: {
       const parts: AnyPart[] = [];
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
       if (opening?.trim()) parts.push({ type: "data-public-opening", data: { text: opening } });
+      if (phase) {
+        parts.push({ type: "data-phase", data: { ...phase, note: missionPhaseLabel(phase.phase) } });
+      }
       for (const review of teamReviews ?? []) {
         parts.push({ type: "data-team-review", id: review.id, data: review });
       }
@@ -442,7 +447,7 @@ export function useBackgroundChat(opts: {
       return; // network blip; keep polling
     }
     const s = json.run;
-    if (!s) return;
+    if (!s || runRef.current?.runId !== r.runId) return;
     const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
     // The drain accumulates the model's real thinking on progress.reasoning.
     const progress = (s.progress ?? {}) as Record<string, unknown>;
@@ -453,6 +458,7 @@ export function useBackgroundChat(opts: {
     const claimedMs =
       typeof progress.drainClaimedAt === "number" ? progress.drainClaimedAt : 0;
     const stamp = Math.max(updatedMs, claimedMs);
+    if (stamp > 0 && stamp < recordStampRef.current) return;
     if (stamp > 0) {
       if (stamp !== recordStampRef.current) {
         recordStampRef.current = stamp;
@@ -471,7 +477,8 @@ export function useBackgroundChat(opts: {
     );
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined,
       typeof progress.publicOpening === "string" ? progress.publicOpening : undefined,
-      Array.isArray(progress.teamReviews) ? (progress.teamReviews as TeamReview[]) : undefined);
+      Array.isArray(progress.teamReviews) ? (progress.teamReviews as TeamReview[]) : undefined,
+      showMissionControl ? readAgentPhase(progress.agentPhase) : undefined);
 
     // Never-pause: the server never writes a "paused" status — a paused run
     // stays "running" with current_step "Paused" and a stale drain lease.
@@ -498,7 +505,7 @@ export function useBackgroundChat(opts: {
         (s as { result_summary?: string }).result_summary ?? null,
       );
     }
-  }, [renderProgress, finishRun]);
+  }, [renderProgress, finishRun, showMissionControl]);
 
   const startPolling = useCallback(
     (init: { runId: string; prompt: string; startedAt: number }) => {

@@ -1,0 +1,62 @@
+.mission-control {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px clamp(12px, 3vw, 28px);
+  color: #e9defa;
+  background: linear-gradient(105deg, #1b122d, #100d17 70%);
+  border-bottom: 1px solid #302343;
+}
+
+.mission-control-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.mission-control-title span {
+  margin-inline-start: 6px;
+  color: #c4a9ec;
+}
+
+.mission-control-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+}
+
+.mission-control-core {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mission-accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--mission-accent) 50%, transparent);
+}
+
+.mission-control-core::after {
+  position: absolute;
+  inset: -3px;
+  border: 1px solid var(--mission-accent);
+  border-radius: inherit;
+  opacity: 0.5;
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mission-control[data-active="true"] .mission-control-core::after {
+    animation: mission-core-breathe 2.6s ease-in-out infinite;
+  }
+}
+
+@keyframes mission-core-breathe {
+  50% {
+    transform: scale(1.35);
+    opacity: 0.18;
+  }
+}

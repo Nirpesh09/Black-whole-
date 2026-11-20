@@ -1,3 +1,4 @@
+import { MissionControlStatus } from "@/components/workspace/MissionControlStatus";
 import "@/components/workspace/workspace-studio.css";
 import { createFileRoute, useNavigate, Link, Navigate, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -419,7 +420,7 @@ function Workspace() {
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
           </div>
-          {busy && (
+          {busy && isOs && (
             <span className="mr-1 hidden items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-mono font-medium text-primary xl:flex">
               <span
                 className="h-1.5 w-1.5 rounded-full"
@@ -487,6 +488,13 @@ function Workspace() {
           <UserMenu />
         </div>
       </header>
+      {!isOs && (
+        <MissionControlStatus
+          busy={busy}
+          phase={activity?.phase?.phase}
+          delegating={activity?.delegating}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* One conversation until a verified build opens its preview. */}

@@ -464,7 +464,7 @@ export function BuildChat({
     busy,
     queuedPrompt,
     clearQueuedPrompt,
-  } = useBackgroundChat({ projectId, getBody });
+  } = useBackgroundChat({ projectId, getBody, showMissionControl: !isGame && !isOs });
 
   // Saved thumbs for this project, so ratings stay lit after a reload.
   const listRatings = useServerFn(listAgentRatings);

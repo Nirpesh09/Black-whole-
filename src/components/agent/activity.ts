@@ -69,6 +69,7 @@ export type Activity = {
   /** Real images the agent generated this run. */
   images: ActivityImage[];
   running: boolean;
+  delegating?: boolean;
   files: { path: string; bytes: number }[];
   searches: number;
   screenshots: string[];
@@ -267,6 +268,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
   const images: ActivityImage[] = [];
   let tasks: ActivityTask[] = [];
   let checkpoint: Activity["checkpoint"] = null;
+  const activeReviews = new Set<string>();
   let currentPhase: Activity["phase"] = null;
   const phases: Activity["phases"] = [];
   let firstTs = 0;
@@ -277,6 +279,12 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
 
     if (type === "data-tasks" && Array.isArray(p.data?.tasks)) {
       tasks = p.data.tasks;
+      continue;
+    }
+
+    if (type === "data-team-review" && typeof p.data?.id === "string") {
+      if (p.data.status === "running") activeReviews.add(p.data.id);
+      else activeReviews.delete(p.data.id);
       continue;
     }
 
@@ -401,6 +409,7 @@ export function collectActivity(parts: AnyPart[], streaming: boolean): Activity 
     checkpoint,
     seconds: firstTs && lastTs > firstTs ? Math.round((lastTs - firstTs) / 1000) : 0,
     phase: currentPhase,
+    delegating: activeReviews.size > 0,
     phases,
   };
 }
