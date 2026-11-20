@@ -1,3 +1,4 @@
+import { isApprovalPlanResult } from "@/lib/mission-run-state";
 import { latestAgentPhase } from "@/lib/agent-phase";
 import type { TeamReview } from "@/lib/normal-agent-team";
 // Background agent runs: the agent works server-side while the client polls.
@@ -39,6 +40,7 @@ import { err, readJsonBody } from "@/lib/api";
 import {
   createAgentRun,
   updateAgentRun,
+  updateRunningAgentRun,
   getAgentRun,
   getActiveRun,
   listProjectRuns,
@@ -688,8 +690,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     summaryCommands === 0 && !(normalBuilder && lastSummary?.checksOk === true);
 
   let waitingForUser = false;
+  let awaitingApproval = false;
   let streamDropped = false;
   const canFinish = () => {
+    if (awaitingApproval && sawSummary && !retrySignal && !runError && !streamDropped) return true;
     if (!normalBuilder) return sawSummary && !isEmptyBuildSummary();
     if (!sawSummary || runError || streamDropped) return false;
     if (waitingForUser) return true;
@@ -814,6 +818,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             data?: unknown;
             toolName?: string;
             input?: unknown;
+            output?: unknown;
+            toolCallId?: string;
             delta?: unknown;
           };
           try {
@@ -945,7 +951,17 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             const e = evt as { toolCallId?: string; toolName?: string };
             if (e.toolCallId && e.toolName) toolCallNames.set(e.toolCallId, e.toolName);
           }
-          const mapped = mapStreamEvent(evt, toolCallNames);
+          if (
+            evt.type === "tool-output-available" &&
+            evt.toolCallId &&
+            toolCallNames.get(evt.toolCallId) === "propose_plan" &&
+            isApprovalPlanResult(evt.output)
+          ) {
+            awaitingApproval = true;
+          }
+          const mapped = awaitingApproval && evt.type === "data-summary"
+            ? null
+            : mapStreamEvent(evt, toolCallNames);
           if (mapped) pushLine(mapped);
           await flush();
         }
@@ -1006,6 +1022,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         runError = null;
         streamDropped = false;
         sawSummary = false;
+        awaitingApproval = false;
         ownModelServed = false;
         summaryFiles = 0;
         summaryCommands = 0;
@@ -1094,7 +1111,18 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
   const current = await getAgentRun(runId).catch(() => null);
   if (!current || current.status === "running") {
     if (canFinish() || ownModelServed) {
-      pushLine("✓ Run complete");
+      pushLine(awaitingApproval ? "Plan ready — awaiting approval" : "✓ Run complete");
+      const completed = await updateRunningAgentRun(runId, {
+        status: "completed",
+        current_step: awaitingApproval ? "Awaiting approval" : "Done",
+        timeline: [...timeline],
+        completed_at: new Date().toISOString(),
+        result_summary: lastSummary
+          ? formatFinalSummary(lastSummary)
+          : formatProgressSummary(progress),
+        progress: { ...progress, awaitingApproval },
+      }).catch(() => null);
+      if (!completed) return;
       await settleRunCredits(runId);
       // The class price paid for starting the run; the meter pays for the work
       // it actually did. Fire-and-forget, idempotent per run, silent in chat.
@@ -1116,20 +1144,10 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
           nudges: (progress.totalNudges as number | undefined) ?? 0,
         },
       });
-      await updateAgentRun(runId, {
-        status: "completed",
-        current_step: "Done",
-        timeline: [...timeline],
-        completed_at: new Date().toISOString(),
-        result_summary: lastSummary
-          ? formatFinalSummary(lastSummary)
-          : formatProgressSummary(progress),
-        progress: { ...progress },
-      }).catch(() => null);
     } else if (runError) {
       pushLine(`✕ ${runError}`);
       await refundRunCredits(runId);
-      await updateAgentRun(runId, {
+      await updateRunningAgentRun(runId, {
         status: "failed",
         error: runError,
         current_step: "Failed",
@@ -1147,7 +1165,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
       const msg = "Agent chat failed, try again later.";
       pushLine(`✕ ${msg}`);
       await refundRunCredits(runId);
-      await updateAgentRun(runId, {
+      await updateRunningAgentRun(runId, {
         status: "failed",
         error: msg,
         current_step: "Failed",
@@ -1163,7 +1181,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
       if (!timeline[timeline.length - 1]?.startsWith("⏸")) {
         pushLine("⏸ Paused — the run will continue where it left off");
       }
-      await updateAgentRun(runId, {
+      await updateRunningAgentRun(runId, {
         current_step: "Paused",
         timeline: [...timeline],
         progress: { ...progress },
@@ -1670,13 +1688,21 @@ export const Route = createFileRoute("/api/agent-background")({
             const timeline = Array.isArray(run.timeline) ? [...(run.timeline as string[])] : [];
             timeline.push(`■ Stopped — ${summary}`);
             if (timeline.length > 120) timeline.splice(0, timeline.length - 120);
-            await updateAgentRun(runId, {
+            const stopped = await updateRunningAgentRun(runId, {
               status: "stopped",
               current_step: "Stopped",
               timeline,
               result_summary: summary,
               completed_at: new Date().toISOString(),
             });
+            if (!stopped) {
+              const settled = await getAgentRun(runId);
+              return Response.json({
+                ok: true,
+                status: settled?.status,
+                progress: { awaitingApproval: settled?.progress?.awaitingApproval === true },
+              });
+            }
             // Persist the summary as a chat message too, so it survives a
             // reload (best-effort: the returned summary still renders locally).
             try {
@@ -1692,9 +1718,14 @@ export const Route = createFileRoute("/api/agent-background")({
             } catch {
               /* best-effort */
             }
-            return Response.json({ ok: true, summary });
+            return Response.json({ ok: true, status: "stopped", summary });
           }
-          return Response.json({ ok: true, summary: run.result_summary ?? null });
+          return Response.json({
+            ok: true,
+            status: run.status,
+            progress: { awaitingApproval: run.progress?.awaitingApproval === true },
+            summary: run.result_summary ?? null,
+          });
         } catch (e) {
           console.error("[agent-background] PATCH failed:", e);
           return err("server_error", "Could not update the run. Please try again.", 500);

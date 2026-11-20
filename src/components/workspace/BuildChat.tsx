@@ -1,3 +1,4 @@
+import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import { useProjectDraft } from "./use-project-draft";
 import { RunSummaryCard } from "./RunSummaryCard";
 import { summaryFromParts } from "@/lib/agent-run-summary";
@@ -349,6 +350,7 @@ export function BuildChat({
   onOpenActivity,
   activityOpen,
   onBusyChange,
+  onOutcomeChange,
   onVerifiedEdit,
   onActivityChange,
   isGame,
@@ -368,6 +370,7 @@ export function BuildChat({
   onOpenActivity?: (activity: Activity, parts: AnyPart[]) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onOutcomeChange?: (outcome: MissionRunOutcome | null) => void;
   onVerifiedEdit?: () => void;
   onActivityChange?: (activity: Activity) => void;
   isGame?: boolean;
@@ -461,6 +464,7 @@ export function BuildChat({
     error,
     historyLoaded,
     activeRun,
+    outcome,
     busy,
     queuedPrompt,
     clearQueuedPrompt,
@@ -572,6 +576,10 @@ export function BuildChat({
   useEffect(() => {
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
+
+  useEffect(() => {
+    onOutcomeChange?.(outcome);
+  }, [outcome, onOutcomeChange]);
 
   // X-Ray pick: the user described a change on a preview element and pressed
   // send — post it as the next chat message right away.

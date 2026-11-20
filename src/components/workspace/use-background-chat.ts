@@ -1,3 +1,4 @@
+import { missionRunOutcome, type MissionRunOutcome } from "@/lib/mission-run-state";
 import { missionPhaseLabel, readAgentPhase, type AgentPhaseSnapshot } from "@/lib/agent-phase";
 import type { TeamReview } from "@/lib/normal-agent-team";
 // Background-first chat hook: replaces useChat's SSE transport.
@@ -228,6 +229,7 @@ export function useBackgroundChat(opts: {
   const { projectId, getBody, showMissionControl } = opts;
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [outcome, setOutcome] = useState<MissionRunOutcome | null>(null);
   const [run, setRun] = useState<BgRunView | null>(null);
   const [error, setError] = useState<Error | null>(null);
   // One-slot queued prompt (slice 1): a prompt typed while a run is busy
@@ -381,7 +383,10 @@ export function useBackgroundChat(opts: {
   }, []);
 
   const finishRun = useCallback(
-    async (finalStatus: string, serverError?: string | null, summary?: string | null) => {
+    async (finalStatus: string, serverError?: string | null, summary?: string | null, progress?: unknown) => {
+      const nextOutcome = missionRunOutcome(finalStatus, progress);
+      setOutcome(nextOutcome);
+      runRef.current = null;
       stopPolling();
       setRun(null);
       clearProgressMessage();
@@ -423,7 +428,7 @@ export function useBackgroundChat(opts: {
         }
       }
       // Completed run + queued prompt: hand over to the flush effect.
-      if (finalStatus === "completed" && queuedPromptRef.current) setFlushQueued(true);
+      if (nextOutcome === "completed" && queuedPromptRef.current) setFlushQueued(true);
     },
     [projectId, loadHistory, stopPolling, clearProgressMessage],
   );
@@ -503,12 +508,14 @@ export function useBackgroundChat(opts: {
         s.status,
         s.error ?? null,
         (s as { result_summary?: string }).result_summary ?? null,
+        progress,
       );
     }
   }, [renderProgress, finishRun, showMissionControl]);
 
   const startPolling = useCallback(
     (init: { runId: string; prompt: string; startedAt: number }) => {
+      setOutcome(null);
       stallReportedRef.current = false;
       stallResumeAttemptsRef.current = 0;
       pausedResumeAttemptsRef.current = 0;
@@ -677,29 +684,24 @@ export function useBackgroundChat(opts: {
 
   const stop = useCallback(async () => {
     const r = runRef.current;
-    stopPolling();
-    setRun(null);
-    clearProgressMessage();
-    if (r) {
-      let stoppedSummary: string | null = null;
-      try {
-        const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
-          method: "PATCH",
-          headers: authHeaders(),
-          body: JSON.stringify({ status: "stopped" }),
-        });
-        const j = (await res.json().catch(() => null)) as { summary?: string } | null;
-        if (j && typeof j.summary === "string" && j.summary.trim()) {
-          stoppedSummary = j.summary;
-        }
-      } catch {
-        /* noop */
+    if (!r) return;
+    try {
+      const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ status: "stopped" }),
+      });
+      if (!res.ok) throw new Error("Stop request failed");
+      const result = await res.json() as { status?: string; progress?: unknown };
+      if (runRef.current?.runId !== r.runId) return;
+      if (missionRunOutcome(result.status, result.progress) && result.status) {
+        // The PATCH persists the stop summary. Reload it through the usual finish path.
+        await finishRun(result.status, null, null, result.progress);
       }
-      // The PATCH saved the summary as a chat message; history shows it once.
-      void stoppedSummary;
-      await loadHistory();
+    } catch {
+      toast.error("Could not confirm the stop. Check the live run status.");
     }
-  }, [authHeaders, loadHistory, stopPolling, clearProgressMessage]);
+  }, [authHeaders, finishRun]);
 
   const regenerate = useCallback(() => {
     if (runRef.current) return;
@@ -796,6 +798,7 @@ export function useBackgroundChat(opts: {
     // Mount: token + history + resume any live run (user came back to the tab).
   useEffect(() => {
     let alive = true;
+    setOutcome(null);
     (async () => {
       const { data } = await supabase.auth.getSession();
       if (!alive) return;
@@ -810,6 +813,7 @@ export function useBackgroundChat(opts: {
         const runs = (data2.runs ?? []) as AnyPart[];
         const latest = runs[0];
         if (!latest || !alive) return;
+        setOutcome(missionRunOutcome(latest.status, latest.progress));
         if (latest.status === "failed" && latest.error) {
           // Honest: the run died while away. Show the error; the next send
           // starts fresh (history and files persist).
@@ -896,6 +900,7 @@ export function useBackgroundChat(opts: {
     status,
     error,
     activeRun: run,
+    outcome,
     historyLoaded,
     loadHistory,
     busy,

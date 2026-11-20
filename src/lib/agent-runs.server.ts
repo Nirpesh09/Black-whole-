@@ -94,6 +94,18 @@ export async function updateAgentRun(id: string, patch: AgentRunPatch): Promise<
   if (error) throw new Error(`updateAgentRun: ${error.message}`);
 }
 
+export async function updateRunningAgentRun(id: string, patch: AgentRunPatch): Promise<boolean> {
+  const { data, error } = await agentRunsDb()
+    .from("agent_runs")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "running")
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(`updateRunningAgentRun: ${error.message}`);
+  return !!data;
+}
+
 export async function getAgentRun(id: string): Promise<AgentRun | null> {
   const { data, error } = await agentRunsDb().from("agent_runs").select("*").eq("id", id).maybeSingle();
   if (error) throw new Error(`getAgentRun: ${error.message}`);

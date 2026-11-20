@@ -1,3 +1,4 @@
+import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import { MissionControlStatus } from "@/components/workspace/MissionControlStatus";
 import "@/components/workspace/workspace-studio.css";
 import { createFileRoute, useNavigate, Link, Navigate, notFound } from "@tanstack/react-router";
@@ -144,6 +145,7 @@ function Workspace() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<MissionRunOutcome | null>(null);
   const [xrayOn, setXrayOn] = useState(false);
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [xrayRequest, setXrayRequest] = useState<{ text: string; nonce: number } | null>(null);
@@ -491,6 +493,7 @@ function Workspace() {
       {!isOs && (
         <MissionControlStatus
           busy={busy}
+          outcome={outcome}
           phase={activity?.phase?.phase}
           delegating={activity?.delegating}
         />
@@ -515,6 +518,7 @@ function Workspace() {
             onSite={onSite}
             activityOpen={view === "activity"}
             onBusyChange={onBusyChange}
+            onOutcomeChange={setOutcome}
             onVerifiedEdit={onVerifiedEdit}
             onActivityChange={setActivity}
             previewErrors={previewErrors}

@@ -1,18 +1,45 @@
 import type { CSSProperties } from "react";
 import { missionPhaseLabel, PHASE_HUE, type AgentPhase } from "@/lib/agent-phase";
+import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import "./mission-control.css";
 
-type Props = { busy: boolean; phase?: AgentPhase; delegating?: boolean };
+const OUTCOME_LABEL: Record<MissionRunOutcome, string> = {
+  awaiting_approval: "Awaiting approval",
+  completed: "Completed",
+  failed: "Failed",
+  cancelled: "Cancelled",
+};
 
-export function MissionControlStatus({ busy, phase, delegating }: Props) {
+const OUTCOME_ACCENT: Record<MissionRunOutcome, string> = {
+  awaiting_approval: "#fbbf24",
+  completed: "#34d399",
+  failed: "#fb7185",
+  cancelled: "#a1a1aa",
+};
+
+type Props = {
+  busy: boolean;
+  phase?: AgentPhase;
+  delegating?: boolean;
+  outcome?: MissionRunOutcome | null;
+};
+
+export function MissionControlStatus({ busy, phase, delegating, outcome }: Props) {
   const label = !busy
-    ? "Idle"
+    ? outcome
+      ? OUTCOME_LABEL[outcome]
+      : "Idle"
     : delegating
       ? "Delegating"
       : phase
         ? missionPhaseLabel(phase)
         : "Working";
-  const accent = busy && !delegating && phase ? PHASE_HUE[phase] : "#a78bfa";
+  const accent =
+    !busy && outcome
+      ? OUTCOME_ACCENT[outcome]
+      : busy && !delegating && phase
+        ? PHASE_HUE[phase]
+        : "#a78bfa";
 
   return (
     <section
