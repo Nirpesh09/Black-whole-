@@ -535,7 +535,11 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   const drainId = await tryClaimDrain(runId, !opts.skipLeaseVerify);
   if (!drainId) return;
 
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "x-bg-agent-run-id": runId,
+    "x-bg-agent-drain-id": drainId,
+  };
   if (opts.cookie) headers["cookie"] = opts.cookie;
   if (opts.authorization) headers["authorization"] = opts.authorization;
   if (opts.guardianSecret) {
@@ -544,7 +548,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   }
 
   /** Task list from the last data-tasks event (for plan + done/left summaries). */
-  let prevTasks: Array<{ title: string; status: string }> = [];
+  let prevTasks: Array<{ id?: string; title: string; status: string }> = [];
   /** Set once the plan line is pushed (never re-pushed on resume). */
   let planPushed = (opts.resumeTimeline?.length ?? 0) > 0;
   /** Unique file paths the agent started writing/editing (for done/left summaries). */
@@ -572,13 +576,18 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   if (progress.logTools === true) progress.executionLog = executionLog;
   const normalBuilder = progress.normalBuilder === true || requestBody?.normalBuilder === true;
   if (normalBuilder) progress.normalBuilder = true;
+  const requestedMode = requestBody?.mode;
+  const mode = progress.requestMode === "plan" || progress.requestMode === "build"
+    ? progress.requestMode
+    : normalBuilder ? "build" : requestedMode;
+  if (mode === "plan" || mode === "build") progress.requestMode = mode;
   if (progress.agentTeam === undefined) progress.agentTeam = requestBody?.agentTeam === true;
   // Seed the task/file baselines from the restored record so resume diffs
   // report only genuinely new transitions, not the whole old task list.
   if (Array.isArray(progress.tasks)) {
-    prevTasks = (progress.tasks as Array<{ title?: unknown; status?: unknown }>)
+    prevTasks = (progress.tasks as Array<{ id?: unknown; title?: unknown; status?: unknown }>)
       .filter((t) => typeof t.title === "string")
-      .map((t) => ({ title: t.title as string, status: String(t.status ?? "") }));
+      .map((t) => ({ id: typeof t.id === "string" ? t.id : undefined, title: t.title as string, status: String(t.status ?? "") }));
   }
   if (Array.isArray(progress.filesTouched)) {
     for (const f of progress.filesTouched) if (typeof f === "string") filesTouched.add(f);
@@ -748,7 +757,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       res = await fetch(`${origin}/api/build-chat`, {
         method: "POST",
         headers,
-        body: JSON.stringify(outBody),
+        body: JSON.stringify({ ...(outBody as Record<string, unknown>), mode }),
         // build-chat itself caps at 600s (AbortSignal.timeout(600_000)); a
         // 620s ceiling here means a wedged inner request can never freeze the
         // run record forever.
@@ -907,7 +916,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
             evt?.type === "data-tasks" &&
             Array.isArray((evt.data as { tasks?: unknown })?.tasks)
           ) {
-            const newTasks = (evt.data as { tasks: Array<{ title: string; status: string }> })
+            const newTasks = (evt.data as { tasks: Array<{ id?: string; title: string; status: string }> })
               .tasks;
             progress.tasks = newTasks;
             if (!planPushed) {
@@ -923,7 +932,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
                 (t) => t.status === "pending" || t.status === "running",
               ).length;
               for (const t of newTasks) {
-                const prev = prevTasks.find((p) => p.title === t.title);
+                const prev = prevTasks.find((p) => p.id && t.id ? p.id === t.id : p.title === t.title);
                 if (!prev || prev.status === t.status) continue;
                 if (t.status === "done") {
                   pushLine(
@@ -940,7 +949,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
                 }
               }
             }
-            prevTasks = newTasks.map((t) => ({ title: t.title, status: t.status }));
+            prevTasks = newTasks.map((t) => ({ id: t.id, title: t.title, status: t.status }));
           }
           if (evt?.type === "data-run-error") {
             const d = (evt.data ?? {}) as { message?: string };

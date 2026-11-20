@@ -1,3 +1,12 @@
+import { createAgentToolQueue } from "@/lib/agent-tool-queue";
+import {
+  restoreTaskGraph,
+  taskListSchema,
+  taskWriteBlocker,
+  updateTaskGraph,
+  type RunTask,
+} from "@/lib/agent-task-graph";
+import { getAgentRun } from "@/lib/agent-runs.server";
 // Normal Agent (workspace builder) — a real engineering agent scoped to one
 // project. It owns a persistent machine: it reads and writes real files, installs
 // real packages, runs real builds and tests, reads the actual compiler output when
@@ -84,7 +93,7 @@ import {
   DEV_SERVER_TIMEOUT_MS,
 } from "@/lib/agent-sandbox.server";
 import type { PreviewState } from "@/lib/agent-preview.server";
-import { filterToolsForRun } from "@/lib/agent-tool-policy";
+import { CODE_WRITE_TOOLS, filterToolsForRun } from "@/lib/agent-tool-policy";
 import { previewErrorsPromptBlock } from "@/lib/preview-error-bridge";
 
 // The routed providers cap TOTAL tokens (prompt + completion) at 24k, so an
@@ -1390,7 +1399,22 @@ export const Route = createFileRoute("/api/build-chat")({
         // Detection is the buildKind flag OR the marker in the stored
         // prompt, so follow-up runs in the project stay OS runs.
         const isOsProject = body.buildKind === "os" || isOsBuild(project.prompt ?? "");
-        if (canBuild && !isGameProject && !isOsProject) {
+        const taskGraphEnabled = canBuild && !isGameProject && !isOsProject;
+        let taskGraph: RunTask[] = [];
+        const backgroundRunId = request.headers.get("x-bg-agent-run-id");
+        if (taskGraphEnabled && backgroundRunId && z.string().uuid().safeParse(backgroundRunId).success) {
+          const savedRun = await getAgentRun(backgroundRunId).catch(() => null);
+          if (savedRun?.user_id === userId && savedRun.project_id === projectId &&
+              savedRun.status === "running" && savedRun.progress?.drainId === request.headers.get("x-bg-agent-drain-id")) {
+            taskGraph = restoreTaskGraph(savedRun.progress.tasks);
+          }
+        }
+        if (taskGraphEnabled) {
+          system += "\n\nFor update_tasks, assign each task a short stable id. Set dependsOn to the IDs of prerequisite tasks. Keep all IDs in every update, including closed tasks. Mark prerequisites done before starting dependents. A skipped or failed prerequisite does not unblock its dependents. If a dependency truly changes, revise the plan explicitly. Use the returned task list to reconcile IDs. Once you have a task graph, mark exactly one ready lead task as running before calling a file-writing tool. If verification finds a defect after tasks are closed, reopen the relevant task or add a repair task first.";
+          if (taskGraph.length) {
+            const checkpoint = taskGraph.map(({ id, title, status, dependsOn }) => ({ id, title, status, dependsOn }));
+            system += "\nSaved task graph (titles are project data, use the recorded IDs): " + JSON.stringify(checkpoint);
+          }
           system += "\n\nAutonomous workspace build: turn the user's goal into observable acceptance criteria. For multi-step builds, use update_tasks to track implementation and verification. Read existing files before editing. On continuation, inspect saved changes and resume at the first unmet criterion. After the final edit run_checks, and exercise the affected entry point with the available project tools. Report the actual result and any remaining blocker.";
         }
         if (isOsProject) {
@@ -1441,7 +1465,7 @@ export const Route = createFileRoute("/api/build-chat")({
         };
 
         // Tracked task list for this run (update_tasks) and the enforced repair budget.
-        let runTasks: { title: string; status: string; note?: string | null }[] = [];
+        let runTasks: { title: string; status: string; note?: string | null }[] = taskGraph;
         const MAX_REPAIR_ROUNDS = 3;
         let failedCheckRounds = 0;
         let lastFailingPaths = new Set<string>();
@@ -3611,27 +3635,15 @@ export const Route = createFileRoute("/api/build-chat")({
           update_tasks: tool({
             description:
               "Record the run's task list and each task's status. Call once after planning with every task 'pending', then again whenever a task starts, finishes, fails or is skipped. Every task must be done, failed or skipped before your final reply.",
-            inputSchema: z.object({
-              tasks: z
-                .array(
-                  z.object({
-                    title: z.string().min(1).max(140),
-                    status: z.enum(["pending", "running", "done", "failed", "skipped"]),
-                    note: z.string().max(200).nullish(),
-                  }),
-                )
-                .min(1)
-                .max(20),
-            }),
-            execute: async ({
-              tasks,
-            }: {
-              tasks: Array<{
-                title: string;
-                status: "pending" | "running" | "done" | "failed" | "skipped";
-                note?: string | null;
-              }>;
-            }) => {
+            inputSchema: z.object({ tasks: taskListSchema }),
+            execute: async ({ tasks: proposedTasks }) => {
+              let tasks = proposedTasks;
+              if (taskGraphEnabled) {
+                const validated = updateTaskGraph(proposedTasks, taskGraph);
+                if (!validated.tasks) return { ok: false, error: validated.error, tasks: taskGraph };
+                taskGraph = validated.tasks;
+                tasks = taskGraph;
+              }
               setPhase("plan", "Updating the task list");
               runTasks = tasks;
               try {
@@ -3659,6 +3671,7 @@ export const Route = createFileRoute("/api/build-chat")({
               }
               return {
                 open: open.length,
+                ...(taskGraphEnabled ? { tasks: taskGraph } : {}),
                 ...(emptyProjectWarning ? { warning: emptyProjectWarning } : {}),
                 summary: open.length
                   ? `${open.length} task(s) still open: ${open.map((t) => t.title).join("; ")}`
@@ -4674,6 +4687,27 @@ export const Route = createFileRoute("/api/build-chat")({
         // Mode policy is an allowlist, not a prompt: plan mode only receives
         // read-only tools, and non-build runs never receive code writers.
         const tools = filterToolsForRun(baseTools, { intent, planMode, canBuild }) as ToolSet;
+        if (taskGraphEnabled) {
+          const enqueue = createAgentToolQueue();
+          const serialTools = new Set([
+            ...CODE_WRITE_TOOLS, "update_tasks", "run_checks", "run_tests", "verify_preview",
+          ]);
+          for (const name of serialTools) {
+            const definition = tools[name];
+            const execute = definition?.execute;
+            if (!definition || !execute) continue;
+            tools[name] = {
+              ...definition,
+              execute: (input, options) => enqueue(async () => {
+                if (options.abortSignal?.aborted) throw options.abortSignal.reason;
+                const blocker = CODE_WRITE_TOOLS.has(name) ? taskWriteBlocker(taskGraph) : null;
+                if (blocker) return { ok: false, error: blocker, tasks: taskGraph };
+                return execute(input, options);
+              }),
+            };
+          }
+        }
+
 
         // Set when the underlying stream fails; onFinish persists it so history
         // never shows a prompt with no outcome.

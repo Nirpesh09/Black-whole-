@@ -33,6 +33,11 @@ export function ExecutionLog({ events, busy }: { events: ExecutionEvent[]; busy:
                 <span className="block text-xs text-muted-foreground">
                   {event.kind === "task" ? "Lead agent" : "Specialist review"}
                 </span>
+                {!!event.blockedBy?.length && (
+                  <span className="block break-words text-xs text-muted-foreground">
+                    Waiting for {event.blockedBy.join(", ")}
+                  </span>
+                )}
               </div>
             ) : (
               <code className="break-all">{event.tool}</code>

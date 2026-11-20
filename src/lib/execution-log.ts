@@ -18,6 +18,7 @@ type AssignmentEvent = {
   kind: "task" | "specialist";
   id: string;
   title: string;
+  blockedBy?: string[];
   status: (typeof TASK_STATUSES)[number];
   startedAt: number;
   endedAt?: number;
@@ -74,13 +75,37 @@ function recordAssignments(events: ExecutionEvent[], part: ExecutionStreamPart, 
   const updates: Omit<AssignmentEvent, "startedAt">[] = [];
   if (part.type === "data-tasks" && Array.isArray(data?.tasks)) {
     const occurrences = new Map<string, number>();
-    for (const task of data.tasks.slice(0, 20)) {
+    const taskList = data.tasks.slice(0, 20);
+    const tasksById = new Map(
+      taskList.filter((task) => typeof task?.id === "string").map((task) => [task.id, task]),
+    );
+    for (const task of taskList) {
       if (typeof task?.title !== "string" || !task.title.trim() || !isTaskStatus(task.status))
         continue;
       const title = task.title.trim().slice(0, 140);
       const occurrence = (occurrences.get(title) ?? 0) + 1;
       occurrences.set(title, occurrence);
-      updates.push({ kind: "task", id: `${occurrence}:${title}`, title, status: task.status });
+      const id =
+        typeof task.id === "string" && CALL_ID.test(task.id) ? task.id : `${occurrence}:${title}`;
+      const blockedBy =
+        task.status === "pending" && Array.isArray(task.dependsOn)
+          ? task.dependsOn.slice(0, 19).flatMap((dependency: unknown) => {
+              if (typeof dependency !== "string") return [];
+              const prerequisite = tasksById.get(dependency);
+              return prerequisite &&
+                prerequisite.status !== "done" &&
+                typeof prerequisite.title === "string"
+                ? [prerequisite.title.slice(0, 140)]
+                : [];
+            })
+          : [];
+      updates.push({
+        kind: "task",
+        id,
+        title,
+        status: task.status,
+        ...(blockedBy.length ? { blockedBy } : {}),
+      });
     }
   }
   if (part.type === "data-team-review") {
@@ -95,7 +120,13 @@ function recordAssignments(events: ExecutionEvent[], part: ExecutionStreamPart, 
   for (const update of updates) {
     const index = next.findIndex((event) => event.kind === update.kind && event.id === update.id);
     const previous = next[index];
-    if (previous?.status === update.status) continue;
+    if (
+      previous?.kind &&
+      previous.status === update.status &&
+      previous.title === update.title &&
+      JSON.stringify(previous.blockedBy) === JSON.stringify(update.blockedBy)
+    )
+      continue;
     const open = update.status === "pending" || update.status === "running";
     const row = {
       ...update,
@@ -113,7 +144,7 @@ export function readExecutionLog(value: unknown): ExecutionEvent[] {
   const events = new Map<string, ExecutionEvent>();
   for (const item of value.slice(-MAX_EVENTS)) {
     if (!item || typeof item !== "object") continue;
-    const { kind, id, tool, title, status, startedAt, endedAt } = item;
+    const { kind, id, tool, title, status, startedAt, endedAt, blockedBy } = item;
     const end = typeof endedAt === "number" && Number.isFinite(endedAt) ? endedAt : undefined;
     if (kind === "task" || kind === "specialist") {
       if (
@@ -126,7 +157,21 @@ export function readExecutionLog(value: unknown): ExecutionEvent[] {
         !Number.isFinite(startedAt)
       )
         continue;
-      events.set(`${kind}:${id}`, { kind, id, title, status, startedAt, endedAt: end });
+      const blockers =
+        kind === "task" && Array.isArray(blockedBy)
+          ? blockedBy
+              .slice(0, 19)
+              .filter((name): name is string => typeof name === "string" && name.length <= 140)
+          : [];
+      events.set(`${kind}:${id}`, {
+        kind,
+        id,
+        title,
+        status,
+        startedAt,
+        endedAt: end,
+        ...(blockers.length ? { blockedBy: blockers } : {}),
+      });
       continue;
     }
     if (kind !== undefined) continue;
