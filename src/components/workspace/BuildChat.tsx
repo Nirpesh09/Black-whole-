@@ -351,6 +351,7 @@ export function BuildChat({
   onOpenActivity,
   activityOpen,
   onBusyChange,
+  onStepChange,
   onOutcomeChange,
   onVerifiedEdit,
   onActivityChange,
@@ -371,9 +372,10 @@ export function BuildChat({
   onOpenActivity?: (activity: Activity, parts: AnyPart[]) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onStepChange?: (step: string | undefined) => void;
   onOutcomeChange?: (outcome: MissionRunOutcome | null) => void;
   onVerifiedEdit?: () => void;
-  onActivityChange?: (activity: Activity) => void;
+  onActivityChange?: (activity: Activity, parts: AnyPart[]) => void;
   isGame?: boolean;
   /** OS project: the run carries buildKind "os" so build-chat loads the OS spec. */
   isOs?: boolean;
@@ -432,6 +434,7 @@ export function BuildChat({
       reasoning,
       agentTeam: !isGame && !isOs && modeRef.current === "build" && agentTeam && ownModel === "auto",
       normalBuilder: !isGame && !isOs && modeRef.current === "build",
+      normalWorkspace: !isGame && !isOs,
       isGame: isGame ? true : undefined,
       // OS project: the server loads the OS Builder spec for this run.
       buildKind: isOs ? "os" : undefined,
@@ -467,6 +470,7 @@ export function BuildChat({
     activeRun,
     outcome,
     executionLog,
+    connectionIssue,
     busy,
     queuedPrompt,
     clearQueuedPrompt,
@@ -578,6 +582,9 @@ export function BuildChat({
   useEffect(() => {
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
+  useEffect(() => {
+    onStepChange?.(connectionIssue ? "Reconnecting" : activeRun?.currentStep);
+  }, [activeRun?.currentStep, connectionIssue, onStepChange]);
 
   useEffect(() => {
     onOutcomeChange?.(outcome);
@@ -598,7 +605,7 @@ export function BuildChat({
   // self-healing: a discarded first mount can leave the brief posted but never
   // actually sent, which looked like "the agent ignored my first prompt".
   useEffect(() => {
-    if (!historyLoaded || !initialPrompt || busy) return;
+    if (!historyLoaded || !initialPrompt || busy || connectionIssue) return;
     if (messages.some((message) => message.role === "assistant")) return;
 
     const last = messages[messages.length - 1];
@@ -606,6 +613,7 @@ export function BuildChat({
 
     if (messages.length === 0 && !seededRef.current) {
       seededRef.current = true;
+      resumedRef.current = true;
       setRunStart(Date.now());
       void sendMessage({
         text: initialPrompt,
@@ -624,7 +632,7 @@ export function BuildChat({
       void regenerate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyLoaded, initialPrompt, busy, messages.length]);
+  }, [historyLoaded, initialPrompt, busy, messages.length, connectionIssue]);
 
   // Template usage — record ONE real "template_use" event when a fresh
   // template workspace opens (no history yet). The gallery reads these back
@@ -648,18 +656,20 @@ export function BuildChat({
     // manual scroll up is never yanked back down.
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
     if (!nearBottom) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    el.scrollTo({ top: el.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [messages, status]);
 
   // Keep the separate Activity view in sync with the same streamed parts as chat.
   useEffect(() => {
     if (!isGame && !isOs && messages[messages.length - 1]?.role !== "assistant") {
-      activityChangeRef.current?.(collectActivity([], busy));
+      activityChangeRef.current?.(collectActivity([], busy), []);
       return;
     }
     const latest = [...messages].reverse().find((m) => m.role === "assistant");
-    if (latest)
-      activityChangeRef.current?.(collectActivity((latest.parts ?? []) as AnyPart[], busy));
+    if (latest) {
+      const parts = (latest.parts ?? []) as AnyPart[];
+      activityChangeRef.current?.(collectActivity(parts, busy), parts);
+    }
   }, [messages, busy, isGame, isOs]);
 
   // Push every real build into the live preview panel.
@@ -794,6 +804,10 @@ export function BuildChat({
           <ExecutionLog events={executionLog} busy={busy} />
         </div>
       )}
+      {!isGame && !isOs && connectionIssue && <div className="px-4 py-2 text-sm" role="status">
+        {busy ? "Connection interrupted. Reconnecting to the run…" : "Could not load the latest project state."}
+        {!busy && <button type="button" className="ml-2 underline" onClick={() => window.location.reload()}>Reconnect</button>}
+      </div>}
       <div
         ref={scrollRef}
         className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
@@ -846,12 +860,12 @@ export function BuildChat({
               </>
             ) : (
               <>
-                <AgentBot
+                {isOs ? <AgentBot
                   state={busy ? "working" : "idle"}
                   size={96}
                   type={heroAvatar.type}
                   seed={heroAvatar.seed}
-                />
+                /> : <div className="mission-welcome-art" aria-hidden="true"><span className="mission-orb"><i /><b /></span></div>}
                 {templateId ? (
                   <>
                     <h3 className="mt-4 font-display text-base font-semibold">
@@ -869,12 +883,22 @@ export function BuildChat({
                 ) : (
                   <>
                     <h3 className="mt-4 font-display text-base font-semibold">
-                      What will you create?
+                      {isOs ? "What will you create?" : "What are we building?"}
                     </h3>
                     <p className="mt-2 text-sm text-muted-foreground">
                       Describe your idea or the next improvement. Work with your agent to plan,
                       build, and verify it, with files and progress available as it works.
                     </p>
+                    {!isOs && <div className="mission-starters">
+                      {[
+                        ["Plan a feature", "Help me plan a feature for this project: "],
+                        ["Inspect this project", "Inspect this project and summarize how its main user flow works."],
+                        ["Check the build", "Run the available build checks and report the results."],
+                      ].map(([label, draft]) => <button type="button" key={label} onClick={() => {
+                        setInput((previous) => previous.trim() ? previous + "\n\n" + draft : draft);
+                        inputRef.current?.focus();
+                      }}>{label}</button>)}
+                    </div>}
                   </>
                 )}
               </>
@@ -921,7 +945,7 @@ export function BuildChat({
           ) && (
             <div className="flex items-center gap-2.5 py-1 pl-8">
               {!isGame && !isOs ? (
-                <div className="bw-thinking" role="status"><OrbitMark />Thinking</div>
+              <div className="bw-thinking" role="status"><OrbitMark />Waiting for run activity</div>
               ) : <ThinkingIndicator />}
             </div>
           )}
@@ -945,11 +969,15 @@ export function BuildChat({
         )}
       </div>
 
-      <div className="relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
+      <div className="workspace-composer relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
         {/* Status rail — fixed height, so the prompt bar never moves as the
             agent starts, stops, or suggests something. */}
         <div className="mb-1 flex h-7 min-w-0 items-center justify-between gap-2">
           <LiveStatusLine parts={liveParts} busy={busy} />
+          {!isGame && !isOs && activeRun && <span className="shrink-0 text-xs text-muted-foreground"
+            title={activeRun.serverWorker ? "This job continues after you close the workspace." : "This run uses the existing session transport."}>
+            {activeRun.serverWorker ? "Server worker" : "Session run"}
+          </span>}
           {!busy && followUps.length > 0 && (
             <div className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-right [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <FollowUpChips

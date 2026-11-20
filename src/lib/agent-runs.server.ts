@@ -68,6 +68,7 @@ export async function createAgentRun(input: {
   userId: string;
   prompt: string;
   model?: string | null;
+  serverWorker?: boolean;
 }): Promise<AgentRun> {
   const { data, error } = await agentRunsDb()
     .from("agent_runs")
@@ -79,6 +80,11 @@ export async function createAgentRun(input: {
       status: "running",
       current_step: "Starting…",
       timeline: ["▶ Agent started — working in background"],
+      ...(input.serverWorker && {
+        progress: { executor: "server" },
+        current_step: "Preparing job",
+        timeline: [],
+      }),
     })
     .select()
     .single();

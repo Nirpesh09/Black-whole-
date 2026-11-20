@@ -75,6 +75,58 @@
 .studio-skills details[open] summary > svg:last-child {
   transform: rotate(180deg);
 }
+
+.studio-workspace[data-mission-workspace] {
+  --background: #0f0d15;
+  --card: #191520;
+  --secondary: #241e2c;
+  --foreground: #f5f1fa;
+  --muted-foreground: #b6adbf;
+  --border: #c1aeda24;
+  --studio-accent: #c7a9ff;
+  --primary: #caafff;
+  --primary-foreground: #251333;
+  --workspace-rail: var(--background);
+  --studio-line: var(--border);
+  color-scheme: dark;
+}
+[data-mission-workspace] > header { background: #131019; }
+[data-mission-workspace] > header button { border-radius: .6rem; }
+[data-mission-workspace] .normal-agent-pane,
+[data-mission-workspace] .normal-agent-pane .workspace-scroll {
+  background: radial-gradient(ellipse at 50% 0, #271b3555, transparent 65%), var(--background);
+}
+[data-mission-workspace] .workspace-composer {
+  background: #15111c;
+  padding-inline: max(.75rem, calc((100% - 820px) / 2));
+}
+[data-mission-workspace] .workspace-composer :has(> div > textarea) {
+  border-radius: 1rem;
+  background: var(--card);
+  box-shadow: 0 8px 24px #0003;
+}
+[data-mission-workspace] .workspace-composer :has(> div > textarea):focus-within {
+  border-color: #ab87d9;
+}
+[data-mission-workspace] .bw-log, [data-mission-workspace] .mission-skills {
+  background: #1b1623;
+  border: 1px solid var(--border);
+  border-radius: .9rem;
+}
+.mission-skills { padding: .65rem .9rem; font-size: .84rem; }
+.mission-skills summary { cursor: pointer; }
+.mission-skills summary span { margin-left: .4rem; color: var(--studio-accent); }
+.mission-skills ul { list-style: none; padding: 0; margin: .75rem 0 0; }
+.mission-skills li + li { margin-top: .6rem; }
+.mission-skills p { color: var(--muted-foreground); font-size: .8rem; }
+.mission-welcome-art { display: grid; place-items: center; margin: auto; width: 8rem; height: 6rem; background: radial-gradient(ellipse, #8d5acc30, transparent 70%); }
+.mission-welcome-art .mission-orb { width: 5rem; height: 5rem; --mission-accent: #c0a3f7; }
+.mission-starters { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-block: 1.25rem; }
+.mission-starters button { border: 1px solid var(--border); border-radius: .65rem; background: var(--card); padding: .55rem .75rem; font-size: .78rem; }
+.mission-starters button:hover { border-color: var(--studio-accent); }
+@media (max-height: 600px) {
+  [data-mission-workspace] .workspace-composer textarea { min-height: 2.75rem; }
+}
 @media (min-width: 768px) {
   .studio-workspace .workspace-scroll {
     padding: 32px clamp(20px, 4vw, 72px);

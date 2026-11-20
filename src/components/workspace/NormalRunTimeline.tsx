@@ -57,6 +57,21 @@ export function NormalRunTimeline({
   const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
   return (
     <div className="bw-sequence">
+      {activity.skills.length > 0 && (
+        <details className="mission-skills">
+          <summary>
+            Selected skills <span>{activity.skills.length}</span>
+          </summary>
+          <ul>
+            {activity.skills.map((skill) => (
+              <li key={skill.id}>
+                <strong>{skill.name}</strong>
+                <p>{skill.teaches}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {reviews.size > 0 && (
         <details className="rounded-xl border border-border px-3 py-2" open={live}>
           <summary className="cursor-pointer text-sm font-medium">Agent Team</summary>
@@ -94,7 +109,7 @@ export function NormalRunTimeline({
           <span className="bw-orbit" aria-hidden="true">
             <i />
           </span>
-          Thinking
+          {activity.phase?.note || "Waiting for run activity"}
         </div>
       )}
       {typeof opening === "string" ? (

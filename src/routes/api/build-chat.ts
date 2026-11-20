@@ -75,7 +75,7 @@ import {
   runSkillScript,
 } from "@/lib/superagent-browser.server";
 import { SKILLS, getSkill, skillListForPrompt } from "@/lib/superagent-skills.server";
-import { armSkills, getSkill as getSkillbookSkill, skillPromptBlock, CATEGORY_LABEL } from "@/lib/agent-skillbook";
+import { armSkills, getSkill as getSkillbookSkill, skillPromptBlock, CATEGORY_LABEL, NORMAL_SKILLBOOK, SKILLBOOK } from "@/lib/agent-skillbook";
 import {
   DEBUG_PLAYBOOKS,
   getPlaybook,
@@ -597,6 +597,7 @@ export const Route = createFileRoute("/api/build-chat")({
         let supabase = userClientFromRequest(request);
         let userId = "";
         let guardianCall = false;
+        let workerLease: { runId: string; drainId: string } | undefined;
         {
           const guardianRunId = request.headers.get("x-guardian-run-id");
           if (guardianRunId && (await guardianSecretOk(request))) {
@@ -604,10 +605,17 @@ export const Route = createFileRoute("/api/build-chat")({
               const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
               const { data: guardianRun } = await supabaseAdmin
                 .from("agent_runs")
-                .select("id, user_id, project_id")
+                .select("id, user_id, project_id, status, progress")
                 .eq("id", guardianRunId)
                 .maybeSingle();
               if (guardianRun?.user_id && guardianRun.project_id === projectId) {
+                const progress = guardianRun.progress as { executor?: string; drainId?: string } | null;
+                if (progress?.executor === "server") {
+                  const drainId = request.headers.get("x-bg-agent-drain-id");
+                  if (!drainId || drainId !== progress.drainId || guardianRun.status !== "running")
+                    return new Response("Run is no longer active", { status: 409 });
+                  workerLease = { runId: guardianRunId, drainId };
+                }
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 supabase = supabaseAdmin as any;
                 userId = guardianRun.user_id as string;
@@ -1024,7 +1032,9 @@ export const Route = createFileRoute("/api/build-chat")({
         // Read the request and arm the professional methods it actually needs.
         // Armed skills are injected into the system prompt below AND streamed
         // to the UI, so the user watches the agent pick up its tools.
-        const armedSkills = armSkills(lastUserText);
+        const isOsProject = body.buildKind === "os" || isOsBuild(project.prompt ?? "");
+        const skillbook = isGameProject || isOsProject ? SKILLBOOK : NORMAL_SKILLBOOK;
+        const armedSkills = armSkills(lastUserText, 6, skillbook);
         const armedIds = new Set(armedSkills.map((skill) => skill.id));
 
         // Slice 3 — durable user assets + permanent SEO. The upload
@@ -1221,7 +1231,7 @@ export const Route = createFileRoute("/api/build-chat")({
             existingFiles.length ? existingFiles.map((f) => f.path).join(", ") : "(none yet)"
           }.`,
           ...(connections ? [connRule] : []),
-          ...(armedSkills.length ? [``, skillPromptBlock(armedSkills)] : []),
+          ...(armedSkills.length ? [``, skillPromptBlock(armedSkills, skillbook)] : []),
           ``,
           permanentSeoRule,
           OPERATING_RULES,
@@ -1398,7 +1408,6 @@ export const Route = createFileRoute("/api/build-chat")({
         // apps, files, settings) as one self-contained index.html.
         // Detection is the buildKind flag OR the marker in the stored
         // prompt, so follow-up runs in the project stay OS runs.
-        const isOsProject = body.buildKind === "os" || isOsBuild(project.prompt ?? "");
         const taskGraphEnabled = canBuild && !isGameProject && !isOsProject;
         let taskGraph: RunTask[] = [];
         const backgroundRunId = request.headers.get("x-bg-agent-run-id");
@@ -2069,7 +2078,7 @@ export const Route = createFileRoute("/api/build-chat")({
               const unknown: string[] = [];
               for (const raw of skills) {
                 const id = String(raw ?? "").trim().toLowerCase();
-                const found = getSkillbookSkill(id);
+                const found = getSkillbookSkill(id, skillbook);
                 if (!found) {
                   unknown.push(id);
                   continue;
@@ -2110,7 +2119,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 armed: added,
                 unknown,
                 methods: added.length
-                  ? skillPromptBlock(armedSkills.filter((skill) => added.some((a) => a.id === skill.id)))
+                  ? skillPromptBlock(armedSkills.filter((skill) => added.some((a) => a.id === skill.id)), skillbook)
                   : "",
                 summary: added.length
                   ? `Armed ${added.map((a) => a.name).join(", ")}. Follow their method and proof requirements.`
@@ -4687,6 +4696,21 @@ export const Route = createFileRoute("/api/build-chat")({
         // Mode policy is an allowlist, not a prompt: plan mode only receives
         // read-only tools, and non-build runs never receive code writers.
         const tools = filterToolsForRun(baseTools, { intent, planMode, canBuild }) as ToolSet;
+        // A second delivery may have taken over while the model was responding.
+        // Check the fence when each tool starts, including queued writes.
+        if (workerLease) {
+          const { runId, drainId } = workerLease;
+          for (const [name, def] of Object.entries(tools)) {
+            const execute = def.execute;
+            if (!execute) continue;
+            tools[name] = { ...def, execute: async (input, options) => {
+              const current = await getAgentRun(runId);
+              if (current?.status !== "running" || current.progress?.drainId !== drainId)
+                throw new Error("This worker no longer owns the run.");
+              return execute(input, options);
+            } };
+          }
+        }
         if (taskGraphEnabled) {
           const enqueue = createAgentToolQueue();
           const serialTools = new Set([
@@ -5401,6 +5425,10 @@ export const Route = createFileRoute("/api/build-chat")({
           }) => {
             clearInterval(heartbeat);
             try {
+              if (workerLease) {
+                const current = await getAgentRun(workerLease.runId);
+                if (current?.status !== "running" || current.progress.drainId !== workerLease.drainId) return;
+              }
               if (lastUser) {
                 await supabase.from("messages").insert({
                   project_id: projectId,
@@ -5443,7 +5471,8 @@ export const Route = createFileRoute("/api/build-chat")({
                   content: textOf(responseMessage),
                   parts: JSON.parse(
                     JSON.stringify({
-                      ui: responseMessage.parts ?? [],
+                      ui: isOsProject || isGameProject ? responseMessage.parts ?? [] :
+                        (responseMessage.parts ?? []).filter((part) => part.type !== "reasoning"),
                       intent_classification: intent,
                     }),
                   ),

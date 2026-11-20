@@ -19,6 +19,7 @@ type LiveRun = {
   id: string;
   project_id?: string;
   drainAlive?: boolean;
+  progress?: { executor?: string };
 };
 
 export function RunKeeper() {
@@ -81,7 +82,7 @@ export function RunKeeper() {
         if (!res.ok) return;
         const json = (await res.json()) as { runs?: LiveRun[] };
         for (const run of json.runs ?? []) {
-          if (!run.drainAlive) void hold(run);
+          if (!run.drainAlive && run.progress?.executor !== "server") void hold(run);
         }
       } catch {
         /* best-effort */

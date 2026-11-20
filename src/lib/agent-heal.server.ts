@@ -37,7 +37,7 @@ export async function listOrphanedRuns(limit = 4, minIdleMs = MIN_IDLE_MS): Prom
     .limit(40);
   if (error) throw new Error(`listOrphanedRuns: ${error.message}`);
   return ((data ?? []) as AgentRun[])
-    .filter((r) => !leaseAlive(r))
+    .filter((r) => r.progress?.executor !== "server" && !leaseAlive(r))
     .filter((r) => {
       const updated = Date.parse(r.updated_at ?? "");
       return Number.isFinite(updated) ? updated < cutoff : true;
@@ -57,7 +57,7 @@ async function resumeRun(origin: string, secret: string, runId: string, budgetMs
     // Re-check right before draining: another healer (or the user's tab) may
     // have taken it already.
     const run = await getAgentRun(runId).catch(() => null);
-    if (!run || run.status !== "running" || leaseAlive(run)) return "skipped";
+    if (!run || run.status !== "running" || run.progress?.executor === "server" || leaseAlive(run)) return "skipped";
 
     const res = await fetch(`${origin}/api/agent-background`, {
       method: "POST",
