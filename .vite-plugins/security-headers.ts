@@ -123,11 +123,25 @@ export const PUBLISHED_SITE_HEADERS: Record<string, string> = {
   "Content-Security-Policy": PUBLISHED_SITE_CSP,
 };
 
+// Sandboxed game previews have an opaque origin. Only the public renderer
+// modules need to be readable from those frames.
+export const GAME_RENDERER_HEADERS = {
+  ...APP_HEADERS,
+  "Access-Control-Allow-Origin": "*",
+};
+export const GAME_RENDERER_PATHS: ReadonlySet<string> = new Set([
+  "/vendor/three/three.module.js",
+  "/vendor/three/three.core.min.js",
+]);
+
 /**
  * Nitro `routeRules` fragment. Specific rules win over `/**`, so `/p/**` is listed
  * first for readability even though Nitro matches on specificity, not order.
  */
 export const securityRouteRules = {
+  ...Object.fromEntries(
+    [...GAME_RENDERER_PATHS].map((path) => [path, { headers: GAME_RENDERER_HEADERS }]),
+  ),
   "/p/**": { headers: PUBLISHED_SITE_HEADERS },
   "/**": { headers: APP_HEADERS },
 } as const;

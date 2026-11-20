@@ -16,3 +16,6 @@ export function detectGameDimension(prompt: string, answers: string[] = []): Gam
 
 /** Same-origin path of the bundled three.js copy that games import. */
 export const THREE_VENDOR_PATH = "/vendor/three/three.module.js";
+
+/** One-time draft handoff between authenticated agent surfaces. */
+export const GAME_BRIEF_HANDOFF_KEY = "bw-game-brief-handoff";

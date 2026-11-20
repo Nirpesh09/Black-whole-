@@ -649,10 +649,10 @@ export function BuildChat({
         .reverse()
         .find(
           (p) =>
-            p.type === "tool-apply_patch" &&
             p.state === "output-available" &&
-            p.output?.applied === true &&
-            p.output?.checks?.ok === true,
+            p.output?.checks?.ok === true &&
+            ((p.type === "tool-apply_patch" && p.output?.applied === true) ||
+              (isGame && p.type === "tool-write_file" && p.output?.written === true)),
         );
       if (edited) {
         const editKey = `${latest.id}:${edited.toolCallId ?? ""}`;
@@ -681,7 +681,7 @@ export function BuildChat({
         }
       }
     }
-  }, [messages, onSite, busy, historyLoaded, runStart]);
+  }, [messages, onSite, busy, historyLoaded, runStart, isGame]);
 
   const restore = useServerFn(restorePreviewHtml);
 

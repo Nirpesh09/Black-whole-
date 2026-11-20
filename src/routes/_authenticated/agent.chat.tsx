@@ -1,11 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgentContext } from "@/components/agent/agent-context";
 import { useServerFn } from "@tanstack/react-start";
-import { getThreadMessages } from "@/lib/agent-threads.functions";
+import { createThread, getThreadMessages } from "@/lib/agent-threads.functions";
 import { threadRowToMessage } from "@/lib/agent-thread-messages";
 import { getTelegramLink } from "@/lib/telegram-link.functions";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
@@ -14,6 +14,7 @@ import { AdStrip } from "@/components/ads/AdStrip";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { AgentOrb } from "@/components/agent/AgentOrb";
 import { AgentStatusLine } from "@/components/agent/AgentStatusLine";
+import { GAME_BRIEF_HANDOFF_KEY } from "@/lib/game-mode";
 import { toast } from "sonner";
 import {
   PromptInput,
@@ -24,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Globe,
+  Gamepad2,
   MessageSquare,
   Search,
   TerminalSquare,
@@ -35,7 +37,6 @@ import {
   Zap,
   Copy,
   ExternalLink,
-  Sparkles,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/agent/chat")({
@@ -187,29 +188,25 @@ function getSources(parts: AnyPart[]): { title: string; url: string }[] {
   return sources;
 }
 
-/**
- * A past conversation opened from the sidebar — its stored messages become
- * the chat history. New messages continue in the normal (unthreaded) flow.
- */
+/** A past conversation opened from the sidebar retains its thread on follow-up. */
 function SuperagentChat() {
   const search = Route.useSearch();
   const threadId = search.thread;
-  const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(threadId ? null : []);
+  const [loaded, setLoaded] = useState<{ threadId: string; messages: UIMessage[] }>();
   const getMessages = useServerFn(getThreadMessages);
 
   useEffect(() => {
-    if (!threadId) {
-      setInitialMessages([]);
-      return;
-    }
+    if (!threadId) return;
     let alive = true;
-    setInitialMessages(null);
     (async () => {
       try {
         const rows = await getMessages({ data: { threadId } });
-        if (alive) setInitialMessages((rows ?? []).map(threadRowToMessage));
+        if (alive) setLoaded({ threadId, messages: (rows ?? []).map(threadRowToMessage) });
       } catch {
-        if (alive) setInitialMessages([]);
+        if (alive) {
+          toast.error("Could not load the conversation.");
+          setLoaded({ threadId, messages: [] });
+        }
       }
     })();
     return () => {
@@ -217,7 +214,7 @@ function SuperagentChat() {
     };
   }, [threadId, getMessages]);
 
-  if (initialMessages === null) {
+  if (threadId && loaded?.threadId !== threadId) {
     return (
       <div className="flex h-[calc(100vh-8.5rem)] min-h-[34rem] items-center justify-center bg-[#F7F5F1]">
         <div className="flex flex-col items-center gap-3">
@@ -227,70 +224,81 @@ function SuperagentChat() {
       </div>
     );
   }
-  return <ChatInner key={threadId ?? "live"} initialMessages={initialMessages} />;
+  return (
+    <ChatInner
+      key={threadId ?? "live"}
+      threadId={threadId}
+      initialMessages={threadId ? (loaded?.messages ?? []) : []}
+    />
+  );
 }
 
-function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
+function ChatInner({ initialMessages, threadId }: { initialMessages: UIMessage[]; threadId?: string }) {
   const [showTgChannels, setShowTgChannels] = useState(false);
-  const { agentId, setPresence } = useAgentContext();
+  const { agentId, setPresence, refreshThreads } = useAgentContext();
   const search = Route.useSearch();
-  const tokenRef = useRef<string>("");
+  const navigate = useNavigate();
+  const createConversation = useServerFn(createThread);
+  const activeThreadRef = useRef(threadId);
   const [input, setInput] = useState("");
   const [mobileView, setMobileView] = useState<"chat" | "browser">("chat");
   const scrollRef = useRef<HTMLDivElement>(null);
   const runStartedAt = useRef<number>(0);
   const autoRanRef = useRef(false);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      tokenRef.current = data.session?.access_token ?? "";
-    });
-  }, []);
-
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: "/api/superagent-chat",
-        prepareSendMessagesRequest: ({ messages }) => ({
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${tokenRef.current}`,
-          },
-          body: { messages, agentId },
-        }),
+        prepareSendMessagesRequest: async ({ messages }) => {
+          const { data } = await supabase.auth.getSession();
+          if (!data.session) throw new Error("Your session expired. Sign in and try again.");
+          if (!activeThreadRef.current && agentId) {
+            const firstUser = messages.find((message) => message.role === "user");
+            const title = firstUser && textOf(firstUser).slice(0, 80);
+            const thread = await createConversation({ data: { agentId, title } });
+            activeThreadRef.current = thread.id;
+            refreshThreads();
+          }
+          return {
+            headers: { Authorization: `Bearer ${data.session.access_token}` },
+            body: { messages, agentId, threadId: activeThreadRef.current },
+          };
+        },
       }),
-    [agentId],
+    [agentId, createConversation, refreshThreads],
   );
 
-  const { messages, sendMessage, status, stop } = useChat({ transport, messages: initialMessages });
+  const { messages, sendMessage, status, stop, error } = useChat({
+    transport,
+    messages: initialMessages,
+  });
 
   const pages = useMemo(() => browsedPages(messages as UIMessage[]), [messages]);
 
   const busy = status === "submitted" || status === "streaming";
-  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+  const latest = messages.at(-1);
+  const activeParts = (latest?.role === "assistant" ? latest.parts : []) as AnyPart[];
+  const startedTools = activeParts.filter((part) => part.type?.startsWith("tool-"));
   if (busy && !runStartedAt.current) runStartedAt.current = Date.now();
   if (!busy) runStartedAt.current = 0;
 
   const runningTool = busy
-    ? ((lastAssistant?.parts ?? []) as AnyPart[])
-        .filter((p) => p.type?.startsWith("tool-") && p.state !== "output-available")
+    ? startedTools
+        .filter((part) => part.state === "input-streaming" || part.state === "input-available")
         .at(-1)
     : undefined;
 
   // Synchronize live agent presence across top bar and layout
   useEffect(() => {
-    if (busy) {
-      if (runningTool) {
-        setPresence("working", 1, null);
-      } else if (status === "streaming") {
-        setPresence("working", 1, null);
-      } else {
-        setPresence("thinking", 0, null);
-      }
-    } else {
-      setPresence("idle", 0, null);
-    }
-  }, [busy, runningTool, status, setPresence]);
+    const presence = busy
+      ? runningTool || status === "streaming"
+        ? "working"
+        : "thinking"
+      : "idle";
+    setPresence(presence, busy ? startedTools.length : 0, null);
+    return () => setPresence("idle", 0, null);
+  }, [busy, runningTool, startedTools.length, status, setPresence]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -301,7 +309,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
       const value = text.trim();
       if (!value || busy) return;
       setInput("");
-      sendMessage({ text: value });
+      void sendMessage({ text: value });
     },
     [busy, sendMessage],
   );
@@ -486,12 +494,26 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
           {busy && (
             <div className="mx-auto w-full max-w-[760px]">
               <AgentStatusLine
+                startedAt={runStartedAt.current}
+                steps={startedTools.length}
                 label={
                   runningTool
                     ? (toolLabel(runningTool.type)?.label ?? "Working…")
-                    : "Thinking…"
+                    : status === "streaming" && activeParts.some((part) => part.type === "text")
+                      ? "Writing the response…"
+                      : "Thinking…"
                 }
               />
+            </div>
+          )}
+          {error && !busy && (
+            <div
+              role="alert"
+              className="mx-auto max-w-[760px] rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+            >
+              {error.message.startsWith("Your session expired")
+                ? error.message
+                : "The run ended before Superagent could finish. Review any completed steps above."}
             </div>
           )}
         </div>
@@ -536,12 +558,29 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
             />
             <PromptInputFooter className="flex items-center justify-between pt-2">
               <div className="flex items-center gap-1.5 text-[10px] text-[#6E6A63]">
-                <span className="hidden items-center gap-1 rounded-md border border-[#E4DFD6] bg-[#F7F5F1] px-2 py-1 sm:inline-flex">
-                  <Sparkles className="h-3 w-3 text-[#F97316]" /> Auto
-                </span>
-                <span className="hidden items-center gap-1 rounded-md border border-[#E4DFD6] bg-[#F7F5F1] px-2 py-1 sm:inline-flex">
-                  <Zap className="h-3 w-3 text-[#F97316]" /> Build
-                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    try {
+                      const brief = input.trim();
+                      if (brief) sessionStorage.setItem(GAME_BRIEF_HANDOFF_KEY, brief);
+                      else sessionStorage.removeItem(GAME_BRIEF_HANDOFF_KEY);
+                    } catch {
+                      if (input.trim()) {
+                        toast.error(
+                          "Could not transfer this draft. Copy your brief before opening Game Agent.",
+                        );
+                        return;
+                      }
+                    }
+                    void navigate({ to: "/agent/games" });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#E4DFD6] bg-[#F7F5F1] px-2 py-1 font-medium hover:bg-[#EFEAE3] disabled:opacity-50"
+                >
+                  <Gamepad2 className="h-3 w-3 text-[#2F5BFF]" />
+                  {input.trim() ? "Send draft to Game Agent" : "Open Game Agent"}
+                </button>
               </div>
               <PromptInputSubmit
                 status={busy ? "streaming" : undefined}

@@ -424,7 +424,7 @@ function composeFallbackPlan(
       pick("progression") ? `Progression: ${pick("progression")}` : "Escalating difficulty across stages",
       pick("world") ? `Setting: ${pick("world")}` : "A distinct, atmospheric setting",
     ].filter(Boolean),
-    artDirection: pick("look") || "Polished modern 2D with vivid colors and smooth animation",
+    artDirection: pick("look") || "Vivid colors, readable shapes, and smooth animation",
     features: [
       "Start screen with the game title",
       "Score or progress tracking",
@@ -521,24 +521,36 @@ export const publishGame = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await supabaseAdmin
+    const { data: row, error: lookupError } = await supabaseAdmin
       .from("games")
-      .select("id, user_id, project_id, status")
+      .select("id, project_id, status")
       .eq("id", data.gameId)
+      .eq("user_id", userId)
       .maybeSingle();
-    if (!row || row.user_id !== userId) throw new Error("Game not found");
-    if (data.published && !row.project_id) {
-      throw new Error("Build the game first — you can only publish built games");
+    if (lookupError) throw new Error("Could not look up this game");
+    if (!row) throw new Error("Game not found");
+
+    if (data.published) {
+      if (!row.project_id) throw new Error("Build the game before publishing");
+      const { data: project, error: projectError } = await supabase
+        .from("projects")
+        .select("preview_html")
+        .eq("id", row.project_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (projectError) throw new Error("Could not check the saved game");
+      if (!project?.preview_html?.trim()) throw new Error("Build the game before publishing");
     }
-    await supabaseAdmin
+
+    const { error } = await supabaseAdmin
       .from("games")
       .update({
         published: data.published,
-        // Unpublishing a never-built game must not rewrite its status to
-        // "built" — keep whatever stage it was actually at.
-        status: data.published ? "published" : row.project_id ? "built" : row.status ?? "built",
+        status: data.published ? "published" : row.status === "published" ? "built" : row.status,
       })
-      .eq("id", data.gameId);
+      .eq("id", data.gameId)
+      .eq("user_id", userId);
+    if (error) throw new Error("Could not update the game's publishing status");
     return { ok: true };
   });
 
