@@ -408,6 +408,7 @@ export function BuildChat({
     setReasoning,
   } = useBuildPreferences();
 
+  const [agentTeam, setAgentTeam] = useState(false);
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
   const lastSiteRef = useRef<string>("");
@@ -425,6 +426,7 @@ export function BuildChat({
       projectId,
       mode: modeRef.current,
       reasoning,
+      agentTeam: !isGame && !isOs && modeRef.current === "build" && agentTeam && ownModel === "auto",
       normalBuilder: !isGame && !isOs && modeRef.current === "build",
       isGame: isGame ? true : undefined,
       // OS project: the server loads the OS Builder spec for this run.
@@ -446,7 +448,7 @@ export function BuildChat({
             ? fableModel
             : undefined,
     }),
-    [projectId, reasoning, isGame, isOs, isOwner, ownModel, fableAccess.show, fableAccess.disabled, fableModel],
+    [projectId, reasoning, isGame, isOs, isOwner, ownModel, agentTeam, fableAccess.show, fableAccess.disabled, fableModel],
   );
 
   const {
@@ -1023,7 +1025,22 @@ export function BuildChat({
           model={ownModel}
           onModelChange={setOwnModel}
           dropUp
-          footerExtra={<CreditPill />}
+          footerExtra={
+            <>
+              {!isGame && !isOs && buildMode === "build" && ownModel === "auto" && (
+                <button
+                  type="button"
+                  aria-pressed={agentTeam}
+                  title="Get parallel specialist reviews before the lead agent builds"
+                  onClick={() => setAgentTeam((enabled) => !enabled)}
+                  className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent aria-pressed:bg-primary/15 aria-pressed:text-primary"
+                >
+                  Agent Team
+                </button>
+              )}
+              <CreditPill />
+            </>
+          }
           plusMenu={
             <ComposerPlusMenu
               onPrompt={(t) => {

@@ -1,3 +1,4 @@
+import type { TeamReview } from "@/lib/normal-agent-team";
 // Background agent runs: the agent works server-side while the client polls.
 //
 // How it works:
@@ -105,7 +106,9 @@ const bgBodySchema = z.object({
   mode: z.enum(["build", "plan"]).optional(),
   reasoning: z.enum(["standard", "deep", "expert"]).optional(),
   isGame: z.boolean().optional(),
+  buildKind: z.enum(["os"]).optional(),
   normalBuilder: z.boolean().optional(),
+  agentTeam: z.boolean().optional(),
   /** Live preview errors at send time; validated again by build-chat. */
   previewErrors: z.array(z.unknown()).max(12).optional(),
   /** Resume a stalled run instead of starting a new one. */
@@ -560,6 +563,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   const requestBody = opts.body as Record<string, unknown> | undefined;
   const normalBuilder = progress.normalBuilder === true || requestBody?.normalBuilder === true;
   if (normalBuilder) progress.normalBuilder = true;
+  if (progress.agentTeam === undefined) progress.agentTeam = requestBody?.agentTeam === true;
   // Seed the task/file baselines from the restored record so resume diffs
   // report only genuinely new transitions, not the whole old task list.
   if (Array.isArray(progress.tasks)) {
@@ -641,7 +645,14 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         ? "\nSaved task checkpoint:\n" + prevTasks.map((t) => `• ${t.status}: ${t.title}`).join("\n")
         : "") }],
     });
-    outBody = { ...b, messages };
+    outBody = { ...b, messages, agentTeam: progress.agentTeam === true && !Array.isArray(progress.teamReviews) };
+    if (Array.isArray(progress.teamReviews)) {
+      progress.teamReviews = (progress.teamReviews as TeamReview[]).map((review) =>
+        review.status === "running"
+          ? { ...review, status: "error", detail: "Review interrupted. The lead agent is resuming." }
+          : review,
+      );
+    }
   }
 
   // Auto-continue: when the agent stops without finishing the task, send it
@@ -697,6 +708,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       const b = (opts.body ?? {}) as Record<string, unknown>;
       outBody = {
         ...b,
+        agentTeam: false,
         messages: [...history, { role: "user", parts: [{ type: "text", text: preamble }] }],
       };
       return true;
@@ -821,6 +833,11 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           // thinking pull-down can render them live (and after resume).
           if (evt?.type === "reasoning-delta" && typeof evt.delta === "string") {
             reasoningText = (reasoningText + evt.delta).slice(-MAX_REASONING_CHARS);
+          }
+          if (evt.type === "data-team-review" && evt.data) {
+            const review = evt.data as TeamReview;
+            const previous = Array.isArray(progress.teamReviews) ? progress.teamReviews as TeamReview[] : [];
+            progress.teamReviews = [...previous.filter((item) => item.id !== review.id), review];
           }
           if (evt?.type === "data-summary") {
             sawSummary = true;

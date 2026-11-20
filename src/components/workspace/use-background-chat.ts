@@ -1,3 +1,4 @@
+import type { TeamReview } from "@/lib/normal-agent-team";
 // Background-first chat hook: replaces useChat's SSE transport.
 //
 // The agent runs server-side inside the POST /api/agent-background SSE
@@ -329,7 +330,7 @@ export function useBackgroundChat(opts: {
 
   /** Render the run's live timeline as a synthetic assistant message. */
   const renderProgress = useCallback(
-    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string) => {
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, teamReviews?: TeamReview[]) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
@@ -347,6 +348,9 @@ export function useBackgroundChat(opts: {
       const parts: AnyPart[] = [];
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
       if (opening?.trim()) parts.push({ type: "data-public-opening", data: { text: opening } });
+      for (const review of teamReviews ?? []) {
+        parts.push({ type: "data-team-review", id: review.id, data: review });
+      }
       parts.push({ type: "data-timeline", entries: [...timeline] });
       if (lastServerUpdateMs && lastServerUpdateMs > 0)
         parts.push({ type: "data-heartbeat", data: { updatedAt: lastServerUpdateMs } });
@@ -466,7 +470,8 @@ export function useBackgroundChat(opts: {
       prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
     );
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined,
-      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined);
+      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined,
+      Array.isArray(progress.teamReviews) ? (progress.teamReviews as TeamReview[]) : undefined);
 
     // Never-pause: the server never writes a "paused" status — a paused run
     // stays "running" with current_step "Paused" and a stale drain lease.
