@@ -971,7 +971,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           ) {
             awaitingApproval = true;
           }
-          if (progress.logTools === true && evt.type?.startsWith("tool-")) {
+          if (progress.logTools === true && (evt.type?.startsWith("tool-") || evt.type === "data-tasks" || evt.type === "data-team-review")) {
             executionLog = recordExecutionEvent(executionLog, evt, Date.now());
             progress.executionLog = executionLog;
           }
