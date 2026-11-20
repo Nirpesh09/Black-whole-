@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -42,6 +42,10 @@ export const Route = createFileRoute("/_authenticated/agent_/games/build/$projec
 
 function GameStudio() {
   const { projectId } = Route.useParams();
+  return <GameProjectStudio key={projectId} projectId={projectId} />;
+}
+
+function GameProjectStudio({ projectId }: { projectId: string }) {
   const { fresh, template: templateId } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -57,7 +61,7 @@ function GameStudio() {
   });
 
   const pushFn = useServerFn(pushProjectToGithub);
-  const [html, setHtml] = useState<string>("");
+  const [html, setHtml] = useState("");
 
   // Hydrate the preview from what's already stored for the project.
   useEffect(() => {
@@ -101,8 +105,11 @@ function GameStudio() {
   );
 
   const onVerifiedEdit = useCallback(() => {
-    qc.invalidateQueries({ queryKey: ["project", projectId] });
-  }, [qc, projectId]);
+    void projectQ.refetch().then(({ data, isSuccess }) => {
+      const html = data?.preview_html;
+      if (isSuccess && html) onSite({ html, files: [{ path: "index.html", content: html }] });
+    });
+  }, [projectQ.refetch, onSite]);
 
   if (gameQ.isLoading || projectQ.isLoading) {
     return (

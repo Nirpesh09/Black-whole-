@@ -1,3 +1,4 @@
+import { GAME_BRIEF_HANDOFF_KEY } from "@/lib/game-mode";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -458,6 +459,17 @@ export function GameBuilderPage() {
   });
   const [genre, setGenre] = useState("All");
   const [prompt, setPrompt] = useState("");
+  useEffect(() => {
+    try {
+      const brief = sessionStorage.getItem(GAME_BRIEF_HANDOFF_KEY);
+      if (brief) {
+        sessionStorage.removeItem(GAME_BRIEF_HANDOFF_KEY);
+        setPrompt(brief);
+      }
+    } catch {
+      // The composer still accepts a brief when browser storage is unavailable.
+    }
+  }, []);
   const [genreChoice, setGenreChoice] = useState("Arcade");
   const [starting, setStarting] = useState(false);
   const [exampleIdx, setExampleIdx] = useState(0);

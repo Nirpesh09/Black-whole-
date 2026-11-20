@@ -1,5 +1,5 @@
 import type { Plugin } from "vite";
-import { APP_HEADERS, PUBLISHED_SITE_HEADERS } from "./security-headers.js";
+import { APP_HEADERS, GAME_RENDERER_HEADERS, GAME_RENDERER_PATHS, PUBLISHED_SITE_HEADERS } from "./security-headers.js";
 
 /**
  * Dev-server twin of the Nitro `routeRules` in `vite.config.ts`.
@@ -16,8 +16,11 @@ export function securityHeadersPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = (req.url ?? "/").split("?")[0]!;
-        // Mirrors the `/p/**` vs `/**` split in the Nitro route rules.
-        const headers = url.startsWith("/p/") ? PUBLISHED_SITE_HEADERS : APP_HEADERS;
+        const headers = GAME_RENDERER_PATHS.has(url)
+          ? GAME_RENDERER_HEADERS
+          : url.startsWith("/p/")
+            ? PUBLISHED_SITE_HEADERS
+            : APP_HEADERS;
         for (const [name, value] of Object.entries(headers)) {
           if (!res.getHeader(name)) res.setHeader(name, value);
         }

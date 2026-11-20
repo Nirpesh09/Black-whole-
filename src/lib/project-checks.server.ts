@@ -49,12 +49,12 @@ export function denyReason(command: string): string | null {
 
 const JS_EXT = /\.(m?[jt]sx?)$/i;
 
-function checkScript(path: string, code: string): CheckIssue[] {
+function checkScript(path: string, code: string, sourceType: "script" | "module" = "module"): CheckIssue[] {
   try {
     parse(code, {
-      sourceType: "module",
+      sourceType,
       errorRecovery: false,
-      plugins: ["jsx", "typescript"],
+      plugins: path.endsWith(" (inline script)") ? [] : ["jsx", "typescript"],
     });
     return [];
   } catch (err) {
@@ -68,6 +68,16 @@ function checkScript(path: string, code: string): CheckIssue[] {
       },
     ];
   }
+}
+
+export function inlineHtmlScripts(html: string) {
+  const blocks = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style\s*>|<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+  return [...html.matchAll(blocks)].flatMap(([, attributes, body]) => {
+    if (attributes === undefined) return [];
+    const type = /\s+type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
+      .exec(attributes)?.slice(1).find(Boolean)?.toLowerCase() ?? "";
+    return [{ attributes, body, type }];
+  });
 }
 
 function checkHtml(path: string, html: string): CheckIssue[] {
@@ -89,8 +99,15 @@ function checkHtml(path: string, html: string): CheckIssue[] {
   ]);
   const stack: { tag: string; line: number }[] = [];
   const tagRe = /<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*?(\/?)>/g;
+  // Script and style text can contain angle brackets that are not HTML tags.
+  // Preserve offsets so diagnostics still point to the original file.
+  const tagSource = html.replace(
+    /<!--[\s\S]*?-->|(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi,
+    (match, open, _tag, body, close) =>
+      open ? open + body.replace(/[^\n]/g, " ") + close : match.replace(/[^\n]/g, " "),
+  );
   let m: RegExpExecArray | null;
-  while ((m = tagRe.exec(html))) {
+  while ((m = tagRe.exec(tagSource))) {
     const tag = m[1].toLowerCase();
     const selfClosing = m[2] === "/" || voids.has(tag);
     if (selfClosing) continue;
@@ -123,12 +140,18 @@ function checkHtml(path: string, html: string): CheckIssue[] {
       severity: "error",
     });
 
-  // Real inline <script> bodies get the same real parser treatment.
-  const scriptRe = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
-  let s: RegExpExecArray | null;
-  while ((s = scriptRe.exec(html))) {
-    const body = s[1];
-    if (body.trim()) issues.push(...checkScript(`${path} (inline script)`, body));
+  for (const { attributes, body, type } of inlineHtmlScripts(html)) {
+    if (/\s+src\s*=/i.test(attributes) || !body.trim()) continue;
+    if (type === "importmap") {
+      try {
+        const map: unknown = JSON.parse(body);
+        if (!map || typeof map !== "object" || Array.isArray(map)) throw new Error();
+      } catch {
+        issues.push({ path, line: null, message: "Invalid import map JSON.", severity: "error" });
+      }
+    } else if (["", "module", "text/javascript", "application/javascript"].includes(type)) {
+      issues.push(...checkScript(`${path} (inline script)`, body, type === "module" ? "module" : "script"));
+    }
   }
 
   if (!/<title\b/i.test(html))

@@ -40,6 +40,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Activity } from "@/components/agent/activity";
 import { PHASE_HUE } from "@/lib/agent-phase";
+import { observeGamePreview, type GamePreviewStatus } from "@/lib/game-preview";
 
 export type GameWorkspaceRecord = {
   id: string;
@@ -133,6 +134,35 @@ export function GameWorkspace({
   const pendingHtmlRef = useRef<string | null>(null);
   const wasBusyRef = useRef(false);
   const gameFrameRef = useRef<HTMLIFrameElement>(null);
+  const monitoredHtml = useMemo(
+    () => renderedHtml ? observeGamePreview(renderedHtml, previewNonce) : "",
+    [renderedHtml, previewNonce],
+  );
+  const [previewReport, setPreviewReport] = useState<{ revision: number; status: GamePreviewStatus }>();
+  const previewStatus = previewReport?.revision === previewNonce ? previewReport.status : "starting";
+  useEffect(() => {
+    if (!monitoredHtml) return;
+    const timeout = window.setTimeout(() => {
+      setPreviewReport((previous) => previous?.revision === previewNonce
+        ? previous
+        : { revision: previewNonce, status: "unconfirmed" });
+    }, 12000);
+
+    const report = (event: MessageEvent) => {
+      if (event.source !== gameFrameRef.current?.contentWindow) return;
+      const data = event.data;
+      if (data?.type !== "bw-game-preview" || data.revision !== previewNonce) return;
+      if (data.status !== "ready" && data.status !== "error") return;
+      const status: GamePreviewStatus = data.status;
+      setPreviewReport({ revision: previewNonce, status });
+    };
+    window.addEventListener("message", report);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("message", report);
+    };
+  }, [monitoredHtml, previewNonce]);
+
   // Single chat pane until the first game exists, then slide into the split.
   const awaitingGame = !renderedHtml;
   useEffect(() => {
@@ -509,12 +539,20 @@ export function GameWorkspace({
               </div>
             )}
 
+            {renderedHtml && (
+              <div role="status" className="pointer-events-none absolute bottom-3 right-3 z-20 max-w-[90%] rounded-full border border-white/10 bg-black/80 px-3 py-1 text-[11px] text-zinc-200">
+                {previewStatus === "ready" && "First frame rendered"}
+                {previewStatus === "starting" && "Starting preview…"}
+                {previewStatus === "unconfirmed" && "Preview ready signal unavailable"}
+                {previewStatus === "error" && "Game reported a runtime error"}
+              </div>
+            )}
             {renderedHtml ? (
               <iframe
                 ref={gameFrameRef}
                 key={previewNonce}
                 title={game?.title ?? projectName}
-                srcDoc={renderedHtml}
+                srcDoc={monitoredHtml}
                 // Same sandbox permissions as the public player route /play/$gameId.
                 // No allow-same-origin: the framed game is AI-generated HTML, so
                 // it must stay a unique opaque origin and never read the parent
@@ -674,13 +712,14 @@ export function GameWorkspace({
 
           {/* Chat Body */}
           <div className="relative min-h-0 flex-1 flex flex-col overflow-hidden">
-            {activityOpen && activity ? (
+            {activityOpen && activity && (
               <ConsolePanel
                 activity={activity}
                 parts={activityParts}
                 onClose={() => setActivityOpen(false)}
               />
-            ) : (
+            )}
+            <div className={activityOpen && activity ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
               <BuildChat
                 projectId={projectId}
                 initialPrompt={initialPrompt}
@@ -697,7 +736,7 @@ export function GameWorkspace({
                   setActivityOpen(true);
                 }}
               />
-            )}
+            </div>
           </div>
         </section>
 

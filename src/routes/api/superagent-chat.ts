@@ -1273,6 +1273,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
             // longer walk ~30 pools at up to 10 minutes each.
             const candidates = (chain.length > 0 ? chain : [modelId]).slice(0, 10);
             let lastError: unknown = null;
+            const runSignal = AbortSignal.any([request.signal, AbortSignal.timeout(600_000)]);
             // Coarena key cursor for a Fable pick (see the candidate loop
             // below): which pool key the current attempt is on, and which
             // keys this send has already tried.
@@ -1294,6 +1295,11 @@ export const Route = createFileRoute("/api/superagent-chat")({
               writer.write({ type: "text-end", id });
             };
             for (let ci = 0; ci < candidates.length; ci++) {
+              if (request.signal.aborted) {
+                superagentOutcome = "failed";
+                return;
+              }
+              if (runSignal.aborted) break;
               const candidate = candidates[ci];
               // Coarena key failover for a Fable pick: each pool key has
               // its own $5/day allowance, so a fast failure on key #1
@@ -1345,12 +1351,13 @@ export const Route = createFileRoute("/api/superagent-chat")({
                   // maxOutputTokens at all — only the 600 s timeout + 40 steps.
                   maxOutputTokens: 12000,
                   providerOptions: getModelProviderOptions(candidate, body.reasoning) as never,
-                  abortSignal: AbortSignal.timeout(600_000),
+                  abortSignal: runSignal,
                 });
-                let sawText = false;
+                let startedWork = false;
                 let streamError: unknown = null;
                 try {
                   for await (const chunk of result.toUIMessageStream({
+                    sendReasoning: false,
                     // Without this the SDK's default error text is the bare
                     // "An error occurred." — describe the failure honestly
                     // (same as build-chat) so the user sees the real reason
@@ -1370,17 +1377,27 @@ export const Route = createFileRoute("/api/superagent-chat")({
                     },
                   })) {
                     const type = (chunk as { type?: string }).type;
-                    if (type === "text-delta" || type === "text") sawText = true;
+                    if (type === "text-delta" || type?.startsWith("tool-")) startedWork = true;
                     if (type === "error") {
                       streamError = new Error(
                         (chunk as { errorText?: string }).errorText ?? "provider stream error",
                       );
+                      continue;
+                    }
+                    if (type === "abort") {
+                      streamError = runSignal.reason ?? new Error("The run was stopped.");
+                      continue;
                     }
                     writer.write(chunk);
                   }
                 } catch (e) {
                   streamError = e;
                 }
+                if (request.signal.aborted) {
+                  superagentOutcome = "failed";
+                  return;
+                }
+                if (!streamError && runSignal.aborted) streamError = runSignal.reason;
                 if (streamError) {
                   // Exhaustion is marked on EVERY Fable failure path, not
                   // just the thrown ones: the old code only checked in the
@@ -1395,7 +1412,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
                       markCoarenaExhausted(fableKeyIndex ?? 0);
                     }
                   }
-                  if (!sawText) throw streamError; // failed fast → next candidate
+                  if (!startedWork) throw streamError; // safe to try another provider
                   console.error("superagent-chat: stream error after partial output", streamError);
                   // Failed AFTER partial text: the partial reply stays, but
                   // the turn must not end silently — append the honest
@@ -1404,6 +1421,9 @@ export const Route = createFileRoute("/api/superagent-chat")({
                   if (fablePicked && isFableModelId(candidate)) {
                     const text = await fableFailureAnswer(lastRawStreamError ?? streamError);
                     writeFailureAnswer(`\n\n${text}`);
+                  } else {
+                    const failure = lastStreamErrorMessage ?? describeAiError(streamError, candidate).message;
+                    writeFailureAnswer(`\n\n${failure}`);
                   }
                   return;
                 }
@@ -1439,6 +1459,10 @@ export const Route = createFileRoute("/api/superagent-chat")({
                 noteProviderSuccess(candidate);
                 return;
               } catch (e) {
+                if (request.signal.aborted) {
+                  superagentOutcome = "failed";
+                  return;
+                }
                 lastError = e;
                 noteProviderFailure(candidate);
                 // Per-key exhaustion: a Fable attempt that failed on
@@ -1454,7 +1478,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
                     markCoarenaExhausted(fableKeyIndex ?? 0);
                   }
                 }
-                const failedFast = Date.now() - keyAttemptStartedAt < 120_000;
+                const failedFast = !runSignal.aborted && Date.now() - keyAttemptStartedAt < 120_000;
                 const hasNext = candidates.indexOf(candidate) < candidates.length - 1;
                 // Fast failure on a Fable pick retries the SAME model on
                 // the next untried pool key first (each key has its own
@@ -1504,7 +1528,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
               writeFailureAnswer(lastError.message);
               return;
             }
-            throw lastError ?? new Error("superagent: all model candidates failed");
+            throw lastError ?? runSignal.reason ?? new Error("superagent: all model candidates failed");
           },
           onFinish: async ({ responseMessage }) => {
             // Normal-credit settlement for Auto sends (see the reserve
