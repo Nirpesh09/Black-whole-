@@ -1,3 +1,4 @@
+import { readExecutionLog, type ExecutionEvent } from "@/lib/execution-log";
 import { missionRunOutcome, type MissionRunOutcome } from "@/lib/mission-run-state";
 import { missionPhaseLabel, readAgentPhase, type AgentPhaseSnapshot } from "@/lib/agent-phase";
 import type { TeamReview } from "@/lib/normal-agent-team";
@@ -229,6 +230,7 @@ export function useBackgroundChat(opts: {
   const { projectId, getBody, showMissionControl } = opts;
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [executionLog, setExecutionLog] = useState<ExecutionEvent[]>([]);
   const [outcome, setOutcome] = useState<MissionRunOutcome | null>(null);
   const [run, setRun] = useState<BgRunView | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -475,6 +477,7 @@ export function useBackgroundChat(opts: {
     } else {
       recordChangeRef.current = Date.now();
     }
+    if (showMissionControl) setExecutionLog(readExecutionLog(progress.executionLog));
     const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
     const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
     setRun((prev) =>
@@ -516,6 +519,7 @@ export function useBackgroundChat(opts: {
   const startPolling = useCallback(
     (init: { runId: string; prompt: string; startedAt: number }) => {
       setOutcome(null);
+      setExecutionLog([]);
       stallReportedRef.current = false;
       stallResumeAttemptsRef.current = 0;
       pausedResumeAttemptsRef.current = 0;
@@ -799,6 +803,7 @@ export function useBackgroundChat(opts: {
   useEffect(() => {
     let alive = true;
     setOutcome(null);
+    setExecutionLog([]);
     (async () => {
       const { data } = await supabase.auth.getSession();
       if (!alive) return;
@@ -814,6 +819,9 @@ export function useBackgroundChat(opts: {
         const latest = runs[0];
         if (!latest || !alive) return;
         setOutcome(missionRunOutcome(latest.status, latest.progress));
+        if (latest.status !== "running" && showMissionControl) {
+          setExecutionLog(readExecutionLog(latest.progress?.executionLog));
+        }
         if (latest.status === "failed" && latest.error) {
           // Honest: the run died while away. Show the error; the next send
           // starts fresh (history and files persist).
@@ -901,6 +909,7 @@ export function useBackgroundChat(opts: {
     error,
     activeRun: run,
     outcome,
+    executionLog,
     historyLoaded,
     loadHistory,
     busy,

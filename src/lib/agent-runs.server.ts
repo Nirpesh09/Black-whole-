@@ -94,14 +94,19 @@ export async function updateAgentRun(id: string, patch: AgentRunPatch): Promise<
   if (error) throw new Error(`updateAgentRun: ${error.message}`);
 }
 
-export async function updateRunningAgentRun(id: string, patch: AgentRunPatch): Promise<boolean> {
-  const { data, error } = await agentRunsDb()
+export async function updateRunningAgentRun(
+  id: string,
+  patch: AgentRunPatch,
+  guard?: { drainId?: string; updatedAt?: string },
+): Promise<boolean> {
+  const query = agentRunsDb()
     .from("agent_runs")
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("status", "running")
-    .select("id")
-    .maybeSingle();
+    .eq("status", "running");
+  if (guard?.drainId) query.eq("progress->>drainId", guard.drainId);
+  if (guard?.updatedAt) query.eq("updated_at", guard.updatedAt);
+  const { data, error } = await query.select("id").maybeSingle();
   if (error) throw new Error(`updateRunningAgentRun: ${error.message}`);
   return !!data;
 }

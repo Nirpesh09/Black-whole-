@@ -1,3 +1,4 @@
+import { readExecutionLog, recordExecutionEvent } from "@/lib/execution-log";
 import { isApprovalPlanResult } from "@/lib/mission-run-state";
 import { latestAgentPhase } from "@/lib/agent-phase";
 import type { TeamReview } from "@/lib/normal-agent-team";
@@ -267,10 +268,11 @@ async function tryClaimDrain(runId: string, verify: boolean): Promise<string | n
   const prev = (run.progress ?? {}) as Record<string, unknown>;
   const claimedAt = typeof prev.drainClaimedAt === "number" ? prev.drainClaimedAt : 0;
   if (prev.drainId && Date.now() - claimedAt < DRAIN_LEASE_MS) return null;
-  await updateAgentRun(runId, {
+  const claimed = await updateRunningAgentRun(runId, {
     progress: { ...prev, drainId, drainClaimedAt: Date.now() },
     current_step: run.current_step ?? "Starting…",
-  }).catch(() => null);
+  }, { updatedAt: run.updated_at }).catch(() => false);
+  if (!claimed) return null;
   if (verify) {
     await new Promise((r) => setTimeout(r, 1500));
     const recheck = await getAgentRun(runId).catch(() => null);
@@ -564,6 +566,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     /* best-effort */
   }
   const requestBody = opts.body as Record<string, unknown> | undefined;
+  const logTools = requestBody?.isGame !== true && requestBody?.buildKind !== "os";
+  if (progress.logTools === undefined) progress.logTools = logTools;
+  let executionLog = readExecutionLog(progress.executionLog);
+  if (progress.logTools === true) progress.executionLog = executionLog;
   const normalBuilder = progress.normalBuilder === true || requestBody?.normalBuilder === true;
   if (normalBuilder) progress.normalBuilder = true;
   if (progress.agentTeam === undefined) progress.agentTeam = requestBody?.agentTeam === true;
@@ -603,7 +609,9 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     currentStep = t;
     opts.onLine?.(t);
   };
+  let pendingFlush: Promise<boolean> | undefined;
   const flush = async (force = false) => {
+    if (pendingFlush) return;
     if (!force && Date.now() - lastFlush < 1500) return;
     lastFlush = Date.now();
     progress.drainClaimedAt = Date.now();
@@ -615,13 +623,16 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     progress.summaryCommands = summaryCommands;
     if (lastSummary) progress.lastSummary = lastSummary;
     try {
-      await updateAgentRun(runId, {
+      pendingFlush = updateRunningAgentRun(runId, {
         current_step: currentStep,
         timeline: [...timeline],
         progress: { ...progress },
-      });
+      }, { drainId });
+      if (!(await pendingFlush)) runStopped = true;
     } catch {
       /* progress writes must never kill a real build */
+    } finally {
+      pendingFlush = undefined;
     }
   };
 
@@ -724,6 +735,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   };
 
   for (;;) {
+    if (runStopped) break;
     // A stop that landed between rounds must end the drain now, not after
     // another full model turn (the terminal guard below also refuses to
     // overwrite a stopped record).
@@ -959,6 +971,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           ) {
             awaitingApproval = true;
           }
+          if (progress.logTools === true && evt.type?.startsWith("tool-")) {
+            executionLog = recordExecutionEvent(executionLog, evt, Date.now());
+            progress.executionLog = executionLog;
+          }
           const mapped = awaitingApproval && evt.type === "data-summary"
             ? null
             : mapStreamEvent(evt, toolCallNames);
@@ -968,6 +984,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         // Heartbeat the run record even when the agent is silently thinking,
         // so the client (and stale-sweeper) know the drain is alive.
         await flush();
+        if (runStopped) break;
         // If the user stopped the run mid-round, quit draining now instead
         // of burning another model turn (checked at most every 30s).
         if (Date.now() - lastStatusCheck >= 30_000) {
@@ -1101,6 +1118,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
   }
 
   clearInterval(hb);
+  await pendingFlush?.catch(() => false);
   // Fresh facts for the terminal writes (the last flush may predate them).
   progress.filesTouched = [...filesTouched].slice(0, 50);
   progress.summaryFiles = summaryFiles;
@@ -1109,7 +1127,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
   // A stop that landed while this drain was alive wins: never overwrite a
   // stopped (or otherwise terminal) record with completed/failed/paused.
   const current = await getAgentRun(runId).catch(() => null);
-  if (!current || current.status === "running") {
+  if (!runStopped && (!current || (current.status === "running" && current.progress?.drainId === drainId))) {
     if (canFinish() || ownModelServed) {
       pushLine(awaitingApproval ? "Plan ready — awaiting approval" : "✓ Run complete");
       const completed = await updateRunningAgentRun(runId, {
@@ -1121,7 +1139,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
           ? formatFinalSummary(lastSummary)
           : formatProgressSummary(progress),
         progress: { ...progress, awaitingApproval },
-      }).catch(() => null);
+      }, { drainId }).catch(() => null);
       if (!completed) return;
       await settleRunCredits(runId);
       // The class price paid for starting the run; the meter pays for the work
@@ -1157,7 +1175,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
         // instead of only the error line.
         result_summary: "Agent chat failed, try again later.",
         progress: { ...progress },
-      }).catch(() => null);
+      }, { drainId }).catch(() => null);
     } else if (((progress.totalNudges as number | undefined) ?? 0) >= MAX_TOTAL_NUDGES) {
       // The agent was nudged MAX_TOTAL_NUDGES times and still never finished:
       // fail honestly so the guardian stops retrying and the user sees why.
@@ -1173,7 +1191,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
         completed_at: new Date().toISOString(),
         result_summary: msg,
         progress: { ...progress },
-      }).catch(() => null);
+      }, { drainId }).catch(() => null);
     } else {
       // Cut off before the agent finished (timeout, tab closed, platform killed
       // the request): leave the run "running" — paused, not failed — so the
@@ -1185,7 +1203,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
         current_step: "Paused",
         timeline: [...timeline],
         progress: { ...progress },
-      }).catch(() => null);
+      }, { drainId }).catch(() => null);
     }
   }
 }

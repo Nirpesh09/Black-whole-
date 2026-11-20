@@ -1,3 +1,4 @@
+import { ExecutionLog } from "./ExecutionLog";
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import { useProjectDraft } from "./use-project-draft";
 import { RunSummaryCard } from "./RunSummaryCard";
@@ -465,6 +466,7 @@ export function BuildChat({
     historyLoaded,
     activeRun,
     outcome,
+    executionLog,
     busy,
     queuedPrompt,
     clearQueuedPrompt,
@@ -786,6 +788,11 @@ export function BuildChat({
           fableModel={fableModel}
           onFableModelChange={setFableModel}
         />
+      )}
+      {!isGame && !isOs && executionLog.length > 0 && (
+        <div className="shrink-0 px-4 pt-2">
+          <ExecutionLog events={executionLog} busy={busy} />
+        </div>
       )}
       <div
         ref={scrollRef}
