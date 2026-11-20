@@ -311,7 +311,15 @@ function resumePreamble(timeline: string[]): string {
 }
 
 function getOrigin(request: Request): string {
-  const proto = request.headers.get("x-forwarded-proto") ?? "https";
+  const proto =
+    request.headers.get("x-forwarded-proto") ??
+    (() => {
+      try {
+        return new URL(request.url).protocol.replace(":", "") || "https";
+      } catch {
+        return "https";
+      }
+    })();
   const host =
     request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "localhost";
   return `${proto}://${host}`;

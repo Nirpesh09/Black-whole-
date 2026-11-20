@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "warp-mcp",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "title": "Black Whole Superagent MCP"
     },
     "tools": [
@@ -136,6 +136,65 @@
         "outputSchema": null
       },
       {
+        "name": "delete_project",
+        "title": "Delete project",
+        "description": "Permanently delete a Black Whole project owned by the signed-in user. This cannot be undone.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "The project id (UUID) to delete."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "publish_project",
+        "title": "Publish project",
+        "description": "Publish a Black Whole project owned by the signed-in user and return its live public URL. The project must already be built (have preview HTML) — build it first with plan_build + write_file, or in the workspace. Republishing keeps the project's existing public URL.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID) to publish."
+            },
+            "siteName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "The public name for the site, used to build its URL slug on first publish."
+            }
+          },
+          "required": [
+            "projectId",
+            "siteName"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "list_threads",
         "title": "List agent threads",
         "description": "List the signed-in user's Superagent chat threads, most recently updated first.",
@@ -152,6 +211,235 @@
               "description": "Maximum number of threads to return (default 25, max 100)."
             }
           },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "create_thread",
+        "title": "Create agent thread",
+        "description": "Create a new Superagent chat thread for the signed-in user. Send messages to it with send_thread_message and read its history with get_thread_messages.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Optional thread title (default 'New chat')."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_thread_messages",
+        "title": "Get agent thread messages",
+        "description": "Load the chat history of one of the signed-in user's Superagent threads, oldest first.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "threadId": {
+              "type": "string",
+              "description": "The thread id (UUID)."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Maximum number of messages to return (default 100, max 300)."
+            }
+          },
+          "required": [
+            "threadId"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "send_thread_message",
+        "title": "Send a message to an agent thread",
+        "description": "Send a user message to one of the signed-in user's Superagent threads. The message is stored in the thread and visible in Superagent chat.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "threadId": {
+              "type": "string",
+              "description": "The thread id (UUID) to send the message to."
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "The message text to send."
+            }
+          },
+          "required": [
+            "threadId",
+            "message"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_project_messages",
+        "title": "Get project messages",
+        "description": "Load the build chat history of a Black Whole project owned by the signed-in user (or shared with them), oldest first. This is the conversation that built the site.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID)."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Maximum number of messages to return (default 100, max 400)."
+            }
+          },
+          "required": [
+            "projectId"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "plan_build",
+        "title": "Plan a site build",
+        "description": "Plan a website build for a Black Whole project owned by the signed-in user: returns a name, a one-sentence summary, ordered build steps, and the file list. This is step 1 of building — the MCP client then writes the files itself with write_file (and can publish with publish_project). Planning never charges credits; it only warns when the balance is below the estimated build cost.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID) to plan the build for."
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "What to build, in the user's words."
+            },
+            "answers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string"
+                  },
+                  "answer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "question",
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 8,
+              "description": "Optional answers to clarifying questions about the build."
+            },
+            "isIteration": {
+              "type": "boolean",
+              "description": "Set true when this changes an already-built site instead of starting fresh."
+            },
+            "model": {
+              "type": "string",
+              "description": "Optional model id for the planner (default gpt-4o-mini)."
+            }
+          },
+          "required": [
+            "projectId",
+            "prompt"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_agent_runs",
+        "title": "List agent runs for a project",
+        "description": "List the background agent runs (builds) for a Black Whole project owned by the signed-in user, most recent first. Use this to watch a build started from the workspace.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "The project id (UUID)."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Maximum number of runs to return (default 10, max 25)."
+            }
+          },
+          "required": [
+            "projectId"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_agent_run",
+        "title": "Get an agent run",
+        "description": "Fetch one background agent run (build) by id — its status, current step, timeline, and result summary. The run must belong to the signed-in user.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "description": "The agent run id (UUID)."
+            }
+          },
+          "required": [
+            "runId"
+          ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },

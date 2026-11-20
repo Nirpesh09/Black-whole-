@@ -384,6 +384,39 @@ function mergeSameRole<T extends { role: string; content: unknown }>(messages: T
   return out;
 }
 
+
+/**
+ * Every tool call sent to a model must have its result, and every result its
+ * call. A turn interrupted mid-tool (stop, timeout, crash) left an unpaired
+ * call in history and every later request failed with
+ * MissingToolResultsError, so the agent went silent. Drop unpaired halves.
+ */
+const BUILTIN_FALLBACK_MODEL = "google/gemini-3-flash-preview";
+
+function pairToolCalls<T extends { role: string; content: unknown }>(messages: T[]): T[] {
+  const calls = new Set<string>();
+  const results = new Set<string>();
+  for (const m of messages) {
+    if (!Array.isArray(m.content)) continue;
+    for (const part of m.content as Array<{ type?: string; toolCallId?: string }>) {
+      if (!part?.toolCallId) continue;
+      if (part.type === "tool-call") calls.add(part.toolCallId);
+      if (part.type === "tool-result") results.add(part.toolCallId);
+    }
+  }
+  return messages
+    .map((m) => {
+      if (!Array.isArray(m.content)) return m;
+      const content = (m.content as Array<{ type?: string; toolCallId?: string }>).filter((part) => {
+        if (part?.type === "tool-call" && part.toolCallId) return results.has(part.toolCallId);
+        if (part?.type === "tool-result" && part.toolCallId) return calls.has(part.toolCallId);
+        return true;
+      });
+      return { ...m, content } as T;
+    })
+    .filter((m) => !Array.isArray(m.content) || (m.content as unknown[]).length > 0);
+}
+
 /** A turn that converts to no content at all makes the whole request invalid. */
 function withoutEmptyTurns<T extends { content: unknown }>(messages: T[]): T[] {
   return messages.filter((message) =>
@@ -859,6 +892,14 @@ export const Route = createFileRoute("/api/build-chat")({
         let runChain: string[] = routed.chain.length ? [...routed.chain] : [routed.modelId];
         if (gameBrainKeyed) {
           runChain = [NVIDIA_GAME_MODEL_ID, ...runChain.filter((id) => id !== NVIDIA_GAME_MODEL_ID)];
+        }
+        // Last-resort safety net: when every routed third-party provider is
+        // out of quota, locked or forbidden, the run used to end with "Agent
+        // chat failed" and no reply. The built-in gateway model always answers.
+        // Fable and own-key picks are excluded: they must never silently serve
+        // on another provider.
+        if (!isFableModelId(runChain[0]) && !runChain.includes(BUILTIN_FALLBACK_MODEL)) {
+          runChain = [...runChain.slice(0, 9), BUILTIN_FALLBACK_MODEL];
         }
         let byokRelease: (() => void) | null = null;
         // Game Builder with user's own NVIDIA key: route through their BYOK
@@ -4855,8 +4896,10 @@ export const Route = createFileRoute("/api/build-chat")({
             try {
               modelMessages = mergeSameRole<ModelMessage>(
                 withoutEmptyTurns<ModelMessage>(
-                  await convertToModelMessages(
-                    sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
+                  pairToolCalls<ModelMessage>(
+                    await convertToModelMessages(
+                      sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
+                    ),
                   ),
                 ),
               );
@@ -5025,7 +5068,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   // would otherwise push the next request past the window and the
                   // run died right after its first real action.
                   prepareStep: ({ messages: stepMessages }: { messages: ModelMessage[] }) => ({
-                    messages: capToolResults(stepMessages),
+                    messages: pairToolCalls<ModelMessage>(capToolResults(stepMessages)),
                   }),
                   stopWhen: stepCountIs(150),
                   providerOptions: getModelProviderOptions(

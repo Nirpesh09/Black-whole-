@@ -3,6 +3,7 @@ import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
 import { TEAM_SPECIALISTS, type TeamReview } from "@/lib/normal-agent-team";
 import { BuildRunIntro } from "./BuildRun";
+import { explainStep } from "@/lib/step-explain";
 
 type Row = { key: string; label: string; status: string; note?: string | null };
 
@@ -54,6 +55,9 @@ export function NormalRunTimeline({
     }
   }
   const lastEvent = events[events.length - 1];
+  const activeRow = live ? rows.find((r) => r.status === "running") : undefined;
+  const nowLabel = activeRow?.label ?? (live ? lastEvent : undefined);
+  const nowExplain = live ? explainStep(nowLabel) : null;
   const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
   return (
     <div className="bw-sequence">
@@ -112,6 +116,15 @@ export function NormalRunTimeline({
           {activity.phase?.note || "Waiting for run activity"}
         </div>
       )}
+      {live && nowLabel && (
+        <div className="bw-now" role="status" aria-live="polite">
+          <span className="bw-now-tag">{activeRow ? "Now" : "Latest"}</span>
+          <div>
+            <strong key={nowLabel}>{nowLabel.replace(/^[→✓⚠↻⏸✕▶\s]+/u, "")}</strong>
+            {nowExplain && <p>{nowExplain}</p>}
+          </div>
+        </div>
+      )}
       {typeof opening === "string" ? (
         <p className="bw-opening">{opening}</p>
       ) : (
@@ -140,6 +153,10 @@ export function NormalRunTimeline({
                       <span className="sr-only">{active ? "In progress" : row.status}. </span>
                       {row.label}
                       {row.note && <small>{row.note}</small>}
+                      {(() => {
+                        const why = explainStep(row.label);
+                        return why ? <small className="bw-why">{why}</small> : null;
+                      })()}
                     </div>
                   </li>
                 );
