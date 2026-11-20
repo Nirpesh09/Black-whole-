@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
 import { BuildRunIntro } from "./BuildRun";
+import { explainStep } from "@/lib/step-explain";
 
 type Row = { key: string; label: string; status: string; note?: string | null };
 
@@ -26,12 +27,24 @@ export function NormalRunTimeline({ parts, activity, live }: {
     }
   }
   const lastEvent = events[events.length - 1];
+  const activeRow = live ? rows.find(r => r.status === "running") ?? rows[rows.length - 1] : undefined;
+  const nowLabel = activeRow?.label ?? (live ? lastEvent : undefined);
+  const nowExplain = live ? explainStep(nowLabel) : null;
   const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
   return (
     <div className="bw-sequence">
       {live && !rows.length && (
         <div className="bw-thinking" role="status">
           <span className="bw-orbit" aria-hidden="true"><i /></span>Thinking
+        </div>
+      )}
+      {live && nowLabel && (
+        <div className="bw-now" role="status" aria-live="polite">
+          <span className="bw-now-tag">Now</span>
+          <div>
+            <strong key={nowLabel}>{nowLabel.replace(/^[→✓⚠↻⏸✕▶\s]+/u, "")}</strong>
+            {nowExplain && <p>{nowExplain}</p>}
+          </div>
         </div>
       )}
       {typeof opening === "string" ? <p className="bw-opening">{opening}</p> : <BuildRunIntro parts={parts} />}
@@ -52,6 +65,7 @@ export function NormalRunTimeline({ parts, activity, live }: {
                 </span>
                 <div><span className="sr-only">{active ? "In progress" : row.status}. </span>{row.label}
                   {row.note && <small>{row.note}</small>}
+                  {(() => { const why = explainStep(row.label); return why ? <small className="bw-why">{why}</small> : null; })()}
                 </div>
               </li>;
             })}

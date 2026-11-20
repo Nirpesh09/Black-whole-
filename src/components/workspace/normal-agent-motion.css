@@ -134,3 +134,13 @@
   .bw-thinking .bw-orbit::before, .bw-log li[data-active="true"] .bw-node i { animation: bw-breathe 1.9s ease-in-out infinite; }
   .bw-log li, .bw-result { animation: bw-step-enter 240ms ease-out both; }
 }
+
+/* Live "Now" card: the step in progress plus a plain-language why. */
+.bw-now { display: flex; gap: .65rem; align-items: flex-start; margin: .5rem 0; padding: .6rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in oklab, var(--muted) 60%, transparent); }
+.bw-now-tag { flex: none; font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: .15rem .45rem; border-radius: 999px; background: var(--foreground); color: var(--background); }
+.bw-now strong { display: block; font-size: .85rem; font-weight: 600; color: var(--foreground); }
+.bw-now p { margin: .15rem 0 0; font-size: .8rem; line-height: 1.5; color: var(--muted-foreground); }
+.bw-log small.bw-why { opacity: .85; font-style: italic; }
+@media (prefers-reduced-motion: no-preference) {
+  .bw-now { animation: bw-step-enter 240ms ease-out both; }
+}
