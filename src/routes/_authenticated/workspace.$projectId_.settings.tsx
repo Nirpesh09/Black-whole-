@@ -1,3 +1,4 @@
+import { ProjectInstructions } from "@/components/workspace/ProjectInstructions";
 import "@/components/workspace/workspace-studio.css";
 import { SkillsPanel } from "@/components/workspace/SkillsPanel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -38,10 +39,11 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId_/sett
 });
 
 type SectionId =
-  | "skills" | "users" | "analytics" | "database" | "auth" | "publish"
+  | "instructions" | "skills" | "users" | "analytics" | "database" | "auth" | "publish"
   | "integrations" | "seo" | "domains" | "secrets";
 
 const SECTIONS: { id: SectionId; label: string; icon: typeof Users }[] = [
+  { id: "instructions", label: "Instructions", icon: Sparkles },
   { id: "skills", label: "Agent skills", icon: Sparkles },
   { id: "users", label: "Users", icon: Users },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
@@ -92,6 +94,7 @@ function ProjectSettingsPage() {
           </div>
         </nav>
         <main className="min-w-0 flex-1">
+          {section === "instructions" && <ProjectInstructions key={projectId} projectId={projectId} />}
           {section === "skills" && <SkillsPanel />}
           {section === "users" && <UsersSection projectId={projectId} />}
           {section === "analytics" && <AnalyticsSection projectId={projectId} />}

@@ -1,3 +1,7 @@
+import { useProjectDraft } from "./use-project-draft";
+import { RunSummaryCard } from "./RunSummaryCard";
+import { summaryFromParts } from "@/lib/agent-run-summary";
+import { WorkspaceActions } from "./WorkspaceActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
 import { NormalRunTimeline } from "./NormalRunTimeline";
@@ -181,6 +185,7 @@ function Bubble({
   // Owner-only own-model answer: a small monochrome label above the text.
   // Only the owner can ever produce such a message (server-gated), so the
   // label is owner-only visible by construction.
+  const runSummary = summaryFromParts(parts);
   const ownModelPart = parts.find((p) => p.type === "data-own-model") as
     | { data?: { label?: string } }
     | undefined;
@@ -215,6 +220,12 @@ function Bubble({
         {!normalMotion && !streaming && !awaiting && <SettledStepsSummary parts={parts} />}
         {/* Inline file diffs, rendered from the real streamed parts. */}
         <InlineDiffs parts={parts} />
+        {normalMotion && !streaming && runSummary && (
+          <details className="rounded-xl border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">Verification report</summary>
+            <div className="mt-3"><RunSummaryCard summary={runSummary} /></div>
+          </details>
+        )}
         {/* Real generated images, shown the moment they are ready. */}
         <ImageArtifacts parts={parts} />
         {/* The card-free flow: a breathing glowing live stream while the agent
@@ -366,7 +377,7 @@ export function BuildChat({
   previewErrors?: PreviewError[];
   onDismissPreviewErrors?: () => void;
 }) {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useProjectDraft(projectId);
   const [attachments, setAttachments] = useState<File[]>([]);
   // Owner-only model picker: the selector renders only for the owner
   // (identity.tier === "owner" — the same tier that drives the verified
@@ -983,6 +994,18 @@ export function BuildChat({
               Drop files to attach
             </div>
           )}
+        {!isGame && !isOs && <WorkspaceActions busy={busy} onDraft={(text) => setInput((current) => current.trim() ? `${current}\n\n${text}` : text)} onExport={() => {
+          const transcript = messages.map((message) => {
+            const text = (message.parts ?? []).filter((part) => part.type === "text").map((part) => (part as { text: string }).text).join("\n\n");
+            return `## ${message.role === "user" ? "You" : "Black Whole"}\n\n${text}`;
+          }).join("\n\n---\n\n");
+          const url = URL.createObjectURL(new Blob([transcript], { type: "text/markdown;charset=utf-8" }));
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = `black-whole-${projectId}-conversation.md`;
+          anchor.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }} />}
         <RectanglePromptBar
           value={input}
           onChange={setInput}
