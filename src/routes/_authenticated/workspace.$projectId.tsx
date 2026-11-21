@@ -845,7 +845,7 @@ function Workspace() {
             { label: "Preview", icon: Eye, pane: "preview" as const, target: "preview" as const },
             { label: "Code", icon: Code2, pane: "preview" as const, target: "code" as const },
             {
-              label: "Activity",
+              label: isOs ? "Activity" : "Changes",
               icon: ListChecks,
               pane: "preview" as const,
               target: "activity" as const,
@@ -859,6 +859,7 @@ function Workspace() {
             return (
               <button
                 key={item.label}
+                aria-pressed={active}
                 type="button"
                 onClick={() => {
                   setMobilePane(item.pane);

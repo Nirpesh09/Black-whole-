@@ -53,6 +53,7 @@ import {
   formatProgressSummary,
   formatFinalSummary,
 } from "@/lib/agent-runs.server";
+import { studioRunId } from "@/lib/studio-turn";
 import { sanitizeUserText } from "@/lib/ai-errors";
 import { derivedGuardianSecret, guardianSecretOk } from "@/lib/guardian-auth.server";
 import { classifyRoute, ROUTE_PRICES } from "@/lib/ai-router.server";
@@ -116,6 +117,7 @@ const bgBodySchema = z.object({
   buildKind: z.enum(["os"]).optional(),
   normalBuilder: z.boolean().optional(),
   normalWorkspace: z.boolean().optional(),
+  turnId: z.string().uuid().optional(),
   agentTeam: z.boolean().optional(),
   /** Live preview errors at send time; validated again by build-chat. */
   previewErrors: z.array(z.unknown()).max(12).optional(),
@@ -516,8 +518,8 @@ async function loadFreshHistory(projectId: string, userId: string): Promise<unkn
     .eq("project_id", projectId)
     .eq("user_id", userId)
     .in("role", ["user", "assistant"])
-    .order("created_at", { ascending: true })
-    .limit(200);
+    .order("created_at", { ascending: false })
+    .limit(199);
   if (error) throw new Error(`loadFreshHistory: ${error.message}`);
   const rows = (data ?? []) as {
     id: string;
@@ -525,7 +527,7 @@ async function loadFreshHistory(projectId: string, userId: string): Promise<unkn
     content: string | null;
     parts: unknown;
   }[];
-  return rows.map((r) => {
+  return rows.reverse().map((r) => {
     const p = (r.parts ?? {}) as { ui?: unknown[] };
     const parts =
       Array.isArray(p.ui) && p.ui.length ? p.ui : [{ type: "text", text: r.content ?? "" }];
@@ -673,9 +675,11 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   // Build the build-chat body. On resume, append a "continue, don't restart"
   // preamble so the agent picks up where the stalled run stopped.
   let outBody: unknown = opts.body;
+  let internalContinuation = false;
   if (opts.resumeTimeline?.length) {
     const b = (opts.body ?? {}) as Record<string, unknown>;
     const messages = Array.isArray(b.messages) ? [...(b.messages as unknown[])] : [];
+    internalContinuation = normalWorkspace;
     messages.push({
       role: "user",
       parts: [{ type: "text", text: resumePreamble(opts.resumeTimeline) + (normalBuilder && prevTasks.length
@@ -745,6 +749,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       const history = await loadFreshHistory(runProjectId as string, runUserId as string);
       if (!Array.isArray(history) || !history.length) return false;
       const b = (opts.body ?? {}) as Record<string, unknown>;
+      internalContinuation = normalWorkspace;
       outBody = {
         ...b,
         agentTeam: false,
@@ -774,7 +779,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     try {
       res = await fetch(`${origin}/api/build-chat`, {
         method: "POST",
-        headers,
+        headers: internalContinuation ? { ...headers, "x-bg-continuation": "1" } : headers,
         body: JSON.stringify({ ...(outBody as Record<string, unknown>), mode }),
         // build-chat itself caps at 600s (AbortSignal.timeout(600_000)); a
         // 620s ceiling here means a wedged inner request can never freeze the
@@ -822,12 +827,24 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
         }
         // Out of retries: fall through to the honest failure below.
       }
+      if (normalWorkspace) {
+        runError = "The build service could not be reached. Inspect the saved activity and retry the remaining work.";
+        break;
+      }
       clearInterval(hb);
       throw new Error(
         `Could not reach the agent: ${String((e as Error)?.message ?? e).slice(0, 200)}`,
       );
     }
     if (!res.ok || !res.body) {
+      if (normalWorkspace) {
+        runError = res.status === 401 || res.status === 403
+          ? "The build service could not authorize this request. Check your session and model connection before retrying."
+          : res.status === 402
+            ? "The build service reported insufficient credit. Check the selected provider and available balance before retrying."
+            : `The build service returned HTTP ${res.status}. Review the run activity before retrying.`;
+        break;
+      }
       const text = await res.text().catch(() => "");
       clearInterval(hb);
       throw new Error(`Agent request failed (${res.status}): ${text.slice(0, 300)}`);
@@ -1107,6 +1124,7 @@ The previous attempt failed for a temporary reason (the AI service was busy or t
       // Out of retries: fall through and let the normal terminal logic settle
       // the run honestly (failed with the real reason, never silently complete).
       if (retrySignal) runError = retrySignal.message;
+      else if (normalWorkspace && streamDropped) runError = "The model connection closed before a reply arrived. Review saved changes and retry the remaining work.";
     }
 
     const totalNudges = (progress.totalNudges as number | undefined) ?? 0;
@@ -1178,7 +1196,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
   // stopped (or otherwise terminal) record with completed/failed/paused.
   const current = await getAgentRun(runId).catch(() => null);
   if (!runStopped && (!current || (current.status === "running" && current.progress?.drainId === drainId))) {
-    if (canFinish() || ownModelServed) {
+    if (canFinish() || (ownModelServed && (!normalWorkspace || (!runError && !streamDropped)))) {
       pushLine(awaitingApproval ? "Plan ready — awaiting approval" : "✓ Run complete");
       const completed = await updateRunningAgentRun(runId, {
         status: "completed",
@@ -1222,7 +1240,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
         completed_at: new Date().toISOString(),
         // FULL SUMMARY ON FAILURE TOO: what got done and what is left,
         // instead of only the error line.
-        result_summary: "Agent chat failed, try again later.",
+        result_summary: normalWorkspace ? formatProgressSummary(progress) : "Agent chat failed, try again later.",
         progress: { ...progress },
       }, { drainId }).catch(() => null);
       if (failed) await refundRunCredits(runId);
@@ -1463,6 +1481,19 @@ export const Route = createFileRoute("/api/agent-background")({
           const watchServerRun = (run: { id: string }) =>
             sseRunResponse({ runId: run.id, resumed: true, serverWorker: true }, null, null);
 
+          const turnRunId = body.normalWorkspace && body.turnId && !body.isGame && !body.buildKind &&
+            process.env.NORMAL_AGENT_TURN_HISTORY !== "0"
+            ? await studioRunId(user.id, body.projectId, body.turnId) : undefined;
+          const replayTurn = async () => {
+            if (!turnRunId) return;
+            const prior = await getAgentRun(turnRunId);
+            if (prior?.user_id === user.id && prior.project_id === body.projectId) {
+              return sseRunResponse({ runId: prior.id, resumed: true, serverWorker: prior.progress.executor === "server" }, null, null);
+            }
+          };
+          const replay = await replayTurn();
+          if (replay) return replay;
+
           // Explicit resume: the client came back to a stalled run and asked to
           // continue it. Attach a fresh drain to the SAME run record — the work
           // continues where it stopped instead of starting over.
@@ -1526,6 +1557,7 @@ export const Route = createFileRoute("/api/agent-background")({
             /* non-fatal: a DB blip here must not fail the whole request */
           }
           if (active) {
+            if (turnRunId && active.id !== turnRunId) return err("project_busy", "Another turn is running in this project. Reopen its activity before retrying.", 409);
             if (active.progress.executor === "server") return watchServerRun(active);
             if (drainLeaseAlive(active)) {
               return sseRunResponse({ runId: active.id, resumed: true }, null, null);
@@ -1557,6 +1589,7 @@ export const Route = createFileRoute("/api/agent-background")({
             /* non-fatal */
           }
           if (stalled && !drainLeaseAlive(stalled)) {
+            if (turnRunId && stalled.id !== turnRunId) return err("project_busy", "A previous turn is still running in this project.", 409);
             if (stalled.progress.executor === "server") return watchServerRun(stalled);
             const timeline = Array.isArray(stalled.timeline) ? (stalled.timeline as string[]) : [];
             // A reattached drain needs its own keeper, like every other drain.
@@ -1592,6 +1625,7 @@ export const Route = createFileRoute("/api/agent-background")({
           let run;
           try {
             run = await createAgentRun({
+              id: turnRunId,
               projectId: body.projectId,
               userId: user.id,
               prompt,
@@ -1599,6 +1633,8 @@ export const Route = createFileRoute("/api/agent-background")({
               serverWorker: !!workerOrigin,
             });
           } catch (e) {
+            const concurrent = await replayTurn();
+            if (concurrent) return concurrent;
             // Log the real cause server-side: the user-facing banner must
             // stay generic, but a swallowed error here once hid a whole
             // class of DB failures behind "Could not start the background run."
@@ -1690,6 +1726,24 @@ export const Route = createFileRoute("/api/agent-background")({
                 "Billing is temporarily unavailable — your credits were not charged. Try again in a moment.",
                 503,
               );
+            }
+          }
+
+          if (turnRunId) {
+            const lastUser = [...(body.messages ?? [])].reverse().find(message =>
+              typeof message === "object" && message !== null && "role" in message && message.role === "user"
+            ) as { parts?: unknown[] } | undefined;
+            const {error: saveError} = await supabase.from("messages").insert({
+              id: run.id, project_id: project.id, user_id: user.id, role: "user",
+              content: prompt, parts: JSON.parse(JSON.stringify({ui: lastUser?.parts ?? []})),
+            });
+            if (saveError) {
+              const failed = await updateRunningAgentRun(run.id, {
+                status: "failed", error: "Could not save the request to the project conversation.",
+                completed_at: new Date().toISOString(),
+              });
+              if (failed) await refundRunCredits(run.id);
+              return err("turn_save_failed", "Could not save the request. Retry from the workspace.", 503);
             }
           }
 

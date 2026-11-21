@@ -13,6 +13,8 @@ const STATUS: Record<ExecutionEvent["status"], string> = {
 export function ExecutionLog({ events, busy }: { events: ExecutionEvent[]; busy: boolean }) {
   if (!events.length) return null;
 
+  const taskIds = new Set(events.filter((event) => event.kind === "task").map((event) => event.id));
+  const roots = events.filter((event) => event.kind || !event.taskId || !taskIds.has(event.taskId));
   return (
     <details className="rounded-xl border border-border px-3 py-2">
       <summary className="cursor-pointer text-sm font-medium">
@@ -22,7 +24,7 @@ export function ExecutionLog({ events, busy }: { events: ExecutionEvent[]; busy:
         aria-label="Execution events"
         className="mt-2 max-h-72 divide-y divide-border overflow-y-auto"
       >
-        {events.map((event) => (
+        {roots.map((event) => (
           <li
             key={`${event.kind ?? "tool"}:${event.id}`}
             className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 text-sm"
@@ -33,6 +35,22 @@ export function ExecutionLog({ events, busy }: { events: ExecutionEvent[]; busy:
                 <span className="block text-xs text-muted-foreground">
                   {event.kind === "task" ? "Lead agent" : "Specialist review"}
                 </span>
+                {event.kind === "task" && (
+                  <ul aria-label={event.title}>
+                    {events.map(
+                      (child) =>
+                        !child.kind &&
+                        child.taskId === event.id && (
+                          <li key={child.id} className="mt-1 break-words border-l pl-2 text-xs">
+                            {child.tool.replaceAll("_", " ")} {child.path} ·{" "}
+                            {child.status === "running" && !busy
+                              ? "No result recorded"
+                              : STATUS[child.status]}
+                          </li>
+                        ),
+                    )}
+                  </ul>
+                )}
                 {!!event.blockedBy?.length && (
                   <span className="block break-words text-xs text-muted-foreground">
                     Waiting for {event.blockedBy.join(", ")}
@@ -40,7 +58,9 @@ export function ExecutionLog({ events, busy }: { events: ExecutionEvent[]; busy:
                 )}
               </div>
             ) : (
-              <code className="break-all">{event.tool}</code>
+              <code className="break-all">
+                {event.tool.replaceAll("_", " ")} {event.path}
+              </code>
             )}
             <span className="text-xs text-muted-foreground">
               {event.status === "running" && !busy ? "No result recorded" : STATUS[event.status]}

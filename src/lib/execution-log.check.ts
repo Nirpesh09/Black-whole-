@@ -107,3 +107,7 @@ assert.deepEqual(
   assignments,
 );
 console.log("Task and specialist execution log checks passed");
+
+for (const failure of [{ exitCode: 1 }, { error: "File not found" }]) {
+  assert.equal(recordExecutionEvent(running, { ...output, output: failure }, 105)[0].status, "failed");
+}

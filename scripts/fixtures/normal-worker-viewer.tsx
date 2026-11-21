@@ -1,3 +1,5 @@
+import { NormalRunTimeline } from "@/components/workspace/NormalRunTimeline";
+import "@/components/workspace/normal-agent-motion.css";
 import { createRoot } from "react-dom/client";
 import { useBackgroundChat } from "@/components/workspace/use-background-chat";
 import { MissionControlStatus } from "@/components/workspace/MissionControlStatus";
@@ -24,6 +26,14 @@ export function Viewer() {
         phase={a.phase?.phase}
         step={state.activeRun?.currentStep}
       />
+      {state.activeRun && (
+        <NormalRunTimeline
+          live
+          parts={state.messages.at(-1)?.parts ?? []}
+          activity={a}
+          log={state.executionLog}
+        />
+      )}
       <button
         disabled={!state.historyLoaded}
         onClick={() => state.sendMessage({ text: "Test background worker recovery" })}

@@ -69,10 +69,12 @@ export async function createAgentRun(input: {
   prompt: string;
   model?: string | null;
   serverWorker?: boolean;
+  id?: string;
 }): Promise<AgentRun> {
   const { data, error } = await agentRunsDb()
     .from("agent_runs")
     .insert({
+      ...(input.id && { id: input.id }),
       project_id: input.projectId,
       user_id: input.userId,
       prompt: input.prompt.slice(0, 2000),

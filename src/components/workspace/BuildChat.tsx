@@ -11,7 +11,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
-import { useBackgroundChat } from "./use-background-chat";
+import { BG_MSG_ID, useBackgroundChat } from "./use-background-chat";
 import { canRevealNormalPreview } from "@/lib/normal-preview-state";
 import { ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
@@ -791,6 +791,11 @@ export function BuildChat({
     return last?.role === "assistant" ? ((last.parts ?? []) as AnyPart[]) : [];
   }, [messages]);
 
+  const progressParts = useMemo(() =>
+    (messages.find(message => message.id === BG_MSG_ID)?.parts ?? []) as AnyPart[], [messages]);
+  const runActivity = useMemo(() => collectActivity(progressParts, busy), [progressParts, busy]);
+  const normal = !isGame && !isOs;
+
   return (
     <>
       <MotionConfig reducedMotion={!isGame && !isOs ? "user" : undefined}>
@@ -807,7 +812,7 @@ export function BuildChat({
           onFableModelChange={setFableModel}
         />
       )}
-      {!isGame && !isOs && executionLog.length > 0 && (
+      {!busy && !isGame && !isOs && executionLog.length > 0 && (
         <div className="shrink-0 px-4 pt-2">
           <ExecutionLog events={executionLog} busy={busy} />
         </div>
@@ -914,12 +919,12 @@ export function BuildChat({
           </div>
         )}
 
-        {messages.map((m) => (
+        {messages.filter(m => !normal || m.id !== BG_MSG_ID).map((m) => (
           <Bubble
             key={m.id}
             normalMotion={!isGame && !isOs}
             message={m}
-            streaming={busy && m.id === messages[messages.length - 1]?.id}
+            streaming={!normal && busy && m.id === messages[messages.length - 1]?.id}
             onSend={(text) => {
               setRunStart(Date.now());
               void sendMessage({ text });
@@ -947,16 +952,13 @@ export function BuildChat({
           />
         ))}
 
-        {busy &&
-          !messages.some(
-            (m) => m.role === "assistant" && m.id === messages[messages.length - 1]?.id,
-          ) && (
-            <div className="flex items-center gap-2.5 py-1 pl-8">
-              {!isGame && !isOs ? (
-              <div className="bw-thinking" role="status"><OrbitMark />Waiting for run activity</div>
-              ) : <ThinkingIndicator />}
-            </div>
-          )}
+        {normal && !activeRun && status === "submitted" && <p role="status">Sending request…</p>}
+        {normal && activeRun && <NormalRunTimeline key={activeRun.runId}
+          parts={progressParts} activity={runActivity} live log={executionLog}
+          waiting={connectionIssue ? "Reconnecting" :
+            ["Queued", "Paused", "Waiting for worker"].includes(activeRun.currentStep) ? activeRun.currentStep : undefined}
+        />}
+        {!normal && busy && messages.at(-1)?.role !== "assistant" && <ThinkingIndicator />}
 
         {error && (
           <div className="flex items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -981,7 +983,7 @@ export function BuildChat({
         {/* Status rail — fixed height, so the prompt bar never moves as the
             agent starts, stops, or suggests something. */}
         <div className="mb-1 flex h-7 min-w-0 items-center justify-between gap-2">
-          <LiveStatusLine parts={liveParts} busy={busy} />
+          {!normal && <LiveStatusLine parts={liveParts} busy={busy} />}
           {!isGame && !isOs && activeRun && <span className="shrink-0 text-xs text-muted-foreground"
             title={activeRun.serverWorker ? "This job continues after you close the workspace." : "This run uses the existing session transport."}>
             {activeRun.serverWorker ? "Server worker" : "Session run"}
@@ -1064,6 +1066,7 @@ export function BuildChat({
           onChange={setInput}
           onSubmit={() => submit()}
           busy={busy}
+          sending={status === "submitted"}
           onStop={stop}
           placeholder="Ask Black Whole to build or change anything…"
           busyPlaceholder="Anything else while you wait?"

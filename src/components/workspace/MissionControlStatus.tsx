@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { missionPhaseLabel, PHASE_HUE, type AgentPhase } from "@/lib/agent-phase";
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import type { Activity } from "@/components/agent/activity";
@@ -35,6 +35,13 @@ export function MissionControlStatus({
   tasks = [],
   step,
 }: Props) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const update = () => setVisible(!document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
   const waiting =
     step &&
     ["Queued", "Preparing job", "Paused", "Reconnecting", "Waiting for worker"].includes(step);
@@ -62,9 +69,10 @@ export function MissionControlStatus({
     <section
       aria-label="Black Whole Mission Control"
       className="mission-control"
-      data-active={busy && !waiting}
-      data-delegating={Boolean(busy && !waiting && delegating)}
-      style={{ "--mission-accent": accent } as CSSProperties}
+      data-active={visible && busy && !waiting}
+      data-planning={Boolean(visible && busy && !waiting && phase === "plan")}
+      data-delegating={Boolean(visible && busy && !waiting && delegating)}
+      style={{ "--mission-accent": busy && !waiting ? "#f29e64" : accent } as CSSProperties}
     >
       <div className="mission-heading">
         <span className="mission-orb" aria-hidden="true">

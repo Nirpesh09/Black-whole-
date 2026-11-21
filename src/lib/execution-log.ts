@@ -8,6 +8,8 @@ type ToolEvent = {
   kind?: undefined;
   id: string;
   tool: string;
+  taskId?: string;
+  path?: string;
   status: "running" | "returned" | "failed" | "denied";
   startedAt: number;
   endedAt?: number;
@@ -31,6 +33,7 @@ export type ExecutionStreamPart = {
   toolCallId?: string;
   toolName?: string;
   output?: unknown;
+  input?: unknown;
   data?: unknown;
 };
 
@@ -48,7 +51,11 @@ export function recordExecutionEvent(
 
   if (type === "tool-input-available") {
     if (index !== -1 || typeof tool !== "string" || !TOOL_NAME.test(tool)) return events;
-    return [...events, { id, tool, status: "running" as const, startedAt: now }].slice(-MAX_EVENTS);
+    const owners = events.filter(event => event.kind === "task" && event.status === "running");
+    const candidate = (part.input as { path?: unknown } | null)?.path;
+    const path = ["read_file", "write_file", "apply_patch"].includes(tool) && typeof candidate === "string" &&
+      /^[a-zA-Z0-9_./ -]{1,180}$/.test(candidate) && !candidate.startsWith("/") ? candidate : undefined;
+    return [...events, { id, tool, ...(path && { path }), ...(owners.length === 1 && {taskId: owners[0].id}), status: "running" as const, startedAt: now }].slice(-MAX_EVENTS);
   }
 
   const event = events[index];
@@ -57,8 +64,11 @@ export function recordExecutionEvent(
   if (type === "tool-output-denied") status = "denied";
   else if (type === "tool-output-error") status = "failed";
   else if (type === "tool-output-available") {
-    const result = output as { ok?: unknown; success?: unknown } | null;
-    status = result?.ok === false || result?.success === false ? "failed" : "returned";
+    const result = output as { ok?: unknown; success?: unknown; error?: unknown; exitCode?: unknown } | null;
+    const failed = result?.ok === false || result?.success === false ||
+      (typeof result?.error === "string" && !!result.error.trim()) ||
+      (typeof result?.exitCode === "number" && result.exitCode !== 0);
+    status = failed ? "failed" : "returned";
   } else {
     return events;
   }
@@ -191,6 +201,8 @@ export function readExecutionLog(value: unknown): ExecutionEvent[] {
     events.set(`tool:${id}`, {
       id,
       tool,
+      ...(typeof item.taskId === "string" && item.taskId.length <= 144 && {taskId: item.taskId}),
+      ...(typeof item.path === "string" && /^[a-zA-Z0-9_./ -]{1,180}$/.test(item.path) && {path: item.path}),
       status,
       startedAt,
       endedAt: typeof endedAt === "number" && Number.isFinite(endedAt) ? endedAt : undefined,

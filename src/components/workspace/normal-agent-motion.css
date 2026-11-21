@@ -131,7 +131,7 @@
   50% { transform: scale(1.18); opacity: 1; box-shadow: 0 0 0 4px var(--bw-halo), 0 0 10px var(--bw-ember); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bw-thinking .bw-orbit::before, .bw-log li[data-active="true"] .bw-node i { animation: bw-breathe 1.9s ease-in-out infinite; }
+  .bw-thinking .bw-orbit::before { animation: bw-breathe 1.9s ease-in-out infinite; }
   .bw-log li, .bw-result { animation: bw-step-enter 240ms ease-out both; }
 }
 

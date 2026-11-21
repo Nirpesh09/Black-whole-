@@ -84,14 +84,29 @@ function scrubHistoryValue(value: unknown): unknown {
 }
 
 export function toUIMessages(rows: HistoryRow[]): UIMessage[] {
-  return rows.map((r) => {
-    const p = (r.parts ?? {}) as { ui?: AnyPart[] };
+  const history: UIMessage[] = [];
+  const rounds = new Map<string, number>();
+  for (const r of rows) {
+    const p = (r.parts ?? {}) as { ui?: AnyPart[]; studioRunId?: string };
     const parts =
       Array.isArray(p.ui) && p.ui.length
         ? (scrubHistoryValue(p.ui) as AnyPart[])
         : [{ type: "text", text: scrubHistoryText(r.content ?? "") }];
-    return { id: r.id, role: r.role === "user" ? "user" : "assistant", parts } as UIMessage;
-  });
+    const message = { id: r.id, role: r.role === "user" ? "user" : "assistant", parts } as UIMessage;
+    if (r.role === "assistant" && typeof p.studioRunId === "string") {
+      const index = rounds.get(p.studioRunId);
+      if (index !== undefined) {
+        // Keep prior tool evidence, but only the newest round's answer and verdict.
+        const evidence = history[index].parts.filter(part => part.type.startsWith("tool-") ||
+          ["data-step", "data-team-review", "data-skill"].includes(part.type));
+        history[index] = { ...message, parts: [...evidence, ...message.parts] };
+        continue;
+      }
+      rounds.set(p.studioRunId, history.length);
+    }
+    history.push(message);
+  }
+  return history;
 }
 
 export type BgRunView = {
@@ -106,7 +121,7 @@ export type BgStatus = "submitted" | "streaming" | "ready" | "error";
 
 const POLL_MS = 2000;
 const STALL_AFTER_MS = 45_000; // server heartbeats every ~15s; 45s silence = dead
-const BG_MSG_ID = "__bg_run_progress__";
+export const BG_MSG_ID = "__bg_run_progress__";
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -230,6 +245,7 @@ export function useBackgroundChat(opts: {
   const { projectId, getBody, showMissionControl } = opts;
   const tokenRef = useRef("");
   const startingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
   const mounted = useRef(false);
   const [connectionIssue, setConnectionIssue] = useState(false);
   const [messages, setMessages] = useState<UIMessage[]>([]);
@@ -307,7 +323,7 @@ export function useBackgroundChat(opts: {
   const getBodyRef = useRef(getBody);
   getBodyRef.current = getBody;
 
-  const status: BgStatus = error ? "error" : run ? "streaming" : "ready";
+  const status: BgStatus = error ? "error" : run ? "streaming" : submitting ? "submitted" : "ready";
   const busy = run !== null;
 
   const authHeaders = useCallback(
@@ -422,7 +438,7 @@ export function useBackgroundChat(opts: {
       // onFinish's inserts land a beat after the stream closed).
       let finalMessageLoaded = false;
       for (let attempt = 0; attempt < 3; attempt++) {
-        const history = await loadHistory();
+        const history = await loadHistory().catch(() => [] as UIMessage[]);
         finalMessageLoaded = history.some((m) => m.role === "assistant" && (!showMissionControl || !previousAssistantIds.has(m.id)));
         if (finalMessageLoaded || attempt === 2) break;
         await new Promise((r) => setTimeout(r, 2000));
@@ -633,6 +649,7 @@ export function useBackgroundChat(opts: {
       }
       if (startingRef.current) return;
       startingRef.current = true;
+      setSubmitting(true);
       setError(null);
 
       const parts: AnyPart[] = [{ type: "text", text }];
@@ -657,7 +674,7 @@ export function useBackgroundChat(opts: {
         }
       }
       const userMsg = {
-        id: `user-${Date.now()}`,
+        id: crypto.randomUUID(),
         role: "user",
         parts: displayText
           ? [...parts, { type: "data-display-text", data: { text: displayText } } as AnyPart]
@@ -670,7 +687,7 @@ export function useBackgroundChat(opts: {
         const res = await fetch("/api/agent-background", {
           method: "POST",
           headers: authHeaders(),
-          body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next))),
+          body: JSON.stringify({ ...getBodyRef.current(withoutDanglingToolCalls(next)), ...(showMissionControl && {turnId: userMsg.id}) }),
         });
         if (!res.ok) {
           const t = await res.text().catch(() => "");
@@ -694,6 +711,7 @@ export function useBackgroundChat(opts: {
         // ignored: the poll loop and its stall watchdog own the state.
         await consumeRunStream(res, (envelope) => {
           startingRef.current = false;
+          setSubmitting(false);
           if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
           startPolling({ runId: envelope.runId, prompt: text, startedAt: Date.now(), serverWorker: envelope.serverWorker });
         });
@@ -716,9 +734,10 @@ export function useBackgroundChat(opts: {
         return;
       } finally {
         startingRef.current = false;
+        setSubmitting(false);
       }
     },
-    [authHeaders, startPolling],
+    [authHeaders, startPolling, showMissionControl],
   );
 
   const stop = useCallback(async () => {

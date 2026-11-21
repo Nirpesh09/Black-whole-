@@ -1454,13 +1454,27 @@ export const Route = createFileRoute("/api/build-chat")({
         let taskGraph: RunTask[] = [];
         let savedCheckFailures = 0;
         const backgroundRunId = request.headers.get("x-bg-agent-run-id");
-        if (taskGraphEnabled && backgroundRunId && z.string().uuid().safeParse(backgroundRunId).success) {
+        if (!isOsProject && !isGameProject && backgroundRunId && z.string().uuid().safeParse(backgroundRunId).success) {
           const savedRun = await getAgentRun(backgroundRunId).catch(() => null);
-          if (savedRun?.user_id === userId && savedRun.project_id === projectId &&
+          if (typeof savedRun?.progress?.drainId === "string" && savedRun.user_id === userId && savedRun.project_id === projectId &&
               savedRun.status === "running" && savedRun.progress?.drainId === request.headers.get("x-bg-agent-drain-id")) {
+            workerLease = { runId: savedRun.id, drainId: String(savedRun.progress.drainId) };
             taskGraph = restoreTaskGraph(savedRun.progress.tasks);
             savedCheckFailures = readFailedChecks(savedRun.progress.failedChecks);
+          } else {
+            return new Response("Run is no longer active", { status: 409 });
           }
+        }
+        const turnLease = process.env.NORMAL_AGENT_TURN_HISTORY === "0" ? undefined : workerLease;
+        const continuation = !!turnLease && request.headers.get("x-bg-continuation") === "1";
+        // Save the accepted turn before calling the provider. The server's run UUID
+        // also identifies its user row across worker deliveries.
+        if (turnLease && lastUser && !continuation) {
+          const { error } = await supabase.from("messages").upsert({
+            id: turnLease.runId, project_id: projectId, user_id: userId, role: "user",
+            content: textOf(lastUser), parts: JSON.parse(JSON.stringify({ ui: lastUser.parts ?? [] })),
+          }, { onConflict: "id", ignoreDuplicates: true });
+          if (error) return new Response("Could not save the request.", { status: 503 });
         }
         if (taskGraphEnabled) {
           system += "\n\nFor update_tasks, assign each task a short stable id. Set dependsOn to the IDs of prerequisite tasks. Keep all IDs in every update, including closed tasks. Mark prerequisites done before starting dependents. A skipped or failed prerequisite does not unblock its dependents. If a dependency truly changes, revise the plan explicitly. Use the returned task list to reconcile IDs. Once you have a task graph, mark exactly one ready lead task as running before calling a file-writing tool. If verification finds a defect after tasks are closed, reopen the relevant task or add a repair task first.";
@@ -2077,7 +2091,7 @@ export const Route = createFileRoute("/api/build-chat")({
           }
           const buildFailed = realBuild?.ran === true && realBuild.ok === false;
           const buildBlocked = realBuild?.ran === false;
-          const okNow = errors.length === 0 && !buildFailed;
+          const okNow = errors.length === 0 && !buildFailed && !(taskGraphEnabled && buildBlocked);
           if (taskGraphEnabled) failedCheckRounds = countFailedCheck(failedCheckRounds, !okNow);
           else if (buildFailed) failedCheckRounds += 1;
           const stopNow = !okNow && failedCheckRounds >= MAX_REPAIR_ROUNDS;
@@ -2709,6 +2723,10 @@ export const Route = createFileRoute("/api/build-chat")({
                 ...(rendersOk ? [] : [`the page shows only ${visibleChars} visible characters`]),
                 ...issues,
               ];
+              if (taskGraphEnabled && !verified) {
+                lastChecksOk = false;
+                lastCheckSummary = problems.join("; ").slice(0, 1000);
+              }
               return {
                 verified,
                 kind: "static_audit" as const,
@@ -5502,7 +5520,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 const current = await getAgentRun(workerLease.runId);
                 if (current?.status !== "running" || current.progress.drainId !== workerLease.drainId) return;
               }
-              if (lastUser) {
+              if (lastUser && !turnLease) {
                 await supabase.from("messages").insert({
                   project_id: projectId,
                   user_id: userId,
@@ -5532,6 +5550,7 @@ export const Route = createFileRoute("/api/build-chat")({
                         { type: "data-run-error", data: { message: errorSummary } },
                         { type: "text", text: errorSummary },
                       ],
+                      ...(turnLease && { studioRunId: turnLease.runId }),
                       intent_classification: intent,
                     }),
                   ),
@@ -5546,6 +5565,7 @@ export const Route = createFileRoute("/api/build-chat")({
                     JSON.stringify({
                       ui: isOsProject || isGameProject ? responseMessage.parts ?? [] :
                         (responseMessage.parts ?? []).filter((part) => part.type !== "reasoning"),
+                      ...(turnLease && { studioRunId: turnLease.runId }),
                       intent_classification: intent,
                     }),
                   ),

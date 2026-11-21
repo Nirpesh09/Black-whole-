@@ -8,7 +8,7 @@
   padding: 0.65rem clamp(0.8rem, 2.5vw, 2.1rem);
   color: #f6f2ff;
   border-block-end: 1px solid #c4a7ff24;
-  background: radial-gradient(ellipse at 0 100%, #45315180, transparent 52%), #13101b;
+  background: radial-gradient(ellipse at 0 100%, #51392455, transparent 52%), #141416;
 }
 .mission-heading,
 .mission-readout,
@@ -112,8 +112,8 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mission-control[data-active="true"] .mission-orb::before {
-    animation: mission-breathe 3.4s ease-in-out infinite;
+  .mission-control[data-planning="true"] .mission-orb::before {
+    animation: mission-breathe 2.8s ease-in-out infinite;
   }
   .mission-control[data-active="true"] .mission-orb i {
     animation: mission-precess 5s ease-in-out infinite alternate;
