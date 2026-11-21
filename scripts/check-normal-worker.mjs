@@ -349,11 +349,11 @@ try {
   await page.locator(".bw-now").getByText("Queued").waitFor();
   const orbAnimations = (p) =>
     p
-      .locator(".mission-control .mission-orb")
-      .evaluate(
-        (el) =>
-          el
-            .getAnimations({ subtree: true })
+      .locator(".mission-orb")
+      .evaluateAll(
+        (orbs) =>
+          orbs
+            .flatMap((orb) => orb.getAnimations({ subtree: true }))
             .filter((animation) => animation.effect.getTiming().iterations === Infinity).length,
       );
   await page.locator('.mission-control[data-motion="waiting"]').waitFor();
@@ -402,6 +402,17 @@ try {
       await core.waitFor();
       const light = core.locator(".mission-orb-light");
       assert.equal(await orbAnimations(motionPage), 1, "Only the light repeats");
+      await motionPage.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await core.and(motionPage.locator('[data-visible="false"]')).waitFor();
+      assert.equal(await light.evaluate((el) => getComputedStyle(el).animationPlayState), "paused");
+      await motionPage.evaluate(() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await core.and(motionPage.locator('[data-visible="true"]')).waitFor();
       const bounds = await core.locator(".mission-orb").boundingBox();
       const transforms = new Set();
       for (let frame = 0; frame < 60; frame++) {
@@ -447,10 +458,7 @@ try {
     await page.goto(origin);
     await page.getByRole("status").getByText("Verifying").waitFor({ timeout: 10000 });
     await page.locator("output").filter({ hasText: "Background job recovery" }).waitFor();
-    assert.equal(
-      await page.locator(".mission-orb-light").evaluate((el) => getComputedStyle(el).animationName),
-      "none",
-    );
+    assert.equal(await orbAnimations(page), 0, "Reduced motion disables every mark's breath");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     for (const width of [360, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
@@ -473,7 +481,47 @@ try {
     await page.getByText("Latest run activity", { exact: false }).click();
     if (process.env.STUDIO_SCREENSHOT)
       await page.screenshot({ path: process.env.STUDIO_SCREENSHOT });
+    const nowCard = await page.locator(".bw-now").elementHandle();
+    const readLabel = await page.locator(".bw-now-action").elementHandle();
     stream({ type: "tool-output-available", toolCallId: "read1", output: { ok: true } });
+    stream({ type: "tool-input-available", toolCallId: "check1", toolName: "run_checks", input: {} });
+    await tick(1700);
+    stream({ type: "data-ping" });
+    const checkLabel = page.locator(".bw-now-action").filter({ hasText: "Checking project files" });
+    await checkLabel.waitFor();
+    assert.equal(await nowCard.evaluate((el) => el.isConnected), true, "The Now card stays mounted");
+    assert.equal(await readLabel.evaluate((el) => el.isConnected), false, "Only the action changes");
+    assert.equal(
+      await checkLabel.evaluate(
+        (el) =>
+          el.getAnimations().filter((animation) => animation.animationName === "bw-action-enter")
+            .length,
+      ),
+      1,
+      "The new action has a single entrance",
+    );
+    assert.equal(await orbAnimations(page), 1, "Changing tools does not add another breath");
+    if (process.env.STUDIO_MOTION_DIR) {
+      for (let frame = 0; frame < 8; frame++) {
+        await checkLabel.evaluate((el, time) => {
+          const [entrance] = el.getAnimations();
+          entrance.pause();
+          entrance.currentTime = time;
+        }, frame * 30);
+        await page.locator(".bw-now").screenshot({
+          path: path.join(
+            process.env.STUDIO_MOTION_DIR,
+            `action-${String(frame).padStart(2, "0")}.png`,
+          ),
+        });
+      }
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(await checkLabel.evaluate((el) => getComputedStyle(el).animationName), "none");
+    assert.equal(await orbAnimations(page), 0, "Reduced motion keeps the active tools still");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await readLabel.dispose();
+    stream({ type: "tool-output-available", toolCallId: "check1", output: { ok: true } });
     stream({
       type: "data-tasks",
       data: { tasks: [{ id: "review", title: "Inspect the page", status: "done" }] },
@@ -495,7 +543,18 @@ try {
       settle: exhaustRepairs || missingReply ? 0 : 1,
       refund: exhaustRepairs || missingReply ? 1 : 0,
     });
-    await page.locator(".mission-orb-outcome").waitFor();
+    const expectedOutcome = exhaustRepairs || missingReply ? "failed" : "completed";
+    await page
+      .locator(`.mission-control[data-motion="${expectedOutcome}"] .mission-orb-outcome`)
+      .waitFor();
+    await page.locator(`.bw-now[data-outcome="${expectedOutcome}"]`).waitFor();
+    assert.equal(
+      await nowCard.evaluate((el) => el.isConnected),
+      true,
+      "Completion keeps the Now card in place",
+    );
+    assert.equal(await page.getByRole("list", { name: "Execution events" }).isVisible(), true);
+    await nowCard.dispose();
     assert.equal(await orbAnimations(page), 0, "A settled run has no repeating motion");
     await page.close();
     page = await browser.newPage();
@@ -517,7 +576,9 @@ try {
     await failedPage.goto(origin + "?studio");
     await failedPage.getByText(/provider and available balance/).waitFor();
     assert.equal(await failedPage.getByText(prompt, { exact: true }).count(), 1);
-    assert.equal(await failedPage.locator(".bw-now").count(), 0);
+    assert.equal(await failedPage.locator(".bw-now-tag").count(), 0);
+    await failedPage.locator('.mission-control[data-motion="failed"] .mission-orb-outcome').waitFor();
+    assert.equal(await orbAnimations(failedPage), 0, "A failed run stops breathing");
   }
 } finally {
   await browser?.close();

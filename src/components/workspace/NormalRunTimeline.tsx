@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
+import { missionPhaseLabel } from "@/lib/agent-phase";
+import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import { TEAM_SPECIALISTS, type TeamReview } from "@/lib/normal-agent-team";
 import { BuildRunIntro } from "./BuildRun";
 import { ExecutionLog } from "./ExecutionLog";
+import { MissionMark, OUTCOME_LABEL } from "./MissionControlStatus";
 import type { ExecutionEvent } from "@/lib/execution-log";
 
 type Row = { key: string; label: string; status: string; note?: string | null };
@@ -25,12 +28,14 @@ export function NormalRunTimeline({
   live,
   log = [],
   waiting,
+  outcome,
 }: {
   parts: AnyPart[];
   activity: Activity;
   live: boolean;
   log?: ExecutionEvent[];
   waiting?: string;
+  outcome?: MissionRunOutcome | null;
 }) {
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const show = expanded ?? live;
@@ -73,8 +78,10 @@ export function NormalRunTimeline({
   const lastEvent = events[events.length - 1];
   const activeTool = [...log].reverse().find((event) => !event.kind && event.status === "running");
   const activeRow = rows.find((row) => row.status === "running");
+  const phase = activity.phase?.phase;
   const nowLabel =
     waiting ||
+    (outcome && OUTCOME_LABEL[outcome]) ||
     (activeTool && !activeTool.kind
       ? [
           TOOL_ACTIONS[activeTool.tool] ?? activeTool.tool.replaceAll("_", " "),
@@ -86,24 +93,29 @@ export function NormalRunTimeline({
           .filter(Boolean)
           .join(" ")
       : activeRow?.label) ||
-    "Waiting for the next activity update";
-  const actionKey = waiting ?? activeTool?.id ?? activeRow?.key ?? "between-actions";
+    (phase ? missionPhaseLabel(phase) : "Waiting for the next activity update");
+  const actionKey =
+    waiting ?? outcome ?? activeTool?.id ?? activeRow?.key ?? phase ?? "between-actions";
+  const acting = live && !waiting && Boolean(activeTool || activeRow);
   const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
   return (
     <div className="bw-sequence">
-      {live && (
+      {(live || waiting || outcome) && (
         <div
           className="bw-now"
-          data-running={Boolean(!waiting && (activeTool || activeRow))}
-          role="status"
+          data-running={acting}
+          data-outcome={outcome ?? undefined}
+          data-waiting={Boolean(waiting)}
         >
-          <span className="bw-now-tag">Now</span>
-          <div className="bw-now-content">
+          <MissionMark outcome={outcome} />
+          <div className="bw-now-content" aria-live={acting ? "polite" : "off"}>
+            {!outcome && <span className="bw-now-tag">Now</span>}
             <strong className="bw-now-action" key={actionKey}>
               {nowLabel}
             </strong>
-            {waiting && lastEvent && <p>Last update · {lastEvent}</p>}
+            {waiting === "Reconnecting" && lastEvent && <p>Last update · {lastEvent}</p>}
           </div>
+          {acting && <span className="bw-now-highlight" key={actionKey} aria-hidden="true" />}
         </div>
       )}
       {activity.skills.length > 0 && (

@@ -346,7 +346,7 @@ function Workspace() {
       className={`agent-black workspace-root studio-workspace relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
       data-mission-workspace={!isOs ? "" : undefined}
     >
-      <div aria-hidden className="fx-aurora" />
+      {isOs && <div aria-hidden className="fx-aurora" />}
       <LiveClock />
       {/* Top bar — wraps to a second row on phones instead of squeezing
           every control into one line and clipping the ends off-screen. */}

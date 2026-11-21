@@ -24,7 +24,9 @@ This record covers the normal website and app builder on branch `codex/normal-ag
 
 The fixture uses Chromium, the Studio composer, background hook, worker HTTP handler and static checker. It substitutes authentication, database, billing, provider, file tool and preview hosting. The run tests provide no measurement of hosted provider reliability or live credit costs. The PostgreSQL queue check uses PGlite with simulated HTTP delivery and scheduling.
 
-[Desktop activity screenshot](activity.png) · [Three-second planning animation](planning.webm)
+[Desktop activity screenshot](activity.png) · [Planning breath](planning.webm) · [Tool transition](tool-transition.webm)
+
+The motion check holds the Mission Control mark in place while its glow breathes. It verifies that the Now card stays mounted as tools change and as the reply arrives, and that an open execution log stays open after settlement. Queue, failure, hidden-tab and reduced-motion cases check the appropriate pause or stop behavior.
 
 ## Reproduce checks
 

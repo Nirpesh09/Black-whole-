@@ -1,3 +1,9 @@
+@property --mission-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffc095;
+}
+
 .mission-control {
   --mission-accent: #ffc095;
   display: flex;
@@ -50,13 +56,15 @@
   border-radius: 50%;
 }
 .mission-orb-light {
-  inset: -18%;
-  background: radial-gradient(ellipse, var(--orb-light), transparent 69%);
-  opacity: 0.24;
+  inset: -22%;
+  background:
+    radial-gradient(ellipse at 51% 48%, var(--orb-light), transparent 65%),
+    radial-gradient(ellipse at 58% 39%, #fb844f60, transparent 54%);
+  opacity: 0.2;
 }
 .mission-orb-disc {
   inset: 18%;
-  background: radial-gradient(circle, #100c0d 42%, #241715 59%, var(--orb-light) 72%);
+  background: conic-gradient(from 105deg, #ffc7a03d, #96918e14, var(--orb-light), #ffc7a03d);
   box-shadow: 0 0 0 1px #ffd1af26;
 }
 .mission-orb-ring {
@@ -81,7 +89,7 @@
   );
 }
 .mission-orb-center {
-  inset: 25%;
+  inset: 21%;
   background: radial-gradient(circle at 40% 34%, #201718, #0c090c 76%);
   box-shadow:
     inset 0 1px 0 #fff1,
@@ -133,7 +141,8 @@
   background: #110f18;
   font-size: 0.76rem;
 }
-.mission-control-status > span {
+.mission-control-status > [aria-hidden="true"] {
+  flex: none;
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
@@ -156,6 +165,13 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .mission-control {
+    transition: --mission-accent 340ms cubic-bezier(0.22, 0.75, 0.25, 1);
+  }
+  .mission-status-label {
+    animation: mission-label-in 240ms ease-out both;
+  }
+
   .mission-orb,
   .mission-control-status {
     transition:
@@ -178,11 +194,23 @@
   0%,
   100% {
     transform: scale(1);
-    opacity: 0.32;
+    opacity: 0.28;
   }
-  46% {
+  42% {
     transform: scale(var(--breath-scale));
     opacity: var(--breath-opacity);
+  }
+  54% {
+    transform: scale(calc(var(--breath-scale) - 0.02));
+    opacity: calc(var(--breath-opacity) - 0.05);
+  }
+}
+@keyframes mission-label-in {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
   }
 }
 @keyframes mission-resolve {

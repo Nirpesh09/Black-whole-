@@ -247,6 +247,7 @@ export function useBackgroundChat(opts: {
   const startingRef = useRef(false);
   const finishingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingReply, setLoadingReply] = useState(false);
   const mounted = useRef(false);
   const [connectionIssue, setConnectionIssue] = useState(false);
   const [messages, setMessages] = useState<UIMessage[]>([]);
@@ -420,6 +421,10 @@ export function useBackgroundChat(opts: {
       finishingRef.current = true;
       const replyId = (progress as {finalMessageId?: string} | null)?.finalMessageId;
       const nextOutcome = missionRunOutcome(finalStatus, progress);
+      if (showMissionControl) {
+        if (nextOutcome === "failed" || nextOutcome === "cancelled") setOutcome(nextOutcome);
+        else setLoadingReply(true);
+      }
       const previousAssistantIds = new Set(messagesRef.current
         .filter((message) => message.role === "assistant" && message.id !== BG_MSG_ID)
         .map((message) => message.id));
@@ -451,11 +456,12 @@ export function useBackgroundChat(opts: {
         await new Promise((r) => setTimeout(r, 2000));
       }
       finishingRef.current = false;
+      if (showMissionControl) setLoadingReply(false);
       if (showMissionControl && finalStatus === "completed" && !finalMessageLoaded) {
         setConnectionIssue(true);
         return;
       }
-      // Publish the outcome only once this run's history is loaded, so a
+      // Publish success only once this run's history is loaded, so a
       // previous passing build cannot be revealed during reconciliation.
       setOutcome(nextOutcome);
       // STOPPED / FAILED: show the done + left summary as a real message
@@ -1041,6 +1047,7 @@ export function useBackgroundChat(opts: {
     status,
     error,
     activeRun: run,
+    loadingReply,
     outcome,
     executionLog,
     connectionIssue,

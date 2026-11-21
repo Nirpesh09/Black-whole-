@@ -5,12 +5,27 @@ import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import type { Activity } from "@/components/agent/activity";
 import "./mission-control.css";
 
-const OUTCOME_LABEL: Record<MissionRunOutcome, string> = {
+export const OUTCOME_LABEL: Record<MissionRunOutcome, string> = {
   awaiting_approval: "Awaiting approval",
   completed: "Completed",
   failed: "Failed",
   cancelled: "Cancelled",
 };
+
+export function missionWaitLabel(step?: string) {
+  return step &&
+    [
+      "Sending request…",
+      "Queued",
+      "Preparing job",
+      "Paused",
+      "Reconnecting",
+      "Waiting for worker",
+      "Loading reply",
+    ].includes(step)
+    ? step
+    : undefined;
+}
 
 const OUTCOME_ACCENT: Record<MissionRunOutcome, string> = {
   awaiting_approval: "#eac390",
@@ -63,34 +78,32 @@ export function MissionControlStatus({
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
-  const waiting =
-    step &&
-    ["Queued", "Preparing job", "Paused", "Reconnecting", "Waiting for worker"].includes(step);
-  const motion = !busy
-    ? (outcome ?? "idle")
-    : waiting
-      ? "waiting"
+  const waiting = missionWaitLabel(step);
+  const motion = waiting
+    ? "waiting"
+    : !busy
+      ? (outcome ?? "idle")
       : delegating
         ? "delegating"
         : (phase ?? "working");
   const current = tasks.find((task) => task.status === "running");
   const closed = tasks.filter((task) => task.status === "done").length;
-  const label = !busy
-    ? outcome
-      ? OUTCOME_LABEL[outcome]
-      : "Idle"
-    : waiting
-      ? step
+  const label =
+    waiting ??
+    (!busy
+      ? outcome
+        ? OUTCOME_LABEL[outcome]
+        : "Idle"
       : delegating
         ? "Delegating"
         : phase
           ? missionPhaseLabel(phase)
-          : "Working";
+          : "Working");
   const accent =
-    !busy && outcome
-      ? OUTCOME_ACCENT[outcome]
-      : motion === "waiting"
-        ? "#b6a497"
+    motion === "waiting"
+      ? "#b6a497"
+      : !busy && outcome
+        ? OUTCOME_ACCENT[outcome]
         : motion === "verify"
           ? "#c4ca99"
           : motion === "debug"
@@ -107,7 +120,7 @@ export function MissionControlStatus({
       style={{ "--mission-accent": accent } as CSSProperties}
     >
       <div className="mission-heading">
-        <MissionMark outcome={busy ? null : outcome} />
+        <MissionMark outcome={busy || waiting ? null : outcome} />
         <div>
           <p className="mission-brand">Black Whole</p>
           <h2 className="mission-control-title">Mission Control</h2>
@@ -126,7 +139,9 @@ export function MissionControlStatus({
         )}
         <div className="mission-control-status" role="status">
           <span aria-hidden="true" />
-          {label}
+          <span className="mission-status-label" key={label}>
+            {label}
+          </span>
         </div>
       </div>
     </section>

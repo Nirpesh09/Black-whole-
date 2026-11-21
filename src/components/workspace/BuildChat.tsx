@@ -1,4 +1,3 @@
-import { ExecutionLog } from "./ExecutionLog";
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import { useProjectDraft } from "./use-project-draft";
 import { RunSummaryCard } from "./RunSummaryCard";
@@ -6,7 +5,7 @@ import { summaryFromParts } from "@/lib/agent-run-summary";
 import { WorkspaceActions } from "./WorkspaceActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
-import { MissionMark } from "./MissionControlStatus";
+import { MissionMark, missionWaitLabel } from "./MissionControlStatus";
 import { NormalRunTimeline } from "./NormalRunTimeline";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
@@ -464,6 +463,7 @@ export function BuildChat({
     error,
     historyLoaded,
     activeRun,
+    loadingReply,
     outcome,
     executionLog,
     connectionIssue,
@@ -471,6 +471,10 @@ export function BuildChat({
     queuedPrompt,
     clearQueuedPrompt,
   } = useBackgroundChat({ projectId, getBody, showMissionControl: !isGame && !isOs });
+  const normalWait = missionWaitLabel(
+    loadingReply ? "Loading reply" : status === "submitted" ? "Sending request…" :
+      connectionIssue && activeRun ? "Reconnecting" : activeRun?.currentStep,
+  );
   const watchedRunId = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (isGame || isOs || !activeRun || watchedRunId.current === activeRun.runId) return;
@@ -585,8 +589,8 @@ export function BuildChat({
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
   useEffect(() => {
-    onStepChange?.(connectionIssue ? "Reconnecting" : activeRun?.currentStep);
-  }, [activeRun?.currentStep, connectionIssue, onStepChange]);
+    onStepChange?.(normalWait ?? activeRun?.currentStep);
+  }, [activeRun?.currentStep, normalWait, onStepChange]);
 
   useEffect(() => {
     onOutcomeChange?.(outcome);
@@ -658,8 +662,10 @@ export function BuildChat({
     // manual scroll up is never yanked back down.
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
     if (!nearBottom) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  }, [messages, status]);
+    const followLive = !isGame && !isOs && busy;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: followLive || reduced ? "instant" : "smooth" });
+  }, [messages, status, busy, isGame, isOs]);
 
   // Keep the separate Activity view in sync with the same streamed parts as chat.
   useEffect(() => {
@@ -807,14 +813,9 @@ export function BuildChat({
           onFableModelChange={setFableModel}
         />
       )}
-      {!busy && !isGame && !isOs && executionLog.length > 0 && (
-        <div className="shrink-0 px-4 pt-2">
-          <ExecutionLog events={executionLog} busy={busy} />
-        </div>
-      )}
-      {!isGame && !isOs && connectionIssue && <div className="px-4 py-2 text-sm" role="status">
-        {busy ? "Connection interrupted. Reconnecting to the run…" : "Could not load the latest project state."}
-        {!busy && <button type="button" className="ml-2 underline" onClick={() => window.location.reload()}>Reconnect</button>}
+      {normal && !busy && connectionIssue && <div className="px-4 py-2 text-sm" role="status">
+        Could not load the latest project state.
+        <button type="button" className="ml-2 underline" onClick={() => window.location.reload()}>Reconnect</button>
       </div>}
       <div
         ref={scrollRef}
@@ -947,12 +948,16 @@ export function BuildChat({
           />
         ))}
 
-        {normal && !activeRun && status === "submitted" && <p role="status">Sending request…</p>}
-        {normal && activeRun && <NormalRunTimeline key={activeRun.runId}
-          parts={progressParts} activity={runActivity} live log={executionLog}
-          waiting={connectionIssue ? "Reconnecting" :
-            ["Queued", "Paused", "Waiting for worker"].includes(activeRun.currentStep) ? activeRun.currentStep : undefined}
-        />}
+        {normal && (activeRun || normalWait || outcome || executionLog.length > 0) && (
+          <NormalRunTimeline
+            parts={progressParts}
+            activity={runActivity}
+            live={Boolean(activeRun)}
+            log={status === "submitted" ? [] : executionLog}
+            waiting={normalWait}
+            outcome={busy || normalWait ? null : outcome}
+          />
+        )}
         {!normal && busy && messages.at(-1)?.role !== "assistant" && <ThinkingIndicator />}
 
         {error && (
