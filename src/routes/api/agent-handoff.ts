@@ -60,6 +60,7 @@ export const Route = createFileRoute("/api/agent-handoff")({
           if (run.status !== "running") return json({ ok: true, released: false, status: run.status });
 
           const progress = (run.progress ?? {}) as Record<string, unknown>;
+          if (progress.executor === "server") return json({ ok: true, released: false });
           await updateAgentRun(runId, {
             progress: { ...progress, drainId: null, drainClaimedAt: 0, handedOffAt: Date.now() },
           });

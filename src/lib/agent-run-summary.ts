@@ -148,6 +148,16 @@ export function summaryVerdict(summary: RunSummary): {
       `${summary.commandsFailed} command${summary.commandsFailed === 1 ? "" : "s"} exited non-zero`,
     );
   }
+  if (summary.filesChanged.length > 0 && summary.checksOk === null) {
+    reasons.push("changed files have not been verified");
+  }
+  if (summary.preview && !summary.preview.ready) {
+    reasons.push("preview readiness has not been confirmed");
+  }
+  const failedTasks = summary.tasks.filter((task) =>
+    ["failed", "error", "blocked"].includes(task.status),
+  );
+  if (failedTasks.length) reasons.push(`${failedTasks.length} tasks failed or are blocked`);
   const unfinished = summary.tasks.filter((t) => t.status === "pending" || t.status === "running");
   if (unfinished.length) {
     reasons.push(`${unfinished.length} task${unfinished.length === 1 ? "" : "s"} never finished`);

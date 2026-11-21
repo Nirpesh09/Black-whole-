@@ -1,3 +1,8 @@
+import type { MissionRunOutcome } from "@/lib/mission-run-state";
+import { MissionControlStatus } from "@/components/workspace/MissionControlStatus";
+import { RunSummaryCard } from "@/components/workspace/RunSummaryCard";
+import { summaryFromParts } from "@/lib/agent-run-summary";
+import "@/components/workspace/workspace-studio.css";
 import { createFileRoute, useNavigate, Link, Navigate, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -132,9 +137,10 @@ function Workspace() {
   const [html, setHtml] = useState<string>("");
   const [codeFiles, setCodeFiles] = useState<{ path: string; content: string }[]>([]);
   const [activeCode, setActiveCode] = useState(0);
-  const [view, setView] = useState<"preview" | "code" | "activity">("preview");
+  const [view, setView] = useState<"preview" | "code" | "activity" | "checks">("preview");
   const [activity, setActivity] = useState<Activity | null>(null);
   const [activityParts, setActivityParts] = useState<unknown[]>([]);
+  const checkReport = summaryFromParts(activityParts);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">("chat");
   const [githubOpen, setGithubOpen] = useState(false);
@@ -142,6 +148,8 @@ function Workspace() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [runStep, setRunStep] = useState<string>();
+  const [outcome, setOutcome] = useState<MissionRunOutcome | null>(null);
   const [xrayOn, setXrayOn] = useState(false);
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [xrayRequest, setXrayRequest] = useState<{ text: string; nonce: number } | null>(null);
@@ -335,7 +343,8 @@ function Workspace() {
 
   return (
     <div
-      className={`agent-black workspace-root relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
+      className={`agent-black workspace-root studio-workspace relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
+      data-mission-workspace={!isOs ? "" : undefined}
     >
       <div aria-hidden className="fx-aurora" />
       <LiveClock />
@@ -418,7 +427,7 @@ function Workspace() {
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
           </div>
-          {busy && (
+          {busy && isOs && (
             <span className="mr-1 hidden items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-mono font-medium text-primary xl:flex">
               <span
                 className="h-1.5 w-1.5 rounded-full"
@@ -486,6 +495,16 @@ function Workspace() {
           <UserMenu />
         </div>
       </header>
+      {!isOs && (
+        <MissionControlStatus
+          busy={busy}
+          outcome={outcome}
+          phase={activity?.phase?.phase}
+          step={runStep}
+          tasks={activity?.tasks}
+          delegating={activity?.delegating}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* One conversation until a verified build opens its preview. */}
@@ -499,6 +518,7 @@ function Workspace() {
           } ${mobilePane === "chat" ? "flex" : "hidden"}`}
         >
           <BuildChat
+            key={projectId}
             projectId={projectId}
             initialPrompt={seedPrompt}
             templateId={templateId}
@@ -506,8 +526,13 @@ function Workspace() {
             onSite={onSite}
             activityOpen={view === "activity"}
             onBusyChange={onBusyChange}
+            onStepChange={setRunStep}
+            onOutcomeChange={setOutcome}
             onVerifiedEdit={onVerifiedEdit}
-            onActivityChange={setActivity}
+            onActivityChange={(next, parts) => {
+              setActivity(next);
+              if (!isOs) setActivityParts(parts);
+            }}
             previewErrors={previewErrors}
             onDismissPreviewErrors={dismissPreviewErrors}
             isOs={isOs}
@@ -564,6 +589,10 @@ function Workspace() {
                   Activity
                 </button>
               )}
+              {!isOs && <button type="button" aria-pressed={view === "checks"}
+                onClick={() => setView("checks")}
+                className="workspace-tab flex h-full shrink-0 items-center gap-1.5"
+              ><ListChecks className="h-3.5 w-3.5" /> Checks</button>}
             </div>
             <div className="flex items-center gap-2">
               {html && view === "preview" && (
@@ -680,6 +709,11 @@ function Workspace() {
           </div>
 
           <div className="relative min-h-0 flex-1">
+            {view === "checks" && !isOs && <section aria-label="Run verification" className="h-full overflow-y-auto p-5">
+              <h2 className="mb-3 font-semibold">Run verification</h2>
+              {checkReport ? <RunSummaryCard summary={checkReport} /> :
+                <p className="text-sm text-muted-foreground">No verification report has been recorded for this run.</p>}
+            </section>}
             {view === "activity" && activity && (
               <ConsolePanel
                 activity={activity}

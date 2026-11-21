@@ -46,6 +46,36 @@ export const CATEGORY_LABEL: Record<SkillCategory, string> = {
 };
 
 export const SKILLBOOK: SkillDef[] = [
+  {
+    id: "workspace-interaction",
+    name: "Workspace interaction",
+    category: "design",
+    teaches: "Build productive workspaces with clear navigation, accessible settings, and restrained motion.",
+    triggers: ["workspace", "settings panel", "agent interface", "dashboard", "replit", "bolt"],
+    method: [
+      "Map the primary task and keep its editor, conversation, and preview reachable on desktop and mobile.",
+      "Group settings by user intent, label controls, and show persisted values with save and error feedback.",
+      "Derive progress from actual tool events. Keep pending, running, successful, and failed states distinct.",
+      "Use short opacity and transform transitions for state changes. Animate ongoing work only while it runs, and honor reduced motion.",
+      "Check keyboard focus, narrow screens, long content, empty projects, and recovery after a failed operation.",
+    ],
+    proof: "The primary workflow and settings work with keyboard and mobile input, and every completion indicator corresponds to a verified result.",
+  },
+  {
+    id: "resilient-integration",
+    name: "Reliable integrations",
+    category: "engineering",
+    teaches: "Connect external services with explicit configuration, bounded failures, and truthful connection status.",
+    triggers: ["connect api", "integration", "connect service", "webhook", "api key"],
+    method: [
+      "Inspect the existing server integration and authentication boundary before adding a provider.",
+      "Validate configuration server-side, keep credentials out of browser responses, and verify the current user owns the resource.",
+      "Apply bounded timeouts and retries only to safe operations. Preserve idempotency for writes.",
+      "Show missing configuration, authentication failure, rate limits, and successful connection as separate actionable states.",
+      "Verify the real request and response contract, and report any unavailable credentials as a setup requirement.",
+    ],
+    proof: "Configured requests succeed, failure states are actionable, and secrets remain on the server.",
+  },
   // ------------------------------------------------- blueprint: platform depth
   {
     id: "entities-rls",
@@ -543,10 +573,40 @@ export const SKILLBOOK: SkillDef[] = [
   },
 ];
 
-const BY_ID = new Map(SKILLBOOK.map((s) => [s.id, s]));
+export const NORMAL_SKILLBOOK: SkillDef[] = [
+  ...SKILLBOOK,
+  {
+    id: "worker-recovery",
+    name: "Background job recovery",
+    category: "engineering",
+    teaches: "Keep long-running work recoverable after a disconnect.",
+    triggers: ["background job", "background worker", "close the tab", "reattach", "resume a run"],
+    method: [
+      "Identify the durable job, its owner, its lease and its last saved checkpoint.",
+      "Submit once, close the viewer and inspect job progress from a fresh session.",
+      "Check that a duplicate delivery has no second effect and a stopped job stays stopped.",
+    ],
+    proof:
+      "Record the same job ID before disconnect and after reconnect, plus the observed terminal state.",
+  },
+  {
+    id: "journey-verification",
+    name: "User journey verification",
+    category: "quality",
+    teaches: "Verify an entire user flow from the interface through persistence.",
+    triggers: ["end to end", "end-to-end", "critical flow", "user journey"],
+    method: [
+      "Choose a user goal, an authorized test project and a concrete success condition.",
+      "Exercise the ordinary interface, check the saved result after reload and test the relevant failure state.",
+      "Report each observed result and identify any step blocked by a missing integration.",
+    ],
+    proof:
+      "A reproducible sequence records the visible result and which external services were exercised.",
+  },
+];
 
-export function getSkill(id: string): SkillDef | undefined {
-  return BY_ID.get(id);
+export function getSkill(id: string, book = SKILLBOOK): SkillDef | undefined {
+  return book.find((skill) => skill.id === id);
 }
 
 /**
@@ -554,10 +614,10 @@ export function getSkill(id: string): SkillDef | undefined {
  * trigger phrases; when nothing matches, the always-useful engineering core
  * is armed so the agent still works to a standard.
  */
-export function armSkills(text: string, limit = 6): SkillDef[] {
+export function armSkills(text: string, limit = 6, book = SKILLBOOK): SkillDef[] {
   const hay = ` ${(text ?? "").toLowerCase()} `;
   const scored: { skill: SkillDef; score: number }[] = [];
-  for (const skill of SKILLBOOK) {
+  for (const skill of book) {
     let score = 0;
     for (const t of skill.triggers) {
       if (hay.includes(t)) score += t.includes(" ") ? 3 : 2;
@@ -570,22 +630,31 @@ export function armSkills(text: string, limit = 6): SkillDef[] {
   if (armed.length >= 3) return armed;
 
   // Guarantee a professional floor: the core engineering method is always on.
-  const floor = ["planning", "debugging", "testing", "design-system", "deployment", "accessibility"];
+  const floor = [
+    "planning",
+    "debugging",
+    "testing",
+    "design-system",
+    "deployment",
+    "accessibility",
+  ];
   for (const id of floor) {
     if (armed.length >= Math.min(limit, 4)) break;
-    const skill = BY_ID.get(id);
+    const skill = getSkill(id, book);
     if (skill && !armed.some((a) => a.id === skill.id)) armed.push(skill);
   }
   return armed;
 }
 
 /** Compact catalogue for the prompt — what the agent knows it can arm. */
-export function skillCatalogue(): string {
-  return SKILLBOOK.map((s) => `- ${s.id} — ${s.name} (${CATEGORY_LABEL[s.category]}): ${s.teaches}`).join("\n");
+export function skillCatalogue(book = SKILLBOOK): string {
+  return book
+    .map((s) => `- ${s.id} — ${s.name} (${CATEGORY_LABEL[s.category]}): ${s.teaches}`)
+    .join("\n");
 }
 
 /** The armed skills expanded into method + proof, for the system prompt. */
-export function skillPromptBlock(armed: SkillDef[]): string {
+export function skillPromptBlock(armed: SkillDef[], book = SKILLBOOK): string {
   if (!armed.length) return "";
   const blocks = armed
     .map(
@@ -597,6 +666,6 @@ export function skillPromptBlock(armed: SkillDef[]): string {
     "SKILLS ARMED FOR THIS RUN (the user watches these arm in the UI — work to them):",
     blocks,
     "",
-    `You may arm further skills yourself with use_skills if the task turns out to need one. Full skillbook:\n${skillCatalogue()}`,
+    `You may arm further skills yourself with use_skills if the task turns out to need one. Full skillbook:\n${skillCatalogue(book)}`,
   ].join("\n");
 }

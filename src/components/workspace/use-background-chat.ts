@@ -1,3 +1,8 @@
+import { readExecutionLog, type ExecutionEvent } from "@/lib/execution-log";
+import { missionRunOutcome, type MissionRunOutcome } from "@/lib/mission-run-state";
+import { missionPhaseLabel, readAgentPhase, type AgentPhaseSnapshot } from "@/lib/agent-phase";
+import type { TeamReview } from "@/lib/normal-agent-team";
+import { getSkill, CATEGORY_LABEL, NORMAL_SKILLBOOK } from "@/lib/agent-skillbook";
 // Background-first chat hook: replaces useChat's SSE transport.
 //
 // The agent runs server-side inside the POST /api/agent-background SSE
@@ -94,12 +99,10 @@ export type BgRunView = {
   prompt: string;
   currentStep: string;
   startedAt: number;
+  serverWorker?: boolean;
 };
 
 export type BgStatus = "submitted" | "streaming" | "ready" | "error";
-
-// Token holder lives outside React state so the poll loop always has it.
-const tokenRef = { current: "" };
 
 const POLL_MS = 2000;
 const STALL_AFTER_MS = 45_000; // server heartbeats every ~15s; 45s silence = dead
@@ -122,14 +125,14 @@ function fileToDataUrl(file: File): Promise<string> {
  * created yet, network error, non-2xx) — the caller then falls back to
  * the old data-URL path and sending is never blocked.
  */
-async function uploadProjectAsset(file: File, projectId: string): Promise<string | null> {
+async function uploadProjectAsset(file: File, projectId: string, token: string): Promise<string | null> {
   try {
     const form = new FormData();
     form.append("file", file);
     form.append("projectId", projectId);
     const res = await fetch("/api/project-assets", {
       method: "POST",
-      headers: { Authorization: `Bearer ${tokenRef.current}` },
+      headers: { Authorization: `Bearer ${token}` },
       body: form,
       signal: AbortSignal.timeout(30_000),
     });
@@ -180,7 +183,7 @@ function extractErrorMessage(bodyText: string, status: number): string {
  */
 async function consumeRunStream(
   res: Response,
-  onEnvelope: (envelope: { runId: string; resumed: boolean }) => void,
+  onEnvelope: (envelope: { runId: string; resumed: boolean; serverWorker: boolean }) => void,
 ): Promise<void> {
   if (!res.body) throw new Error("The server did not return a run id.");
   const reader = res.body.getReader();
@@ -201,7 +204,7 @@ async function consumeRunStream(
           const evt = JSON.parse(line.slice(5).trim()) as Record<string, unknown>;
           if (!envelopeSeen && typeof evt.runId === "string") {
             envelopeSeen = true;
-            onEnvelope({ runId: evt.runId, resumed: evt.resumed === true });
+            onEnvelope({ runId: evt.runId, resumed: evt.resumed === true, serverWorker: evt.serverWorker === true });
           }
           // Later events are ignored: the poll loop renders progress from the
           // run record, which is also what survives a tab close.
@@ -215,16 +218,24 @@ async function consumeRunStream(
     // failed start: the poll loop owns the state from there.
     if (!envelopeSeen) throw new Error("The server did not return a run id.");
   }
+  if (!envelopeSeen) throw new Error("The server did not return a run id.");
 }
 
 export function useBackgroundChat(opts: {
   projectId: string;
+  showMissionControl?: boolean;
   /** Build the POST body for /api/agent-background from the message list. */
   getBody: (messages: UIMessage[]) => Record<string, unknown>;
 }) {
-  const { projectId, getBody } = opts;
+  const { projectId, getBody, showMissionControl } = opts;
+  const tokenRef = useRef("");
+  const startingRef = useRef(false);
+  const mounted = useRef(false);
+  const [connectionIssue, setConnectionIssue] = useState(false);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [executionLog, setExecutionLog] = useState<ExecutionEvent[]>([]);
+  const [outcome, setOutcome] = useState<MissionRunOutcome | null>(null);
   const [run, setRun] = useState<BgRunView | null>(null);
   const [error, setError] = useState<Error | null>(null);
   // One-slot queued prompt (slice 1): a prompt typed while a run is busy
@@ -260,7 +271,7 @@ export function useBackgroundChat(opts: {
     const handOff = () => {
       const r = runRef.current;
       const token = tokenRef.current;
-      if (!r || !token) return;
+      if (!r || r.serverWorker || !token) return;
       void fetch("/api/agent-handoff", {
         method: "POST",
         keepalive: true,
@@ -308,15 +319,15 @@ export function useBackgroundChat(opts: {
   );
 
   const loadHistory = useCallback(async () => {
-    const { data: rows } = await supabase
+    const { data: rows, error } = await supabase
       .from("messages")
       .select("id, role, content, parts")
       .eq("project_id", projectId)
       .in("role", ["user", "assistant"])
       .order("created_at", { ascending: true });
+    if (error) throw new Error("Could not load the project conversation.");
     const history = toUIMessages((rows as HistoryRow[]) ?? []);
     setMessages(history);
-    setHistoryLoaded(true);
     return history;
   }, [projectId]);
 
@@ -329,7 +340,7 @@ export function useBackgroundChat(opts: {
 
   /** Render the run's live timeline as a synthetic assistant message. */
   const renderProgress = useCallback(
-    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string) => {
+    (timeline: string[], reasoning?: string, tasks?: AnyPart[] | null, lastServerUpdateMs?: number, opening?: string, teamReviews?: TeamReview[], phase?: AgentPhaseSnapshot, skillIds?: unknown[]) => {
     const text = timeline.join("\n");
     setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === BG_MSG_ID);
@@ -345,8 +356,21 @@ export function useBackgroundChat(opts: {
       // message is cleared when the run ends, so this never lands in
       // persisted history.
       const parts: AnyPart[] = [];
+      for (const id of skillIds ?? []) {
+        const skill = typeof id === "string" ? getSkill(id, NORMAL_SKILLBOOK) : undefined;
+        if (skill) parts.push({ type: "data-skill", data: {
+          id: skill.id, name: skill.name, teaches: skill.teaches,
+          category: skill.category, categoryLabel: CATEGORY_LABEL[skill.category],
+        } });
+      }
       if (reasoning && reasoning.trim()) parts.push({ type: "reasoning", text: reasoning });
       if (opening?.trim()) parts.push({ type: "data-public-opening", data: { text: opening } });
+      if (phase) {
+        parts.push({ type: "data-phase", data: { ...phase, note: missionPhaseLabel(phase.phase) } });
+      }
+      for (const review of teamReviews ?? []) {
+        parts.push({ type: "data-team-review", id: review.id, data: review });
+      }
       parts.push({ type: "data-timeline", entries: [...timeline] });
       if (lastServerUpdateMs && lastServerUpdateMs > 0)
         parts.push({ type: "data-heartbeat", data: { updatedAt: lastServerUpdateMs } });
@@ -372,7 +396,12 @@ export function useBackgroundChat(opts: {
   }, []);
 
   const finishRun = useCallback(
-    async (finalStatus: string, serverError?: string | null, summary?: string | null) => {
+    async (finalStatus: string, serverError?: string | null, summary?: string | null, progress?: unknown) => {
+      const nextOutcome = missionRunOutcome(finalStatus, progress);
+      const previousAssistantIds = new Set(messagesRef.current
+        .filter((message) => message.role === "assistant" && message.id !== BG_MSG_ID)
+        .map((message) => message.id));
+      runRef.current = null;
       stopPolling();
       setRun(null);
       clearProgressMessage();
@@ -391,12 +420,20 @@ export function useBackgroundChat(opts: {
       }
       // The server persisted the real messages; reload (with a retry in case
       // onFinish's inserts land a beat after the stream closed).
+      let finalMessageLoaded = false;
       for (let attempt = 0; attempt < 3; attempt++) {
         const history = await loadHistory();
-        const hasAssistant = history.some((m) => m.role === "assistant");
-        if (hasAssistant || attempt === 2) break;
+        finalMessageLoaded = history.some((m) => m.role === "assistant" && (!showMissionControl || !previousAssistantIds.has(m.id)));
+        if (finalMessageLoaded || attempt === 2) break;
         await new Promise((r) => setTimeout(r, 2000));
       }
+      if (showMissionControl && finalStatus === "completed" && !finalMessageLoaded) {
+        setConnectionIssue(true);
+        return;
+      }
+      // Publish the outcome only once this run's history is loaded, so a
+      // previous passing build cannot be revealed during reconciliation.
+      setOutcome(nextOutcome);
       // STOPPED / FAILED: show the done + left summary as a real message
       // instead of leaving only an error line (completed runs already carry
       // the model's own final summary in history, so they skip this).
@@ -414,9 +451,9 @@ export function useBackgroundChat(opts: {
         }
       }
       // Completed run + queued prompt: hand over to the flush effect.
-      if (finalStatus === "completed" && queuedPromptRef.current) setFlushQueued(true);
+      if (nextOutcome === "completed" && queuedPromptRef.current) setFlushQueued(true);
     },
-    [projectId, loadHistory, stopPolling, clearProgressMessage],
+    [projectId, loadHistory, stopPolling, clearProgressMessage, showMissionControl],
   );
 
   const pollOnce = useCallback(async () => {
@@ -432,13 +469,15 @@ export function useBackgroundChat(opts: {
       const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
         headers: { Authorization: `Bearer ${tokenRef.current}` },
       });
-      if (!res.ok) return; // transient; try again next tick
+      if (!res.ok) throw new Error("Status unavailable");
       json = await res.json();
     } catch {
+      if (mounted.current && runRef.current?.runId === r.runId) setConnectionIssue(true);
       return; // network blip; keep polling
     }
     const s = json.run;
-    if (!s) return;
+    if (!s || runRef.current?.runId !== r.runId) return;
+    setConnectionIssue(false);
     const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
     // The drain accumulates the model's real thinking on progress.reasoning.
     const progress = (s.progress ?? {}) as Record<string, unknown>;
@@ -449,6 +488,7 @@ export function useBackgroundChat(opts: {
     const claimedMs =
       typeof progress.drainClaimedAt === "number" ? progress.drainClaimedAt : 0;
     const stamp = Math.max(updatedMs, claimedMs);
+    if (stamp > 0 && stamp < recordStampRef.current) return;
     if (stamp > 0) {
       if (stamp !== recordStampRef.current) {
         recordStampRef.current = stamp;
@@ -460,13 +500,19 @@ export function useBackgroundChat(opts: {
     } else {
       recordChangeRef.current = Date.now();
     }
-    const reasoning = typeof progress.reasoning === "string" ? progress.reasoning : "";
+    if (showMissionControl) setExecutionLog(readExecutionLog(progress.executionLog));
+    const reasoning = !showMissionControl && typeof progress.reasoning === "string" ? progress.reasoning : "";
     const runTasks = Array.isArray(progress.tasks) ? (progress.tasks as AnyPart[]) : null;
-    setRun((prev) =>
-      prev ? { ...prev, currentStep: String(s.current_step ?? prev.currentStep) } : prev,
-    );
+    const workerQuiet = r.serverWorker && Date.now() - recordChangeRef.current > STALL_AFTER_MS;
+    setRun((prev) => prev && {
+      ...prev,
+      currentStep: workerQuiet ? "Waiting for worker" : String(s.current_step ?? prev.currentStep),
+    });
     renderProgress(timeline, reasoning, runTasks, stamp > 0 ? stamp : undefined,
-      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined);
+      typeof progress.publicOpening === "string" ? progress.publicOpening : undefined,
+      Array.isArray(progress.teamReviews) ? (progress.teamReviews as TeamReview[]) : undefined,
+      showMissionControl ? readAgentPhase(progress.agentPhase) : undefined,
+      showMissionControl && Array.isArray(progress.skillIds) ? progress.skillIds : undefined);
 
     // Never-pause: the server never writes a "paused" status — a paused run
     // stays "running" with current_step "Paused" and a stale drain lease.
@@ -477,7 +523,7 @@ export function useBackgroundChat(opts: {
       s.status === "running" &&
       claimedMs > 0 &&
       Date.now() - claimedMs > DRAIN_LEASE_CLIENT_MS;
-    if (s.status === "paused" || leaseStale) {
+    if (!r.serverWorker && (s.status === "paused" || leaseStale)) {
       if (pausedResumeAttemptsRef.current < 5) {
         pausedResumeAttemptsRef.current += 1;
         recordChangeRef.current = Date.now();
@@ -491,19 +537,26 @@ export function useBackgroundChat(opts: {
         s.status,
         s.error ?? null,
         (s as { result_summary?: string }).result_summary ?? null,
+        progress,
       );
     }
-  }, [renderProgress, finishRun]);
+  }, [renderProgress, finishRun, showMissionControl]);
 
   const startPolling = useCallback(
-    (init: { runId: string; prompt: string; startedAt: number }) => {
+    (init: { runId: string; prompt: string; startedAt: number; serverWorker?: boolean }) => {
+      if (!mounted.current) return;
+      setConnectionIssue(false);
+      setOutcome(null);
+      setExecutionLog([]);
       stallReportedRef.current = false;
       stallResumeAttemptsRef.current = 0;
       pausedResumeAttemptsRef.current = 0;
       recordStampRef.current = 0;
       recordChangeRef.current = Date.now();
-      setRun({ ...init, currentStep: "Starting…" });
-      renderProgress(["▶ Agent started — working in background"]);
+      const next = { ...init, currentStep: init.serverWorker ? "Queued" : "Starting…" };
+      runRef.current = next;
+      setRun(next);
+      renderProgress(init.serverWorker ? [] : ["▶ Agent started — working in background"]);
       stopPolling();
       pollTimer.current = window.setInterval(() => {
         void pollOnce();
@@ -526,7 +579,7 @@ export function useBackgroundChat(opts: {
   // Stall watchdog: the server heartbeats the run record every ~5s while the
   // drain is alive. 90s of silence means the server-side run died.
   useEffect(() => {
-    if (!run) return;
+    if (!run || run.serverWorker) return;
     const t = window.setInterval(() => {
       if (!runRef.current) return;
       // Paused with the polls: a hidden tab must never declare a stall for
@@ -578,6 +631,8 @@ export function useBackgroundChat(opts: {
         toast.info("Queued — it will send when this run finishes.");
         return;
       }
+      if (startingRef.current) return;
+      startingRef.current = true;
       setError(null);
 
       const parts: AnyPart[] = [{ type: "text", text }];
@@ -589,7 +644,7 @@ export function useBackgroundChat(opts: {
             // system prompt). Anything else, or any upload failure, keeps
             // the old data-URL path — sending is never blocked.
             const durableUrl =
-              f.type.startsWith("image/") ? await uploadProjectAsset(f, projectId) : null;
+              f.type.startsWith("image/") ? await uploadProjectAsset(f, projectId, tokenRef.current) : null;
             parts.push({
               type: "file",
               mediaType: f.type || "application/octet-stream",
@@ -638,8 +693,9 @@ export function useBackgroundChat(opts: {
         // until the run finishes. Network hiccups after the envelope are
         // ignored: the poll loop and its stall watchdog own the state.
         await consumeRunStream(res, (envelope) => {
+          startingRef.current = false;
           if (envelope.resumed) toast.info("The agent is already working — watching the live run.");
-          startPolling({ runId: envelope.runId, prompt: text, startedAt: Date.now() });
+          startPolling({ runId: envelope.runId, prompt: text, startedAt: Date.now(), serverWorker: envelope.serverWorker });
         });
         return; // polling owns the UI from here
       } catch (e) {
@@ -658,6 +714,8 @@ export function useBackgroundChat(opts: {
           /* watcher reporting must never break chat */
         });
         return;
+      } finally {
+        startingRef.current = false;
       }
     },
     [authHeaders, startPolling],
@@ -665,29 +723,24 @@ export function useBackgroundChat(opts: {
 
   const stop = useCallback(async () => {
     const r = runRef.current;
-    stopPolling();
-    setRun(null);
-    clearProgressMessage();
-    if (r) {
-      let stoppedSummary: string | null = null;
-      try {
-        const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
-          method: "PATCH",
-          headers: authHeaders(),
-          body: JSON.stringify({ status: "stopped" }),
-        });
-        const j = (await res.json().catch(() => null)) as { summary?: string } | null;
-        if (j && typeof j.summary === "string" && j.summary.trim()) {
-          stoppedSummary = j.summary;
-        }
-      } catch {
-        /* noop */
+    if (!r) return;
+    try {
+      const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ status: "stopped" }),
+      });
+      if (!res.ok) throw new Error("Stop request failed");
+      const result = await res.json() as { status?: string; progress?: unknown };
+      if (runRef.current?.runId !== r.runId) return;
+      if (missionRunOutcome(result.status, result.progress) && result.status) {
+        // The PATCH persists the stop summary. Reload it through the usual finish path.
+        await finishRun(result.status, null, null, result.progress);
       }
-      // The PATCH saved the summary as a chat message; history shows it once.
-      void stoppedSummary;
-      await loadHistory();
+    } catch {
+      toast.error("Could not confirm the stop. Check the live run status.");
     }
-  }, [authHeaders, loadHistory, stopPolling, clearProgressMessage]);
+  }, [authHeaders, finishRun]);
 
   const regenerate = useCallback(() => {
     if (runRef.current) return;
@@ -784,6 +837,12 @@ export function useBackgroundChat(opts: {
     // Mount: token + history + resume any live run (user came back to the tab).
   useEffect(() => {
     let alive = true;
+    mounted.current = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      tokenRef.current = session?.access_token ?? "";
+    });
+    setOutcome(null);
+    setExecutionLog([]);
     (async () => {
       const { data } = await supabase.auth.getSession();
       if (!alive) return;
@@ -794,10 +853,15 @@ export function useBackgroundChat(opts: {
         const res = await fetch(`/api/agent-background?projectId=${projectId}`, {
           headers: { Authorization: `Bearer ${tokenRef.current}` },
         });
+        if (!res.ok) throw new Error("Could not load the server run.");
         const data2 = (await res.json()) as { runs?: AnyPart[] };
         const runs = (data2.runs ?? []) as AnyPart[];
-        const latest = runs[0];
+        const latest = runs.find((item) => item.status === "running" && item.progress?.executor === "server") ?? runs[0];
         if (!latest || !alive) return;
+        setOutcome(missionRunOutcome(latest.status, latest.progress));
+        if (latest.status !== "running" && showMissionControl) {
+          setExecutionLog(readExecutionLog(latest.progress?.executionLog));
+        }
         if (latest.status === "failed" && latest.error) {
           // Honest: the run died while away. Show the error; the next send
           // starts fresh (history and files persist).
@@ -841,24 +905,28 @@ export function useBackgroundChat(opts: {
           ((latest.progress ?? {}) as Record<string, unknown>).drainClaimedAt ?? 0,
         );
         const drainAlive = claimedAt > 0 && Date.now() - claimedAt < DRAIN_LEASE_CLIENT_MS;
-        if (drainAlive) {
+        if (latest.progress?.executor === "server" || drainAlive) {
           startPolling({
             runId: String(latest.id),
             prompt: String(latest.prompt ?? ""),
+            serverWorker: latest.progress?.executor === "server",
             startedAt: new Date(latest.created_at).getTime(),
           });
-          toast.info("The agent kept working while you were away — watching it live.");
         } else {
           // The drain died while the tab was closed (or the request was cut).
           // Reattach to the SAME run and continue — never restart from scratch.
           await resumeRun(latest);
         }
       } catch {
-        /* resume is best-effort */
+        if (alive) setConnectionIssue(true);
+      } finally {
+        if (alive) setHistoryLoaded(true);
       }
-    })();
+    })().catch(() => { if (alive) setConnectionIssue(true); });
     return () => {
       alive = false;
+      mounted.current = false;
+      subscription.unsubscribe();
       stopPolling();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -884,6 +952,9 @@ export function useBackgroundChat(opts: {
     status,
     error,
     activeRun: run,
+    outcome,
+    executionLog,
+    connectionIssue,
     historyLoaded,
     loadHistory,
     busy,

@@ -68,6 +68,7 @@ export async function createAgentRun(input: {
   userId: string;
   prompt: string;
   model?: string | null;
+  serverWorker?: boolean;
 }): Promise<AgentRun> {
   const { data, error } = await agentRunsDb()
     .from("agent_runs")
@@ -79,6 +80,11 @@ export async function createAgentRun(input: {
       status: "running",
       current_step: "Starting…",
       timeline: ["▶ Agent started — working in background"],
+      ...(input.serverWorker && {
+        progress: { executor: "server" },
+        current_step: "Preparing job",
+        timeline: [],
+      }),
     })
     .select()
     .single();
@@ -92,6 +98,23 @@ export async function updateAgentRun(id: string, patch: AgentRunPatch): Promise<
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw new Error(`updateAgentRun: ${error.message}`);
+}
+
+export async function updateRunningAgentRun(
+  id: string,
+  patch: AgentRunPatch,
+  guard?: { drainId?: string; updatedAt?: string },
+): Promise<boolean> {
+  const query = agentRunsDb()
+    .from("agent_runs")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "running");
+  if (guard?.drainId) query.eq("progress->>drainId", guard.drainId);
+  if (guard?.updatedAt) query.eq("updated_at", guard.updatedAt);
+  const { data, error } = await query.select("id").maybeSingle();
+  if (error) throw new Error(`updateRunningAgentRun: ${error.message}`);
+  return !!data;
 }
 
 export async function getAgentRun(id: string): Promise<AgentRun | null> {

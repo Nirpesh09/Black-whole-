@@ -1,3 +1,9 @@
+import { ExecutionLog } from "./ExecutionLog";
+import type { MissionRunOutcome } from "@/lib/mission-run-state";
+import { useProjectDraft } from "./use-project-draft";
+import { RunSummaryCard } from "./RunSummaryCard";
+import { summaryFromParts } from "@/lib/agent-run-summary";
+import { WorkspaceActions } from "./WorkspaceActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
 import { NormalRunTimeline } from "./NormalRunTimeline";
@@ -6,6 +12,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
+import { canRevealNormalPreview } from "@/lib/normal-preview-state";
 import { ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
@@ -181,6 +188,7 @@ function Bubble({
   // Owner-only own-model answer: a small monochrome label above the text.
   // Only the owner can ever produce such a message (server-gated), so the
   // label is owner-only visible by construction.
+  const runSummary = summaryFromParts(parts);
   const ownModelPart = parts.find((p) => p.type === "data-own-model") as
     | { data?: { label?: string } }
     | undefined;
@@ -215,6 +223,12 @@ function Bubble({
         {!normalMotion && !streaming && !awaiting && <SettledStepsSummary parts={parts} />}
         {/* Inline file diffs, rendered from the real streamed parts. */}
         <InlineDiffs parts={parts} />
+        {normalMotion && !streaming && runSummary && (
+          <details className="rounded-xl border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">Verification report</summary>
+            <div className="mt-3"><RunSummaryCard summary={runSummary} /></div>
+          </details>
+        )}
         {/* Real generated images, shown the moment they are ready. */}
         <ImageArtifacts parts={parts} />
         {/* The card-free flow: a breathing glowing live stream while the agent
@@ -338,6 +352,8 @@ export function BuildChat({
   onOpenActivity,
   activityOpen,
   onBusyChange,
+  onStepChange,
+  onOutcomeChange,
   onVerifiedEdit,
   onActivityChange,
   isGame,
@@ -357,8 +373,10 @@ export function BuildChat({
   onOpenActivity?: (activity: Activity, parts: AnyPart[]) => void;
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onStepChange?: (step: string | undefined) => void;
+  onOutcomeChange?: (outcome: MissionRunOutcome | null) => void;
   onVerifiedEdit?: () => void;
-  onActivityChange?: (activity: Activity) => void;
+  onActivityChange?: (activity: Activity, parts: AnyPart[]) => void;
   isGame?: boolean;
   /** OS project: the run carries buildKind "os" so build-chat loads the OS spec. */
   isOs?: boolean;
@@ -366,7 +384,7 @@ export function BuildChat({
   previewErrors?: PreviewError[];
   onDismissPreviewErrors?: () => void;
 }) {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useProjectDraft(projectId);
   const [attachments, setAttachments] = useState<File[]>([]);
   // Owner-only model picker: the selector renders only for the owner
   // (identity.tier === "owner" — the same tier that drives the verified
@@ -397,6 +415,7 @@ export function BuildChat({
     setReasoning,
   } = useBuildPreferences();
 
+  const [agentTeam, setAgentTeam] = useState(false);
   const modeRef = useRef(buildMode);
   modeRef.current = buildMode;
   const lastSiteRef = useRef<string>("");
@@ -414,7 +433,9 @@ export function BuildChat({
       projectId,
       mode: modeRef.current,
       reasoning,
+      agentTeam: !isGame && !isOs && modeRef.current === "build" && agentTeam && ownModel === "auto",
       normalBuilder: !isGame && !isOs && modeRef.current === "build",
+      normalWorkspace: !isGame && !isOs,
       isGame: isGame ? true : undefined,
       // OS project: the server loads the OS Builder spec for this run.
       buildKind: isOs ? "os" : undefined,
@@ -435,7 +456,7 @@ export function BuildChat({
             ? fableModel
             : undefined,
     }),
-    [projectId, reasoning, isGame, isOs, isOwner, ownModel, fableAccess.show, fableAccess.disabled, fableModel],
+    [projectId, reasoning, isGame, isOs, isOwner, ownModel, agentTeam, fableAccess.show, fableAccess.disabled, fableModel],
   );
 
   const {
@@ -448,10 +469,19 @@ export function BuildChat({
     error,
     historyLoaded,
     activeRun,
+    outcome,
+    executionLog,
+    connectionIssue,
     busy,
     queuedPrompt,
     clearQueuedPrompt,
-  } = useBackgroundChat({ projectId, getBody });
+  } = useBackgroundChat({ projectId, getBody, showMissionControl: !isGame && !isOs });
+  const watchedRunId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (isGame || isOs || !activeRun || watchedRunId.current === activeRun.runId) return;
+    watchedRunId.current = activeRun.runId;
+    if (Number.isFinite(activeRun.startedAt) && activeRun.startedAt > 0) setRunStart(activeRun.startedAt);
+  }, [activeRun, isGame, isOs]);
 
   // Saved thumbs for this project, so ratings stay lit after a reload.
   const listRatings = useServerFn(listAgentRatings);
@@ -559,6 +589,13 @@ export function BuildChat({
   useEffect(() => {
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
+  useEffect(() => {
+    onStepChange?.(connectionIssue ? "Reconnecting" : activeRun?.currentStep);
+  }, [activeRun?.currentStep, connectionIssue, onStepChange]);
+
+  useEffect(() => {
+    onOutcomeChange?.(outcome);
+  }, [outcome, onOutcomeChange]);
 
   // X-Ray pick: the user described a change on a preview element and pressed
   // send — post it as the next chat message right away.
@@ -575,7 +612,7 @@ export function BuildChat({
   // self-healing: a discarded first mount can leave the brief posted but never
   // actually sent, which looked like "the agent ignored my first prompt".
   useEffect(() => {
-    if (!historyLoaded || !initialPrompt || busy) return;
+    if (!historyLoaded || !initialPrompt || busy || connectionIssue) return;
     if (messages.some((message) => message.role === "assistant")) return;
 
     const last = messages[messages.length - 1];
@@ -583,6 +620,7 @@ export function BuildChat({
 
     if (messages.length === 0 && !seededRef.current) {
       seededRef.current = true;
+      resumedRef.current = true;
       setRunStart(Date.now());
       void sendMessage({
         text: initialPrompt,
@@ -601,7 +639,7 @@ export function BuildChat({
       void regenerate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyLoaded, initialPrompt, busy, messages.length]);
+  }, [historyLoaded, initialPrompt, busy, messages.length, connectionIssue]);
 
   // Template usage — record ONE real "template_use" event when a fresh
   // template workspace opens (no history yet). The gallery reads these back
@@ -625,18 +663,20 @@ export function BuildChat({
     // manual scroll up is never yanked back down.
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
     if (!nearBottom) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    el.scrollTo({ top: el.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [messages, status]);
 
   // Keep the separate Activity view in sync with the same streamed parts as chat.
   useEffect(() => {
     if (!isGame && !isOs && messages[messages.length - 1]?.role !== "assistant") {
-      activityChangeRef.current?.(collectActivity([], busy));
+      activityChangeRef.current?.(collectActivity([], busy), []);
       return;
     }
     const latest = [...messages].reverse().find((m) => m.role === "assistant");
-    if (latest)
-      activityChangeRef.current?.(collectActivity((latest.parts ?? []) as AnyPart[], busy));
+    if (latest) {
+      const parts = (latest.parts ?? []) as AnyPart[];
+      activityChangeRef.current?.(collectActivity(parts, busy), parts);
+    }
   }, [messages, busy, isGame, isOs]);
 
   // Push every real build into the live preview panel.
@@ -645,6 +685,7 @@ export function BuildChat({
     const latest = messages[messages.length - 1];
     if (latest?.role === "assistant") {
       const parts = (latest.parts ?? []) as AnyPart[];
+      if (!isGame && !isOs && !canRevealNormalPreview(outcome, summaryFromParts(parts)?.checksOk)) return;
       const edited = [...parts]
         .reverse()
         .find(
@@ -681,7 +722,7 @@ export function BuildChat({
         }
       }
     }
-  }, [messages, onSite, busy, historyLoaded, runStart]);
+  }, [messages, onSite, busy, historyLoaded, runStart, outcome, isGame, isOs]);
 
   const restore = useServerFn(restorePreviewHtml);
 
@@ -766,6 +807,15 @@ export function BuildChat({
           onFableModelChange={setFableModel}
         />
       )}
+      {!isGame && !isOs && executionLog.length > 0 && (
+        <div className="shrink-0 px-4 pt-2">
+          <ExecutionLog events={executionLog} busy={busy} />
+        </div>
+      )}
+      {!isGame && !isOs && connectionIssue && <div className="px-4 py-2 text-sm" role="status">
+        {busy ? "Connection interrupted. Reconnecting to the run…" : "Could not load the latest project state."}
+        {!busy && <button type="button" className="ml-2 underline" onClick={() => window.location.reload()}>Reconnect</button>}
+      </div>}
       <div
         ref={scrollRef}
         className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
@@ -818,12 +868,12 @@ export function BuildChat({
               </>
             ) : (
               <>
-                <AgentBot
+                {isOs ? <AgentBot
                   state={busy ? "working" : "idle"}
                   size={96}
                   type={heroAvatar.type}
                   seed={heroAvatar.seed}
-                />
+                /> : <div className="mission-welcome-art" aria-hidden="true"><span className="mission-orb"><i /><b /></span></div>}
                 {templateId ? (
                   <>
                     <h3 className="mt-4 font-display text-base font-semibold">
@@ -841,13 +891,22 @@ export function BuildChat({
                 ) : (
                   <>
                     <h3 className="mt-4 font-display text-base font-semibold">
-                      Your workspace is ready
+                      {isOs ? "What will you create?" : "What are we building?"}
                     </h3>
                     <p className="mt-2 text-sm text-muted-foreground">
-                      Ask it to build or change your site, research something live, or paste a
-                      website URL — it will open the page, screenshot it, read your files and write
-                      real code.
+                      Describe your idea or the next improvement. Work with your agent to plan,
+                      build, and verify it, with files and progress available as it works.
                     </p>
+                    {!isOs && <div className="mission-starters">
+                      {[
+                        ["Plan a feature", "Help me plan a feature for this project: "],
+                        ["Inspect this project", "Inspect this project and summarize how its main user flow works."],
+                        ["Check the build", "Run the available build checks and report the results."],
+                      ].map(([label, draft]) => <button type="button" key={label} onClick={() => {
+                        setInput((previous) => previous.trim() ? previous + "\n\n" + draft : draft);
+                        inputRef.current?.focus();
+                      }}>{label}</button>)}
+                    </div>}
                   </>
                 )}
               </>
@@ -894,7 +953,7 @@ export function BuildChat({
           ) && (
             <div className="flex items-center gap-2.5 py-1 pl-8">
               {!isGame && !isOs ? (
-                <div className="bw-thinking" role="status"><OrbitMark />Thinking</div>
+              <div className="bw-thinking" role="status"><OrbitMark />Waiting for run activity</div>
               ) : <ThinkingIndicator />}
             </div>
           )}
@@ -918,11 +977,15 @@ export function BuildChat({
         )}
       </div>
 
-      <div className="relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
+      <div className="workspace-composer relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
         {/* Status rail — fixed height, so the prompt bar never moves as the
             agent starts, stops, or suggests something. */}
         <div className="mb-1 flex h-7 min-w-0 items-center justify-between gap-2">
           <LiveStatusLine parts={liveParts} busy={busy} />
+          {!isGame && !isOs && activeRun && <span className="shrink-0 text-xs text-muted-foreground"
+            title={activeRun.serverWorker ? "This job continues after you close the workspace." : "This run uses the existing session transport."}>
+            {activeRun.serverWorker ? "Server worker" : "Session run"}
+          </span>}
           {!busy && followUps.length > 0 && (
             <div className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-right [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <FollowUpChips
@@ -984,6 +1047,18 @@ export function BuildChat({
               Drop files to attach
             </div>
           )}
+        {!isGame && !isOs && <WorkspaceActions busy={busy} onDraft={(text) => setInput((current) => current.trim() ? `${current}\n\n${text}` : text)} onExport={() => {
+          const transcript = messages.map((message) => {
+            const text = (message.parts ?? []).filter((part) => part.type === "text").map((part) => (part as { text: string }).text).join("\n\n");
+            return `## ${message.role === "user" ? "You" : "Black Whole"}\n\n${text}`;
+          }).join("\n\n---\n\n");
+          const url = URL.createObjectURL(new Blob([transcript], { type: "text/markdown;charset=utf-8" }));
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = `black-whole-${projectId}-conversation.md`;
+          anchor.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }} />}
         <RectanglePromptBar
           value={input}
           onChange={setInput}
@@ -1001,7 +1076,22 @@ export function BuildChat({
           model={ownModel}
           onModelChange={setOwnModel}
           dropUp
-          footerExtra={<CreditPill />}
+          footerExtra={
+            <>
+              {!isGame && !isOs && buildMode === "build" && ownModel === "auto" && (
+                <button
+                  type="button"
+                  aria-pressed={agentTeam}
+                  title="Get parallel specialist reviews before the lead agent builds"
+                  onClick={() => setAgentTeam((enabled) => !enabled)}
+                  className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent aria-pressed:bg-primary/15 aria-pressed:text-primary"
+                >
+                  Agent Team
+                </button>
+              )}
+              <CreditPill />
+            </>
+          }
           plusMenu={
             <ComposerPlusMenu
               onPrompt={(t) => {

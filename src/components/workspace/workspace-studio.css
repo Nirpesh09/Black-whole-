@@ -1,0 +1,161 @@
+.studio-workspace,
+.studio-settings {
+  --studio-accent: #8ce4dc;
+  --studio-line: #ffffff12;
+  font-family: "Inter", sans-serif;
+  background: #0c1014;
+  color: #edf1f4;
+}
+.studio-workspace {
+  --background: #0c1014;
+  --card: #12171c;
+  --border: #ffffff12;
+  --primary: #8ce4dc;
+  --primary-foreground: #102522;
+  --workspace-rail: #0c1014;
+}
+.studio-workspace > .fx-aurora {
+  display: none;
+}
+.studio-workspace > header,
+.studio-settings > header {
+  background: #12171c;
+  border-color: var(--studio-line);
+  min-height: 64px;
+}
+.studio-workspace .normal-agent-pane {
+  background: #0c1014;
+}
+.studio-workspace .workspace-scroll {
+  background: #0c1014;
+  scrollbar-width: thin;
+  scrollbar-color: #35404a transparent;
+}
+.studio-workspace [data-normal-motion] {
+  --bw-ember: var(--studio-accent);
+}
+.studio-workspace .bw-log,
+.studio-workspace .bw-work-panel {
+  background: #131b20;
+  border-color: #8ce4dc22;
+  box-shadow: 0 8px 28px #00000012;
+}
+.studio-workspace button,
+.studio-settings button {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.studio-workspace :is(button, a, textarea, input):focus-visible,
+.studio-settings :is(button, a, textarea, input):focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 3px;
+}
+.studio-settings > div {
+  max-width: 1280px;
+  gap: 40px;
+  padding-top: 40px;
+}
+.studio-settings nav {
+  border-right: 1px solid var(--studio-line);
+  padding-right: 20px;
+}
+.studio-settings nav button[aria-current="page"] {
+  background: #8ce4dc12;
+  color: var(--studio-accent);
+  box-shadow: inset 2px 0 var(--studio-accent);
+}
+.studio-settings main {
+  max-width: 880px;
+}
+.studio-settings main h2 {
+  letter-spacing: -0.025em;
+}
+.studio-skills details[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.studio-workspace[data-mission-workspace] {
+  --background: #0f0d15;
+  --card: #191520;
+  --secondary: #241e2c;
+  --foreground: #f5f1fa;
+  --muted-foreground: #b6adbf;
+  --border: #c1aeda24;
+  --studio-accent: #c7a9ff;
+  --primary: #caafff;
+  --primary-foreground: #251333;
+  --workspace-rail: var(--background);
+  --studio-line: var(--border);
+  color-scheme: dark;
+}
+[data-mission-workspace] > header { background: #131019; }
+[data-mission-workspace] > header button { border-radius: .6rem; }
+[data-mission-workspace] .normal-agent-pane,
+[data-mission-workspace] .normal-agent-pane .workspace-scroll {
+  background: radial-gradient(ellipse at 50% 0, #271b3555, transparent 65%), var(--background);
+}
+[data-mission-workspace] .workspace-composer {
+  background: #15111c;
+  padding-inline: max(.75rem, calc((100% - 820px) / 2));
+}
+[data-mission-workspace] .workspace-composer :has(> div > textarea) {
+  border-radius: 1rem;
+  background: var(--card);
+  box-shadow: 0 8px 24px #0003;
+}
+[data-mission-workspace] .workspace-composer :has(> div > textarea):focus-within {
+  border-color: #ab87d9;
+}
+[data-mission-workspace] .bw-log, [data-mission-workspace] .mission-skills {
+  background: #1b1623;
+  border: 1px solid var(--border);
+  border-radius: .9rem;
+}
+.mission-skills { padding: .65rem .9rem; font-size: .84rem; }
+.mission-skills summary { cursor: pointer; }
+.mission-skills summary span { margin-left: .4rem; color: var(--studio-accent); }
+.mission-skills ul { list-style: none; padding: 0; margin: .75rem 0 0; }
+.mission-skills li + li { margin-top: .6rem; }
+.mission-skills p { color: var(--muted-foreground); font-size: .8rem; }
+.mission-welcome-art { display: grid; place-items: center; margin: auto; width: 8rem; height: 6rem; background: radial-gradient(ellipse, #8d5acc30, transparent 70%); }
+.mission-welcome-art .mission-orb { width: 5rem; height: 5rem; --mission-accent: #c0a3f7; }
+.mission-starters { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-block: 1.25rem; }
+.mission-starters button { border: 1px solid var(--border); border-radius: .65rem; background: var(--card); padding: .55rem .75rem; font-size: .78rem; }
+.mission-starters button:hover { border-color: var(--studio-accent); }
+@media (max-height: 600px) {
+  [data-mission-workspace] .workspace-composer textarea { min-height: 2.75rem; }
+}
+@media (min-width: 768px) {
+  .studio-workspace .workspace-scroll {
+    padding: 32px clamp(20px, 4vw, 72px);
+  }
+  .studio-workspace .workspace-scroll > * {
+    max-width: 820px;
+    margin-inline: auto;
+  }
+}
+@media (max-width: 1023px) {
+  .studio-settings nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--studio-line);
+    padding: 0 0 12px;
+  }
+  .studio-settings > div {
+    gap: 24px;
+    padding-top: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-workspace *,
+  .studio-workspace *::before,
+  .studio-workspace *::after,
+  .studio-settings *,
+  .studio-settings *::before,
+  .studio-settings *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
