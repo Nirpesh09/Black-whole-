@@ -63,6 +63,7 @@ export function MissionControlStatus({
       aria-label="Black Whole Mission Control"
       className="mission-control"
       data-active={busy && !waiting}
+      data-delegating={Boolean(busy && !waiting && delegating)}
       style={{ "--mission-accent": accent } as CSSProperties}
     >
       <div className="mission-heading">

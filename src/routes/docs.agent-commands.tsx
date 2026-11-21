@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { NORMAL_SKILLBOOK, CATEGORY_LABEL } from "@/lib/agent-skillbook";
 import { DocTitle, Lead, H2, P, UL, Note, Table } from "@/components/docs/doc-ui";
 
 export const Route = createFileRoute("/docs/agent-commands")({
@@ -27,6 +28,48 @@ function AgentCommandsDocs() {
         in the chat — no need to open the panel or click through forms.
       </Lead>
 
+      <H2 id="mission-control">Normal Agent capability guide</H2>
+      <P>
+        Start in a project workspace. Give the agent a goal and an observable success condition,
+        such as “Fix the order filter and verify that clearing it restores every order.”
+        Mission Control shows the current task. Open Activity for the tool results and Checks
+        for the verification report.
+      </P>
+      <Table
+        head={["Capability", "How to use it"]}
+        rows={[
+          ["Inspect and plan", "Ask for a project map or references to a component. Use Plan mode to review a proposed change."],
+          ["Build and debug", "Ask for a targeted edit. The agent can read files, apply patches, diagnose errors and run checks. Shell commands, package installs and executable tests need a configured project machine."],
+          ["Delegate reviews", "Use Agent Team for implementation, experience and verification reviews. Specialists return findings to the lead, which owns file edits."],
+          ["Inspect a run", "Activity shows task assignments and tool results. The core animates while work is active and its second ring moves during specialist review. Reduced-motion preferences disable the motion."],
+          ["Preview and verify", "Read which checks actually ran. Browser interaction and screenshot capture require an available browser. A passing static check alone cannot establish that a customer journey works."],
+          ["Resume work", "Runs labeled Server worker can continue after the tab closes when the deployment has the worker configured. Reopen the same project to see its saved state."],
+          ["Review and release", "Review file changes and checkpoints before restoring or publishing. GitHub sync requires a connected repository. Publishing is a separate action."],
+          ["Use a connection", "Open Connectors to inspect the available integrations and authorize an account. Availability depends on the project and provider."],
+        ]}
+      />
+
+      <H2 id="business-reports">Analyze a business export</H2>
+      <P>
+        Save an authorized JSON export in the project files. Try “Run a business report on
+        data/orders.json. Group by stage and check repeated orderId values.”
+        The server reads the saved file once and returns record counts, up to 20 leading groups,
+        missing fields and the number of ID occurrences after the first. Use a category such as
+        stage or region for grouping because group labels appear in the report.
+      </P>
+      <P>
+        Use an array of up to 10,000 objects within 500,000 characters. Group and ID fields
+        accept nonblank strings and safe integers. Other values count as missing. The report
+        describes the saved export at the time of the run. Refresh the export to analyze newer orders.
+      </P>
+
+      <details className="my-6">
+        <summary className="cursor-pointer font-semibold">Browse all Normal Agent skills</summary>
+        <Table head={["Skill", "Area", "What it helps with"]} rows={NORMAL_SKILLBOOK.map(
+          (skill) => [skill.name, CATEGORY_LABEL[skill.category], skill.teaches],
+        )} />
+      </details>
+
       <H2 id="commands">What you can ask for</H2>
       <Table
         head={["Say", "The agent will"]}
@@ -45,10 +88,8 @@ function AgentCommandsDocs() {
 
       <H2 id="example-secret">Adding a secret</H2>
       <P>
-        You: "Add a secret called STRIPE_KEY." The agent creates the secret and asks you for the
-        value. Paste it in — the value is encrypted before it touches the database and is never
-        shown again, not even to you. From then on the agent can use the key by name during builds
-        ("add Stripe checkout using STRIPE_KEY") without ever seeing the value itself.
+        Enter provider credentials in the project’s Secrets panel. In chat, refer to the saved key
+        by name, for example “Use STRIPE_KEY for the checkout integration.”
       </P>
 
       <H2 id="example-database">Checking the database</H2>

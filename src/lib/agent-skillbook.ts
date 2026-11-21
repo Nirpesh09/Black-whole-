@@ -576,6 +576,19 @@ export const SKILLBOOK: SkillDef[] = [
 export const NORMAL_SKILLBOOK: SkillDef[] = [
   ...SKILLBOOK,
   {
+    id: "business-reporting",
+    name: "Business export analysis",
+    category: "ops",
+    teaches: "Measure a sales pipeline, order queue or inventory export using saved records.",
+    triggers: ["business report", "sales pipeline", "order queue", "inventory export", "repeated ids"],
+    method: [
+      "Identify the project JSON export, the grouping field and the record identifier.",
+      "Run business_report on the saved export. Report row counts, missing fields and repeated ID occurrences.",
+      "Identify omitted groups and distinguish the export snapshot from current provider data.",
+    ],
+    proof: "Cite the project path, record count, grouping field and field-quality counts returned by the tool.",
+  },
+  {
     id: "worker-recovery",
     name: "Background job recovery",
     category: "engineering",

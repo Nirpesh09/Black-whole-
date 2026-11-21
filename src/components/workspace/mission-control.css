@@ -119,6 +119,17 @@
     animation: mission-precess 5s ease-in-out infinite alternate;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .mission-control[data-delegating="true"] .mission-orb b {
+    animation: mission-delegate 2.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes mission-delegate {
+  to {
+    transform: rotate(72deg) scaleX(1.12);
+    opacity: 0.85;
+  }
+}
 @keyframes mission-breathe {
   50% {
     transform: scale(1.12);

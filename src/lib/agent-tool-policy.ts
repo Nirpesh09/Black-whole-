@@ -33,6 +33,7 @@ export const PLAN_MODE_TOOLS: ReadonlySet<string> = new Set([
   "browser_back",
   "browser_extract",
   // Reading the project
+  "business_report",
   "list_files",
   "read_file",
   "read_sandbox_file",

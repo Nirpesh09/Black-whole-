@@ -20,7 +20,10 @@ export function SkillsPanel() {
         </h2>
         <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">
           Your agent selects relevant methods from this library as it works. Each skill includes a
-          process and a standard for verifying the result.
+          process and a standard for verifying the result.{" "}
+          <a href="/docs/agent-commands#mission-control" className="text-violet-300 underline">
+            Read the capability guide
+          </a>
         </p>
       </div>
       <label className="mb-6 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
