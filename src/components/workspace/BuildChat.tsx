@@ -12,6 +12,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
 import type { UIMessage } from "ai";
 import { useBackgroundChat } from "./use-background-chat";
+import { canRevealNormalPreview } from "@/lib/normal-preview-state";
 import { ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
@@ -475,6 +476,12 @@ export function BuildChat({
     queuedPrompt,
     clearQueuedPrompt,
   } = useBackgroundChat({ projectId, getBody, showMissionControl: !isGame && !isOs });
+  const watchedRunId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (isGame || isOs || !activeRun || watchedRunId.current === activeRun.runId) return;
+    watchedRunId.current = activeRun.runId;
+    if (Number.isFinite(activeRun.startedAt) && activeRun.startedAt > 0) setRunStart(activeRun.startedAt);
+  }, [activeRun, isGame, isOs]);
 
   // Saved thumbs for this project, so ratings stay lit after a reload.
   const listRatings = useServerFn(listAgentRatings);
@@ -678,6 +685,7 @@ export function BuildChat({
     const latest = messages[messages.length - 1];
     if (latest?.role === "assistant") {
       const parts = (latest.parts ?? []) as AnyPart[];
+      if (!isGame && !isOs && !canRevealNormalPreview(outcome, summaryFromParts(parts)?.checksOk)) return;
       const edited = [...parts]
         .reverse()
         .find(
@@ -714,7 +722,7 @@ export function BuildChat({
         }
       }
     }
-  }, [messages, onSite, busy, historyLoaded, runStart]);
+  }, [messages, onSite, busy, historyLoaded, runStart, outcome, isGame, isOs]);
 
   const restore = useServerFn(restorePreviewHtml);
 

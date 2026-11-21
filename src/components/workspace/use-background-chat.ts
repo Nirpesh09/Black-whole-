@@ -398,7 +398,9 @@ export function useBackgroundChat(opts: {
   const finishRun = useCallback(
     async (finalStatus: string, serverError?: string | null, summary?: string | null, progress?: unknown) => {
       const nextOutcome = missionRunOutcome(finalStatus, progress);
-      setOutcome(nextOutcome);
+      const previousAssistantIds = new Set(messagesRef.current
+        .filter((message) => message.role === "assistant" && message.id !== BG_MSG_ID)
+        .map((message) => message.id));
       runRef.current = null;
       stopPolling();
       setRun(null);
@@ -418,12 +420,20 @@ export function useBackgroundChat(opts: {
       }
       // The server persisted the real messages; reload (with a retry in case
       // onFinish's inserts land a beat after the stream closed).
+      let finalMessageLoaded = false;
       for (let attempt = 0; attempt < 3; attempt++) {
         const history = await loadHistory();
-        const hasAssistant = history.some((m) => m.role === "assistant");
-        if (hasAssistant || attempt === 2) break;
+        finalMessageLoaded = history.some((m) => m.role === "assistant" && (!showMissionControl || !previousAssistantIds.has(m.id)));
+        if (finalMessageLoaded || attempt === 2) break;
         await new Promise((r) => setTimeout(r, 2000));
       }
+      if (showMissionControl && finalStatus === "completed" && !finalMessageLoaded) {
+        setConnectionIssue(true);
+        return;
+      }
+      // Publish the outcome only once this run's history is loaded, so a
+      // previous passing build cannot be revealed during reconciliation.
+      setOutcome(nextOutcome);
       // STOPPED / FAILED: show the done + left summary as a real message
       // instead of leaving only an error line (completed runs already carry
       // the model's own final summary in history, so they skip this).
@@ -443,7 +453,7 @@ export function useBackgroundChat(opts: {
       // Completed run + queued prompt: hand over to the flush effect.
       if (nextOutcome === "completed" && queuedPromptRef.current) setFlushQueued(true);
     },
-    [projectId, loadHistory, stopPolling, clearProgressMessage],
+    [projectId, loadHistory, stopPolling, clearProgressMessage, showMissionControl],
   );
 
   const pollOnce = useCallback(async () => {

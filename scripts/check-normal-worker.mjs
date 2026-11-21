@@ -98,7 +98,7 @@ const mocks = {
     'export const CLASS_LEDGER_REASONS={},reserveRunCredits=async()=>"reserved",settleRunCredits=async()=>{},refundRunCredits=async()=>{};',
   "@/lib/watcher.functions": "export const reportWatcherError=async()=>{};",
   "@/integrations/supabase/client":
-    'export const supabase={auth:{getSession:async()=>({data:{session:{access_token:"test"}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:()=>{const q={select:()=>q,eq:()=>q,in:()=>q,order:async()=>({data:[]})};return q}};',
+    'export const supabase={auth:{getSession:async()=>({data:{session:{access_token:"test"}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:()=>{const q={select:()=>q,eq:()=>q,in:()=>q,order:async()=>({data:await fetch("/fixture-history").then(r=>r.json())})};return q}};',
 };
 const plugin = {
   name: "fixture",
@@ -165,6 +165,17 @@ globalThis.fetch = async (url, opts) => {
 try {
   server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
+    if (url.pathname === "/fixture-history") {
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify(
+          run?.status === "completed"
+            ? [{ id: "final-message", role: "assistant", content: "Verified fixture", parts: null }]
+            : [],
+        ),
+      );
+      return;
+    }
     if (url.pathname.startsWith("/api/")) {
       requests.push(req.method + " " + url.pathname);
       const chunks = [];
