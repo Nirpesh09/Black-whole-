@@ -927,14 +927,19 @@ export async function browserAct(
   userId: string,
   action: "open" | "screenshot" | "click" | "type" | "press" | "scroll" | "back" | "extract",
   params: Record<string, unknown>,
+  projectId?: string,
 ): Promise<BrowserActResult> {
+  const sessionKey = projectId ? `studio:${userId}:${projectId}` : userId;
+  if (projectId && hbIsTakeover(userId)) {
+    return {ok:false, error:"Browser paused", summary:"Waiting for you to release browser control."};
+  }
   // HyperBrowser first; when its driver cannot even start in this runtime
   // (playwright-core cannot load on the edge server), or when its guard
   // refuses a host on the edge runtime's DNS view, fall back to driving
   // the same actions through the E2B sandbox machine (which applies its own
   // sandbox-appropriate guard). Other failures are reported honestly.
   try {
-    const result = await hbBrowserAct(userId, action, params);
+    const result = await hbBrowserAct(sessionKey, action, params);
     const mapped: BrowserActResult = {
       ok: result.ok,
       error: result.error,
@@ -956,12 +961,12 @@ export async function browserAct(
     };
     if (result.ok) return withModelLimits(userId, mapped);
     if (isDriverFailure(result.error) || isGuardRefusal(result.error))
-      return withModelLimits(userId, await e2bBrowserAct(userId, action, params));
+      return withModelLimits(userId, await e2bBrowserAct(sessionKey, action, params));
     return mapped;
   } catch (err) {
     if (err instanceof HyperBrowserUnavailableError) {
       try {
-        return withModelLimits(userId, await e2bBrowserAct(userId, action, params));
+        return withModelLimits(userId, await e2bBrowserAct(sessionKey, action, params));
       } catch (e2) {
         if (e2 instanceof BrowserUnavailableError) throw e2;
         const message = e2 instanceof Error ? e2.message : String(e2);

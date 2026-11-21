@@ -82,8 +82,9 @@ export async function createAgentRun(input: {
       status: "running",
       current_step: "Starting…",
       timeline: ["▶ Agent started — working in background"],
+      ...(input.id && { progress: { turnHistory: true } }),
       ...(input.serverWorker && {
-        progress: { executor: "server" },
+        progress: { executor: "server", ...(input.id && { turnHistory: true }) },
         current_step: "Preparing job",
         timeline: [],
       }),

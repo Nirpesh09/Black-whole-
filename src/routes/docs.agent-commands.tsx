@@ -32,8 +32,9 @@ function AgentCommandsDocs() {
       <P>
         Start in a project workspace. Give the agent a goal and an observable success condition,
         such as “Fix the order filter and verify that clearing it restores every order.”
-        Mission Control shows the current task. Open Activity for the tool results and Checks
-        for the verification report.
+        While the run is active, Now shows its latest confirmed action. Expand Latest run activity
+        to inspect tasks and recorded tool calls. When the run finishes, open Checks for the
+        verification report. A revision identifier, when present, identifies the files that were checked.
       </P>
       <Table
         head={["Capability", "How to use it"]}

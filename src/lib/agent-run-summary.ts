@@ -36,6 +36,7 @@ export type RunSummary = {
   commandsSucceeded: number;
   commandsFailed: number;
   failedCommands: FailedCommand[];
+  checkedRevision?: string;
   checksOk: boolean | null;
   checksSummary: string | null;
   repairRoundsUsed: number;
@@ -83,6 +84,7 @@ export function summaryFromParts(parts: AnyPart[]): RunSummary | null {
         commandsSucceeded: d.commandsSucceeded ?? 0,
         commandsFailed: d.commandsFailed ?? 0,
         failedCommands: Array.isArray(d.failedCommands) ? d.failedCommands : [],
+        checkedRevision: typeof d.checkedRevision === "string" && /^[0-9a-f]{64}$/.test(d.checkedRevision) ? d.checkedRevision : undefined,
         checksOk: typeof d.checksOk === "boolean" ? d.checksOk : null,
         checksSummary: d.checksSummary ?? null,
         repairRoundsUsed: d.repairRoundsUsed ?? 0,

@@ -101,7 +101,13 @@ function publicRun<T extends { model?: string | null; progress?: unknown }>(
 ): Omit<T, "model"> {
   const { model: _model, ...rest } = run;
   if (rest.progress !== undefined) {
-    (rest as { progress?: unknown }).progress = scrubLegacyErrors(rest.progress);
+    const progress = scrubLegacyErrors(rest.progress);
+    if (progress && typeof progress === "object") {
+      const fields = progress as Record<string, unknown>;
+      delete fields.drainId;
+      if (fields.turnHistory || fields.executor === "server") delete fields.reasoning;
+    }
+    (rest as { progress?: unknown }).progress = progress;
   }
   return rest;
 }
@@ -702,6 +708,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   // ends "paused" when the nudges are exhausted; a summary or error always
   // ends it immediately.
   let continuationRounds = 0;
+  let replyId: string | undefined;
   let runProjectId: string | null = null;
   let runUserId: string | null = null;
   let runRouteClass: string | null = null;
@@ -776,6 +783,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
       if (cur && cur.status !== "running") break;
     }
     let res: Response;
+    replyId = normalWorkspace && progress.turnHistory === true ? crypto.randomUUID() : undefined;
+    if (replyId) headers["x-bg-reply-id"] = replyId;
     try {
       res = await fetch(`${origin}/api/build-chat`, {
         method: "POST",
@@ -940,6 +949,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
               commandsSucceeded: d.commandsSucceeded ?? 0,
               commandsFailed: d.commandsFailed ?? 0,
               failedCommands: Array.isArray(d.failedCommands) ? d.failedCommands.slice(0, 5) : [],
+              ...(typeof d.checkedRevision === "string" && {checkedRevision: d.checkedRevision}),
               checksOk: d.checksOk ?? null,
               checksSummary: d.checksSummary ?? null,
               preview:
@@ -1196,7 +1206,26 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
   // stopped (or otherwise terminal) record with completed/failed/paused.
   const current = await getAgentRun(runId).catch(() => null);
   if (!runStopped && (!current || (current.status === "running" && current.progress?.drainId === drainId))) {
-    if (canFinish() || (ownModelServed && (!normalWorkspace || (!runError && !streamDropped)))) {
+    let completedRound = canFinish() || (ownModelServed && (!normalWorkspace || (!runError && !streamDropped)));
+    if (completedRound && replyId) {
+      const savedReply = await agentRunsDb()
+        .from("messages")
+        .select("id")
+        .eq("id", replyId)
+        .eq("project_id", runProjectId)
+        .eq("user_id", runUserId)
+        .eq("role", "assistant")
+        .eq("parts->>studioRunId", runId)
+        .maybeSingle()
+        .then(({ data, error }) => !error && data?.id === replyId, () => false);
+      if (!savedReply) {
+        completedRound = false;
+        runError = "Could not confirm the final reply was saved. Inspect the project's files and activity before retrying.";
+      } else {
+        progress.finalMessageId = replyId;
+      }
+    }
+    if (completedRound) {
       pushLine(awaitingApproval ? "Plan ready — awaiting approval" : "✓ Run complete");
       const completed = await updateRunningAgentRun(runId, {
         status: "completed",
@@ -1815,7 +1844,14 @@ export const Route = createFileRoute("/api/agent-background")({
           if (runId) {
             const run = await getAgentRun(runId);
             if (!run || run.user_id !== user.id) return new Response("Not found", { status: 404 });
-            return Response.json({ run: publicRun(run) });
+            const liveSnapshots = process.env.NORMAL_AGENT_LIVE_SNAPSHOTS === "1" && run.progress?.turnHistory === true;
+            if (liveSnapshots && url.searchParams.get("watch") === "1") {
+              const allowance = await checkRateLimitShared(request, {scope:"studio-run-watch", limit:12, windowMs:60_000});
+              if (!allowance.ok) return rateLimited(allowance.retryAfterMs);
+              const {studioSnapshotStream} = await import("@/lib/studio-snapshot-stream.server");
+              return studioSnapshotStream(run, request.signal);
+            }
+            return Response.json({ run: publicRun(run), liveSnapshots });
           }
           if (projectId) {
             const onlyRunning = url.searchParams.get("status") === "running";

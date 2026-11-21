@@ -71,6 +71,7 @@ export function RunSummaryCard({ summary }: { summary: RunSummary }) {
       aria-label={verdict.label}
       className="overflow-hidden rounded-xl border border-white/10 bg-black"
     >
+      {summary.checkedRevision && <p className="px-3.5 pt-2 text-xs text-zinc-400">Checked revision <code title={summary.checkedRevision}>{summary.checkedRevision.slice(0, 12)}</code></p>}
       {/* verdict banner — strict on purpose */}
       <div
         className={`flex items-start gap-2.5 px-3.5 py-3 ${

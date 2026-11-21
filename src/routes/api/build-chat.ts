@@ -17,6 +17,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
 import { detectOsKind, isOsBuild } from "@/lib/os-mode";
 import { OS_CONVERSATION_CONTEXT, OS_SYSTEM_PROMPT } from "@/lib/os-builder.server";
+import { studioRevision } from "@/lib/studio-revision";
 import { guardianSecretOk } from "@/lib/guardian-auth.server";
 import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
@@ -995,8 +996,14 @@ export const Route = createFileRoute("/api/build-chat")({
         // existing messages table so imported projects do not require a separate storage
         // service or an un-applied migration. Each build gets a file_set_id and each file
         // is written as its own record; chat/tool metadata is not treated as file storage.
+        const isOsProject = body.buildKind === "os" || isOsBuild(project.prompt ?? "");
         async function loadFiles(): Promise<CodeFile[]> {
-          const { data: rows } = await supabase
+          if (!isGameProject && !isOsProject) {
+            const { loadStudioFiles } = await import("@/lib/studio-files.server");
+            const files = await loadStudioFiles(supabase, projectId!);
+            if (files) return files;
+          }
+          const { data: rows, error: historyError } = await supabase
             .from("messages")
             .select("parts, role, created_at")
             .eq("project_id", projectId!)
@@ -1004,6 +1011,7 @@ export const Route = createFileRoute("/api/build-chat")({
             .order("created_at", { ascending: false })
             .limit(200);
 
+          if (historyError && !isGameProject && !isOsProject) throw new Error("Could not load legacy project history.");
           const fileRow = (rows ?? []).find((r) => {
             const parts = r.parts as { project_file?: { file_set_id?: string } } | null;
             return !!parts?.project_file?.file_set_id;
@@ -1074,7 +1082,6 @@ export const Route = createFileRoute("/api/build-chat")({
         // Read the request and arm the professional methods it actually needs.
         // Armed skills are injected into the system prompt below AND streamed
         // to the UI, so the user watches the agent pick up its tools.
-        const isOsProject = body.buildKind === "os" || isOsBuild(project.prompt ?? "");
         const skillbook = isGameProject || isOsProject ? SKILLBOOK : NORMAL_SKILLBOOK;
         const armedSkills = armSkills(lastUserText, 6, skillbook);
         const armedIds = new Set(armedSkills.map((skill) => skill.id));
@@ -1465,7 +1472,14 @@ export const Route = createFileRoute("/api/build-chat")({
             return new Response("Run is no longer active", { status: 409 });
           }
         }
-        const turnLease = process.env.NORMAL_AGENT_TURN_HISTORY === "0" ? undefined : workerLease;
+        async function checkWorkerOwnership() {
+          if (!workerLease) return;
+          const current = await getAgentRun(workerLease.runId);
+          if (current?.status !== "running" || current.progress?.drainId !== workerLease.drainId)
+            throw new Error("This worker no longer owns the run.");
+        }
+        const replyId = z.string().uuid().safeParse(request.headers.get("x-bg-reply-id"));
+        const turnLease = replyId.success || process.env.NORMAL_AGENT_TURN_HISTORY !== "0" ? workerLease : undefined;
         const continuation = !!turnLease && request.headers.get("x-bg-continuation") === "1";
         // Save the accepted turn before calling the provider. The server's run UUID
         // also identifies its user row across worker deliveries.
@@ -1685,6 +1699,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const runDiffs = new Map<string, { status: string; added: number; removed: number }>();
         let lastCheckSummary: string | null = null;
         let lastChecksOk: boolean | null = null;
+        let checkedRevision: string | undefined;
 
         function recordDiffs(
           diffs: { path: string; status: string; added: number; removed: number }[] | undefined,
@@ -1884,6 +1899,7 @@ export const Route = createFileRoute("/api/build-chat")({
             group: "write",
             phase: "build",
           });
+          await checkWorkerOwnership();
           const { error } = await supabase.from("messages").insert(
             files.map((file) => ({
               project_id: projectId!,
@@ -1907,6 +1923,7 @@ export const Route = createFileRoute("/api/build-chat")({
             });
             throw new Error("Writing project files failed");
           }
+          await checkWorkerOwnership();
           const { error: upErr } = await supabase
             .from("projects")
             .update({ preview_html: html, status: "built" })
@@ -2100,7 +2117,9 @@ export const Route = createFileRoute("/api/build-chat")({
             data: { failedChecks: failedCheckRounds, exhausted: stopNow },
           });
 
+          checkedRevision = taskGraphEnabled ? await studioRevision(files) : undefined;
           const checkResult = {
+            ...(checkedRevision && {revision: checkedRevision}),
             ok: okNow,
             errors: errors.slice(0, 15),
             warnings: report.issues.length - errors.length,
@@ -2126,6 +2145,9 @@ export const Route = createFileRoute("/api/build-chat")({
           lastCheckSummary = checkResult.summary;
           return checkResult;
         }
+
+        const studioBrowser = (action: Parameters<typeof browserAct>[1], params: Record<string, unknown>) =>
+          browserAct(uid, action, params, isGameProject || isOsProject ? undefined : projectId);
 
         const baseTools: ToolSet = {
           // ---- The skillbook: the agent can arm more skills mid-run ------
@@ -2729,6 +2751,7 @@ export const Route = createFileRoute("/api/build-chat")({
               }
               return {
                 verified,
+                ...(taskGraphEnabled && {revision: await studioRevision(files)}),
                 kind: "static_audit" as const,
                 rendersOk,
                 tested,
@@ -4060,6 +4083,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 content: string;
               }) => {
                 const path = normaliseProjectPath(file.path);
+                await checkWorkerOwnership();
                 const { error } = await supabase.from("messages").insert({
                   project_id: projectId,
                   user_id: userId,
@@ -4082,6 +4106,7 @@ export const Route = createFileRoute("/api/build-chat")({
               // failed, skipped or cut-off file keeps its old content
               // instead of vanishing (loadFiles keeps the newest row per path).
               if (filesBeforeBuild.length) {
+                await checkWorkerOwnership();
                 const { error: seedError } = await supabase.from("messages").insert(
                   filesBeforeBuild.map((file) => ({
                     project_id: projectId,
@@ -4219,6 +4244,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 group: "write",
                 phase: "build",
               });
+              await checkWorkerOwnership();
               const { error: fileWriteError } = fileRows.length
                 ? await supabase.from("messages").insert(fileRows)
                 : { error: null };
@@ -4317,6 +4343,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 project?.name ?? "Black Whole",
               );
               const guardedBuiltHtml = ensureSeoHead(built.html, finalGuardFallback);
+              await checkWorkerOwnership();
               const { error: projectUpdateError } = await supabase
                 .from("projects")
                 .update({
@@ -4420,7 +4447,7 @@ export const Route = createFileRoute("/api/build-chat")({
             inputSchema: z.object({ url: z.string() }),
             execute: async ({ url }) => {
               try {
-                const result = await browserAct(uid, "open", { url });
+                const result = await studioBrowser("open", { url });
                 return {
                   ...result,
                   instructions: result.ok
@@ -4450,7 +4477,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   "The numbered element index from the latest browser result, or a CSS selector.",
                 ),
             }),
-            execute: async ({ element }) => browserAct(uid, "click", { element }),
+            execute: async ({ element }) => studioBrowser("click", { element }),
           }),
           browser_type: tool({
             description:
@@ -4461,13 +4488,13 @@ export const Route = createFileRoute("/api/build-chat")({
               press_enter: z.boolean().optional(),
             }),
             execute: async ({ element, text, press_enter }) =>
-              browserAct(uid, "type", { element, text, press_enter: !!press_enter }),
+              studioBrowser("type", { element, text, press_enter: !!press_enter }),
           }),
           browser_press_key: tool({
             description:
               "Press a key in the real browser (Enter, Escape, Tab, arrows, PageDown, PageUp, Backspace).",
             inputSchema: z.object({ key: z.string() }),
-            execute: async ({ key }) => browserAct(uid, "press", { key }),
+            execute: async ({ key }) => studioBrowser("press", { key }),
           }),
           browser_scroll: tool({
             description: "Scroll the current page in the real browser and take a new screenshot.",
@@ -4476,18 +4503,18 @@ export const Route = createFileRoute("/api/build-chat")({
               times: z.number().int().min(1).max(5).optional().default(1),
             }),
             execute: async ({ direction, times }) =>
-              browserAct(uid, "scroll", { direction: direction ?? "down", times: times ?? 1 }),
+              studioBrowser("scroll", { direction: direction ?? "down", times: times ?? 1 }),
           }),
           browser_back: tool({
             description: "Go back one page in the real browser history.",
             inputSchema: z.object({}),
-            execute: async () => browserAct(uid, "back", {}),
+            execute: async () => studioBrowser("back", {}),
           }),
           browser_extract: tool({
             description:
               "Read the FULL text of the page the real browser is currently on (up to 25,000 characters) plus every link on it. Use after navigating somewhere with browser_open/browser_click when you need more than the short summary.",
             inputSchema: z.object({}),
-            execute: async () => browserAct(uid, "extract", {}),
+            execute: async () => studioBrowser("extract", {}),
           }),
 
           // ---- Screenshots handed to the user ----
@@ -4499,7 +4526,7 @@ export const Route = createFileRoute("/api/build-chat")({
               full_page: z.boolean().optional(),
             }),
             execute: async ({ url, full_page }) => {
-              const result = await browserAct(uid, "screenshot", { url, full_page: !!full_page });
+              const result = await studioBrowser("screenshot", { url, full_page: !!full_page });
               if (!result.ok || !result.screenshot) {
                 return {
                   ...result,
@@ -4690,6 +4717,9 @@ export const Route = createFileRoute("/api/build-chat")({
               "Publish or update the live site with the latest preview. Call with confirmed=false first to ask the user; only confirmed=true after they explicitly agree.",
             inputSchema: z.object({ confirmed: z.boolean() }),
             execute: async ({ confirmed }: { confirmed: boolean }) => {
+              if (!isGameProject && !isOsProject) return {
+                awaiting_confirmation: true, summary: "Open Publish in Studio to review and publish the current preview.",
+              };
               if (planMode) return { summary: "Plan mode — publishing is disabled until the plan is approved." };
               if (!confirmed)
                 return {
@@ -4731,6 +4761,9 @@ export const Route = createFileRoute("/api/build-chat")({
               "Take the live site offline (work is kept). Call with confirmed=false first; confirmed=true only after the user explicitly agrees.",
             inputSchema: z.object({ confirmed: z.boolean() }),
             execute: async ({ confirmed }: { confirmed: boolean }) => {
+              if (!isGameProject && !isOsProject) return {
+                awaiting_confirmation: true, summary: "Manage the live version from the project’s publishing controls.",
+              };
               if (planMode) return { summary: "Plan mode — unpublishing is disabled." };
               if (!confirmed)
                 return {
@@ -4788,11 +4821,7 @@ export const Route = createFileRoute("/api/build-chat")({
             tools[name] = { ...def, execute: async (input, options) => {
               if (taskGraphEnabled && failedCheckRounds >= MAX_REPAIR_ROUNDS && !(name in readOnlyTools))
                 return { ok: false, stop: true, error: "Automatic repair limit reached. Report the remaining check failures." };
-              if (workerLease) {
-                const current = await getAgentRun(workerLease.runId);
-                if (current?.status !== "running" || current.progress?.drainId !== workerLease.drainId)
-                  throw new Error("This worker no longer owns the run.");
-              }
+              await checkWorkerOwnership();
               return execute(input, options);
             } };
           }
@@ -5396,6 +5425,10 @@ export const Route = createFileRoute("/api/build-chat")({
               // agents end up claiming work they did not do.
               try {
                 const finalFiles = await loadFiles();
+                if (checkedRevision && await studioRevision(finalFiles) !== checkedRevision) {
+                  lastChecksOk = false;
+                  lastCheckSummary = "Project files changed after verification. Run checks on the latest revision.";
+                }
                 // A cleanly finished run should never leave its project
                 // called "New Project" (builds completed through
                 // write_file rounds never pass the rename site in
@@ -5451,6 +5484,7 @@ export const Route = createFileRoute("/api/build-chat")({
                       exitCode: c.exitCode,
                       stderr: c.stderr.slice(0, 800),
                     })),
+                    ...(checkedRevision && {checkedRevision}),
                     checksOk: lastChecksOk,
                     checksSummary: lastCheckSummary,
                     repairRoundsUsed: failedCheckRounds,
@@ -5540,6 +5574,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   project_id: projectId,
                   user_id: userId,
                   role: "assistant",
+                  ...(turnLease && replyId.success && { id: replyId.data }),
                   content: errorSummary,
                   parts: JSON.parse(
                     JSON.stringify({
@@ -5560,6 +5595,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   project_id: projectId,
                   user_id: userId,
                   role: "assistant",
+                  ...(turnLease && replyId.success && { id: replyId.data }),
                   content: textOf(responseMessage),
                   parts: JSON.parse(
                     JSON.stringify({

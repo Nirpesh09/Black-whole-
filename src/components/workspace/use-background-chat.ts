@@ -245,11 +245,14 @@ export function useBackgroundChat(opts: {
   const { projectId, getBody, showMissionControl } = opts;
   const tokenRef = useRef("");
   const startingRef = useRef(false);
+  const finishingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const mounted = useRef(false);
   const [connectionIssue, setConnectionIssue] = useState(false);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [snapshotRun, setSnapshotRun] = useState<string | null>(null);
+  const lastPushAt = useRef(0);
   const [executionLog, setExecutionLog] = useState<ExecutionEvent[]>([]);
   const [outcome, setOutcome] = useState<MissionRunOutcome | null>(null);
   const [run, setRun] = useState<BgRunView | null>(null);
@@ -413,6 +416,9 @@ export function useBackgroundChat(opts: {
 
   const finishRun = useCallback(
     async (finalStatus: string, serverError?: string | null, summary?: string | null, progress?: unknown) => {
+      if (finishingRef.current) return;
+      finishingRef.current = true;
+      const replyId = (progress as {finalMessageId?: string} | null)?.finalMessageId;
       const nextOutcome = missionRunOutcome(finalStatus, progress);
       const previousAssistantIds = new Set(messagesRef.current
         .filter((message) => message.role === "assistant" && message.id !== BG_MSG_ID)
@@ -439,10 +445,12 @@ export function useBackgroundChat(opts: {
       let finalMessageLoaded = false;
       for (let attempt = 0; attempt < 3; attempt++) {
         const history = await loadHistory().catch(() => [] as UIMessage[]);
-        finalMessageLoaded = history.some((m) => m.role === "assistant" && (!showMissionControl || !previousAssistantIds.has(m.id)));
+        finalMessageLoaded = history.some(m => m.role === "assistant" &&
+          (!showMissionControl || (replyId ? m.id === replyId : !previousAssistantIds.has(m.id))));
         if (finalMessageLoaded || attempt === 2) break;
         await new Promise((r) => setTimeout(r, 2000));
       }
+      finishingRef.current = false;
       if (showMissionControl && finalStatus === "completed" && !finalMessageLoaded) {
         setConnectionIssue(true);
         return;
@@ -472,7 +480,7 @@ export function useBackgroundChat(opts: {
     [projectId, loadHistory, stopPolling, clearProgressMessage, showMissionControl],
   );
 
-  const pollOnce = useCallback(async () => {
+  const pollOnce = useCallback(async (snapshot?: AnyPart) => {
     // Hidden tabs do not poll: a run left running for hours would otherwise
     // hit the server every 2 s for status nobody is reading. The interval
     // keeps ticking but does no work; the visibilitychange effect below
@@ -480,19 +488,24 @@ export function useBackgroundChat(opts: {
     if (typeof document !== "undefined" && document.hidden) return;
     const r = runRef.current;
     if (!r) return;
-    let json: { run?: AnyPart };
-    try {
-      const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
-        headers: { Authorization: `Bearer ${tokenRef.current}` },
-      });
-      if (!res.ok) throw new Error("Status unavailable");
-      json = await res.json();
-    } catch {
-      if (mounted.current && runRef.current?.runId === r.runId) setConnectionIssue(true);
-      return; // network blip; keep polling
+    let s = snapshot;
+    if (!s) {
+      if (Date.now() - lastPushAt.current < 8000) return;
+      try {
+        const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
+          headers: { Authorization: `Bearer ${tokenRef.current}` },
+        });
+        if (!res.ok) throw new Error("Status unavailable");
+        const json = await res.json();
+        if (runRef.current?.runId !== r.runId) return;
+        if (showMissionControl && json.liveSnapshots) setSnapshotRun(r.runId);
+        s = json.run;
+      } catch {
+        if (mounted.current && runRef.current?.runId === r.runId) setConnectionIssue(true);
+        return;
+      }
     }
-    const s = json.run;
-    if (!s || runRef.current?.runId !== r.runId) return;
+    if (!s || s.id !== r.runId || runRef.current?.runId !== r.runId) return;
     setConnectionIssue(false);
     const timeline: string[] = Array.isArray(s.timeline) ? s.timeline : [];
     // The drain accumulates the model's real thinking on progress.reasoning.
@@ -564,6 +577,8 @@ export function useBackgroundChat(opts: {
       setConnectionIssue(false);
       setOutcome(null);
       setExecutionLog([]);
+      setSnapshotRun(null);
+      lastPushAt.current = 0;
       stallReportedRef.current = false;
       stallResumeAttemptsRef.current = 0;
       pausedResumeAttemptsRef.current = 0;
@@ -581,6 +596,61 @@ export function useBackgroundChat(opts: {
     },
     [pollOnce, renderProgress, stopPolling],
   );
+
+  const activeId = run?.runId;
+  useEffect(() => {
+    if (!activeId || snapshotRun !== activeId) return;
+    let disposed = false;
+    let request: AbortController | undefined;
+    let timer: number | undefined;
+    async function watch() {
+      if (disposed || document.hidden || request) return;
+      const current = new AbortController();
+      request = current;
+      try {
+        const res = await fetch(`/api/agent-background?runId=${activeId}&watch=1`, {
+          headers: authHeaders(), signal: current.signal,
+        });
+        if (!res.ok || !res.body || !res.headers.get("content-type")?.startsWith("text/event-stream")) return;
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        while (!disposed && !current.signal.aborted) {
+          const {done,value} = await reader.read();
+          if (done) break;
+          buffer += value;
+          let end;
+          while ((end = buffer.indexOf("\n\n")) !== -1) {
+            const line = buffer.slice(0,end).split("\n").find(line => line.startsWith("data: "));
+            buffer = buffer.slice(end+2);
+            if (!line) continue;
+            const snapshot = JSON.parse(line.slice(6));
+            if (snapshot.id !== activeId || runRef.current?.runId !== activeId) return;
+            lastPushAt.current = Date.now();
+            await pollOnce(snapshot);
+          }
+        }
+      } catch { /* The status endpoint supplies recovery snapshots. */ }
+      finally {
+        current.abort();
+        request = undefined;
+        lastPushAt.current = 0;
+        if (!disposed && !document.hidden) timer = window.setTimeout(watch, 10000);
+      }
+    }
+    const visibility = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) request?.abort();
+      else void watch();
+    };
+    void watch();
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      request?.abort();
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [activeId, snapshotRun, authHeaders, pollOnce]);
 
   // Hidden tabs skip polls (see pollOnce); resume immediately on return so
   // the timeline is fresh without waiting for the next 2 s tick.
@@ -633,7 +703,7 @@ export function useBackgroundChat(opts: {
 
   const sendMessage = useCallback(
     async ({ text, files, displayText }: { text: string; files?: FileList; displayText?: string }) => {
-      if (runRef.current) {
+      if (runRef.current || finishingRef.current) {
         // Busy run: queue (one slot) instead of silently dropping the
         // prompt. The user bubble is NOT appended yet — it is appended
         // when the queued prompt is actually sent, so it never appears

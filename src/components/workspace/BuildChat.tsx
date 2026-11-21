@@ -1003,7 +1003,7 @@ export function BuildChat({
         </div>
         {/* The task card floats above the composer instead of sitting in its
             flow — expanding it can no longer push the prompt bar around. */}
-        {showTasks && (
+        {showTasks && !(normal && busy) && (
           <div className="pointer-events-none absolute inset-x-3 bottom-full z-20 mb-1 flex max-h-[45vh] flex-col overflow-y-auto">
             <div className="pointer-events-auto bg-card">
               <FloatingTasksCard tasks={latestTasks} busy={busy} projectId={projectId} />

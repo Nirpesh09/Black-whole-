@@ -19,3 +19,5 @@ The optional `node scripts/check-normal-queue.mjs` regression uses PGlite to exe
 Submit a small request in an authorized test project. The submission response should immediately end with a run ID and `serverWorker: true`. Close the tab, check that the same run advances on the server, then reopen the project. Verify its task history, selected skills, final checks and preview. Repeat with a plan requiring approval and with a cancelled run. Approve publication separately.
 
 The queue keeps the request body in a private table until the run settles. Recovery redelivers a silent job at most twice. A delivery consumes its ticket once. Lease checks fence subsequent tool calls. An external operation already in flight when a worker dies can still take effect. Inspect its recorded result before retrying an irreversible action.
+
+For the normal Studio request path, feature flags, browser recording, fixture results and remaining hosted checks, see [Studio execution and verification](docs/normal-studio/README.md).

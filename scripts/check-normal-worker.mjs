@@ -16,9 +16,31 @@ const owner = crypto.randomUUID(),
 let run, job, delivery, server, browser, release, stream;
 const requests = [],
   tick = (ms) => new Promise((r) => setTimeout(r, ms));
+const listeners = new Set();
+let subscriptions = 0;
 const fixtureDb = {
+  channel() {
+    const channel = {
+      on(_event, filter, callback) {
+        assert.equal(filter.filter, "id=eq." + id);
+        channel.notify = () => callback({ new: structuredClone(run) });
+        return channel;
+      },
+      subscribe(callback) {
+        subscriptions++;
+        listeners.add(channel);
+        callback("SUBSCRIBED");
+        return channel;
+      },
+    };
+    return channel;
+  },
+  async removeChannel(channel) {
+    listeners.delete(channel);
+  },
   auth: { getUser: async () => ({ data: { user: { id: owner } } }) },
   from(name) {
+    const filters = {};
     const chain = {
       insert: async (row) => {
         assert.equal(name, "messages");
@@ -26,14 +48,24 @@ const fixtureDb = {
         return { error: null };
       },
       select: () => chain,
-      eq: () => chain,
+      eq: (key, value) => {
+        filters[key] = value;
+        return chain;
+      },
       maybeSingle: async () => ({
         data:
-          name === "projects"
-            ? { id: "fixture" }
-            : name === "games"
-              ? null
-              : { byok_enabled: false },
+          name === "messages"
+            ? !missingReply &&
+              filters.id === replyId &&
+              filters["parts->>studioRunId"] === id &&
+              savedFile
+              ? { id: replyId }
+              : null
+            : name === "projects"
+              ? { id: "fixture" }
+              : name === "games"
+                ? null
+                : { byok_enabled: false },
       }),
     };
     return chain;
@@ -69,7 +101,7 @@ globalThis.fixture = {
       project_id: "fixture",
       status: "running",
       timeline: [],
-      progress: { executor: "server" },
+      progress: { executor: "server", turnHistory: true },
       current_step: "Preparing job",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -80,6 +112,7 @@ globalThis.fixture = {
     if (run.status !== "running" || (guard?.drainId && run.progress.drainId !== guard.drainId))
       return false;
     Object.assign(run, structuredClone(patch), { updated_at: new Date().toISOString() });
+    for (const channel of listeners) channel.notify();
     return true;
   },
   formatProgressSummary: () => "",
@@ -171,7 +204,7 @@ await build({
 const { runProjectChecks } = await import(path.join(tmp, "checks.mjs"));
 const prompt = "Test background worker recovery";
 const html = `<!doctype html><html><head><title>Order queue</title></head><body><main><h1>Orders</h1><button onclick="this.textContent='Packed'">Pack order</button></main></body></html>`;
-let savedFile;
+let savedFile, replyId;
 const ledger = { reserve: 0, settle: 0, refund: 0 };
 globalThis.ledger = ledger;
 let submittedBody;
@@ -179,6 +212,7 @@ let userReceipt;
 process.env.NORMAL_AGENT_WORKER_ORIGIN = "https://fixture.invalid";
 process.env.AGENT_GUARDIAN_SECRET = crypto.randomUUID();
 const { Route } = await import(path.join(tmp, "route.mjs"));
+const missingReply = process.env.TEST_MISSING_REPLY === "1";
 const exhaustRepairs = process.env.TEST_REPAIR_EXHAUSTION === "1";
 globalThis.fetch = async (url, opts) => {
   if (String(url) !== "https://fixture.invalid/api/build-chat") return actualFetch(url, opts);
@@ -187,6 +221,8 @@ globalThis.fetch = async (url, opts) => {
     "Test background worker recovery",
   );
   assert.ok(opts.headers["x-bg-agent-drain-id"]);
+  replyId = opts.headers["x-bg-reply-id"];
+  assert.ok(replyId);
   if (process.env.TEST_MODEL_QUOTA === "1")
     return new Response("fixture exhausted", { status: 402 });
   const encoder = new TextEncoder();
@@ -231,7 +267,7 @@ try {
           ...(run?.status === "completed"
             ? [
                 {
-                  id: "final-message",
+                  id: replyId,
                   role: "assistant",
                   content: "Verified fixture",
                   parts: {
@@ -259,15 +295,21 @@ try {
       const chunks = [];
       for await (const c of req) chunks.push(c);
       if (req.method === "POST") submittedBody = Buffer.concat(chunks).toString();
+      const abort = new AbortController();
+      res.on("close", () => abort.abort());
       const result = await Route.server.handlers[req.method]({
         request: new Request(url, {
+          signal: abort.signal,
           method: req.method,
           headers: req.headers,
           body: chunks.length ? Buffer.concat(chunks) : undefined,
         }),
       });
       res.writeHead(result.status, Object.fromEntries(result.headers));
-      res.end(await result.text());
+      if (url.searchParams.has("watch") && result.body) {
+        for await (const chunk of result.body) res.write(chunk);
+        res.end();
+      } else res.end(await result.text());
       return;
     }
     if (["/studio.js", "/studio.css", "/viewer.js", "/viewer.css"].includes(url.pathname)) {
@@ -281,7 +323,7 @@ try {
     res.setHeader("content-type", "text/html");
     const entry = url.searchParams.has("studio") ? "studio" : "viewer";
     res.end(
-      `<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/${entry}.css"><div id="root"></div><script src="/${entry}.js"></script>`,
+      `<!doctype html><html data-bw-theme="black" class="dark"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/${entry}.css"><div id="root"></div><script src="/${entry}.js"></script>`,
     );
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -337,6 +379,36 @@ try {
     for (let i = 0; !release && i < 100; i++) await tick(100);
     assert.ok(release, "worker reached the model stream");
     assert.equal((await callback()).status, 403);
+    if (process.env.STUDIO_MOTION_DIR) {
+      await tick(1600);
+      stream({ type: "data-ping" });
+      const motionPage = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        reducedMotion: "no-preference",
+      });
+      await motionPage.goto(origin + "?studio");
+      const core = motionPage.locator('.mission-control[data-planning="true"]');
+      await core.waitFor();
+      const ring = core.locator(".mission-orb");
+      const transforms = new Set();
+      for (let frame = 0; frame < 24; frame++) {
+        transforms.add(await ring.evaluate((el) => getComputedStyle(el, "::before").transform));
+        await core.screenshot({
+          path: path.join(
+            process.env.STUDIO_MOTION_DIR,
+            `frame-${String(frame).padStart(2, "0")}.png`,
+          ),
+        });
+        await tick(75);
+      }
+      assert.ok(transforms.size > 3, "Planning core breathes in motion");
+      await motionPage.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(
+        await ring.evaluate((el) => getComputedStyle(el, "::before").animationName),
+        "none",
+      );
+      await motionPage.close();
+    }
     stream({ type: "data-phase", data: { phase: "verify", ts: 2 } });
     stream({
       type: "data-tasks",
@@ -365,7 +437,7 @@ try {
     for (const width of [360, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       assert.equal(await page.locator(".bw-now").count(), 1);
-      await page.locator(".bw-now").getByText("read file · index.html").waitFor();
+      await page.locator(".bw-now").getByText("Reading index.html").waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await page.getByText("Latest run activity", { exact: false }).click();
@@ -375,7 +447,7 @@ try {
       .waitFor();
 
     await page.goto(origin + "?studio");
-    await page.locator(".bw-now").getByText("read file · index.html").waitFor();
+    await page.locator(".bw-now").getByText("Reading index.html").waitFor();
     assert.equal(await page.locator(".bw-now").count(), 1);
     assert.equal(await page.getByText(prompt, { exact: true }).count(), 1);
     await page.getByText("Latest run activity", { exact: false }).click();
@@ -388,9 +460,10 @@ try {
     });
     release();
     assert.equal((await delivery).status, 204);
-    assert.equal(run.status, exhaustRepairs ? "failed" : "completed");
+    assert.equal(run.status, exhaustRepairs || missingReply ? "failed" : "completed");
     assert.equal(run.progress.failedChecks, exhaustRepairs ? 3 : 1);
-    if (!exhaustRepairs) {
+    if (!exhaustRepairs && !missingReply) {
+      assert.equal(run.progress.finalMessageId, replyId);
       const pack = page
         .frameLocator('iframe[title="Verified fixture preview"]')
         .getByRole("button", { name: "Pack order" });
@@ -399,18 +472,20 @@ try {
     }
     assert.deepEqual(ledger, {
       reserve: 1,
-      settle: exhaustRepairs ? 0 : 1,
-      refund: exhaustRepairs ? 1 : 0,
+      settle: exhaustRepairs || missingReply ? 0 : 1,
+      refund: exhaustRepairs || missingReply ? 1 : 0,
     });
     await page.close();
     page = await browser.newPage();
     await page.goto(origin);
     await page
       .getByRole("status")
-      .getByText(exhaustRepairs ? "Failed" : "Completed", { exact: true })
+      .getByText(exhaustRepairs || missingReply ? "Failed" : "Completed", { exact: true })
       .waitFor();
     assert.equal(requests.filter((s) => s === "POST /api/agent-background").length, 1);
     assert.equal(requests.filter((s) => s.endsWith("/api/agent-handoff")).length, 0);
+    if (process.env.NORMAL_AGENT_LIVE_SNAPSHOTS === "1")
+      assert.ok(subscriptions > 0, "Studio subscribed to committed run snapshots");
     console.log(
       `Chromium passed: submit, disconnect, reattach with skill and phase, disconnect, settle as ${run.status}, reopen. Single submission; reduced motion and 390px width passed.`,
     );

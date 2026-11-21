@@ -8,6 +8,17 @@ import type { ExecutionEvent } from "@/lib/execution-log";
 
 type Row = { key: string; label: string; status: string; note?: string | null };
 
+const TOOL_ACTIONS: Record<string, string> = {
+  read_file: "Reading",
+  write_file: "Writing",
+  apply_patch: "Editing",
+  run_command: "Running a command",
+  run_tests: "Running tests",
+  run_checks: "Checking project files",
+  verify_preview: "Auditing the preview",
+  browser_open: "Opening the browser",
+};
+
 export function NormalRunTimeline({
   parts,
   activity,
@@ -65,12 +76,29 @@ export function NormalRunTimeline({
   const nowLabel =
     waiting ||
     (activeTool && !activeTool.kind
-      ? [activeTool.tool.replaceAll("_", " "), activeTool.path].filter(Boolean).join(" · ")
+      ? [
+          TOOL_ACTIONS[activeTool.tool] ?? activeTool.tool.replaceAll("_", " "),
+          activeTool.path ??
+            (["read_file", "write_file", "apply_patch"].includes(activeTool.tool)
+              ? "project files"
+              : ""),
+        ]
+          .filter(Boolean)
+          .join(" ")
       : activeRow?.label) ||
     "Waiting for the next activity update";
   const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
   return (
     <div className="bw-sequence">
+      {live && (
+        <div className="bw-now" role="status">
+          <span className="bw-now-tag">Now</span>
+          <div>
+            <strong>{nowLabel}</strong>
+            {waiting && lastEvent && <p>Last update · {lastEvent}</p>}
+          </div>
+        </div>
+      )}
       {activity.skills.length > 0 && (
         <details className="mission-skills">
           <summary>
@@ -117,15 +145,6 @@ export function NormalRunTimeline({
             })}
           </ul>
         </details>
-      )}
-      {live && (
-        <div className="bw-now" role="status">
-          <span className="bw-now-tag">Now</span>
-          <div>
-            <strong>{nowLabel}</strong>
-            {waiting && lastEvent && <p>Last update · {lastEvent}</p>}
-          </div>
-        </div>
       )}
       {log.length > 0 && <ExecutionLog events={log} busy={live && !waiting} />}
       {typeof opening === "string" ? (
