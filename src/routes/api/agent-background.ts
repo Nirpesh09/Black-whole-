@@ -4,6 +4,7 @@ import { latestAgentPhase } from "@/lib/agent-phase";
 import type { TeamReview } from "@/lib/normal-agent-team";
 import { getSkill, NORMAL_SKILLBOOK } from "@/lib/agent-skillbook";
 import { isOsBuild } from "@/lib/os-mode";
+import { readFailedChecks, MAX_FAILED_CHECKS } from "@/lib/agent-repair-budget";
 // Background agent runs: the agent works server-side while the client polls.
 //
 // How it works:
@@ -758,6 +759,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
 
   for (;;) {
     if (runStopped) break;
+    if (normalWorkspace && readFailedChecks(progress.failedChecks) >= MAX_FAILED_CHECKS) {
+      runError = "Verification still fails after two repair attempts. Review the check results before starting another run.";
+      break;
+    }
     // A stop that landed between rounds must end the drain now, not after
     // another full model turn (the terminal guard below also refuses to
     // overwrite a stopped record).
@@ -878,6 +883,13 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
           if (evt.type === "data-phase") {
             const phase = latestAgentPhase(progress.agentPhase, evt.data);
             if (phase) progress.agentPhase = phase;
+          }
+          if (normalWorkspace && evt.type === "data-repair-budget") {
+            const data = evt.data as { failedChecks?: unknown; exhausted?: unknown } | null;
+            progress.failedChecks = Math.max(readFailedChecks(progress.failedChecks), readFailedChecks(data?.failedChecks));
+            if (data?.exhausted === true && progress.failedChecks === MAX_FAILED_CHECKS) {
+              runError = "Verification still fails after two repair attempts. Review the check results before starting another run.";
+            }
           }
           if (normalWorkspace && evt.type === "data-skill") {
             const id = (evt.data as { id?: string } | null)?.id;

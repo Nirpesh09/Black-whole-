@@ -135,6 +135,7 @@ await build({
 process.env.NORMAL_AGENT_WORKER_ORIGIN = "https://fixture.invalid";
 process.env.AGENT_GUARDIAN_SECRET = crypto.randomUUID();
 const { Route } = await import(path.join(tmp, "route.mjs"));
+const exhaustRepairs = process.env.TEST_REPAIR_EXHAUSTION === "1";
 globalThis.fetch = async (url, opts) => {
   if (String(url) !== "https://fixture.invalid/api/build-chat") return actualFetch(url, opts);
   assert.equal(
@@ -150,6 +151,10 @@ globalThis.fetch = async (url, opts) => {
         stream({ type: "data-phase", data: { phase: "plan", ts: 1 } });
         stream({ type: "data-skill", data: { id: "worker-recovery" } });
         release = () => {
+          stream({
+            type: "data-repair-budget",
+            data: { failedChecks: exhaustRepairs ? 3 : 1, exhausted: exhaustRepairs },
+          });
           stream({ type: "data-summary", data: { checksOk: true, commandsRun: 1 } });
           c.close();
         };
@@ -235,14 +240,18 @@ try {
   await page.close();
   release();
   assert.equal((await delivery).status, 204);
-  assert.equal(run.status, "completed");
+  assert.equal(run.status, exhaustRepairs ? "failed" : "completed");
+  assert.equal(run.progress.failedChecks, exhaustRepairs ? 3 : 1);
   page = await browser.newPage();
   await page.goto(origin);
-  await page.getByRole("status").getByText("Completed").waitFor();
+  await page
+    .getByRole("status")
+    .getByText(exhaustRepairs ? "Failed" : "Completed", { exact: true })
+    .waitFor();
   assert.equal(requests.filter((s) => s === "POST /api/agent-background").length, 1);
   assert.equal(requests.filter((s) => s.endsWith("/api/agent-handoff")).length, 0);
   console.log(
-    "Chromium passed: submit, close before worker begins, worker progresses offline, reattach with skill and phase, close, complete, reopen. Single submission; reduced motion and 390px width passed.",
+    `Chromium passed: submit, disconnect, reattach with skill and phase, disconnect, settle as ${run.status}, reopen. Single submission; reduced motion and 390px width passed.`,
   );
 } finally {
   await browser?.close();

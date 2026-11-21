@@ -12,6 +12,8 @@ The Normal Agent can submit a job to Supabase and close the browser request imme
 
 Run `node scripts/check-normal-worker.mjs` locally for the isolated Chromium regression. It exercises the real workspace hook and worker handler with test authentication, storage, transport and model responses. Set `CHROMIUM_PATH` if your Chromium executable is outside the standard location.
 
+Set `TEST_REPAIR_EXHAUSTION=1` to verify that a run which exhausts its repair budget stays failed even when a later summary claims passing checks. Normal Agent verification counts the initial failure plus two repair attempts across continuations and worker recovery. Once exhausted, the server blocks further modifying tools and records the failure.
+
 The optional `node scripts/check-normal-queue.mjs` regression uses PGlite to exercise the migration's PostgreSQL functions and permissions with simulated HTTP delivery and scheduling. It accepts `PGLITE_MODULE` pointing to a separately installed PGlite entry point. The application has no runtime dependency on PGlite.
 
 Submit a small request in an authorized test project. The submission response should immediately end with a run ID and `serverWorker: true`. Close the tab, check that the same run advances on the server, then reopen the project. Verify its task history, selected skills, final checks and preview. Repeat with a plan requiring approval and with a cancelled run. Approve publication separately.

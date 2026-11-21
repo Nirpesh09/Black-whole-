@@ -94,6 +94,7 @@ import {
 } from "@/lib/agent-sandbox.server";
 import type { PreviewState } from "@/lib/agent-preview.server";
 import { CODE_WRITE_TOOLS, filterToolsForRun } from "@/lib/agent-tool-policy";
+import { countFailedCheck, readFailedChecks, MAX_FAILED_CHECKS } from "@/lib/agent-repair-budget";
 import { previewErrorsPromptBlock } from "@/lib/preview-error-bridge";
 
 // The routed providers cap TOTAL tokens (prompt + completion) at 24k, so an
@@ -1451,12 +1452,14 @@ export const Route = createFileRoute("/api/build-chat")({
         // prompt, so follow-up runs in the project stay OS runs.
         const taskGraphEnabled = canBuild && !isGameProject && !isOsProject;
         let taskGraph: RunTask[] = [];
+        let savedCheckFailures = 0;
         const backgroundRunId = request.headers.get("x-bg-agent-run-id");
         if (taskGraphEnabled && backgroundRunId && z.string().uuid().safeParse(backgroundRunId).success) {
           const savedRun = await getAgentRun(backgroundRunId).catch(() => null);
           if (savedRun?.user_id === userId && savedRun.project_id === projectId &&
               savedRun.status === "running" && savedRun.progress?.drainId === request.headers.get("x-bg-agent-drain-id")) {
             taskGraph = restoreTaskGraph(savedRun.progress.tasks);
+            savedCheckFailures = readFailedChecks(savedRun.progress.failedChecks);
           }
         }
         if (taskGraphEnabled) {
@@ -1516,8 +1519,8 @@ export const Route = createFileRoute("/api/build-chat")({
 
         // Tracked task list for this run (update_tasks) and the enforced repair budget.
         let runTasks: { title: string; status: string; note?: string | null }[] = taskGraph;
-        const MAX_REPAIR_ROUNDS = 3;
-        let failedCheckRounds = 0;
+        const MAX_REPAIR_ROUNDS = MAX_FAILED_CHECKS;
+        let failedCheckRounds = savedCheckFailures;
         let lastFailingPaths = new Set<string>();
 
         // ---- The project's real machine ------------------------------------
@@ -1960,7 +1963,7 @@ export const Route = createFileRoute("/api/build-chat")({
           });
           const report = runProjectChecks(files, []);
           const errors = report.issues.filter((i) => i.severity === "error");
-          if (errors.length) failedCheckRounds += 1;
+          if (!taskGraphEnabled && errors.length) failedCheckRounds += 1;
           const byPath = new Map<string, typeof errors>();
           for (const issue of errors) {
             const current = byPath.get(issue.path) ?? [];
@@ -2074,9 +2077,14 @@ export const Route = createFileRoute("/api/build-chat")({
           }
           const buildFailed = realBuild?.ran === true && realBuild.ok === false;
           const buildBlocked = realBuild?.ran === false;
-          if (buildFailed) failedCheckRounds += 1;
           const okNow = errors.length === 0 && !buildFailed;
+          if (taskGraphEnabled) failedCheckRounds = countFailedCheck(failedCheckRounds, !okNow);
+          else if (buildFailed) failedCheckRounds += 1;
           const stopNow = !okNow && failedCheckRounds >= MAX_REPAIR_ROUNDS;
+          if (taskGraphEnabled) streamWriter?.write({
+            type: "data-repair-budget",
+            data: { failedChecks: failedCheckRounds, exhausted: stopNow },
+          });
 
           const checkResult = {
             ok: okNow,
@@ -4739,15 +4747,19 @@ export const Route = createFileRoute("/api/build-chat")({
         const tools = filterToolsForRun(baseTools, { intent, planMode, canBuild }) as ToolSet;
         // A second delivery may have taken over while the model was responding.
         // Check the fence when each tool starts, including queued writes.
-        if (workerLease) {
-          const { runId, drainId } = workerLease;
+        if (workerLease || taskGraphEnabled) {
+          const readOnlyTools = filterToolsForRun(baseTools, { intent, planMode: true, canBuild: false });
           for (const [name, def] of Object.entries(tools)) {
             const execute = def.execute;
             if (!execute) continue;
             tools[name] = { ...def, execute: async (input, options) => {
-              const current = await getAgentRun(runId);
-              if (current?.status !== "running" || current.progress?.drainId !== drainId)
-                throw new Error("This worker no longer owns the run.");
+              if (taskGraphEnabled && failedCheckRounds >= MAX_REPAIR_ROUNDS && !(name in readOnlyTools))
+                return { ok: false, stop: true, error: "Automatic repair limit reached. Report the remaining check failures." };
+              if (workerLease) {
+                const current = await getAgentRun(workerLease.runId);
+                if (current?.status !== "running" || current.progress?.drainId !== workerLease.drainId)
+                  throw new Error("This worker no longer owns the run.");
+              }
               return execute(input, options);
             } };
           }
@@ -4765,6 +4777,9 @@ export const Route = createFileRoute("/api/build-chat")({
               ...definition,
               execute: (input, options) => enqueue(async () => {
                 if (options.abortSignal?.aborted) throw options.abortSignal.reason;
+                if (CODE_WRITE_TOOLS.has(name) && failedCheckRounds >= MAX_REPAIR_ROUNDS) {
+                  return { ok: false, stop: true, error: "Automatic repair limit reached. Report the remaining check failures." };
+                }
                 const blocker = CODE_WRITE_TOOLS.has(name) ? taskWriteBlocker(taskGraph) : null;
                 if (blocker) return { ok: false, error: blocker, tasks: taskGraph };
                 return execute(input, options);
