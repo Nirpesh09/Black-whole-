@@ -6,6 +6,7 @@ export const Route = createFileRoute("/terms")({
   component: TermsPage,
   head: () => ({
     meta: [{ title: "Terms of Service — Black Whole" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/terms" }],
   }),
 });
 

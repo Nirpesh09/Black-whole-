@@ -19,6 +19,7 @@ export const Route = createFileRoute("/docs/models-gateway")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/models-gateway" }],
   }),
   component: ModelsGatewayDocs,
 });

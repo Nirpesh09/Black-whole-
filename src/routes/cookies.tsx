@@ -7,6 +7,7 @@ export const Route = createFileRoute("/cookies")({
   component: CookiesPage,
   head: () => ({
     meta: [{ title: "Cookie Policy — Black Whole" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/cookies" }],
   }),
 });
 

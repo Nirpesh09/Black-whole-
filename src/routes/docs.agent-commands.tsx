@@ -14,6 +14,7 @@ export const Route = createFileRoute("/docs/agent-commands")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/agent-commands" }],
   }),
   component: AgentCommandsDocs,
 });

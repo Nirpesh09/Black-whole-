@@ -8,7 +8,7 @@ const BLOG_URL = "https://blackwhole.online/blog";
 export const Route = createFileRoute("/blog/")({
   head: () => ({
     meta: [
-      { title: "Blog — practical guides to building websites with AI | Black Whole" },
+      { title: "Blog — practical guides to building with AI | Black Whole" },
       {
         name: "description",
         content:

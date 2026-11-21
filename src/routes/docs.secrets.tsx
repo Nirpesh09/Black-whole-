@@ -8,7 +8,7 @@ export const Route = createFileRoute("/docs/secrets")({
       {
         name: "description",
         content:
-          "How secrets work in Black Whole: storing API keys for your project in the Tools panel, how the agent uses them without exposing them to the browser, and when a project actually needs one.",
+          "How secrets work in Black Whole: storing API keys for your project in the Tools panel, how the agent uses them without exposing them to the browser, and when…",
       },
       { property: "og:title", content: "Secrets and environment values — Black Whole docs" },
       {
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/docs/secrets")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/secrets" }],
   }),
   component: Secrets,
 });

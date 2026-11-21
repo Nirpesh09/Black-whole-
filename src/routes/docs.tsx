@@ -4,7 +4,16 @@ import { ArrowLeft, Menu } from "lucide-react";
 import { WarpWordmark } from "@/components/WarpLogo";
 
 export const Route = createFileRoute("/docs")({
-  head: () => ({ meta: [{ title: "Black Whole Documentation" }, { name: "description", content: "Product guides for building, reviewing, securing, and publishing with Black Whole." }] }),
+  head: () => ({
+    meta: [
+      { title: "Black Whole Documentation" },
+      {
+        name: "description",
+        content: "Product guides for building, reviewing, securing, and publishing with Black Whole.",
+      },
+    ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs" }],
+  }),
   component: DocsLayout,
 });
 

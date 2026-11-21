@@ -8,7 +8,7 @@ export const Route = createFileRoute("/docs/editing")({
       {
         name: "description",
         content:
-          "How to refine a site after the first build: targeted corrections, Plan versus Build mode, the activity checklist, project switching, and recovering from a bad change.",
+          "How to refine a site after the first build: targeted corrections, Plan versus Build mode, the activity checklist, project switching, and recovering from a…",
       },
       { property: "og:title", content: "Editing and iterating on a Black Whole build" },
       {
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/docs/editing")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/editing" }],
   }),
   component: Editing,
 });

@@ -18,6 +18,7 @@ export const Route = createFileRoute("/docs/prompting")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/prompting" }],
   }),
   component: Prompting,
 });

@@ -20,6 +20,7 @@ export const Route = createFileRoute("/docs/publicity")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/publicity" }],
   }),
   component: Publicity,
 });

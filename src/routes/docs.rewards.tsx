@@ -19,6 +19,7 @@ export const Route = createFileRoute("/docs/rewards")({
       { property: "og:url", content: "https://blackwhole.online/docs/rewards" },
       { property: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/rewards" }],
   }),
   component: Rewards,
 });

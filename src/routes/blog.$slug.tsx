@@ -13,12 +13,24 @@ export const Route = createFileRoute("/blog/$slug")({
   head: ({ loaderData: ld }) => {
     const loaderData = ld!;
     const url = `https://blackwhole.online/blog/${loaderData.slug}`;
+    // Keep the <title> under ~60 characters and the description under ~160 so
+    // neither is truncated in a search result. The brand suffix is dropped only
+    // when it would push the title past that, and the description is cut on a
+    // word boundary with an ellipsis rather than mid-word.
+    const withBrand = `${loaderData.title} — Black Whole Blog`;
+    const metaTitle = withBrand.length <= 60 ? withBrand : loaderData.title;
+    const clip = (text: string, max = 157) => {
+      if (text.length <= max) return text;
+      const cut = text.slice(0, max);
+      const space = cut.lastIndexOf(" ");
+      return `${(space > 80 ? cut.slice(0, space) : cut).replace(/[,;:.\-–—]+$/, "")}…`;
+    };
     return {
       meta: [
-        { title: `${loaderData.title} — Black Whole Blog` },
-        { name: "description", content: loaderData.description },
+        { title: metaTitle },
+        { name: "description", content: clip(loaderData.description) },
         { property: "og:title", content: loaderData.title },
-        { property: "og:description", content: loaderData.description },
+        { property: "og:description", content: clip(loaderData.description) },
         { property: "og:type", content: "article" },
         { property: "og:url", content: url },
         { property: "article:published_time", content: loaderData.datePublished },

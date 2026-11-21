@@ -19,6 +19,7 @@ export const Route = createFileRoute("/docs/voice")({
       { property: "og:url", content: "https://blackwhole.online/docs/voice" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/voice" }],
   }),
   component: Voice,
 });

@@ -8,7 +8,7 @@ export const Route = createFileRoute("/faq")({
       {
         name: "description",
         content:
-          "Detailed answers about how Black Whole turns a written brief into a real website: what the AI can and cannot do, how credits are consumed, who owns the output, publishing, exporting code, privacy and account security.",
+          "Answers on how Black Whole turns a brief into a real website: what the AI can and cannot do, how credits work, who owns the output and how publishing works.",
       },
       { property: "og:title", content: "Black Whole FAQ" },
       {

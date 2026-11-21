@@ -8,7 +8,7 @@ export const Route = createFileRoute("/docs/faq")({
       {
         name: "description",
         content:
-          "What is Black Whole AI, what is vibe coding, who owns the code, costs, custom domains, exporting, and more — answers about the free vibe coding tool at blackwhole.online.",
+          "What is Black Whole AI, what is vibe coding, who owns the code, costs, custom domains, exporting, and more — answers about the free vibe coding tool at…",
       },
       { property: "og:title", content: "Black Whole AI FAQ — Vibe Coding Tool & AI Website Builder" },
       {
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/docs/faq")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/faq" }],
   }),
   component: Faq,
 });

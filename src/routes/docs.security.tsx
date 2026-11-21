@@ -8,7 +8,7 @@ export const Route = createFileRoute("/docs/security")({
       {
         name: "description",
         content:
-          "How Black Whole protects accounts and data: password breach checks, two-factor authentication, biometric admin access, encrypted project secrets, and row-level data isolation.",
+          "How Black Whole protects accounts and data: password breach checks, two-factor authentication, biometric admin access, encrypted project secrets, and…",
       },
       { property: "og:title", content: "Security and privacy in Black Whole" },
       {
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/docs/security")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/security" }],
   }),
   component: Security,
 });

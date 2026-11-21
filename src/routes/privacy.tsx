@@ -6,6 +6,7 @@ export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
   head: () => ({
     meta: [{ title: "Privacy Policy — Black Whole" }],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/privacy" }],
   }),
 });
 

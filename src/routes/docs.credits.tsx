@@ -8,7 +8,7 @@ export const Route = createFileRoute("/docs/credits")({
       {
         name: "description",
         content:
-          "How Black Whole billing works: every plan includes monthly build credits, runs are priced by the kind of work, failed runs are refunded automatically, and top-ups never expire.",
+          "How Black Whole billing works: every plan includes monthly build credits, runs are priced by the kind of work, failed runs are refunded automatically, and…",
       },
       { property: "og:title", content: "Black Whole build credits explained" },
       {
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/docs/credits")({
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://blackwhole.online/docs/credits" }],
   }),
   component: Credits,
 });

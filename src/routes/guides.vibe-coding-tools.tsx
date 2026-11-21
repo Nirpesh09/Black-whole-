@@ -8,7 +8,7 @@ export const Route = createFileRoute("/guides/vibe-coding-tools")({
   head: () => ({
     meta: [
       { title: "10 Best Vibe Coding Tools in 2026 (Free & Paid) — Black Whole AI" },
-      { name: "description", content: "The definitive guide to vibe coding: what it is, the 10 best vibe coding tools in 2026 (Black Whole AI, Lovable, Bolt, v0, Replit), pricing, and how to pick the right one." },
+      { name: "description", content: "The definitive guide to vibe coding: what it is, the 10 best vibe coding tools in 2026 (Black Whole AI, Lovable, Bolt, v0, Replit), pricing, and how to pick…" },
       { property: "og:title", content: "10 Best Vibe Coding Tools in 2026" },
       { property: "og:description", content: "What is vibe coding, the top tools compared, and how to start for free." },
       { property: "og:type", content: "article" },

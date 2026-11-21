@@ -14,7 +14,7 @@ export const Route = createFileRoute("/pricing")({
       {
         name: "description",
         content:
-          "Black Whole pricing: start free with 25 build credits a month — no API key, no card — go Pro for 300, or Premium for 1,000. Top up any time; topped-up credits never expire.",
+          "Black Whole pricing: start free with 25 build credits a month — no API key, no card — go Pro for 300, or Premium for 1,000.",
       },
       { property: "og:title", content: "Pricing — Black Whole" },
       {
