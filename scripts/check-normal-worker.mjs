@@ -337,7 +337,7 @@ try {
   });
   let page = await browser.newPage({
     viewport: { width: 390, height: 844 },
-    reducedMotion: "reduce",
+    reducedMotion: "no-preference",
   });
   page.on("pageerror", (e) => console.error("Page:", e.message));
   page.setDefaultTimeout(6000);
@@ -347,6 +347,17 @@ try {
   await composer.fill(prompt);
   await composer.press("Enter");
   await page.locator(".bw-now").getByText("Queued").waitFor();
+  const orbAnimations = (p) =>
+    p
+      .locator(".mission-control .mission-orb")
+      .evaluate(
+        (el) =>
+          el
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation.effect.getTiming().iterations === Infinity).length,
+      );
+  await page.locator('.mission-control[data-motion="waiting"]').waitFor();
+  assert.equal(await orbAnimations(page), 0, "The queued mark stays still");
   await page.close();
   assert.ok(job && !release);
   const replay = await Route.server.handlers.POST({
@@ -387,26 +398,33 @@ try {
         reducedMotion: "no-preference",
       });
       await motionPage.goto(origin + "?studio");
-      const core = motionPage.locator('.mission-control[data-planning="true"]');
+      const core = motionPage.locator('.mission-control[data-motion="plan"]');
       await core.waitFor();
-      const ring = core.locator(".mission-orb");
+      const light = core.locator(".mission-orb-light");
+      assert.equal(await orbAnimations(motionPage), 1, "Only the light repeats");
+      const bounds = await core.locator(".mission-orb").boundingBox();
       const transforms = new Set();
-      for (let frame = 0; frame < 24; frame++) {
-        transforms.add(await ring.evaluate((el) => getComputedStyle(el, "::before").transform));
+      for (let frame = 0; frame < 60; frame++) {
+        transforms.add(
+          await light.evaluate((el, time) => {
+            const [breath] = el.getAnimations();
+            breath.pause();
+            breath.currentTime = time;
+            return getComputedStyle(el).transform;
+          }, frame * 50),
+        );
         await core.screenshot({
           path: path.join(
             process.env.STUDIO_MOTION_DIR,
             `frame-${String(frame).padStart(2, "0")}.png`,
           ),
         });
-        await tick(75);
       }
       assert.ok(transforms.size > 3, "Planning core breathes in motion");
+      assert.deepEqual(await core.locator(".mission-orb").boundingBox(), bounds);
       await motionPage.emulateMedia({ reducedMotion: "reduce" });
-      assert.equal(
-        await ring.evaluate((el) => getComputedStyle(el, "::before").animationName),
-        "none",
-      );
+      assert.equal(await orbAnimations(motionPage), 0);
+      assert.equal(await light.evaluate((el) => getComputedStyle(el).animationName), "none");
       await motionPage.close();
     }
     stream({ type: "data-phase", data: { phase: "verify", ts: 2 } });
@@ -430,7 +448,7 @@ try {
     await page.getByRole("status").getByText("Verifying").waitFor({ timeout: 10000 });
     await page.locator("output").filter({ hasText: "Background job recovery" }).waitFor();
     assert.equal(
-      await page.locator(".mission-orb i").evaluate((el) => getComputedStyle(el).animationName),
+      await page.locator(".mission-orb-light").evaluate((el) => getComputedStyle(el).animationName),
       "none",
     );
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -448,6 +466,8 @@ try {
 
     await page.goto(origin + "?studio");
     await page.locator(".bw-now").getByText("Reading index.html").waitFor();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    assert.equal(await orbAnimations(page), 1, "An active tool keeps a single breath");
     assert.equal(await page.locator(".bw-now").count(), 1);
     assert.equal(await page.getByText(prompt, { exact: true }).count(), 1);
     await page.getByText("Latest run activity", { exact: false }).click();
@@ -475,6 +495,8 @@ try {
       settle: exhaustRepairs || missingReply ? 0 : 1,
       refund: exhaustRepairs || missingReply ? 1 : 0,
     });
+    await page.locator(".mission-orb-outcome").waitFor();
+    assert.equal(await orbAnimations(page), 0, "A settled run has no repeating motion");
     await page.close();
     page = await browser.newPage();
     await page.goto(origin);

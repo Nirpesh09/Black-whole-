@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { missionPhaseLabel, PHASE_HUE, type AgentPhase } from "@/lib/agent-phase";
+import { Check, CircleAlert, Minus, Pause } from "lucide-react";
+import { missionPhaseLabel, type AgentPhase } from "@/lib/agent-phase";
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import type { Activity } from "@/components/agent/activity";
 import "./mission-control.css";
@@ -12,11 +13,31 @@ const OUTCOME_LABEL: Record<MissionRunOutcome, string> = {
 };
 
 const OUTCOME_ACCENT: Record<MissionRunOutcome, string> = {
-  awaiting_approval: "#fbbf24",
-  completed: "#34d399",
-  failed: "#fb7185",
-  cancelled: "#a1a1aa",
+  awaiting_approval: "#eac390",
+  completed: "#93c9ab",
+  failed: "#ef9b93",
+  cancelled: "#a6a4ae",
 };
+
+const OUTCOME_ICON = {
+  awaiting_approval: Pause,
+  completed: Check,
+  failed: CircleAlert,
+  cancelled: Minus,
+};
+
+export function MissionMark({ outcome }: { outcome?: MissionRunOutcome | null }) {
+  const Icon = outcome ? OUTCOME_ICON[outcome] : null;
+  return (
+    <span className="mission-orb" aria-hidden="true">
+      <span className="mission-orb-light" />
+      <span className="mission-orb-disc" />
+      <span className="mission-orb-ring" />
+      <span className="mission-orb-center" />
+      {Icon && <Icon key={outcome} className="mission-orb-outcome" size={15} strokeWidth={1.75} />}
+    </span>
+  );
+}
 
 type Props = {
   busy: boolean;
@@ -45,6 +66,13 @@ export function MissionControlStatus({
   const waiting =
     step &&
     ["Queued", "Preparing job", "Paused", "Reconnecting", "Waiting for worker"].includes(step);
+  const motion = !busy
+    ? (outcome ?? "idle")
+    : waiting
+      ? "waiting"
+      : delegating
+        ? "delegating"
+        : (phase ?? "working");
   const current = tasks.find((task) => task.status === "running");
   const closed = tasks.filter((task) => task.status === "done").length;
   const label = !busy
@@ -61,24 +89,25 @@ export function MissionControlStatus({
   const accent =
     !busy && outcome
       ? OUTCOME_ACCENT[outcome]
-      : busy && !delegating && phase
-        ? PHASE_HUE[phase]
-        : "#a78bfa";
+      : motion === "waiting"
+        ? "#b6a497"
+        : motion === "verify"
+          ? "#c4ca99"
+          : motion === "debug"
+            ? "#efa487"
+            : "#ffc095";
 
   return (
     <section
       aria-label="Black Whole Mission Control"
       className="mission-control"
-      data-active={visible && busy && !waiting}
-      data-planning={Boolean(visible && busy && !waiting && phase === "plan")}
-      data-delegating={Boolean(visible && busy && !waiting && delegating)}
-      style={{ "--mission-accent": busy && !waiting ? "#f29e64" : accent } as CSSProperties}
+      data-active={busy && !waiting}
+      data-motion={motion}
+      data-visible={visible}
+      style={{ "--mission-accent": accent } as CSSProperties}
     >
       <div className="mission-heading">
-        <span className="mission-orb" aria-hidden="true">
-          <i />
-          <b />
-        </span>
+        <MissionMark outcome={busy ? null : outcome} />
         <div>
           <p className="mission-brand">Black Whole</p>
           <h2 className="mission-control-title">Mission Control</h2>

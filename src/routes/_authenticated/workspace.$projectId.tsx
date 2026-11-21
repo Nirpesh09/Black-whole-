@@ -1,5 +1,5 @@
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
-import { MissionControlStatus } from "@/components/workspace/MissionControlStatus";
+import { MissionControlStatus, MissionMark } from "@/components/workspace/MissionControlStatus";
 import { RunSummaryCard } from "@/components/workspace/RunSummaryCard";
 import { summaryFromParts } from "@/lib/agent-run-summary";
 import "@/components/workspace/workspace-studio.css";
@@ -549,7 +549,7 @@ function Workspace() {
         {/* Preview / Code panel */}
         <section
           className={`relative min-w-0 flex-col bg-transparent pb-14 md:pb-0 ${
-            busy && !previewFull ? "fx-live-border" : ""
+            isOs && busy && !previewFull ? "fx-live-border" : ""
           } ${
             previewFull
               ? "fixed inset-0 z-[75] flex w-full"
@@ -723,7 +723,7 @@ function Workspace() {
             )}
             {view === "activity" && !activity && (
               <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-                <AgentCore state="idle" size={88} />
+                {isOs ? <AgentCore state="idle" size={88} /> : <MissionMark />}
                 <p className="font-display text-sm font-semibold text-foreground">
                   Mission Control is standing by
                 </p>
@@ -733,13 +733,15 @@ function Workspace() {
                 </p>
               </div>
             )}
-            {view !== "activity" && !html && !busy && (
+            {view !== "activity" && !html && (!busy || !isOs) && (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-                <AgentCore state="idle" size={72} />
-                <p className="text-sm">Your live preview will appear here.</p>
+                {isOs ? <AgentCore state="idle" size={72} /> : <MissionMark />}
+                <p className="text-sm">
+                  {busy ? "Preview will appear after checks pass." : "Your live preview will appear here."}
+                </p>
               </div>
             )}
-            {view !== "activity" && busy && !html && <BusyCanvas activity={activity} />}
+            {isOs && view !== "activity" && busy && !html && <BusyCanvas activity={activity} />}
             {html && view === "preview" && isOs && (
               <div className="flex h-full w-full items-stretch justify-center overflow-auto bg-secondary/40 p-4 sm:p-6">
                 <OsDeviceFrame

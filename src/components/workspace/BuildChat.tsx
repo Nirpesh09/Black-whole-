@@ -6,6 +6,7 @@ import { summaryFromParts } from "@/lib/agent-run-summary";
 import { WorkspaceActions } from "./WorkspaceActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
+import { MissionMark } from "./MissionControlStatus";
 import { NormalRunTimeline } from "./NormalRunTimeline";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
@@ -70,10 +71,6 @@ import {
 type AnyPart = any;
 
 export type BuiltSite = { html: string; files: { path: string; content: string }[] };
-
-function OrbitMark() {
-  return <span className="bw-orbit" aria-hidden="true"><i /></span>;
-}
 
 function Bubble({
   normalMotion,
@@ -237,7 +234,6 @@ function Bubble({
         {streaming && normalMotion ? null : streaming ? (
           <motion.div
             key="live"
-            className={normalMotion ? "bw-work-panel" : undefined}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -5 }}
@@ -262,16 +258,15 @@ function Bubble({
               }}
               className="mb-1 flex w-full items-center gap-2 border border-border bg-background px-2.5 py-1.5 text-left text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
             >
-              {normalMotion ? <OrbitMark /> : cardOpen ? (
+              {cardOpen ? (
                 <ChevronUp className="h-3.5 w-3.5 shrink-0" />
               ) : (
                 <ChevronDown className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>{normalMotion ? "Agent activity" : cardOpen ? "Hide agent work" : "Show agent work"}</span>
+              <span>{cardOpen ? "Hide agent work" : "Show agent work"}</span>
               <span className="agent-live-chip" data-live="false">
                 {liveActivity.steps.length} step{liveActivity.steps.length === 1 ? "" : "s"}
               </span>
-              {normalMotion && <ChevronDown className="bw-work-chevron" aria-hidden="true" />}
             </button>
             <LiveRun parts={parts} streaming={streaming} startedAt={startedAt} timelineFallback reasoningShownElsewhere avatarType={botAvatarType} collapsed={!cardOpen} />
           </motion.div>
@@ -878,7 +873,7 @@ export function BuildChat({
                   size={96}
                   type={heroAvatar.type}
                   seed={heroAvatar.seed}
-                /> : <div className="mission-welcome-art" aria-hidden="true"><span className="mission-orb"><i /><b /></span></div>}
+                /> : <div className="mission-welcome-art" aria-hidden="true"><MissionMark /></div>}
                 {templateId ? (
                   <>
                     <h3 className="mt-4 font-display text-base font-semibold">

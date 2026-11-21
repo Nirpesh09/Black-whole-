@@ -87,14 +87,21 @@ export function NormalRunTimeline({
           .join(" ")
       : activeRow?.label) ||
     "Waiting for the next activity update";
+  const actionKey = waiting ?? activeTool?.id ?? activeRow?.key ?? "between-actions";
   const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
   return (
     <div className="bw-sequence">
       {live && (
-        <div className="bw-now" role="status">
+        <div
+          className="bw-now"
+          data-running={Boolean(!waiting && (activeTool || activeRow))}
+          role="status"
+        >
           <span className="bw-now-tag">Now</span>
-          <div>
-            <strong>{nowLabel}</strong>
+          <div className="bw-now-content">
+            <strong className="bw-now-action" key={actionKey}>
+              {nowLabel}
+            </strong>
             {waiting && lastEvent && <p>Last update · {lastEvent}</p>}
           </div>
         </div>

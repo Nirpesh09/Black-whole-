@@ -42,7 +42,7 @@ function AgentCommandsDocs() {
           ["Inspect and plan", "Ask for a project map or references to a component. Use Plan mode to review a proposed change."],
           ["Build and debug", "Ask for a targeted edit. The agent can read files, apply patches, diagnose errors and run checks. Shell commands, package installs and executable tests need a configured project machine."],
           ["Delegate reviews", "Use Agent Team for implementation, experience and verification reviews. Specialists return findings to the lead, which owns file edits."],
-          ["Inspect a run", "Activity shows task assignments and tool results. The core animates while work is active and its second ring moves during specialist review. Reduced-motion preferences disable the motion."],
+          ["Inspect a run", "Activity shows task assignments and tool results. The Mission Control mark breathes while a run is active and settles when it pauses or finishes. Reduced-motion preferences disable the motion."],
           ["Preview and verify", "Read which checks actually ran. Browser interaction and screenshot capture require an available browser. A passing static check alone cannot establish that a customer journey works."],
           ["Resume work", "Runs labeled Server worker can continue after the tab closes when the deployment has the worker configured. Reopen the same project to see its saved state."],
           ["Review and release", "Review file changes and checkpoints before restoring or publishing. GitHub sync requires a connected repository. Publishing is a separate action."],

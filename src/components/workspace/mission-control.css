@@ -1,5 +1,5 @@
 .mission-control {
-  --mission-accent: #b398ff;
+  --mission-accent: #ffc095;
   display: flex;
   flex: none;
   align-items: center;
@@ -34,36 +34,79 @@
   line-height: 1.2;
 }
 .mission-orb {
-  display: inline-grid;
+  --orb-light: color-mix(in srgb, var(--mission-accent, #ffc095) 75%, transparent);
   position: relative;
+  isolation: isolate;
+  display: inline-grid;
   place-items: center;
   flex: none;
   width: 2.8rem;
   height: 2.8rem;
+  color: var(--mission-accent, #ffc095);
 }
-.mission-orb::before,
-.mission-orb i,
-.mission-orb b {
-  content: "";
+.mission-orb > span {
+  pointer-events: none;
   position: absolute;
   border-radius: 50%;
 }
-.mission-orb::before {
-  inset: 21%;
-  background: radial-gradient(circle at 38% 33%, #241a38 0, #09060e 55%, var(--mission-accent) 92%);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--mission-accent) 48%, transparent);
+.mission-orb-light {
+  inset: -18%;
+  background: radial-gradient(ellipse, var(--orb-light), transparent 69%);
+  opacity: 0.24;
 }
-.mission-orb i,
-.mission-orb b {
-  inset: 33% 0;
-  transform: rotate(-28deg);
-  border: 1px solid var(--mission-accent);
-  border-top-color: transparent;
+.mission-orb-disc {
+  inset: 18%;
+  background: radial-gradient(circle, #100c0d 42%, #241715 59%, var(--orb-light) 72%);
+  box-shadow: 0 0 0 1px #ffd1af26;
 }
-.mission-orb b {
-  inset: 28% 4%;
-  transform: rotate(52deg);
-  opacity: 0.44;
+.mission-orb-ring {
+  inset: 16% 0;
+  transform: rotate(-26deg) scaleY(0.41);
+  background: conic-gradient(
+    from 30deg,
+    #6b393122,
+    var(--orb-light) 20%,
+    #ffe2bf 29%,
+    #b26747 43%,
+    #54302455 56%,
+    #b2674780 80%,
+    var(--orb-light)
+  );
+  mask: radial-gradient(
+    ellipse closest-side,
+    transparent 84%,
+    #000 93%,
+    #000 98%,
+    transparent 100%
+  );
+}
+.mission-orb-center {
+  inset: 25%;
+  background: radial-gradient(circle at 40% 34%, #201718, #0c090c 76%);
+  box-shadow:
+    inset 0 1px 0 #fff1,
+    0 0 7px #180d1070;
+}
+.mission-orb-outcome {
+  position: relative;
+  width: 36%;
+  height: 36%;
+}
+.mission-control[data-active="true"] {
+  --breath-scale: 1.16;
+  --breath-opacity: 0.64;
+}
+.mission-control[data-motion="plan"],
+.mission-control[data-motion="understand"] {
+  --breath-scale: 1.23;
+  --breath-opacity: 0.78;
+}
+.mission-control[data-motion="delegating"] {
+  --breath-scale: 1.2;
+  --breath-opacity: 0.72;
+}
+.mission-control[data-motion="waiting"] .mission-orb {
+  opacity: 0.64;
 }
 .mission-task {
   flex: 1;
@@ -94,7 +137,8 @@
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
-  background: var(--mission-accent);
+  background: currentColor;
+  color: var(--mission-accent);
 }
 @media (max-width: 640px) {
   .mission-control {
@@ -112,32 +156,42 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mission-control[data-planning="true"] .mission-orb::before {
-    animation: mission-breathe 2.8s ease-in-out infinite;
+  .mission-orb,
+  .mission-control-status {
+    transition:
+      color 300ms ease,
+      border-color 300ms ease,
+      opacity 300ms ease;
   }
-  .mission-control[data-active="true"] .mission-orb i {
-    animation: mission-precess 5s ease-in-out infinite alternate;
+  /* Only the light breathes. The core, ring and status remain anchored. */
+  .mission-control[data-active="true"] .mission-orb-light {
+    animation: mission-breathe 3s cubic-bezier(0.45, 0, 0.34, 1) infinite;
   }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .mission-control[data-delegating="true"] .mission-orb b {
-    animation: mission-delegate 2.6s ease-in-out infinite alternate;
+  .mission-control[data-visible="false"] .mission-orb-light {
+    animation-play-state: paused;
   }
-}
-@keyframes mission-delegate {
-  to {
-    transform: rotate(72deg) scaleX(1.12);
-    opacity: 0.85;
+  .mission-orb-outcome {
+    animation: mission-resolve 280ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
   }
 }
 @keyframes mission-breathe {
-  50% {
-    transform: scale(1.12);
-    opacity: 0.82;
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.32;
+  }
+  46% {
+    transform: scale(var(--breath-scale));
+    opacity: var(--breath-opacity);
   }
 }
-@keyframes mission-precess {
+@keyframes mission-resolve {
+  from {
+    transform: scale(0.78);
+    opacity: 0;
+  }
   to {
-    transform: rotate(-8deg) scaleY(0.7);
+    transform: scale(1);
+    opacity: 1;
   }
 }

@@ -45,7 +45,7 @@ npx --no-install tsc --noEmit
 npm run build
 ```
 
-The queue check accepts `PGLITE_MODULE` pointing to an installed PGlite module. The browser fixture checks 360, 390 and 1280 px widths and reduced motion. Set `STUDIO_SCREENSHOT` to a PNG path to capture the activity view. Set `STUDIO_MOTION_DIR` to an existing directory to capture 24 planning frames.
+The queue check accepts `PGLITE_MODULE` pointing to an installed PGlite module. The browser fixture checks 360, 390 and 1280 px widths and reduced motion. Set `STUDIO_SCREENSHOT` to a PNG path to capture the activity view. Set `STUDIO_MOTION_DIR` to an existing directory to capture 60 frames of the three-second planning breath.
 
 ## Configuration and rollback
 

@@ -34,8 +34,7 @@
 .studio-workspace [data-normal-motion] {
   --bw-ember: var(--studio-accent);
 }
-.studio-workspace .bw-log,
-.studio-workspace .bw-work-panel {
+.studio-workspace .bw-log {
   background: #131b20;
   border-color: #8ce4dc22;
   box-shadow: 0 8px 28px #00000012;
@@ -119,7 +118,7 @@
 .mission-skills ul { list-style: none; padding: 0; margin: .75rem 0 0; }
 .mission-skills li + li { margin-top: .6rem; }
 .mission-skills p { color: var(--muted-foreground); font-size: .8rem; }
-.mission-welcome-art { display: grid; place-items: center; margin: auto; width: 8rem; height: 6rem; background: radial-gradient(ellipse, #8d5acc30, transparent 70%); }
+.mission-welcome-art { display: grid; place-items: center; margin: auto; width: 8rem; height: 6rem; }
 .mission-welcome-art .mission-orb { width: 5rem; height: 5rem; --mission-accent: #f0aa76; }
 .mission-starters { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-block: 1.25rem; }
 .mission-starters button { border: 1px solid var(--border); border-radius: .65rem; background: var(--card); padding: .55rem .75rem; font-size: .78rem; }
