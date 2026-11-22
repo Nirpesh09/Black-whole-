@@ -11,7 +11,12 @@
 // lives in own-model.server.ts.
 export type OwnModelId = "bw-glm-9b" | "bw-qwen-7b";
 
-export type OwnModelSelection = "auto" | OwnModelId;
+/**
+ * `auto` and the house models are the normal picks. A connected CLI adds
+ * `connection:<id>:<model>` ids (the BYOK lane), so the union stays open for
+ * those while keeping the literal completions above.
+ */
+export type OwnModelSelection = "auto" | OwnModelId | (string & {});
 
 export const OWN_MODEL_OPTIONS: { id: OwnModelSelection; label: string }[] = [
   { id: "auto", label: "Auto" },

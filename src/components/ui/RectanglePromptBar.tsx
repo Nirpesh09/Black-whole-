@@ -5,6 +5,11 @@ import { useBuildPreferences, type BuildMode, type ReasoningLevel } from "@/hook
 import { cn } from "@/lib/utils";
 import { ReasoningSwitch } from "@/components/agent/ReasoningSwitch";
 import { OWN_MODEL_OPTIONS, type OwnModelSelection } from "@/lib/own-model";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listCliConnections } from "@/lib/cli-connections.functions";
+import { CliConnect } from "@/components/agent/CliConnect";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { OS_KINDS, type OsKind } from "@/lib/os-mode";
 
 // Rectangle-only prompt bar — one design everywhere a prompt is typed.
@@ -143,6 +148,21 @@ export function RectanglePromptBar({
   className,
 }: RectanglePromptBarProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Owner-only: models from a connected Codex/Antigravity CLI join the picker
+  // as `connection:<id>:<model>` — the BYOK lane, billed to the owner's own
+  // subscription instead of the house keys.
+  const listCli = useServerFn(listCliConnections);
+  const { data: cliConnections = [], refetch: refetchCli } = useQuery({
+    queryKey: ["cliConnections", "promptbar"],
+    queryFn: () => listCli(),
+    enabled: !!showModelPicker,
+    retry: false,
+  });
+  const cliOptions: { id: OwnModelSelection; label: string }[] = cliConnections.flatMap((c) =>
+    c.models.map((m) => ({ id: `connection:${c.id}:${m}` as OwnModelSelection, label: `${c.label} · ${m}` })),
+  );
+  const allModelOptions = [...OWN_MODEL_OPTIONS, ...cliOptions];
 
   const prefs = useBuildPreferences();
   const mode: BuildMode = modeOverride ?? prefs.mode;
@@ -509,13 +529,30 @@ export function RectanglePromptBar({
                   }
                   className="h-7 max-w-56 bg-transparent text-[12.5px] font-medium text-foreground focus:outline-none"
                 >
-                  {OWN_MODEL_OPTIONS.map((o) => (
+                  {allModelOptions.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.label}
                     </option>
                   ))}
                 </select>
               </label>
+            )}
+
+            {showModelPicker && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    title="Owner only — connect your own Codex or Antigravity CLI"
+                    className="flex h-8 shrink-0 items-center gap-1 border border-border/70 bg-muted/60 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    CLI
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="start" side="top" className="w-80 p-3">
+                  <CliConnect onChanged={() => refetchCli()} />
+                </PopoverContent>
+              </Popover>
             )}
 
             {/* Fable lives in the workspace header now (FableModelBar) —

@@ -16,7 +16,13 @@ import { useIdentity } from "@/components/identity/user-identity";
  * it once and the agent runs on that subscription — no house keys, and nothing
  * is charged to the account's credits.
  */
-export function CliConnect({ onModels }: { onModels?: (models: string[]) => void }) {
+export function CliConnect({
+  onModels,
+  onChanged,
+}: {
+  onModels?: (models: string[]) => void;
+  onChanged?: () => void;
+}) {
   const { isPro, isPremium } = useSubscription();
   const identity = useIdentity();
   const owner = identity.tier === "owner" || isPro || isPremium;
@@ -43,6 +49,7 @@ export function CliConnect({ onModels }: { onModels?: (models: string[]) => void
       setOpen(null);
       setToken("");
       qc.invalidateQueries({ queryKey: ["cliConnections"] });
+      onChanged?.();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not connect that CLI"),
   });
@@ -52,6 +59,7 @@ export function CliConnect({ onModels }: { onModels?: (models: string[]) => void
     onSuccess: () => {
       toast.success("Disconnected");
       qc.invalidateQueries({ queryKey: ["cliConnections"] });
+      onChanged?.();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not disconnect"),
   });
