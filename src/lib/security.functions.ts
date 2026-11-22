@@ -38,6 +38,14 @@ const credentials = z.object({
   displayName: z.string().trim().min(2).max(80).optional(),
   /** Cloudflare Turnstile token from the widget on the form. */
   turnstileToken: z.string().max(4096).optional(),
+  /**
+   * Set by the form when the Turnstile widget could not mount at all in the
+   * visitor's browser (blocked script, privacy/in-app browser, or Cloudflare's
+   * challenge host unreachable). Sign-UP may then proceed without a token,
+   * because the account is unusable until the emailed 6-digit code is entered
+   * and this path is capped far tighter. Sign-IN ignores this flag.
+   */
+  widgetUnavailable: z.boolean().optional(),
 });
 
 
@@ -77,15 +85,24 @@ export const signUpSecure = createServerFn({ method: "POST" })
     {
       const { verifyTurnstileToken, markVerifiedSession } = await import("./site-gate.server");
       const human = await verifyTurnstileToken(data.turnstileToken ?? "", ip);
-      if (!human) {
+      if (human) {
+        // Human check passed at sign-up: remember it once (signed cookie, 12h)
+        // so agent calls don't need a fresh challenge per request.
+        markVerifiedSession();
+      } else if (data.widgetUnavailable) {
+        // The widget never mounted, so no token could exist. Dead-ending the
+        // form here loses real sign-ups; instead let the account be created
+        // with a tighter per-network cap and an audit line. The account cannot
+        // be used until the emailed code is entered, and sign-IN still fails
+        // closed, so password guessing stays gated by Turnstile.
+        if (await ipRateLimited(ip, 2, 60)) return { ok: false, error: TOO_MANY };
+        console.warn("[auth] sign-up without turnstile token (widget unavailable)", { ip });
+      } else {
         return {
           ok: false,
           error: "Security check failed. Complete the Cloudflare check and try again.",
         };
       }
-      // Human check passed at sign-up: remember it once (signed cookie, 12h)
-      // so agent calls don't need a fresh challenge per request.
-      markVerifiedSession();
     }
 
     // Sign-up is rate limited per network so one machine cannot mint accounts.

@@ -251,6 +251,11 @@ type ModalStatus = 'closed' | 'loading' | 'error' | 'success' | 'emailconfirm' |
 export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }) {
   const navigate = useNavigate();
   const [humanToken, setHumanToken] = useState("");
+  // The Turnstile widget never mounted (blocked script, privacy browser,
+  // in-app browser, or Cloudflare's challenge host unreachable). The check
+  // cannot be completed in that browser, so every sign-up path stays open
+  // instead of dead-ending the form.
+  const [widgetUnavailable, setWidgetUnavailable] = useState(false);
   // Turnstile tokens are single use: a new widget per attempt.
   const [humanKey, setHumanKey] = useState(0);
   const runSignUp = useServerFn(signUpSecure);
@@ -303,7 +308,8 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const humanOk = alreadyVerified || humanToken !== "" || gateNeedsCheck === false;
+  const humanOk =
+    alreadyVerified || humanToken !== "" || gateNeedsCheck === false || widgetUnavailable;
 
   /**
    * Validate the current checkbox token exactly once and remember the
@@ -315,6 +321,11 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
   const ensureHumanVerified = useCallback(async (): Promise<boolean> => {
     if (alreadyVerified) return true;
     if (gateNeedsCheck === false) return true;
+    // The widget could not render, so there is no token to validate. Google
+    // and GitHub both return a provider-verified address, which is a stronger
+    // identity signal than the checkbox; blocking them here only locks real
+    // people out of their own sign-up.
+    if (widgetUnavailable) return true;
     const token = humanToken;
     if (!token) return false;
     if (verifiedTokenRef.current === token) return true;
@@ -331,7 +342,7 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     setHumanToken("");
     setHumanKey((k) => k + 1);
     return false;
-  }, [alreadyVerified, gateNeedsCheck, humanToken, runVerifyVisitor]);
+  }, [alreadyVerified, gateNeedsCheck, humanToken, widgetUnavailable, runVerifyVisitor]);
 
   // Google ID-token sign-in state. The official Google button is rendered
   // invisibly over the styled button below: a real tap on it opens Google's
@@ -574,7 +585,14 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
     setModalStatus('loading');
     try {
       const result = mode === "signup"
-        ? await runSignUp({ data: { email: email.trim(), password, turnstileToken: humanToken } })
+        ? await runSignUp({
+            data: {
+              email: email.trim(),
+              password,
+              turnstileToken: humanToken,
+              widgetUnavailable,
+            },
+          })
         : await runSignIn({ data: { email: email.trim(), password, turnstileToken: humanToken } });
       if (!result.ok) {
         setModalErrorMessage(typeof result.error === "string" && result.error ? result.error : "Authentication failed. Please try again.");
@@ -903,7 +921,12 @@ export function GlassAuth({ redirectTo = "/dashboard" }: { redirectTo?: string }
                     is remembered for 12h. Hidden when this browser is already
                     verified. */}
                 {!alreadyVerified && (
-                  <HumanCheck key={humanKey} siteKey={gateSiteKey} onToken={setHumanToken} />
+                  <HumanCheck
+                    key={humanKey}
+                    siteKey={gateSiteKey}
+                    onToken={setHumanToken}
+                    onWidgetUnavailable={() => setWidgetUnavailable(true)}
+                  />
                 )}
 
                 <form onSubmit={handleFinalSubmit} className="w-[300px] space-y-6">

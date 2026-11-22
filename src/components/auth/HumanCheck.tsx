@@ -64,11 +64,19 @@ function loadTurnstile(): Promise<void> {
 export function HumanCheck({
   siteKey,
   onToken,
+  onWidgetUnavailable,
   theme = "dark",
 }: {
   // null = config still loading (parent is fetching); "" = not configured.
   siteKey: string | null;
   onToken: (token: string) => void;
+  /**
+   * Called once the check is genuinely unavailable in this browser (script
+   * blocked or the widget never mounted), and again if the visitor chooses
+   * to continue without it. The parent uses this to keep the sign-up paths
+   * open; without it a blocked Cloudflare script locks the whole form.
+   */
+  onWidgetUnavailable?: () => void;
   theme?: "dark" | "light" | "auto";
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -97,12 +105,14 @@ export function HumanCheck({
       if (scriptState.current === "loaded" || scriptState.current === "failed") {
         setFailed(true);
         onToken("");
+        onWidgetUnavailable?.();
         return;
       }
       checks += 1;
       if (checks >= 3) {
         setFailed(true);
         onToken("");
+        onWidgetUnavailable?.();
         return;
       }
       timer = window.setTimeout(checkWidget, 5000);
@@ -138,8 +148,11 @@ export function HumanCheck({
       })
       .catch(() => {
         scriptState.current = "failed";
-        if (!cancelled) setFailed(true);
-        onToken("");
+        if (!cancelled) {
+          setFailed(true);
+          onToken("");
+          onWidgetUnavailable?.();
+        }
       });
     return () => {
       cancelled = true;
@@ -188,6 +201,12 @@ export function HumanCheck({
           >
             Try the security check again
           </button>
+          {onWidgetUnavailable ? (
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              You can still continue below — Google, GitHub, or email with a
+              verification code.
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className="mt-1 text-center text-[11px] text-muted-foreground">
