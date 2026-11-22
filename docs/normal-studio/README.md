@@ -24,9 +24,9 @@ This record covers the normal website and app builder on branch `codex/normal-ag
 
 The fixture uses Chromium, the Studio composer, background hook, worker HTTP handler and static checker. It substitutes authentication, database, billing, provider, file tool and preview hosting. The run tests provide no measurement of hosted provider reliability or live credit costs. The PostgreSQL queue check uses PGlite with simulated HTTP delivery and scheduling.
 
-[Desktop activity screenshot](activity.png) · [Planning breath](planning.webm) · [Tool transition](tool-transition.webm)
+[Desktop activity screenshot](activity.png) · [Planning breath](planning.webm) · [Tool transition](tool-transition.webm) · [Preview sweep](preview-motion.webm)
 
-The motion check holds the Mission Control mark in place while its glow breathes. It verifies that the Now card stays mounted as tools change and as the reply arrives, and that an open execution log stays open after settlement. Queue, failure, hidden-tab and reduced-motion cases check the appropriate pause or stop behavior.
+The motion check verifies that the visible Now card takes over the breathing glow while a tool runs and hands it back to Mission Control when it leaves the viewport. A confirmed tool start creates one sweep in the pending preview. The Now card and its open execution log stay in place through tool changes and settlement. Queue, failure, hidden-tab, and reduced-motion cases check when animation pauses or stops.
 
 ## Reproduce checks
 
@@ -47,7 +47,7 @@ npx --no-install tsc --noEmit
 npm run build
 ```
 
-The queue check accepts `PGLITE_MODULE` pointing to an installed PGlite module. The browser fixture checks 360, 390 and 1280 px widths and reduced motion. Set `STUDIO_SCREENSHOT` to a PNG path to capture the activity view. Set `STUDIO_MOTION_DIR` to an existing directory to capture 60 frames of the three-second planning breath.
+The queue check accepts `PGLITE_MODULE` pointing to an installed PGlite module. The browser fixture checks 360, 390 and 1280 px widths and reduced motion. Set `STUDIO_SCREENSHOT` to a PNG path to capture the activity view. Set `STUDIO_MOTION_DIR` to an existing directory to capture the planning, tool, and preview animations at 20 frames per second.
 
 ## Configuration and rollback
 

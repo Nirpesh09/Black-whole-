@@ -1,5 +1,7 @@
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import { MissionControlStatus, MissionMark } from "@/components/workspace/MissionControlStatus";
+import { NormalPreviewWork } from "@/components/workspace/NormalPreviewWork";
+import type { NormalToolAction } from "@/components/workspace/NormalRunTimeline";
 import { RunSummaryCard } from "@/components/workspace/RunSummaryCard";
 import { summaryFromParts } from "@/lib/agent-run-summary";
 import "@/components/workspace/workspace-studio.css";
@@ -57,7 +59,7 @@ import { ConsolePanel } from "@/components/agent/run/ConsolePanel";
 import { AgentCore } from "@/components/agent/AgentCore";
 import { BusyCanvas } from "@/components/agent/run/BusyCanvas";
 import type { Activity } from "@/components/agent/activity";
-import { PHASE_HUE, PHASE_LABEL } from "@/lib/agent-phase";
+import { PHASE_HUE } from "@/lib/agent-phase";
 import {
   Dialog,
   DialogContent,
@@ -149,6 +151,7 @@ function Workspace() {
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [runStep, setRunStep] = useState<string>();
+  const [toolAction, setToolAction] = useState<NormalToolAction>();
   const [outcome, setOutcome] = useState<MissionRunOutcome | null>(null);
   const [xrayOn, setXrayOn] = useState(false);
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
@@ -345,6 +348,7 @@ function Workspace() {
     <div
       className={`agent-black workspace-root studio-workspace relative flex h-[100dvh] flex-col overflow-hidden bg-background`}
       data-mission-workspace={!isOs ? "" : undefined}
+      data-normal-preview-full={!isOs && previewFull ? "" : undefined}
     >
       {isOs && <div aria-hidden className="fx-aurora" />}
       <LiveClock />
@@ -527,6 +531,7 @@ function Workspace() {
             activityOpen={view === "activity"}
             onBusyChange={onBusyChange}
             onStepChange={setRunStep}
+            onToolActionChange={setToolAction}
             onOutcomeChange={setOutcome}
             onVerifiedEdit={onVerifiedEdit}
             onActivityChange={(next, parts) => {
@@ -733,15 +738,20 @@ function Workspace() {
                 </p>
               </div>
             )}
-            {view !== "activity" && !html && (!busy || !isOs) && (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-                {isOs ? <AgentCore state="idle" size={72} /> : <MissionMark />}
-                <p className="text-sm">
-                  {busy ? "Preview will appear after checks pass." : "Your live preview will appear here."}
-                </p>
-              </div>
+            {view !== "activity" && !html && (
+              busy && isOs ? (
+                <BusyCanvas activity={activity} />
+              ) : busy && view === "preview" ? (
+                <NormalPreviewWork activity={activity} step={runStep} toolAction={toolAction} />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
+                  {isOs ? <AgentCore state="idle" size={72} /> : <MissionMark />}
+                  <p className="text-sm">
+                    {busy ? "Preview will appear after checks pass." : "Your live preview will appear here."}
+                  </p>
+                </div>
+              )
             )}
-            {isOs && view !== "activity" && busy && !html && <BusyCanvas activity={activity} />}
             {html && view === "preview" && isOs && (
               <div className="flex h-full w-full items-stretch justify-center overflow-auto bg-secondary/40 p-4 sm:p-6">
                 <OsDeviceFrame
@@ -765,8 +775,8 @@ function Workspace() {
               <div
                 className={
                   device === "desktop"
-                    ? "h-full w-full"
-                    : "workspace-scroll flex h-full w-full justify-center overflow-auto bg-secondary/40 py-6"
+                    ? "normal-preview-surface h-full w-full"
+                    : "normal-preview-surface workspace-scroll flex h-full w-full justify-center overflow-auto bg-secondary/40 py-6"
                 }
               >
                 <div

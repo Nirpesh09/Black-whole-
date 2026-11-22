@@ -4,13 +4,17 @@ import { createRoot } from "react-dom/client";
 import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 
 import { MissionControlStatus } from "@/components/workspace/MissionControlStatus";
+import { NormalPreviewWork } from "@/components/workspace/NormalPreviewWork";
+import type { NormalToolAction } from "@/components/workspace/NormalRunTimeline";
 import type { Activity } from "@/components/agent/activity";
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
 function StudioFixture() {
+  const showPreviewWork = new URLSearchParams(location.search).has("preview-work");
   const [site, setSite] = useState<BuiltSite | null>(null);
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState<Activity>();
   const [step, setStep] = useState<string>();
+  const [toolAction, setToolAction] = useState<NormalToolAction>();
   const [outcome, setOutcome] = useState<MissionRunOutcome | null>(null);
   return (
     <main
@@ -30,10 +34,21 @@ function StudioFixture() {
         onBusyChange={setBusy}
         onActivityChange={setActivity}
         onStepChange={setStep}
+        onToolActionChange={setToolAction}
         onOutcomeChange={setOutcome}
       />
+      {showPreviewWork && busy && !site && (
+        <div style={{ height: 150, flexShrink: 0 }}>
+          <NormalPreviewWork activity={activity ?? null} step={step} toolAction={toolAction} />
+        </div>
+      )}
       {site && (
-        <iframe title="Verified fixture preview" sandbox="allow-scripts" srcDoc={site.html} />
+        <iframe
+          className={showPreviewWork ? "normal-preview-surface" : undefined}
+          title="Verified fixture preview"
+          sandbox="allow-scripts"
+          srcDoc={site.html}
+        />
       )}
     </main>
   );

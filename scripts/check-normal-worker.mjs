@@ -328,6 +328,7 @@ try {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const origin = "http://127.0.0.1:" + server.address().port;
+  const previewStudioUrl = origin + "?studio&preview-work";
   browser = await chromium.launch({
     executablePath:
       process.env.CHROMIUM_PATH ||
@@ -341,7 +342,7 @@ try {
   });
   page.on("pageerror", (e) => console.error("Page:", e.message));
   page.setDefaultTimeout(6000);
-  await page.goto(origin + "?studio");
+  await page.goto(previewStudioUrl);
   const composer = page.getByPlaceholder("Ask Black Whole to build or change anything…");
   await page.getByText("Earlier answer", { exact: true }).waitFor();
   await composer.fill(prompt);
@@ -356,7 +357,11 @@ try {
             .flatMap((orb) => orb.getAnimations({ subtree: true }))
             .filter((animation) => animation.effect.getTiming().iterations === Infinity).length,
       );
+  const animationName = (element) => element.evaluate((el) => getComputedStyle(el).animationName);
   await page.locator('.mission-control[data-motion="waiting"]').waitFor();
+  const pendingPreview = page.locator('.normal-preview-work-window[data-active="false"]');
+  await pendingPreview.getByText("Queued", { exact: true }).waitFor();
+  assert.equal(await page.locator(".normal-preview-work-trace").count(), 0);
   assert.equal(await orbAnimations(page), 0, "The queued mark stays still");
   await page.close();
   assert.ok(job && !release);
@@ -472,10 +477,40 @@ try {
       .getByText(/index.html/)
       .waitFor();
 
-    await page.goto(origin + "?studio");
+    await page.goto(previewStudioUrl);
     await page.locator(".bw-now").getByText("Reading index.html").waitFor();
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    assert.equal(await orbAnimations(page), 1, "An active tool keeps a single breath");
+    const liveCard = page.locator(".bw-now");
+    const liveLight = liveCard.locator(".mission-orb-light");
+    const headerLight = page.locator(".mission-control .mission-orb-light");
+    const trace = page.locator(".normal-preview-work-trace");
+
+    await liveCard.scrollIntoViewIfNeeded();
+    await page.locator('.bw-now[data-live-glow="true"]').waitFor();
+    assert.equal(await animationName(liveLight), "mission-breathe");
+    assert.equal(await animationName(headerLight), "none");
+    assert.equal(await orbAnimations(page), 1, "A visible tool owns the single repeating breath");
+
+    const scroller = page.locator(".workspace-scroll").filter({ has: liveCard });
+    await scroller.evaluate((el) => {
+      el.style.paddingTop = "1200px";
+      el.scrollTop = 0;
+    });
+    await page.locator('.bw-now[data-live-glow="false"]').waitFor({ state: "attached" });
+    assert.equal(await animationName(headerLight), "mission-breathe");
+    assert.equal(await orbAnimations(page), 1, "The header picks up the breath out of view");
+    await scroller.evaluate((el) => el.style.removeProperty("padding-top"));
+    await liveCard.scrollIntoViewIfNeeded();
+    await page.locator('.bw-now[data-live-glow="true"]').waitFor();
+    assert.equal(await animationName(liveLight), "mission-breathe");
+    const workspace = page.locator("[data-mission-workspace]");
+    await workspace.evaluate((el) => el.setAttribute("data-normal-preview-full", ""));
+    assert.equal(await orbAnimations(page), 0, "Full screen preview stops the covered chat glow");
+    await workspace.evaluate((el) => el.removeAttribute("data-normal-preview-full"));
+    const preview = page.locator('.normal-preview-work-window[data-active="true"]');
+    await preview.getByText("Reading index.html", { exact: true }).waitFor();
+    assert.equal(await animationName(trace), "normal-preview-trace");
+    const readingTrace = await trace.elementHandle();
     assert.equal(await page.locator(".bw-now").count(), 1);
     assert.equal(await page.getByText(prompt, { exact: true }).count(), 1);
     await page.getByText("Latest run activity", { exact: false }).click();
@@ -484,13 +519,30 @@ try {
     const nowCard = await page.locator(".bw-now").elementHandle();
     const readLabel = await page.locator(".bw-now-action").elementHandle();
     stream({ type: "tool-output-available", toolCallId: "read1", output: { ok: true } });
-    stream({ type: "tool-input-available", toolCallId: "check1", toolName: "run_checks", input: {} });
+    stream({
+      type: "tool-input-available",
+      toolCallId: "check1",
+      toolName: "run_checks",
+      input: {},
+    });
     await tick(1700);
     stream({ type: "data-ping" });
     const checkLabel = page.locator(".bw-now-action").filter({ hasText: "Checking project files" });
     await checkLabel.waitFor();
-    assert.equal(await nowCard.evaluate((el) => el.isConnected), true, "The Now card stays mounted");
-    assert.equal(await readLabel.evaluate((el) => el.isConnected), false, "Only the action changes");
+    await preview.getByText("Checking project files", { exact: true }).waitFor({ timeout: 6000 });
+    assert.equal(await readingTrace.evaluate((el) => el.isConnected), false);
+    await readingTrace.dispose();
+    assert.equal(await animationName(trace), "normal-preview-trace", "A new tool earns one trace");
+    assert.equal(
+      await nowCard.evaluate((el) => el.isConnected),
+      true,
+      "The Now card stays mounted",
+    );
+    assert.equal(
+      await readLabel.evaluate((el) => el.isConnected),
+      false,
+      "Only the action changes",
+    );
     assert.equal(
       await checkLabel.evaluate(
         (el) =>
@@ -502,22 +554,30 @@ try {
     );
     assert.equal(await orbAnimations(page), 1, "Changing tools does not add another breath");
     if (process.env.STUDIO_MOTION_DIR) {
-      for (let frame = 0; frame < 8; frame++) {
-        await checkLabel.evaluate((el, time) => {
-          const [entrance] = el.getAnimations();
-          entrance.pause();
-          entrance.currentTime = time;
-        }, frame * 30);
-        await page.locator(".bw-now").screenshot({
-          path: path.join(
-            process.env.STUDIO_MOTION_DIR,
-            `action-${String(frame).padStart(2, "0")}.png`,
-          ),
-        });
+      function framePath(prefix, frame) {
+        return path.join(
+          process.env.STUDIO_MOTION_DIR,
+          `${prefix}-${String(frame).padStart(2, "0")}.png`,
+        );
+      }
+      for (let frame = 0; frame < 16; frame++) {
+        for (const [locator, file] of [
+          [liveCard, "action"],
+          [preview, "preview"],
+        ]) {
+          await locator.evaluate((el, time) => {
+            for (const animation of el.getAnimations({ subtree: true })) {
+              animation.pause();
+              animation.currentTime = time;
+            }
+          }, frame * 50);
+          await locator.screenshot({ path: framePath(file, frame) });
+        }
       }
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await checkLabel.evaluate((el) => getComputedStyle(el).animationName), "none");
+    assert.equal(await animationName(trace), "none", "The preview stays still with reduced motion");
     assert.equal(await orbAnimations(page), 0, "Reduced motion keeps the active tools still");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await readLabel.dispose();
@@ -537,6 +597,7 @@ try {
         .getByRole("button", { name: "Pack order" });
       await pack.click({ timeout: 12000 });
       await page.frameLocator("iframe").getByRole("button", { name: "Packed" }).waitFor();
+      assert.equal(await page.locator(".normal-preview-work").count(), 0);
     }
     assert.deepEqual(ledger, {
       reserve: 1,
@@ -556,6 +617,11 @@ try {
     assert.equal(await page.getByRole("list", { name: "Execution events" }).isVisible(), true);
     await nowCard.dispose();
     assert.equal(await orbAnimations(page), 0, "A settled run has no repeating motion");
+    assert.equal(
+      await animationName(page.locator(".bw-now .mission-orb-ring")),
+      "mission-ring-settle",
+    );
+    assert.equal(await page.locator(".normal-preview-work-trace").count(), 0);
     await page.close();
     page = await browser.newPage();
     await page.goto(origin);
@@ -577,7 +643,9 @@ try {
     await failedPage.getByText(/provider and available balance/).waitFor();
     assert.equal(await failedPage.getByText(prompt, { exact: true }).count(), 1);
     assert.equal(await failedPage.locator(".bw-now-tag").count(), 0);
-    await failedPage.locator('.mission-control[data-motion="failed"] .mission-orb-outcome').waitFor();
+    await failedPage
+      .locator('.mission-control[data-motion="failed"] .mission-orb-outcome')
+      .waitFor();
     assert.equal(await orbAnimations(failedPage), 0, "A failed run stops breathing");
   }
 } finally {

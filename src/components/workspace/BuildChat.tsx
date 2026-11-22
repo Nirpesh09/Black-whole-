@@ -6,7 +6,7 @@ import { WorkspaceActions } from "./WorkspaceActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
 import { MissionMark, missionWaitLabel } from "./MissionControlStatus";
-import { NormalRunTimeline } from "./NormalRunTimeline";
+import { activeNormalTool, NormalRunTimeline, type NormalToolAction } from "./NormalRunTimeline";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -347,6 +347,7 @@ export function BuildChat({
   activityOpen,
   onBusyChange,
   onStepChange,
+  onToolActionChange,
   onOutcomeChange,
   onVerifiedEdit,
   onActivityChange,
@@ -368,6 +369,7 @@ export function BuildChat({
   activityOpen?: boolean;
   onBusyChange?: (busy: boolean) => void;
   onStepChange?: (step: string | undefined) => void;
+  onToolActionChange?: (action: NormalToolAction | undefined) => void;
   onOutcomeChange?: (outcome: MissionRunOutcome | null) => void;
   onVerifiedEdit?: () => void;
   onActivityChange?: (activity: Activity, parts: AnyPart[]) => void;
@@ -474,6 +476,10 @@ export function BuildChat({
   const normalWait = missionWaitLabel(
     loadingReply ? "Loading reply" : status === "submitted" ? "Sending request…" :
       connectionIssue && activeRun ? "Reconnecting" : activeRun?.currentStep,
+  );
+  const toolAction = useMemo(
+    () => !isGame && !isOs && busy && !normalWait ? activeNormalTool(executionLog) : undefined,
+    [busy, executionLog, isGame, isOs, normalWait],
   );
   const watchedRunId = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -591,6 +597,9 @@ export function BuildChat({
   useEffect(() => {
     onStepChange?.(normalWait ?? activeRun?.currentStep);
   }, [activeRun?.currentStep, normalWait, onStepChange]);
+  useEffect(() => {
+    onToolActionChange?.(toolAction);
+  }, [onToolActionChange, toolAction]);
 
   useEffect(() => {
     onOutcomeChange?.(outcome);
@@ -954,6 +963,7 @@ export function BuildChat({
             activity={runActivity}
             live={Boolean(activeRun)}
             log={status === "submitted" ? [] : executionLog}
+            toolAction={toolAction}
             waiting={normalWait}
             outcome={busy || normalWait ? null : outcome}
           />

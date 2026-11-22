@@ -53,8 +53,8 @@
   background: color-mix(in oklab, var(--muted) 60%, transparent);
 }
 .bw-now .mission-orb {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.95rem;
+  height: 1.95rem;
 }
 .bw-now-tag {
   margin-inline-end: 0.5rem;
@@ -94,9 +94,11 @@
   z-index: -1;
   inset-block: 0;
   inset-inline-start: 0;
-  width: min(16rem, 85%);
+  width: min(19rem, 88%);
   pointer-events: none;
-  background: radial-gradient(ellipse at left center, var(--bw-halo), transparent 72%);
+  background:
+    radial-gradient(ellipse at left center, var(--bw-halo), transparent 69%),
+    radial-gradient(ellipse at 16% 14%, color-mix(in srgb, var(--bw-ember) 18%, transparent), transparent 59%);
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -110,7 +112,11 @@
     animation: bw-action-enter 220ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
   }
   .bw-now-highlight {
-    animation: bw-action-highlight 410ms ease-out both;
+    animation: bw-action-highlight 540ms cubic-bezier(0.2, 0.68, 0.36, 1) both;
+  }
+  .studio-workspace:has(.mission-control[data-visible="false"])
+    .bw-now :is(.bw-now-action, .bw-now-highlight) {
+    animation-play-state: paused;
   }
 }
 @keyframes bw-action-enter {
@@ -118,6 +124,7 @@
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes bw-action-highlight {
-  from { opacity: 0.85; transform: scaleX(0.88); }
-  to { opacity: 0; transform: scaleX(1); }
+  from { opacity: 0; transform: translateX(-7%); }
+  24% { opacity: 1; }
+  to { opacity: 0; transform: translateX(5%); }
 }

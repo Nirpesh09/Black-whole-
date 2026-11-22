@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
 import { missionPhaseLabel } from "@/lib/agent-phase";
@@ -22,11 +22,27 @@ const TOOL_ACTIONS: Record<string, string> = {
   browser_open: "Opening the browser",
 };
 
+export type NormalToolAction = { id: string; label: string };
+
+export function activeNormalTool(log: ExecutionEvent[]): NormalToolAction | undefined {
+  const event = log
+    .slice()
+    .reverse()
+    .find((entry) => !entry.kind && entry.status === "running");
+  if (!event || event.kind) return;
+  const label = TOOL_ACTIONS[event.tool] ?? event.tool.replaceAll("_", " ");
+  const path =
+    event.path ??
+    (["read_file", "write_file", "apply_patch"].includes(event.tool) ? "project files" : "");
+  return { id: event.id, label: path ? `${label} ${path}` : label };
+}
+
 export function NormalRunTimeline({
   parts,
   activity,
   live,
   log = [],
+  toolAction = activeNormalTool(log),
   waiting,
   outcome,
 }: {
@@ -34,10 +50,24 @@ export function NormalRunTimeline({
   activity: Activity;
   live: boolean;
   log?: ExecutionEvent[];
+  toolAction?: NormalToolAction;
   waiting?: string;
   outcome?: MissionRunOutcome | null;
 }) {
   const [expanded, setExpanded] = useState<boolean | null>(null);
+  const [markInView, setMarkInView] = useState(false);
+  const nowRef = useRef<HTMLDivElement>(null);
+  const showNow = Boolean(live || waiting || outcome);
+  useEffect(() => {
+    const card = nowRef.current;
+    if (!card || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setMarkInView(entry.intersectionRatio >= 0.6),
+      { threshold: 0.6 },
+    );
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [showNow]);
   const show = expanded ?? live;
   const reviews = new Map<TeamReview["id"], TeamReview>();
   for (const part of parts) {
@@ -76,34 +106,26 @@ export function NormalRunTimeline({
     }
   }
   const lastEvent = events[events.length - 1];
-  const activeTool = [...log].reverse().find((event) => !event.kind && event.status === "running");
   const activeRow = rows.find((row) => row.status === "running");
   const phase = activity.phase?.phase;
   const nowLabel =
     waiting ||
     (outcome && OUTCOME_LABEL[outcome]) ||
-    (activeTool && !activeTool.kind
-      ? [
-          TOOL_ACTIONS[activeTool.tool] ?? activeTool.tool.replaceAll("_", " "),
-          activeTool.path ??
-            (["read_file", "write_file", "apply_patch"].includes(activeTool.tool)
-              ? "project files"
-              : ""),
-        ]
-          .filter(Boolean)
-          .join(" ")
-      : activeRow?.label) ||
+    toolAction?.label ||
+    activeRow?.label ||
     (phase ? missionPhaseLabel(phase) : "Waiting for the next activity update");
   const actionKey =
-    waiting ?? outcome ?? activeTool?.id ?? activeRow?.key ?? phase ?? "between-actions";
-  const acting = live && !waiting && Boolean(activeTool || activeRow);
+    waiting ?? outcome ?? toolAction?.id ?? activeRow?.key ?? phase ?? "between-actions";
+  const acting = live && !waiting && Boolean(toolAction || activeRow);
   const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
   return (
     <div className="bw-sequence">
-      {(live || waiting || outcome) && (
+      {showNow && (
         <div
+          ref={nowRef}
           className="bw-now"
           data-running={acting}
+          data-live-glow={acting && markInView}
           data-outcome={outcome ?? undefined}
           data-waiting={Boolean(waiting)}
         >
