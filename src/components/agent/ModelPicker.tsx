@@ -7,6 +7,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useMe } from "@/hooks/use-me";
 import { WARP_MODELS, DEFAULT_MODEL_ID, findModel, canUseModel } from "@/lib/ai-models";
 import { listProviderConnections } from "@/lib/provider-connections.functions";
+import { CliConnect } from "@/components/agent/CliConnect";
 import { getPremiumStatus } from "@/lib/premium.functions";
 import { providerDef } from "@/lib/providers.catalog";
 import { providerLogo } from "@/lib/provider-logos";
@@ -254,6 +255,10 @@ export function ModelPicker({
               <Crown className="h-3.5 w-3.5" /> Unlock Ultra — $14/mo
             </button>
           )}
+
+          <div className="mt-1 border-t border-border/60 px-1 pb-1 pt-2">
+            <CliConnect />
+          </div>
 
           <button
             type="button"

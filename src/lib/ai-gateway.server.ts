@@ -404,6 +404,30 @@ function byokProvider(token: string) {
   const apiKey = byokKeys.get(token);
   if (!apiKey) throw new Error("This provider connection is unavailable for this run.");
   const base = baseUrl.replace(/\/$/, "");
+  if (format === "codex") {
+    // A connected Codex CLI: the subscription is served by the ChatGPT
+    // backend's Responses API, authenticated with the CLI's own OAuth token
+    // plus the account id the CLI stores next to it. No house key is used.
+    let accessToken = apiKey;
+    let accountId: string | null = null;
+    try {
+      const parsed = JSON.parse(apiKey) as { accessToken?: string; accountId?: string };
+      if (parsed.accessToken) accessToken = parsed.accessToken;
+      accountId = parsed.accountId ?? null;
+    } catch {
+      /* a bare token still works */
+    }
+    return createOpenAI({
+      name: "byok-codex",
+      baseURL: base,
+      apiKey: accessToken,
+      headers: {
+        ...(accountId ? { "chatgpt-account-id": accountId } : {}),
+        originator: "codex_cli_rs",
+      },
+      fetch: withIdleWatchdog(),
+    }).responses(modelId);
+  }
   if (format === "anthropic") {
     // Anthropic's OpenAI-compatible endpoint (what /chat/completions on this
     // base actually is) authenticates like every other OpenAI-compatible
