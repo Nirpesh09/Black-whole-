@@ -28,17 +28,52 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 
+/**
+ * The build-time VITE_SUPABASE_* values can drift from the project the server
+ * uses — on 2026-11-22 the bundle carried the previous project's publishable
+ * key next to the current project's URL, so every browser auth call answered
+ * 401 "Invalid API key" and sign-up died while the marketing pages still
+ * rendered. These values are public by design (they already ship in this
+ * bundle), so the browser asks the server which pair it uses and adopts it.
+ */
+let serverConfig: { url: string; key: string } | null = null;
+
+if (typeof window !== "undefined") {
+  void fetch("/api/supabase-config", { headers: { accept: "application/json" } })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((body) => {
+      const data = body?.data ?? body;
+      if (!data?.configured || !data.url || !data.key) return;
+      const bakedUrl = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+      const bakedKey =
+        import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+        import.meta.env.VITE_SUPABASE_ANON_KEY ||
+        process.env.SUPABASE_PUBLISHABLE_KEY;
+      // Adopt whenever either half drifted: a matching URL with a stale key is
+      // exactly the failure this exists for.
+      if (data.url === bakedUrl && data.key === bakedKey) return;
+      serverConfig = { url: data.url, key: data.key };
+      // Rebuild on next access so a drifted client is replaced before use.
+      _supabase = undefined;
+    })
+    .catch(() => {
+      /* keep the build-time values */
+    });
+}
+
 function createSupabaseClient() {
   // Single-project rule: the browser, the auth middleware and the admin client
   // all follow Lovable's env. (A previous build pinned a second Supabase
   // project while the managed one was paused, which split users across two
   // databases; the pin is gone so every path talks to the project the env
   // names.)
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const SUPABASE_URL = serverConfig?.url ?? (import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL);
   const SUPABASE_PUBLISHABLE_KEY =
     // Same precedence as the server factories: the publishable key wins on
     // both sides, so the browser can never target a legacy project while the
-    // server targets the current one.
+    // server targets the current one. serverConfig (fetched above) outranks
+    // the build-time values when they drifted.
+    serverConfig?.key ||
     import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
     process.env.SUPABASE_PUBLISHABLE_KEY ||
     import.meta.env.VITE_SUPABASE_ANON_KEY ||
@@ -82,7 +117,7 @@ function createSupabaseClient() {
   });
 }
 
-let _supabase: ReturnType<typeof createSupabaseClient> | undefined;
+var _supabase: ReturnType<typeof createSupabaseClient> | undefined;
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
