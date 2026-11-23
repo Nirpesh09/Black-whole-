@@ -35,7 +35,23 @@ export const Route = createFileRoute("/api/supabase-config")({
           return ok({ configured: false });
         }
 
-        return ok({ configured: true, url, key, verified });
+        // `?probe=admin` also checks the service-role half: the GitHub bridge
+        // creates users and mints links with it, so a key/URL drift there shows
+        // up as "Invalid API key" on the sign-in button. Boolean only, no keys.
+        let admin: boolean | undefined;
+        if (new URL(request.url).searchParams.get("probe") === "admin") {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { error } = await supabaseAdmin.from("profiles").select("id", { head: true, count: "exact" }).limit(1);
+            admin = !error;
+            if (error) console.error("[Supabase] admin probe failed:", error.message);
+          } catch (err) {
+            admin = false;
+            console.error("[Supabase] admin probe threw:", err instanceof Error ? err.message : err);
+          }
+        }
+
+        return ok({ configured: true, url, key, verified, ...(admin === undefined ? {} : { admin }) });
       },
     },
   },

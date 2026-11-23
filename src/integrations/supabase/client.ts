@@ -38,8 +38,11 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
  */
 let serverConfig: { url: string; key: string } | null = null;
 
+/** Resolves once the server's pair has been adopted (or the fetch failed). */
+export let supabaseConfigReady: Promise<void> = Promise.resolve();
+
 if (typeof window !== "undefined") {
-  void fetch("/api/supabase-config", { headers: { accept: "application/json" } })
+  supabaseConfigReady = fetch("/api/supabase-config", { headers: { accept: "application/json" } })
     .then((response) => (response.ok ? response.json() : null))
     .then((body) => {
       const data = body?.data ?? body;
@@ -58,7 +61,8 @@ if (typeof window !== "undefined") {
     })
     .catch(() => {
       /* keep the build-time values */
-    });
+    })
+    .then(() => undefined);
 }
 
 function createSupabaseClient() {
