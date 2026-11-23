@@ -89,4 +89,4 @@
 - [x] Confirm hosted email/Google settings and reproduce sign-in errors
 - [x] Reuse server-verified human checks for sign-in/signup and correct cookie host scope
 - [ ] Replace broken Google fallback with managed sign-in
-- [ ] Verify regression checks and signed-in dashboard access; report any unverified signup/OAuth steps
+- [ ] Verify regression checks and signed-in dashboard access (blocked: credits ran out)
