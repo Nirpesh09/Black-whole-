@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, supabaseConfigReady } from "@/integrations/supabase/client";
 
 /**
  * Auth for the agent's API calls.
@@ -23,6 +23,9 @@ export function rememberToken(token: string | null | undefined) {
 
 export async function currentToken(): Promise<string> {
   try {
+    // Never touch the client before the runtime pair is adopted: doing so used
+    // to construct it with no key and throw "supabaseKey is required".
+    await supabaseConfigReady;
     const { data } = await supabase.auth.getSession();
     const live = data.session?.access_token;
     if (live) lastToken = live;

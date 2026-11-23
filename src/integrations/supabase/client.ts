@@ -106,9 +106,18 @@ function createSupabaseClient() {
     }
   }
 
-  return createClient<Database>(resolvedUrl, resolvedKey, {
+  // supabase-js throws "supabaseKey is required" when the key is falsy, which
+  // crashed the whole workspace screen behind the error boundary while the
+  // runtime config was still in flight (or when a deploy shipped a bundle
+  // without the build-time pair). A placeholder keeps construction safe: the
+  // client is rebuilt as soon as the server's pair arrives, so the worst case
+  // is a request that fails cleanly instead of a dead page.
+  const safeUrl = resolvedUrl || "https://placeholder.supabase.co";
+  const safeKey = resolvedKey || "public-anon-key-pending";
+
+  return createClient<Database>(safeUrl, safeKey, {
     global: {
-      fetch: createSupabaseFetch(resolvedKey),
+      fetch: createSupabaseFetch(safeKey),
     },
     auth: {
       storage: brokeredPreviewStorage(),
