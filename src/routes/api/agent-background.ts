@@ -56,6 +56,7 @@ import {
   CLASS_LEDGER_REASONS,
 } from "@/lib/credits.server";
 import { meterRunUsage } from "@/lib/usage-meter.server";
+import { isTerminalBuildReport } from "@/lib/agent-build-completion";
 
 /** True for strings carrying the legacy pre-redesign error format, which
  *  embedded the serving backend and internal secret names. Only strings
@@ -689,7 +690,10 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     if (!normalBuilder) return sawSummary && !isEmptyBuildSummary();
     if (!sawSummary || runError || streamDropped) return false;
     if (waitingForUser) return true;
-    const openTasks = prevTasks.some((task) => ["running", "pending", "failed"].includes(task.status));
+    // A clean final report with terminal tasks can honestly describe blockers
+    // or failed checks. Do not nudge it past the tool's stop-and-report limit.
+    if (isTerminalBuildReport(prevTasks, lastSummary?.checksOk)) return true;
+    const openTasks = prevTasks.some((task) => ["running", "pending"].includes(task.status));
     return !isEmptyBuildSummary() && !openTasks && progress.needsBuildCheck !== true;
   };
 
