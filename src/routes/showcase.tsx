@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { ArrowLeft, ExternalLink, Sparkles, LayoutGrid } from "lucide-react";
@@ -7,6 +7,9 @@ import { CosmicWordmark, CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { getShowcase } from "@/lib/public.functions";
 
 export const Route = createFileRoute("/showcase")({
+  beforeLoad: () => {
+    throw redirect({ to: "/examples", replace: true });
+  },
   head: () => ({
     meta: [
       { title: "Showcase — Black Whole" },

@@ -20,9 +20,12 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as EditorialRouteImport } from './routes/editorial'
+import { Route as ExamplesRouteImport } from './routes/examples'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as IssueRouteImport } from './routes/issue'
 import { Route as JoinRoomRouteImport } from './routes/join-room'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -31,6 +34,7 @@ import { Route as OsRouteImport } from './routes/os'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RefundsRouteImport } from './routes/refunds'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ShowcaseRouteImport } from './routes/showcase'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -115,6 +119,7 @@ import { Route as DocsTroubleshootingRouteImport } from './routes/docs.troublesh
 import { Route as DocsVideosRouteImport } from './routes/docs.videos'
 import { Route as DocsVoiceRouteImport } from './routes/docs.voice'
 import { Route as DocsWatcherRouteImport } from './routes/docs.watcher'
+import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesHowToBuildAWebsiteWithAiRouteImport } from './routes/guides.how-to-build-a-website-with-ai'
 import { Route as GuidesVibeCodingToolsRouteImport } from './routes/guides.vibe-coding-tools'
 import { Route as ModelsDashboardRouteImport } from './routes/models.dashboard'
@@ -213,9 +218,19 @@ const EditorialRoute = EditorialRouteImport.update({
   path: '/editorial',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExamplesRoute = ExamplesRouteImport.update({
+  id: '/examples',
+  path: '/examples',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeaturesRoute = FeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -226,6 +241,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowItWorksRoute = HowItWorksRouteImport.update({
+  id: '/how-it-works',
+  path: '/how-it-works',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IssueRoute = IssueRouteImport.update({
@@ -266,6 +286,11 @@ const PricingRoute = PricingRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundsRoute = RefundsRouteImport.update({
+  id: '/refunds',
+  path: '/refunds',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -691,6 +716,11 @@ const DocsWatcherRoute = DocsWatcherRouteImport.update({
   path: '/watcher',
   getParentRoute: () => DocsRoute,
 } as any)
+const GuidesIndexRoute = GuidesIndexRouteImport.update({
+  id: '/guides/',
+  path: '/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GuidesHowToBuildAWebsiteWithAiRoute =
   GuidesHowToBuildAWebsiteWithAiRouteImport.update({
     id: '/guides/how-to-build-a-website-with-ai',
@@ -935,9 +965,12 @@ export interface FileRoutesByFullPath {
   '/cookies': typeof CookiesRoute
   '/docs': typeof DocsRouteWithChildren
   '/editorial': typeof EditorialRoute
+  '/examples': typeof ExamplesRoute
   '/faq': typeof FaqRoute
+  '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
+  '/how-it-works': typeof HowItWorksRoute
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
@@ -946,6 +979,7 @@ export interface FileRoutesByFullPath {
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -1036,6 +1070,7 @@ export interface FileRoutesByFullPath {
   '/u/$username': typeof UUsernameRoute
   '/blog/': typeof BlogIndexRoute
   '/docs/': typeof DocsIndexRoute
+  '/guides/': typeof GuidesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/api-usage': typeof AuthenticatedAdminApiUsageRoute
@@ -1084,9 +1119,12 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/cookies': typeof CookiesRoute
   '/editorial': typeof EditorialRoute
+  '/examples': typeof ExamplesRoute
   '/faq': typeof FaqRoute
+  '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
+  '/how-it-works': typeof HowItWorksRoute
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
@@ -1095,6 +1133,7 @@ export interface FileRoutesByTo {
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -1184,6 +1223,7 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameRoute
   '/blog': typeof BlogIndexRoute
   '/docs': typeof DocsIndexRoute
+  '/guides': typeof GuidesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/api-usage': typeof AuthenticatedAdminApiUsageRoute
@@ -1235,9 +1275,12 @@ export interface FileRoutesById {
   '/cookies': typeof CookiesRoute
   '/docs': typeof DocsRouteWithChildren
   '/editorial': typeof EditorialRoute
+  '/examples': typeof ExamplesRoute
   '/faq': typeof FaqRoute
+  '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
+  '/how-it-works': typeof HowItWorksRoute
   '/issue': typeof IssueRoute
   '/join-room': typeof JoinRoomRoute
   '/mcp': typeof McpRoute
@@ -1246,6 +1289,7 @@ export interface FileRoutesById {
   '/people': typeof PeopleRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/refunds': typeof RefundsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/showcase': typeof ShowcaseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -1336,6 +1380,7 @@ export interface FileRoutesById {
   '/u/$username': typeof UUsernameRoute
   '/blog/': typeof BlogIndexRoute
   '/docs/': typeof DocsIndexRoute
+  '/guides/': typeof GuidesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/api-usage': typeof AuthenticatedAdminApiUsageRoute
@@ -1387,9 +1432,12 @@ export interface FileRouteTypes {
     | '/cookies'
     | '/docs'
     | '/editorial'
+    | '/examples'
     | '/faq'
+    | '/features'
     | '/forgot-password'
     | '/help'
+    | '/how-it-works'
     | '/issue'
     | '/join-room'
     | '/mcp'
@@ -1398,6 +1446,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/pricing'
     | '/privacy'
+    | '/refunds'
     | '/reset-password'
     | '/showcase'
     | '/sitemap.xml'
@@ -1488,6 +1537,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog/'
     | '/docs/'
+    | '/guides/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/api-usage'
@@ -1536,9 +1586,12 @@ export interface FileRouteTypes {
     | '/contact'
     | '/cookies'
     | '/editorial'
+    | '/examples'
     | '/faq'
+    | '/features'
     | '/forgot-password'
     | '/help'
+    | '/how-it-works'
     | '/issue'
     | '/join-room'
     | '/mcp'
@@ -1547,6 +1600,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/pricing'
     | '/privacy'
+    | '/refunds'
     | '/reset-password'
     | '/showcase'
     | '/sitemap.xml'
@@ -1636,6 +1690,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog'
     | '/docs'
+    | '/guides'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/api-usage'
@@ -1686,9 +1741,12 @@ export interface FileRouteTypes {
     | '/cookies'
     | '/docs'
     | '/editorial'
+    | '/examples'
     | '/faq'
+    | '/features'
     | '/forgot-password'
     | '/help'
+    | '/how-it-works'
     | '/issue'
     | '/join-room'
     | '/mcp'
@@ -1697,6 +1755,7 @@ export interface FileRouteTypes {
     | '/people'
     | '/pricing'
     | '/privacy'
+    | '/refunds'
     | '/reset-password'
     | '/showcase'
     | '/sitemap.xml'
@@ -1787,6 +1846,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog/'
     | '/docs/'
+    | '/guides/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/api-usage'
@@ -1838,9 +1898,12 @@ export interface RootRouteChildren {
   CookiesRoute: typeof CookiesRoute
   DocsRoute: typeof DocsRouteWithChildren
   EditorialRoute: typeof EditorialRoute
+  ExamplesRoute: typeof ExamplesRoute
   FaqRoute: typeof FaqRoute
+  FeaturesRoute: typeof FeaturesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
+  HowItWorksRoute: typeof HowItWorksRoute
   IssueRoute: typeof IssueRoute
   JoinRoomRoute: typeof JoinRoomRoute
   McpRoute: typeof McpRoute
@@ -1849,6 +1912,7 @@ export interface RootRouteChildren {
   PeopleRoute: typeof PeopleRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
+  RefundsRoute: typeof RefundsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ShowcaseRoute: typeof ShowcaseRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -1898,6 +1962,7 @@ export interface RootRouteChildren {
   PlayGameIdRoute: typeof PlayGameIdRoute
   UUsernameRoute: typeof UUsernameRoute
   BlogIndexRoute: typeof BlogIndexRoute
+  GuidesIndexRoute: typeof GuidesIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPreviewProjectIdRoute: typeof ApiPreviewProjectIdRoute
@@ -1995,11 +2060,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditorialRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/examples': {
+      id: '/examples'
+      path: '/examples'
+      fullPath: '/examples'
+      preLoaderRoute: typeof ExamplesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/faq': {
       id: '/faq'
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/features': {
+      id: '/features'
+      path: '/features'
+      fullPath: '/features'
+      preLoaderRoute: typeof FeaturesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -2014,6 +2093,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-it-works': {
+      id: '/how-it-works'
+      path: '/how-it-works'
+      fullPath: '/how-it-works'
+      preLoaderRoute: typeof HowItWorksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/issue': {
@@ -2070,6 +2156,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refunds': {
+      id: '/refunds'
+      path: '/refunds'
+      fullPath: '/refunds'
+      preLoaderRoute: typeof RefundsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -2660,6 +2753,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsWatcherRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/guides/': {
+      id: '/guides/'
+      path: '/guides'
+      fullPath: '/guides/'
+      preLoaderRoute: typeof GuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/guides/how-to-build-a-website-with-ai': {
       id: '/guides/how-to-build-a-website-with-ai'
       path: '/guides/how-to-build-a-website-with-ai'
@@ -3137,9 +3237,12 @@ const rootRouteChildren: RootRouteChildren = {
   CookiesRoute: CookiesRoute,
   DocsRoute: DocsRouteWithChildren,
   EditorialRoute: EditorialRoute,
+  ExamplesRoute: ExamplesRoute,
   FaqRoute: FaqRoute,
+  FeaturesRoute: FeaturesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,
+  HowItWorksRoute: HowItWorksRoute,
   IssueRoute: IssueRoute,
   JoinRoomRoute: JoinRoomRoute,
   McpRoute: McpRoute,
@@ -3148,6 +3251,7 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleRoute: PeopleRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
+  RefundsRoute: RefundsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ShowcaseRoute: ShowcaseRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -3198,6 +3302,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlayGameIdRoute: PlayGameIdRoute,
   UUsernameRoute: UUsernameRoute,
   BlogIndexRoute: BlogIndexRoute,
+  GuidesIndexRoute: GuidesIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPreviewProjectIdRoute: ApiPreviewProjectIdRoute,

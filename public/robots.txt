@@ -1,3 +1,6 @@
+User-agent: Mediapartners-Google
+Allow: /
+
 User-agent: *
 Allow: /
 Allow: /pricing
@@ -9,6 +12,12 @@ Allow: /adsense-policy
 Allow: /privacy
 Allow: /terms
 Allow: /p/
+Allow: /guides
+Allow: /examples
+Allow: /features
+Allow: /how-it-works
+Allow: /refunds
+Allow: /blog
 
 # Keep authenticated areas, login forms, and internal APIs out of search
 # results. /showcase is excluded until it has real published sites —
