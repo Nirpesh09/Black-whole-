@@ -12,6 +12,9 @@ export const P = {
 
 const NAV = [
   { to: "/", label: "Home" },
+  { to: "/features", label: "Features" },
+  { to: "/how-it-works", label: "How it works" },
+  { to: "/use-cases", label: "Use cases" },
   { to: "/about", label: "About" },
   { to: "/docs", label: "Docs" },
   { to: "/guides", label: "Guides" },
@@ -23,6 +26,9 @@ const NAV = [
 
 const FOOTER: { label: string; to: string }[] = [
   { label: "Home", to: "/" },
+  { label: "Features", to: "/features" },
+  { label: "How it works", to: "/how-it-works" },
+  { label: "Use cases", to: "/use-cases" },
   { label: "About", to: "/about" },
   { label: "Documentation", to: "/docs" },
   { label: "Getting started", to: "/docs/getting-started" },

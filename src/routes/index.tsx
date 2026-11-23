@@ -218,6 +218,15 @@ function HomePage() {
                 Open Studio
               </Link>
             )}
+            <Link to="/features" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+              Features
+            </Link>
+            <Link to="/how-it-works" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+              How it works
+            </Link>
+            <Link to="/use-cases" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+              Use cases
+            </Link>
             <Link to="/pricing" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
               Pricing
             </Link>
@@ -358,6 +367,15 @@ function HomePage() {
             © 2026 Black Whole. All rights reserved.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
+            <Link to="/features" className={footBtn}>
+              Features
+            </Link>
+            <Link to="/how-it-works" className={footBtn}>
+              How it works
+            </Link>
+            <Link to="/use-cases" className={footBtn}>
+              Use cases
+            </Link>
             <Link to="/docs" className={footBtn}>
               Docs
             </Link>

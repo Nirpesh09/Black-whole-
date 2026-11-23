@@ -10,7 +10,6 @@ import { threadRowToMessage } from "@/lib/agent-thread-messages";
 import { getTelegramLink } from "@/lib/telegram-link.functions";
 import { LiveRun, RunSummaryMessage } from "@/components/agent/run/LiveRun";
 import { LiveBrowser, type BrowsedPage } from "@/components/agent/LiveBrowser";
-import { AdStrip } from "@/components/ads/AdStrip";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { AgentOrb } from "@/components/agent/AgentOrb";
 import { AgentStatusLine } from "@/components/agent/AgentStatusLine";
@@ -550,7 +549,6 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
             </PromptInputFooter>
           </PromptInput>
         </div>
-        <AdStrip slot="7391204865" placement="bar" />
       </section>
 
       {showTgChannels && <TelegramChannelsDialog onClose={() => setShowTgChannels(false)} />}

@@ -27,7 +27,6 @@ import {
   Smartphone,
   Gamepad2,
   Settings,} from "lucide-react";
-import { AdStrip } from "@/components/ads/AdStrip";
 import { ShareDialog } from "@/components/workspace/ShareDialog";
 import { CosmicLogo } from "@/components/cosmic/cosmic-logo";
 import { WarpWordmark } from "@/components/WarpLogo";
@@ -796,7 +795,6 @@ function Workspace() {
             )}
             {html && view === "preview" && <MadeWithCosmic isOwner plan={plan} />}
           </div>
-          {!previewFull && <AdStrip slot="5502318847" placement="panel" />}
         </section>
 
         {/* Mobile pane switch */}

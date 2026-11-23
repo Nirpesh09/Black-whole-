@@ -41,6 +41,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SuccessRouteImport } from './routes/success'
 import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as UseCasesRouteImport } from './routes/use-cases'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
@@ -321,6 +322,11 @@ const TemplatesRoute = TemplatesRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UseCasesRoute = UseCasesRouteImport.update({
+  id: '/use-cases',
+  path: '/use-cases',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char91DotmcpChar93ListToolsRoute =
@@ -986,6 +992,7 @@ export interface FileRoutesByFullPath {
   '/success': typeof SuccessRoute
   '/templates': typeof TemplatesRoute
   '/terms': typeof TermsRoute
+  '/use-cases': typeof UseCasesRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/agent': typeof AuthenticatedAgentRouteWithChildren
@@ -1140,6 +1147,7 @@ export interface FileRoutesByTo {
   '/success': typeof SuccessRoute
   '/templates': typeof TemplatesRoute
   '/terms': typeof TermsRoute
+  '/use-cases': typeof UseCasesRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/badges': typeof AuthenticatedBadgesRoute
@@ -1296,6 +1304,7 @@ export interface FileRoutesById {
   '/success': typeof SuccessRoute
   '/templates': typeof TemplatesRoute
   '/terms': typeof TermsRoute
+  '/use-cases': typeof UseCasesRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/agent': typeof AuthenticatedAgentRouteWithChildren
@@ -1453,6 +1462,7 @@ export interface FileRouteTypes {
     | '/success'
     | '/templates'
     | '/terms'
+    | '/use-cases'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/agent'
@@ -1607,6 +1617,7 @@ export interface FileRouteTypes {
     | '/success'
     | '/templates'
     | '/terms'
+    | '/use-cases'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/badges'
@@ -1762,6 +1773,7 @@ export interface FileRouteTypes {
     | '/success'
     | '/templates'
     | '/terms'
+    | '/use-cases'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/agent'
@@ -1919,6 +1931,7 @@ export interface RootRouteChildren {
   SuccessRoute: typeof SuccessRoute
   TemplatesRoute: typeof TemplatesRoute
   TermsRoute: typeof TermsRoute
+  UseCasesRoute: typeof UseCasesRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAdminDeviceApproveRoute: typeof ApiAdminDeviceApproveRoute
@@ -2205,6 +2218,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/use-cases': {
+      id: '/use-cases'
+      path: '/use-cases'
+      fullPath: '/use-cases'
+      preLoaderRoute: typeof UseCasesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.mcp/list-tools': {
@@ -3258,6 +3278,7 @@ const rootRouteChildren: RootRouteChildren = {
   SuccessRoute: SuccessRoute,
   TemplatesRoute: TemplatesRoute,
   TermsRoute: TermsRoute,
+  UseCasesRoute: UseCasesRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,

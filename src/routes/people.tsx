@@ -74,7 +74,15 @@ function PeoplePage() {
         {isLoading ? (
           <p className="mt-8 text-sm text-muted-foreground">Searching…</p>
         ) : people.length === 0 ? (
-          <p className="mt-8 text-sm text-muted-foreground">No creators found yet.</p>
+          <div className="mt-8 space-y-2 text-sm text-muted-foreground">
+            <p>No creators found yet.</p>
+            <p>
+              This page lists Black Whole builders who have chosen to be discoverable, with the
+              badges they earned from real platform activity and links to the sites they published.
+              It fills up as accounts opt in, so an empty result here does not mean the search is
+              broken.
+            </p>
+          </div>
         ) : (
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             {people.map((p) => {
