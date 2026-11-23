@@ -3,7 +3,7 @@
 // Use this for admin operations in server functions and server routes only.
 // For user-authenticated queries (with RLS), use the auth middleware instead.
 import { createClient } from '@supabase/supabase-js';
-import { resolveSupabaseEndpointSync } from '@/lib/supabase-endpoint.server';
+import { resolveSupabaseEndpointSync, resolveServiceKeySync, warmServiceKey } from '@/lib/supabase-endpoint.server';
 import type { Database } from './types';
 
 function isNewSupabaseApiKey(value: string): boolean {
@@ -43,7 +43,12 @@ function createSupabaseAdminClient() {
   // BW_SERVICE_ROLE_KEY first: Lovable injects its own managed
   // SUPABASE_SERVICE_ROLE_KEY, which points at the wrong (paused) project —
   // the verified BW_ secret must win.
-  const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
+  // The key that belongs to this URL wins; the other one 401s.
+  const SUPABASE_SERVICE_ROLE_KEY =
+    (SUPABASE_URL ? resolveServiceKeySync(SUPABASE_URL) : "") ||
+    process.env.BW_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (SUPABASE_URL) warmServiceKey(SUPABASE_URL);
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [

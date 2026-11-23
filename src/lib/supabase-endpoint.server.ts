@@ -81,3 +81,60 @@ export async function resolveSupabaseEndpoint(): Promise<{ url: string; key: str
   cached = { url, key, at: Date.now(), verified: false };
   return { url, key, verified: false };
 }
+
+
+// ---------------------------------------------------------------------------
+// Service-role half.
+//
+// The same drift hits the secret key: Lovable injects its own
+// SUPABASE_SERVICE_ROLE_KEY while the verified BW_ secret is the one that
+// belongs to this project. Whichever key does not match the resolved URL makes
+// every admin call answer "Invalid API key" — that is what the GitHub bridge
+// hit when it tried to create a user.
+// ---------------------------------------------------------------------------
+
+type ResolvedService = { url: string; key: string; at: number };
+let cachedService: ResolvedService | null = null;
+
+async function serviceKeyWorks(url: string, key: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/profiles?select=id&limit=1`, {
+      headers: { apikey: key, authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** The service-role key that actually belongs to `url`. */
+export async function resolveServiceKey(url: string): Promise<string> {
+  const candidates = [process.env["BW_SERVICE_ROLE_KEY"], process.env["SUPABASE_SERVICE_ROLE_KEY"]].filter(
+    (k): k is string => !!k,
+  );
+  if (candidates.length === 0) return "";
+  if (cachedService && cachedService.url === url && Date.now() - cachedService.at < TTL_MS) {
+    return cachedService.key;
+  }
+  for (const key of candidates) {
+    if (await serviceKeyWorks(url, key)) {
+      cachedService = { url, key, at: Date.now() };
+      return key;
+    }
+  }
+  return candidates[0];
+}
+
+/** Cached service key for callers that cannot await (the admin Proxy). */
+export function resolveServiceKeySync(url: string): string {
+  if (cachedService && cachedService.url === url && Date.now() - cachedService.at < TTL_MS) {
+    return cachedService.key;
+  }
+  return process.env["BW_SERVICE_ROLE_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "";
+}
+
+/** Fire-and-forget warm-up so the sync accessor has a verified key. */
+export function warmServiceKey(url: string): void {
+  void resolveServiceKey(url).catch(() => undefined);
+}
