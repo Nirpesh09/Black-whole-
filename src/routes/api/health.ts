@@ -15,9 +15,13 @@ import { ok, assertMethod } from "@/lib/api";
  * that into one readable word on /api/health. No secrets are returned.
  */
 async function supabaseHealth(): Promise<string> {
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_ANON_KEY"];
+  // Probe the pair the app actually uses, not the raw env: when the env drifts
+  // the resolver hands out the project the key belongs to, and reporting the
+  // raw env would keep saying "key_mismatch" on a working deployment.
+  const { resolveSupabaseEndpoint } = await import("@/lib/supabase-endpoint.server");
+  const { url, key, verified } = await resolveSupabaseEndpoint();
   if (!url || !key) return "not_configured";
+  if (verified) return "ok";
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3000);
