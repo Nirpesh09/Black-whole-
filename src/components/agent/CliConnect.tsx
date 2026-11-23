@@ -1,11 +1,81 @@
-import { useState } from "react";
+        {open === cli && !row && (
+          <div className="mt-2 space-y-2">
+            <p className="text-[11px] leading-4 text-muted-foreground">{hint}</p>
+            {pairCode ? (
+              <div className="space-y-2">
+                <p className="text-[11px] font-medium text-foreground">Run this once in your terminal:</p>
+                <code className="block select-all break-all rounded-md bg-muted p-2 font-mono text-[10px] leading-4">
+                  {`curl -fsSL https://blackwhole.online/cli/connect.sh | sh -s -- ${pairCode} ${cli}`}
+                </code>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => {
+                      void navigator.clipboard
+                        ?.writeText(
+                          `curl -fsSL https://blackwhole.online/cli/connect.sh | sh -s -- ${pairCode} ${cli}`,
+                        )
+                        .then(() => toast.success("Command copied"))
+                        .catch(() => toast.error("Copy failed — select the command instead"));
+                    }}
+                  >
+                    Copy command
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPairCode(null); setOpen(null); }}>
+                    Done
+                  </Button>
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Waiting for your machine… this flips to Connected on its own.
+                </p>
+              </div>
+            ) : (
+              <Button
+                size="sm"
+                className="w-full"
+                disabled={pair.isPending}
+                onClick={() => pair.mutate(cli)}
+              >
+                {pair.isPending ? "Preparing…" : "Connect automatically"}
+              </Button>
+            )}
+            <button
+              type="button"
+              className="text-[10px] text-muted-foreground underline underline-offset-2"
+              onClick={() => setShowManual((v) => !v)}
+            >
+              {showManual ? "Hide manual paste" : "Or paste a token manually"}
+            </button>
+            {showManual && (
+              <div className="space-y-2">
+                <Textarea
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  rows={3}
+                  placeholder={cli === "codex" ? "Paste the contents of ~/.codex/auth.json" : `Paste the ${title} token`}
+                  className="font-mono text-[11px]"
+                />
+                <Button
+                  size="sm"
+                  className="w-full"
+                  disabled={!token.trim() || busy}
+                  onClick={() => mutation.mutate(cli)}
+                >
+                  {busy ? "Checking…" : "Connect with token"}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { listCliConnections, connectCli, disconnectCli } from "@/lib/cli-connections.functions";
+import { listCliConnections, connectCli, disconnectCli, createCliPairCode } from "@/lib/cli-connections.functions";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useIdentity } from "@/components/identity/user-identity";
 
@@ -39,8 +109,12 @@ export function CliConnect({
   const disconnect = useServerFn(disconnectCli);
   const qc = useQueryClient();
 
-  const [open, setOpen] = useState<"codex" | "antigravity" | null>(null);
+  type Cli = "codex" | "antigravity" | "cortex";
+  const [open, setOpen] = useState<Cli | null>(null);
   const [token, setToken] = useState("");
+  const [pairCode, setPairCode] = useState<string | null>(null);
+  const [showManual, setShowManual] = useState(false);
+  const mint = useServerFn(createCliPairCode);
 
   const { data: connections = [] } = useQuery({
     queryKey: ["cliConnections"],
@@ -49,8 +123,25 @@ export function CliConnect({
     retry: false,
   });
 
+  // One click: mint a 15-minute pairing code and let the local script read the
+  // CLI's own credential file. No token is copied by hand.
+  const pair = useMutation({
+    mutationFn: (cli: Cli) => mint(),
+    onSuccess: (r) => setPairCode(r.code),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not start pairing"),
+  });
+
+  // While the code is on screen, watch for the machine to finish connecting.
+  useEffect(() => {
+    if (!pairCode || !open) return;
+    const t = window.setInterval(() => {
+      void qc.invalidateQueries({ queryKey: ["cliConnections"] });
+    }, 3000);
+    return () => window.clearInterval(t);
+  }, [pairCode, open, qc]);
+
   const mutation = useMutation({
-    mutationFn: (cli: "codex" | "antigravity") => connect({ data: { cli, token: token.trim() } }),
+    mutationFn: (cli: Cli) => connect({ data: { cli, token: token.trim() } }),
     onSuccess: (r) => {
       toast.success(`Connected — ${r.models.length} models available`);
       onModels?.(r.models);
@@ -63,7 +154,7 @@ export function CliConnect({
   });
 
   const remove = useMutation({
-    mutationFn: (cli: "codex" | "antigravity") => disconnect({ data: { cli } }),
+    mutationFn: (cli: Cli) => disconnect({ data: { cli } }),
     onSuccess: () => {
       toast.success("Disconnected");
       qc.invalidateQueries({ queryKey: ["cliConnections"] });
@@ -74,7 +165,7 @@ export function CliConnect({
 
   if (!owner) return null;
 
-  const card = (cli: "codex" | "antigravity", title: string, hint: string) => {
+  const card = (cli: Cli, title: string, hint: string) => {
     const row = connections.find((c) => c.cli === cli);
     const busy = mutation.isPending && mutation.variables === cli;
     return (
@@ -96,7 +187,7 @@ export function CliConnect({
               Disconnect
             </Button>
           ) : (
-            <Button size="sm" variant="outline" onClick={() => setOpen(cli)}>
+            <Button size="sm" variant="outline" onClick={() => { setOpen(cli); setShowManual(false); }}>
               Connect
             </Button>
           )}
@@ -146,7 +237,12 @@ export function CliConnect({
       {card(
         "antigravity",
         "Antigravity",
-        "Paste the token from your Antigravity CLI login. Runs use your Antigravity plan.",
+        "Connect in one click: we read the session your Antigravity CLI already stored. Runs use your Antigravity plan.",
+      )}
+      {card(
+        "cortex",
+        "Cortex",
+        "Connect in one click: we read your Snowflake Cortex CLI session. Runs use your Cortex access.",
       )}
     </div>
   );

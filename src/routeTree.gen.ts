@@ -148,6 +148,7 @@ import { Route as AuthenticatedLabModelRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedOsProjectIdRouteImport } from './routes/_authenticated/os.$projectId'
 import { Route as AuthenticatedSiteProjectIdRouteImport } from './routes/_authenticated/site.$projectId'
 import { Route as AuthenticatedWorkspaceProjectIdRouteImport } from './routes/_authenticated/workspace.$projectId'
+import { Route as ApiCliPairRouteImport } from './routes/api/cli/pair'
 import { Route as ApiPreviewProjectIdRouteImport } from './routes/api/preview.$projectId'
 import { Route as ApiWarRoomAgentBridgeRouteImport } from './routes/api/war-room/agent-bridge'
 import { Route as ApiWarRoomAvatarRouteImport } from './routes/api/war-room/avatar'
@@ -875,6 +876,11 @@ const AuthenticatedWorkspaceProjectIdRoute =
     path: '/workspace/$projectId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiCliPairRoute = ApiCliPairRouteImport.update({
+  id: '/api/cli/pair',
+  path: '/api/cli/pair',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPreviewProjectIdRoute = ApiPreviewProjectIdRouteImport.update({
   id: '/api/preview/$projectId',
   path: '/api/preview/$projectId',
@@ -1098,6 +1104,7 @@ export interface FileRoutesByFullPath {
   '/os/$projectId': typeof AuthenticatedOsProjectIdRoute
   '/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
+  '/api/cli/pair': typeof ApiCliPairRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -1252,6 +1259,7 @@ export interface FileRoutesByTo {
   '/os/$projectId': typeof AuthenticatedOsProjectIdRoute
   '/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
+  '/api/cli/pair': typeof ApiCliPairRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -1410,6 +1418,7 @@ export interface FileRoutesById {
   '/_authenticated/os/$projectId': typeof AuthenticatedOsProjectIdRoute
   '/_authenticated/site/$projectId': typeof AuthenticatedSiteProjectIdRoute
   '/_authenticated/workspace/$projectId': typeof AuthenticatedWorkspaceProjectIdRoute
+  '/api/cli/pair': typeof ApiCliPairRoute
   '/api/preview/$projectId': typeof ApiPreviewProjectIdRoute
   '/api/war-room/agent-bridge': typeof ApiWarRoomAgentBridgeRoute
   '/api/war-room/avatar': typeof ApiWarRoomAvatarRoute
@@ -1568,6 +1577,7 @@ export interface FileRouteTypes {
     | '/os/$projectId'
     | '/site/$projectId'
     | '/workspace/$projectId'
+    | '/api/cli/pair'
     | '/api/preview/$projectId'
     | '/api/war-room/agent-bridge'
     | '/api/war-room/avatar'
@@ -1722,6 +1732,7 @@ export interface FileRouteTypes {
     | '/os/$projectId'
     | '/site/$projectId'
     | '/workspace/$projectId'
+    | '/api/cli/pair'
     | '/api/preview/$projectId'
     | '/api/war-room/agent-bridge'
     | '/api/war-room/avatar'
@@ -1879,6 +1890,7 @@ export interface FileRouteTypes {
     | '/_authenticated/os/$projectId'
     | '/_authenticated/site/$projectId'
     | '/_authenticated/workspace/$projectId'
+    | '/api/cli/pair'
     | '/api/preview/$projectId'
     | '/api/war-room/agent-bridge'
     | '/api/war-room/avatar'
@@ -1978,6 +1990,7 @@ export interface RootRouteChildren {
   GuidesIndexRoute: typeof GuidesIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiCliPairRoute: typeof ApiCliPairRoute
   ApiPreviewProjectIdRoute: typeof ApiPreviewProjectIdRoute
   ApiWarRoomAgentBridgeRoute: typeof ApiWarRoomAgentBridgeRoute
   ApiWarRoomAvatarRoute: typeof ApiWarRoomAvatarRoute
@@ -2969,6 +2982,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspaceProjectIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/cli/pair': {
+      id: '/api/cli/pair'
+      path: '/api/cli/pair'
+      fullPath: '/api/cli/pair'
+      preLoaderRoute: typeof ApiCliPairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/preview/$projectId': {
       id: '/api/preview/$projectId'
       path: '/api/preview/$projectId'
@@ -3326,6 +3346,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidesIndexRoute: GuidesIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiCliPairRoute: ApiCliPairRoute,
   ApiPreviewProjectIdRoute: ApiPreviewProjectIdRoute,
   ApiWarRoomAgentBridgeRoute: ApiWarRoomAgentBridgeRoute,
   ApiWarRoomAvatarRoute: ApiWarRoomAvatarRoute,

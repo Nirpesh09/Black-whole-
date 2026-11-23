@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { reportWatcherError } from "@/lib/watcher.functions";
 import { sanitizeUserText } from "@/lib/ai-errors";
+import { authFetch, rememberToken } from "@/lib/auth-fetch";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPart = any;
@@ -127,7 +128,7 @@ async function uploadProjectAsset(file: File, projectId: string): Promise<string
     const form = new FormData();
     form.append("file", file);
     form.append("projectId", projectId);
-    const res = await fetch("/api/project-assets", {
+    const res = await authFetch("/api/project-assets", {
       method: "POST",
       headers: { Authorization: `Bearer ${tokenRef.current}` },
       body: form,
@@ -261,7 +262,7 @@ export function useBackgroundChat(opts: {
       const r = runRef.current;
       const token = tokenRef.current;
       if (!r || !token) return;
-      void fetch("/api/agent-handoff", {
+      void authFetch("/api/agent-handoff", {
         method: "POST",
         keepalive: true,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -448,7 +449,7 @@ export function useBackgroundChat(opts: {
     if (!r) return;
     let json: { run?: AnyPart };
     try {
-      const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
+      const res = await authFetch(`/api/agent-background?runId=${r.runId}`, {
         headers: { Authorization: `Bearer ${tokenRef.current}` },
       });
       if (!res.ok) return; // transient; try again next tick
@@ -631,13 +632,18 @@ export function useBackgroundChat(opts: {
       setMessages(next);
 
       try {
-        const res = await fetch("/api/agent-background", {
+        const res = await authFetch("/api/agent-background", {
           method: "POST",
           headers: await freshAuthHeaders(),
           body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next))),
         });
         if (!res.ok) {
           const t = await res.text().catch(() => "");
+          if (res.status === 401) {
+            throw new Error(
+              "Your session expired, so the agent could not start. Reload the page and send again — nothing in this project was lost.",
+            );
+          }
           if (res.status === 402) {
             // Out of build credits: say it plainly, with the way out.
             toast.error(extractErrorMessage(t, res.status), {
@@ -690,7 +696,7 @@ export function useBackgroundChat(opts: {
     if (r) {
       let stoppedSummary: string | null = null;
       try {
-        const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
+        const res = await authFetch(`/api/agent-background?runId=${r.runId}`, {
           method: "PATCH",
           headers: await freshAuthHeaders(),
           body: JSON.stringify({ status: "stopped" }),
@@ -729,7 +735,7 @@ export function useBackgroundChat(opts: {
       setError(null);
       try {
         const history = messagesRef.current.filter((m) => m.id !== BG_MSG_ID);
-        const res = await fetch("/api/agent-background", {
+        const res = await authFetch("/api/agent-background", {
           method: "POST",
           headers: await freshAuthHeaders(),
           body: JSON.stringify({
@@ -776,7 +782,7 @@ export function useBackgroundChat(opts: {
     if (stallResumeAttemptsRef.current >= 2) return false; // never loop forever
     stallResumeAttemptsRef.current += 1;
     try {
-      const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
+      const res = await authFetch(`/api/agent-background?runId=${r.runId}`, {
         headers: { Authorization: `Bearer ${tokenRef.current}` },
       });
       if (!res.ok) return false;
@@ -804,7 +810,7 @@ export function useBackgroundChat(opts: {
   // poll loop and the page-hide handoff never hold an expired credential.
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.access_token) tokenRef.current = session.access_token;
+      if (session?.access_token) { tokenRef.current = session.access_token; rememberToken(session.access_token); }
     });
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -816,10 +822,11 @@ export function useBackgroundChat(opts: {
       const { data } = await supabase.auth.getSession();
       if (!alive) return;
       tokenRef.current = data.session?.access_token ?? "";
+      rememberToken(tokenRef.current);
       await loadHistory();
       if (!alive) return;
       try {
-        const res = await fetch(`/api/agent-background?projectId=${projectId}`, {
+        const res = await authFetch(`/api/agent-background?projectId=${projectId}`, {
           headers: { Authorization: `Bearer ${tokenRef.current}` },
         });
         const data2 = (await res.json()) as { runs?: AnyPart[] };

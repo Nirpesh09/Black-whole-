@@ -1313,7 +1313,7 @@ export const Route = createFileRoute("/api/agent-background")({
           const {
             data: { user },
           } = await supabase.auth.getUser();
-          if (!user) return new Response("Unauthorized", { status: 401 });
+          if (!user) return Response.json({ error: "unauthorized", code: "session_expired" }, { status: 401 });
 
           const raw = await readJsonBody<unknown>(request);
           if (!raw.ok) return raw.response;
@@ -1596,7 +1596,7 @@ export const Route = createFileRoute("/api/agent-background")({
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (!user) return new Response("Unauthorized", { status: 401 });
+        if (!user) return Response.json({ error: "unauthorized", code: "session_expired" }, { status: 401 });
         try {
           const url = new URL(request.url);
           const runId = url.searchParams.get("runId");
@@ -1642,7 +1642,7 @@ export const Route = createFileRoute("/api/agent-background")({
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (!user) return new Response("Unauthorized", { status: 401 });
+        if (!user) return Response.json({ error: "unauthorized", code: "session_expired" }, { status: 401 });
         try {
           const url = new URL(request.url);
           const runId = url.searchParams.get("runId");

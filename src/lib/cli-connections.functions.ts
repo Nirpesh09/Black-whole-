@@ -19,7 +19,7 @@ const CODEX_TOKEN_URL = "https://auth.openai.com/oauth/token";
 // Codex CLI's public OAuth client (the same one its own login flow uses).
 const CODEX_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
 
-export type CliKind = "codex" | "antigravity";
+export type CliKind = "codex" | "antigravity" | "cortex";
 
 export type CliConnection = {
   id: string;
@@ -34,6 +34,7 @@ export type CliConnection = {
 const PROVIDER_FOR: Record<CliKind, string> = {
   codex: "cli_codex",
   antigravity: "cli_antigravity",
+  cortex: "cli_cortex",
 };
 
 async function requireOwner(supabase: unknown, userId: string) {
@@ -149,7 +150,7 @@ export const connectCli = createServerFn({ method: "POST" })
   .inputValidator((d: { cli: CliKind; token: string }) =>
     z
       .object({
-        cli: z.enum(["codex", "antigravity"]),
+        cli: z.enum(["codex", "antigravity", "cortex"]),
         token: z.string().min(10).max(8000),
       })
       .parse(d),
@@ -262,4 +263,114 @@ export const disconnectCli = createServerFn({ method: "POST" })
       .eq("provider", PROVIDER_FOR[data.cli]);
     if (error) throw new Error(error.message);
     return { ok: true as const };
+  });
+
+/**
+ * Shared save path used by both the manual paste flow and the one-click
+ * pairing endpoint, so a paired CLI lands in exactly the same shape.
+ */
+export async function saveCliConnectionForUser(
+  supabase: any,
+  userId: string,
+  cli: CliKind,
+  rawToken: string,
+) {
+  const { encryptSecret } = await import("./provider-crypto.server");
+  const token = String(rawToken || "").trim();
+  if (token.length < 10) throw new Error("That CLI credential looks empty. Run the connect command again.");
+
+  let secretJson: string;
+  let models: string[];
+  let account: string | null = null;
+  let baseUrl: string;
+  let apiFormat: string;
+
+  if (cli === "codex") {
+    const parsed = parseCodexBlob(token);
+    let accessToken = parsed.accessToken;
+    let refreshToken = parsed.refreshToken;
+    const accountId = parsed.accountId;
+    let identity = await codexIdentity(accessToken, accountId);
+    if (!identity && refreshToken) {
+      const fresh = await refreshCodex(refreshToken);
+      accessToken = fresh.accessToken;
+      refreshToken = fresh.refreshToken ?? refreshToken;
+      identity = await codexIdentity(accessToken, accountId);
+    }
+    if (!identity) throw new Error("Codex rejected that session. Run `codex login` again, then reconnect.");
+    account = identity.email ?? identity.plan ?? "codex";
+    models = CODEX_MODELS;
+    baseUrl = CODEX_BASE;
+    apiFormat = "codex";
+    secretJson = JSON.stringify({ accessToken, refreshToken, accountId });
+  } else {
+    let bearer = "";
+    try {
+      const parsed = JSON.parse(token) as Record<string, unknown>;
+      const nested = (parsed.tokens ?? parsed.token ?? parsed) as Record<string, unknown>;
+      bearer =
+        (typeof nested.access_token === "string" && nested.access_token) ||
+        (typeof nested.accessToken === "string" && nested.accessToken) ||
+        (typeof parsed.token === "string" && parsed.token) ||
+        "";
+    } catch {
+      bearer = token;
+    }
+    if (!bearer) throw new Error("No session found in that file. Sign in with the CLI first, then reconnect.");
+    if (cli === "antigravity") {
+      models = AGY_MODELS;
+      baseUrl = "https://cloudcode-pa.googleapis.com/v1internal";
+      apiFormat = "google";
+      account = "antigravity";
+    } else {
+      models = ["cortex-code"];
+      baseUrl = process.env.BW_CORTEX_BASE_URL ?? "https://cortex.snowflake.com/api/v1";
+      apiFormat = "openai";
+      account = "cortex";
+    }
+    secretJson = JSON.stringify({ accessToken: bearer });
+  }
+
+  const row = {
+    user_id: userId,
+    provider: PROVIDER_FOR[cli],
+    label: cli === "codex" ? "Codex CLI" : cli === "antigravity" ? "Antigravity CLI" : "Cortex CLI",
+    base_url: baseUrl,
+    api_format: apiFormat,
+    encrypted_key: encryptSecret(secretJson),
+    key_hint: account,
+    verified_at: new Date().toISOString(),
+    last_error: null,
+    available_models: models,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data: existing } = await supabase
+    .from("user_provider_connections")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("provider", PROVIDER_FOR[cli])
+    .maybeSingle();
+
+  if (existing?.id) {
+    const { error } = await supabase.from("user_provider_connections").update(row).eq("id", existing.id);
+    if (error) throw new Error(error.message);
+    return { ok: true as const, id: String(existing.id), models, account, cli };
+  }
+  const { data: inserted, error } = await supabase
+    .from("user_provider_connections")
+    .insert(row)
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return { ok: true as const, id: String(inserted.id), models, account, cli };
+}
+
+/** Mint the one-click pairing code shown in the connect panel. */
+export const createCliPairCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireOwner(context.supabase, context.userId);
+    const { createPairCode } = await import("./cli-pair.server");
+    return createPairCode(context.userId);
   });
