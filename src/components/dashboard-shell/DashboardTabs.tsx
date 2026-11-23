@@ -46,8 +46,8 @@ export function DashboardTabs({
             className={cn(
               "group flex h-8 max-w-[180px] shrink-0 items-center gap-1 rounded-md border px-2.5 text-[13px]",
               active
-                ? "border-white/[0.12] bg-white/[0.08] text-white"
-                : "border-transparent text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-300",
+                ? "border-foreground/30 bg-muted text-foreground"
+                : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
             <button
@@ -67,7 +67,7 @@ export function DashboardTabs({
               aria-label={`Close tab ${tab.title}`}
               title="Close tab"
               className={cn(
-                "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm text-zinc-600 transition-colors hover:bg-white/10 hover:text-white",
+                "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm text-zinc-600 transition-colors hover:bg-accent hover:text-foreground",
                 !active && "opacity-0 group-hover:opacity-100",
               )}
             >
@@ -81,7 +81,7 @@ export function DashboardTabs({
         onClick={onNew}
         aria-label="New tab"
         title="New tab"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         <Plus className="h-4 w-4" />
       </button>

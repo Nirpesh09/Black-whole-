@@ -69,26 +69,26 @@ export function ToolsPanel({
             <motion.aside
               initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
               transition={{ type: "spring", stiffness: 320, damping: 34 }}
-              className="fixed right-0 top-0 z-[95] flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#0d0d10]"
+              className="fixed right-0 top-0 z-[95] flex h-full w-full max-w-md flex-col border-l border-border bg-background"
               role="dialog" aria-label="Project tools"
             >
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <div className="flex items-center justify-between border-b border-border px-5 py-4">
                 <div>
-                  <h2 className="text-base font-semibold text-white">Tools</h2>
-                  <p className="text-xs text-zinc-500">{projectName ?? "Project settings"}</p>
+                  <h2 className="text-base font-semibold text-foreground">Tools</h2>
+                  <p className="text-xs text-muted-foreground">{projectName ?? "Project settings"}</p>
                 </div>
-                <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Close">
+                <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Close">
                   <X className="h-5 w-5" />
                 </button>
               </div>
               <div className="flex min-h-0 flex-1">
-                <nav className="w-36 shrink-0 border-r border-white/10 p-2">
+                <nav className="w-36 shrink-0 border-r border-border p-2">
                   {SECTIONS.map((s) => (
                     <button
                       key={s.id}
                       onClick={() => setSection(s.id)}
                       className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
-                        section === s.id ? "bg-indigo-500/15 text-indigo-200" : "text-zinc-400 hover:bg-white/5 hover:text-white"
+                        section === s.id ? "bg-indigo-500/15 text-indigo-200" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                       }`}
                     >
                       <s.icon className="h-4 w-4 shrink-0" />
@@ -173,32 +173,32 @@ function SecretsSection({ projectId }: { projectId: string }) {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-white">Secrets</h3>
-      <p className="mt-1 text-xs text-zinc-500">Encrypted API keys, available to your project at build time. Values are never shown in full.</p>
+      <h3 className="text-sm font-semibold text-foreground">Secrets</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Encrypted API keys, available to your project at build time. Values are never shown in full.</p>
       <div className="mt-4 space-y-2">
-        <Input value={key} onChange={(e) => setKey(e.target.value)} placeholder="KEY_NAME" className="bg-white/5 font-mono text-xs" />
+        <Input value={key} onChange={(e) => setKey(e.target.value)} placeholder="KEY_NAME" className="bg-muted font-mono text-xs" />
         <div className="flex gap-2">
-          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Secret value" type="password" className="bg-white/5 font-mono text-xs" />
+          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Secret value" type="password" className="bg-muted font-mono text-xs" />
           <Button size="sm" onClick={doAdd}><Plus className="h-4 w-4" /></Button>
         </div>
       </div>
       <div className="mt-4 space-y-2">
-        {isLoading && <p className="text-xs text-zinc-500">Loading…</p>}
+        {isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
         {!isLoading && secrets.length === 0 && (
-          <p className="rounded-lg border border-dashed border-white/10 p-4 text-center text-xs text-zinc-500">No secrets yet. Add your first above.</p>
+          <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">No secrets yet. Add your first above.</p>
         )}
         {secrets.map((s: { id: string; key: string; updated_at: string }) => (
-          <div key={s.id} className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+          <div key={s.id} className="rounded-lg border border-border bg-muted p-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-medium text-zinc-200">{s.key}</span>
+              <span className="font-mono text-xs font-medium text-foreground">{s.key}</span>
               <div className="flex items-center gap-1">
-                <button onClick={() => setRevealed((r) => ({ ...r, [s.id]: !r[s.id] }))} className="rounded p-1 text-zinc-500 hover:bg-white/10 hover:text-white" title="Values are encrypted — reveal shows masked">
+                <button onClick={() => setRevealed((r) => ({ ...r, [s.id]: !r[s.id] }))} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Values are encrypted — reveal shows masked">
                   {revealed[s.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 </button>
-                <button onClick={() => { setEditing(s.id); setEditValue(""); }} className="rounded p-1 text-zinc-500 hover:bg-white/10 hover:text-white" title="Update value">
+                <button onClick={() => { setEditing(s.id); setEditValue(""); }} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Update value">
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
-                <button onClick={() => doDelete(s.id, s.key)} className="rounded p-1 text-zinc-500 hover:bg-red-500/20 hover:text-red-300" title="Delete">
+                <button onClick={() => doDelete(s.id, s.key)} className="rounded p-1 text-muted-foreground hover:bg-red-500/20 hover:text-red-300" title="Delete">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -206,7 +206,7 @@ function SecretsSection({ projectId }: { projectId: string }) {
             <p className="mt-1 font-mono text-[11px] text-zinc-600">••••••••••••</p>
             {editing === s.id && (
               <div className="mt-2 flex gap-2">
-                <Input value={editValue} onChange={(e) => setEditValue(e.target.value)} placeholder="New value" type="password" className="bg-white/5 font-mono text-xs" />
+                <Input value={editValue} onChange={(e) => setEditValue(e.target.value)} placeholder="New value" type="password" className="bg-muted font-mono text-xs" />
                 <Button size="sm" onClick={() => doUpdate(s.id)}>Save</Button>
                 <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
               </div>
@@ -252,27 +252,27 @@ function ConfigsSection({ projectId }: { projectId: string }) {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-white">Configurations</h3>
-      <p className="mt-1 text-xs text-zinc-500">Non-sensitive environment variables. Values are visible here.</p>
+      <h3 className="text-sm font-semibold text-foreground">Configurations</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Non-sensitive environment variables. Values are visible here.</p>
       <div className="mt-4 space-y-2">
-        <Input value={key} onChange={(e) => setKey(e.target.value)} placeholder="KEY_NAME" className="bg-white/5 font-mono text-xs" />
+        <Input value={key} onChange={(e) => setKey(e.target.value)} placeholder="KEY_NAME" className="bg-muted font-mono text-xs" />
         <div className="flex gap-2">
-          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" className="bg-white/5 font-mono text-xs" />
+          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" className="bg-muted font-mono text-xs" />
           <Button size="sm" onClick={doSave}><Plus className="h-4 w-4" /></Button>
         </div>
       </div>
       <div className="mt-4 space-y-2">
-        {isLoading && <p className="text-xs text-zinc-500">Loading…</p>}
+        {isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
         {!isLoading && configs.length === 0 && (
-          <p className="rounded-lg border border-dashed border-white/10 p-4 text-center text-xs text-zinc-500">No configurations yet.</p>
+          <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">No configurations yet.</p>
         )}
         {configs.map((c: { id: string; key: string; value: string }) => (
-          <div key={c.id} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] p-3">
+          <div key={c.id} className="flex items-center justify-between rounded-lg border border-border bg-muted p-3">
             <div className="min-w-0">
-              <p className="font-mono text-xs font-medium text-zinc-200">{c.key}</p>
-              <p className="truncate font-mono text-[11px] text-zinc-500">{c.value || <span className="italic">empty</span>}</p>
+              <p className="font-mono text-xs font-medium text-foreground">{c.key}</p>
+              <p className="truncate font-mono text-[11px] text-muted-foreground">{c.value || <span className="italic">empty</span>}</p>
             </div>
-            <button onClick={() => doDelete(c.id, c.key)} className="rounded p-1 text-zinc-500 hover:bg-red-500/20 hover:text-red-300" title="Delete">
+            <button onClick={() => doDelete(c.id, c.key)} className="rounded p-1 text-muted-foreground hover:bg-red-500/20 hover:text-red-300" title="Delete">
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -390,26 +390,26 @@ function DatabaseSection({ projectId }: { projectId: string }) {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-white">Database</h3>
-      <p className="mt-1 text-xs text-zinc-500">Supabase Postgres — managed for you, or connect your own project.</p>
+      <h3 className="text-sm font-semibold text-foreground">Database</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Supabase Postgres — managed for you, or connect your own project.</p>
 
       {/* Supabase connection card */}
-      <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+      <div className="mt-4 rounded-lg border border-border bg-muted p-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Database className="h-4 w-4 text-emerald-300" />
-            <span className="text-xs font-semibold text-white">Supabase</span>
+            <span className="text-xs font-semibold text-foreground">Supabase</span>
           </div>
           {isConnected ? (
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
               <span className="h-2 w-2 rounded-full bg-emerald-400" /> Connected
             </span>
           ) : (
-            <span className="text-[11px] text-zinc-500">Not connected</span>
+            <span className="text-[11px] text-muted-foreground">Not connected</span>
           )}
         </div>
         {isConnected && connectedUrl && (
-          <p className="mt-2 truncate font-mono text-[11px] text-zinc-400">{connectedUrl}</p>
+          <p className="mt-2 truncate font-mono text-[11px] text-muted-foreground">{connectedUrl}</p>
         )}
         <div className="mt-3 flex gap-2">
           {isConnected ? (
@@ -427,21 +427,21 @@ function DatabaseSection({ projectId }: { projectId: string }) {
       {/* Connect dialog */}
       {showDialog && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" onClick={() => setShowDialog(false)}>
-          <div className="w-full max-w-sm rounded-xl border border-white/10 bg-[#141417] p-5" onClick={(e) => e.stopPropagation()}>
-            <h4 className="text-sm font-semibold text-white">Connect Supabase</h4>
-            <p className="mt-1 text-[11px] text-zinc-500">Find these in your Supabase project → Settings → API.</p>
+          <div className="w-full max-w-sm rounded-xl border border-border bg-popover p-5" onClick={(e) => e.stopPropagation()}>
+            <h4 className="text-sm font-semibold text-foreground">Connect Supabase</h4>
+            <p className="mt-1 text-[11px] text-muted-foreground">Find these in your Supabase project → Settings → API.</p>
             <div className="mt-4 space-y-3">
               <div>
-                <label className="text-[11px] font-medium text-zinc-300">Project URL</label>
-                <Input value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} placeholder="https://xyz.supabase.co" className="mt-1 bg-white/5 font-mono text-xs" />
+                <label className="text-[11px] font-medium text-foreground">Project URL</label>
+                <Input value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} placeholder="https://xyz.supabase.co" className="mt-1 bg-muted font-mono text-xs" />
               </div>
               <div>
-                <label className="text-[11px] font-medium text-zinc-300">Anon key</label>
-                <Input value={sbAnon} onChange={(e) => setSbAnon(e.target.value)} placeholder="eyJhbGciOi…" type="password" className="mt-1 bg-white/5 font-mono text-xs" />
+                <label className="text-[11px] font-medium text-foreground">Anon key</label>
+                <Input value={sbAnon} onChange={(e) => setSbAnon(e.target.value)} placeholder="eyJhbGciOi…" type="password" className="mt-1 bg-muted font-mono text-xs" />
               </div>
               <div>
-                <label className="text-[11px] font-medium text-zinc-300">Service role key <span className="text-zinc-600">(optional)</span></label>
-                <Input value={sbService} onChange={(e) => setSbService(e.target.value)} placeholder="eyJhbGciOi…" type="password" className="mt-1 bg-white/5 font-mono text-xs" />
+                <label className="text-[11px] font-medium text-foreground">Service role key <span className="text-zinc-600">(optional)</span></label>
+                <Input value={sbService} onChange={(e) => setSbService(e.target.value)} placeholder="eyJhbGciOi…" type="password" className="mt-1 bg-muted font-mono text-xs" />
               </div>
             </div>
             <div className="mt-4 flex justify-end gap-2">
@@ -464,11 +464,11 @@ function DatabaseSection({ projectId }: { projectId: string }) {
       </div>
       <div className="mt-4 space-y-1.5">
         {tables.map((tb) => (
-          <div key={tb.name} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
+          <div key={tb.name} className="flex items-center gap-3 rounded-lg border border-border bg-muted px-3 py-2.5">
             <Database className="h-4 w-4 shrink-0 text-indigo-300" />
             <div className="min-w-0">
-              <p className="font-mono text-xs text-zinc-200">{tb.name}</p>
-              <p className="truncate text-[11px] text-zinc-500">{tb.desc}</p>
+              <p className="font-mono text-xs text-foreground">{tb.name}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{tb.desc}</p>
             </div>
           </div>
         ))}
@@ -518,32 +518,32 @@ function LoginSection({
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-white">Login</h3>
-      <p className="mt-1 text-xs text-zinc-500">
+      <h3 className="text-sm font-semibold text-foreground">Login</h3>
+      <p className="mt-1 text-xs text-muted-foreground">
         User accounts for your published site — sign-up, sign-in and sign-out, powered by Supabase Auth in your own database.
       </p>
 
-      <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+      <div className="mt-4 rounded-lg border border-border bg-muted p-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Database className="h-4 w-4 text-zinc-300" />
-            <span className="text-xs font-semibold text-white">Database for accounts</span>
+            <Database className="h-4 w-4 text-foreground" />
+            <span className="text-xs font-semibold text-foreground">Database for accounts</span>
           </div>
           {isLoading ? (
-            <span className="text-[11px] text-zinc-500">Checking…</span>
+            <span className="text-[11px] text-muted-foreground">Checking…</span>
           ) : isConnected ? (
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-200">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
               <span className="h-2 w-2 rounded-full bg-emerald-400" /> Connected
             </span>
           ) : (
-            <span className="text-[11px] text-zinc-500">Not connected</span>
+            <span className="text-[11px] text-muted-foreground">Not connected</span>
           )}
         </div>
         {isConnected && connectedUrl && (
-          <p className="mt-2 truncate font-mono text-[11px] text-zinc-400">{connectedUrl}</p>
+          <p className="mt-2 truncate font-mono text-[11px] text-muted-foreground">{connectedUrl}</p>
         )}
         {!isLoading && !isConnected && (
-          <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
+          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
             No database connected yet. The agent will start with the connect step
             (Tools → Database), then add sign-in.
           </p>
@@ -561,7 +561,7 @@ function LoginSection({
 
       <Link
         to="/docs/authentication"
-        className="mt-4 flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs text-zinc-300 hover:text-white"
+        className="mt-4 flex items-center justify-between rounded-lg border border-border bg-muted px-3 py-2.5 text-xs text-foreground hover:text-foreground"
       >
         <span>How sign-in works for your site</span>
         <ChevronRight className="h-4 w-4" />
@@ -588,18 +588,18 @@ function MonitoringSection({ projectId }: { projectId: string }) {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-white">Monitoring</h3>
-      <p className="mt-1 text-xs text-zinc-500">Live health of your project.</p>
+      <h3 className="text-sm font-semibold text-foreground">Monitoring</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Live health of your project.</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-500">Status</p>
+        <div className="rounded-lg border border-border bg-muted p-3">
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Status</p>
           <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-emerald-300">
             <span className="h-2 w-2 rounded-full bg-emerald-400" /> Operational
           </p>
         </div>
-        <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-          <p className="text-[11px] uppercase tracking-wide text-zinc-500">API latency</p>
-          <p className="mt-1 text-sm font-medium text-white">
+        <div className="rounded-lg border border-border bg-muted p-3">
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">API latency</p>
+          <p className="mt-1 text-sm font-medium text-foreground">
             {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : latency !== null ? `${latency} ms` : "—"}
           </p>
         </div>
@@ -623,39 +623,39 @@ function VisitorsCard({ projectId }: { projectId: string }) {
   });
 
   return (
-    <div className="mt-6 border-t border-white/10 pt-5">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
-        <Eye className="h-4 w-4 text-zinc-400" /> Visitors
+    <div className="mt-6 border-t border-border pt-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Eye className="h-4 w-4 text-muted-foreground" /> Visitors
       </h3>
-      <p className="mt-1 text-xs text-zinc-500">Visits to your published site.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Visits to your published site.</p>
       {isLoading || !data ? (
-        <p className="mt-4 flex items-center gap-2 text-xs text-zinc-500">
+        <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading visits…
         </p>
       ) : data.total === 0 ? (
-        <p className="mt-4 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs text-zinc-400">
+        <p className="mt-4 rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">
           No visits yet — visits are counted automatically once your site is published.
         </p>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-              <p className="text-[11px] uppercase tracking-wide text-zinc-500">Total views</p>
-              <p className="mt-1 text-sm font-medium text-white">{data.total.toLocaleString()}</p>
+            <div className="rounded-lg border border-border bg-muted p-3">
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Total views</p>
+              <p className="mt-1 text-sm font-medium text-foreground">{data.total.toLocaleString()}</p>
             </div>
-            <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-              <p className="text-[11px] uppercase tracking-wide text-zinc-500">Last 7 days</p>
-              <p className="mt-1 text-sm font-medium text-white">{data.last7Days.toLocaleString()}</p>
+            <div className="rounded-lg border border-border bg-muted p-3">
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Last 7 days</p>
+              <p className="mt-1 text-sm font-medium text-foreground">{data.last7Days.toLocaleString()}</p>
             </div>
           </div>
           {data.topPages.length > 0 && (
-            <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
-              <p className="text-[11px] uppercase tracking-wide text-zinc-500">Top pages</p>
+            <div className="mt-3 rounded-lg border border-border bg-muted p-3">
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Top pages</p>
               <div className="mt-2 space-y-1.5">
                 {data.topPages.map((page) => (
                   <div key={page.path} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate font-mono text-xs text-zinc-200">{page.path}</span>
-                    <span className="shrink-0 text-xs font-medium text-white">{page.views.toLocaleString()}</span>
+                    <span className="min-w-0 truncate font-mono text-xs text-foreground">{page.path}</span>
+                    <span className="shrink-0 text-xs font-medium text-foreground">{page.views.toLocaleString()}</span>
                   </div>
                 ))}
               </div>
@@ -692,17 +692,17 @@ function SecuritySection() {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-white">Security</h3>
-      <p className="mt-1 text-xs text-zinc-500">Hardening status for this project.</p>
+      <h3 className="text-sm font-semibold text-foreground">Security</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Hardening status for this project.</p>
       <div className="mt-4 space-y-1.5">
         {SECURITY_CHECKS.map((c) => (
-          <div key={c.label} className="flex items-start gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
+          <div key={c.label} className="flex items-start gap-3 rounded-lg border border-border bg-muted px-3 py-2.5">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15">
               <Check className="h-3 w-3 text-emerald-300" />
             </span>
             <div>
-              <p className="text-xs font-medium text-zinc-200">{c.label}</p>
-              <p className="text-[11px] text-zinc-500">{c.detail}</p>
+              <p className="text-xs font-medium text-foreground">{c.label}</p>
+              <p className="text-[11px] text-muted-foreground">{c.detail}</p>
             </div>
           </div>
         ))}
@@ -813,32 +813,32 @@ function PublishingSection({ projectId }: { projectId: string }) {
 
   return (
     <div>
-      <h3 className="text-sm font-semibold text-white">Publishing</h3>
-      <p className="mt-1 text-xs text-zinc-500">Control how your site goes live.</p>
+      <h3 className="text-sm font-semibold text-foreground">Publishing</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Control how your site goes live.</p>
       <div className="mt-4 space-y-3">
         <div>
-          <label className="text-xs font-medium text-zinc-300">Custom domain</label>
+          <label className="text-xs font-medium text-foreground">Custom domain</label>
           <div className="mt-1.5 flex gap-2">
-            <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="www.example.com" className="bg-white/5 font-mono text-xs" />
+            <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="www.example.com" className="bg-muted font-mono text-xs" />
             <Button size="sm" onClick={() => void saveDomain()} disabled={savingDomain}>
               {savingDomain ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             </Button>
           </div>
           {savedDomain && (
-            <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
-              <p className="text-[11px] font-medium text-zinc-300">
+            <div className="mt-3 rounded-lg border border-border bg-muted p-3">
+              <p className="text-[11px] font-medium text-foreground">
                 Set these records at your registrar, then verify:
               </p>
-              <div className="mt-2 space-y-1 font-mono text-[11px] text-zinc-400">
+              <div className="mt-2 space-y-1 font-mono text-[11px] text-muted-foreground">
                 {isApex ? (
                   <p>
-                    <span className="text-zinc-200">{savedDomain}</span> — add the A / ALIAS record
+                    <span className="text-foreground">{savedDomain}</span> — add the A / ALIAS record
                     your host specifies for apex domains (see the domains guide).
                   </p>
                 ) : (
                   <p>
-                    CNAME&nbsp;&nbsp;<span className="text-zinc-200">{savedDomain}</span> →{" "}
-                    <span className="text-zinc-200">blackwhole.online</span>
+                    CNAME&nbsp;&nbsp;<span className="text-foreground">{savedDomain}</span> →{" "}
+                    <span className="text-foreground">blackwhole.online</span>
                   </p>
                 )}
               </div>
@@ -851,7 +851,7 @@ function PublishingSection({ projectId }: { projectId: string }) {
                   )}
                   <span className="ml-1.5">Verify DNS</span>
                 </Button>
-                <Link to="/docs/domains" className="text-[11px] font-medium text-zinc-300 underline hover:text-white">
+                <Link to="/docs/domains" className="text-[11px] font-medium text-foreground underline hover:text-foreground">
                   Domains guide
                 </Link>
               </div>
@@ -878,14 +878,14 @@ function PublishingSection({ projectId }: { projectId: string }) {
           )}
         </div>
         <div>
-          <label className="text-xs font-medium text-zinc-300">Visibility</label>
+          <label className="text-xs font-medium text-foreground">Visibility</label>
           <div className="mt-1.5 grid grid-cols-2 gap-2">
             {(["public", "unlisted"] as const).map((v) => (
               <button
                 key={v}
                 onClick={() => void saveVisibility(v)}
                 className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
-                  visibility === v ? "border-indigo-500/50 bg-indigo-500/15 text-indigo-200" : "border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white"
+                  visibility === v ? "border-indigo-500/50 bg-indigo-500/15 text-indigo-200" : "border-border bg-muted text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {v === "public" ? <Globe className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
@@ -894,7 +894,7 @@ function PublishingSection({ projectId }: { projectId: string }) {
             ))}
           </div>
         </div>
-        <Link to="/agent/connectors" className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs text-zinc-300 hover:text-white">
+        <Link to="/agent/connectors" className="flex items-center justify-between rounded-lg border border-border bg-muted px-3 py-2.5 text-xs text-foreground hover:text-foreground">
           <span>Deployment integrations</span>
           <ChevronRight className="h-4 w-4" />
         </Link>
@@ -913,16 +913,16 @@ function IntegrationsSection() {
   ];
   return (
     <div>
-      <h3 className="text-sm font-semibold text-white">Integrations</h3>
-      <p className="mt-1 text-xs text-zinc-500">Connect third-party services.</p>
+      <h3 className="text-sm font-semibold text-foreground">Integrations</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Connect third-party services.</p>
       <div className="mt-4 space-y-1.5">
         {items.map((i) => (
-          <Link key={i.name} to={i.href} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 hover:border-indigo-500/40">
+          <Link key={i.name} to={i.href} className="flex items-center justify-between rounded-lg border border-border bg-muted px-3 py-2.5 hover:border-indigo-500/40">
             <div className="flex items-center gap-3">
               <Plug className="h-4 w-4 text-indigo-300" />
               <div>
-                <p className="text-xs font-medium text-zinc-200">{i.name}</p>
-                <p className="text-[11px] text-zinc-500">{i.desc}</p>
+                <p className="text-xs font-medium text-foreground">{i.name}</p>
+                <p className="text-[11px] text-muted-foreground">{i.desc}</p>
               </div>
             </div>
             <ExternalLink className="h-3.5 w-3.5 text-zinc-600" />

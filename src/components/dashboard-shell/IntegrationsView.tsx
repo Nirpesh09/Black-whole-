@@ -19,7 +19,7 @@ function BrandLogo({ def, size = 20 }: { def: IntegrationDef; size?: number }) {
   if (!url || failed) {
     return (
       <span
-        className="flex shrink-0 items-center justify-center rounded-md font-bold text-white"
+        className="flex shrink-0 items-center justify-center rounded-md font-bold text-foreground"
         style={{
           width: size,
           height: size,
@@ -132,18 +132,18 @@ function IntegrationCard({
   return (
     <div
       className={
-        "rounded-xl border bg-[#141416] p-4 transition-colors " +
-        (connected ? "border-white/25" : "border-white/[0.08] hover:border-white/[0.16]")
+        "rounded-xl border bg-popover p-4 transition-colors " +
+        (connected ? "border-foreground/30" : "border-border hover:border-foreground/40")
       }
     >
       <div className="flex items-center gap-3">
         <BrandLogo def={def} size={36} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-white">{def.name}</p>
-          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-zinc-500">{def.desc}</p>
+          <p className="truncate text-sm font-semibold text-foreground">{def.name}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{def.desc}</p>
         </div>
         {connected ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-foreground">
             <Check className="h-3 w-3" /> Connected
           </span>
         ) : def.kind === "oauth_live" ? (
@@ -151,7 +151,7 @@ function IntegrationCard({
             type="button"
             onClick={doGithubOauth}
             disabled={busy}
-            className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="shrink-0 rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Connect"}
           </button>
@@ -159,7 +159,7 @@ function IntegrationCard({
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90"
           >
             <KeyRound className="h-3 w-3" /> Connect
           </button>
@@ -167,8 +167,8 @@ function IntegrationCard({
       </div>
 
       {connected && (
-        <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3">
-          <p className="truncate text-xs text-zinc-500">
+        <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+          <p className="truncate text-xs text-muted-foreground">
             {def.id === "github" && snap?.github.username
               ? `@${snap.github.username}`
               : "Ready for the agent to use"}
@@ -177,7 +177,7 @@ function IntegrationCard({
             type="button"
             onClick={doDisconnect}
             disabled={busy}
-            className="shrink-0 text-xs font-medium text-zinc-500 transition-colors hover:text-red-400 disabled:opacity-50"
+            className="shrink-0 text-xs font-medium text-muted-foreground transition-colors hover:text-red-400 disabled:opacity-50"
           >
             {busy ? "…" : "Disconnect"}
           </button>
@@ -185,28 +185,28 @@ function IntegrationCard({
       )}
 
       {open && !connected && def.kind === "api_key" && (
-        <div className="mt-3 space-y-2 border-t border-white/[0.06] pt-3">
-          {def.keyHint && <p className="text-xs leading-relaxed text-zinc-500">{def.keyHint}</p>}
+        <div className="mt-3 space-y-2 border-t border-border pt-3">
+          {def.keyHint && <p className="text-xs leading-relaxed text-muted-foreground">{def.keyHint}</p>}
           <input
             value={key}
             onChange={(e) => setKey(e.target.value)}
             type="password"
             autoComplete="off"
             placeholder="Paste your key"
-            className="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs text-white outline-none placeholder:text-zinc-600 focus:border-white/30"
+            className="w-full rounded-lg border border-border bg-background/80 px-3 py-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground/40"
           />
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Label (optional, e.g. which account)"
-            className="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs text-white outline-none placeholder:text-zinc-600 focus:border-white/30"
+            className="w-full rounded-lg border border-border bg-background/80 px-3 py-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground/40"
           />
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={doSave}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
               Save &amp; connect
@@ -216,7 +216,7 @@ function IntegrationCard({
                 href={def.keyUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-300 hover:text-white hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-foreground hover:underline"
               >
                 Get a key <ExternalLink className="h-3 w-3" />
               </a>
@@ -263,8 +263,8 @@ export function IntegrationsView({
 
   return (
     <div className="mx-auto w-full max-w-[900px] px-6 py-10 sm:px-8">
-      <h1 className="text-3xl font-bold tracking-tight text-white">Integrations</h1>
-      <p className="mt-1 text-sm text-zinc-500">
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Integrations</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
         Connect the services your agent can work with.{" "}
         {snapshot
           ? `${connectedCount} of ${INTEGRATIONS.length} connected.`
@@ -272,13 +272,13 @@ export function IntegrationsView({
       </p>
 
       <div className="relative mt-6">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Explore more integrations"
           aria-label="Search integrations"
-          className="w-full rounded-lg border border-white/10 bg-white/[0.04] py-2.5 pl-10 pr-3 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-white/30"
+          className="w-full rounded-lg border border-border bg-muted py-2.5 pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-foreground/40"
         />
       </div>
 
@@ -289,7 +289,7 @@ export function IntegrationsView({
             if (!items.length) return null;
             return (
               <section key={cat}>
-                <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   {cat}
                 </h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -310,7 +310,7 @@ export function IntegrationsView({
       ) : (
         <div className="mt-8">
           {filtered.length === 0 ? (
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-muted-foreground">
               No integrations match “{query}”. Black Whole doesn&apos;t offer that one yet.
             </p>
           ) : (

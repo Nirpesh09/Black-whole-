@@ -33,7 +33,7 @@ function BrandLogo({ def, size = 20 }: { def: IntegrationDef; size?: number }) {
   if (!url || failed) {
     return (
       <span
-        className="flex shrink-0 items-center justify-center rounded-md font-bold text-white"
+        className="flex shrink-0 items-center justify-center rounded-md font-bold text-foreground"
         style={{
           width: size,
           height: size,
@@ -169,7 +169,7 @@ function IntegrationCard({
             type="button"
             onClick={doGithubOauth}
             disabled={busy}
-            className="shrink-0 rounded-lg bg-[#6366F1] px-2.5 py-1.5 text-[11.5px] font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+            className="shrink-0 rounded-lg bg-[#6366F1] px-2.5 py-1.5 text-[11.5px] font-semibold text-foreground transition hover:opacity-90 disabled:opacity-60"
           >
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Connect"}
           </button>
@@ -177,7 +177,7 @@ function IntegrationCard({
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="shrink-0 rounded-lg bg-[#6366F1] px-2.5 py-1.5 text-[11.5px] font-semibold text-white transition hover:opacity-90"
+            className="shrink-0 rounded-lg bg-[#6366F1] px-2.5 py-1.5 text-[11.5px] font-semibold text-foreground transition hover:opacity-90"
           >
             <span className="inline-flex items-center gap-1">
               <KeyRound className="h-3 w-3" /> Connect
@@ -224,7 +224,7 @@ function IntegrationCard({
               type="button"
               onClick={doSave}
               disabled={busy}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#6366F1] px-2.5 py-1.5 text-[11.5px] font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#6366F1] px-2.5 py-1.5 text-[11.5px] font-semibold text-foreground transition hover:opacity-90 disabled:opacity-60"
             >
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
               Save & connect

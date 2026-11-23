@@ -30,6 +30,7 @@ import { ClarificationCard, clarificationFromParts } from "@/components/agent/Cl
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import { UserMessageHeader, UserMessageMeta } from "@/components/identity/user-identity";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
+import { useMe } from "@/hooks/use-me";
 import { useIdentity } from "@/components/identity/user-identity";
 import type { OwnModelSelection } from "@/lib/own-model";
 import { useFableAccess } from "@/components/agent/FablePicker";
@@ -373,7 +374,12 @@ export function BuildChat({
   // owner tick). Everyone else sees the bar exactly as before, and the
   // model field below is only ever sent for the owner.
   const identity = useIdentity();
-  const isOwner = identity.tier === "owner";
+  // Two owner signals exist (the identity tier that drives the verified tick,
+  // and the server's /me flag the dashboard uses). Honour either, so the CLI
+  // connect never silently disappears from the normal agent bar because one
+  // of them is still loading.
+  const { data: me } = useMe();
+  const isOwner = identity.tier === "owner" || !!me?.isOwner;
   const [ownModel, setOwnModel] = useState<OwnModelSelection>("auto");
   // Ultra-only Fable: the section selector (workspace header) renders
   // only for Ultra users (Premium plan, plus the owner) and only while
@@ -998,6 +1004,7 @@ export function BuildChat({
           reasoning={reasoning}
           onReasoningChange={setReasoning}
           showModelPicker={isOwner}
+          showCliConnect={isOwner}
           model={ownModel}
           onModelChange={setOwnModel}
           dropUp

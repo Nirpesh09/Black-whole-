@@ -129,12 +129,12 @@ function ChatPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {
         onClick={() => setOpen((o) => !o)}
         aria-label="More options"
         aria-expanded={open}
-        className="flex h-9 w-9 items-center justify-center rounded-md text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+        className="flex h-9 w-9 items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         <Plus className={cn("h-4 w-4 transition-transform", open && "rotate-45")} />
       </button>
       {open && (
-        <div className="absolute bottom-11 left-0 z-30 w-72 overflow-hidden rounded-xl border border-white/10 bg-[#141416] shadow-[0_16px_48px_-8px_rgba(0,0,0,0.8)]">
+        <div className="absolute bottom-11 left-0 z-30 w-72 overflow-hidden rounded-xl border border-border bg-popover shadow-[0_16px_48px_-8px_rgba(0,0,0,0.25)]">
           {actions.map((a) => (
             <button
               key={a.label}
@@ -143,11 +143,11 @@ function ChatPlusMenu({ onPrompt }: { onPrompt: (text: string) => void }) {
                 onPrompt(a.prompt);
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-white/[0.06]"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-accent"
             >
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-white">{a.label}</span>
-                <span className="block truncate text-xs text-zinc-500">{a.hint}</span>
+                <span className="block truncate text-sm font-medium text-foreground">{a.label}</span>
+                <span className="block truncate text-xs text-muted-foreground">{a.hint}</span>
               </span>
             </button>
           ))}
@@ -580,9 +580,9 @@ function ChatInner({
           (or while the user holds control, so they can release it). The
           button runs the existing LiveBrowser takeover flow. */}
       {(browserActive || takeover) && (
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-white/[0.08] bg-black/40 px-4">
-          <Globe className="h-4 w-4 shrink-0 text-zinc-400" />
-          <span className="min-w-0 flex-1 truncate text-[13px] text-zinc-300">
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-4">
+          <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
             {takeover
               ? "You have control of the browser — the agent is waiting."
               : "Superagent is using the browser right now."}
@@ -597,7 +597,7 @@ function ChatInner({
                 ? "Hand the browser back to the agent"
                 : "Take over the browser the agent is using"
             }
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-white/15 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Monitor className="h-3.5 w-3.5" />
             {takeover ? "Release to agent" : "Take over"}
@@ -611,14 +611,14 @@ function ChatInner({
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {loadingHistory && messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
-            <p className="text-sm text-zinc-500">Loading conversation…</p>
+            <p className="text-sm text-muted-foreground">Loading conversation…</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
-            <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+            <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
               How can I help?
             </h1>
-            <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-zinc-400">
+            <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
               Ask anything — plan an idea, research a topic, or get a plain-language answer.
               The agent picks the model for you.
             </p>
@@ -643,7 +643,7 @@ function ChatInner({
                     setPrompt(s.prompt);
                     promptRef.current?.focus();
                   }}
-                  className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[13px] text-zinc-300 transition-colors hover:border-white/30 hover:text-white"
+                  className="rounded-full border border-border bg-muted px-3.5 py-1.5 text-[13px] text-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
                 >
                   {s.label}
                 </button>
@@ -658,7 +658,7 @@ function ChatInner({
               if (m.role === "user") {
                 return (
                   <div key={m.id} className="flex justify-end">
-                    <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-white px-4 py-3 text-[15px] leading-relaxed text-black">
+                    <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-foreground px-4 py-3 text-[15px] leading-relaxed text-black">
                       {text}
                     </div>
                   </div>
@@ -666,10 +666,10 @@ function ChatInner({
               }
               return (
                 <div key={m.id} className="space-y-1.5">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
                     Black Whole
                   </p>
-                  <div className="text-[15px] leading-[1.7] text-zinc-100 [&_a]:text-white [&_a]:underline [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-white/[0.06] [&_pre]:p-4">
+                  <div className="text-[15px] leading-[1.7] text-zinc-100 [&_a]:text-foreground [&_a]:underline [&_code]:rounded [&_code]:bg-accent [&_code]:px-1 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:p-4">
                     {busy && m.id === messages[messages.length - 1]?.id && !text ? (
                       <span className="inline-flex gap-1">
                         <span className="h-2 w-2 animate-bounce rounded-full bg-zinc-500 [animation-delay:0ms]" />
@@ -694,7 +694,7 @@ function ChatInner({
 
       {/* Bottom prompt bar (once chatting) */}
       {messages.length > 0 && (
-        <div className="shrink-0 border-t border-white/[0.08] bg-[#08090d] px-6 py-4">
+        <div className="shrink-0 border-t border-border bg-background px-6 py-4">
           <div className="mx-auto max-w-3xl">
             <ChatPromptBar
               prompt={prompt}
@@ -710,7 +710,7 @@ function ChatInner({
               <button
                 type="button"
                 onClick={slash.resumeQueue}
-                className="mt-2 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.06]"
+                className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
               >
                 Queue paused — Resume
               </button>
@@ -737,7 +737,7 @@ function ActivityRow({ label }: { label: string }) {
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:200ms]" />
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500 [animation-delay:400ms]" />
       </span>
-      <span className="text-[13px] text-zinc-400">{label}</span>
+      <span className="text-[13px] text-muted-foreground">{label}</span>
     </div>
   );
 }
@@ -832,7 +832,7 @@ function ChatPromptBar({
 
 function Chip({ label, onRemove, onClick }: { label: string; onRemove: () => void; onClick?: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] py-1 pl-2.5 pr-1 text-xs font-medium text-white">
+    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted py-1 pl-2.5 pr-1 text-xs font-medium text-foreground">
       {onClick ? (
         <button type="button" onClick={onClick} className="hover:underline">
           {label}
@@ -844,7 +844,7 @@ function Chip({ label, onRemove, onClick }: { label: string; onRemove: () => voi
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${label}`}
-        className="flex h-4 w-4 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+        className="flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         <X className="h-3 w-3" />
       </button>

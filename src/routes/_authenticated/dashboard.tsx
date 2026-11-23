@@ -853,10 +853,10 @@ function DashboardHome() {
           transition={{ duration: 0.5, ease: "easeOut" }}
           className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-3xl flex-col items-center justify-center px-6 py-16 text-center"
         >
-          <h1 className="text-center text-4xl font-semibold tracking-tight text-foreground drop-shadow-[0_2px_20px_rgba(0,0,0,0.6)] sm:text-5xl md:text-6xl">
+          <h1 className="bw-hero-heading text-center text-4xl font-semibold tracking-tight text-foreground sm:text-5xl md:text-6xl">
             {mode === "code" ? "What can I help build?" : "How can I help?"}
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-foreground drop-shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
+          <p className="bw-hero-sub mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-foreground">
             {mode === "code"
               ? "Describe your idea and Black Whole turns it into a real, working web app — design, code, and deployment handled."
               : "Ask anything — plan an idea, fix a bug, or change a project you already started."}

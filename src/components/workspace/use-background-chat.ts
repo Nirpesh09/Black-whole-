@@ -307,6 +307,25 @@ export function useBackgroundChat(opts: {
     [],
   );
 
+  // The access token expires (about an hour). A chat left open, or a phone
+  // tab that was backgrounded, would keep sending the dead token and every
+  // request came back 401 "Unauthorized" — and retrying re-sent the same dead
+  // token. Re-read the live session (the SDK refreshes it when needed) right
+  // before each request, so a send never goes out with a stale credential.
+  const freshAuthHeaders = useCallback(async () => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const live = data.session?.access_token;
+      if (live) tokenRef.current = live;
+    } catch {
+      /* fall back to the last known token */
+    }
+    return {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${tokenRef.current}`,
+    };
+  }, []);
+
   const loadHistory = useCallback(async () => {
     const { data: rows } = await supabase
       .from("messages")
@@ -614,7 +633,7 @@ export function useBackgroundChat(opts: {
       try {
         const res = await fetch("/api/agent-background", {
           method: "POST",
-          headers: authHeaders(),
+          headers: await freshAuthHeaders(),
           body: JSON.stringify(getBodyRef.current(withoutDanglingToolCalls(next))),
         });
         if (!res.ok) {
@@ -673,7 +692,7 @@ export function useBackgroundChat(opts: {
       try {
         const res = await fetch(`/api/agent-background?runId=${r.runId}`, {
           method: "PATCH",
-          headers: authHeaders(),
+          headers: await freshAuthHeaders(),
           body: JSON.stringify({ status: "stopped" }),
         });
         const j = (await res.json().catch(() => null)) as { summary?: string } | null;
@@ -712,7 +731,7 @@ export function useBackgroundChat(opts: {
         const history = messagesRef.current.filter((m) => m.id !== BG_MSG_ID);
         const res = await fetch("/api/agent-background", {
           method: "POST",
-          headers: authHeaders(),
+          headers: await freshAuthHeaders(),
           body: JSON.stringify({
             ...getBodyRef.current(withoutDanglingToolCalls(history)),
             resumeRunId: String(active.id),
@@ -781,7 +800,16 @@ export function useBackgroundChat(opts: {
     return false;
   }, [resumeRun]);
 
-    // Mount: token + history + resume any live run (user came back to the tab).
+  // Keep the module-level token in step with Supabase's own refresh, so the
+  // poll loop and the page-hide handoff never hold an expired credential.
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.access_token) tokenRef.current = session.access_token;
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  // Mount: token + history + resume any live run (user came back to the tab).
   useEffect(() => {
     let alive = true;
     (async () => {

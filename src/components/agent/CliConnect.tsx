@@ -19,13 +19,21 @@ import { useIdentity } from "@/components/identity/user-identity";
 export function CliConnect({
   onModels,
   onChanged,
+  assumeOwner = false,
 }: {
   onModels?: (models: string[]) => void;
   onChanged?: () => void;
+  /**
+   * The caller has already gated this on the owner (the prompt bar only
+   * renders the CLI chip for the owner). Without this, CliConnect re-checked
+   * ownership on its own identity signal, and when the two disagreed the
+   * popover opened as an empty box — the chip showed, the panel did not.
+   */
+  assumeOwner?: boolean;
 }) {
   const { isPro, isPremium } = useSubscription();
   const identity = useIdentity();
-  const owner = identity.tier === "owner" || isPro || isPremium;
+  const owner = assumeOwner || identity.tier === "owner" || isPro || isPremium;
   const list = useServerFn(listCliConnections);
   const connect = useServerFn(connectCli);
   const disconnect = useServerFn(disconnectCli);

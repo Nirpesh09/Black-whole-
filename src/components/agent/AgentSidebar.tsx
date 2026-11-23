@@ -217,7 +217,7 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
     : null;
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-background/80 p-4" onClick={onClose}>
       <div
         className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl border border-[#E4DFD6] bg-white p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -225,7 +225,7 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#229ED9]">
-              <Send className="h-5 w-5 text-white" />
+              <Send className="h-5 w-5 text-foreground" />
             </span>
             <div>
               <h3 className="text-[15px] font-semibold text-[#1A1A1A]">Chat on Telegram</h3>
@@ -253,7 +253,7 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
                     className={
                       m.role === "user"
                         ? "ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-[#EFEAE3] px-3.5 py-2 text-[13px] leading-relaxed text-[#1A1A1A]"
-                        : "mr-auto max-w-[85%] rounded-2xl rounded-bl-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-[#1A1A1A] shadow-sm"
+                        : "mr-auto max-w-[85%] rounded-2xl rounded-bl-md bg-foreground px-3.5 py-2 text-[13px] leading-relaxed text-[#1A1A1A] shadow-sm"
                     }
                   >
                     {m.content}
@@ -284,7 +284,7 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
                   href={botUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E8AC0]"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-popover"
                 >
                   <Send className="h-4 w-4" /> Open Telegram
                 </a>
@@ -304,7 +304,7 @@ function TelegramConnectDialog({ onClose }: { onClose: () => void }) {
                 href={botUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E8AC0]"
+                className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#229ED9] px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-popover"
               >
                 <Send className="h-4 w-4" /> Open Telegram
               </a>

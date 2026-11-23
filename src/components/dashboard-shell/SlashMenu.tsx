@@ -21,10 +21,10 @@ export function SlashMenu({
     <div
       role="listbox"
       aria-label="Commands"
-      className="absolute bottom-full left-0 z-30 mb-2 w-full max-w-[560px] overflow-hidden rounded-xl border border-white/10 bg-[#141416] shadow-[0_16px_48px_-8px_rgba(0,0,0,0.8)]"
+      className="absolute bottom-full left-0 z-30 mb-2 w-full max-w-[560px] overflow-hidden rounded-xl border border-border bg-popover shadow-[0_16px_48px_-8px_rgba(0,0,0,0.25)]"
     >
       {commands.length === 0 ? (
-        <p className="px-4 py-3 text-[13px] text-zinc-500">No matching command.</p>
+        <p className="px-4 py-3 text-[13px] text-muted-foreground">No matching command.</p>
       ) : (
         commands.map((cmd, i) => (
           <button
@@ -36,13 +36,13 @@ export function SlashMenu({
             onClick={() => onSelect(cmd)}
             className={cn(
               "flex w-full items-center justify-between gap-4 px-4 py-2.5 text-left transition-colors",
-              i === selected ? "bg-white/[0.08]" : "hover:bg-white/[0.04]",
+              i === selected ? "bg-muted" : "hover:bg-accent",
             )}
           >
-            <span className="shrink-0 font-mono text-[13px] font-medium text-white">
+            <span className="shrink-0 font-mono text-[13px] font-medium text-foreground">
               {cmd.name}
             </span>
-            <span className="truncate text-[13px] text-zinc-500">{cmd.desc}</span>
+            <span className="truncate text-[13px] text-muted-foreground">{cmd.desc}</span>
           </button>
         ))
       )}

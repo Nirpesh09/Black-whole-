@@ -124,7 +124,7 @@ export function UserMenu({ showCredits = true }: { showCredits?: boolean }) {
                 {!paid && (
                   <Link
                     to="/pricing"
-                    className="flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground transition hover:brightness-110"
+                    className="flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground transition hover:brightness-110"
                   >
                     <Sparkles className="h-3 w-3" /> Upgrade
                   </Link>

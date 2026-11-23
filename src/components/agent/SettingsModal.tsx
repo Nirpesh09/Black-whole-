@@ -55,7 +55,7 @@ const TABS: { id: TabId; label: string; icon: typeof Cpu }[] = [
   { id: "developer", label: "Developer", icon: Code2 },
 ];
 
-const inputCls = "w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs font-mono text-foreground outline-none focus:border-primary/50";
+const inputCls = "w-full rounded-lg border border-border bg-background/80 px-3 py-2 text-xs font-mono text-foreground outline-none focus:border-primary/50";
 const inputStyle: React.CSSProperties = {};
 const labelCls = "mb-1.5 block text-xs font-mono font-medium text-foreground";
 
@@ -89,12 +89,12 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         aria-hidden
       />
       <div
-        className="replit-panel relative z-10 flex h-[85vh] max-h-[720px] w-full max-w-4xl overflow-hidden rounded-2xl border border-white/10 shadow-2xl"
+        className="replit-panel relative z-10 flex h-[85vh] max-h-[720px] w-full max-w-4xl overflow-hidden rounded-2xl border border-border shadow-2xl"
         role="dialog"
         aria-modal="true"
       >
         {/* Sidebar tabs */}
-        <div className="hidden w-56 shrink-0 flex-col border-r border-white/10 p-3 sm:flex bg-[#0a0e14]">
+        <div className="hidden w-56 shrink-0 flex-col border-r border-border p-3 sm:flex bg-background">
           <h2 className="px-2 pb-2 pt-1 font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">
             Settings & Compute
           </h2>
@@ -105,7 +105,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-mono font-medium transition ${
                 tab === t.id
                   ? "bg-primary/15 text-primary border border-primary/25 font-semibold"
-                  : "text-muted-foreground hover:bg-white/5 hover:text-foreground border border-transparent"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
               }`}
             >
               <t.icon className="h-4 w-4" /> {t.label}
@@ -114,17 +114,17 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Content */}
-        <div className="flex min-w-0 flex-1 flex-col bg-[#0d1219]">
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-3 bg-black/20">
+        <div className="flex min-w-0 flex-1 flex-col bg-background">
+          <div className="flex items-center justify-between border-b border-border px-5 py-3 bg-black/20">
             <span className="font-mono text-xs font-semibold text-foreground">
               {TABS.find((t) => t.id === tab)?.label}
             </span>
-            <button onClick={onClose} aria-label="Close settings" className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
+            <button onClick={onClose} aria-label="Close settings" className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-accent hover:text-foreground">
               <X className="h-4 w-4" />
             </button>
           </div>
           {/* Mobile tab bar */}
-          <div className="flex gap-1 overflow-x-auto border-b border-white/10 px-3 py-2 sm:hidden bg-black/20">
+          <div className="flex gap-1 overflow-x-auto border-b border-border px-3 py-2 sm:hidden bg-black/20">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -348,7 +348,7 @@ function GeneralTab() {
                 </div>
                 {active && (
                   <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full" style={{ background: "#6366F1" }}>
-                    <Check className="h-3 w-3 text-white" />
+                    <Check className="h-3 w-3 text-foreground" />
                   </span>
                 )}
               </button>
@@ -412,7 +412,7 @@ function SharingTab() {
         />
         <button
           onClick={invite}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-white"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-foreground"
           style={{ background: "#6366F1" }}
         >
           <Plus className="h-4 w-4" /> Invite
@@ -542,7 +542,7 @@ function PersonalizationTab() {
       <button
         onClick={save}
         disabled={saving}
-        className="rounded-lg px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+        className="rounded-lg px-4 py-2 text-sm font-semibold text-foreground transition hover:opacity-90 disabled:opacity-60"
         style={{ background: "#6366F1" }}
       >
         {saving ? "Saving…" : "Save changes"}
@@ -776,7 +776,7 @@ function SecretsTab() {
             <label className={labelCls} style={{ color: "#1A1A1A" }}>Value</label>
             <input type="password" className={inputCls} style={inputStyle} value={value} onChange={(e) => setValue(e.target.value)} placeholder="sk-…" />
           </div>
-          <button onClick={add} disabled={saving} className="flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60" style={{ background: "#6366F1" }}>
+          <button onClick={add} disabled={saving} className="flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-foreground transition hover:opacity-90 disabled:opacity-60" style={{ background: "#6366F1" }}>
             <Plus className="h-4 w-4" /> Add
           </button>
         </div>

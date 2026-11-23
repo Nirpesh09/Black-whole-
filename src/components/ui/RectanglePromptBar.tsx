@@ -546,14 +546,24 @@ export function RectanglePromptBar({
                 <PopoverTrigger asChild>
                   <button
                     type="button"
+                    aria-label="Connect your CLI"
                     title="Owner only — connect your own Codex or Antigravity CLI"
-                    className="flex h-8 shrink-0 items-center gap-1 border border-border/70 bg-muted/60 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                    className="flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 border border-border bg-muted px-2.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-secondary data-[state=open]:bg-foreground data-[state=open]:text-background"
                   >
                     CLI
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="start" side="top" className="w-80 p-3">
-                  <CliConnect onChanged={() => refetchCli()} />
+                {/* Viewport-safe: never wider than the screen, never taller than
+                    the space Radix has available, and it flips/shifts to stay
+                    fully on screen on a phone instead of running off the edge. */}
+                <PopoverContent
+                  align="start"
+                  side="top"
+                  collisionPadding={12}
+                  avoidCollisions
+                  className="z-[200] w-[min(20rem,calc(100vw-1.5rem))] max-h-[min(70vh,var(--radix-popover-content-available-height))] overflow-y-auto p-3"
+                >
+                  <CliConnect assumeOwner onChanged={() => refetchCli()} />
                 </PopoverContent>
               </Popover>
             )}

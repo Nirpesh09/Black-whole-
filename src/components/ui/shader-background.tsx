@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BW_THEME_EVENT, getBwTheme, type BwTheme } from "@/lib/theme";
 
 const VERT = `attribute vec2 a_position;
 void main() { gl_Position = vec4(a_position, 0.0, 1.0); }`;
@@ -45,9 +46,9 @@ void main() {
   float field = fbm(p * (1.7 + u_scale * 2.5) + vec2(t * 0.08, -t * 0.05));
   float threshold = bayer4(gl_FragCoord.xy * 0.5);
   float d = floor(field * 4.0 + threshold) / 4.0;
-  vec3 dark = vec3(0.043, 0.043, 0.047);
-  vec3 mid = vec3(0.204, 0.227, 0.251);
-  vec3 light = vec3(0.678, 0.710, 0.741);
+  vec3 dark = vec3(DARK_R, DARK_G, DARK_B);
+  vec3 mid = vec3(MID_R, MID_G, MID_B);
+  vec3 light = vec3(LIGHT_R, LIGHT_G, LIGHT_B);
   vec3 col = mix(mix(dark, mid, smoothstep(0.0, 0.56, d)), light, smoothstep(0.56, 1.0, d));
   float vignette = 1.0 - 0.18 * smoothstep(0.35, 1.0, length(uv - 0.5) * 1.414);
   gl_FragColor = vec4(clamp(col * vignette, 0.0, 1.0), 1.0);
@@ -66,6 +67,28 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   return shader;
 }
 
+// Palette per theme. The shader is opaque and fills the main column, so it has
+// to follow the app theme: a dark field under white text, a pale field under
+// black text. Anything else paints dark-on-dark or white-on-white.
+const PALETTES: Record<BwTheme, number[]> = {
+  black: [0.043, 0.043, 0.047, 0.204, 0.227, 0.251, 0.678, 0.71, 0.741],
+  white: [0.988, 0.988, 0.99, 0.949, 0.951, 0.957, 0.878, 0.886, 0.902],
+};
+
+function fragmentFor(theme: BwTheme): string {
+  const [dr, dg, db, mr, mg, mb, lr, lg, lb] = PALETTES[theme];
+  const fix = (n: number) => n.toFixed(3);
+  return FRAG.replace("DARK_R", fix(dr))
+    .replace("DARK_G", fix(dg))
+    .replace("DARK_B", fix(db))
+    .replace("MID_R", fix(mr))
+    .replace("MID_G", fix(mg))
+    .replace("MID_B", fix(mb))
+    .replace("LIGHT_R", fix(lr))
+    .replace("LIGHT_G", fix(lg))
+    .replace("LIGHT_B", fix(lb));
+}
+
 export default function ShaderBackground({
   className = "",
   scale = 0.5,
@@ -74,6 +97,13 @@ export default function ShaderBackground({
   scale?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [theme, setTheme] = useState<BwTheme>(() => getBwTheme());
+
+  useEffect(() => {
+    const sync = () => setTheme(getBwTheme());
+    window.addEventListener(BW_THEME_EVENT, sync);
+    return () => window.removeEventListener(BW_THEME_EVENT, sync);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -89,7 +119,7 @@ export default function ShaderBackground({
 
     try {
       const vertex = compile(gl, gl.VERTEX_SHADER, VERT);
-      const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+      const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentFor(theme));
       program = gl.createProgram();
       if (!program) throw new Error("Unable to create WebGL program");
       gl.attachShader(program, vertex);
@@ -160,7 +190,7 @@ export default function ShaderBackground({
       console.error("Shader background failed:", error);
       return () => { if (program) gl.deleteProgram(program); };
     }
-  }, [scale]);
+  }, [scale, theme]);
 
   return (
     <canvas

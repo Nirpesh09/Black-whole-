@@ -119,7 +119,7 @@ export function SiteClarifyWizard({
                     >
                       <span
                         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                          selected ? "border-[#0A0A0A] bg-[#0A0A0A]" : "border-black/30 bg-white"
+                          selected ? "border-[#0A0A0A] bg-background" : "border-black/30 bg-white"
                         }`}
                       >
                         {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
@@ -142,7 +142,7 @@ export function SiteClarifyWizard({
                 >
                   <span
                     className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                      choice === "__other__" ? "border-[#0A0A0A] bg-[#0A0A0A]" : "border-black/30 bg-white"
+                      choice === "__other__" ? "border-[#0A0A0A] bg-background" : "border-black/30 bg-white"
                     }`}
                   >
                     {choice === "__other__" && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
@@ -161,7 +161,7 @@ export function SiteClarifyWizard({
                       }
                     }}
                     placeholder="Tell the agent what you want"
-                    className="ml-9 w-[calc(100%-2.25rem)] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-[#0A0A0A] outline-none focus:border-slate-400"
+                    className="ml-9 w-[calc(100%-2.25rem)] rounded-lg border border-slate-200 bg-foreground px-2.5 py-1.5 text-[13px] text-[#0A0A0A] outline-none focus:border-slate-400"
                   />
                 )}
               </div>
@@ -171,7 +171,7 @@ export function SiteClarifyWizard({
                   type="button"
                   disabled={!canSubmit}
                   onClick={() => canSubmit && setPhase("redrafting")}
-                  className="rounded-lg bg-[#0A0A0A] px-4 py-2 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="rounded-lg bg-background px-4 py-2 text-[12.5px] font-semibold text-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   Submit
                 </button>
@@ -200,7 +200,7 @@ export function SiteClarifyWizard({
                 I have redrafted your prompt as under and will proceed to execute on the same.
               </p>
               <p className="pt-1 text-[13px] font-semibold text-[#0A0A0A]">Black Whole Enhanced</p>
-              <div className="rounded-xl border border-black/10 bg-white px-3.5 py-3">
+              <div className="rounded-xl border border-black/10 bg-foreground px-3.5 py-3">
                 <p className="whitespace-pre-wrap text-[13px] leading-6 text-[#0A0A0A]">
                   {redraft.enhanced}
                 </p>

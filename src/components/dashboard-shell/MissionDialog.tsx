@@ -50,22 +50,22 @@ export function MissionDialog({
       <div
         role="dialog"
         aria-label="Mission configuration"
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-[#141416] p-6 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-border bg-popover p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">Mission configuration</h2>
+          <h2 className="text-lg font-semibold text-foreground">Mission configuration</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close mission configuration"
-            className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm text-muted-foreground">
           The agent keeps working toward this goal instead of stopping after one reply.
         </p>
 
@@ -79,8 +79,8 @@ export function MissionDialog({
               className={cn(
                 "flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-colors",
                 config.type === t.id
-                  ? "border-white/50 bg-white/[0.06]"
-                  : "border-white/[0.08] hover:border-white/25",
+                  ? "border-foreground/30 bg-muted"
+                  : "border-border hover:border-foreground/40",
               )}
             >
               <span
@@ -90,15 +90,15 @@ export function MissionDialog({
                 )}
               />
               <span>
-                <span className="block text-sm font-semibold text-white">{t.label}</span>
-                <span className="mt-0.5 block text-[13px] text-zinc-500">{t.desc}</span>
+                <span className="block text-sm font-semibold text-foreground">{t.label}</span>
+                <span className="mt-0.5 block text-[13px] text-muted-foreground">{t.desc}</span>
               </span>
             </button>
           ))}
         </div>
 
         <div className="mt-5">
-          <p className="text-sm font-medium text-white">Mission effort</p>
+          <p className="text-sm font-medium text-foreground">Mission effort</p>
           <div className="mt-2 flex gap-1.5" role="radiogroup" aria-label="Mission effort">
             {EFFORTS.map((effort) => (
               <button
@@ -110,8 +110,8 @@ export function MissionDialog({
                 className={cn(
                   "flex-1 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors",
                   config.effort === effort
-                    ? "border-white bg-white text-black"
-                    : "border-white/[0.12] text-zinc-400 hover:border-white/30 hover:text-white",
+                    ? "border-white bg-foreground text-background"
+                    : "border-foreground/30 text-muted-foreground hover:border-foreground/40 hover:text-foreground",
                 )}
               >
                 {effort}
