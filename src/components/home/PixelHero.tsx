@@ -376,7 +376,7 @@ export function PixelHero({
 
         <div className="block md:hidden w-full mt-14 pointer-events-auto">
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground/80 font-medium mb-5">
-            Trusted by industry leaders
+            Built with
           </div>
           <div className="relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,white_15%,white_85%,transparent)]">
             <div className="flex w-max gap-12 py-1 animate-marquee">
@@ -407,7 +407,7 @@ export function PixelHero({
         style={{ transitionDelay: "600ms" }}
       >
         <span className="text-xs uppercase tracking-wider text-muted-foreground/80 font-medium select-none">
-          Trusted by industry leaders
+          Built with
         </span>
         <div className="relative w-full max-w-5xl overflow-hidden [mask-image:linear-gradient(to_right,transparent,white_15%,white_85%,transparent)]">
           <div className="flex w-max gap-16 py-3 animate-marquee">

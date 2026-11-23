@@ -12,7 +12,10 @@ export const Route = createFileRoute("/docs")({
         content: "Product guides for building, reviewing, securing, and publishing with Black Whole.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://blackwhole.online/docs" }],
+    // No canonical here: this is the layout for all /docs/* routes, so a
+    // canonical on it would be emitted on every child page and tell Google that
+    // /docs/security, /docs/games and the rest are duplicates of /docs. Each
+    // page (including docs.index.tsx) declares its own.
   }),
   component: DocsLayout,
 });

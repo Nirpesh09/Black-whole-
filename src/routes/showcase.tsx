@@ -61,14 +61,24 @@ function ShowcasePage() {
             <CosmicLogo size={48} className="mx-auto" />
             <h2 className="mt-4 font-display text-lg font-semibold">No published sites yet</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Be the first to build and publish a site with Black Whole.
+              Sites appear here once their owner publishes them. Until then, the
+              template gallery shows 205 complete designs built the same way, so you
+              can see the standard a build reaches before you start.
             </p>
-            <Link
-              to="/"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-cosmic px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
-            >
-              <Sparkles className="h-4 w-4" /> Start building
-            </Link>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <Link
+                to="/templates"
+                className="inline-flex items-center gap-2 rounded-xl border border-border/70 px-4 py-2.5 text-sm font-semibold hover:bg-secondary/60"
+              >
+                <LayoutGrid className="h-4 w-4" /> Browse the template gallery
+              </Link>
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-cosmic px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+              >
+                <Sparkles className="h-4 w-4" /> Start building
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
