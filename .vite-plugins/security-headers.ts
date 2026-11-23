@@ -56,13 +56,20 @@ const GOOGLE_IDENTITY = "https://accounts.google.com";
 export const APP_CSP = [
   "default-src 'self'",
   // Inline scripts are required by TanStack Start's SSR stream and by the JSON-LD block.
-  "script-src 'self' 'unsafe-inline' " + ADSENSE_SCRIPTS + " " + ANALYTICS.join(" ") + " " + GOOGLE_IDENTITY,
+  // `blob:` is for Cloudflare Turnstile: it runs its challenge inside a Web
+  // Worker created from a blob URL. Without it the widget dies with a CSP
+  // violation, no token is ever produced, and every sign-in and sign-up is
+  // rejected by the server as a failed security check.
+  "script-src 'self' 'unsafe-inline' blob: " + ADSENSE_SCRIPTS + " " + ANALYTICS.join(" ") + " " + GOOGLE_IDENTITY,
+  "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   // Supabase (auth + REST + realtime), Stripe, the AI providers and Tavily.
-  "connect-src 'self' https: wss: " + ANALYTICS.join(" "),
+  // `data:` covers the probe requests Turnstile makes before it can decide
+  // which challenge host to use.
+  "connect-src 'self' https: wss: data: " + ANALYTICS.join(" "),
   // `self` covers the /showcase thumbnails; the ad frames are third-party;
   // the Google sign-in button iframe loads from accounts.google.com.
   "frame-src 'self' " + ADSENSE_FRAMES + " " + GOOGLE_IDENTITY,
