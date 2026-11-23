@@ -11,6 +11,7 @@ import {
 } from "@/lib/superagent-browser.functions";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
+import { useMe } from "@/hooks/use-me";
 import { SlashMenu } from "./SlashMenu";
 import { MissionDialog } from "./MissionDialog";
 import { useSlashCommands } from "./useSlashCommands";
@@ -762,6 +763,10 @@ function ChatPromptBar({
   onSubmit: (text: string) => void;
   onStop: () => void;
 }) {
+  // Owner-only CLI connect: the dashboard prompt bar has no model picker, so
+  // the flag is passed explicitly.
+  const { data: me } = useMe();
+  const isOwner = !!me?.isOwner;
   const chips = slash.chips;
   const hasChips = chips.plan || chips.compact || chips.mission !== null || chips.paused || chips.closeAfter;
   return (
@@ -791,6 +796,7 @@ function ChatPromptBar({
         externalTextareaRef={promptRef}
         placeholder="Ask anything…"
         hideModeSwitch
+        showCliConnect={isOwner}
         plusMenu={<ChatPlusMenu onPrompt={(t) => { setPrompt((prompt ? `${prompt} ` : "") + t); promptRef.current?.focus(); }} />}
         onKeyDown={(e) => slash.onPromptKeyDown(e, prompt, setPrompt)}
         headerContent={

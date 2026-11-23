@@ -101,6 +101,8 @@ export interface RectanglePromptBarProps {
    * so every other surface sees zero change.
    */
   showModelPicker?: boolean;
+  /** Owner-only: render the CLI connect control even where no model picker shows. */
+  showCliConnect?: boolean;
   /** The picked model; "auto" is today's behaviour (backend auto-selects). */
   model?: OwnModelSelection;
   onModelChange?: (model: OwnModelSelection) => void;
@@ -142,6 +144,7 @@ export function RectanglePromptBar({
   onTabAccept,
   busyPlaceholder,
   showModelPicker = false,
+  showCliConnect = false,
   model = "auto",
   onModelChange,
   dropUp = false,
@@ -156,7 +159,7 @@ export function RectanglePromptBar({
   const { data: cliConnections = [], refetch: refetchCli } = useQuery({
     queryKey: ["cliConnections", "promptbar"],
     queryFn: () => listCli(),
-    enabled: !!showModelPicker,
+    enabled: !!showModelPicker || !!showCliConnect,
     retry: false,
   });
   const cliOptions: { id: OwnModelSelection; label: string }[] = cliConnections.flatMap((c) =>
@@ -538,7 +541,7 @@ export function RectanglePromptBar({
               </label>
             )}
 
-            {showModelPicker && (
+            {(showModelPicker || showCliConnect) && (
               <Popover>
                 <PopoverTrigger asChild>
                   <button
