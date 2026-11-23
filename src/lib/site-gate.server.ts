@@ -120,18 +120,28 @@ export function markVerifiedSession() {
   setVerifiedCookie();
 }
 
+/** Reuse only a server-validated stamp; challenge tokens are single-use. */
+export async function verifyAuthChallenge(token: string, remoteIp?: string | null): Promise<boolean> {
+  if ((await hasVerifiedSession()).verified) return true;
+  if (!(await verifyTurnstileToken(token, remoteIp))) return false;
+  markVerifiedSession();
+  return true;
+}
+
 /** Set the signed verified cookie after a successful challenge. */
 function setVerifiedCookie() {
   const ts = String(Date.now());
   const sig = signVerified(ts);
   // domain=.blackwhole.online covers apex + www + all subdomains
   const isProd = (process.env["NODE_ENV"] ?? "development") === "production";
+  const hostname = new URL(getRequest().url).hostname;
+  const sharedDomain = hostname === "blackwhole.online" || hostname.endsWith(".blackwhole.online");
   setCookie(VERIFIED_COOKIE, `${ts}.${sig}`, {
     path: "/",
     maxAge: VERIFIED_MAX_AGE,
     sameSite: "lax",
     secure: isProd,
-    ...(isProd ? { domain: ".blackwhole.online" } : {}),
+    ...(isProd && sharedDomain ? { domain: ".blackwhole.online" } : {}),
   });
 }
 

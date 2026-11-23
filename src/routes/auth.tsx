@@ -25,6 +25,8 @@ export const Route = createFileRoute("/auth")({
           "Sign in or create a free Black Whole account to describe an idea and watch it become a real, published website in seconds.",
       },
       { property: "og:title", content: "Sign in — Black Whole" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       {
         property: "og:description",
         content: "Describe an idea. Watch it become a real, published website.",

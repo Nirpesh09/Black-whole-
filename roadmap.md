@@ -84,3 +84,9 @@
 - [ ] Fix every confirmed Critical/High/Medium finding with minimal root-cause changes; re-run checks after each
 - [ ] Fix the open model_runs public-read finding
 - [ ] Report findings, fixes, can't-verify items and live configuration steps (private AUDIT.md only if gitignored)
+
+## Sign-in recovery (2026-11-23)
+- [x] Confirm hosted email/Google settings and reproduce sign-in errors
+- [x] Reuse server-verified human checks for sign-in/signup and correct cookie host scope
+- [ ] Replace broken Google fallback with managed sign-in
+- [ ] Verify regression checks and signed-in dashboard access; report any unverified signup/OAuth steps

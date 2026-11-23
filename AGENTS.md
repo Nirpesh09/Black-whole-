@@ -25,3 +25,5 @@
 - Standalone project settings escape the workspace detail route's nesting because that page has no child outlet; saved Superagent history consumes server-mapped UI message parts and seeds the SDK with its messages option to preserve text and tool results.
 - Legacy external-backend Telegram queries use a narrow server-only contract adapter over the existing client; this keeps absent managed-schema tables out of generated types without changing credentials or access checks.
 - Background build completion distinguishes terminal blocker reports from unfinished tasks; this prevents automatic continuation from replacing honest failed-check summaries with chat failures while keeping verification results unchanged.
+- Password authentication reuses only server-validated human-verification cookies, scoped to the serving host (shared only on the app's custom domain); this avoids revalidating consumed challenge tokens without bypassing verification.
+- The visible Google sign-in control uses the managed OAuth helper and a public same-origin return URL; this avoids custom-client and iframe-overlay failures while preserving origin-scoped sessions.
