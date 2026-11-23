@@ -62,7 +62,10 @@ export const APP_CSP = [
   // rejected by the server as a failed security check.
   "script-src 'self' 'unsafe-inline' blob: " + ADSENSE_SCRIPTS + " " + ANALYTICS.join(" ") + " " + GOOGLE_IDENTITY,
   "worker-src 'self' blob:",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  // Google Identity Services injects its own stylesheet for the sign-in
+  // button; without accounts.google.com here the button renders unstyled and
+  // the popup never opens.
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
