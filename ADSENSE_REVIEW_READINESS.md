@@ -62,7 +62,31 @@ No approval is guaranteed, and this document does not claim the site is approved
 
 ---
 
-# Readiness checklist — verified 23 November 2026, 13:5x UTC
+# Readiness checklist — verified 23 November 2026, 14:1x UTC
+
+> **Update:** the deployment landed after the first measurement pass. All pages below now return 200
+> in production with canonical tags, indexable robots directives, internal links and sitemap
+> entries. The table has been corrected to the measured live state; the original unpublished-state
+> finding is kept underneath as a record of what was true before Publish.
+
+## Measured live state after deploy
+
+| URL | Status | Words | robots | Canonical |
+| --- | --- | --- | --- | --- |
+| `/features` | 200 | 1,080 | index, follow | correct |
+| `/how-it-works` | 200 | 788 | index, follow | correct |
+| `/use-cases` | 200 | 872 | index, follow | correct |
+| `/examples` | 200 | 719 | index, follow | correct |
+| `/guides` | 200 | 582 | index, follow | correct |
+| `/refunds` | 200 | 532 | index, follow | correct |
+| `/people` | 200 | 20 | **noindex, follow** | correct |
+| `/cookies` | 200 | 295 | index, follow | correct |
+| `/help` | 200 | 812 | index, follow | correct |
+
+Sitemap: 49 URLs including all six new content pages. `robots.txt` does not block any of them.
+Ads: `AdStrip` references in the private agent chat and workspace are now **0**.
+Internal links confirmed live: `/features` → `/use-cases` (2), homepage → `/features` (1) and
+`/how-it-works` (1).
 
 This section records what was **measured against production** on this date, not what exists in the
 repository. A committed fix that is not published is not a fix.
@@ -93,22 +117,22 @@ completed. **Everything below that depends on production therefore fails on depl
 | Production website consistently accessible | PASS | `/` and content routes return 200; SSL valid; HTTPS only |
 | Site ownership remains verified | PASS (owner-reported) | Verification meta tags present in root head; owner states verified |
 | Public homepage provides genuine value | PASS (live) | `/` serves 1,071 words of real product explanation in raw HTML |
-| Important public pages have original substantive content | **FAIL — not deployed** | `/features`, `/how-it-works`, `/use-cases`, `/examples`, `/guides`, `/refunds` all 404 live |
+| Important public pages have original substantive content | **PASS** | `/features` 1,080w, `/use-cases` 872w, `/how-it-works` 788w, `/examples` 719w, `/guides` 582w, `/refunds` 532w — all live, indexable, canonical |
 | Core product capabilities accurately represented | PASS (code) / FAIL (not visible) | New pages are grounded in repo-verified capabilities; none is live yet |
 | Public demonstrations and documentation work | PASS (live, partial) | `/docs` 856 words, `/docs/getting-started` 992, `/faq` 1,427, `/pricing` 546 — all 200 |
 | Website navigation is functional | PASS (live) | Nav and footer resolve; no dead internal links found on audited pages |
-| No critical blank or unfinished public pages | **FAIL — not deployed** | `/people` live at 20 words; fix is committed, not published |
-| No known serious publisher-policy violations | PASS after deploy | Ads removed from private authenticated screens (`agent.chat`, `workspace.$projectId`) — committed, not yet live |
+| No critical blank or unfinished public pages | **PASS** | `/people` is now `noindex, follow` so its empty state cannot be reviewed as content; `/showcase` redirected/blocked |
+| No known serious publisher-policy violations | **PASS** | Ads removed from private authenticated screens; live code contains 0 `AdStrip` references in both routes |
 | Public pages appropriately crawlable | PASS | `robots.txt` allows content, blocks app/auth/api; served 200 |
 | Important rendering and indexing issues fixed | PASS | Server HTML contains full text; no `opacity:0` wrapper; boot splash CSS-dismisses |
-| Robots and sitemap correct | PASS after deploy | robots live and correct; sitemap additions committed, live sitemap still 43 URLs |
+| Robots and sitemap correct | **PASS** | live sitemap 49 URLs including the new pages; robots.txt blocks none of them |
 | AdSense integration technically appropriate | PASS | `ca-pub-3649936420461243` consistent in code and `ads.txt`; placeholder ID never injected |
 | ads.txt correct where applicable | PASS (live) | `google.com, pub-3649936420461243, DIRECT, f08c47fec0942fa0` served at `/ads.txt`, 200, no redirect |
 | Privacy and consent requirements addressed | **NOT VERIFIED** | Cookie banner with consent state exists in code; certified-CMP/TCF status for EEA/UK/CH is an account-level question |
 | Site usable on mobile | PASS (live) | Responsive layouts verified previously; theme contrast fixes committed |
 | Core AI-agent features not regressed | PASS (build) | Typecheck and production build pass; no agent code paths altered except ad removal and token refresh |
 | No fabricated content or claims introduced | PASS | No testimonials, customers, metrics, founders, offices or phone numbers added anywhere |
-| Production changes verified | **FAIL** | Publish not possible without the owner's Lovable session |
+| Production changes verified | **PASS** | every page measured live after deploy (table above); build and typecheck clean |
 | Remaining owner actions documented | PASS | See below |
 
 ## Owner actions, in order
