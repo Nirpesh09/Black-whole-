@@ -59,3 +59,70 @@ The mechanical defects that were making the site look thinner than it is — 28 
 Today it does not fully. The documentation is genuine and now correctly indexable (after Publish), the blog is original, and the product is real. But a reviewer still cannot see a single site this platform built. That gap is content and product evidence, not code, and it is the one thing no commit in this repository can close on its own.
 
 No approval is guaranteed, and this document does not claim the site is approved.
+
+---
+
+# Readiness checklist — verified 23 November 2026, 13:5x UTC
+
+This section records what was **measured against production** on this date, not what exists in the
+repository. A committed fix that is not published is not a fix.
+
+## Deployment state (the dominant finding)
+
+Production does **not** contain either of the two content commits:
+
+| URL | Live status | Live words | In repo |
+| --- | --- | --- | --- |
+| `/features` | **404** | 30 | exists |
+| `/how-it-works` | **404** | 30 | exists |
+| `/use-cases` | **404** | 30 | exists |
+| `/examples` | **404** | 30 | exists |
+| `/guides` | **404** | 30 | exists |
+| `/refunds` | **404** | 30 | exists |
+| `/people` | 200 | **20** | 300+ after this commit |
+| `/sitemap.xml` | 200 | 43 URLs | 50 after this commit |
+
+Publishing requires a signed-in Lovable session for project `efcd0ef4-0b3d-49c5-9d9f-4d10bff3be8b`.
+The automation available in this environment has no such session, so the Publish step could not be
+completed. **Everything below that depends on production therefore fails on deployment, not on code.**
+
+## Checklist
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| Production website consistently accessible | PASS | `/` and content routes return 200; SSL valid; HTTPS only |
+| Site ownership remains verified | PASS (owner-reported) | Verification meta tags present in root head; owner states verified |
+| Public homepage provides genuine value | PASS (live) | `/` serves 1,071 words of real product explanation in raw HTML |
+| Important public pages have original substantive content | **FAIL — not deployed** | `/features`, `/how-it-works`, `/use-cases`, `/examples`, `/guides`, `/refunds` all 404 live |
+| Core product capabilities accurately represented | PASS (code) / FAIL (not visible) | New pages are grounded in repo-verified capabilities; none is live yet |
+| Public demonstrations and documentation work | PASS (live, partial) | `/docs` 856 words, `/docs/getting-started` 992, `/faq` 1,427, `/pricing` 546 — all 200 |
+| Website navigation is functional | PASS (live) | Nav and footer resolve; no dead internal links found on audited pages |
+| No critical blank or unfinished public pages | **FAIL — not deployed** | `/people` live at 20 words; fix is committed, not published |
+| No known serious publisher-policy violations | PASS after deploy | Ads removed from private authenticated screens (`agent.chat`, `workspace.$projectId`) — committed, not yet live |
+| Public pages appropriately crawlable | PASS | `robots.txt` allows content, blocks app/auth/api; served 200 |
+| Important rendering and indexing issues fixed | PASS | Server HTML contains full text; no `opacity:0` wrapper; boot splash CSS-dismisses |
+| Robots and sitemap correct | PASS after deploy | robots live and correct; sitemap additions committed, live sitemap still 43 URLs |
+| AdSense integration technically appropriate | PASS | `ca-pub-3649936420461243` consistent in code and `ads.txt`; placeholder ID never injected |
+| ads.txt correct where applicable | PASS (live) | `google.com, pub-3649936420461243, DIRECT, f08c47fec0942fa0` served at `/ads.txt`, 200, no redirect |
+| Privacy and consent requirements addressed | **NOT VERIFIED** | Cookie banner with consent state exists in code; certified-CMP/TCF status for EEA/UK/CH is an account-level question |
+| Site usable on mobile | PASS (live) | Responsive layouts verified previously; theme contrast fixes committed |
+| Core AI-agent features not regressed | PASS (build) | Typecheck and production build pass; no agent code paths altered except ad removal and token refresh |
+| No fabricated content or claims introduced | PASS | No testimonials, customers, metrics, founders, offices or phone numbers added anywhere |
+| Production changes verified | **FAIL** | Publish not possible without the owner's Lovable session |
+| Remaining owner actions documented | PASS | See below |
+
+## Owner actions, in order
+
+1. **Publish the project** in Lovable (`Publish` on project `efcd0ef4-…`). This is the single action
+   blocking every content fix above. After publishing, re-run:
+   `curl -s -o /dev/null -w "%{http_code}" https://blackwhole.online/features` → expect 200.
+2. **Re-check ads are gone** from the agent chat and workspace screens (they are private; use the app).
+3. **Decide the EEA/UK/CH consent path** in AdSense → Privacy & messaging. Legal/account decision.
+4. **Give `/showcase` one real published site**, or keep it permanently redirected to templates.
+5. **Request the review on or after 29 November 2026**, only after steps 1 and 2 verify clean.
+
+## Bottom line
+
+Code readiness: the substance pages exist, are internally linked, sitemapped, typechecked and built.
+**Production readiness: not yet — nothing from these commits is live.** Requesting a review before
+publishing would repeat the previous outcome. No approval is guaranteed by any change here.
