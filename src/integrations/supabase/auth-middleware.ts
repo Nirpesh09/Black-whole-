@@ -42,8 +42,12 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
     // pin that used to live here split the session across two databases and is
     // gone. NOTE: this file is auto-generated; if Lovable regenerates it, keep
     // it env-only.
-    const SUPABASE_URL = envUrl;
-    const SUPABASE_PUBLISHABLE_KEY = envKey;
+    // Verified pair: a key served with the wrong project's URL makes every
+    // authenticated call 401 "Invalid API key" even though the session is real.
+    const { resolveSupabaseEndpoint } = await import("@/lib/supabase-endpoint.server");
+    const resolved = await resolveSupabaseEndpoint();
+    const SUPABASE_URL = resolved.url || envUrl;
+    const SUPABASE_PUBLISHABLE_KEY = resolved.key || envKey;
 
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
       const missing = [

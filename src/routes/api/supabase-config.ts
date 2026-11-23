@@ -25,16 +25,17 @@ export const Route = createFileRoute("/api/supabase-config")({
         const verdict = checkRateLimit(request, { limit: 240, windowMs: 60_000, scope: "supabase-config" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
 
-        const url = process.env["SUPABASE_URL"];
-        const key =
-          process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_ANON_KEY"];
+        // Verified pair: if the configured URL rejects the key (the drift that
+        // broke sign-in), hand the browser the project the key really belongs to.
+        const { resolveSupabaseEndpoint } = await import("@/lib/supabase-endpoint.server");
+        const { url, key, verified } = await resolveSupabaseEndpoint();
 
         if (!url || !key) {
           // Nothing to hand out: the browser keeps whatever the build baked in.
           return ok({ configured: false });
         }
 
-        return ok({ configured: true, url, key });
+        return ok({ configured: true, url, key, verified });
       },
     },
   },

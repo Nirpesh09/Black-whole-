@@ -137,7 +137,7 @@ export const verifyEmailSecure = createServerFn({ method: "POST" })
 
     // No live code of ours on file: fall back to the provider's own OTP
     // (covers projects where Supabase's confirmation email is enabled).
-    const supabase = createPublicAuthClient();
+    const supabase = await createPublicAuthClient();
     // Signup confirmation codes verify as type "signup"; "email" only
     // covers magic-link OTPs. Try both so a valid code is never rejected
     // for carrying the wrong label.
@@ -190,7 +190,7 @@ export const resendEmailCode = createServerFn({ method: "POST" })
     }
 
     // Never mailed one of our codes: maybe the provider's own email applies.
-    const supabase = createPublicAuthClient();
+    const supabase = await createPublicAuthClient();
     await supabase.auth.resend({ email: data.email, type: "signup" }).catch(() => undefined);
     return { ok: true };
   });

@@ -7,9 +7,11 @@ import type { Database } from "@/integrations/supabase/types";
 export const LOCKOUT_MAX_FAILURES = 10;
 export const LOCKOUT_WINDOW_MIN = 15;
 
-export function createPublicAuthClient(): SupabaseClient<Database> {
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_ANON_KEY"];
+export async function createPublicAuthClient(): Promise<SupabaseClient<Database>> {
+  // Verified pair — the same resolution the browser receives, so the password
+  // check and the OAuth exchange always talk to the project the key belongs to.
+  const { resolveSupabaseEndpoint } = await import("@/lib/supabase-endpoint.server");
+  const { url, key } = await resolveSupabaseEndpoint();
   if (!url || !key) {
     const missing = [
       ...(!url ? ["SUPABASE_URL"] : []),

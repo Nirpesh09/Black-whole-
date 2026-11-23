@@ -109,7 +109,7 @@ export const signUpSecure = createServerFn({ method: "POST" })
     if (await ipRateLimited(ip, 10, 60)) return { ok: false, error: TOO_MANY };
     await recordLoginAttempt(data.email, ip, false);
 
-    const supabase = createPublicAuthClient();
+    const supabase = await createPublicAuthClient();
     const { data: result, error } = await supabase.auth.signUp({
       email: data.email,
       password: data.password,
@@ -238,7 +238,7 @@ export const requestPasswordResetSecure = createServerFn({ method: "POST" })
       // nothing. The link still lands on /reset-password.
       try {
         const { createPublicAuthClient } = await import("./auth-guard.server");
-        const supabase = createPublicAuthClient();
+        const supabase = await createPublicAuthClient();
         await supabase.auth.resetPasswordForEmail(data.email, { redirectTo });
       } catch (err) {
         console.error("Password reset (provider fallback) failed:", err);
@@ -292,7 +292,7 @@ export const signInSecure = createServerFn({ method: "POST" })
       };
     }
 
-    const supabase = createPublicAuthClient();
+    const supabase = await createPublicAuthClient();
     const { data: result, error } = await supabase.auth.signInWithPassword({
       email: data.email,
       password: data.password,

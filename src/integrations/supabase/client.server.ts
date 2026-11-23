@@ -3,6 +3,7 @@
 // Use this for admin operations in server functions and server routes only.
 // For user-authenticated queries (with RLS), use the auth middleware instead.
 import { createClient } from '@supabase/supabase-js';
+import { resolveSupabaseEndpointSync } from '@/lib/supabase-endpoint.server';
 import type { Database } from './types';
 
 function isNewSupabaseApiKey(value: string): boolean {
@@ -34,7 +35,11 @@ function createSupabaseAdminClient() {
   // auth middleware). The old paused-project → pinned-project swap is gone:
   // it left the admin client on a different project than the service key,
   // so every admin call failed with "unrecognized JWT kid".
-  const SUPABASE_URL = process.env.SUPABASE_URL;
+  // Verified pair — see supabase-endpoint.server.ts. The URL must be the one
+  // the service key belongs to, or every admin call 401s. This client is built
+  // behind a synchronous Proxy, so it reads the cached resolution and the
+  // module warms that cache below.
+  const SUPABASE_URL = resolveSupabaseEndpointSync().url || process.env.SUPABASE_URL;
   // BW_SERVICE_ROLE_KEY first: Lovable injects its own managed
   // SUPABASE_SERVICE_ROLE_KEY, which points at the wrong (paused) project —
   // the verified BW_ secret must win.

@@ -75,6 +75,7 @@ import { Route as ApiReportErrorRouteImport } from './routes/api/report-error'
 import { Route as ApiRouterCheckRouteImport } from './routes/api/router-check'
 import { Route as ApiSiteAlertRouteImport } from './routes/api/site-alert'
 import { Route as ApiSiteViewRouteImport } from './routes/api/site-view'
+import { Route as ApiSupabaseConfigRouteImport } from './routes/api/supabase-config'
 import { Route as ApiSuperagentChapterRouteImport } from './routes/api/superagent-chapter'
 import { Route as ApiSuperagentChatRouteImport } from './routes/api/superagent-chat'
 import { Route as ApiTelegramBridgeRouteImport } from './routes/api/telegram-bridge'
@@ -488,6 +489,11 @@ const ApiSiteAlertRoute = ApiSiteAlertRouteImport.update({
 const ApiSiteViewRoute = ApiSiteViewRouteImport.update({
   id: '/api/site-view',
   path: '/api/site-view',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSupabaseConfigRoute = ApiSupabaseConfigRouteImport.update({
+  id: '/api/supabase-config',
+  path: '/api/supabase-config',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSuperagentChapterRoute = ApiSuperagentChapterRouteImport.update({
@@ -984,6 +990,7 @@ export interface FileRoutesByFullPath {
   '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
+  '/api/supabase-config': typeof ApiSupabaseConfigRoute
   '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
@@ -1131,6 +1138,7 @@ export interface FileRoutesByTo {
   '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
+  '/api/supabase-config': typeof ApiSupabaseConfigRoute
   '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
@@ -1282,6 +1290,7 @@ export interface FileRoutesById {
   '/api/router-check': typeof ApiRouterCheckRoute
   '/api/site-alert': typeof ApiSiteAlertRoute
   '/api/site-view': typeof ApiSiteViewRoute
+  '/api/supabase-config': typeof ApiSupabaseConfigRoute
   '/api/superagent-chapter': typeof ApiSuperagentChapterRoute
   '/api/superagent-chat': typeof ApiSuperagentChatRoute
   '/api/telegram-bridge': typeof ApiTelegramBridgeRoute
@@ -1433,6 +1442,7 @@ export interface FileRouteTypes {
     | '/api/router-check'
     | '/api/site-alert'
     | '/api/site-view'
+    | '/api/supabase-config'
     | '/api/superagent-chapter'
     | '/api/superagent-chat'
     | '/api/telegram-bridge'
@@ -1580,6 +1590,7 @@ export interface FileRouteTypes {
     | '/api/router-check'
     | '/api/site-alert'
     | '/api/site-view'
+    | '/api/supabase-config'
     | '/api/superagent-chapter'
     | '/api/superagent-chat'
     | '/api/telegram-bridge'
@@ -1730,6 +1741,7 @@ export interface FileRouteTypes {
     | '/api/router-check'
     | '/api/site-alert'
     | '/api/site-view'
+    | '/api/supabase-config'
     | '/api/superagent-chapter'
     | '/api/superagent-chat'
     | '/api/telegram-bridge'
@@ -1869,6 +1881,7 @@ export interface RootRouteChildren {
   ApiRouterCheckRoute: typeof ApiRouterCheckRoute
   ApiSiteAlertRoute: typeof ApiSiteAlertRoute
   ApiSiteViewRoute: typeof ApiSiteViewRoute
+  ApiSupabaseConfigRoute: typeof ApiSupabaseConfigRoute
   ApiSuperagentChapterRoute: typeof ApiSuperagentChapterRoute
   ApiSuperagentChatRoute: typeof ApiSuperagentChatRoute
   ApiTelegramBridgeRoute: typeof ApiTelegramBridgeRoute
@@ -2365,6 +2378,13 @@ declare module '@tanstack/react-router' {
       path: '/api/site-view'
       fullPath: '/api/site-view'
       preLoaderRoute: typeof ApiSiteViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/supabase-config': {
+      id: '/api/supabase-config'
+      path: '/api/supabase-config'
+      fullPath: '/api/supabase-config'
+      preLoaderRoute: typeof ApiSupabaseConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/superagent-chapter': {
@@ -3161,6 +3181,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRouterCheckRoute: ApiRouterCheckRoute,
   ApiSiteAlertRoute: ApiSiteAlertRoute,
   ApiSiteViewRoute: ApiSiteViewRoute,
+  ApiSupabaseConfigRoute: ApiSupabaseConfigRoute,
   ApiSuperagentChapterRoute: ApiSuperagentChapterRoute,
   ApiSuperagentChatRoute: ApiSuperagentChatRoute,
   ApiTelegramBridgeRoute: ApiTelegramBridgeRoute,
