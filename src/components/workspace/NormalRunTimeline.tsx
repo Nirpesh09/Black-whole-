@@ -1,78 +1,259 @@
-import { useState } from "react";
-import { Check, ChevronDown, CircleAlert } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronRight, Copy, Search, SquareTerminal, Brain, FileText, Square } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
+import { asText } from "@/components/agent/activity";
 import { BuildRunIntro } from "./BuildRun";
-import { explainStep } from "@/lib/step-explain";
+import { MorphSpinner, WorkingWord } from "@/components/agent/anim/AgentAnimation";
 
-type Row = { key: string; label: string; status: string; note?: string | null };
+/**
+ * Normal Agent execution timeline (Black Whole Agent Animation Specification v1.0).
+ * Rows are derived only from real streamed parts: `reasoning` parts become
+ * progress stages, tool parts / data-step parts become tool rows that update
+ * in place by id. Durations are real client-observed times; nothing simulated.
+ */
+type Row = {
+  id: string;
+  kind: "thinking" | "tool";
+  tool?: string;
+  label: string;
+  preview: string;
+  status: "running" | "done" | "error" | "cancelled";
+  detail: string;
+  exitCode?: number;
+};
 
-export function NormalRunTimeline({ parts, activity, live }: {
+function toolIcon(tool?: string) {
+  if (!tool) return SquareTerminal;
+  if (/search|browse|fetch|crawl/.test(tool)) return Search;
+  if (/read|write|patch|file|build_website/.test(tool)) return FileText;
+  return SquareTerminal;
+}
+
+function pretty(v: unknown): string {
+  if (v == null) return "";
+  if (typeof v === "string") return v;
+  try { return JSON.stringify(v, null, 2); } catch { return String(v); }
+}
+
+function rowsFromParts(parts: AnyPart[], live: boolean): Row[] {
+  const rows: Row[] = [];
+  const index = new Map<string, number>();
+  const put = (r: Row) => {
+    const at = index.get(r.id);
+    if (at === undefined) { index.set(r.id, rows.length); rows.push(r); } else rows[at] = r;
+  };
+  let reasoningN = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    const type: string = p?.type ?? "";
+    if (type === "reasoning" && typeof p.text === "string" && p.text.trim()) {
+      const text = p.text.trim();
+      // A stage is live while it's the newest part of a running message.
+      const streamingStage = live && (p.state === "streaming" || i === parts.length - 1);
+      const first = text.split("\n").find((l: string) => l.trim()) ?? "";
+      put({
+        id: `think-${reasoningN++}`,
+        kind: "thinking",
+        label: streamingStage ? "Thinking..." : "Thinking process",
+        preview: first.replace(/[#*_`>]/g, "").slice(0, 90),
+        status: streamingStage ? "running" : "done",
+        detail: text,
+      });
+      continue;
+    }
+    if (type === "data-step" && p.data?.id) {
+      const d = p.data;
+      put({
+        id: `step-${d.id}`, kind: "tool", tool: d.group, label: d.label,
+        preview: d.detail || d.path || "",
+        status: d.status === "error" ? "error" : d.status === "done" ? "done" : (live ? "running" : "cancelled"),
+        detail: [d.detail, d.path, d.error].filter(Boolean).join("\n"),
+      });
+      continue;
+    }
+    if (type.startsWith("tool-")) {
+      const tool = type.slice(5);
+      if (tool === "set_phase" || tool === "update_tasks") continue;
+      const state: string = p.state ?? "";
+      const out = p.output;
+      const exit = typeof out?.exitCode === "number" ? out.exitCode : typeof out?.exit_code === "number" ? out.exit_code : undefined;
+      const failed = state === "output-error" || (exit !== undefined && exit !== 0);
+      const done = state === "output-available";
+      const status: Row["status"] = failed ? "error" : done ? "done" : live ? "running" : "cancelled";
+      const input = p.input ?? p.args;
+      const cmd = typeof input?.command === "string" ? input.command : typeof input?.query === "string" ? input.query : typeof input?.path === "string" ? input.path : "";
+      const nice = tool.replace(/_/g, " ");
+      const isShell = /bash|shell|command|run_/.test(tool);
+      put({
+        id: `tool-${p.toolCallId ?? i}`,
+        kind: "tool",
+        tool,
+        label: status === "running"
+          ? `${isShell ? "Running" : "Using"} ${nice}...`
+          : status === "error" ? `${nice} failed` : status === "cancelled" ? `${nice} cancelled` : isShell ? "Ran bash" : nice.charAt(0).toUpperCase() + nice.slice(1),
+        preview: cmd ? cmd.split("\n")[0]!.slice(0, 80) : "",
+        status,
+        exitCode: exit,
+        detail: [cmd && `$ ${cmd}`, p.errorText, out !== undefined && asText(pretty(out), 4000)].filter(Boolean).join("\n\n"),
+      });
+    }
+  }
+  return rows;
+}
+
+/** Real observed start/finish timestamps per row id (client-side, monotonic). */
+function useRowTimes(rows: Row[]) {
+  const ref = useRef(new Map<string, { start: number; end?: number }>());
+  const now = performance.now();
+  for (const r of rows) {
+    let t = ref.current.get(r.id);
+    if (!t) { t = { start: now }; ref.current.set(r.id, t); }
+    if (r.status !== "running" && t.end === undefined) t.end = now;
+  }
+  return ref.current;
+}
+
+function Particles({ burst }: { burst: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!burst) return;
+    const c = ref.current;
+    if (!c || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr;
+    const ps = Array.from({ length: 120 }, () => ({
+      x: c.width * (0.1 + Math.random() * 0.7), y: Math.random() * c.height,
+      vx: (Math.random() - 0.5) * 28 * dpr, vy: (Math.random() - 0.5) * 18 * dpr,
+      a: Math.random() * 0.45, r: (0.4 + Math.random()) * dpr,
+    }));
+    const start = performance.now();
+    let raf = 0;
+    const draw = (t: number) => {
+      const f = Math.min(1, (t - start) / 550);
+      ctx.clearRect(0, 0, c.width, c.height);
+      if (f >= 1) return;
+      for (const p of ps) {
+        ctx.fillStyle = `rgba(160,155,195,${p.a * (1 - f)})`;
+        ctx.beginPath(); ctx.arc(p.x + p.vx * f, p.y + p.vy * f, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [burst]);
+  return <canvas ref={ref} className="bw-x-particles" aria-hidden="true" />;
+}
+
+function TimelineRow({ row, time, onStop }: { row: Row; time?: { start: number; end?: number }; onStop?: () => void }) {
+  const [open, setOpen] = useState<boolean | null>(null);
+  const [burst, setBurst] = useState(0);
+  const expanded = open ?? (row.kind === "thinking" && row.status === "running");
+  const running = row.status === "running";
+  const Icon = row.kind === "thinking" ? Brain : toolIcon(row.tool);
+  const secs = time?.end !== undefined ? (time.end - time.start) / 1000 : null;
+  return (
+    <li className="bw-x-row" data-kind={row.kind} data-status={row.status}>
+      <div className="bw-x-head">
+        <button
+          type="button"
+          className="bw-x-toggle"
+          aria-expanded={expanded}
+          onClick={() => { setOpen(!expanded); setBurst(b => b + 1); }}
+        >
+          <ChevronRight className="bw-x-chev" aria-hidden="true" />
+          <Icon className="bw-x-icon" aria-hidden="true" />
+          <span className="bw-x-label">{row.label}</span>
+          {running && row.kind === "thinking" && <span className="bw-x-dot" aria-hidden="true" />}
+          {row.preview && <span className="bw-x-preview">{row.preview}</span>}
+        </button>
+        <span className="bw-x-meta">
+          {running && onStop && row.kind === "tool" ? (
+            <button type="button" className="bw-x-stop" aria-label="Stop agent" onClick={onStop}><Square aria-hidden="true" /></button>
+          ) : null}
+          {!running && secs !== null && secs >= 0.05 && <span className="bw-x-dur">{secs.toFixed(1)}s</span>}
+          {row.exitCode !== undefined && !running && (
+            <span className="bw-x-exit" data-ok={row.exitCode === 0}>exit {row.exitCode}</span>
+          )}
+          {row.status === "cancelled" && <span className="bw-x-exit" data-ok="false">Cancelled</span>}
+        </span>
+        <Particles burst={burst} />
+      </div>
+      <div className="bw-x-collapse" data-open={expanded} inert={!expanded}>
+        <div>
+          {row.detail ? (
+            <div className={row.kind === "thinking" ? "bw-x-stream" : "bw-x-detail"}>
+              {row.kind === "tool" && (
+                <button type="button" className="bw-x-copy" aria-label="Copy details" onClick={() => void navigator.clipboard?.writeText(row.detail)}>
+                  <Copy aria-hidden="true" />
+                </button>
+              )}
+              {row.detail}
+            </div>
+          ) : <div className="bw-x-detail">{running ? "In progress" : "No output"}</div>}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function SessionHeader({ startedAt, tools, stages, live, frozen }: { startedAt?: number; tools: number; stages: number; live: boolean; frozen: number | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!live) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [live]);
+  const secs = frozen ?? (startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : null);
+  const t = secs === null ? null : secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, "0")}s`;
+  const bits = [live ? `Working${t ? ` ${t}` : ""}` : `Worked${t ? ` ${t}` : ""}`];
+  if (tools) bits.push(`${tools} tool call${tools === 1 ? "" : "s"}`);
+  if (stages) bits.push(`${stages} progress stage${stages === 1 ? "" : "s"}`);
+  return (
+    <div className="bw-x-session" data-live={live}>
+      <span className="bw-x-session-dot" aria-hidden="true" />
+      <span>{bits.join(" · ")}{live ? "..." : ""}</span>
+    </div>
+  );
+}
+
+export function NormalRunTimeline({ parts, activity: _activity, live, startedAt, onStop }: {
   parts: AnyPart[];
   activity: Activity;
   live: boolean;
+  startedAt?: number;
+  onStop?: () => void;
 }) {
-  const [expanded, setExpanded] = useState<boolean | null>(null);
-  const show = expanded ?? live;
+  const rows = useMemo(() => rowsFromParts(parts, live), [parts, live]);
+  const times = useRowTimes(rows);
   const opening = parts.find(p => p?.type === "data-public-opening")?.data?.text;
-  const entries = parts.find(p => p?.type === "data-timeline")?.entries;
-  const events: string[] = Array.isArray(entries) ? entries.filter((v): v is string => typeof v === "string") : [];
-  const rows: Row[] = activity.tasks.length
-    ? activity.tasks.map((t, i) => ({ key: `task-${i}-${t.title}`, label: t.title, status: t.status, note: t.note }))
-    : activity.steps.map(s => ({ key: s.key, label: s.label, status: s.status, note: s.error || s.path }));
-  if (!rows.length) {
-    for (const [i, line] of events.entries()) {
-      if (!line.startsWith("→ ")) continue;
-      const latest = i === events.length - 1;
-      rows.push({ key: `event-${i}-${line}`, label: line.slice(2), status: live && latest ? "running" : "recorded" });
-    }
-  }
-  const lastEvent = events[events.length - 1];
-  const activeRow = live ? rows.find(r => r.status === "running") ?? rows[rows.length - 1] : undefined;
-  const nowLabel = activeRow?.label ?? (live ? lastEvent : undefined);
-  const nowExplain = live ? explainStep(nowLabel) : null;
-  const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
+  const tools = rows.filter(r => r.kind === "tool").length;
+  const stages = rows.filter(r => r.kind === "thinking").length;
+  // Freeze the run timer on the terminal event.
+  const frozenRef = useRef<number | null>(null);
+  if (live) frozenRef.current = null;
+  else if (frozenRef.current === null && startedAt) frozenRef.current = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+
   return (
-    <div className="bw-sequence">
-      {live && !rows.length && (
-        <div className="bw-thinking" role="status">
-          <span className="bw-orbit" aria-hidden="true"><i /></span>Thinking
-        </div>
-      )}
-      {live && nowLabel && (
-        <div className="bw-now" role="status" aria-live="polite">
-          <span className="bw-now-tag">Now</span>
-          <div>
-            <strong key={nowLabel}>{nowLabel.replace(/^[→✓⚠↻⏸✕▶\s]+/u, "")}</strong>
-            {nowExplain && <p>{nowExplain}</p>}
-          </div>
-        </div>
-      )}
+    <div className="bw-x" data-live={live}>
       {typeof opening === "string" ? <p className="bw-opening">{opening}</p> : <BuildRunIntro parts={parts} />}
-      {rows.length > 0 && (
-        <section className="bw-log">
-          <button type="button" aria-expanded={show} onClick={() => setExpanded(!show)}>
-            {live ? "Agent activity" : "Work summary"}
-            <span>{rows.length} {rows.length === 1 ? "step" : "steps"}</span>
-            <ChevronDown className="bw-work-chevron" aria-hidden="true" />
-          </button>
-          {show && <ol>
-            {rows.map(row => {
-              const active = live && row.status === "running";
-              const failed = row.status === "failed" || row.status === "error";
-              return <li key={row.key} data-active={active} data-error={failed}>
-                <span className="bw-node" aria-hidden="true">
-                  {row.status === "done" ? <Check /> : failed ? <CircleAlert /> : <i />}
-                </span>
-                <div><span className="sr-only">{active ? "In progress" : row.status}. </span>{row.label}
-                  {row.note && <small>{row.note}</small>}
-                  {(() => { const why = explainStep(row.label); return why ? <small className="bw-why">{why}</small> : null; })()}
-                </div>
-              </li>;
-            })}
-          </ol>}
-        </section>
+      {(rows.length > 0 || live) && (
+        <SessionHeader startedAt={startedAt} tools={tools} stages={stages} live={live} frozen={live ? null : frozenRef.current} />
       )}
-      {update && <p className="bw-result" key={update}>{update}</p>}
+      {rows.length > 0 && (
+        <ol className="bw-x-list" aria-label="Agent activity">
+          {rows.map(r => <TimelineRow key={r.id} row={r} time={times.get(r.id)} onStop={live ? onStop : undefined} />)}
+        </ol>
+      )}
+      {live && (
+        <div className="bw-x-working" role="status">
+          <MorphSpinner active />
+          <WorkingWord active />
+          <span aria-hidden="true">...</span>
+          <span className="sr-only">Agent is working</span>
+        </div>
+      )}
     </div>
   );
 }

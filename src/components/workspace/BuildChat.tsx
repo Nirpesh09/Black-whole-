@@ -199,7 +199,7 @@ function Bubble({
         {/* What the agent understood, and its real reasoning stream — both
             honest, both streamed from the server, never fabricated. */}
         {normalMotion ? (
-          <NormalRunTimeline parts={parts} activity={liveActivity} live={streaming} />
+          <NormalRunTimeline parts={parts} activity={liveActivity} live={streaming} startedAt={startedAt} onStop={onStop} />
         ) : <>
         <IntentFrame parts={parts} />
         {/* The skillbook: the professional methods this run armed, streamed
