@@ -46,7 +46,11 @@ import {
   formatFinalSummary,
 } from "@/lib/agent-runs.server";
 import { sanitizeUserText } from "@/lib/ai-errors";
-import { derivedGuardianSecret, guardianSecretOk } from "@/lib/guardian-auth.server";
+import {
+  derivedGuardianSecret,
+  drainGuardianSecret,
+  guardianSecretOk,
+} from "@/lib/guardian-auth.server";
 import { classifyRoute, ROUTE_PRICES } from "@/lib/ai-router.server";
 import { isFableModelId } from "@/lib/fable-models";
 import {
@@ -1398,6 +1402,10 @@ export const Route = createFileRoute("/api/agent-background")({
           const drainOptsBase = {
             cookie: request.headers.get("cookie"),
             authorization: request.headers.get("authorization"),
+            // The drain outlives this request. Carry the server's own proof so
+            // a round minutes or hours later still authorises — build-chat
+            // resolves the run's owner from agent_runs, so nothing widens.
+            guardianSecret: await drainGuardianSecret(),
             origin: getOrigin(request),
           };
           const { resumeRunId: _omitResumeId, ...drainBody } = body as Record<string, unknown>;

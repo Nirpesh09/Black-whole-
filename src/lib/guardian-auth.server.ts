@@ -37,6 +37,18 @@ function secretsMatch(expected: string | null, got: string | null): boolean {
   return diff === 0;
 }
 
+/**
+ * The secret a drain attaches to its own build-chat calls.
+ *
+ * A drain outlives the request that started it, so it cannot rely on the
+ * user's bearer: that token expires mid-run and the round comes back 401.
+ * The guardian path proves server identity and lets build-chat resolve the
+ * run's OWNER from agent_runs, so every query stays scoped to that user.
+ */
+export async function drainGuardianSecret(): Promise<string | undefined> {
+  return process.env.AGENT_GUARDIAN_SECRET ?? (await derivedGuardianSecret()) ?? undefined;
+}
+
 /** True when this request came from the app's own guardian/keeper path. */
 export async function guardianSecretOk(request: Request): Promise<boolean> {
   const got = request.headers.get("x-guardian-secret");
