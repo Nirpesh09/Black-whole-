@@ -9,6 +9,7 @@ import { useBackgroundChat } from "./use-background-chat";
 import { ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-react";
 import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
+import { WorkingSessionLine } from "@/components/agent/anim/AgentAnimation";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
@@ -900,7 +901,7 @@ export function BuildChat({
           ) && (
             <div className="flex items-center gap-2.5 py-1 pl-8">
               {!isGame && !isOs ? (
-                <div className="bw-thinking" role="status"><OrbitMark />Thinking</div>
+                <WorkingSessionLine startedAt={runStart} />
               ) : <ThinkingIndicator />}
             </div>
           )}

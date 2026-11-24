@@ -49,6 +49,7 @@ import { collectActivity, type Activity, type ActivityStep, type AnyPart } from 
 import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent-run-summary";
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 import { WorkingMark } from "@/components/agent/WorkingMark";
+import { MorphSpinner, WorkingWord } from "@/components/agent/anim/AgentAnimation";
 import { CheckDraw } from "@/components/workspace/AgentUx";
 import { LiveDuration, DotGrid, MorphCheck } from "./bits";
 import { Button } from "@/components/ui/button";
@@ -244,7 +245,7 @@ function StepRow({
                 transition={{ duration: 0.18 }}
                 className="absolute inset-0 grid place-items-center"
               >
-                <ThinkingGlow type={glowType} size={14} />
+                <MorphSpinner active size={14} />
               </motion.span>
             ) : errored ? (
               <motion.span
@@ -492,6 +493,9 @@ export function LiveRun({
 
   if (!streaming) return null;
   const runningStep = rest.find((s) => s.status === "running");
+  // One ambient signal for the whole session: alive while any step runs or the
+  // model is still thinking, independent of individual row changes.
+  const ambientActive = !!thinking || !!runningStep || activity.phase?.phase === "verify";
   const verifying = activity.phase?.phase === "verify";
   // Silent-model gap: never fall back to a bare "Working" while there is
   // real signal — the current phase note, then the last timeline line.
@@ -515,7 +519,7 @@ export function LiveRun({
       {/* Glowing thinking effect first, then the small summary of what the
           agent is doing right now. */}
       <div className="flex items-center gap-2.5" role="status">
-        <ThinkingGlow type={avatarType} size={20} />
+        <MorphSpinner active={ambientActive} />
         <span className="agent-live-label text-[13px] font-semibold">
           {statusLabel}
         </span>
@@ -525,6 +529,11 @@ export function LiveRun({
           </span>
         )}
       </div>
+      {ambientActive && (
+        <div className="pl-[30px] text-[12px] text-muted-foreground">
+          <WorkingWord active />
+        </div>
+      )}
 
       {/* The agent's own summary when it has one (thought accordion).
           Folded away by the BuildChat card toggle; the status line above

@@ -5229,3 +5229,13 @@ html[data-bw-theme="black"] [data-streamdown="code-block-download-button"] { col
 .bw-hero-sub { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8); }
 html[data-bw-theme="white"] .bw-hero-heading { text-shadow: none; }
 html[data-bw-theme="white"] .bw-hero-sub { text-shadow: none; }
+
+
+/* Agent animation: block cursor for the character-overwrite transition. */
+@keyframes bw-cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="working-word"] span[style*="bw-cursor-blink"] { animation: none !important; opacity: 0.6; }
+}
