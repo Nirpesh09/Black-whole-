@@ -111,6 +111,17 @@ export const WORKING_WORDS = [
  * visible. 760 ms per swap, 2.4–3.6 s hold. No fade, no delete-all, no
  * typewriter erase.
  */
+/**
+ * One frame of the character-overwrite transition: the next word's prefix
+ * replaces the previous word in place, and the untouched remainder of the old
+ * word stays visible until the walk finishes. Pure, so it can be asserted.
+ */
+export function overwriteFrame(next: string, prev: string, progress: number) {
+  const clamped = Math.max(0, Math.min(1, progress));
+  const n = Math.round(clamped * next.length);
+  return { head: next.slice(0, n), tail: prev.slice(n) };
+}
+
 export function WorkingWord({
   words = WORKING_WORDS,
   active = true,
@@ -160,11 +171,7 @@ export function WorkingWord({
   }, [active, words]);
 
   const overwrite = prefersReducedMotion() ? 1 : progress;
-  const next = to ?? from;
-  const prev = from ?? next;
-  const n = Math.round(overwrite * next.length);
-  const head = next.slice(0, n);
-  const tail = prev.slice(n);
+  const { head, tail } = overwriteFrame(to ?? from, from ?? to ?? from, overwrite);
 
   return (
     <span
@@ -228,7 +235,12 @@ export function WorkingSessionLine({
   if (progressStages > 0) parts.push(`${progressStages} progress stage${progressStages === 1 ? "" : "s"}`);
 
   return (
-    <div className={`flex flex-col gap-0.5 ${className}`} role="status" aria-live="polite">
+    <div
+      data-testid="working-session"
+      className={`flex flex-col gap-0.5 ${className}`}
+      role="status"
+      aria-live="polite"
+    >
       <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-foreground">
         <MorphSpinner active={active} />
         <span className="truncate">{parts.join(" · ")}…</span>
