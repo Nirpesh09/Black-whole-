@@ -5239,3 +5239,9 @@ html[data-bw-theme="white"] .bw-hero-sub { text-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   [data-testid="working-word"] span[style*="bw-cursor-blink"] { animation: none !important; opacity: 0.6; }
 }
+
+/* Purple breathing activity dot (spec: 1.5s ease-in-out). */
+@keyframes bw-breathe {
+  0%, 100% { transform: scale(0.8); opacity: 0.55; }
+  50% { transform: scale(1.25); opacity: 1; }
+}

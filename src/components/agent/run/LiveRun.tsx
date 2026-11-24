@@ -50,6 +50,7 @@ import { summaryFromParts, summaryVerdict, formatRunDuration } from "@/lib/agent
 import { rateAgentMessage } from "@/lib/agent-feedback.functions";
 import { WorkingMark } from "@/components/agent/WorkingMark";
 import { MorphSpinner, WorkingWord } from "@/components/agent/anim/AgentAnimation";
+import { AgentCollapse, BreathingDot, ChevronRotate, ParticleBurst } from "@/components/agent/anim/AgentMotion";
 import { CheckDraw } from "@/components/workspace/AgentUx";
 import { LiveDuration, DotGrid, MorphCheck } from "./bits";
 import { Button } from "@/components/ui/button";
@@ -65,33 +66,13 @@ const ERR = "var(--run-err, var(--destructive))";
 /* ------------------------------ primitives ------------------------------- */
 
 function Chevron({ open }: { open: boolean }) {
-  return (
-    <motion.span
-      animate={{ rotate: open ? 0 : -90 }}
-      transition={{ duration: 0.18, ease: "easeOut" }}
-      className="shrink-0"
-    >
-      <ChevronDown className="h-3.5 w-3.5" style={{ color: FAINT }} />
-    </motion.span>
-  );
+  // Spec: 200 ms rotation, no glyph swap.
+  return <ChevronRotate open={open} size={14} color={FAINT} />;
 }
 
 function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
-  return (
-    <AnimatePresence initial={false}>
-      {open && (
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 320, damping: 32, mass: 0.7 }}
-          style={{ overflow: "hidden" }}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  // Spec: 220 ms expand, 180 ms collapse, measured height via grid 0fr/1fr.
+  return <AgentCollapse open={open}>{children}</AgentCollapse>;
 }
 
 function basename(path: string): string {
@@ -133,6 +114,7 @@ function ThoughtAccordion({
         {live ? (
           <span className="flex min-w-0 flex-1 items-center gap-2">
             <DotGrid active={live} />
+            <BreathingDot active={live} />
             <span className="agent-live-label text-[13px] font-semibold">Thinking</span>
             {typeof chars === "number" && chars > 0 && (
               <span className="agent-live-chip" data-live="true">
@@ -143,7 +125,7 @@ function ThoughtAccordion({
         ) : (
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px]" style={{ color: MUTED }}>
             <CheckDraw className="h-3 w-3" />
-            Thought for {seconds}s
+            Thinking process · {seconds}s
           </span>
         )}
         {!live && <Chevron open={open} />}
@@ -210,6 +192,14 @@ function StepRow({
   const obj = step.path ? basename(step.path) : step.detail ? String(step.detail).slice(0, 80) : "";
   const running = step.status === "running";
   const errored = step.status === "error";
+  // Completion burst: fires once, when this row actually leaves the running
+  // state — never on mount, never for a failure.
+  const wasRunning = useRef(running);
+  const [burst, setBurst] = useState(0);
+  useEffect(() => {
+    if (wasRunning.current && !running && !errored) setBurst((n) => n + 1);
+    wasRunning.current = running;
+  }, [running, errored]);
   // Real clock for this row: the step's own timestamp while it runs.
   const startedAt = running ? (step.ts ?? undefined) : undefined;
 
@@ -225,8 +215,9 @@ function StepRow({
         mass: 0.6,
         delay: Math.min(index * 0.035, 0.28),
       }}
-      className={indent ? "pl-5" : ""}
+      className={`relative ${indent ? "pl-5" : ""}`}
     >
+      <ParticleBurst fire={burst} />
       <Button variant="ghost"
         type="button"
         onClick={expandable ? onToggle : undefined}

@@ -10,6 +10,7 @@ import { ChevronDown, ChevronUp, Globe, Paperclip, X, Gamepad2 } from "lucide-re
 import { BotAvatar, BOT_AVATAR_TYPES } from "@/components/brand/BotAvatar";
 import { ThinkingIndicator } from "@/components/agent/ThinkingIndicator";
 import { WorkingSessionLine } from "@/components/agent/anim/AgentAnimation";
+import { useLiveScroll } from "@/components/agent/anim/AgentMotion";
 import { AgentBot, avatarForProject } from "@/components/agent/AgentBot";
 import { ComposerPlusMenu, UrlHighlightOverlay, detectUrls } from "@/components/agent/ComposerPlus";
 import { toast } from "sonner";
@@ -318,14 +319,22 @@ function Bubble({
             />
           ))}
 
-        {clarify && (
-          <ClarificationCard
-            key={clarify.key}
-            clarification={clarify.clarification}
-            disabled={streaming}
-            onSubmit={(answer) => onSend(answer)}
-          />
-        )}
+        <AnimatePresence initial={false}>
+          {clarify && (
+            <motion.div
+              key={clarify.key}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: "easeOut" } }}
+              exit={{ opacity: 0, y: -6, transition: { duration: 0.18, ease: "easeIn" } }}
+            >
+              <ClarificationCard
+                clarification={clarify.clarification}
+                disabled={streaming}
+                onSubmit={(answer) => onSend(answer)}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
@@ -625,15 +634,10 @@ export function BuildChat({
     }).catch(() => {});
   }, [templateId, historyLoaded, messages.length, projectId, trackBehaviorFn]);
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    // Only follow the stream when the reader is already at the bottom, so a
-    // manual scroll up is never yanked back down.
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
-    if (!nearBottom) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages, status]);
+  // Intelligent scrolling: follow at the live edge with instant anchoring,
+  // hold position the moment the reader scrolls away, and expose an explicit
+  // return instead of yanking the viewport.
+  const { following, jumpToLive } = useLiveScroll(scrollRef, [messages, status]);
 
   // Keep the separate Activity view in sync with the same streamed parts as chat.
   useEffect(() => {
@@ -773,9 +777,22 @@ export function BuildChat({
           onFableModelChange={setFableModel}
         />
       )}
+      {!following && busy && (
+        <button
+          type="button"
+          onClick={jumpToLive}
+          aria-label="Jump to the live activity"
+          className="fixed bottom-32 right-5 z-30 flex items-center gap-1.5 rounded-full border border-border bg-background/95 px-3 py-1.5 text-[12px] font-semibold text-foreground shadow-lg backdrop-blur transition-transform hover:scale-[1.03]"
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+            <path d="M12 5v14M6 13l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Jump to live
+        </button>
+      )}
       <div
         ref={scrollRef}
-        className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
+        className="workspace-scroll relative flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
       >
         {isGame && (
           <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-zinc-200">
