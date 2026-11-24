@@ -24,8 +24,7 @@ const PHASES = [
 ] as const;
 
 const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Morphing emerald glyph. 125 ms per phase, breathing scale 0.3–1.05 over an
@@ -232,7 +231,8 @@ export function WorkingSessionLine({
   const seconds = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
   const parts = [`Working ${elapsedLabel(seconds)}`];
   if (toolCalls > 0) parts.push(`${toolCalls} tool call${toolCalls === 1 ? "" : "s"}`);
-  if (progressStages > 0) parts.push(`${progressStages} progress stage${progressStages === 1 ? "" : "s"}`);
+  if (progressStages > 0)
+    parts.push(`${progressStages} progress stage${progressStages === 1 ? "" : "s"}`);
 
   return (
     <div

@@ -1,10 +1,27 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
-import { MorphSpinner, WorkingWord, WorkingSessionLine, WORKING_WORDS, overwriteFrame } from "../AgentAnimation";
+import {
+  MorphSpinner,
+  WorkingWord,
+  WorkingSessionLine,
+  WORKING_WORDS,
+  overwriteFrame,
+} from "../AgentAnimation";
 
 describe("MorphSpinner", () => {
   beforeEach(() =>
-    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "performance", "Date"] }),
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "setInterval",
+        "clearTimeout",
+        "clearInterval",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+        "Date",
+      ],
+    }),
   );
   afterEach(() => vi.useRealTimers());
 
@@ -40,7 +57,18 @@ describe("MorphSpinner", () => {
 
 describe("WorkingWord", () => {
   beforeEach(() =>
-    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "performance", "Date"] }),
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "setInterval",
+        "clearTimeout",
+        "clearInterval",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+        "Date",
+      ],
+    }),
   );
   afterEach(() => vi.useRealTimers());
 
@@ -64,13 +92,22 @@ describe("WorkingWord", () => {
       tail: "",
     });
   });
-
-
 });
 
 describe("WorkingSessionLine", () => {
   beforeEach(() =>
-    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "performance", "Date"] }),
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "setInterval",
+        "clearTimeout",
+        "clearInterval",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+        "Date",
+      ],
+    }),
   );
   afterEach(() => vi.useRealTimers());
 
