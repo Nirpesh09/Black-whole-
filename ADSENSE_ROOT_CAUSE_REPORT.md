@@ -1,6 +1,6 @@
 # AdSense Root Cause Report — blackwhole.online
 
-**Prepared:** 23 November 2026
+**Prepared:** 23 November 2026 · **Re-verified live:** 24 November 2026
 **Scope:** Why Google AdSense returned **"Low value content"** and marked the site *Needs attention*, and which of those causes are now repaired.
 **Constraint restated:** Google alone decides approval. Nothing in this document claims that approval is guaranteed, and no review is to be requested before **29 November 2026**.
 
@@ -30,11 +30,11 @@ Google did **not** publish a page-level list of rejected URLs, and no manual act
 
 ## 2. Root causes, ranked
 
-### RC-1 — Every documentation page told Google it was a duplicate of `/docs` — **CONFIRMED**, fixed in `363b784` (not yet live)
+### RC-1 — Every documentation page told Google it was a duplicate of `/docs` — **CONFIRMED**, fixed in `363b784`, **live and verified 24 Nov 2026**
 
 The `/docs` **layout** route declared `rel=canonical` → `https://blackwhole.online/docs`. TanStack Router merges parent and child `head`, so every child emitted two canonicals: the layout's `/docs` and its own. Google reads the first and treats the page as a duplicate.
 
-Live evidence, 23 Nov 2026 (before the fix):
+Live evidence, 23 Nov 2026 (before the fix) and 24 Nov 2026 (after Publish):
 
 | URL | canonical returned |
 | --- | --- |
@@ -50,6 +50,8 @@ Live evidence, 23 Nov 2026 (before the fix):
 **Fix:** the layout no longer declares a canonical. `docs.index.tsx` and each child page declare their own (the children's were added in `c582572`).
 
 **Affected URLs:** all 28 `/docs/*` routes.
+
+**Verified after Publish, 24 Nov 2026:** a full sweep of all 49 sitemap URLs returned **49/49 self-referencing canonicals, 0 missing, 0 wrong**. `/docs/security` now serves `canonical=https://blackwhole.online/docs/security`, `/docs/getting-started` its own, and so on.
 
 ---
 
@@ -87,15 +89,15 @@ The browser now adopts the server's URL+key pair whenever either half drifts, so
 
 **Interpretation (PROBABLE, not proven):** a reviewer landing on an AI-building product sees marketing copy, a template gallery, a blog, and an empty showcase. The proof of value — a real site built by the product — is not visible without an account. That is the shape Google describes as thin/insufficiently original for a site asking to run ads.
 
-**Partially addressed in `363b784`:** the showcase empty state now explains why it is empty and links to the 205 real template designs instead of dead-ending. **Not addressed:** there is still no public example of a site this platform actually built. That needs a real published project (owner action, see the readiness report).
+**Resolved differently in production:** `/showcase` now issues a **307 redirect to `/examples`**, a 726-word page titled "Examples and worked builds" with its own canonical. Verified 24 Nov 2026. **Still missing:** a public example of a site this platform actually built; `/examples` is written content, not a published project. That needs a real build (owner action).
 
 ---
 
-### RC-4 — A false trust claim on the homepage — **CONFIRMED**, fixed in `363b784` (not yet live)
+### RC-4 — A false trust claim on the homepage — **CONFIRMED**, fixed in `363b784`, **live and verified 24 Nov 2026**
 
-The homepage marquee renders Tailwind CSS, Framer Motion and Next.js logos under the heading **"Trusted by industry leaders"** (`src/components/home/PixelHero.tsx`, `BRAND_LOGOS`). Those are the site's own libraries, not customers.
+The homepage marquee rendered Tailwind CSS, Framer Motion and Next.js logos under the heading **"Trusted by industry leaders"** (`src/components/home/PixelHero.tsx`, `BRAND_LOGOS`). Those are the site's own libraries, not customers.
 
-**Why it matters:** misleading claims are a publisher-policy problem independent of word count, and on a launch-stage site this reads as fabricated social proof. Relabelled **"Built with"**, which is accurate.
+**Why it matters:** misleading claims are a publisher-policy problem independent of word count, and on a launch-stage site this reads as fabricated social proof. Relabelled **"Built with"**, which is accurate. **Verified live 24 Nov 2026:** the string "Trusted by industry leaders" returns **0 matches** on the homepage; "Built with" appears twice.
 
 ---
 

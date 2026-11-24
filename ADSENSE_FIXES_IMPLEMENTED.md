@@ -1,6 +1,6 @@
 # AdSense Fixes Implemented — blackwhole.online
 
-**Prepared:** 23 November 2026
+**Prepared:** 23 November 2026 · **Deployment re-verified:** 24 November 2026
 **Repository:** `Nirpesh09/Black-whole-` (branch `main`)
 **Deployment:** changes reach production only after a Lovable **Publish**. Each row states whether it is live as of this report.
 
@@ -14,7 +14,7 @@
 | `de6c003` | fix(auth): a blocked Cloudflare check no longer locks every sign-up path | **Live** |
 | `7b9dbc5` | ops(health): `/api/health` reports supabase key health | **Live** |
 | `bb40c28` | fix(auth): browser adopts the server's Supabase project at runtime | **Live** |
-| `363b784` | fix(seo): stop the `/docs` layout canonicalising 28 doc pages; drop a false trust claim | **Committed, not yet live** |
+| `363b784` | fix(seo): stop the `/docs` layout canonicalising 28 doc pages; drop a false trust claim | **Live, verified 24 Nov** |
 
 Live is verified by the production bundle changing (`/assets/index-Bb1PiVz5.js`), by `/api/health` returning the `supabase` field, and by `/api/supabase-config` answering `verified: true`.
 
@@ -84,11 +84,23 @@ Verified live: `/api/health` → `"supabase":"ok"`; `/api/supabase-config` → `
 ## 4. Deployment status
 
 - `c582572`, `de6c003`, `7b9dbc5`, `bb40c28`: **live and verified** on `blackwhole.online`.
-- `363b784`: **committed and pushed to `main`, not yet live.** It requires a Lovable Publish. Until then the `/docs/*` canonicals still point at `/docs` and the homepage still says "Trusted by industry leaders".
+- `363b784`: **live and verified 24 Nov 2026.**
+
+Post-publish verification, 24 November 2026:
+
+| Check | Result |
+| --- | --- |
+| Sitemap sweep | 49 URLs, **0** non-200 |
+| Canonicals | **49/49** self-referencing, 0 missing, 0 wrong (`/docs/security` → itself, not `/docs`) |
+| `/docs/getting-started`, `/docs/prompting` | own canonicals, 1,002 and 979 words |
+| "Trusted by industry leaders" on homepage | **0** occurrences ("Built with" ×2) |
+| `/showcase` | **307 → `/examples`**, 726 words, `canonical=/examples` |
+| `/api/health` | `{"status":"ok","supabase":"ok"}` |
+| ads.txt | present, publisher `pub-3649936420461243` |
 
 ## 5. Known limitations
 
-1. The canonical fix is not verifiable until published; the readiness report treats it as **NOT VERIFIED**.
+1. ~~The canonical fix is not verifiable until published~~ — verified live on 24 Nov 2026 (49/49 self-canonical).
 2. No public example of a site built by the product exists, so the strongest possible evidence of value is still missing.
 3. The `/showcase` improvement is copy and links, not real published projects.
 4. Sign-up without a Turnstile token is a deliberate availability trade-off capped at 2 attempts/hour/network; if abuse appears, revert `de6c003` and the fallback together.
