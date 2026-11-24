@@ -5,7 +5,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { listCliConnections, connectCli, disconnectCli, createCliPairCode } from "@/lib/cli-connections.functions";
+import {
+  listCliConnections,
+  connectCli,
+  disconnectCli,
+  createCliPairCode,
+} from "@/lib/cli-connections.functions";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useIdentity } from "@/components/identity/user-identity";
 
@@ -43,6 +48,9 @@ export function CliConnect({
   const [open, setOpen] = useState<Cli | null>(null);
   const [token, setToken] = useState("");
   const [pairCode, setPairCode] = useState<string | null>(null);
+  const [pairExpiresAt, setPairExpiresAt] = useState(0);
+  // Drives the countdown text; also forces a re-render when the code lapses.
+  const [tick, setTick] = useState(() => Date.now());
   const [showManual, setShowManual] = useState(false);
   const mint = useServerFn(createCliPairCode);
 
@@ -57,7 +65,11 @@ export function CliConnect({
   // CLI's own credential file. No token is copied by hand.
   const pair = useMutation({
     mutationFn: (cli: Cli) => mint(),
-    onSuccess: (r) => setPairCode(r.code),
+    onSuccess: (r: { code: string; expiresAt?: string }) => {
+      setPairCode(r.code);
+      setPairExpiresAt(r.expiresAt ? Date.parse(r.expiresAt) : Date.now() + 15 * 60_000);
+      setTick(Date.now());
+    },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not start pairing"),
   });
 
@@ -65,6 +77,7 @@ export function CliConnect({
   useEffect(() => {
     if (!pairCode || !open) return;
     const t = window.setInterval(() => {
+      setTick(Date.now());
       void qc.invalidateQueries({ queryKey: ["cliConnections"] });
     }, 3000);
     return () => window.clearInterval(t);
@@ -95,16 +108,25 @@ export function CliConnect({
 
   if (!owner) return null;
 
+  const codeExpired = !!pairExpiresAt && tick > pairExpiresAt;
+
   const card = (cli: Cli, title: string, hint: string) => {
     const row = connections.find((c) => c.cli === cli);
     const busy = mutation.isPending && mutation.variables === cli;
+    // The exact one-liner the panel shows; the code is the only secret in it
+    // and it dies after 15 minutes.
+    const pairCommand = pairCode
+      ? `curl -fsSL https://blackwhole.online/cli/connect.sh | sh -s -- ${pairCode} ${cli}`
+      : "";
     return (
       <div key={cli} className="rounded-xl border border-border/70 p-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold text-foreground">{title}</p>
             <p className="truncate text-[11px] text-muted-foreground">
-              {row ? `${row.models.length} models · ${row.account ?? "connected"}` : "Not connected"}
+              {row
+                ? `${row.models.length} models · ${row.account ?? "connected"}`
+                : "Not connected"}
             </p>
           </div>
           {row ? (
@@ -117,35 +139,129 @@ export function CliConnect({
               Disconnect
             </Button>
           ) : (
-            <Button size="sm" variant="outline" onClick={() => { setOpen(cli); setShowManual(false); }}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setOpen(cli);
+                setShowManual(false);
+              }}
+            >
               Connect
             </Button>
           )}
         </div>
         {row && row.models.length > 0 && (
-          <p className="mt-2 truncate text-[11px] text-muted-foreground">{row.models.join(" · ")}</p>
+          <p className="mt-2 truncate text-[11px] text-muted-foreground">
+            {row.models.join(" · ")}
+          </p>
         )}
         {open === cli && !row && (
           <div className="mt-2 space-y-2">
             <p className="text-[11px] leading-4 text-muted-foreground">{hint}</p>
-            <Textarea
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              rows={3}
-              placeholder={cli === "codex" ? "Paste the contents of ~/.codex/auth.json" : "Paste the Antigravity token"}
-              className="font-mono text-[11px]"
-            />
-            <div className="flex gap-2">
+
+            {pairCode && !codeExpired ? (
+              <div className="space-y-2">
+                <p className="text-[11px] font-medium text-foreground">
+                  Run this once in your terminal:
+                </p>
+                <code className="block select-all break-all rounded-md bg-muted p-2 font-mono text-[10px] leading-4">
+                  {pairCommand}
+                </code>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => {
+                      void navigator.clipboard
+                        ?.writeText(pairCommand)
+                        .then(() => toast.success("Command copied"))
+                        .catch(() => toast.error("Copy failed — select the command instead"));
+                    }}
+                  >
+                    Copy command
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setPairCode(null)}>
+                    New code
+                  </Button>
+                </div>
+                <p className="text-[10px] text-muted-foreground" role="status">
+                  Waiting for your machine… the code expires in{" "}
+                  {Math.max(0, Math.ceil((pairExpiresAt - tick) / 60000))} min.
+                </p>
+              </div>
+            ) : pairCode && codeExpired ? (
+              <div className="space-y-2">
+                <p className="text-[11px] text-muted-foreground">
+                  That pairing code expired after 15 minutes.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    disabled={pair.isPending}
+                    onClick={() => pair.mutate(cli)}
+                  >
+                    {pair.isPending ? "Preparing…" : "Generate a new code"}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setPairCode(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Button
+                  size="sm"
+                  className="w-full"
+                  disabled={pair.isPending}
+                  onClick={() => pair.mutate(cli)}
+                >
+                  {pair.isPending ? "Preparing…" : "Connect automatically"}
+                </Button>
+                <button
+                  type="button"
+                  className="text-[10px] text-muted-foreground underline underline-offset-2"
+                  onClick={() => setShowManual((v) => !v)}
+                >
+                  {showManual ? "Hide manual paste" : "Or paste a token manually"}
+                </button>
+                {showManual && (
+                  <div className="space-y-2">
+                    <Textarea
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                      rows={3}
+                      placeholder={
+                        cli === "codex"
+                          ? "Paste the contents of ~/.codex/auth.json"
+                          : `Paste the ${title} token`
+                      }
+                      className="font-mono text-[11px]"
+                    />
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      disabled={!token.trim() || busy}
+                      onClick={() => mutation.mutate(cli)}
+                    >
+                      {busy ? "Checking…" : "Connect with token"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-end">
               <Button
                 size="sm"
-                className="flex-1"
-                disabled={!token.trim() || busy}
-                onClick={() => mutation.mutate(cli)}
+                variant="ghost"
+                onClick={() => {
+                  setOpen(null);
+                  setPairCode(null);
+                }}
               >
-                {busy ? "Checking…" : "Connect"}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setOpen(null)}>
-                Cancel
+                Close
               </Button>
             </div>
           </div>
