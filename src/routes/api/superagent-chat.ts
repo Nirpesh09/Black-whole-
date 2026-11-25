@@ -143,6 +143,17 @@ export const Route = createFileRoute("/api/superagent-chat")({
     handlers: {
       POST: async ({ request }) => {
         sweepRateLimitBuckets();
+        // The database is part of this endpoint's auth chain: without it
+        // userClientFromRequest throws and the whole request dies as an HTML
+        // 500 page, which reads as "the agent is broken" instead of "the
+        // deployment is missing its keys". Fail as JSON the clients can show.
+        if (!process.env.SUPABASE_URL || !(process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY)) {
+          return err(
+            "auth_unavailable",
+            "Sign-in is temporarily unavailable because the database is not configured on this deployment.",
+            503,
+          );
+        }
         const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "superagent-chat" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
         // Visitors on a limited (unverified) gate session must present a valid
