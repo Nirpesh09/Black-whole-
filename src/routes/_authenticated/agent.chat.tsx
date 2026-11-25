@@ -234,6 +234,18 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
   const { agentId, setPresence } = useAgentContext();
   const search = Route.useSearch();
   const tokenRef = useRef<string>("");
+  // Supabase access tokens expire after an hour. This ref used to be filled once
+  // on mount, so a long-lived chat tab started sending a dead credential and the
+  // super agent answered "Unauthorized" until a reload. Supabase refreshes the
+  // session in the background; keep the ref in step with every refresh so the
+  // send path never holds an expired token.
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.access_token) tokenRef.current = session.access_token;
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
   const [input, setInput] = useState("");
   const [mobileView, setMobileView] = useState<"chat" | "browser">("chat");
   const scrollRef = useRef<HTMLDivElement>(null);
