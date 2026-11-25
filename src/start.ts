@@ -64,11 +64,17 @@ const maintenanceMiddleware = createMiddleware().server(async ({ next, request }
   const res = await next();
   if (!wantsHtml || isAsset || requestHasBypass(request.headers.get("cookie"))) return res;
 
+  // Served as 200 on purpose. Chrome refuses to render a document response that
+  // carries a 5xx status (ERR_HTTP_RESPONSE_CODE_FAILURE), so a "correct" 503
+  // would replace the countdown with the browser's own error page and visitors
+  // would see nothing at all. Instead the page is kept out of the index with
+  // X-Robots-Tag and never cached, which is honest and not cloaking: crawlers
+  // and people get exactly the same HTML.
   const headers = new Headers(res.headers);
-  headers.set("retry-after", "600");
-  headers.set("cache-control", "no-store");
+  headers.set("x-robots-tag", "noindex, nofollow");
+  headers.set("cache-control", "no-store, must-revalidate");
   headers.set("x-bw-maintenance", "1");
-  return new Response(res.body, { status: 503, headers });
+  return new Response(res.body, { status: 200, headers });
 });
 
 export const startInstance = createStart(() => ({
