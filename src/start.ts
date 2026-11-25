@@ -30,74 +30,14 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
  * for a temporary outage (a 200 "we are closed" page is the thing that looks
  * like thin content). Assets, the API and the SEO files keep working.
  */
-const maintenanceMiddleware = createMiddleware().server(async ({ next, request }) => {
-  // This middleware must never be able to take the site down. Anything it does
-  // not understand falls straight through to the normal response.
-  try {
-    if (!isMaintenanceActive()) return next();
-
-    const url = new URL(request.url);
-    const path = url.pathname;
-
-    // Owner look-around: ?bw_bypass=<token> drops a cookie and lets that one
-    // browser through, so the site can be checked while it is closed.
-    if (url.searchParams.get("bw_bypass") === MAINTENANCE.bypassToken) {
-      const result = await next();
-      const res = result.response;
-      try {
-        const headers = new Headers(res.headers);
-        headers.append(
-          "set-cookie",
-          `${MAINTENANCE.bypassCookie}=1; Path=/; Max-Age=86400; SameSite=Lax`,
-        );
-        return new Response(await res.arrayBuffer(), { status: res.status, headers });
-      } catch {
-        return result;
-      }
-    }
-
-    const wantsHtml =
-      request.method === "GET" && (request.headers.get("accept") ?? "").includes("text/html");
-    const isAsset =
-      path.startsWith("/api/") ||
-      path.startsWith("/assets/") ||
-      path.startsWith("/_build") ||
-      path.startsWith("/lovable/") ||
-      path.startsWith("/.well-known/") ||
-      path === "/favicon.ico" ||
-      path === "/robots.txt" ||
-      path === "/sitemap.xml" ||
-      path === "/ads.txt";
-
-    const result = await next();
-    const res = result.response;
-    if (!wantsHtml || isAsset || requestHasBypass(request.headers.get("cookie"))) return result;
-
-    // Read the document into memory before rebuilding the response: handing a
-    // streamed body to `new Response()` shipped an empty page, and mutating the
-    // original headers throws because they are immutable. Copying the buffer
-    // keeps the countdown HTML intact and lets the headers be set.
-    // Status stays 200 on purpose — Chrome refuses to render 5xx documents
-    // (ERR_HTTP_RESPONSE_CODE_FAILURE) and a browser error page is worse than a
-    // page that says the site is closed. X-Robots-Tag keeps it out of the index,
-    // so this is not cloaking: people and crawlers get the same HTML.
-    try {
-      const body = await res.arrayBuffer();
-      const headers = new Headers(res.headers);
-      headers.set("x-robots-tag", "noindex, nofollow");
-      headers.set("cache-control", "no-store, must-revalidate");
-      headers.set("x-bw-maintenance", "1");
-      headers.delete("content-length");
-      return new Response(body, { status: 200, headers });
-    } catch {
-      return result;
-    }
-  } catch {
-    return next();
-  }
-});
+// The maintenance gate is intentionally NOT a request middleware. Two attempts
+// at rewriting the document response (stream re-wrap, then buffered rebuild with
+// immutable headers) each shipped a broken page: first an empty body, then a 500.
+// The gate now lives entirely in the React root (src/routes/__root.tsx), which
+// renders the countdown as normal HTML. A shutdown page does not need to change
+// HTTP status to work, and this way it cannot take the site down by accident.
 
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [maintenanceMiddleware, errorMiddleware],
+  requestMiddleware: [errorMiddleware],
 }));

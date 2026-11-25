@@ -74,6 +74,23 @@ export function hasMaintenanceBypass(): boolean {
   } catch {
     return false;
   }
+
+  // Without a server middleware there is no Set-Cookie step, so the owner's
+  // bypass link is honoured here instead: visiting ?bw_bypass=<token> stores the
+  // cookie and lets that browser through.
+  try {
+    if (typeof window !== "undefined") {
+      const token = new URLSearchParams(window.location.search).get("bw_bypass");
+      if (token && token === MAINTENANCE.bypassToken) {
+        document.cookie = `${MAINTENANCE.bypassCookie}=1; Path=/; Max-Age=86400; SameSite=Lax`;
+        return true;
+      }
+    }
+  } catch {
+    // Cosmetic; never throw on a closed site.
+  }
+
+  return false;
 }
 
 /** Server-side cookie check for the request middleware. */
