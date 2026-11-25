@@ -70,11 +70,17 @@ const maintenanceMiddleware = createMiddleware().server(async ({ next, request }
   // would see nothing at all. Instead the page is kept out of the index with
   // X-Robots-Tag and never cached, which is honest and not cloaking: crawlers
   // and people get exactly the same HTML.
-  const headers = new Headers(res.headers);
-  headers.set("x-robots-tag", "noindex, nofollow");
-  headers.set("cache-control", "no-store, must-revalidate");
-  headers.set("x-bw-maintenance", "1");
-  return new Response(res.body, { status: 200, headers });
+  // Headers are mutated on the existing response on purpose. Rebuilding it as
+  // `new Response(res.body, ...)` consumed the streamed body and shipped an
+  // empty document, which is why visitors got a blank page instead of the
+  // countdown. The status also stays 200: Chrome refuses to render 5xx
+  // documents (ERR_HTTP_RESPONSE_CODE_FAILURE), and a browser error page is
+  // worse than a page that simply says the site is closed. X-Robots-Tag keeps
+  // it out of the index, so nothing here is cloaking.
+  res.headers.set("x-robots-tag", "noindex, nofollow");
+  res.headers.set("cache-control", "no-store, must-revalidate");
+  res.headers.set("x-bw-maintenance", "1");
+  return res;
 });
 
 export const startInstance = createStart(() => ({
