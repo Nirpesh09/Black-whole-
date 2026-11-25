@@ -2,6 +2,7 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { MAINTENANCE, isMaintenanceActive, requestHasBypass } from "@/lib/maintenance";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   if (new URL(request.url).pathname.startsWith("/lovable/")) {
@@ -21,7 +22,56 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   }
 });
 
+
+/**
+ * Maintenance window. The page itself is rendered by the root gate, but a
+ * crawler must also be told the truth: while the window is open, HTML
+ * documents answer 503 with Retry-After, which is Google's documented signal
+ * for a temporary outage (a 200 "we are closed" page is the thing that looks
+ * like thin content). Assets, the API and the SEO files keep working.
+ */
+const maintenanceMiddleware = createMiddleware().server(async ({ next, request }) => {
+  if (!isMaintenanceActive()) return next();
+
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  // Owner look-around: ?bw_bypass=<token> drops a cookie and lets that one
+  // browser through, so the site can be checked while it is closed.
+  if (url.searchParams.get("bw_bypass") === MAINTENANCE.bypassToken) {
+    const res = await next();
+    const headers = new Headers(res.headers);
+    headers.append(
+      "set-cookie",
+      `${MAINTENANCE.bypassCookie}=1; Path=/; Max-Age=86400; SameSite=Lax`,
+    );
+    return new Response(res.body, { status: res.status, headers });
+  }
+
+  const wantsHtml =
+    request.method === "GET" && (request.headers.get("accept") ?? "").includes("text/html");
+  const isAsset =
+    path.startsWith("/api/") ||
+    path.startsWith("/assets/") ||
+    path.startsWith("/_build") ||
+    path.startsWith("/lovable/") ||
+    path.startsWith("/.well-known/") ||
+    path === "/favicon.ico" ||
+    path === "/robots.txt" ||
+    path === "/sitemap.xml" ||
+    path === "/ads.txt";
+
+  const res = await next();
+  if (!wantsHtml || isAsset || requestHasBypass(request.headers.get("cookie"))) return res;
+
+  const headers = new Headers(res.headers);
+  headers.set("retry-after", "600");
+  headers.set("cache-control", "no-store");
+  headers.set("x-bw-maintenance", "1");
+  return new Response(res.body, { status: 503, headers });
+});
+
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware],
+  requestMiddleware: [maintenanceMiddleware, errorMiddleware],
 }));

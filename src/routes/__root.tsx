@@ -25,6 +25,8 @@ import { SplashOverlay } from "@/components/site/SplashOverlay";
 import { SiteGate } from "@/components/global/SiteGate";
 import { VisitorTracker } from "@/components/watcher/VisitorTracker";
 import { PageTransition } from "@/components/animations";
+import { ShutdownPage } from "@/components/maintenance/ShutdownPage";
+import { hasMaintenanceBypass, isMaintenanceActive } from "@/lib/maintenance";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
 
@@ -351,6 +353,13 @@ function RootComponent() {
     window.addEventListener("warp:consent", handler);
     return () => window.removeEventListener("warp:consent", handler);
   }, []);
+
+  // Maintenance window (src/lib/maintenance.ts). While it is open the app shell
+  // is never mounted: no agents, no chat, no ads, no tracking — just the
+  // countdown. The owner steps past it with ?bw_bypass=<token>.
+  if (isMaintenanceActive() && !hasMaintenanceBypass()) {
+    return <ShutdownPage />;
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
