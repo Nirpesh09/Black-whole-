@@ -90,3 +90,9 @@
 - [x] Reuse server-verified human checks for sign-in/signup and correct cookie host scope
 - [ ] Replace broken Google fallback with managed sign-in
 - [ ] Verify regression checks and signed-in dashboard access (blocked: credits ran out)
+
+## Monitoring fixes (2026-11-26)
+- [x] Reuse the shared server database client for background runs
+- [x] Restore streamed background steps and task states in the normal timeline
+- [x] Run focused regression tests and verify preview checks; authenticated background read returned 200
+- [ ] Verify an actual build in the workspace (blocked: active maintenance window prevents opening the workspace)

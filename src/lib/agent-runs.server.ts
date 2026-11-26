@@ -1,24 +1,13 @@
 // Service-role DB helpers for background agent runs.
 // The agent_runs table is written by the server-side drain loop (which keeps
 // running after the client disconnects) and read by the client's poll loop.
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-
-let _db: SupabaseClient | null = null;
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /** Service-role client. Bypasses RLS; never expose to the browser. */
 export function agentRunsDb(): SupabaseClient {
-  if (_db) return _db;
-  // Follow the env: same project as the admin client, so the service key and
-  // the URL always belong together.
-  const url = process.env.SUPABASE_URL;
-  // BW_ first: Lovable injects its own managed SUPABASE_SERVICE_ROLE_KEY, which
-  // points at the wrong (paused) project — the verified BW_ secret must win.
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.BW_SERVICE_ROLE_KEY);
-  if (!url || !key) {
-    throw new Error("agent-runs: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not configured");
-  }
-  _db = createClient(url, key);
-  return _db;
+  // Share endpoint/key resolution and opaque-key handling with admin operations.
+  return supabaseAdmin;
 }
 
 export type AgentRunStatus = "running" | "completed" | "failed" | "stopped";

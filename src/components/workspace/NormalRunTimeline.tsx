@@ -13,11 +13,11 @@ import { MorphSpinner, WorkingWord } from "@/components/agent/anim/AgentAnimatio
  */
 type Row = {
   id: string;
-  kind: "thinking" | "tool";
+  kind: "thinking" | "tool" | "step";
   tool?: string;
   label: string;
   preview: string;
-  status: "running" | "done" | "error" | "cancelled";
+  status: "running" | "done" | "error" | "cancelled" | "recorded";
   detail: string;
   exitCode?: number;
 };
@@ -35,7 +35,7 @@ function pretty(v: unknown): string {
   try { return JSON.stringify(v, null, 2); } catch { return String(v); }
 }
 
-function rowsFromParts(parts: AnyPart[], live: boolean): Row[] {
+export function rowsFromParts(parts: AnyPart[], live: boolean, activity: Activity): Row[] {
   const rows: Row[] = [];
   const index = new Map<string, number>();
   const put = (r: Row) => {
@@ -91,13 +91,47 @@ function rowsFromParts(parts: AnyPart[], live: boolean): Row[] {
         label: status === "running"
           ? `${isShell ? "Running" : "Using"} ${nice}...`
           : status === "error" ? `${nice} failed` : status === "cancelled" ? `${nice} cancelled` : isShell ? "Ran bash" : nice.charAt(0).toUpperCase() + nice.slice(1),
-        preview: cmd ? cmd.split("\n")[0]!.slice(0, 80) : "",
+        preview: cmd ? (cmd.split("\n")[0] ?? "").slice(0, 80) : "",
         status,
         exitCode: exit,
         detail: [cmd && `$ ${cmd}`, p.errorText, out !== undefined && asText(pretty(out), 4000)].filter(Boolean).join("\n\n"),
       });
     }
   }
+  // Background polling carries recorded lines and tasks, not tool parts.
+  // Prefer detailed operation parts when present so they never render twice.
+  if (!rows.some(r => r.kind === "tool")) {
+    for (const step of activity.steps) {
+      put({
+        id: step.key, kind: step.kind === "tool" ? "tool" : "step",
+        tool: step.group, label: step.label, preview: step.detail ?? step.path ?? "",
+        status: step.status === "running" && !live ? "cancelled" : step.status,
+        detail: [step.detail, step.path, step.error, pretty(step.input), pretty(step.output)].filter(Boolean).join("\n"),
+      });
+    }
+    if (!activity.steps.length) {
+      const entries = parts.flatMap(p => p?.type === "data-timeline" && Array.isArray(p.entries)
+        ? p.entries.filter((entry: unknown): entry is string => typeof entry === "string" && !!entry.trim()) : []) as string[];
+      entries.forEach((entry, i) => {
+        const done = /^✓/.test(entry);
+        const failed = /^[✗❌⚠]/.test(entry);
+        const cancelled = /^■/.test(entry);
+        put({
+          id: `timeline-${i}`, kind: "step", label: entry.replace(/^[→✓✗❌⚠■▶]\s*/, ""), preview: "",
+          status: failed ? "error" : cancelled ? "cancelled" : done ? "done" : live && i === entries.length - 1 ? "running" : "recorded",
+          detail: entry,
+        });
+      });
+    }
+  }
+  activity.tasks.forEach((task, i) => {
+    put({
+      id: `task-${i}`, kind: "step", label: task.title, preview: task.note ?? "",
+      status: task.status === "failed" ? "error" : task.status === "done" ? "done"
+        : task.status === "skipped" ? "cancelled" : task.status === "running" ? (live ? "running" : "cancelled") : "recorded",
+      detail: [task.title, task.status, task.note].filter(Boolean).join("\n"),
+    });
+  });
   return rows;
 }
 
@@ -218,18 +252,18 @@ function SessionHeader({ startedAt, tools, stages, live, frozen }: { startedAt?:
   );
 }
 
-export function NormalRunTimeline({ parts, activity: _activity, live, startedAt, onStop }: {
+export function NormalRunTimeline({ parts, activity, live, startedAt, onStop }: {
   parts: AnyPart[];
   activity: Activity;
   live: boolean;
   startedAt?: number;
   onStop?: () => void;
 }) {
-  const rows = useMemo(() => rowsFromParts(parts, live), [parts, live]);
+  const rows = useMemo(() => rowsFromParts(parts, live, activity), [parts, live, activity]);
   const times = useRowTimes(rows);
   const opening = parts.find(p => p?.type === "data-public-opening")?.data?.text;
   const tools = rows.filter(r => r.kind === "tool").length;
-  const stages = rows.filter(r => r.kind === "thinking").length;
+  const stages = rows.filter(r => r.kind !== "tool").length;
   // Freeze the run timer on the terminal event.
   const frozenRef = useRef<number | null>(null);
   if (live) frozenRef.current = null;

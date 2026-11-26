@@ -27,3 +27,5 @@
 - Background build completion distinguishes terminal blocker reports from unfinished tasks; this prevents automatic continuation from replacing honest failed-check summaries with chat failures while keeping verification results unchanged.
 - Password authentication reuses only server-validated human-verification cookies, scoped to the serving host (shared only on the app's custom domain); this avoids revalidating consumed challenge tokens without bypassing verification.
 - The visible Google sign-in control uses the managed OAuth helper and a public same-origin return URL; this avoids custom-client and iframe-overlay failures while preserving origin-scoped sessions.
+- Background run storage reuses the shared server admin client; this keeps endpoint/key pairing and opaque-key transport consistent with other privileged operations.
+- The normal timeline consumes recorded background lines and tasks when detailed operation parts are absent; this preserves live visibility without inventing tool calls or successful outcomes.
