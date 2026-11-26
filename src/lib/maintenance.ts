@@ -14,9 +14,9 @@
 
 export const MAINTENANCE = {
   /** ISO timestamp when the shutdown begins. */
-  startsAt: "2026-11-25T14:25:00.000Z",
+  startsAt: "2026-11-26T08:50:00.000Z",
   /** How long the site stays closed, in hours. */
-  durationHours: 8,
+  durationHours: 9,
   /** Flip to true to reopen immediately without waiting out the window. */
   cancelled: false,
   /**
