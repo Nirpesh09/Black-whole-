@@ -34,13 +34,36 @@ async function keyWorks(url: string, key: string): Promise<boolean> {
 }
 
 /**
+ * Server-side reads of the Supabase pair.
+ *
+ * The browser client is configured from `VITE_SUPABASE_*`, which Vite bakes into
+ * the bundle at build time. This module used to read only `process.env`, so on a
+ * deployment where the runtime env is absent but the build-time values are
+ * present it resolved to nothing: /api/health answered `supabase:
+ * not_configured` on a site whose auth and database were working fine. Read the
+ * same three sources the client does, in the same order.
+ */
+function envPair(): { url: string; key: string } {
+  const url =
+    process.env["SUPABASE_URL"] ||
+    import.meta.env.VITE_SUPABASE_URL ||
+    "";
+  const key =
+    process.env["SUPABASE_PUBLISHABLE_KEY"] ||
+    process.env["SUPABASE_ANON_KEY"] ||
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    import.meta.env.VITE_SUPABASE_ANON_KEY ||
+    "";
+  return { url, key };
+}
+
+/**
  * Cached pair, for callers that cannot await (the admin client is built behind a
  * synchronous Proxy). Call `warmSupabaseEndpoint()` once at startup so this is
  * populated before the first request.
  */
 export function resolveSupabaseEndpointSync(): { url: string; key: string } {
-  const envUrl = process.env["SUPABASE_URL"] ?? "";
-  const envKey = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_ANON_KEY"] || "";
+  const { url: envUrl, key: envKey } = envPair();
   if (cached && Date.now() - cached.at < TTL_MS) return { url: cached.url, key: cached.key };
   return { url: envUrl, key: envKey };
 }
@@ -52,8 +75,7 @@ export function warmSupabaseEndpoint(): void {
 
 /** The verified (url, key) pair, falling back to the project the key belongs to. */
 export async function resolveSupabaseEndpoint(): Promise<{ url: string; key: string; verified: boolean }> {
-  const url = process.env["SUPABASE_URL"] ?? "";
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_ANON_KEY"] || "";
+  const { url, key } = envPair();
 
   if (!url || !key) return { url, key, verified: false };
 
