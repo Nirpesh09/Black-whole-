@@ -46,8 +46,8 @@ function createSupabaseAdminClient() {
   // The key that belongs to this URL wins; the other one 401s.
   const SUPABASE_SERVICE_ROLE_KEY =
     (SUPABASE_URL ? resolveServiceKeySync(SUPABASE_URL) : "") ||
-    process.env.BW_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.BW_SERVICE_ROLE_KEY;
   if (SUPABASE_URL) warmServiceKey(SUPABASE_URL);
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {

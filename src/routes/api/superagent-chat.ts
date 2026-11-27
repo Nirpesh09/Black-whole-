@@ -1304,6 +1304,7 @@ export const Route = createFileRoute("/api/superagent-chat")({
               writer.write({ type: "text-delta", id, delta: text });
               writer.write({ type: "text-end", id });
             };
+            let sentStart = false;
             for (let ci = 0; ci < candidates.length; ci++) {
               const candidate = candidates[ci];
               // Coarena key failover for a Fable pick: each pool key has
@@ -1386,6 +1387,15 @@ export const Route = createFileRoute("/api/superagent-chat")({
                       streamError = new Error(
                         (chunk as { errorText?: string }).errorText ?? "provider stream error",
                       );
+                      // Never forward a per-candidate error: the client stops
+                      // on the first error chunk, so the fallback reply that
+                      // follows would never render. Exhaustion surfaces once
+                      // through the outer onError.
+                      continue;
+                    }
+                    if (type === "start") {
+                      if (sentStart) continue;
+                      sentStart = true;
                     }
                     writer.write(chunk);
                   }

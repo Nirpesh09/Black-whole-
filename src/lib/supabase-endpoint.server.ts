@@ -132,7 +132,7 @@ async function serviceKeyWorks(url: string, key: string): Promise<boolean> {
 
 /** The service-role key that actually belongs to `url`. */
 export async function resolveServiceKey(url: string): Promise<string> {
-  const candidates = [process.env["BW_SERVICE_ROLE_KEY"], process.env["SUPABASE_SERVICE_ROLE_KEY"]].filter(
+  const candidates = [process.env["SUPABASE_SERVICE_ROLE_KEY"], process.env["BW_SERVICE_ROLE_KEY"]].filter(
     (k): k is string => !!k,
   );
   if (candidates.length === 0) return "";
@@ -153,7 +153,8 @@ export function resolveServiceKeySync(url: string): string {
   if (cachedService && cachedService.url === url && Date.now() - cachedService.at < TTL_MS) {
     return cachedService.key;
   }
-  return process.env["BW_SERVICE_ROLE_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "";
+  // Managed key first: it is rebound to this project's backend; BW_ is a stale override.
+  return process.env["SUPABASE_SERVICE_ROLE_KEY"] || process.env["BW_SERVICE_ROLE_KEY"] || "";
 }
 
 /** Fire-and-forget warm-up so the sync accessor has a verified key. */
