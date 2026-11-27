@@ -1,165 +1,60 @@
 .normal-preview-work {
   display: grid;
+  place-items: safe center;
   block-size: 100%;
   min-block-size: 0;
-  place-items: center;
+  padding: 0.85rem 1rem;
   overflow: auto;
-  padding: clamp(1rem, 5%, 2.5rem);
+  background: #141415;
+  color: #f4ece3;
 }
-
 .normal-preview-work-window {
-  --preview-metal: #ffffff14;
-  --preview-ember: #f7bb89;
-  inline-size: min(100%, 26rem);
-  overflow: hidden;
-  border: 1px solid var(--preview-metal);
-  border-radius: 0.9rem;
-  background: #171518;
-  color: #f7f0ee;
-  box-shadow:
-    0 20px 46px -28px #0009,
-    inset 0 1px 0 #ffffff08;
+  width: min(100%, 28rem);
+  text-align: center;
 }
-
-.normal-preview-work-bezel {
-  display: flex;
-  align-items: center;
-  gap: 0.27rem;
-  min-block-size: 1.65rem;
-  padding-inline: 0.9rem;
-  border-block-end: 1px solid #ffffff0e;
-  background: linear-gradient(#ffffff06, transparent);
-}
-
-.normal-preview-work-bezel span {
-  inline-size: 0.28rem;
-  block-size: 0.28rem;
-  border-radius: 50%;
-  background: #c2aaac47;
-}
-
-.normal-preview-work-screen {
+.normal-preview-display {
+  --signal-size: clamp(3.6rem, 9vw, 5.3rem);
   position: relative;
   isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  min-block-size: 5.6rem;
-  overflow: hidden;
-  padding: 1rem;
-  background: radial-gradient(ellipse at 0 100%, #bd785514, transparent 64%), #110f13;
-}
-
-.normal-preview-work-icon {
   display: grid;
-  flex: none;
-  inline-size: 2.35rem;
-  block-size: 2.35rem;
   place-items: center;
-  border: 1px solid currentColor;
-  border-radius: 0.55rem;
-  background: #ffffff05;
-  color: #c0aead;
+  margin: 0 auto 0.55rem;
+  min-height: calc(var(--signal-size) + 0.6rem);
+  background: radial-gradient(ellipse closest-side, #9e5e3324, transparent);
 }
-
-.normal-preview-work-window[data-active="true"] .normal-preview-work-icon {
-  border-color: #f7bb8940;
-  background: #f7bb8914;
-  color: var(--preview-ember);
-}
-
-.normal-preview-work-content {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.normal-preview-work-content p {
-  margin: 0;
-  color: #c0b3b5;
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-.normal-preview-work-content .normal-preview-work-label {
-  margin-block-end: 0.18rem;
-  color: #f7f0ee;
-  font-size: 0.86rem;
-  font-weight: 620;
-}
-
-.normal-preview-work-trace {
+.normal-preview-display::before {
+  content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 -60% 0 0;
-  pointer-events: none;
-  background: linear-gradient(
-    112deg,
-    transparent 24%,
-    #f29b6620 42%,
-    #f8bb8736 49.5%,
-    #fce2b663 50%,
-    #f29b6620 51%,
-    transparent 63%
-  );
-  opacity: 0;
+  inset: 0;
+  background: radial-gradient(circle, #cdbba635 0.7px, transparent 1px) center / 7px 7px;
+  mask-image: radial-gradient(ellipse closest-side, transparent 16%, #000 49%, transparent);
 }
-
+.normal-preview-work-window p {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: #bdafa4;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .normal-preview-work-icon {
-    transition:
-      color 260ms ease,
-      border-color 260ms ease,
-      background-color 260ms ease;
-  }
-
-  .normal-preview-work-trace {
-    animation: normal-preview-trace 760ms cubic-bezier(0.2, 0.68, 0.36, 1) both;
-  }
-
-  .normal-preview-work-window[data-active="true"] .normal-preview-work-label {
-    animation: normal-preview-label 230ms ease-out both;
-  }
-
   .normal-preview-surface {
-    animation: normal-preview-reveal 380ms cubic-bezier(0.2, 0.72, 0.3, 1) backwards;
+    position: relative;
   }
-
-  .studio-workspace:has(.mission-control[data-visible="false"])
-    :is(.normal-preview-work-trace, .normal-preview-work-label, .normal-preview-surface) {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes normal-preview-trace {
-  from {
-    transform: translateX(-48%);
+  .normal-preview-surface::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: #191819;
     opacity: 0;
+    animation: studio-preview-reveal 320ms ease-out;
   }
-  29% {
-    opacity: 1;
+}
+@keyframes studio-preview-reveal {
+  from {
+    opacity: 0.18;
   }
   to {
-    transform: translateX(22%);
     opacity: 0;
-  }
-}
-
-@keyframes normal-preview-label {
-  from {
-    opacity: 0.76;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes normal-preview-reveal {
-  from {
-    transform: translateY(3px);
-    opacity: 0.87;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
   }
 }

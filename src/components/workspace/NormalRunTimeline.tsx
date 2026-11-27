@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
 import { missionPhaseLabel } from "@/lib/agent-phase";
@@ -6,36 +6,17 @@ import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import { TEAM_SPECIALISTS, type TeamReview } from "@/lib/normal-agent-team";
 import { BuildRunIntro } from "./BuildRun";
 import { ExecutionLog } from "./ExecutionLog";
-import { MissionMark, OUTCOME_LABEL } from "./MissionControlStatus";
+import { SignalCaption, StudioSignal } from "./StudioSignal";
+import {
+  activeNormalTool,
+  observeSignalVisibility,
+  OUTCOME_LABEL,
+  studioSignalShape,
+  type NormalToolAction,
+} from "./studio-motion";
 import type { ExecutionEvent } from "@/lib/execution-log";
 
 type Row = { key: string; label: string; status: string; note?: string | null };
-
-const TOOL_ACTIONS: Record<string, string> = {
-  read_file: "Reading",
-  write_file: "Writing",
-  apply_patch: "Editing",
-  run_command: "Running a command",
-  run_tests: "Running tests",
-  run_checks: "Checking project files",
-  verify_preview: "Auditing the preview",
-  browser_open: "Opening the browser",
-};
-
-export type NormalToolAction = { id: string; label: string };
-
-export function activeNormalTool(log: ExecutionEvent[]): NormalToolAction | undefined {
-  const event = log
-    .slice()
-    .reverse()
-    .find((entry) => !entry.kind && entry.status === "running");
-  if (!event || event.kind) return;
-  const label = TOOL_ACTIONS[event.tool] ?? event.tool.replaceAll("_", " ");
-  const path =
-    event.path ??
-    (["read_file", "write_file", "apply_patch"].includes(event.tool) ? "project files" : "");
-  return { id: event.id, label: path ? `${label} ${path}` : label };
-}
 
 export function NormalRunTimeline({
   parts,
@@ -55,19 +36,7 @@ export function NormalRunTimeline({
   outcome?: MissionRunOutcome | null;
 }) {
   const [expanded, setExpanded] = useState<boolean | null>(null);
-  const [markInView, setMarkInView] = useState(false);
-  const nowRef = useRef<HTMLDivElement>(null);
   const showNow = Boolean(live || waiting || outcome);
-  useEffect(() => {
-    const card = nowRef.current;
-    if (!card || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setMarkInView(entry.intersectionRatio >= 0.6),
-      { threshold: 0.6 },
-    );
-    observer.observe(card);
-    return () => observer.disconnect();
-  }, [showNow]);
   const show = expanded ?? live;
   const reviews = new Map<TeamReview["id"], TeamReview>();
   for (const part of parts) {
@@ -114,30 +83,40 @@ export function NormalRunTimeline({
     toolAction?.label ||
     activeRow?.label ||
     (phase ? missionPhaseLabel(phase) : "Waiting for the next activity update");
-  const actionKey =
-    waiting ?? outcome ?? toolAction?.id ?? activeRow?.key ?? phase ?? "between-actions";
-  const acting = live && !waiting && Boolean(toolAction || activeRow);
+  const active =
+    live &&
+    !waiting &&
+    !outcome &&
+    Boolean(toolAction || activeRow || phase || activity.delegating);
+  const shape = studioSignalShape({
+    waiting,
+    outcome,
+    tool: toolAction?.tool,
+    phase,
+    delegating: activity.delegating,
+  });
   const update = live && lastEvent && /^(✓|⚠|↻|⏸)/u.test(lastEvent) ? lastEvent : null;
   return (
     <div className="bw-sequence">
       {showNow && (
         <div
-          ref={nowRef}
+          ref={observeSignalVisibility}
           className="bw-now"
-          data-running={acting}
-          data-live-glow={acting && markInView}
+          data-live={active}
           data-outcome={outcome ?? undefined}
           data-waiting={Boolean(waiting)}
         >
-          <MissionMark outcome={outcome} />
-          <div className="bw-now-content" aria-live={acting ? "polite" : "off"}>
+          <StudioSignal shape={shape} active={active} />
+          <div className="bw-now-content">
             {!outcome && <span className="bw-now-tag">Now</span>}
-            <strong className="bw-now-action" key={actionKey}>
-              {nowLabel}
-            </strong>
+            <div
+              aria-live={active && (toolAction || activeRow) ? "polite" : "off"}
+              aria-atomic="true"
+            >
+              <SignalCaption text={nowLabel} cue={active ? toolAction?.id : undefined} />
+            </div>
             {waiting === "Reconnecting" && lastEvent && <p>Last update · {lastEvent}</p>}
           </div>
-          {acting && <span className="bw-now-highlight" key={actionKey} aria-hidden="true" />}
         </div>
       )}
       {activity.skills.length > 0 && (

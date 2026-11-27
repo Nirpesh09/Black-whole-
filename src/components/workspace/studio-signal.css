@@ -1,0 +1,179 @@
+.studio-signal {
+  --signal-ink: #ffd2a0;
+  --signal-mid: #df8651;
+  --signal-rest-y: 0.97;
+  --signal-crest-y: 1.025;
+  display: inline-grid;
+  position: relative;
+  isolation: isolate;
+  place-items: center;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  font-size: var(--signal-size, 2.65rem);
+  color: var(--signal-ink);
+  vertical-align: middle;
+  pointer-events: none;
+}
+.studio-signal[data-shape="eclipse"] {
+  --signal-rest-y: 0.9;
+  --signal-crest-y: 1.075;
+}
+.studio-signal:is([data-shape="pending"], [data-shape="dash"]) {
+  --signal-ink: #c4bcb3;
+  --signal-mid: #8b827c;
+}
+.studio-signal[data-shape="check"] {
+  --signal-ink: #bbebc7;
+  --signal-mid: #78b58d;
+}
+.studio-signal[data-shape="cross"] {
+  --signal-ink: #ffb0a5;
+  --signal-mid: #c67970;
+}
+.studio-signal-ink {
+  position: absolute;
+  inset: 0;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 0.038em color-mix(in srgb, currentColor 42%, transparent));
+}
+.studio-signal-ink::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--signal-mid) 17%, transparent),
+    transparent 65%
+  );
+}
+.studio-signal-ink i {
+  position: absolute;
+  top: 50%;
+  width: 0.047em;
+  height: 0.047em;
+  margin: -0.0235em 0 0 -0.0235em;
+  border-radius: 40%;
+}
+.studio-signal-caption {
+  display: block;
+  min-width: 0;
+  color: #f4ece3;
+  font-size: 0.91rem;
+  font-weight: 560;
+  line-height: 1.38;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mission-control {
+    --signal-loop: studio-inhale;
+  }
+  [data-mission-workspace]:not([data-normal-preview-full]):has(
+      .bw-now[data-signal-visible][data-live="true"]
+    ) {
+    .mission-control {
+      --signal-loop: none;
+    }
+    .bw-now[data-signal-visible] {
+      --signal-loop: studio-inhale;
+    }
+  }
+  [data-mission-workspace]:has(.normal-preview-work-window[data-signal-visible]):not(
+      :has(.bw-now[data-signal-visible][data-live="true"])
+    ),
+  [data-mission-workspace][data-normal-preview-full] {
+    .mission-control,
+    .bw-now {
+      --signal-loop: none;
+    }
+    .normal-preview-work-window[data-signal-visible] {
+      --signal-loop: studio-inhale;
+    }
+  }
+  .studio-signal[data-active="true"] .studio-signal-ink {
+    mask-image: linear-gradient(108deg, #000c 32%, #000 47%, #000 52%, #000c 68%);
+    mask-size: 300% 100%;
+    animation: var(--signal-loop, none) 2.8s cubic-bezier(0.45, 0, 0.33, 1) infinite;
+  }
+  .studio-signal:is([data-active="true"], [data-shape="check"]) .studio-signal-ink i {
+    transition-property: box-shadow;
+    transition-duration: 235ms;
+    transition-delay: var(--signal-delay);
+    transition-timing-function: cubic-bezier(0.2, 0.68, 0.25, 1);
+  }
+  /* Keep type on its baseline. The highlight crosses the letters once. */
+  @supports (background-clip: text) {
+    .studio-signal-caption[data-arrival] {
+      background: linear-gradient(
+        105deg,
+        #f4ece3 36%,
+        #f6c18b 46%,
+        #fff7e8 50%,
+        #f6c18b 54%,
+        #f4ece3 64%
+      );
+      background-size: 280% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: studio-caption-light 680ms cubic-bezier(0.25, 0.62, 0.3, 1) both;
+    }
+  }
+  [data-mission-workspace]:has(.mission-control[data-visible="false"]) {
+    .studio-signal-ink,
+    .studio-signal-caption,
+    .normal-preview-surface::after {
+      animation-play-state: paused;
+    }
+    .studio-signal-ink i {
+      transition: none;
+    }
+  }
+}
+@keyframes studio-inhale {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(0.965, var(--signal-rest-y));
+  }
+  0% {
+    mask-position: 100% 50%;
+  }
+  44% {
+    opacity: 1;
+    transform: scale(1.035, var(--signal-crest-y));
+    mask-position: 53% 50%;
+  }
+  59% {
+    opacity: 0.98;
+    transform: scale(1.025, var(--signal-crest-y));
+    mask-position: 35% 50%;
+  }
+  100% {
+    mask-position: 0% 50%;
+  }
+}
+@keyframes studio-caption-light {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0% 50%;
+  }
+}
+@media (forced-colors: active) {
+  .studio-signal[data-shape] {
+    forced-color-adjust: none;
+    --signal-ink: CanvasText;
+    --signal-mid: GrayText;
+  }
+  .studio-signal-ink {
+    filter: none;
+  }
+  .studio-signal-caption[data-arrival] {
+    background: none;
+    color: CanvasText;
+    animation: none;
+  }
+}

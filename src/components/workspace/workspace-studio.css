@@ -119,7 +119,11 @@
 .mission-skills li + li { margin-top: .6rem; }
 .mission-skills p { color: var(--muted-foreground); font-size: .8rem; }
 .mission-welcome-art { display: grid; place-items: center; margin: auto; width: 8rem; height: 6rem; }
-.mission-welcome-art .mission-orb { width: 5rem; height: 5rem; --mission-accent: #f0aa76; }
+.mission-welcome-art {
+  --signal-size: 5rem;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #1d1714 30%, transparent 70%);
+}
 .mission-starters { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-block: 1.25rem; }
 .mission-starters button { border: 1px solid var(--border); border-radius: .65rem; background: var(--card); padding: .55rem .75rem; font-size: .78rem; }
 .mission-starters button:hover { border-color: var(--studio-accent); }

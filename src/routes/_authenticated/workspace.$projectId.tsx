@@ -1,7 +1,8 @@
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
-import { MissionControlStatus, MissionMark } from "@/components/workspace/MissionControlStatus";
+import { MissionControlStatus } from "@/components/workspace/MissionControlStatus";
+import { StudioSignal } from "@/components/workspace/StudioSignal";
 import { NormalPreviewWork } from "@/components/workspace/NormalPreviewWork";
-import type { NormalToolAction } from "@/components/workspace/NormalRunTimeline";
+import type { NormalToolAction } from "@/components/workspace/studio-motion";
 import { RunSummaryCard } from "@/components/workspace/RunSummaryCard";
 import { summaryFromParts } from "@/lib/agent-run-summary";
 import "@/components/workspace/workspace-studio.css";
@@ -505,6 +506,7 @@ function Workspace() {
           outcome={outcome}
           phase={activity?.phase?.phase}
           step={runStep}
+          tool={toolAction?.tool}
           tasks={activity?.tasks}
           delegating={activity?.delegating}
         />
@@ -728,7 +730,7 @@ function Workspace() {
             )}
             {view === "activity" && !activity && (
               <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-                {isOs ? <AgentCore state="idle" size={88} /> : <MissionMark />}
+                {isOs ? <AgentCore state="idle" size={88} /> : <StudioSignal />}
                 <p className="font-display text-sm font-semibold text-foreground">
                   Mission Control is standing by
                 </p>
@@ -745,7 +747,7 @@ function Workspace() {
                 <NormalPreviewWork activity={activity} step={runStep} toolAction={toolAction} />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-                  {isOs ? <AgentCore state="idle" size={72} /> : <MissionMark />}
+                  {isOs ? <AgentCore state="idle" size={72} /> : <StudioSignal />}
                   <p className="text-sm">
                     {busy ? "Preview will appear after checks pass." : "Your live preview will appear here."}
                   </p>

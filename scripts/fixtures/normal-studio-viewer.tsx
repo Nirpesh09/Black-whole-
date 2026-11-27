@@ -5,7 +5,7 @@ import { BuildChat, type BuiltSite } from "@/components/workspace/BuildChat";
 
 import { MissionControlStatus } from "@/components/workspace/MissionControlStatus";
 import { NormalPreviewWork } from "@/components/workspace/NormalPreviewWork";
-import type { NormalToolAction } from "@/components/workspace/NormalRunTimeline";
+import type { NormalToolAction } from "@/components/workspace/studio-motion";
 import type { Activity } from "@/components/agent/activity";
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
 function StudioFixture() {
@@ -24,6 +24,7 @@ function StudioFixture() {
       <MissionControlStatus
         busy={busy}
         phase={activity?.phase?.phase}
+        tool={toolAction?.tool}
         step={step}
         outcome={outcome}
         tasks={activity?.tasks}
@@ -38,17 +39,22 @@ function StudioFixture() {
         onOutcomeChange={setOutcome}
       />
       {showPreviewWork && busy && !site && (
-        <div style={{ height: 150, flexShrink: 0 }}>
+        <div style={{ height: 184, flexShrink: 0 }}>
           <NormalPreviewWork activity={activity ?? null} step={step} toolAction={toolAction} />
         </div>
       )}
       {site && (
-        <iframe
+        <div
           className={showPreviewWork ? "normal-preview-surface" : undefined}
-          title="Verified fixture preview"
-          sandbox="allow-scripts"
-          srcDoc={site.html}
-        />
+          style={{ height: 184, flexShrink: 0 }}
+        >
+          <iframe
+            className="block h-full w-full border-0"
+            title="Verified fixture preview"
+            sandbox="allow-scripts"
+            srcDoc={site.html}
+          />
+        </div>
       )}
     </main>
   );

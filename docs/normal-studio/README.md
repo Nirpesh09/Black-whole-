@@ -24,9 +24,17 @@ This record covers the normal website and app builder on branch `codex/normal-ag
 
 The fixture uses Chromium, the Studio composer, background hook, worker HTTP handler and static checker. It substitutes authentication, database, billing, provider, file tool and preview hosting. The run tests provide no measurement of hosted provider reliability or live credit costs. The PostgreSQL queue check uses PGlite with simulated HTTP delivery and scheduling.
 
-[Desktop activity screenshot](activity.png) · [Planning breath](planning.webm) · [Tool transition](tool-transition.webm) · [Preview sweep](preview-motion.webm)
+## Watching a run
 
-The motion check verifies that the visible Now card takes over the breathing glow while a tool runs and hands it back to Mission Control when it leaves the viewport. A confirmed tool start creates one sweep in the pending preview. The Now card and its open execution log stay in place through tool changes and settlement. Queue, failure, hidden-tab, and reduced-motion cases check when animation pauses or stops.
+![Eight-second excerpt of the pending preview as Studio changes tools](tool-motion.gif)
+
+A warm dot-matrix eclipse breathes during planning. A file read draws a folded page, an edit draws a pencil, a command draws a terminal prompt, and a check draws a lens. Studio reads the tool name and ID from the worker's execution log. While the cells change, the activity label stays on its baseline. A confirmed completion resolves to a check. A failed run leaves a cross, cancellation leaves a dash, and approval leaves two pause bars. The adjacent text carries the same information with reduced motion enabled.
+
+One 2.8-second breath follows the visible Now card, pending preview, or Mission Control header. The marks share a clock so switching panes preserves the phase. Queue and connection waits are still. A hidden document pauses the breath. Verified preview content accepts input underneath a brief, pointer-transparent fade.
+
+The recording shows the Studio components connected to the local worker fixture, including its simulated read, write, command, and check events. The screenshot shows the desktop layout with the activity log expanded. [Watch the Studio recording](studio-motion.webm) · [View the desktop screenshot](activity.png)
+
+The design references were the Codex terminal working indicator and Claude Code's reduced-motion behavior. [Codex status indicator](https://github.com/openai/codex/blob/main/codex-rs/tui/src/status_indicator_widget.rs) · [Claude Code interface settings](https://code.claude.com/docs/en/settings-reference#prefersreducedmotion)
 
 ## Reproduce checks
 
@@ -39,6 +47,7 @@ for check in agent-tool-policy game-mode execution-log normal-preview-state agen
   node --import tsx "src/lib/$check.check.ts" || exit 1
 done
 NORMAL_AGENT_LIVE_SNAPSHOTS=1 node scripts/check-normal-worker.mjs
+NORMAL_AGENT_LIVE_SNAPSHOTS=1 TEST_SIGNAL_STOP=1 node scripts/check-normal-worker.mjs
 TEST_MISSING_REPLY=1 node scripts/check-normal-worker.mjs
 TEST_MODEL_QUOTA=1 node scripts/check-normal-worker.mjs
 TEST_REPAIR_EXHAUSTION=1 node scripts/check-normal-worker.mjs
@@ -47,7 +56,7 @@ npx --no-install tsc --noEmit
 npm run build
 ```
 
-The queue check accepts `PGLITE_MODULE` pointing to an installed PGlite module. The browser fixture checks 360, 390 and 1280 px widths and reduced motion. Set `STUDIO_SCREENSHOT` to a PNG path to capture the activity view. Set `STUDIO_MOTION_DIR` to an existing directory to capture the planning, tool, and preview animations at 20 frames per second.
+The queue check accepts `PGLITE_MODULE` pointing to an installed PGlite module. The browser fixture checks the Studio chat at 360, 390 and 1280 px, verifies the document visibility and reduced-motion behaviors, and counts looping marks during a pane handoff. The Stop scenario injects a failed status request and a paused snapshot, restores the real polling path, clicks Studio's Stop button, and reloads the cancelled result. Set `STUDIO_SCREENSHOT` to a PNG path to capture the activity view. Set `STUDIO_MOTION_DIR` to an existing directory to record a separate viewer at normal speed. Recording requires Playwright's FFmpeg executable. App users need no additional configuration for the animation.
 
 ## Configuration and rollback
 

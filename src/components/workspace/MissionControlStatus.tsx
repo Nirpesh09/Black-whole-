@@ -1,31 +1,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Check, CircleAlert, Minus, Pause } from "lucide-react";
 import { missionPhaseLabel, type AgentPhase } from "@/lib/agent-phase";
 import type { MissionRunOutcome } from "@/lib/mission-run-state";
 import type { Activity } from "@/components/agent/activity";
+import { StudioSignal } from "./StudioSignal";
+import { missionWaitLabel, OUTCOME_LABEL, studioSignalShape } from "./studio-motion";
 import "./mission-control.css";
-
-export const OUTCOME_LABEL: Record<MissionRunOutcome, string> = {
-  awaiting_approval: "Awaiting approval",
-  completed: "Completed",
-  failed: "Failed",
-  cancelled: "Cancelled",
-};
-
-export function missionWaitLabel(step?: string) {
-  return step &&
-    [
-      "Sending request…",
-      "Queued",
-      "Preparing job",
-      "Paused",
-      "Reconnecting",
-      "Waiting for worker",
-      "Loading reply",
-    ].includes(step)
-    ? step
-    : undefined;
-}
 
 const OUTCOME_ACCENT: Record<MissionRunOutcome, string> = {
   awaiting_approval: "#eac390",
@@ -34,26 +13,6 @@ const OUTCOME_ACCENT: Record<MissionRunOutcome, string> = {
   cancelled: "#a6a4ae",
 };
 
-const OUTCOME_ICON = {
-  awaiting_approval: Pause,
-  completed: Check,
-  failed: CircleAlert,
-  cancelled: Minus,
-};
-
-export function MissionMark({ outcome }: { outcome?: MissionRunOutcome | null }) {
-  const Icon = outcome ? OUTCOME_ICON[outcome] : null;
-  return (
-    <span className="mission-orb" aria-hidden="true">
-      <span className="mission-orb-light" />
-      <span className="mission-orb-disc" />
-      <span className="mission-orb-ring" />
-      <span className="mission-orb-center" />
-      {Icon && <Icon key={outcome} className="mission-orb-outcome" size={15} strokeWidth={1.75} />}
-    </span>
-  );
-}
-
 type Props = {
   busy: boolean;
   phase?: AgentPhase;
@@ -61,6 +20,7 @@ type Props = {
   outcome?: MissionRunOutcome | null;
   tasks?: Activity["tasks"];
   step?: string;
+  tool?: string;
 };
 
 export function MissionControlStatus({
@@ -70,6 +30,7 @@ export function MissionControlStatus({
   outcome,
   tasks = [],
   step,
+  tool,
 }: Props) {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
@@ -79,6 +40,15 @@ export function MissionControlStatus({
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
   const waiting = missionWaitLabel(step);
+  const current = tasks.find((task) => task.status === "running");
+  const active = busy && !waiting && Boolean(phase || tool || delegating || current);
+  const shape = studioSignalShape({
+    waiting,
+    outcome: busy ? null : outcome,
+    phase: active ? phase : undefined,
+    tool: active ? tool : undefined,
+    delegating: active && delegating,
+  });
   const motion = waiting
     ? "waiting"
     : !busy
@@ -86,7 +56,6 @@ export function MissionControlStatus({
       : delegating
         ? "delegating"
         : (phase ?? "working");
-  const current = tasks.find((task) => task.status === "running");
   const closed = tasks.filter((task) => task.status === "done").length;
   const label =
     waiting ??
@@ -114,13 +83,12 @@ export function MissionControlStatus({
     <section
       aria-label="Black Whole Mission Control"
       className="mission-control"
-      data-active={busy && !waiting}
       data-motion={motion}
       data-visible={visible}
       style={{ "--mission-accent": accent } as CSSProperties}
     >
       <div className="mission-heading">
-        <MissionMark outcome={busy || waiting ? null : outcome} />
+        <StudioSignal shape={shape} active={active} />
         <div>
           <p className="mission-brand">Black Whole</p>
           <h2 className="mission-control-title">Mission Control</h2>
@@ -139,9 +107,7 @@ export function MissionControlStatus({
         )}
         <div className="mission-control-status" role="status">
           <span aria-hidden="true" />
-          <span className="mission-status-label" key={label}>
-            {label}
-          </span>
+          <span>{label}</span>
         </div>
       </div>
     </section>

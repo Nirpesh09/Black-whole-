@@ -1,8 +1,12 @@
-import { Terminal } from "lucide-react";
 import type { Activity } from "@/components/agent/activity";
 import { missionPhaseLabel } from "@/lib/agent-phase";
-import { missionWaitLabel } from "./MissionControlStatus";
-import type { NormalToolAction } from "./NormalRunTimeline";
+import { SignalCaption, StudioSignal } from "./StudioSignal";
+import {
+  missionWaitLabel,
+  observeSignalVisibility,
+  studioSignalShape,
+  type NormalToolAction,
+} from "./studio-motion";
 import "./normal-preview-motion.css";
 
 export function NormalPreviewWork({
@@ -24,29 +28,24 @@ export function NormalPreviewWork({
     : (toolAction ?? (current && { id: current.key, label: current.label }));
   const phase = activity?.phase?.phase;
   const label = waiting ?? action?.label ?? (phase ? missionPhaseLabel(phase) : "Preview pending");
+  const shape = studioSignalShape({
+    waiting,
+    tool: toolAction?.tool,
+    phase: current?.phase ?? phase,
+    delegating: activity?.delegating,
+  });
 
   return (
     <div className="normal-preview-work">
-      <div className="normal-preview-work-window" data-active={Boolean(action)}>
-        <div className="normal-preview-work-bezel" aria-hidden="true">
-          <span />
-          <span />
-          <span />
+      <div className="normal-preview-work-window" ref={observeSignalVisibility}>
+        <div className="normal-preview-display">
+          <StudioSignal
+            shape={shape}
+            active={!waiting && Boolean(action || phase || activity?.delegating)}
+          />
         </div>
-        <div className="normal-preview-work-screen">
-          {action && (
-            <span key={action.id} className="normal-preview-work-trace" aria-hidden="true" />
-          )}
-          <span className="normal-preview-work-icon" aria-hidden="true">
-            <Terminal size={18} strokeWidth={1.55} />
-          </span>
-          <div className="normal-preview-work-content">
-            <p className="normal-preview-work-label" key={label}>
-              {label}
-            </p>
-            <p>Preview will appear after checks pass.</p>
-          </div>
-        </div>
+        <SignalCaption text={label} cue={action?.id} />
+        <p>Preview will appear after checks pass.</p>
       </div>
     </div>
   );

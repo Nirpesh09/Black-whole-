@@ -5,8 +5,9 @@ import { summaryFromParts } from "@/lib/agent-run-summary";
 import { WorkspaceActions } from "./WorkspaceActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./normal-agent-motion.css";
-import { MissionMark, missionWaitLabel } from "./MissionControlStatus";
-import { activeNormalTool, NormalRunTimeline, type NormalToolAction } from "./NormalRunTimeline";
+import { activeNormalTool, missionWaitLabel, type NormalToolAction } from "./studio-motion";
+import { StudioSignal } from "./StudioSignal";
+import { NormalRunTimeline } from "./NormalRunTimeline";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import { WEBSITE_TEMPLATES } from "@/lib/website-templates/catalog";
@@ -194,7 +195,8 @@ function Bubble({
   return (
     <div className="flex gap-2.5">
       <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center">
-        <BotAvatar type={botAvatarType} state={streaming ? "working" : "default"} size={24} />
+        {normalMotion ? <span className="bw-message-signature"><StudioSignal /></span> :
+          <BotAvatar type={botAvatarType} state={streaming ? "working" : "default"} size={24} />}
       </div>
       <div className="min-w-0 flex-1 space-y-3">
         {/* What the agent understood, and its real reasoning stream — both
@@ -883,7 +885,7 @@ export function BuildChat({
                   size={96}
                   type={heroAvatar.type}
                   seed={heroAvatar.seed}
-                /> : <div className="mission-welcome-art" aria-hidden="true"><MissionMark /></div>}
+                /> : <div className="mission-welcome-art" aria-hidden="true"><StudioSignal /></div>}
                 {templateId ? (
                   <>
                     <h3 className="mt-4 font-display text-base font-semibold">

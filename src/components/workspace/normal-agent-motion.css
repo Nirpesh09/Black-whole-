@@ -36,95 +36,42 @@
 .bw-log li[data-active="true"] .bw-node { color: var(--bw-ember); }
 .bw-log li[data-error="true"] .bw-node { color: var(--destructive); }
 .bw-log small, .bw-result { display: block; color: var(--muted-foreground); font-size: .8rem; line-height: 1.5; }
-/* The rail stays mounted across request, tool activity and the final reply. */
+/* This display stays on the reading baseline in both workspace themes. */
 .bw-now {
-  --mission-accent: var(--bw-ember);
+  --signal-size: 2.5rem;
   position: relative;
-  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  min-block-size: 3rem;
-  overflow: hidden;
-  margin-block: 0.25rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: color-mix(in oklab, var(--muted) 60%, transparent);
+  gap: .85rem;
+  min-block-size: 4.15rem;
+  padding: .55rem .95rem;
+  border: 1px solid #433931;
+  border-radius: .85rem;
+  color: #f5eee6;
+  background: radial-gradient(ellipse at 0% 85%, #49322155, transparent 52%), #191819;
+  box-shadow: inset 0 1px #fff1;
 }
-.bw-now .mission-orb {
-  width: 1.95rem;
-  height: 1.95rem;
-}
+.bw-now-content { min-inline-size: 0; }
 .bw-now-tag {
-  margin-inline-end: 0.5rem;
-  color: var(--muted-foreground);
-  font-size: 0.65rem;
-  font-weight: 640;
-  letter-spacing: 0.08em;
+  display: block;
+  margin-bottom: .1rem;
+  font: 580 .625rem/1.2 ui-monospace, monospace;
   text-transform: uppercase;
-}
-.bw-now-content {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.bw-now strong {
-  display: inline-block;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--foreground);
+  letter-spacing: .13em;
+  color: #c1ae9c;
 }
 .bw-now p {
-  margin: 0.15rem 0 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--muted-foreground);
+  margin: .18rem 0 0;
+  font-size: .8rem;
+  color: #c8bcb3;
+  overflow-wrap: anywhere;
 }
-.bw-now[data-running="true"] {
-  border-color: color-mix(in srgb, var(--mission-accent) 28%, var(--border));
-  background: color-mix(in srgb, var(--mission-accent) 5%, var(--background));
-}
-.bw-now[data-waiting="true"] { --mission-accent: #b6a497; }
-.bw-now[data-outcome="completed"] { --mission-accent: #93c9ab; }
-.bw-now[data-outcome="failed"] { --mission-accent: #ef9b93; }
-.bw-now[data-outcome="cancelled"] { --mission-accent: #a6a4ae; }
-.bw-now[data-outcome="awaiting_approval"] { --mission-accent: #eac390; }
-.bw-now-highlight {
-  position: absolute;
-  z-index: -1;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: min(19rem, 88%);
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at left center, var(--bw-halo), transparent 69%),
-    radial-gradient(ellipse at 16% 14%, color-mix(in srgb, var(--bw-ember) 18%, transparent), transparent 59%);
-  opacity: 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .bw-now {
-    transition:
-      --mission-accent 340ms ease,
-      border-color 240ms ease,
-      background-color 240ms ease;
-  }
-  .bw-now-action {
-    animation: bw-action-enter 220ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
-  }
-  .bw-now-highlight {
-    animation: bw-action-highlight 540ms cubic-bezier(0.2, 0.68, 0.36, 1) both;
-  }
-  .studio-workspace:has(.mission-control[data-visible="false"])
-    .bw-now :is(.bw-now-action, .bw-now-highlight) {
-    animation-play-state: paused;
-  }
-}
-@keyframes bw-action-enter {
-  from { opacity: 0.76; transform: translateY(2px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes bw-action-highlight {
-  from { opacity: 0; transform: translateX(-7%); }
-  24% { opacity: 1; }
-  to { opacity: 0; transform: translateX(5%); }
+.bw-message-signature {
+  --signal-size: 1.35rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: .375rem;
+  background: #231d19;
 }
