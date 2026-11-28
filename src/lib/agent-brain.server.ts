@@ -21,6 +21,7 @@ import { isFableModelId } from "./fable-models";
 import { geminiModel } from "./agent-ai.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
 import { throwDescribedAiError } from "./ai-errors";
+import { detectGameDimension, THREE_VENDOR_PATH, type GameDimension } from "./game-mode";
 
 /** Design + quality contract every generated site must satisfy. */
 export const PREMIUM_BUILD_RULES = `
@@ -51,15 +52,16 @@ CRAFT
 export const GAME_BUILD_RULES = `
 GAME OUTPUT CONTRACT & HIGH-LEVEL STANDARDS — ELITE TIER:
 You are building a game that must feel like a polished indie release, not a demo.
+Preserve the requested genre and apply the following techniques only where they fit the game.
 
 ARCHITECTURE:
 - SINGLE self-contained HTML file ("index.html") with all CSS inside <style> and all JS inside <script>.
-- ZERO external network assets: NO CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
+- ZERO external network assets: NO CDNs, NO external images, audio files or fonts. For 3D only, the platform's same-origin three.js module is permitted.
 - Clean modular JS inside the single file: separate sections for Config, Audio, Input, Entities, Physics, Renderer, UI, Game States.
 
 GAME LOOP & PERFORMANCE:
 - Fixed-timestep game loop with requestAnimationFrame and delta accumulation (steady 60fps, no spiral of death — clamp delta).
-- Sharp Canvas 2D rendering with window.devicePixelRatio scaling (crisp on retina).
+- Render at an appropriate device-pixel ratio with responsive resizing.
 - Object pooling for bullets/particles/pickups — zero per-frame allocation in hot paths.
 - No DOM thrashing: HUD updates via cached references, throttled to when values change.
 - Fully responsive: canvas scales to viewport, letterboxed or full-bleed with safe areas.
@@ -99,6 +101,7 @@ VISUAL POLISH:
 - Parallax background layers for depth.
 - Vignette + subtle CRT/scanline optional toggle for retro styles.
 - Consistent palette (define CSS variables / JS constants up top).
+- Run available checks and report their real results. Static analysis does not prove gameplay works; do not claim a browser playtest unless one actually ran.
 `.trim();
 
 // ---------------------------------------------------------------- analysis --
@@ -144,6 +147,18 @@ const FALLBACK: BriefAnalysis = {
   title: "New site",
 };
 
+const GAME_FALLBACK: BriefAnalysis = {
+  ...FALLBACK,
+  productType: "browser game",
+  audience: "players",
+  tone: "responsive and engaging",
+  designDirection: "Choose a visual style appropriate to the player's request",
+  sections: ["start screen", "gameplay", "pause and results"],
+  files: ["index.html"],
+  steps: ["Implement the game loop and controls", "Build the requested gameplay", "Add game states and feedback", "Check the saved game"],
+  title: "New game",
+};
+
 /**
  * Stage 1 — read the request like a product designer would and decide what the
  * site actually needs, plus whether one thing is genuinely still unknown.
@@ -156,6 +171,7 @@ export async function analyseBrief(opts: {
   /** The run's fallback chain (primary excluded): one retry rides the first. */
   fallbackModelIds?: string[];
   isGame?: boolean;
+  gameDimension?: GameDimension;
 }): Promise<BriefAnalysis> {
   const isGame = !!opts.isGame;
   const runAnalysis = async (modelId?: string): Promise<BriefAnalysis> => {
@@ -166,7 +182,7 @@ export async function analyseBrief(opts: {
       providerOptions: getModelProviderOptions(modelId) as any,
       system: isGame
         ? `You are the Game Builder Agent analysing a browser game brief before any code is written.
-Extract what the game really needs: product type ("browser game"), audience ("players"), tone ("fast-paced / engaging"), a specific design direction (visual theme, retro pixel or sleek 2D vector, particle colors), a concrete hex palette, the pages (["index.html"]), the sections (["start_screen", "hud", "game_canvas", "game_over"]), the files (["index.html"]) and 3-7 game development build steps.
+Extract what the game really needs: product type ("browser game"), audience ("players"), tone, a specific art direction for ${opts.gameDimension ?? detectGameDimension(opts.prompt)}, a concrete hex palette, the pages (["index.html"]), the sections (["start_screen", "hud", "game_canvas", "game_over"]), the files (["index.html"]) and 3-7 game development build steps.
 Make confident game design assumptions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions. Use English only.
 ${GAME_BUILD_RULES}`
         : `You are a senior product designer analysing a website brief before any code is written.
@@ -197,7 +213,8 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
       }
     }
     console.error("[analyseBrief] failed:", err);
-    return { ...FALLBACK, title: opts.projectName ?? FALLBACK.title };
+    const fallbackAnalysis = isGame ? GAME_FALLBACK : FALLBACK;
+    return { ...fallbackAnalysis, title: opts.projectName ?? fallbackAnalysis.title };
   }
 }
 
@@ -226,6 +243,7 @@ export async function reviewBrief(opts: {
   projectName?: string;
   modelId?: string;
   isGame?: boolean;
+  gameDimension?: GameDimension;
 }): Promise<BriefReview> {
   const isGame = !!opts.isGame;
   try {
@@ -237,7 +255,7 @@ export async function reviewBrief(opts: {
       system: isGame
         ? `You are the Game Builder Agent reviewing a browser game brief before any code is written. Do three things in one pass:
 1. Grade how complete the brief is (0-100) in "score". A brief detailing game mechanics, controls, and progression scores high.
-2. ALWAYS restate the brief as one clear, enriched 2-4 sentence build brief in "enhanced", plus the stack line ("HTML5 Canvas 2D, Vanilla JS, Web Audio API") in "stack" — even for thin briefs.
+2. Restate the brief as a clear enriched build brief, plus the stack for a ${opts.gameDimension ?? detectGameDimension(opts.prompt)} browser game in "stack".
 3. Extract what the game needs: product type ("browser game"), audience ("players"), tone ("immersive and responsive"), design direction (graphics style, visual juice, screen shake), concrete hex palette, pages (["index.html"]), sections (["start_screen", "hud", "canvas", "game_over"]), files (["index.html"]) and 3-7 ordered game build steps (loop, renderer, physics, controls, audio, stages, polish).
 Only list questions in "questions" (max 2, each with a concrete suggested answer) for genuinely blocking unknowns. Most briefs need zero questions. Set needsClarification false, leave clarifyQuestion and clarifyOptions empty, and never block a Build-mode run for questions: the agent always builds. Use English only.
 ${GAME_BUILD_RULES}`
@@ -255,13 +273,18 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
     return { ...out, questions: out.questions ?? [] };
   } catch (err) {
     console.error("[reviewBrief] failed:", err);
+    const fallback = isGame ? GAME_FALLBACK : FALLBACK;
     return {
-      ...FALLBACK,
+      ...fallback,
       score: 75,
       enhanced: opts.prompt,
-      stack: isGame ? "HTML5 Canvas 2D, Vanilla JS, Web Audio API" : "HTML5, hand-written CSS design tokens, vanilla JavaScript",
+      stack: isGame
+        ? (opts.gameDimension ?? detectGameDimension(opts.prompt)) === "3d"
+          ? "Three.js, Vanilla JS, Web Audio API"
+          : "HTML5 Canvas 2D, Vanilla JS, Web Audio API"
+        : "HTML5, hand-written CSS design tokens, vanilla JavaScript",
       questions: [],
-      title: opts.projectName ?? FALLBACK.title,
+      title: opts.projectName ?? fallback.title,
     };
   }
 }
@@ -425,6 +448,8 @@ export async function buildPremiumSite(opts: {
   /** The run's fallback chain (primary excluded): draft attempts rotate onto these. */
   fallbackModelIds?: string[];
   isGame?: boolean;
+  gameDimension?: GameDimension;
+  gameTechniques?: string[];
   /** Power Mode: run a second Mistral Codestral refinement pass over the draft. */
   powerMode?: boolean;
   onStage?: (stage: "draft" | "refine", status: "running" | "done", detail?: string) => void;
@@ -442,8 +467,9 @@ export async function buildPremiumSite(opts: {
   // at 3. The PRIMARY resolves eagerly — a throw there fails the build
   // loudly, exactly as before; an unresolvable FALLBACK id is skipped,
   // never fatal.
+  const ownsProvider = opts.modelId?.startsWith("byok|") || isFableModelId(opts.modelId);
   const candidateIds: Array<string | undefined> = [];
-  for (const id of [opts.modelId, ...(opts.fallbackModelIds ?? [])]) {
+  for (const id of [opts.modelId, ...(ownsProvider ? [] : (opts.fallbackModelIds ?? []))]) {
     if (id !== undefined && candidateIds.includes(id)) continue;
     candidateIds.push(id);
     if (candidateIds.length >= 3) break;
@@ -475,8 +501,7 @@ export async function buildPremiumSite(opts: {
   // getModelProvider silently fall through to the Google-backed gateway
   // path, which would put the dead key right back in as the "pool" leg.
   // Flash stays only as the final fallback when no pool is usable at all.
-  // A Fable pick keeps today's behaviour (flash only): a picked model
-  // never silently serves on another backend.
+  // Explicit own-key and Fable picks never silently serve on another backend.
   const poolLastLegs: Array<{
     id: string;
     build: () => ReturnType<typeof getModelProvider> | null;
@@ -490,7 +515,7 @@ export async function buildPremiumSite(opts: {
     { id: "tokenreply", build: tokenReplyProvider },
   ];
   let lastLegAdded = false;
-  if (!isFableModelId(opts.modelId)) {
+  if (!ownsProvider) {
     for (const leg of poolLastLegs) {
       if (resolvedProviders.some((p) => p.modelId === leg.id)) continue;
       let provider: ReturnType<typeof getModelProvider> | null = null;
@@ -506,7 +531,7 @@ export async function buildPremiumSite(opts: {
       break;
     }
   }
-  if (!lastLegAdded) {
+  if (!lastLegAdded && !ownsProvider) {
     try {
       const flash = geminiModel("flash");
       if (!resolvedProviders.some((p) => p.provider === flash)) {
@@ -534,9 +559,12 @@ Sections: ${a.sections.join(", ")}
 Files: ${a.files.join(", ")}`
     : "(no analysis available — infer a specific design direction yourself)";
 
+  if (opts.isGame && opts.previousFiles?.some((file) => file.content.length > 100_000)) {
+    throw new Error("The existing game is too large for a complete rewrite. Read it in chunks and use apply_patch for focused changes.");
+  }
   const previous = opts.previousFiles?.length
     ? `\n\nThis is an EDIT of an existing project. Current files (keep what works, apply only the requested change, and return EVERY file the project should end with):\n${opts.previousFiles
-        .map((f) => `--- ${f.path} ---\n${previousFileExcerpt(f.content)}`)
+        .map((f) => `--- ${f.path} ---\n${opts.isGame ? f.content : previousFileExcerpt(f.content)}`)
         .join("\n\n")}`
     : "";
 
@@ -559,11 +587,17 @@ ${brief}${previous}`;
     // single-call draft below is the right shape for it (300s timeout,
     // provider rotation included). Sites no longer generate this way —
     // see the per-file flow in the else branch.
+    const dimension = opts.gameDimension ?? detectGameDimension(opts.prompt);
+    const dimensionRules = dimension === "3d"
+      ? `Build a real 3D game with the platform's same-origin Three.js module. Use <script type="importmap">{"imports":{"three":"${THREE_VENDOR_PATH}"}}</script> and import * as THREE from "three" in a module script. Build visible 3D characters and environments; implement camera, lighting, collision and responsive input. Never replace the requested 3D world with a Canvas 2D game.`
+      : "Build a 2D game using HTML Canvas 2D.";
     const system =
       `You are the Black Whole Game Builder Agent, an elite browser game engineer.
 Return a SINGLE self-contained HTML file ("index.html") as one file block in the output format below, with all CSS inline inside <style> and all JS inline inside <script>.
-ZERO external network assets: NO external CDNs, NO external images (use Canvas 2D procedural drawing, emoji, SVG data URIs, or pixel-art arrays), NO external audio files (synthesize procedural sound via Web Audio API), NO external fonts.
-Build a complete, 60fps playable browser game with a fixed-timestep game loop, crisp Canvas 2D rendering, robust keyboard/mouse/touch controls with on-screen mobile controls, sound FX generator, score tracking, levels/difficulty progression, particles, and win/game over states.
+ZERO external network assets: NO external CDNs, images, audio files or fonts.
+${dimensionRules}
+${opts.gameTechniques?.length ? `Relevant game techniques:\n${opts.gameTechniques.join("\n")}` : ""}
+Build a playable browser game with a fixed-timestep game loop, keyboard/mouse/touch controls, sound, progression and appropriate win/game over states.
 ${GAME_BUILD_RULES}` + FILE_FORMAT_INSTRUCTIONS;
     let lastErr: unknown = null;
     // Up to 3 attempts, rotating across the resolved providers: attempt 0 on

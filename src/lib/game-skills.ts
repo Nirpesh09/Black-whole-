@@ -1,3 +1,5 @@
+import { SPECIALIST_GAME_SKILLS } from "./game-specialist-skills";
+
 /**
  * Professional game-making playbooks the Game Builder agent loads per job.
  * Pure data module.
@@ -14,6 +16,11 @@ export const GAME_SKILLS: GameSkill[] = [
     id: "character_design",
     title: "Designing 3D characters from shapes",
     method: `Build each character as a THREE.Group: torso (CapsuleGeometry/rounded Box), head (Sphere), eyes (small white spheres + black pupils), limbs as pivoted Groups so they swing from the shoulder/hip, optional hat/weapon/backpack. Use MeshStandardMaterial with 2-3 harmonious colours per character, roughness 0.6. Animate procedurally: idle = gentle bob + breathing scale; walk = sin(t*speed) limb swing opposite arms/legs; jump = squash on takeoff, stretch in air, squash on land. Enemies get a distinct silhouette and colour. Every character casts shadows. Declare at top of script: const CHARACTERS=[{name,role,colors,abilities}] describing what you designed.`,
+  },
+  {
+    id: "terrain_worldbuilding",
+    title: "Procedural 3D mountains and worlds",
+    method: `Build terrain from a seeded height function on a segmented PlaneGeometry. Use coherent layers of noise for mountains and gentle slopes, recompute vertex normals, and sample the same height function for player placement and collision. Place landmarks and traversable routes deliberately. Use instancing for repeated trees or rocks, fog for distant transitions, and bounded geometry and shadow budgets for mobile. Make the seed reproducible and ensure restart recreates the same world. Verify walking, falling and boundaries; report if WebGL is unavailable.`,
   },
   {
     id: "camera_rigs",
@@ -70,6 +77,7 @@ export const GAME_SKILLS: GameSkill[] = [
     title: "Making the game publish-ready",
     method: `Single self-contained index.html, title tag set to the game name, no console errors, works offline, restart without reload, touch controls on phones, instructions on title screen.`,
   },
+  ...SPECIALIST_GAME_SKILLS.map(({ id, title, method }) => ({ id, title, method })),
 ];
 
 export function getGameSkill(id: string): GameSkill | undefined {

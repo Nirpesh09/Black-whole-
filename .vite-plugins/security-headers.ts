@@ -123,12 +123,21 @@ export const PUBLISHED_SITE_HEADERS: Record<string, string> = {
   "Content-Security-Policy": PUBLISHED_SITE_CSP,
 };
 
+// Sandboxed game frames have an opaque origin. These public, self-hosted
+// modules must be readable by those frames, including the core module imported
+// by three.module.js. No authenticated resource is covered by this rule.
+export const GAME_MODULE_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Cross-Origin-Resource-Policy": "cross-origin",
+};
+
 /**
  * Nitro `routeRules` fragment. Specific rules win over `/**`, so `/p/**` is listed
  * first for readability even though Nitro matches on specificity, not order.
  */
 export const securityRouteRules = {
   "/p/**": { headers: PUBLISHED_SITE_HEADERS },
+  "/vendor/three/**": { headers: GAME_MODULE_HEADERS },
   "/**": { headers: APP_HEADERS },
 } as const;
 

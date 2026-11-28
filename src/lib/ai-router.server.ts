@@ -398,7 +398,9 @@ function chainFor(routeClass: RouteClass): string[] {
         "power",
       ];
     case "game":
-      return [];
+      // Game runs use the same configured house providers as builds. The
+      // caller can prefer the game-specific NVIDIA adapter when configured.
+      return chainFor("build");
   }
 }
 

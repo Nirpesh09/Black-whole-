@@ -66,7 +66,7 @@ function GameStudio() {
 
   // A game project that somehow isn't linked to a game row is not a game —
   // send it back to the normal workspace instead of guessing.
-  const gameReady = !gameQ.isLoading && !projectQ.isLoading;
+  const gameReady = gameQ.isSuccess && projectQ.isSuccess;
   useEffect(() => {
     if (gameReady && !gameQ.data) {
       navigate({ to: "/workspace/$projectId", params: { projectId }, replace: true });
@@ -103,6 +103,26 @@ function GameStudio() {
   const onVerifiedEdit = useCallback(() => {
     qc.invalidateQueries({ queryKey: ["project", projectId] });
   }, [qc, projectId]);
+
+  if (gameQ.isError || projectQ.isError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#111111] px-6 text-center text-zinc-100">
+        <div role="alert">
+          <p>Could not open the game studio. Check your connection and try again.</p>
+          <button
+            type="button"
+            className="mt-4 rounded-full border border-zinc-500 px-4 py-2 hover:bg-zinc-800"
+            onClick={() => {
+              if (gameQ.isError) void gameQ.refetch();
+              if (projectQ.isError) void projectQ.refetch();
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (gameQ.isLoading || projectQ.isLoading) {
     return (

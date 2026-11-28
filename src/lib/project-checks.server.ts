@@ -87,10 +87,19 @@ function checkHtml(path: string, html: string): CheckIssue[] {
     "track",
     "wbr",
   ]);
+  // Raw-text content may contain strings such as "<div>" or "<enemy>".
+  // It is not HTML markup. Preserve line positions for reported tags.
+  const markup = html
+    .replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\r\n]/g, " "))
+    .replace(
+      /(<(script|style|textarea|title)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi,
+      (_match, open: string, _tag: string, body: string, close: string) =>
+        open + body.replace(/[^\r\n]/g, " ") + close,
+    );
   const stack: { tag: string; line: number }[] = [];
   const tagRe = /<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*?(\/?)>/g;
   let m: RegExpExecArray | null;
-  while ((m = tagRe.exec(html))) {
+  while ((m = tagRe.exec(markup))) {
     const tag = m[1].toLowerCase();
     const selfClosing = m[2] === "/" || voids.has(tag);
     if (selfClosing) continue;
@@ -123,12 +132,29 @@ function checkHtml(path: string, html: string): CheckIssue[] {
       severity: "error",
     });
 
-  // Real inline <script> bodies get the same real parser treatment.
-  const scriptRe = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+  // Browsers treat import maps and JSON data blocks differently from JS.
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
   let s: RegExpExecArray | null;
   while ((s = scriptRe.exec(html))) {
-    const body = s[1];
-    if (body.trim()) issues.push(...checkScript(`${path} (inline script)`, body));
+    const attributes = s[1];
+    const body = s[2];
+    if (!body.trim() || /(?:^|\s)src\s*=/i.test(attributes)) continue;
+    const typeMatch = /(?:^|\s)type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attributes);
+    const type = (typeMatch?.[1] ?? typeMatch?.[2] ?? typeMatch?.[3] ?? "").trim().toLowerCase();
+    if (type === "importmap" || type === "application/ld+json" || type === "application/json") {
+      try {
+        JSON.parse(body);
+      } catch {
+        issues.push({
+          path,
+          line: html.slice(0, s.index).split("\n").length,
+          message: `Invalid JSON in ${type} script.`,
+          severity: "error",
+        });
+      }
+    } else if (!type || type === "module" || /^(?:text|application)\/(?:java|ecma)script(?:\s*;.*)?$/.test(type)) {
+      issues.push(...checkScript(`${path} (inline script)`, body));
+    }
   }
 
   if (!/<title\b/i.test(html))

@@ -553,13 +553,14 @@ export const getGameByProjectId = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await supabaseAdmin
+    const { data: row, error } = await supabaseAdmin
       .from("games")
       // Explicit column list: never expose the raw prompt. user_id is fetched
       // only for the ownership check below, never returned to the client.
       .select("id, title, creator, genre, emoji, gradient, plays, featured, status, published, project_id, plan, thumbnail_url, created_at, user_id")
       .eq("project_id", data.projectId)
       .maybeSingle();
+    if (error) throw new Error("Could not load the game project. Please try again.");
     if (!row) return null;
     const isOwner = row.user_id === context.userId;
     const isPublished = !!row.published;

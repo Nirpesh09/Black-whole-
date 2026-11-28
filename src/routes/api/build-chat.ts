@@ -21,6 +21,8 @@ import { studioRevision } from "@/lib/studio-revision";
 import { guardianSecretOk } from "@/lib/guardian-auth.server";
 import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
+import { selectSpecialistGameSkills } from "@/lib/game-specialist-skills";
+import { gameProviderChain } from "@/lib/game-model-routing";
 import {
   convertToModelMessages,
   streamText,
@@ -803,13 +805,11 @@ export const Route = createFileRoute("/api/build-chat")({
             ? { ...body, model: undefined }
             : body;
 
-        // Game projects run on NVIDIA — the user's own NVIDIA key when they
-        // added one via provider connections (BYOK), otherwise the platform
-        // NVIDIA game brain. Pro access was already enforced when the game
-        // project was created.
+        // Prefer the user's NVIDIA connection only when BYOK is enabled.
+        // Otherwise the configured house providers are available as fallbacks.
         let userNvidiaConn: { id: string; encrypted_key: string; base_url: string | null } | null = null;
-        if (isGameProject) {
-          const { data: nvidiaConn } = await supabase
+        if (isGameProject && byokEnabled) {
+          const { data: nvidiaConn, error: connectionError } = await supabase
             .from("user_provider_connections")
             .select("id, encrypted_key, base_url")
             .eq("user_id", userId)
@@ -817,15 +817,10 @@ export const Route = createFileRoute("/api/build-chat")({
             .order("updated_at", { ascending: false })
             .limit(1)
             .maybeSingle();
-          if (nvidiaConn) userNvidiaConn = nvidiaConn as { id: string; encrypted_key: string; base_url: string | null };
-          // The user's own NVIDIA key serves only under the BYOK opt-in.
-          if (!byokEnabled) userNvidiaConn = null;
-          if (!userNvidiaConn && !getNvidiaKey()) {
-            return new Response(
-              "The Game Builder needs an NVIDIA API key. Add one in Settings → API Keys (build.nvidia.com gives free keys) and turn on 'Use my connected keys for builds', then try again.",
-              { status: 503 },
-            );
+          if (connectionError) {
+            return new Response("Could not check your game provider connection. Please retry.", { status: 503 });
           }
+          if (nvidiaConn) userNvidiaConn = nvidiaConn as { id: string; encrypted_key: string; base_url: string | null };
         }
 
         // BYOK: `connection:<id>:<model>` runs on the user's own provider key.
@@ -884,16 +879,21 @@ export const Route = createFileRoute("/api/build-chat")({
         // welded to it: a missing key, a 429 or a dead endpoint used to leave a
         // game run at 0% with no progress and no error the user could act on.
         const gameBrainKeyed = isGameProject && !!getNvidiaKey();
-        let modelId = gameBrainKeyed ? NVIDIA_GAME_MODEL_ID : routed.modelId;
+        let modelId = routed.modelId;
         // The run's ordered fallback chain: chain[0] IS the primary modelId;
         // later entries are only ever tried when the head provider fails
         // (the main-stream fallback loop and the brain's provider rotation
         // below). An empty router chain means every candidate was filtered
         // and modelId fell back to the default — a single-candidate chain.
-        // Game runs never route: they serve on the NVIDIA game brain alone.
         let runChain: string[] = routed.chain.length ? [...routed.chain] : [routed.modelId];
-        if (gameBrainKeyed) {
-          runChain = [NVIDIA_GAME_MODEL_ID, ...runChain.filter((id) => id !== NVIDIA_GAME_MODEL_ID)];
+        if (isGameProject) {
+          const gameRoute = gameProviderChain(
+            routed.modelId,
+            runChain,
+            gameBrainKeyed ? NVIDIA_GAME_MODEL_ID : undefined,
+          );
+          modelId = gameRoute.modelId;
+          runChain = gameRoute.chain;
         }
         // Last-resort safety net: when every routed third-party provider is
         // out of quota, locked or forbidden, the run used to end with "Agent
@@ -1083,7 +1083,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // Armed skills are injected into the system prompt below AND streamed
         // to the UI, so the user watches the agent pick up its tools.
         const skillbook = isGameProject || isOsProject ? SKILLBOOK : NORMAL_SKILLBOOK;
-        const armedSkills = armSkills(lastUserText, 6, skillbook);
+        const armedSkills = isGameProject ? [] : armSkills(lastUserText, 6, skillbook);
         const armedIds = new Set(armedSkills.map((skill) => skill.id));
 
         // Slice 3 — durable user assets + permanent SEO. The upload
@@ -1133,6 +1133,14 @@ export const Route = createFileRoute("/api/build-chat")({
           `${project.prompt ?? ""} ${gameRow?.genre ?? ""}`,
           gameRow?.plan ? [JSON.stringify(gameRow.plan)] : [],
         );
+        const selectedGameSkills = isGameProject
+          ? selectSpecialistGameSkills(
+              lastUserText,
+              6,
+              [project.prompt, gameRow?.genre, JSON.stringify(gameRow?.plan ?? "")]
+                .filter(Boolean).join("\n"),
+            )
+          : [];
         const gameSystem =
           intent === "conversation"
             ? [
@@ -1176,18 +1184,23 @@ export const Route = createFileRoute("/api/build-chat")({
                   : `- DIMENSION: 2D (the user asked for it). Pure vanilla HTML5 Canvas 2D, no libraries.`,
                 `- ZERO other network assets: no external images (draw procedurally), no audio files (WebAudio synthesis), no web fonts.`,
                 `- The game renders in a sandboxed iframe without same-origin access (also at /play/$gameId); it must run offline.`,
-                `- GAME SKILLS: before writing code, call use_game_skill for the skills this game needs (always: ${gameDimension === "3d" ? "three_scene_setup, character_design, camera_rigs, camera_relative_controls" : "two_d_games"}, fixed_step_loop, game_states_ui, juice_and_vfx, publish_ready). Available: ${GAME_SKILLS.map((s) => s.id).join(", ")}.`,
-                `- When the game is unclear (genre, goal, controls or characters missing and no Game Plan above), call ask_clarification with short options instead of guessing.`,
-                `- In your final message include a short "Characters" list: name, role, look, abilities for each character you designed.`,
-                `- Each round, mentally playtest your code before finishing: check that controls respond crisply, hitboxes are fair, speeds and timers feel right, audio doesn't crash or stutter, restart works without page reload, and game feel is juicy. Fix issues before finishing.`,
+                `- GAME SKILLS: use_game_skill can retrieve detailed techniques as needed. Available IDs: ${GAME_SKILLS.map((s) => s.id).join(", ")}. Do not repeat a skill already supplied below.`,
+                ...selectedGameSkills.map((skill) => `- Relevant technique — ${skill.title}: ${skill.method}`),
+                `- Make sensible assumptions for a workable game when details are missing. Ask for clarification only when a decision genuinely blocks implementation.`,
+                `- Preserve the user's requested genre and mechanics. Apply score, combat, progression and effects only where they fit that game.`,
+                `- After edits run the available checks. If an authorized browser is available, exercise the actual start, primary control, pause and restart flows. Static checks and code inspection do not prove a game is playable; report only actions and results actually observed.`,
                 ``,
                 `HIGH-LEVEL GAME ARCHITECTURE & EXPERT GUIDANCE:`,
                 `1. Fixed-Timestep Game Loop:`,
                 `   - Use requestAnimationFrame with a fixed delta accumulator (e.g. 1/60s physics update) so gameplay speed is rock-solid across 60Hz, 120Hz, and 144Hz displays.`,
                 `   - Interpolate rendering if needed; never tie movement velocity directly to raw unscaled frame times.`,
-                `2. Canvas 2D Rendering Engine:`,
-                `   - Crisp high-DPI rendering: scale canvas by window.devicePixelRatio and update dimensions on window resize.`,
-                `   - Use clearRect, save/restore context states, and offscreen canvas buffering where complex background rendering can be cached.`,
+                ...(gameDimension === "2d" ? [
+                  `2. Canvas 2D Rendering Engine:`,
+                  `   - Scale the canvas by devicePixelRatio, handle resize, and use clearRect and save/restore for 2D drawing.`,
+                ] : [
+                  `2. Three.js Rendering Engine:`,
+                  `   - Resize the renderer and camera with the viewport. Use the self-hosted Three.js module, bounded geometry and appropriate lighting.`,
+                ]),
                 `3. Physics & Collisions Done Right:`,
                 `   - Fast, accurate AABB, circle-circle, or SAT collision detection. Separate velocity along collision normal; no tunneling or sinking into surfaces.`,
                 `   - Velocity clamping, friction, acceleration, and jumping gravity curves tuned for responsiveness.`,
@@ -1697,6 +1710,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // the server picks them up live because it reads from disk per request.
         let previewState: PreviewState | null = null;
         const runDiffs = new Map<string, { status: string; added: number; removed: number }>();
+        let gameFilesPersisted = false;
         let lastCheckSummary: string | null = null;
         let lastChecksOk: boolean | null = null;
         let checkedRevision: string | undefined;
@@ -1923,6 +1937,7 @@ export const Route = createFileRoute("/api/build-chat")({
             });
             throw new Error("Writing project files failed");
           }
+          if (isGameProject && files.length) gameFilesPersisted = true;
           await checkWorkerOwnership();
           const { error: upErr } = await supabase
             .from("projects")
@@ -2464,6 +2479,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   existingFiles: existingFiles.map((f) => f.path),
                   modelId,
                   isGame: isGameProject,
+                  gameDimension: isGameProject ? gameDimension : undefined,
                 });
               } catch (reviewError) {
                 console.error("[build-chat] brief review failed, continuing", reviewError);
@@ -2640,10 +2656,22 @@ export const Route = createFileRoute("/api/build-chat")({
           }),
           verify_preview: tool({
             description:
-              "Audit THIS project's assembled preview HTML after a change — no publish needed. Confirms the page carries real content, then checks every form for real wiring and every link for dead ends (the Potemkin-interface check). This is a STATIC audit: it does not execute scripts or prove interactions work. Runtime errors from the user's real preview arrive separately in the LIVE PREVIEW ERRORS block. Call once after writes pass checks; if it reports problems, repair them like failed checks.",
+              "Run a STATIC audit on this project's saved preview. For games, check the entry file and scripts. For websites, inspect content, forms and links. Scripts are not executed and interactions are not tested. Runtime errors from the user's preview arrive separately.",
             inputSchema: z.object({}),
             execute: async () => {
               setPhase("verify", "Verifying the preview");
+              if (isGameProject) {
+                const { auditGamePreview } = await import("@/lib/game-preview-check.server");
+                const result = auditGamePreview(await loadFiles());
+                emitStep({
+                  id: `game-static-check-${Date.now()}`,
+                  label: result.staticChecksPassed ? "Static game checks passed" : "Static game checks found errors",
+                  detail: result.summary,
+                  status: result.staticChecksPassed ? "done" : "error",
+                  phase: "verify",
+                });
+                return result;
+              }
               const { assembleHtml } = await import("@/lib/cosmic-agent.server");
               const verifyMod = await import("@/lib/agent-verify.server");
               const verifyHtmlFlows = verifyMod.verifyHtmlFlows;
@@ -2895,9 +2923,9 @@ export const Route = createFileRoute("/api/build-chat")({
             },
           }),
           read_file: tool({
-            description: "Read the full contents of one file in this project.",
-            inputSchema: z.object({ path: z.string() }),
-            execute: async ({ path }: { path: string }) => {
+            description: "Read a file in this project. For large files, continue from nextOffset until it is null.",
+            inputSchema: z.object({ path: z.string(), offset: z.number().int().min(0).optional() }),
+            execute: async ({ path, offset = 0 }: { path: string; offset?: number }) => {
               setPhase("understand", `Reading ${path}`);
               const files = await loadFiles();
               const f =
@@ -2905,7 +2933,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 files.find((x) => x.path.endsWith(path)) ??
                 null;
               if (!f) return { path, error: "File not found", available: files.map((x) => x.path) };
-              return { path: f.path, content: f.content.slice(0, 24000), bytes: f.content.length };
+              const content = f.content.slice(offset, offset + 24000);
+              const nextOffset = offset + content.length < f.content.length ? offset + content.length : null;
+              return { path: f.path, content, bytes: f.content.length, offset, nextOffset };
             },
           }),
           run_checks: tool({
@@ -4031,6 +4061,9 @@ export const Route = createFileRoute("/api/build-chat")({
                 phase: "understand",
               });
               const filesBeforeBuild = await loadFiles();
+              if (isGameProject && filesBeforeBuild.some((file) => file.content.length > 100_000)) {
+                return { ok: false, error: "The game is too large for a complete rewrite. Read it in chunks with read_file, then use apply_patch to make focused edits." };
+              }
               if (filesBeforeBuild.length) {
                 // One real sub-row per file actually read.
                 for (const file of filesBeforeBuild) {
@@ -4101,6 +4134,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   throw new Error(`Writing project files failed: ${error.message}`);
                 }
                 persistedFiles.set(path, file.content);
+                if (isGameProject) gameFilesPersisted = true;
               };
               // Carry the previous files into the new set first, so a
               // failed, skipped or cut-off file keeps its old content
@@ -4147,6 +4181,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   // degrading the build. Empty for BYOK (own key only).
                   fallbackModelIds: runChain.slice(1),
                   isGame: isGameProject,
+                  gameDimension: isGameProject ? gameDimension : undefined,
                 });
                 emitStep({
                   id: `${runId}-gen`,
@@ -4171,6 +4206,8 @@ export const Route = createFileRoute("/api/build-chat")({
                   fallbackModelIds: runChain.slice(1),
                   powerMode,
                   isGame: isGameProject,
+                  gameDimension: isGameProject ? gameDimension : undefined,
+                  gameTechniques: selectedGameSkills.map((skill) => `${skill.title}: ${skill.method}`),
                   onFile: persistGeneratedFile,
                   onStage: (stage, status, detail) => {
                     if (stage === "draft" && !powerMode) return;
@@ -4195,7 +4232,7 @@ export const Route = createFileRoute("/api/build-chat")({
                   error: message,
                   phase: "build",
                 });
-                throw new Error(`Build failed — no files were written. ${message} Do not call build_website again in this run — write the site yourself with write_file, one file per call, starting with index.html, then styles.css, then script.js.`);
+                throw new Error(`Build failed. ${persistedFiles.size ? "Existing or partial files were saved; inspect them before continuing." : "No generated files were saved."} ${message} Do not call build_website again in this run. Inspect the project and apply focused changes with the available file tools.`);
               }
 
               emitStep({
@@ -4259,6 +4296,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 });
                 throw new Error(`Writing project files failed: ${fileWriteError.message}`);
               }
+              if (isGameProject && fileRows.length) gameFilesPersisted = true;
               for (const file of normalisedFiles) {
                 emitStep({
                   id: `${runId}-w-${file.path}`,
@@ -4934,6 +4972,15 @@ export const Route = createFileRoute("/api/build-chat")({
                 phase: "plan",
               });
             }
+            if (isGameProject && selectedGameSkills.length && intent !== "conversation") {
+              emitStep({
+                id: "game-techniques",
+                label: "Selected game techniques",
+                detail: selectedGameSkills.map((skill) => skill.title).join(" · "),
+                status: "done",
+                phase: "plan",
+              });
+            }
             // Heartbeat: long tool executions (site generation, installs) can
             // go quiet for minutes with no stream chunks. Ping every 20s so the
             // client's stall watchdog sees the run is alive and never kills a
@@ -5275,7 +5322,8 @@ export const Route = createFileRoute("/api/build-chat")({
                 }
               }
               const failedFast = Date.now() - attemptStartedAt < 120_000;
-              const noDurableWork = runDiffs.size === 0 && commandLog.length === 0;
+              const noDurableWork =
+                runDiffs.size === 0 && commandLog.length === 0 && !gameFilesPersisted;
               const hasNextCandidate = attempt < candidates.length - 1;
               // A temporary failure (busy provider, timeout, dropped stream) is
               // retried on the next candidate even when work already landed: the

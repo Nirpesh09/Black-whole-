@@ -1,5 +1,5 @@
 import type { Plugin } from "vite";
-import { APP_HEADERS, PUBLISHED_SITE_HEADERS } from "./security-headers.js";
+import { APP_HEADERS, GAME_MODULE_HEADERS, PUBLISHED_SITE_HEADERS } from "./security-headers.js";
 
 /**
  * Dev-server twin of the Nitro `routeRules` in `vite.config.ts`.
@@ -20,6 +20,11 @@ export function securityHeadersPlugin(): Plugin {
         const headers = url.startsWith("/p/") ? PUBLISHED_SITE_HEADERS : APP_HEADERS;
         for (const [name, value] of Object.entries(headers)) {
           if (!res.getHeader(name)) res.setHeader(name, value);
+        }
+        if (url.startsWith("/vendor/three/")) {
+          for (const [name, value] of Object.entries(GAME_MODULE_HEADERS)) {
+            if (!res.getHeader(name)) res.setHeader(name, value);
+          }
         }
         next();
       });
