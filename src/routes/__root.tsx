@@ -26,7 +26,13 @@ import { SiteGate } from "@/components/global/SiteGate";
 import { VisitorTracker } from "@/components/watcher/VisitorTracker";
 import { PageTransition } from "@/components/animations";
 import { ShutdownPage } from "@/components/maintenance/ShutdownPage";
-import { hasMaintenanceBypass, isMaintenanceActive } from "@/lib/maintenance";
+import { useMaintenanceAccess } from "@/hooks/use-maintenance-access";
+import {
+  MAINTENANCE,
+  acceptBypassFromUrl,
+  hasMaintenanceBypass,
+  isMaintenanceActive,
+} from "@/lib/maintenance";
 import { LoadingScreen } from "@/components/brand/LoadingScreen";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
 
@@ -356,8 +362,15 @@ function RootComponent() {
 
   // Maintenance window (src/lib/maintenance.ts). While it is open the app shell
   // is never mounted: no agents, no chat, no ads, no tracking — just the
-  // countdown. The owner steps past it with ?bw_bypass=<token>.
-  if (isMaintenanceActive() && !hasMaintenanceBypass()) {
+  // countdown.
+  //
+  // Two ways through: the owner's ?bw_bypass=<token>, or a time-limited
+  // ?access=<token> link minted for this specific visitor. Access tokens are
+  // verified by the server (/api/maintenance/verify), never in the browser, so
+  // a link cannot be forged or extended by editing the URL.
+  const accessGranted = useMaintenanceAccess();
+  const gated = isMaintenanceActive() && !hasMaintenanceBypass() && !accessGranted;
+  if (gated) {
     return <ShutdownPage />;
   }
 

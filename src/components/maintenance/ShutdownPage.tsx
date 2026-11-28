@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MAINTENANCE, maintenanceEndsAt, maintenanceStartsAt } from "@/lib/maintenance";
+import {
+  MAINTENANCE,
+  activeWindowHours,
+  maintenanceEndsAt,
+  maintenanceStartsAt,
+  nextWeeklyWindowStart,
+} from "@/lib/maintenance";
 
 /**
  * The shutdown page. Everything on it is derived from the fixed maintenance
@@ -96,7 +102,7 @@ export function ShutdownPage() {
         </div>
         <p className="bw-shutdown-when">
           {endsLocal ? `Reopens automatically ${endsLocal} · ` : "Reopens automatically · "}
-          {MAINTENANCE.durationHours} hour window
+          {activeWindowHours()} hour window
         </p>
 
         <Ticker />
