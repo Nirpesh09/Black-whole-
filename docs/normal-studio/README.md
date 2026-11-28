@@ -69,3 +69,11 @@ Set `NORMAL_AGENT_TURN_HISTORY=0` to use the old submission contract for new tur
 1. In an authorized Lovable preview pinned to the branch, submit one new build and one follow-up against a real provider, sandbox and database. Record the revision, receipt, credit entries and an exercised preview interaction. Exercise a permitted primary-provider fallback and forced exhaustion separately.
 2. Fence file writes and credit settlement transactionally against worker ownership. Reconcile an interrupted command and its file changes before takeover. Test cancellation during the actual write.
 3. Extend evidence to durable per-event cursors, exact command diffs, revision-bound browser reports and screenshots. Verify collaborator access, checkpoint restore, screen-reader behavior and shared OS and Superagent entry points in staging.
+
+## Normal Agent working indicator
+
+During confirmed activity, Studio displays an emerald radial glyph below the timeline. Its decorative word holds for 2.8 seconds and overwrites in place over 750 ms. The tool label above it describes the actual operation. Reduced motion shows a still glyph and “Working…”. Waiting and terminal states remove the ambient indicator. The timer uses the run start timestamp, and the count covers distinct tool IDs in the retained execution log.
+
+Tool rows disclose their call ID and elapsed duration when both timestamps are present. The public progress disclosure uses the worker's public opening. Studio follows the live edge until the reader scrolls away, then offers “Jump to live”. Existing plan approval and Stop controls continue through their established server paths.
+
+The background snapshots used here do not supply arbitrary per-tool permission decisions, full terminal output, or token-level public commentary. Those parts of the animation specification require additional server events. The earlier recording above documents the previous presentation.

@@ -10,6 +10,32 @@ const STATUS: Record<ExecutionEvent["status"], string> = {
   denied: "Denied",
 };
 
+function ToolDetails({
+  event,
+  busy,
+}: {
+  event: Extract<ExecutionEvent, { tool: string }>;
+  busy: boolean;
+}) {
+  const duration =
+    event.endedAt === undefined ? null : Math.max(0, event.endedAt - event.startedAt);
+  return (
+    <details
+      className="bw-tool-detail"
+      data-status={event.status === "running" && !busy ? "unknown" : event.status}
+    >
+      <summary>
+        {event.tool.replaceAll("_", " ")} {event.path} ·{" "}
+        {event.status === "running" && !busy ? "No result recorded" : STATUS[event.status]}
+      </summary>
+      <p>
+        Tool call <code>{event.id}</code>
+        {duration !== null && <> · {(duration / 1000).toFixed(1)} s</>}
+      </p>
+    </details>
+  );
+}
+
 export function ExecutionLog({ events, busy }: { events: ExecutionEvent[]; busy: boolean }) {
   if (!events.length) return null;
 
@@ -42,10 +68,7 @@ export function ExecutionLog({ events, busy }: { events: ExecutionEvent[]; busy:
                         !child.kind &&
                         child.taskId === event.id && (
                           <li key={child.id} className="mt-1 break-words border-l pl-2 text-xs">
-                            {child.tool.replaceAll("_", " ")} {child.path} ·{" "}
-                            {child.status === "running" && !busy
-                              ? "No result recorded"
-                              : STATUS[child.status]}
+                            <ToolDetails event={child} busy={busy} />
                           </li>
                         ),
                     )}
@@ -58,13 +81,13 @@ export function ExecutionLog({ events, busy }: { events: ExecutionEvent[]; busy:
                 )}
               </div>
             ) : (
-              <code className="break-all">
-                {event.tool.replaceAll("_", " ")} {event.path}
-              </code>
+              <ToolDetails event={event} busy={busy} />
             )}
-            <span className="text-xs text-muted-foreground">
-              {event.status === "running" && !busy ? "No result recorded" : STATUS[event.status]}
-            </span>
+            {event.kind && (
+              <span className="text-xs text-muted-foreground">
+                {event.status === "running" && !busy ? "No result recorded" : STATUS[event.status]}
+              </span>
+            )}
           </li>
         ))}
       </ol>

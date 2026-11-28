@@ -1,3 +1,4 @@
+import { WorkingIndicator } from "./WorkingIndicator";
 import { useState } from "react";
 import { Check, ChevronDown, CircleAlert } from "lucide-react";
 import type { Activity, AnyPart } from "@/components/agent/activity";
@@ -22,6 +23,7 @@ export function NormalRunTimeline({
   parts,
   activity,
   live,
+  startedAt,
   log = [],
   toolAction = activeNormalTool(log),
   waiting,
@@ -30,11 +32,13 @@ export function NormalRunTimeline({
   parts: AnyPart[];
   activity: Activity;
   live: boolean;
+  startedAt?: number;
   log?: ExecutionEvent[];
   toolAction?: NormalToolAction;
   waiting?: string;
   outcome?: MissionRunOutcome | null;
 }) {
+  const [progressExpanded, setProgressExpanded] = useState<boolean | null>(null);
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const showNow = Boolean(live || waiting || outcome);
   const show = expanded ?? live;
@@ -168,7 +172,17 @@ export function NormalRunTimeline({
       )}
       {log.length > 0 && <ExecutionLog events={log} busy={live && !waiting} />}
       {typeof opening === "string" ? (
-        <p className="bw-opening">{opening}</p>
+        <details className="bw-public-progress" open={progressExpanded ?? live}>
+          <summary
+            onClick={(event) => {
+              event.preventDefault();
+              setProgressExpanded(!(progressExpanded ?? live));
+            }}
+          >
+            {live ? "Public progress" : "Progress summary"}
+          </summary>
+          <p className="bw-opening">{opening}</p>
+        </details>
       ) : (
         !live && <BuildRunIntro parts={parts} />
       )}
@@ -207,6 +221,12 @@ export function NormalRunTimeline({
         <p className="bw-result" key={update}>
           {update}
         </p>
+      )}
+      {active && (
+        <WorkingIndicator
+          startedAt={startedAt}
+          toolCount={new Set(log.filter((event) => !event.kind).map((event) => event.id)).size}
+        />
       )}
     </div>
   );

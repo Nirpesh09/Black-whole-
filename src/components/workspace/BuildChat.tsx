@@ -402,6 +402,7 @@ export function BuildChat({
   const navigate = useNavigate();
   const heroAvatar = useMemo(() => avatarForProject(projectId), [projectId]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [followingLive, setFollowingLive] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const seededRef = useRef(false);
   const resumedRef = useRef(false);
@@ -672,11 +673,11 @@ export function BuildChat({
     // Only follow the stream when the reader is already at the bottom, so a
     // manual scroll up is never yanked back down.
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
-    if (!nearBottom) return;
-    const followLive = !isGame && !isOs && busy;
+    if (isGame || isOs ? !nearBottom : !followingLive) return;
+    const followLive = !isGame && !isOs;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollTo({ top: el.scrollHeight, behavior: followLive || reduced ? "instant" : "smooth" });
-  }, [messages, status, busy, isGame, isOs]);
+  }, [messages, status, busy, isGame, isOs, followingLive, executionLog]);
 
   // Keep the separate Activity view in sync with the same streamed parts as chat.
   useEffect(() => {
@@ -830,6 +831,10 @@ export function BuildChat({
       </div>}
       <div
         ref={scrollRef}
+        onScroll={normal ? (event) => {
+          const el = event.currentTarget;
+          setFollowingLive(el.scrollHeight - el.scrollTop - el.clientHeight <= 72);
+        } : undefined}
         className="workspace-scroll flex-1 space-y-6 overflow-y-auto bg-workspace-rail px-4 py-5 text-foreground"
       >
         {isGame && (
@@ -964,6 +969,7 @@ export function BuildChat({
             parts={progressParts}
             activity={runActivity}
             live={Boolean(activeRun)}
+            startedAt={activeRun?.startedAt}
             log={status === "submitted" ? [] : executionLog}
             toolAction={toolAction}
             waiting={normalWait}
@@ -992,6 +998,10 @@ export function BuildChat({
       </div>
 
       <div className="workspace-composer relative shrink-0 border-t border-border bg-card px-3 pb-3 pt-2 text-foreground">
+        {normal && busy && !followingLive && <button type="button" className="bw-jump-live" onClick={() => {
+          const el = scrollRef.current;
+          el?.scrollTo({ top: el.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        }}>↓ Jump to live</button>}
         {/* Status rail — fixed height, so the prompt bar never moves as the
             agent starts, stops, or suggests something. */}
         <div className="mb-1 flex h-7 min-w-0 items-center justify-between gap-2">

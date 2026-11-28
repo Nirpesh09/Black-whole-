@@ -444,6 +444,10 @@ try {
     await planCard.getByText("Planning", { exact: true }).waitFor();
     assert.equal(await repeatingSignals(planning), 1);
     assert.equal(await animationName(planInk), "studio-inhale");
+    const ambient = planning.locator(".bw-ambient");
+    await ambient.waitFor();
+    assert.equal(await ambient.getAttribute("aria-hidden"), "true");
+    await planning.waitForFunction(() => document.querySelector(".bw-ambient")?.textContent.includes("▌"));
     const breath = await planInk.evaluate(async (el) => {
       const frame = () => [
         getComputedStyle(el).transform,
@@ -463,6 +467,7 @@ try {
     assert.equal(await planInk.evaluate((el) => getComputedStyle(el).animationPlayState), "paused");
     await planning.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await repeatingSignals(planning), 0);
+    await ambient.getByText("Working…", { exact: true }).waitFor();
     await planning.close();
 
     // A second Studio viewer records the actual worker-driven sequence without
@@ -600,6 +605,10 @@ try {
     await tick(200);
     assert.equal(await firstCaption.evaluate((el) => el.isConnected), true);
     await firstCaption.dispose();
+    // Keep the expanded tool history and its Now caption visible together for the cue assertions.
+    await page.setViewportSize({ width: 1280, height: 1360 });
+    await liveCard.scrollIntoViewIfNeeded();
+    await liveCard.and(page.locator("[data-signal-visible]")).waitFor();
 
     await liveCard.evaluate((el) => {
       window.captionCues = [];
@@ -673,6 +682,7 @@ try {
       signals.map((step) => step.label),
     );
     await firstColumn.dispose();
+    await page.setViewportSize({ width: 1280, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await animationName(caption), "none");
     assert.equal(await repeatingSignals(page), 0);

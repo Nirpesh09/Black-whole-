@@ -75,3 +75,47 @@
   border-radius: .375rem;
   background: #231d19;
 }
+
+.bw-ambient {
+  display: flex;
+  align-items: center;
+  gap: .48rem;
+  min-height: 1.6rem;
+  font: 500 .82rem/1.4 ui-monospace, monospace;
+  color: var(--foreground);
+  white-space: pre;
+}
+.bw-ambient svg { flex: none; color: #10b981; }
+@media (prefers-reduced-motion: no-preference) {
+  .bw-ray { animation: bw-petal 1s ease-in-out infinite; }
+  .bw-ray.short { animation-delay: -.17s; }
+  @keyframes bw-petal {
+    0%,100% { transform: scale(.25); opacity: .7; }
+    38% { transform: scale(.8,.62); }
+    62% { transform: scale(.78,1.05); opacity: 1; }
+    82% { transform: scale(1,.72); }
+  }
+  [data-mission-workspace]:has(.mission-control[data-visible="false"]) .bw-ray { animation-play-state: paused; }
+  .bw-sequence details::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    block-size: 0;
+    opacity: 0;
+    transition: block-size 180ms ease, opacity 180ms ease, content-visibility 180ms allow-discrete;
+  }
+  .bw-sequence details[open]::details-content { block-size: auto; opacity: 1; transition-duration: 220ms; }
+}
+.bw-jump-live { position: absolute; bottom: calc(100% + .5rem); right: 1rem; z-index: 24; padding: .42rem .8rem; background: #292335; color: #eadcff; border-radius: 2rem; font-size: .8rem; }
+.bw-tool-detail { overflow-wrap: anywhere; }
+.bw-tool-detail summary { cursor: pointer; }
+.bw-tool-detail summary::marker { color: var(--muted-foreground); }
+.bw-tool-detail[data-status="running"] summary::marker { color: #9864ce; }
+.bw-tool-detail[data-status="returned"] summary::marker { color: #159770; }
+.bw-tool-detail:is([data-status="failed"],[data-status="denied"]) summary::marker { color: #cf5454; }
+.bw-tool-detail p { margin-block: .45rem; color: var(--muted-foreground); }
+.bw-public-progress summary { cursor: pointer; font-weight: 550; }
+.bw-public-progress[open] summary::marker { color: #9864ce; }
+.bw-public-progress .bw-opening { margin-top: .5rem; color: var(--muted-foreground); }
+.bw-ambient { flex-wrap: wrap; }
+.bw-ambient > span { min-inline-size: 13ch; }
+.bw-ambient small { color: var(--muted-foreground); font-size: .7rem; font-variant-numeric: tabular-nums; }
