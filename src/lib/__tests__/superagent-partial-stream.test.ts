@@ -1,0 +1,74 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { createUIMessageStream, type UIMessageChunk } from "ai";
+import { describe, expect, it, vi } from "vitest";
+
+// Execute the route's actual forwarding/failure block with deterministic
+// provider streams. No network, account changes, or inference charges.
+const source = readFileSync(new URL("../../routes/api/superagent-chat.ts", import.meta.url), "utf8");
+const start = source.indexOf("                let sawText = false;");
+const end = source.indexOf("                // Fable (Ultra) spend:", start);
+if (start < 0 || end < 0) throw new Error("Superagent stream block not found");
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+const executeBlock = new AsyncFunction(
+  "result", "writer", "fablePicked", "fableFailureAnswer", "state",
+  `let sentStart = false;
+   let lastRawStreamError = null;
+   let lastStreamErrorMessage = null;
+   let superagentOutcome = "ok";
+   const candidate = "auto-test";
+   const isFableModelId = () => false;
+   const describeAiError = () => ({ message: "The AI service is unavailable." });
+   const writeFailureAnswer = (text) => {
+     const id = "fable-failure-answer";
+     writer.write({ type: "text-start", id });
+     writer.write({ type: "text-delta", id, delta: text });
+     writer.write({ type: "text-end", id });
+   };
+   try { ${source.slice(start, end)} }
+   finally { state.outcome = superagentOutcome; }`,
+);
+
+async function runProvider(partial: boolean, throws: boolean) {
+  const state = { outcome: "ok" };
+  const fableFailureAnswer = vi.fn();
+  const result = {
+    async *toUIMessageStream({ onError }: { onError: (error: unknown) => string }) {
+      yield { type: "start", messageId: "reply" };
+      if (partial) {
+        yield { type: "text-start", id: "answer" };
+        yield { type: "text-delta", id: "answer", delta: "Partial answer" };
+      }
+      if (throws) throw new Error("provider timeout");
+      yield { type: "error", errorText: onError(new Error("provider failed")) };
+    },
+  };
+  const stream = createUIMessageStream({
+    execute: async ({ writer }) => executeBlock(result, writer, false, fableFailureAnswer, state),
+    onError: () => "Terminal failure",
+  });
+  const chunks: UIMessageChunk[] = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const text = chunks.filter((c) => c.type === "text-delta").map((c) => c.delta).join("");
+  return { chunks, text, state, fableFailureAnswer };
+}
+
+describe("Superagent partial-output recovery", () => {
+  it.each([false, true])("preserves partial output and surfaces a terminal notice (throws=%s)", async (throws) => {
+    const { chunks, text, state, fableFailureAnswer } = await runProvider(true, throws);
+    expect(text).toContain("Partial answer");
+    expect(text).toContain("interrupted and may be incomplete");
+    expect(text).toContain("Please retry");
+    expect(chunks.filter((c) => c.type === "text-start")).toHaveLength(2);
+    expect(chunks.filter((c) => c.type === "error")).toHaveLength(0);
+    expect(state.outcome).toBe("failed");
+    expect(fableFailureAnswer).not.toHaveBeenCalled();
+  });
+
+  it("keeps failures before text eligible for the existing candidate fallback", async () => {
+    const { chunks, text, state } = await runProvider(false, false);
+    expect(text).toBe("");
+    expect(chunks.filter((c) => c.type === "error")).toHaveLength(1);
+    expect(state.outcome).toBe("ok");
+  });
+});

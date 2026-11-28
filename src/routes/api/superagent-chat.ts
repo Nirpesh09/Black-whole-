@@ -1390,7 +1390,8 @@ export const Route = createFileRoute("/api/superagent-chat")({
                       // Never forward a per-candidate error: the client stops
                       // on the first error chunk, so the fallback reply that
                       // follows would never render. Exhaustion surfaces once
-                      // through the outer onError.
+                      // through the outer onError; partial-output failures
+                      // append a visible interruption notice below.
                       continue;
                     }
                     if (type === "start") {
@@ -1425,6 +1426,9 @@ export const Route = createFileRoute("/api/superagent-chat")({
                   if (fablePicked && isFableModelId(candidate)) {
                     const text = await fableFailureAnswer(lastRawStreamError ?? streamError);
                     writeFailureAnswer(`\n\n${text}`);
+                  } else {
+                    const reason = lastStreamErrorMessage ?? describeAiError(streamError, candidate).message;
+                    writeFailureAnswer(`\n\nThis reply was interrupted and may be incomplete. ${reason} Please retry when you're ready.`);
                   }
                   return;
                 }

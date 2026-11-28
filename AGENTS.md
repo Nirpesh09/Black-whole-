@@ -29,3 +29,4 @@
 - The visible Google sign-in control uses the managed OAuth helper and a public same-origin return URL; this avoids custom-client and iframe-overlay failures while preserving origin-scoped sessions.
 - Background run storage reuses the shared server admin client; this keeps endpoint/key pairing and opaque-key transport consistent with other privileged operations.
 - The normal timeline consumes recorded background lines and tasks when detailed operation parts are absent; this preserves live visibility without inventing tool calls or successful outcomes.
+- Superagent failures after partial text append a persistent interruption notice without replaying inference; early provider errors remain hidden until fallback is exhausted.
