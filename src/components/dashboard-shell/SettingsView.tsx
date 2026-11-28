@@ -1,3 +1,4 @@
+import { CustomInstructions } from "@/components/settings/CustomInstructions";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
@@ -210,6 +211,7 @@ function GeneralSection() {
   const { mode, setMode, reasoning, setReasoning } = useBuildPreferences();
   return (
     <div className="space-y-6">
+      <CustomInstructions />
       <div>
         <h2 className="text-lg font-semibold text-foreground">General</h2>
         <p className="text-sm text-muted-foreground">

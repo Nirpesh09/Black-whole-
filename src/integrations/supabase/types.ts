@@ -2285,16 +2285,22 @@ export type Database = {
       user_ai_instructions: {
         Row: {
           instructions: string
+          normal_instructions: string
+          game_instructions: string
           updated_at: string
           user_id: string
         }
         Insert: {
           instructions?: string
+          normal_instructions?: string
+          game_instructions?: string
           updated_at?: string
           user_id: string
         }
         Update: {
           instructions?: string
+          normal_instructions?: string
+          game_instructions?: string
           updated_at?: string
           user_id?: string
         }

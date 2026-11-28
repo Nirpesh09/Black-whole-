@@ -417,11 +417,12 @@ export const getAiInstructions = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = (context as { userId: string }).userId;
-    const { data } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
       .from("user_ai_instructions")
       .select("instructions")
       .eq("user_id", userId)
       .maybeSingle();
+    if (error) throw new Error("Could not load instructions.");
     return { instructions: data?.instructions ?? "" };
   });
 
@@ -439,5 +440,49 @@ export const saveAiInstructions = createServerFn({ method: "POST" })
       { onConflict: "user_id" },
     );
     if (error) throw new Error("Could not save instructions. Please try again.");
+    return { ok: true as const };
+  });
+
+const scopedInstructionsSchema = z.object({
+  agent: z.enum(["normal", "game"]),
+  instructions: z.string().max(5000),
+});
+
+export const getBuilderInstructions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (process.env.BUILDER_SCOPED_INSTRUCTIONS !== "1") return { enabled: false, normal: "", game: "", gameAllowed: false };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("user_ai_instructions")
+      .select("normal_instructions, game_instructions").eq("user_id", context.userId).maybeSingle();
+    if (error) throw new Error("Could not load builder instructions.");
+    const [{ data: sub }, { data: profile }] = await Promise.all([
+      supabaseAdmin.from("subscriptions").select("plan, status").eq("user_id", context.userId).maybeSingle(),
+      supabaseAdmin.from("profiles").select("plan").eq("id", context.userId).maybeSingle(),
+    ]);
+    const gameAllowed = ["pro", "premium", "ultra"].includes(sub?.plan ?? "") && ["active", "trialing", "pro"].includes(sub?.status ?? "") ||
+      ["pro", "premium", "ultra"].includes(profile?.plan ?? "");
+    return { enabled: true, normal: data?.normal_instructions ?? "", game: gameAllowed ? data?.game_instructions ?? "" : "", gameAllowed };
+  });
+
+export const saveBuilderInstructions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => scopedInstructionsSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (process.env.BUILDER_SCOPED_INSTRUCTIONS !== "1") throw new Error("Builder instructions are not configured.");
+    if (data.agent === "game") {
+      const [{ data: sub }, { data: profile }] = await Promise.all([
+        supabaseAdmin.from("subscriptions").select("plan, status").eq("user_id", context.userId).maybeSingle(),
+        supabaseAdmin.from("profiles").select("plan").eq("id", context.userId).maybeSingle(),
+      ]);
+      if (!((["pro", "premium", "ultra"].includes(sub?.plan ?? "") && ["active", "trialing", "pro"].includes(sub?.status ?? "")) ||
+        ["pro", "premium", "ultra"].includes(profile?.plan ?? ""))) throw new Error("Game instructions require a game-building plan.");
+    }
+    const { error } = await supabaseAdmin.from("user_ai_instructions").upsert(
+      { user_id: context.userId, ...(data.agent === "normal" ? { normal_instructions: data.instructions } : { game_instructions: data.instructions }), updated_at: new Date().toISOString() },
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error("Could not save instructions.");
     return { ok: true as const };
   });

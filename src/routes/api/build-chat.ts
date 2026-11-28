@@ -1447,8 +1447,18 @@ export const Route = createFileRoute("/api/build-chat")({
         // Errors the user's live preview reported at send time — validated,
         // clamped and fenced as page data inside previewErrorsPromptBlock.
         const previewErrorBlock = intent === "conversation" ? "" : previewErrorsPromptBlock(body.previewErrors);
+        // Load preferences for the authenticated user, separately for each builder.
+        let builderInstructions = "";
+        if (!isOsProject && process.env.BUILDER_SCOPED_INSTRUCTIONS === "1") {
+          const field = isGameProject ? "game_instructions" : "normal_instructions";
+          const { data: preferences, error: preferencesError } = await supabase
+            .from("user_ai_instructions").select(field).eq("user_id", userId).maybeSingle();
+          if (preferencesError) return new Response("Could not load your custom instructions. Please retry.", { status: 503 });
+          builderInstructions = ((preferences as Record<string, string> | null)?.[field] ?? "").trim().slice(0, 5000);
+        }
         let system = [
           isGameProject ? gameSystem : standardSystem,
+          builderInstructions ? `User's saved preferences (subject to safety and current permissions): ${JSON.stringify(builderInstructions)}` : "",
           learningRules,
           previewErrorBlock,
         ]
