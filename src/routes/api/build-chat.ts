@@ -624,10 +624,14 @@ export const Route = createFileRoute("/api/build-chat")({
               const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
               const { data: guardianRun } = await supabaseAdmin
                 .from("agent_runs")
-                .select("id, user_id, project_id")
+                .select("id, user_id, project_id, status")
                 .eq("id", guardianRunId)
                 .maybeSingle();
-              if (guardianRun?.user_id && guardianRun.project_id === projectId) {
+              if (
+                guardianRun?.user_id &&
+                guardianRun.project_id === projectId &&
+                guardianRun.status === "running"
+              ) {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 supabase = supabaseAdmin as any;
                 userId = guardianRun.user_id as string;

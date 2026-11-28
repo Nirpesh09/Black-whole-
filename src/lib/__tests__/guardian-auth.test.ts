@@ -81,3 +81,31 @@ describe("drainGuardianSecret", () => {
     expect(await drainGuardianSecret()).toBe("explicit-secret");
   });
 });
+
+describe("guardianInternalOrigin", () => {
+  it("uses a configured server origin and normalizes the trailing slash", async () => {
+    vi.stubEnv("AGENT_INTERNAL_ORIGIN", "https://staging.example.test/");
+    try {
+      const { guardianInternalOrigin } = await load();
+      expect(guardianInternalOrigin()).toBe("https://staging.example.test");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("rejects insecure remote origins and URLs with credentials", async () => {
+    try {
+      const { guardianInternalOrigin } = await load();
+      for (const value of [
+        "http://remote.example.test",
+        "https://user@example.test",
+        "https://example.test/path",
+      ]) {
+        vi.stubEnv("AGENT_INTERNAL_ORIGIN", value);
+        expect(() => guardianInternalOrigin()).toThrow("Invalid AGENT_INTERNAL_ORIGIN");
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
