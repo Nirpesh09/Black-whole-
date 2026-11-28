@@ -55,24 +55,25 @@ export function RouteLoadingOverlay({ forceVisible = false }: { forceVisible?: b
   });
   const active = forceVisible || navigating;
   const [visible, setVisible] = useState(false);
-  const [theme] = useState<"black" | "white">(readUserTheme);
+  const [theme, setTheme] = useState<"black" | "white">(readUserTheme);
   const [orbIndex, setOrbIndex] = useState(0);
   const reduceMotion = useReducedMotion();
 
   // One bot avatar at a time: step through the shapes, changing on a timer.
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || !visible) return;
     const id = window.setInterval(() => {
       setOrbIndex((i) => (i + 1) % ORB_STATES.length);
     }, ORB_CHANGE_MS);
     return () => window.clearInterval(id);
-  }, [reduceMotion]);
+  }, [reduceMotion, visible]);
 
   useEffect(() => {
     if (!active) {
       setVisible(false);
       return;
     }
+    setTheme(readUserTheme());
     // Forced (e.g. waiting on the auth check before the home page may render)
     // shows at once — there is no page underneath yet, so no flash to avoid.
     if (forceVisible) {
@@ -97,7 +98,7 @@ export function RouteLoadingOverlay({ forceVisible = false }: { forceVisible?: b
               : "fixed inset-0 z-[90] flex h-dvh items-center justify-center bg-black"
           }
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.4, ease: "easeOut" }}
+          transition={{ duration: reduceMotion ? 0 : 0.12, ease: "easeOut" }}
           aria-hidden={!visible}
           role="img"
           aria-label="Loading"
