@@ -42,6 +42,7 @@ import { useSlashCommands } from "@/components/dashboard-shell/useSlashCommands"
 import { detectOsKind, osBrief, type OsKind } from "@/lib/os-mode";
 import type { DashboardTab, DashboardTabMode } from "@/components/dashboard-shell/DashboardTabs";
 import { useAuth } from "@/hooks/use-auth";
+import { useMe } from "@/hooks/use-me";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -770,6 +771,7 @@ function DashboardHome() {
   // Normal / Game dashboard mode (Game = Game Builder portal, Pro-locked).
   const [gameMode, setGameMode] = useState<"normal" | "game">("normal");
   const { isPro, loading: subLoading, subscription } = useSubscription();
+  const { data: me } = useMe();
   const planLabel = subscription?.plan
     ? subscription.plan.charAt(0).toUpperCase() + subscription.plan.slice(1)
     : isPro
@@ -819,7 +821,7 @@ function DashboardHome() {
       projects={projectList}
       planLabel={planLabel}
       onGameMode={() => setGameMode("game")}
-      gameLocked={!subLoading && !isPro}
+      gameLocked={!subLoading && !isPro && !me?.isOwner}
       onFocusPrompt={() => {
         if (mode === "chat") chatFocusRef.current?.();
         else promptRef.current?.focus();

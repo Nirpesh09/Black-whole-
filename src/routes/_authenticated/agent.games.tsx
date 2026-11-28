@@ -27,6 +27,7 @@ import {
 import { useSubscription } from "@/hooks/useSubscription";
 import { GamePlanWizard, type PlanResult } from "@/components/agent/GamePlanWizard";
 import { useAuth } from "@/hooks/use-auth";
+import { useMe } from "@/hooks/use-me";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/agent/games")({
@@ -611,14 +612,18 @@ export function GameBuilderPage() {
   // Pro gate: the Game Builder is a Pro/Premium feature. Normal (free)
   // users get a lock screen with an upgrade CTA instead of the portal.
   const { isPro, loading: subLoading } = useSubscription();
-  if (subLoading) {
+  const { data: me, isLoading: meLoading } = useMe();
+  if (subLoading || meLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center bg-[#111111]">
         <Loader2 className="h-5 w-5 animate-spin text-zinc-500" />
       </div>
     );
   }
-  if (!isPro) return <GameLockedScreen />;
+  // Owners are entitled to every Studio capability regardless of the billing
+  // plan stored on their profile. GitHub sign-in can leave that profile on
+  // `free`, so the owner flag must participate in the gate explicitly.
+  if (!isPro && !me?.isOwner) return <GameLockedScreen />;
 
   return (
     <div className="min-h-screen bg-[#111111] text-white">

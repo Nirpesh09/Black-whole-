@@ -6,6 +6,7 @@ import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
 import { BuyCredits } from "@/components/premium/BuyCredits";
 import { WARP_PLANS, CREDIT_PACK } from "@/lib/plans";
+import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -106,6 +107,8 @@ function PricingFaq() {
 function PricingPage() {
   const { startCheckout, loading, pending } = useCheckout();
   const { isPro, isPremium, loading: subLoading } = useSubscription();
+  const { data: me } = useMe();
+  const owner = !!me?.isOwner;
 
   return (
     <main id="main-content" className="workspace-root min-h-screen overflow-hidden bg-background px-4 py-6 text-foreground sm:px-6 sm:py-10">
@@ -134,7 +137,7 @@ function PricingPage() {
           return (
             <div
               key={plan.id}
-              className={`studio-panel relative flex min-h-[520px] flex-col overflow-hidden rounded-3xl p-7 ${premium ? "border-primary/60 shadow-[0_0_70px_rgba(56,217,245,.12)]" : ""}`}
+              className={`studio-panel relative flex min-h-[520px] flex-col overflow-hidden rounded-3xl p-7 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_60px_rgba(0,0,0,.18)] ${premium ? "border-primary/60 shadow-[0_0_70px_rgba(56,217,245,.12)]" : ""}`}
             >
               {plan.highlight && (
                  <span className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
@@ -174,12 +177,12 @@ function PricingPage() {
                 >
                   Get started free
                 </Link>
-              ) : active ? (
+              ) : active || (owner && plan.id !== "free") ? (
                 <button
                   disabled
                    className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 font-semibold text-white"
                 >
-                  <Check className="h-4 w-4" /> Active plan
+                  <Check className="h-4 w-4" /> {owner ? "Owner access" : "Active plan"}
                 </button>
               ) : (
                 <>
