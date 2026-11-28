@@ -12,7 +12,6 @@ export async function derivedGuardianSecret(): Promise<string | null> {
   const key =
     process.env.AGENT_GUARDIAN_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
     "";
   if (!key) {
     derivedSecretCache = null;
@@ -55,4 +54,25 @@ export async function guardianSecretOk(request: Request): Promise<boolean> {
   if (!got) return false;
   if (secretsMatch(process.env.AGENT_GUARDIAN_SECRET ?? null, got)) return true;
   return secretsMatch(await derivedGuardianSecret(), got);
+}
+
+/** Never derive the destination of a credential-bearing request from client headers. */
+export function guardianInternalOrigin(): string {
+  const configured = process.env.AGENT_INTERNAL_ORIGIN?.trim();
+  const raw =
+    configured ||
+    (process.env.NODE_ENV === "development" ? "http://localhost:5173" : "https://blackwhole.online");
+  const url = new URL(raw);
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (
+    (url.protocol !== "https:" && !(local && url.protocol === "http:")) ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error("Invalid AGENT_INTERNAL_ORIGIN configuration");
+  }
+  return url.origin;
 }

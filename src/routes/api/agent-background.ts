@@ -50,6 +50,7 @@ import {
   derivedGuardianSecret,
   drainGuardianSecret,
   guardianSecretOk,
+  guardianInternalOrigin,
 } from "@/lib/guardian-auth.server";
 import { classifyRoute, ROUTE_PRICES } from "@/lib/ai-router.server";
 import { isFableModelId } from "@/lib/fable-models";
@@ -197,6 +198,7 @@ function spawnSuccessor(opts: { runId: string; origin: string }): Promise<boolea
         try {
           const p = fetch(`${opts.origin}/api/agent-background?wait=1`, {
             method: "POST",
+            redirect: "error",
             headers: {
               "Content-Type": "application/json",
               "x-guardian-secret": secret,
@@ -307,21 +309,6 @@ function resumePreamble(timeline: string[]): string {
     `First verify the current state of the project files, then continue the work from where it stopped. ` +
     `If the latest user message gives a new instruction, follow it in the context of what is already built.]`
   );
-}
-
-function getOrigin(request: Request): string {
-  const proto =
-    request.headers.get("x-forwarded-proto") ??
-    (() => {
-      try {
-        return new URL(request.url).protocol.replace(":", "") || "https";
-      } catch {
-        return "https";
-      }
-    })();
-  const host =
-    request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "localhost";
-  return `${proto}://${host}`;
 }
 
 function extractPromptText(messages: unknown[]): string {
@@ -679,7 +666,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   /** Actions (tool calls) seen in the current round; reset per round. */
   let roundActions = 0;
   /** Consecutive rounds that ran nothing and wrote nothing. */
-  let noProgressRounds = 0;
+  let noProgressRounds = Math.max(0, Number(progress.noProgressRounds) || 0);
   let runProjectId: string | null = null;
   let runUserId: string | null = null;
   let runRouteClass: string | null = null;
@@ -709,8 +696,8 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
   let waitingForUser = false;
   let streamDropped = false;
   const canFinish = () => {
-    if (!normalBuilder) return sawSummary && !isEmptyBuildSummary();
     if (!sawSummary || runError || streamDropped) return false;
+    if (!normalBuilder) return !isEmptyBuildSummary();
     if (waitingForUser) return true;
     // A clean final report with terminal tasks can honestly describe blockers
     // or failed checks. Do not nudge it past the tool's stop-and-report limit.
@@ -753,6 +740,7 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     try {
       res = await fetch(`${origin}/api/build-chat`, {
         method: "POST",
+        redirect: "error",
         headers,
         body: JSON.stringify(outBody),
         // build-chat itself caps at 600s (AbortSignal.timeout(600_000)); a
@@ -1010,11 +998,12 @@ async function drainAgentStream(opts: DrainOpts): Promise<void> {
     // Prose without a tool call is not progress. Counting it as "unfinished"
     // is what produced repeated continuation rounds over an untouched
     // project; two silent rounds now end the run with a real reason.
-    if (!runError && !streamDropped) {
+    if (!runError && !streamDropped && !canFinish() && !ownModelServed && !waitingForUser) {
       if (
         roundMadeProgress({ actions: roundActions, files: summaryFiles, commands: summaryCommands })
       ) {
         noProgressRounds = 0;
+        progress.noProgressRounds = 0;
       } else {
         noProgressRounds += 1;
         progress.noProgressRounds = noProgressRounds;
@@ -1136,7 +1125,7 @@ IMPORTANT: the last round ended with ZERO files written — the project is still
   // stopped (or otherwise terminal) record with completed/failed/paused.
   const current = await getAgentRun(runId).catch(() => null);
   if (!current || current.status === "running") {
-    if (canFinish() || ownModelServed) {
+    if (!runError && !streamDropped && (canFinish() || ownModelServed)) {
       pushLine("✓ Run complete");
       await settleRunCredits(runId);
       // The class price paid for starting the run; the meter pays for the work
@@ -1253,7 +1242,9 @@ function sseRunResponse(
         try {
           await drain;
         } catch (e) {
-          console.error("[agent-background] drain failed", e);
+          const detail = sanitizeDetail(sanitizeUserText(String((e as Error)?.message ?? e), 500));
+          const failure = categorizeRunFailure(detail);
+          console.error("[agent-background] drain failed", failure.category);
           // A user stop that landed while the drain was dying must win:
           // never overwrite "stopped" with "failed" (the old stop→failed bug).
           const cur = await getAgentRun(runId).catch(() => null);
@@ -1261,14 +1252,21 @@ function sseRunResponse(
             try {
               await updateAgentRun(runId, {
                 status: "failed",
-                error: sanitizeUserText(String((e as Error)?.message ?? e), 500),
+                error: detail,
+                current_step: "Failed",
+                result_summary: failure.message,
+                progress: {
+                  ...((cur?.progress ?? {}) as Record<string, unknown>),
+                  failureCategory: failure.category,
+                  failureDetail: detail,
+                },
                 completed_at: new Date().toISOString(),
               });
               await refundRunCredits(runId);
             } catch {
               /* noop */
             }
-            send({ error: "The run failed on the server." });
+            send({ error: failure.message, code: failure.category });
           }
         }
       }
@@ -1320,7 +1318,7 @@ export const Route = createFileRoute("/api/agent-background")({
                   // this platform, so the chain perpetuates across requests
                   // instead of looping inside one.
                   await Promise.race([
-                    spawnSuccessor({ runId, origin: getOrigin(request) }),
+                    spawnSuccessor({ runId, origin: guardianInternalOrigin() }),
                     new Promise<boolean>((r) => setTimeout(() => r(false), 5000)),
                   ]).catch(() => false);
                   return Response.json({ ok: true, resumed: false, reason: "still-live" });
@@ -1339,7 +1337,7 @@ export const Route = createFileRoute("/api/agent-background")({
             const userId = run.user_id as string;
             const history = await loadFreshHistory(projectId, userId).catch(() => []);
             const timeline = Array.isArray(run.timeline) ? (run.timeline as string[]) : [];
-            void spawnSuccessor({ runId, origin: getOrigin(request) });
+            void spawnSuccessor({ runId, origin: guardianInternalOrigin() });
             await drainAgentStream({
               runId,
               body: { projectId, messages: history },
@@ -1347,7 +1345,7 @@ export const Route = createFileRoute("/api/agent-background")({
                 process.env.AGENT_GUARDIAN_SECRET ?? (await derivedGuardianSecret()) ?? undefined,
               cookie: null,
               authorization: null,
-              origin: getOrigin(request),
+              origin: guardianInternalOrigin(),
               resumeTimeline: timeline,
             });
             const done = await getAgentRun(runId).catch(() => null);
@@ -1406,7 +1404,7 @@ export const Route = createFileRoute("/api/agent-background")({
             // a round minutes or hours later still authorises — build-chat
             // resolves the run's owner from agent_runs, so nothing widens.
             guardianSecret: await drainGuardianSecret(),
-            origin: getOrigin(request),
+            origin: guardianInternalOrigin(),
           };
           const { resumeRunId: _omitResumeId, ...drainBody } = body as Record<string, unknown>;
 
