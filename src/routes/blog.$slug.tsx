@@ -129,7 +129,7 @@ function BlogPostPage() {
         .
       </p>
 
-      <AdUnit slot="7391204865" format="auto" className="my-6" />
+      <AdUnit key={post.slug} publisherArticle slot="7391204865" format="auto" className="my-6" />
 
       <div className="space-y-2">
         {(post.intro ?? []).map((para, i) => (

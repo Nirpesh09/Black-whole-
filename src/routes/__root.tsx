@@ -18,7 +18,7 @@ import { BW_THEME_EVENT, BW_THEME_KEY, applyBwTheme, getBwTheme, type BwTheme } 
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installUserErrorReporter, reportCrash } from "../lib/user-error-reporter";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { CookieBanner, hasAdConsent, hasAnalyticsConsent } from "@/components/ads/CookieBanner";
+import { CookieBanner, hasAnalyticsConsent } from "@/components/ads/CookieBanner";
 import { ClickFX } from "@/components/global/ClickFX";
 import NotFoundPage from "@/components/error/NotFoundPage";
 import { SplashOverlay } from "@/components/site/SplashOverlay";
@@ -305,31 +305,6 @@ function RootComponent() {
     };
   }, [pathname]);
 
-  // ─── Google AdSense ───────────────────────────────────────────────────────
-  // Only injected after hydration and only when the user has granted ad consent.
-  // Listens for the live "warp:consent" event from CookieBanner so granting
-  // consent in the same session injects the script without a page reload.
-  useEffect(() => {
-    function loadAdSense() {
-      if (document.querySelector('script[src*="adsbygoogle"]')) return;
-      const s = document.createElement("script");
-      s.src =
-        "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3649936420461243";
-      s.async = true;
-      s.crossOrigin = "anonymous";
-      document.head.appendChild(s);
-    }
-
-    // Load immediately if consent was already stored
-    if (hasAdConsent()) loadAdSense();
-
-    // Also load when the user accepts via the banner in this session
-    const handler = () => {
-      if (hasAdConsent()) loadAdSense();
-    };
-    window.addEventListener("warp:consent", handler);
-    return () => window.removeEventListener("warp:consent", handler);
-  }, []);
 
   // ─── PostHog analytics ───────────────────────────────────────────────────
   // Only initialised after the user grants analytics consent (CookieBanner).
