@@ -1,0 +1,27 @@
+# Standalone Linux VM only. Never deploy this as part of the Lovable Worker.
+# OMNIROUTE_IMAGE must be an audited immutable image reference (sha256 digest).
+services:
+  gateway:
+    image: ${OMNIROUTE_IMAGE:?Set an audited official image digest}
+    restart: unless-stopped
+    user: "1000:1000"
+    env_file:
+      - /etc/omniroute/runtime.env
+    environment:
+      PORT: "20128"
+      HOSTNAME: "0.0.0.0"
+      DATA_DIR: /app/data
+      REQUIRE_API_KEY: "true"
+    ports:
+      - "127.0.0.1:20128:20128"
+    volumes:
+      - type: bind
+        source: /srv/omniroute/data
+        target: /app/data
+        bind:
+          create_host_path: false
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s

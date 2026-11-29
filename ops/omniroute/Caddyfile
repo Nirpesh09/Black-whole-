@@ -1,0 +1,23 @@
+# Template for Caddy installed on the VM (not inside the gateway container).
+# Only explicitly approved API routes are public. The dashboard remains local.
+{$OMNIROUTE_HOST} {
+    header Strict-Transport-Security "max-age=31536000"
+    request_body {
+        max_size 16MB
+    }
+    @api {
+        path /v1/models /v1/chat/completions
+    }
+    handle @api {
+        reverse_proxy 127.0.0.1:20128 {
+            flush_interval -1
+            transport http {
+                dial_timeout 10s
+                response_header_timeout 600s
+            }
+        }
+    }
+    handle {
+        respond 404
+    }
+}
