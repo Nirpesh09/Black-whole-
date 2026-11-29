@@ -10,8 +10,8 @@ export const Route = createFileRoute("/blog/$slug")({
     if (!post) throw notFound();
     return post;
   },
-  head: ({ loaderData: ld }) => {
-    const loaderData = ld!;
+  head: ({ loaderData }) => {
+    if (!loaderData) return { meta: [{ name: "robots", content: "noindex, follow" }] };
     const url = `https://blackwhole.online/blog/${loaderData.slug}`;
     // Keep the <title> under ~60 characters and the description under ~160 so
     // neither is truncated in a search result. The brand suffix is dropped only
@@ -75,7 +75,7 @@ function BlogPostPage() {
     description: post.description,
     url,
     datePublished: post.datePublished,
-    dateModified: post.datePublished,
+    dateModified: post.dateModified ?? post.datePublished,
     author: {
       "@type": "Person",
       name: "Nirpesh",
@@ -94,7 +94,7 @@ function BlogPostPage() {
   };
 
   return (
-    <PageShell eyebrow="Blog" title={post.title} intro={post.description} updated={post.date}>
+    <PageShell eyebrow="Blog" title={post.title} intro={post.description} updated={post.dateModified ?? post.date}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
@@ -121,15 +121,12 @@ function BlogPostPage() {
       </div>
 
       <p className="text-[13.5px]" style={{ color: P.muted }}>
-        By Nirpesh, founder of Black Whole. Published {post.date}. Written from work done on
-        this site and checked against the steps described.{" "}
+        By Nirpesh, founder of Black Whole. Published {post.date}.{" "}
         <Link to="/editorial" className="font-semibold underline" style={{ color: P.orange }}>
           How we write and test articles
         </Link>
         .
       </p>
-
-      <AdUnit key={post.slug} publisherArticle slot="7391204865" format="auto" className="my-6" />
 
       <div className="space-y-2">
         {(post.intro ?? []).map((para, i) => (
@@ -173,6 +170,8 @@ function BlogPostPage() {
           </div>
         </Section>
       )}
+      <AdUnit key={post.slug} publisherArticle slot="7391204865" format="auto" className="my-6" />
+
       <nav
         className="grid gap-3 border-t pt-8 sm:grid-cols-2"
         style={{ borderColor: P.border }}

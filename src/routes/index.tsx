@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
 import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
-import { SeoContent, SEO_FAQ_ITEMS } from "@/components/home/SeoContent";
+import { SeoContent } from "@/components/home/SeoContent";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
 import { savePendingPrompt } from "@/lib/pending-prompt";
@@ -27,25 +27,11 @@ export const Route = createFileRoute("/")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "FAQPage",
-          // Both visible FAQ lists in this one node: the short product FAQs
-          // above and the SEO FAQs rendered by <SeoContent /> below. One
-          // FAQPage node (and one ld+json script in <head>) keeps the page
-          // to a single head ld+json fiber: a second <script
-          // type="application/ld+json"> rendered in the body is a lone
-          // hydration fiber, and React 19 throws #418 if a visitor's
-          // extension removes it. See __root.tsx.
-          mainEntity: [
-            ...FAQS.map((item) => ({
-              "@type": "Question",
-              name: item.q,
-              acceptedAnswer: { "@type": "Answer", text: item.a },
-            })),
-            ...SEO_FAQ_ITEMS.map((item) => ({
-              "@type": "Question",
-              name: item.q,
-              acceptedAnswer: { "@type": "Answer", text: item.a },
-            })),
-          ],
+          mainEntity: FAQS.map((item) => ({
+            "@type": "Question",
+            name: item.q,
+            acceptedAnswer: { "@type": "Answer", text: item.a },
+          })),
           // Escape "<" so a value can never close this script tag
           // (defense in depth: JSON.stringify alone does not escape it).
         }).replace(/</g, "\\u003c"),
@@ -233,8 +219,8 @@ function HomePage() {
             <Link to="/docs" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
               Docs
             </Link>
-            <Link to="/showcase" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
-              Showcase
+            <Link to="/examples" role="menuitem" className={stripItem} onClick={() => setMenuOpen(false)}>
+              Examples
             </Link>
             <div className="my-2 border-t border-white/10" />
             <a href="#faq" role="menuitem" className={stripItem} onClick={(e) => { e.preventDefault(); jumpTo("faq"); }}>
@@ -292,6 +278,8 @@ function HomePage() {
           </ol>
         </div>
       </section>
+
+      <SeoContent />
 
       {/* FAQ. */}
       <section id="faq" aria-label="Frequently asked questions" className="px-6 py-24">
@@ -382,8 +370,8 @@ function HomePage() {
             <Link to="/pricing" className={footBtn}>
               Pricing
             </Link>
-            <Link to="/showcase" className={footBtn}>
-              Showcase
+            <Link to="/examples" className={footBtn}>
+              Examples
             </Link>
             <Link to="/privacy" className={footBtn}>
               Privacy
@@ -409,7 +397,6 @@ function HomePage() {
           </div>
         </div>
       </footer>
-      <SeoContent />
     </div>
   );
 }

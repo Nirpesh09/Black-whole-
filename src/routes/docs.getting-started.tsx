@@ -61,11 +61,10 @@ function GettingStarted() {
       <UL>
         <li>
           <strong>Free.</strong> A monthly credit allowance that covers real builds, plus the whole
-          editor, checkpoints, publishing, and custom domains.
+          editor, checkpoints, and publishing to a Black Whole subdomain.
         </li>
         <li>
-          <strong>Pro.</strong> More credits each month and Black Whole's hosted Power and Max modes for
-          heavier work. Billing runs through Stripe. See{" "}
+          <strong>Pro.</strong> A larger monthly allowance and custom-domain support. See{" "}
           <Link to="/docs/credits" className="font-medium text-[#B23A18] underline">
             Credits and plans
           </Link>
@@ -100,8 +99,7 @@ function GettingStarted() {
       </P>
       <Note title="Plan mode">
         Switch to Plan mode if you would rather review a written plan before any files are written.
-        The agent returns a page-by-page outline you can approve or send back for changes. Plan mode
-        costs two credits and usually saves more than that in avoided rebuilds.
+        The agent returns a page-by-page outline you can approve or send back for changes. Compare the outline with your brief before approving the build.
       </Note>
 
       <H2 id="watch">5. Watch the build</H2>

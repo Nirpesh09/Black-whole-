@@ -1,5 +1,5 @@
 // Blog post content for Black Whole — original editorial articles.
-// Each post: 1000+ words of practical, specific guidance for people building websites with AI.
+// Article lengths depend on the work being documented.
 
 export interface BlogSection {
   heading: string;
@@ -18,6 +18,7 @@ export interface BlogPost {
   description: string;
   date: string; // display date
   datePublished: string; // ISO
+  dateModified?: string; // ISO
   readingMinutes: number;
   tags: string[];
   intro: string[];
@@ -950,405 +951,194 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     "slug": "ai-agent-changed-live-site",
-    "title": "What Happens When an AI Agent Edits a Live Site and How Checkpoints Catch It",
-    "description": "An engineering post-mortem on automated live site edits, detailing how pre-edit snapshots, diff reviews, and post-deploy checks prevent production outages.",
+    "dateModified": "2026-11-29",
+    "title": "Review a homepage edit with a Black Whole checkpoint",
+    "description": "A worked review exercise using a headline change, a preview link and the published page.",
     "date": "October 28, 2026",
     "datePublished": "2026-10-28",
-    "readingMinutes": 7,
+    "readingMinutes": 2,
     "tags": [
       "DevOps",
       "AI Engineering"
     ],
     "intro": [
-      "Direct execution of code modifications on production web servers by artificial intelligence agents introduces subtle deployment risks that standard testing pipelines frequently miss. When an automated system executes file modifications directly on live infrastructure, standard user interface testing or static file checks can easily fail to catch cascading runtime errors across complex page layouts. Over the past year of running automated site maintainers in active production environments, we observed multiple instances where syntactically valid updates broke live layouts, stripped CSS",
-      "Relying solely on a successful exit code or tool call return value from an automated AI worker is insufficient for live website operations. True operational reliability requires rigorous runtime guardrails, including mandatory pre-edit state snapshots, automated structural diff reviews, and live HTTP post-deployment verification checks. By enforcing these checks before and after every automated edit, development teams can safely delegate infrastructure maintenance tasks to autonomous agents without risking unexpected customer facing downtime or silent page corruption across critical user workflows"
+      "Suppose a workshop changes its Saturday class to Sunday. The homepage, enquiry link and published page each need a separate check. Here is a small edit you can use to practise before changing a customer site."
     ],
     "sections": [
       {
-        "heading": "Execution Risks",
+        "heading": "Record the starting point",
         "paragraphs": [
-          "An agent that receives a success status from a file writing tool call has only confirmed that file bytes were written to disk successfully on the host server. The agent has not verified that the modified file compiles cleanly within the broader framework or renders correctly in a modern browser context. In our deployment environment, an agent attempted to fix a navigation bar CSS bug by modifying a global stylesheet file directly. The tool call returned success, but the edit introduced an unclosed CSS syntax block that silently stripped styling rules across the entire production frontend interface without raising system",
-          "This operational gap occurs because local file modifications bypass traditional continuous integration pipelines unless explicitly wired into the execution loop. When human developers make changes, local linting tools and manual browser previews catch catastrophic layout failures before commits reach production branches. AI agents lack native visual feedback loops by default, leading to false confidence when tool execution statuses return clean exit codes. Establishing automated pre-commit and post-deploy checks bridges this visibility gap effectively across all automated maintenance tasks, ensuring that every code change undergoes strict verification before serving live users across active web application environments on production servers. Rigorous verification"
+          "Open the published homepage in a private window. Write down the heading, the destination of the enquiry link and the wording of the schedule. In the workspace, find the checkpoint immediately before your edit. Its timestamp is what lets you distinguish this version from an earlier redesign."
         ]
       },
       {
-        "heading": "Snapshot Isolation",
+        "heading": "Give the agent a narrow change",
         "paragraphs": [
-          "Before allowing an agent to modify any file on a live production server, the execution harness must create an instantaneous, isolated snapshot of the existing environment. We implemented local git stash snapshots and target directory archives immediately preceding every agent write operation on the server. If an edit corrupts the working tree or introduces unrecoverable build errors, the automation platform immediately restores the pre-edit snapshot without requiring manual developer intervention or causing protracted system downtime across active user sessions on the live website. Grounding edits in snapshots guarantees immediate recovery whenever unexpected execution errors occur during deployment. Rigorous verification prevents",
-          "Snapshotting must capture both file contents and active environment configuration states to remain effective during complex application edits. In several test runs, agents modified environment variable declarations alongside component templates, breaking server side rendering setups across the cluster. Because our snapshot utility recorded environment state alongside git tree status, rollback scripts restored operational integrity within seconds. Making pre-edit snapshotting mandatory transforms risky live site updates into controlled, fully reversible operational workflows that maintain system uptime under all failure modes without requiring complex recovery procedures or manual database repairs across active server clusters. Rigorous verification prevents unexpected outages. Automated safety mechanics"
+          "Ask it to replace Saturday with Sunday in the visible class schedule and leave the enquiry address alone. Open the preview at phone width, read the full sentence and activate the enquiry link. A correct weekday next to an obsolete email subject still gives the visitor the wrong instructions."
         ]
       },
       {
-        "heading": "Diff Analysis",
+        "heading": "Check the copy visitors receive",
         "paragraphs": [
-          "Automated diff analysis must evaluate proposed edits before changes reach live production web environments. Rather than trusting raw language model output, our execution harness generates a unified diff comparing the current file state against proposed modifications. Programmatic inspection filters scan this diff for dangerous patterns, such as deleted export statements, removed authentication middleware references, or truncated stylesheet rules that could compromise system stability or user authentication flows across public routes on live web applications. Reviewing structural diffs before applying changes prevents accidental code deletions and maintains repository integrity across automated engineering workflows. Rigorous verification prevents unexpected outages. Automated safety mechanics",
-          "When a diff exceeds safe parameter thresholds, such as altering more than twenty percent of a critical application file, the execution harness pauses the agent workflow automatically. A human engineer or dedicated secondary verification step must approve large structural alterations before deployment proceeds. This automated review process caught several instances where an agent attempted to refactor entire utility modules when only a single function parameter change was requested, preventing widespread code churn and unexpected regressions across dependent production services without slowing daily operations. Enforcing diff size boundaries protects complex applications from unintended large scale code modifications. Rigorous verification prevents unexpected"
-        ]
-      },
-      {
-        "heading": "Functional Verification",
-        "paragraphs": [
-          "Deploying modified assets to a live web server requires immediate, automated post-deployment validation. Once the agent completes its edit and reloads the application service, headless browser instances navigate to critical URL endpoints automatically. These automated checks inspect browser console logs for unexpected JavaScript exceptions, measure network response codes, and confirm that core DOM elements remain visible and interactive across key user pages during active sessions on the production frontend. Running real browser validation ensures that visual rendering issues and broken interactive elements are identified immediately after files are deployed to live infrastructure. Rigorous verification prevents unexpected outages. Automated safety mechanics",
-          "During one production deployment, an agent successfully updated an analytics script tag but accidentally broke vendor script initialization parameters. The file write succeeded and the web server returned HTTP two hundred status codes, but post-deploy headless browser checks flagged multiple uncaught TypeError exceptions in the browser console. The automated verification suite detected the failure within three seconds of deployment, triggering an immediate automated rollback before end users reported broken site interactivity or missing interface features on the main site. Verifying deployed results rather than trusting tool status codes prevents broken features from reaching public users. Rigorous verification prevents unexpected outages."
-        ]
-      },
-      {
-        "heading": "Automated Rollbacks",
-        "paragraphs": [
-          "A reliable production editing system requires deterministic rollback logic that executes automatically without human delay. If post-deploy verification fails or returns non-zero exit codes, the harness immediately invokes the pre-edit snapshot restore procedure. The active web server process restarts using the verified pre-edit state, while the detailed error log records the failure reason for subsequent offline agent analysis and prompt engineering adjustments in the development sandbox environment. Automated recovery mechanics ensure that failing edits are reverted instantly, restoring system health before operational metrics degrade or customers experience service disruptions on live sites. Rigorous verification prevents unexpected outages. Automated safety mechanics",
-          "In practice, automated rollbacks reduced average recovery time from fifteen minutes of manual developer investigation down to less than four seconds. End users experience at most a brief transient delay rather than prolonged site outages or broken visual interfaces. Designing autonomous maintenance systems with default-to-rollback mechanics ensures that agent mistakes remain harmless internal telemetry events rather than customer facing production incidents that disrupt business operations or degrade brand reputation among active users. Fast rollback loops turn potential live outages into silent self-healing events across modern cloud application infrastructure setups. Rigorous verification prevents unexpected outages. Automated safety mechanics ensure stable operations."
-        ]
-      },
-      {
-        "heading": "Production Guardrails",
-        "paragraphs": [
-          "Safe autonomous maintenance demands strict boundaries around which files and systems an AI agent can modify on live servers. Critical infrastructure configuration files, database migration scripts, and production secret stores must remain permanently read-only for automated editing processes. Restricting agent write permissions to specific application directories prevents runaway modifications from compromising security policies or core application architecture across the production deployment setup. Defining immutable system paths prevents automated tools from overwriting core configuration settings or introducing security vulnerabilities during routine maintenance tasks on production servers. Rigorous verification prevents unexpected outages. Automated safety mechanics ensure stable operations. Continuous monitoring protects live",
-          "We established explicit path allowlists and command blocklists within the agent tool execution layer. If an agent attempts to edit files outside approved paths or run destructive shell commands, the tool layer rejects the call instantly. Combining strict file access restrictions with pre-edit snapshotting, diff verification, and post-deploy checks creates a robust operational framework for running AI maintainers on live production websites safely without operational risks or unexpected service interruptions across hosted web applications. Implementing these defense layers allows engineering teams to harness autonomous automation with total confidence and operational control. Rigorous verification prevents unexpected outages. Automated safety mechanics ensure"
+          "After publishing, open the same public address in a fresh tab. Compare the schedule and enquiry destination with your notes. If the preview is correct and the public schedule is old, inspect the publish status before editing the text again. If you restore a checkpoint, check both surfaces again. A restored workspace and a published release are separate observations."
         ]
       }
     ],
-    "faq": [
-      {
-        "question": "Tool codes?",
-        "answer": "A tool call success code only indicates that disk writes completed successfully on the server. It does not verify syntax correctness, framework compilation, browser rendering, or runtime execution logic across live web pages during active user sessions in production environments."
-      },
-      {
-        "question": "Snapshot benefits?",
-        "answer": "Pre-edit snapshots record complete file and configuration states immediately before edits occur. If post-deployment verification fails, automated scripts restore the pre-edit snapshot within seconds, eliminating prolonged user facing site downtime across production systems during automated maintainer runs. Rigorous verification prevents"
-      },
-      {
-        "question": "Post-edit checks?",
-        "answer": "Headless browser tests inspect browser console logs for JavaScript errors, verify HTTP response codes, check critical DOM element visibility, and confirm core user interactive workflows operate correctly after the deployment completes across all monitored routes in production. Rigorous verification prevents"
-      }
-    ]
+    "faq": []
   },
   {
     "slug": "godot-web-export-bundle-size-2026",
-    "title": "Godot 4 WebGL Exports: Real Bundle Sizes and Performance Overhead",
-    "description": "An empirical look at Godot 4.7.2 WebGL export sizes, template overhead, renderer constraints, and server header settings required for web deployment.",
+    "dateModified": "2026-11-29",
+    "title": "Measuring the files in a Godot web export",
+    "description": "Work out whether the engine, scene assets or network transfer accounts for the size of a game.",
     "date": "October 29, 2026",
     "datePublished": "2026-10-29",
-    "readingMinutes": 7,
+    "readingMinutes": 2,
     "tags": [
       "Game Development",
       "Web Performance"
     ],
     "intro": [
-      "Deploying web applications built with Godot 4 requires evaluating asset file sizes and initial network load times. When exporting interactive projects or games to modern web browsers using WebGL, developers face distinct performance tradeoffs between engine binary overhead and scene package payload sizes. Over the past several build cycles, we measured exact bundle footprints for Godot web exports under standard release configurations to establish baseline expectations for web production deployments across modern desktop and mobile browser setups. Optimizing web build",
-      "Understanding the exact storage requirements and runtime constraints of Godot WebGL builds enables web engineering teams to optimize delivery infrastructure effectively. Standard engine exports bundle WebAssembly runtime binaries, compressed project packages, and JavaScript wrapper glue code into static web distributions. Evaluating these core asset files reveals the minimum network footprint required before custom game code or high resolution visual assets begin loading in client web browsers, guiding effective caching strategies and server hosting setups for online distributions. Optimizing web build"
+      "Black Whole’s published export notes list a roughly 38 MB engine binary, a 6.4 KB project pack and a 274 KB JavaScript loader for a small scene. Those are file sizes. A player’s wait also depends on delivery and startup."
     ],
     "sections": [
       {
-        "heading": "Export Measurement",
+        "heading": "Find the large file before editing the scene",
         "paragraphs": [
-          "We conducted benchmark measurements using Godot 4.7.2 stable to analyze standard WebGL export file sizes under default build settings. A minimal reference game exported to index.wasm 38 MB, index.pck about 6.4 KB, index.js about 274 KB. These three core output files form the complete client distribution delivered over HTTP connections to visiting browser sessions across desktop and mobile devices alike without requiring external runtime dependencies or plugins on modern client machines. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups.",
-          "The index.wasm binary represents the bulk of the download payload because it contains the compiled C++ engine core, physics drivers, and web rendering pipelines. Meanwhile, index.pck remains extremely small for minimal scenes, scaling upward only as custom textures, audio streams, and 3D mesh assets are added to the project repository. Understanding this baseline distinction helps web developers implement aggressive HTTP compression rules on static WebAssembly files while serving project packages dynamically across global content delivery networks. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded"
+          "In the export directory, sort files by size. The .wasm file contains the engine runtime. The .pck file carries project data such as scene resources. In the documented example, even removing the entire small pack would barely change the total. For a game with large textures, measure the pack again before assuming the engine still dominates."
         ]
       },
       {
-        "heading": "Template Download",
+        "heading": "Record a cold and a warm load",
         "paragraphs": [
-          "Building Godot web exports requires installing precompiled export templates within the local editor environment before generating release builds. Official export templates are a 1.2 GB download installed once per engine version release, containing target binary wrappers for desktop platforms, mobile operating systems, and WebGL environments alike. Once installed locally, generating subsequent web exports uses these precompiled binaries directly without requiring repeated full template downloads or lengthy compilation phases during regular development workflows. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting",
-          "This initial download footprint impacts continuous integration build agents and developer onboarding pipelines when setting up automated deployment workers. Storing export templates in build environment image caches avoids downloading 1.2 GB archives on every automated push event. Once cached on the worker node, generating production WebGL bundles executes locally in minimal time, ensuring efficient CI deployment pipelines across active development teams without introducing network bandwidth bottlenecks during builds. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution"
+          "Open the public game with the browser Network panel recording. Disable the cache, reload, and record transferred bytes for the loader, runtime and pack. Note the first moment a key press or tap moves the player. Repeat with caching enabled. Use the same device and connection for both runs."
         ]
       },
       {
-        "heading": "Renderer Selection",
+        "heading": "Interpret the result",
         "paragraphs": [
-          "Selecting the correct rendering engine driver is mandatory when targeting web browser exports in Godot 4 projects. For web export targets, the renderer must be gl_compatibility to run across standard WebGL 2.0 implementation layers in current browsers. Choosing modern Vulkan based renderers like Forward Plus or Mobile causes web export builds to fail or display blank screens upon initialization in browser viewports across both desktop and mobile platforms. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution",
-          "The OpenGL Compatibility renderer provides broad GPU feature support across mobile browsers and legacy desktop hardware while keeping WebAssembly code size manageable. It eliminates complex Vulkan shader compilation requirements that would otherwise inflate WebAssembly binary sizes significantly beyond acceptable web thresholds. Configuring project settings to use gl_compatibility ensures smooth web rendering performance and reliable shader compilation across diverse client devices without unexpected browser crashes or rendering artifacts. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution accelerates"
-        ]
-      },
-      {
-        "heading": "Header Overhead",
-        "paragraphs": [
-          "WebAssembly multi-threading support in Godot web exports traditionally requires secure cross-origin isolation headers on the host web server. However, with thread support off the build runs without COOP/COEP headers, simplifying static hosting deployments on basic content delivery networks considerably. Disabling thread support removes the requirement for Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy header configurations on static HTTP servers across production hosting environments. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution accelerates continuous delivery workflows. Proper compression settings minimize network",
-          "Running single-threaded web builds avoids cross-origin isolation headers that frequently break embedded iframe integrations or third-party analytics scripts on marketing websites. For standard casual games or UI applications where multi-threaded audio or physics processing is unnecessary, single-threaded web exports simplify deployment infrastructure dramatically. Developers can host index.html, index.wasm, and index.pck on standard static object storage buckets without configuring custom server headers or complex proxy rules. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution accelerates continuous delivery"
-        ]
-      },
-      {
-        "heading": "Export Timing",
-        "paragraphs": [
-          "Generating web export bundles from the Godot editor or command line interface is remarkably fast once export templates exist locally. In our benchmark testing environment, the export step takes about 30 seconds to produce complete web distributions from project source files. This quick execution time includes compressing project package resources, generating HTML wrapper boilerplate, and writing output files to disk on the build agent machine. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution accelerates continuous delivery",
-          "Rapid build execution makes Godot 4 web exports well suited for automated continuous integration workflows and rapid prototyping loops. Developers can push code modifications to repository branches and observe live web previews within minutes. Fast export times combined with simple static file outputs allow development teams to integrate interactive Godot components directly into standard web application deployment pipelines without creating build bottlenecks or delaying release schedules. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution accelerates continuous"
-        ]
-      },
-      {
-        "heading": "Bundle Delivery",
-        "paragraphs": [
-          "Optimizing production delivery for Godot 4 web builds relies heavily on HTTP server compression configurations. Serving index.wasm with Brotli or Gzip compression reduces wire transfer size from 38 MB down to roughly 10 MB, drastically lowering initial page load latency for end users visiting the site. Configuring proper cache control headers ensures returning visitors load cached WebAssembly binaries instantly without repeating large network transfers over mobile cellular networks. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution",
-          "Combining HTTP compression with single-threaded single-origin hosting creates a reliable delivery setup for browser games and web applications. By understanding that index.wasm dominates load footprint while index.pck holds scene assets, developers can structure progressive loading screens that keep users engaged during initial engine initialization. These practical measures turn heavy WebAssembly exports into responsive, high performance web experiences across modern browser setups without requiring expensive infrastructure. Optimizing web build delivery improves client page performance. Static asset caching reduces initial web loader latency. Careful driver selection ensures reliable browser rendering. Single-threaded builds simplify cross-origin hosting setups. Fast build execution accelerates continuous delivery"
+          "If the runtime dominates transferred bytes on a cold load, inspect its Content-Encoding response header. If transfer finishes promptly but the first input takes much longer, record a performance trace around startup. Keep device, cache state and elapsed time with your notes so someone else can repeat the comparison."
         ]
       }
     ],
-    "faq": [
-      {
-        "question": "Bundle sizes?",
-        "answer": "Using Godot 4.7.2 stable, a minimal reference game exported to index.wasm 38 MB, index.pck about 6.4 KB, index.js about 274 KB. Applying Brotli or Gzip server compression reduces actual network transfer sizes significantly for web users. Optimizing web build delivery"
-      },
-      {
-        "question": "Template size?",
-        "answer": "Godot export templates are a 1.2 GB download installed once per editor version. Caching these templates on continuous integration build workers avoids downloading large archives on every automated deployment run across repository branches. Optimizing web build delivery improves client page"
-      },
-      {
-        "question": "Header needs?",
-        "answer": "When exporting with thread support off the build runs without COOP/COEP headers, allowing projects to be hosted on standard static object storage or embedded within cross-origin web application iframes without complex server configuration. Optimizing web build delivery improves client page"
-      }
-    ]
+    "faq": []
   },
   {
     "slug": "npm-ci-build-failures-ai-platforms",
-    "title": "Fixing npm ci Build Failures Caused by Lockfile Drift on AI Platforms",
-    "description": "A practical engineering guide to diagnosing and fixing npm ci failures caused by package lock drift on automated AI application deployment platforms.",
+    "dateModified": "2026-11-29",
+    "title": "Diagnosing a clean-install failure in Black Whole CI",
+    "description": "Follow the same install, type-check, regression and build steps used by the repository.",
     "date": "October 30, 2026",
     "datePublished": "2026-10-30",
-    "readingMinutes": 7,
+    "readingMinutes": 2,
     "tags": [
       "Node.js",
       "CI/CD"
     ],
     "intro": [
-      "Automated application deployment platforms frequently fail during build steps when project dependency manifests drift apart. In Node.js environments, discrepancies between declared dependencies in package.json and exact locked versions in package-lock.json create unexpected build errors during continuous integration runs. Understanding why lockfile drift breaks automated builds is essential for developers shipping applications on modern push-to-deploy cloud platforms. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent",
-      "While local development environments often tolerate minor version mismatches by installing missing modules dynamically, automated production platform builders enforce strict reproducibility standards. When automated platforms run continuous integration jobs, they rely on deterministic dependency resolution tools to guarantee consistent software builds. Examining the underlying mechanics of lockfile validation highlights why package synchronization issues cause sudden automated build failures and how developers can permanently resolve them across repository branches. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build"
+      "The Black Whole workflow starts its TypeScript, regression and production-build jobs on fresh runners. Each runs npm ci first. When all three stop at that command, the first install log usually gives a more precise lead than the three red job names."
     ],
     "sections": [
       {
-        "heading": "Manifest Divergence",
+        "heading": "Read the first failing command",
         "paragraphs": [
-          "Lockfile drift occurs when a developer adds or updates a package dependency in package.json without updating package-lock.json simultaneously. In a recent production incident, package.json declared p5 ^1.11.3 while package-lock.json had no p5 entry present in the dependency tree. This discrepancy arose because a developer manually edited package.json or installed modules with lockfile generation flags disabled during local experimentation on their workstation. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health. Explicit lockfile updates prevent dependency drift",
-          "Local test runs appeared successful because node_modules contained the required library from previous local npm install commands. However, the repository commit omitted the necessary lockfile updates, leaving package-lock.json out of sync with manifest declarations. When pushed to remote repositories, the codebase appeared complete locally but carried an invisible dependency resolution mismatch that would inevitably break clean environment builds on automated cloud deployment services during automated builds. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health. Explicit"
+          "Find the earliest npm error in the install step. A message that package.json and package-lock.json disagree points to dependency resolution. A registry timeout or a native-module compile error points elsewhere. Save the package name, requested version and error text before changing the lockfile."
         ]
       },
       {
-        "heading": "Integration Aborts",
+        "heading": "Compare the dependency change",
         "paragraphs": [
-          "When the automated deployment platform triggered a fresh build on push, npm ci aborted with the error 'Missing: p5@1.11.13 from lock file' (EUSAGE) and exited immediately. The automated platform stopped deployment processing instantly to prevent incomplete or unverified dependency trees from reaching production environments. The build log recorded a non-zero exit code, leaving the deployment pipeline in a failed state despite clean local test runs on the developer workstation. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous",
-          "This failure occurs because npm ci is strictly deterministic and explicitly designed for continuous integration environments. Unlike npm install, which actively updates package-lock.json when manifest mismatches are detected, npm ci demands exact alignment between package.json and package-lock.json before proceeding. If any declared dependency or sub-dependency is missing from the lockfile, npm ci aborts immediately rather than mutating local dependency trees during build execution on the cloud server. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health."
+          "Review the manifest and lockfile together in the commit that first failed. If an intended dependency edit has no matching resolution, use the repository’s Node 20 environment in a clean working copy and run npm install --package-lock-only. Inspect the resulting diff for unrelated dependency changes before committing it."
         ]
       },
       {
-        "heading": "Command Mechanics",
+        "heading": "Repeat the workflow",
         "paragraphs": [
-          "The fundamental difference between npm install and npm ci explains why continuous integration builds fail while local machines succeed seamlessly. The standard npm install command reads package.json, resolves missing or updated packages, and writes an updated package-lock.json file to disk if changes occur. This permissive behavior allows local developers to run applications without noticing manifest mismatches, masking underlying configuration drift across local branches. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health. Explicit lockfile updates prevent",
-          "In contrast, npm ci deletes the local node_modules directory completely and installs exact package versions recorded in package-lock.json without modifying any project files. If package.json requests a library version not represented in package-lock.json, npm ci throws an EUSAGE error and terminates immediately. Automated platforms that build on push inherit the breakage silently because cloud builders invoke npm ci to ensure immutable, reproducible software installations across ephemeral build containers. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration"
-        ]
-      },
-      {
-        "heading": "Lockfile Regeneration",
-        "paragraphs": [
-          "Resolving lockfile drift requires regenerating package-lock.json so that every declared package in package.json is properly mapped in the lockfile tree. The fix is npm install ,package-lock-only then commit the lock file to version control. Running npm install with the ,package-lock-only flag updates package-lock.json to reflect package.json manifest declarations without downloading or installing full package archives into local node_modules directories. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health. Explicit lockfile updates prevent dependency drift issues. Lockfile",
-          "This command executes in seconds and ensures that exact resolved version hashes, including p5@1.11.13, are recorded in package-lock.json accurately. Once generated, committing package-lock.json alongside package.json synchronizes repository dependency state across all environments. Developers must commit both files together in a single git commit to ensure continuous integration build workers receive matching manifest and lockfile structures upon deployment to cloud platforms. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health. Explicit lockfile updates prevent dependency drift issues."
-        ]
-      },
-      {
-        "heading": "Tree Verification",
-        "paragraphs": [
-          "Before pushing commits to remote repository branches, developers should verify dependency alignment in a clean environment locally. Verification is a clean tree where npm ci exits 0 and the build exits 0 without error logs. Testing in a fresh directory or removing node_modules prior to running npm ci confirms that the application builds successfully without relying on residual local state or cached modules from earlier development steps. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health.",
-          "Executing npm ci locally simulates the exact build environment used by cloud deployment platforms. If npm ci exits with code 0, the dependency tree is guaranteed to be complete and deterministic. Following this verification step with an application build command ensures that all asset compilation steps pass cleanly, preventing unexpected continuous integration failures on automated platforms when code changes are pushed to remote repositories. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health. Explicit lockfile updates"
-        ]
-      },
-      {
-        "heading": "Build Guardrails",
-        "paragraphs": [
-          "Preventing future lockfile drift requires establishing repository guardrails and automated pull request checks across engineering teams. Adding pre-commit hooks or pull request workflow checks that run npm ci ensures lockfile errors are caught before code merges into main branches. Engineering teams should enforce policies requiring developers to use standard npm installation commands rather than editing package.json manually during development. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health. Explicit lockfile updates prevent dependency drift issues. Lockfile",
-          "By embedding lockfile validation into local git hooks, development organizations eliminate silent build failures on automated AI application platforms entirely. Teams save engineering time by preventing broken deployments before cloud build agents execute. Establishing consistent lockfile practices ensures fast, reliable deployments on every automated push event across all active application repositories maintained by the team. Lockfile synchronization guarantees reproducible cloud builds. Strict dependency resolution prevents unexpected build failures. Clean workspace verification ensures deployment readiness. Automated build guardrails eliminate silent platform errors. Matching manifest definitions maintains continuous integration health. Explicit lockfile updates prevent dependency drift issues. Lockfile synchronization guarantees reproducible cloud"
+          "In the clean working copy run npm ci --no-audit --no-fund. Once installation finishes, run npx tsc --noEmit, npx vitest run and npm run build. Record which step first fails. A TypeScript error after a successful install gives you a new, narrower problem to investigate."
         ]
       }
     ],
-    "faq": [
-      {
-        "question": "Why ci failed?",
-        "answer": "In our build logs, package.json declared p5 ^1.11.3 while package-lock.json had no p5 entry present. Consequently, npm ci aborted with the error 'Missing: p5@1.11.13 from lock file' (EUSAGE) to prevent non-deterministic dependency installations during continuous integration. Lockfile synchronization guarantees reproducible"
-      },
-      {
-        "question": "Fix procedure?",
-        "answer": "The fix is npm install ,package-lock-only then commit the lock file to version control. This updates package-lock.json to match package.json without downloading full package archives locally, establishing matching dependency structures for continuous integration build runners. Lockfile synchronization guarantees reproducible cloud"
-      },
-      {
-        "question": "Verification steps?",
-        "answer": "Verification is a clean tree where npm ci exits 0 and the build exits 0 without errors. Testing npm ci locally after deleting node_modules ensures automated cloud deployment platforms will build the application successfully upon code push. Lockfile synchronization guarantees"
-      }
-    ]
+    "faq": []
   },
   {
     "slug": "why-ai-agents-lose-context",
-    "title": "Why AI Coding Agents Forget Your Project and How to Preserve State",
-    "description": "An engineering perspective on context window degradation in AI agents, the cost of re-deriving decisions, and structured methods to keep projects on track.",
+    "dateModified": "2026-11-29",
+    "title": "What a Black Whole checkpoint remembers",
+    "description": "Understand the difference between restored files, conversation rows and saved agent memory.",
     "date": "October 31, 2026",
     "datePublished": "2026-10-31",
-    "readingMinutes": 7,
+    "readingMinutes": 2,
     "tags": [
       "AI Engineering",
       "Software Architecture"
     ],
     "intro": [
-      "Artificial intelligence coding agents routinely lose track of project context during extended development sessions. As conversations grow longer and tool interactions accumulate, agents exhaust context window limits or drop early architectural details from active memory. Understanding why coding agents forget critical codebase facts enables developers to implement structured state preservation techniques that maintain agent accuracy across complex multi-step refactoring tasks. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum.",
-      "When context window saturation occurs, agents degrade in quality, repeating completed tasks or introducing invalid code modifications that break existing architecture. Re-deriving lost context through repeated file searches consumes significant token budgets and slows execution speed considerably. Examining effective state management patterns, such as session logs, pre-edit checkpoints, and structured fact files, offers practical strategies for maintaining continuous agent performance across long-running software engineering projects. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session"
+      "A project can reopen with the right files and still lack the conversation that explains a decision. Black Whole stores a file snapshot and can attach a separate context snapshot. Knowing which one you have changes how you resume a build."
     ],
     "sections": [
       {
-        "heading": "Context Decay",
+        "heading": "Read the context snapshot",
         "paragraphs": [
-          "Large language models operate within finite context windows that limit the volume of text processed in a single prompt loop. As an AI agent executes bash commands, reads file contents, and edits source code, the raw conversation log fills rapidly with verbose tool outputs and diagnostic traces. Once context window capacity is reached, older conversation turns must be truncated or summarized, causing the agent to lose early instructions and architectural decisions established at session launch. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity",
-          "This context decay leads to frustrating operational failures where agents forget established project conventions, overwrite recent changes, or re-query files examined earlier in the session. Without explicit state management, long multi-step development tasks become increasingly prone to error as session history accumulates. Recognizing that chat history is ephemeral represents the first step toward building resilient agent workflows that preserve project knowledge across extended coding sessions without losing critical details. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces"
+          "The checkpoint implementation records a capture time, a prompt excerpt, project conversation rows and saved memory rows. Conversation rows are filtered to the project and user. The memory query is scoped to the user and carries an agent identifier, so a memory item alone does not establish which file a project changed."
         ]
       },
       {
-        "heading": "Re-deriving Overhead",
+        "heading": "Know the capture limits",
         "paragraphs": [
-          "When an agent loses track of prior decisions, it spends valuable time re-analyzing the codebase from scratch. Re-deriving architectural context requires the agent to execute repeated file reads, grep searches, and directory listings to regain basic orientation. This repetitive exploration burns token quotas rapidly and increases task latency from seconds to minutes, creating significant operational overhead for engineering workflows during daily development tasks. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context management",
-          "Furthermore, re-deriving decisions from raw code alone often leads to inconsistent implementations. If an earlier architectural decision rested on subtle business logic or historical constraints not explicitly documented in source comments, a context-deprived agent will likely choose a conflicting implementation approach. Preventing the cost of re-deriving context requires preserving key decisions explicitly outside the ephemeral chat window in persistent workspace files. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context management ensures consistent"
+          "The implementation requests up to 300 conversation rows and 300 memory rows. A message’s structured parts can be omitted if their serialized form exceeds 100,000 characters. Older checkpoints can contain files only. Context capture can also fail while the file checkpoint remains usable."
         ]
       },
       {
-        "heading": "File Fact Memory",
+        "heading": "Resume from a fact you can verify",
         "paragraphs": [
-          "Storing core project facts and architectural decisions in dedicated text files provides permanent, deterministic memory for AI agents. Rather than relying on chat message history to convey standing instructions, developers should maintain structured files like project guides or system rule documents within the repository workspace. When an agent begins a task, reading these concise memory files restores critical context instantly without scanning historical conversation turns. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit",
-          "Updating these fact files as decisions are made ensures that future agent sessions inherit accurate, verified context automatically. For example, recording database schema conventions, API endpoint structures, and deployment requirements in a workspace file eliminates repetitive prompting across development cycles. Keeping facts in a file rather than in chat protects vital project knowledge from truncation when context windows roll over during long tasks. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context management"
-        ]
-      },
-      {
-        "heading": "Session Logs",
-        "paragraphs": [
-          "Maintaining structured session logs records step-by-step progress, executed commands, and tool results across complex engineering workflows. A session log acts as an append-only ledger that documents what changes were attempted, which tests passed, and what issues remain unresolved. When an agent context window compresses or a new session begins, reading the active session log brings the worker up to speed immediately without lost momentum. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context",
-          "Session logs prevent agents from falling into repetitive retry loops where the same failing command is executed repeatedly. By reviewing recorded log entries before taking action, the agent recognizes previously attempted solutions and selects alternative strategies. Implementing persistent session logging transforms disjointed execution turns into a continuous, coherent development process that retains operational memory across task boundaries and system restarts. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context management ensures consistent agent"
-        ]
-      },
-      {
-        "heading": "Checkpoint Snapshots",
-        "paragraphs": [
-          "Creating explicit git checkpoints or file snapshots before initiating risky code edits provides a safety net for autonomous agents. If an agent attempts an ambitious refactoring task that fails compilation or degrades system performance, snapshotting allows immediate restoration of the known good state. This checkpointing practice preserves project stability while giving agents room to execute complex modifications safely without breaking existing codebase functionality. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context management",
-          "Checkpoints also serve as reference points for evaluating diffs and understanding what changed during an editing attempt. Comparing current working files against the pre-edit checkpoint provides clear telemetry on agent modifications. If an edit fails verification, restoring the pre-edit snapshot wipes away partial modifications cleanly, preventing broken code fragments from cluttering future context windows or confusing subsequent agent iterations during multi-step tasks. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context management ensures"
-        ]
-      },
-      {
-        "heading": "Context Retrieval",
-        "paragraphs": [
-          "Leveraging targeted retrieval mechanisms enables AI agents to query past decisions, error logs, and commit histories on demand. Instead of flooding prompt context with full conversation histories, retrieval tools allow agents to search for specific historical keywords, function signatures, or decision rationale when needed. This targeted lookup strategy provides access to deep historical context while keeping prompt sizes minimal across all development tasks. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context management",
-          "Combining file-based memory, session logs, checkpoints, and targeted retrieval creates a comprehensive context preservation strategy for AI engineering agents. Agents retain precise operational memory across long projects without exceeding context window limits or re-deriving established architectural decisions. Implementing these structured state patterns yields more reliable, efficient, and context-aware AI development workflows across complex software repositories. Structured state storage preserves critical architectural knowledge. File-based fact memory prevents context window truncation. Session logging maintains continuous operational momentum. Pre-edit checkpoints safeguard repository integrity throughout tasks. Targeted context retrieval reduces token budget overhead. Explicit context management ensures"
+          "Suppose a checkout button must continue opening the existing enquiry form. After restoring, locate the button in the restored project and follow its destination in preview. Put the verified route and expected result in the next brief. That gives the next edit a concrete acceptance check even when an earlier conversation is missing."
         ]
       }
     ],
-    "faq": [
-      {
-        "question": "Why agents forget?",
-        "answer": "AI agents lose context when long tool execution logs and file outputs fill finite language model context windows. Truncation drops early conversation history, causing agents to forget architectural decisions, project conventions, and initial user instructions during extended coding tasks. Structured"
-      },
-      {
-        "question": "File memory perks?",
-        "answer": "Keeping facts in a file rather than in chat provides persistent, un-truncated context across sessions. Reading structured workspace files like guides or rule documents restores critical architectural decisions and project constraints instantly without re-deriving state from raw code. Structured state"
-      },
-      {
-        "question": "Session log value?",
-        "answer": "Session logs maintain an append-only ledger of executed commands, test results, and file modifications. Reviewing session logs prevents agents from repeating failing edits, re-deriving past decisions, or losing track of progress when context window compression occurs. Structured state storage preserves"
-      }
-    ]
+    "faq": []
   },
   {
     "slug": "adsense-low-value-content-ai-built-sites",
-    "title": "AdSense said low value content. What actually fixes it on an AI-built site",
-    "description": "Why AdSense marks AI-built product sites as low value content, what a reviewer can and cannot evaluate, and the specific changes that move a site out of that state.",
+    "dateModified": "2026-11-29",
+    "title": "What we found in Black Whole’s public content review",
+    "description": "A page-level audit of repeated paragraphs, conflicting plan descriptions and the links readers follow.",
     "date": "October 30, 2026",
     "datePublished": "2026-10-30",
-    "readingMinutes": 6,
+    "readingMinutes": 2,
     "tags": [
       "AdSense",
       "Publishing"
     ],
     "intro": [
-      "Getting a site rejected for low value content is a strange kind of insult because it arrives without detail. Google shows one label on the site row, in our case on blackwhole.online, and nothing about which pages caused it. There is no list of the pages that failed, no score, no hint about whether the problem was thin text, missing identity, or a site that mostly exists behind a login.",
-      "We spent a week on that label. This is what we changed, in the order we changed it, and why each change is defensible rather than cosmetic. None of it depends on guessing Google's internal weights, which nobody outside Google can honestly claim to know."
+      "On November 29, 2026, a signed-out check of blackwhole.online found readable pages and a more specific problem inside four engineering articles. The AdSense notice named low-value content without identifying individual URLs. These are observations about the site."
     ],
     "sections": [
       {
-        "heading": "What the rejection label does and does not tell you",
+        "heading": "Inspect the paragraphs that people read",
         "paragraphs": [
-          "The label says one thing: at the time of review, an automated system or a human reviewer judged that the site did not offer enough original, useful material to justify ads on it. It does not say which page, how many words, or what topic. Any blog post promising the exact fix is describing a pattern that worked for someone else.",
-          "That matters because it changes the strategy. Instead of hunting for the single page that failed, you improve the class of thing the reviewer was judging: the site as a whole. A site where every crawlable page has a reason to exist, a named author, and content that could only come from someone who did the work is in a different category than one where the text is filler around a product."
-        ],
-        "bullets": [
-          "The label is not page specific, so treat it as a site-level signal.",
-          "No traffic threshold will be disclosed to you, and asking support produces a policy link.",
-          "Repeated resubmission without real change is how sites get stuck in the loop."
+          "A sentence about reproducible cloud builds appeared 14 times in the lockfile article. A sentence about preserving architectural knowledge appeared 14 times in the agent-memory article. The Godot article repeated one performance sentence 12 times and the live-edit article repeated one verification sentence eight times. Some paragraphs stopped in the middle of a sentence."
         ]
       },
       {
-        "heading": "Why AI-built product sites hit this first",
+        "heading": "Follow promises back to the evidence",
         "paragraphs": [
-          "A product site built fast has a predictable shape. The homepage sells, the pricing page prices, the docs explain the interface, and everything else requires an account. From a crawler's point of view the readable surface is small, and what exists is written to convert rather than to inform.",
-          "That is not dishonest, it is just thin. A reviewer asked whether the site deserves advertising next to it is looking for evidence of a publisher: someone with expertise, a point of view, and something to say that is not a feature list. A dashboard is not evidence. A login wall is not evidence."
-        ],
-        "bullets": [
-          "Marketing copy is not editorial content, even when it is well written.",
-          "Docs explain the product, which reviewers treat as functional, not valuable.",
-          "Authenticated app screens are invisible to the review, so they cannot help."
+          "The examples page advertised first-playable timings and before-and-after transfer measurements. The linked material gave export file sizes and instructions for measuring delivery. File size cannot tell a reader how many seconds a player waited. We revised the descriptions to identify the available figures and how to run a timing check."
         ]
       },
       {
-        "heading": "The pages a reviewer can actually evaluate",
+        "heading": "Compare the route a new visitor takes",
         "paragraphs": [
-          "Before writing a single article, make sure the pages that establish who is behind the site exist and are reachable without a login. In our case that meant three things: an about page with a real name rather than a brand voice, a contact page with a channel that actually reaches a person, and an editorial policy page.",
-          "The editorial page did the heaviest lifting. It states who writes the site, what testing stands behind a claim, that invented statistics are not published, how AI assistance is used, how corrections are handled, and how advertising relates to editorial decisions. That page is the difference between an anonymous content farm and a publication with rules."
-        ],
-        "bullets": [
-          "About with a named person, a role and a location.",
-          "Contact with a working route, not just a form that silently fails.",
-          "Editorial policy covering authorship, testing, AI use, corrections and ads.",
-          "Privacy and terms written for this site rather than copied from a generator."
+          "The homepage gave a different build cost from the pricing page. The getting-started guide described custom domains as part of Free, while the plan catalog listed the hosted custom-domain feature under Pro. We changed the introductory material to point readers to the maintained plan details."
         ]
       },
       {
-        "heading": "Articles that could not have come from a single prompt",
+        "heading": "How to repeat this audit",
         "paragraphs": [
-          "The second half of the fix is content that carries evidence. A generic article about AI website builders can be produced in one prompt and reviewers can tell. An article that reports a specific failure, the exact error text, the command that produced it and the exit code afterwards cannot be assembled without doing the work.",
-          "Our own example: a build platform kept failing on every push. The cause was a dependency declared in package.json that had no entry in package-lock.json, so npm ci aborted with a missing package error before compiling anything. That story contains a real error string, a diagnosis, a fix and a verification step. It is useful to anyone hosting an app, and it is not reproducible by a language model that has not run the commands."
-        ],
-        "bullets": [
-          "Quote the actual error text you saw, including the version numbers.",
-          "State the environment, including what you could not verify in it.",
-          "Include the limitation, not just the win.",
-          "Link related articles so a reader can follow the thread."
-        ]
-      },
-      {
-        "heading": "Removing pages is part of adding content",
-        "paragraphs": [
-          "Adding articles while leaving empty or thin pages in the sitemap does not fix the signal. An empty showcase, a template gallery with nothing in it, or a help page that says nothing will still be crawled if you submit it. Our sitemap previously listed pages that could not be rendered to a crawler at all, which is worse than not listing them.",
-          "The rule we now apply is blunt. If a page cannot be read by someone who is not logged in, and it does not teach that person something, it does not belong in the sitemap. That costs a little visibility and buys a coherent site."
-        ],
-        "bullets": [
-          "Audit the sitemap against robots.txt so nothing is both submitted and blocked.",
-          "Drop empty galleries and placeholder pages until they have real content.",
-          "Keep authentication forms out of the index."
-        ]
-      },
-      {
-        "heading": "The order we did it in",
-        "paragraphs": [
-          "Identity first, then substance, then submission. We added the editorial policy and author bylines on every article, published eight articles built from first-hand work, removed thin pages from the sitemap, confirmed the live site actually served the new pages, and only then asked for a review. Submitting first and writing later wastes the review that matters.",
-          "One caution worth stating plainly. There is no guaranteed path from here to approval, and a site can still be declined for reasons it cannot see. What you can control is whether the site deserves to pass on its own merits, and whether a second review sees something different from the first."
-        ],
-        "bullets": [
-          "Ship the identity pages before the articles that rely on them.",
-          "Verify the deployed URL, not the local build.",
-          "Request the review once, after everything is live."
+          "Open an article from the examples page while signed out. Search the page for a complete sentence from the middle of a paragraph and inspect each match. Follow the article back to its listing and check whether the promised example, number or procedure is present. Finally, check the published URL after deployment. Repository changes and review eligibility alone cannot establish an approval outcome."
         ]
       }
     ],
-    "faq": [
-      {
-        "question": "How many articles does AdSense need before approving a site?",
-        "answer": "Google does not publish a number, and anyone quoting one is guessing. What matters more than the count is whether each article has a reason to exist and could only have been written by someone with direct experience. Ten substantial pieces beat forty thin ones."
-      },
-      {
-        "question": "Can I keep my product pages and still get approved?",
-        "answer": "Yes. A commercial site is allowed to sell. The issue is whether the readable, public part of the site offers something beyond sales copy. Keep the product pages, and give the crawler articles, documentation with real depth, and pages that identify who is behind the site."
-      },
-      {
-        "question": "Does removing pages hurt my rankings?",
-        "answer": "Removing pages that were thin, blocked, or empty usually helps. Those pages dilute the site and can drag quality signals down. Remove them from the sitemap and, where a page is gone for good, let it return a proper 404 or redirect it to the nearest useful page."
-      }
-    ]
+    "faq": []
   },
   {
     "slug": "serving-a-38mb-wasm-build",

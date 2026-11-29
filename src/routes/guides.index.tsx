@@ -75,41 +75,35 @@ const GUIDES = [
 
 const ENGINEERING = [
   {
-    to: "/blog/ai-agent-changed-live-site",
-    title: "What happens when an AI agent edits a live site",
-    blurb:
-      "A recorded walk through an agent changing production code, including how the change was verified afterwards.",
+    "to": "/blog/ai-agent-changed-live-site",
+    "title": "Review a homepage edit with a Black Whole checkpoint",
+    "blurb": "A worked review exercise using a headline change, a preview link and the published page."
   },
   {
-    to: "/blog/godot-web-export-bundle-size-2026",
-    title: "Godot 4 WebGL exports: real bundle sizes",
-    blurb:
-      "Measured export sizes and load times from an actual game build, not from documentation claims.",
+    "to": "/blog/godot-web-export-bundle-size-2026",
+    "title": "Measuring the files in a Godot web export",
+    "blurb": "Work out whether the engine, scene assets or network transfer accounts for the size of a game."
   },
   {
-    to: "/blog/npm-ci-build-failures-ai-platforms",
-    title: "Fixing npm ci lockfile failures",
-    blurb:
-      "Why AI-generated projects break reproducible installs, and the exact fix that survives a clean CI run.",
+    "to": "/blog/npm-ci-build-failures-ai-platforms",
+    "title": "Diagnosing a clean-install failure in Black Whole CI",
+    "blurb": "Follow the same install, type-check, regression and build steps used by the repository."
   },
   {
-    to: "/blog/serving-a-38mb-wasm-build",
-    title: "Serving a 38 MB wasm bundle without wrecking load",
-    blurb:
-      "Compression, caching and streaming decisions that made a large binary acceptable in production.",
+    "to": "/blog/why-ai-agents-lose-context",
+    "title": "What a Black Whole checkpoint remembers",
+    "blurb": "Understand the difference between restored files, conversation rows and saved agent memory."
   },
   {
-    to: "/blog/why-ai-agents-lose-context",
-    title: "Why coding agents forget your project",
-    blurb:
-      "Context loss as a mechanical problem: what falls out of the window first and how to structure work around it.",
+    "to": "/blog/adsense-low-value-content-ai-built-sites",
+    "title": "What we found in Black Whole’s public content review",
+    "blurb": "A page-level audit of repeated paragraphs, conflicting plan descriptions and the links readers follow."
   },
   {
-    to: "/blog/adsense-low-value-content-ai-built-sites",
-    title: "AdSense said low value content: what actually fixes it",
-    blurb:
-      "Our own review rejection, what we found when we audited the site properly, and the fixes that addressed causes rather than symptoms.",
-  },
+    "to": "/blog/serving-a-38mb-wasm-build",
+    "title": "Serving a 38 MB wasm bundle without wrecking page speed",
+    "blurb": "What a Godot WebGL export actually weighs, why the MIME type matters, how compression changes the numbers, and how to prove a deploy shipped the assets."
+  }
 ];
 
 function GuidesHub() {
