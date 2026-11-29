@@ -148,6 +148,7 @@ export async function classifyIntent(
   // before the toggle existed; the toggle itself is now the only signal that
   // should matter, so a continuation like this is treated as the real thing.
   buildContinuation = false,
+  inferenceModelId = "power",
 ): Promise<{ intent: IntentClass; confidence: number }> {
   const normalized = message.trim().toLowerCase();
   const explicitBuildIntent =
@@ -234,7 +235,7 @@ ${hasMention ? "Note: the user @mentioned a project, so questions about that pro
   try {
     const { getModelProvider } = await import("@/lib/ai-gateway.server");
     const { text } = await generateText({
-      model: getModelProvider("power"),
+      model: getModelProvider(inferenceModelId),
       system,
       prompt: message.slice(0, 2000),
     });

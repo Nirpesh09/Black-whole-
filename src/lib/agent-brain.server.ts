@@ -18,6 +18,7 @@ import {
   tokenReplyProvider,
 } from "./ai-gateway.server";
 import { isFableModelId } from "./fable-models";
+import { isOmniRouteModel } from "./omniroute-config.server";
 import { geminiModel } from "./agent-ai.server";
 import { assembleHtml, type GeneratedFile } from "./cosmic-agent.server";
 import { throwDescribedAiError } from "./ai-errors";
@@ -186,7 +187,7 @@ Existing files: ${opts.existingFiles?.length ? opts.existingFiles.join(", ") : "
     // the canned FALLBACK analysis below. When the caller supplied the
     // run's fallback chain, retry ONCE on its first provider before
     // giving up — this analysis shapes the whole build.
-    const fallback = (opts.fallbackModelIds ?? []).find(
+    const fallback = (isOmniRouteModel(opts.modelId) ? [] : (opts.fallbackModelIds ?? [])).find(
       (id) => !!id && id !== opts.modelId,
     );
     if (fallback) {
@@ -443,7 +444,7 @@ export async function buildPremiumSite(opts: {
   // loudly, exactly as before; an unresolvable FALLBACK id is skipped,
   // never fatal.
   const candidateIds: Array<string | undefined> = [];
-  for (const id of [opts.modelId, ...(opts.fallbackModelIds ?? [])]) {
+  for (const id of [opts.modelId, ...(isOmniRouteModel(opts.modelId) ? [] : (opts.fallbackModelIds ?? []))]) {
     if (id !== undefined && candidateIds.includes(id)) continue;
     candidateIds.push(id);
     if (candidateIds.length >= 3) break;
@@ -490,7 +491,7 @@ export async function buildPremiumSite(opts: {
     { id: "tokenreply", build: tokenReplyProvider },
   ];
   let lastLegAdded = false;
-  if (!isFableModelId(opts.modelId)) {
+  if (!isOmniRouteModel(opts.modelId) && !isFableModelId(opts.modelId)) {
     for (const leg of poolLastLegs) {
       if (resolvedProviders.some((p) => p.modelId === leg.id)) continue;
       let provider: ReturnType<typeof getModelProvider> | null = null;
@@ -506,7 +507,7 @@ export async function buildPremiumSite(opts: {
       break;
     }
   }
-  if (!lastLegAdded) {
+  if (!isOmniRouteModel(opts.modelId) && !lastLegAdded) {
     try {
       const flash = geminiModel("flash");
       if (!resolvedProviders.some((p) => p.provider === flash)) {
@@ -829,7 +830,7 @@ Return the corrected FULL content in fixedFiles for every file that needed a cha
   // ---- Power Mode: a second, independent refinement pass by Mistral Codestral. ----
   let refineNotes: string[] | undefined;
   let refineSkipped: string | undefined;
-  if (opts.powerMode) {
+  if (opts.powerMode && !isOmniRouteModel(opts.modelId)) {
     opts.onStage?.("refine", "running", "Codestral refinement pass");
     const { refineWithMistral } = await import("./power-mode.server");
     const refined = await refineWithMistral(files, { prompt: opts.prompt });

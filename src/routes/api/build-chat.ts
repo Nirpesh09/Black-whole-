@@ -9,6 +9,7 @@ import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
 import { detectOsKind, isOsBuild } from "@/lib/os-mode";
 import { OS_CONVERSATION_CONTEXT, OS_SYSTEM_PROMPT } from "@/lib/os-builder.server";
 import { guardianSecretOk } from "@/lib/guardian-auth.server";
+import { OMNIROUTE_MODEL_ID, omniRouteOnly, omniRouteConfig } from "@/lib/omniroute-config.server";
 import { hydratePoolKeys } from "@/lib/ai-pool-keys.server";
 import { GAME_SKILLS, getGameSkill } from "@/lib/game-skills";
 import {
@@ -766,6 +767,14 @@ export const Route = createFileRoute("/api/build-chat")({
           } catch {}
         }
         const isGameProject = !!gameRow || body.isGame === true;
+        const useOmniRoute = !isGameProject && omniRouteOnly(process.env);
+        if (useOmniRoute) {
+          try {
+            omniRouteConfig(process.env);
+          } catch {
+            return new Response("OmniRoute is not configured. Contact the site administrator.", { status: 503 });
+          }
+        }
 
         // Narrowing does not survive into the nested tool closures below, and the
         // machine runtime needs real strings rather than `string | undefined`.
@@ -787,7 +796,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const byokEnabled =
           (profileRow as { byok_enabled?: boolean } | null)?.byok_enabled === true;
         const routedBody =
-          !byokEnabled && isOwnKeyModel(body.model)
+          useOmniRoute || (!byokEnabled && isOwnKeyModel(body.model))
             ? { ...body, model: undefined }
             : body;
 
@@ -872,14 +881,14 @@ export const Route = createFileRoute("/api/build-chat")({
         // welded to it: a missing key, a 429 or a dead endpoint used to leave a
         // game run at 0% with no progress and no error the user could act on.
         const gameBrainKeyed = isGameProject && !!getNvidiaKey();
-        let modelId = gameBrainKeyed ? NVIDIA_GAME_MODEL_ID : routed.modelId;
+        let modelId = useOmniRoute ? OMNIROUTE_MODEL_ID : gameBrainKeyed ? NVIDIA_GAME_MODEL_ID : routed.modelId;
         // The run's ordered fallback chain: chain[0] IS the primary modelId;
         // later entries are only ever tried when the head provider fails
         // (the main-stream fallback loop and the brain's provider rotation
         // below). An empty router chain means every candidate was filtered
         // and modelId fell back to the default — a single-candidate chain.
         // Game runs never route: they serve on the NVIDIA game brain alone.
-        let runChain: string[] = routed.chain.length ? [...routed.chain] : [routed.modelId];
+        let runChain: string[] = useOmniRoute ? [OMNIROUTE_MODEL_ID] : routed.chain.length ? [...routed.chain] : [routed.modelId];
         if (gameBrainKeyed) {
           runChain = [NVIDIA_GAME_MODEL_ID, ...runChain.filter((id) => id !== NVIDIA_GAME_MODEL_ID)];
         }
@@ -888,7 +897,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // chat failed" and no reply. The built-in gateway model always answers.
         // Fable and own-key picks are excluded: they must never silently serve
         // on another provider.
-        if (!isFableModelId(runChain[0]) && !runChain.includes(BUILTIN_FALLBACK_MODEL)) {
+        if (!useOmniRoute && !isFableModelId(runChain[0]) && !runChain.includes(BUILTIN_FALLBACK_MODEL)) {
           runChain = [...runChain.slice(0, 9), BUILTIN_FALLBACK_MODEL];
         }
         let byokRelease: (() => void) | null = null;
@@ -916,7 +925,7 @@ export const Route = createFileRoute("/api/build-chat")({
           modelId = token;
           byokRelease = () => releaseByokKey(token);
         }
-        if (!isGameProject && byokEnabled && body.model?.startsWith("connection:")) {
+        if (!useOmniRoute && !isGameProject && byokEnabled && body.model?.startsWith("connection:")) {
           const [, connectionId, ...modelParts] = body.model.split(":");
           const wanted = modelParts.join(":");
           const { data: conn } = await supabase
@@ -960,6 +969,7 @@ export const Route = createFileRoute("/api/build-chat")({
         // shared-pool backends are open to every plan; only the gateway
         // classes keep their plan rules here.
         if (
+          !useOmniRoute &&
           !isGameProject &&
           !isOwnKeyModel(routedBody.model) &&
           !isPoolModelId(modelId) &&
@@ -1052,7 +1062,7 @@ export const Route = createFileRoute("/api/build-chat")({
         const routerSaysWork = routed.routeClass !== "ask";
         const { intent, confidence } = routerSaysWork
           ? { intent: "code_generation" as IntentClass, confidence: 0.99 }
-          : await classifyIntent(lastUserText, false, buildContinuation);
+          : await classifyIntent(lastUserText, false, buildContinuation, useOmniRoute ? OMNIROUTE_MODEL_ID : undefined);
         const intentLabel: Record<IntentClass, string> = {
           conversation: "conversation",
           real_action: "real_action",
@@ -2155,6 +2165,9 @@ export const Route = createFileRoute("/api/build-chat")({
               aspect?: string;
               purpose?: string;
             }) => {
+              if (useOmniRoute) {
+                return { ok: false, error: "Image generation is not configured for OmniRoute-only mode. Use an existing permitted asset instead." };
+              }
               const id = `img-${crypto.randomUUID().slice(0, 8)}`;
               emitStep({
                 id,
@@ -2309,7 +2322,7 @@ export const Route = createFileRoute("/api/build-chat")({
 
               let model;
               try {
-                model = geminiModel("flash");
+                model = useOmniRoute ? getModelProvider(OMNIROUTE_MODEL_ID) : geminiModel("flash");
               } catch {
                 model = getModelProvider(modelId);
               }
@@ -4058,7 +4071,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 // The client no longer sends a model or a power hint
                 // (chat-bar-only UI): refinement follows the mode the
                 // router resolved for this run.
-                const powerMode = findModel(modelId).refine === true;
+                const powerMode = !useOmniRoute && findModel(modelId).refine === true;
                 built = await buildPremiumSite({
                   prompt,
                   analysis,
@@ -4735,7 +4748,7 @@ export const Route = createFileRoute("/api/build-chat")({
             // first: the drain treats it as a finished run (no auto-continue
             // nudge — there is nothing to continue), and onFinish persists
             // the text as the assistant message like any other reply.
-            if (isOwner && isOwnModelId(body.model) && lastUserText.trim()) {
+            if (!useOmniRoute && isOwner && isOwnModelId(body.model) && lastUserText.trim()) {
               const answer = await runOwnModel(body.model, lastUserText);
               if (answer !== null) {
                 const label = `Answered by your own model — ${ownModelLabel(body.model)}`;

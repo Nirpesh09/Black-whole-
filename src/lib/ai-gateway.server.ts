@@ -1,3 +1,4 @@
+import { isOmniRouteModel, omniRouteConfig } from "./omniroute-config.server";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenAI } from "@ai-sdk/openai";
 import { DEFAULT_MODEL_ID, gatewayModelFor } from "./ai-models";
@@ -547,6 +548,16 @@ function googleFirstProvider(gatewayModelId: string) {
  * available key is used.
  */
 export function getModelProvider(model: AIModel = DEFAULT_MODEL_ID, coarenaKeyIndex?: number) {
+  if (isOmniRouteModel(model)) {
+    const cfg = omniRouteConfig(process.env);
+    return createOpenAICompatible({
+      name: "omniroute",
+      baseURL: cfg.baseURL,
+      apiKey: cfg.key,
+      supportsStructuredOutputs: true,
+      fetch: withIdleWatchdog(),
+    })(cfg.model);
+  }
   if (model === NVIDIA_GAME_MODEL_ID) {
     const nvidia = nvidiaGameProvider();
     if (nvidia) return nvidia;
@@ -712,6 +723,7 @@ export function getModelProviderOptions(
   model?: AIModel | null,
   reasoning: "standard" | "deep" | "expert" | "max" = "standard",
 ) {
+  if (isOmniRouteModel(model)) return undefined;
   if (isByok(model)) return undefined;
   if (model === NVIDIA_GAME_MODEL_ID) return undefined;
   const modelId = resolveGatewayModelId(model);

@@ -51,6 +51,7 @@ import {
   drainGuardianSecret,
   guardianSecretOk,
 } from "@/lib/guardian-auth.server";
+import { omniRouteOnly } from "@/lib/omniroute-config.server";
 import { classifyRoute, ROUTE_PRICES } from "@/lib/ai-router.server";
 import { isFableModelId } from "@/lib/fable-models";
 import {
@@ -1398,6 +1399,18 @@ export const Route = createFileRoute("/api/agent-background")({
             .eq("user_id", user.id)
             .maybeSingle();
           if (!project) return new Response("Project not found", { status: 404 });
+
+          // Normalize legacy picker values before credit reservation and drain
+          // creation, matching the Normal Agent's gateway-only routing.
+          if (omniRouteOnly(process.env) && body.isGame !== true) {
+            const { data: game, error: gameError } = await supabase
+              .from("games")
+              .select("id")
+              .eq("project_id", body.projectId)
+              .maybeSingle();
+            if (gameError) return err("project_type_unavailable", "Could not verify project type.", 503);
+            if (!game) body.model = undefined;
+          }
 
           const drainOptsBase = {
             cookie: request.headers.get("cookie"),
