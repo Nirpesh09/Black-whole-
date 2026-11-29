@@ -40,7 +40,11 @@ describe("OmniRoute SDK transport (mock gateway)", () => {
         created: 1,
         model,
         choices: [
-          { index: 0, message: { role: "assistant", content: "Gateway works" }, finish_reason: "stop" },
+          {
+            index: 0,
+            message: { role: "assistant", content: "Gateway works" },
+            finish_reason: "stop",
+          },
         ],
         usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 },
       });

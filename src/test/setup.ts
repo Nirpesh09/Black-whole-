@@ -2,7 +2,7 @@ import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
 // jsdom has no matchMedia; components branch on it for reduced motion.
-if (!window.matchMedia) {
+if (typeof window !== "undefined" && !window.matchMedia) {
   window.matchMedia = ((query: string) => ({
     matches: false,
     media: query,
@@ -15,4 +15,6 @@ if (!window.matchMedia) {
   })) as unknown as typeof window.matchMedia;
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+  if (typeof document !== "undefined") cleanup();
+});
