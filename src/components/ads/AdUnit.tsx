@@ -20,6 +20,7 @@
 import { useEffect, useRef, useState } from "react";
 import { hasAdConsent, getConsentLevel } from "@/components/ads/CookieBanner";
 import { useAdVisibility } from "@/hooks/use-ad-visibility";
+import { adSenseScriptSrc } from "@/lib/adsense";
 import {
   AD_PROVIDER,
   CUSTOM_AD_GLOBAL,
@@ -40,6 +41,7 @@ interface AdUnitProps {
   style?: React.CSSProperties;
   /** If true, renders a labelled placeholder in development when AdSense isn't loaded. */
   showDevPlaceholder?: boolean;
+  publisherArticle?: boolean;
 }
 
 const FORMAT_STYLES: Record<AdFormat, React.CSSProperties> = {
@@ -66,6 +68,7 @@ export function AdUnit({
   className = "",
   style,
   showDevPlaceholder = true,
+  publisherArticle = false,
 }: AdUnitProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [consent, setConsent] = useState<boolean>(hasAdConsent());
@@ -104,7 +107,14 @@ export function AdUnit({
 
   // Push ad once consent is granted and the AdSense script is loaded
   useEffect(() => {
-    if (!showAds || !consent || pushedRef.current) return;
+    if (AD_PROVIDER !== "adsense" || !publisherArticle || !showAds || !consent || pushedRef.current) return;
+    if (!document.querySelector('script[src*="adsbygoogle.js"]')) {
+      const script = document.createElement("script");
+      script.src = adSenseScriptSrc();
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      document.head.appendChild(script);
+    }
 
     const push = () => {
       if (!ref.current) return;
@@ -136,7 +146,7 @@ export function AdUnit({
     }
   }, [consent, showAds]);
 
-  if (!showAds) return null;
+  if (!showAds || (AD_PROVIDER === "adsense" && !publisherArticle)) return null;
   if (AD_PROVIDER === "none") return null;
 
   // Custom network: a plain container the remote loader fills in place.

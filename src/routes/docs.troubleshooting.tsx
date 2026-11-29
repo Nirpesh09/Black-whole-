@@ -96,10 +96,10 @@ function Troubleshooting() {
 
       <H2 id="preview">The preview is blank or looks broken</H2>
       <OL>
-        <li>Wait for the build to finish — the preview only fills in once files exist.</li>
-        <li>Reload the page; a stale preview frame occasionally needs a refresh.</li>
-        <li>If a step failed, fix that first — a half-written build renders as a blank or partial page.</li>
-        <li>Ask the agent directly: "the preview is blank, check the page for errors".</li>
+        <li><strong>The split preview has never opened.</strong> A new Studio project starts in chat. Read the last verification step. If it failed, expand its result and ask for a repair using that error before starting another build.</li>
+        <li><strong>The preview opened but nothing renders.</strong> On desktop, open the browser developer tools, select the preview frame in Console and reload. Copy the first error and the filename into Studio. Remove any tokens or personal data before sharing.</li>
+        <li><strong>Only one asset is missing.</strong> In Network, reload and select the failed request. A 404 for an image usually means the requested path differs from the saved filename. Compare its capitalization and extension in Files.</li>
+        <li><strong>The page renders but an action fails.</strong> Give the agent a repeatable check, for example “At mobile width, tap Menu, then About. The menu stays open and covers the page. Change the navigation component and verify that sequence.”</li>
       </OL>
 
       <H2 id="publishing">Publishing problems</H2>
