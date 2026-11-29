@@ -16,13 +16,20 @@ export function omniRouteConfig(env: Env) {
   const key = env.OMNIROUTE_GATEWAY_KEY?.trim();
   const model = env.OMNIROUTE_FREE_COMBO?.trim();
   if (!raw || !key || !model || model.toLowerCase() === "auto") {
-    throw new Error("Configure OmniRoute URL, gateway authentication, and an explicit free-only combo.");
+    throw new Error(
+      "Configure OmniRoute URL, gateway authentication, and an explicit free-only combo.",
+    );
   }
   const url = new URL(raw);
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if ((url.protocol !== "https:" && !(url.protocol === "http:" && local)) ||
-      url.username || url.password || url.search || url.hash ||
-      url.pathname.replace(/\/+$/, "") !== "/v1") {
+  if (
+    (url.protocol !== "https:" && !(url.protocol === "http:" && local)) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.pathname.replace(/\/+$/, "") !== "/v1"
+  ) {
     throw new Error("OmniRoute requires a trusted HTTPS /v1 endpoint (HTTP only on loopback).");
   }
   return { baseURL: url.toString().replace(/\/+$/, ""), key, model };

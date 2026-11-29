@@ -11,7 +11,11 @@ const end = source.indexOf("                // Fable (Ultra) spend:", start);
 if (start < 0 || end < 0) throw new Error("Superagent stream block not found");
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 const executeBlock = new AsyncFunction(
-  "result", "writer", "fablePicked", "fableFailureAnswer", "state",
+  "result",
+  "writer",
+  "fablePicked",
+  "fableFailureAnswer",
+  "state",
   `let sentStart = false;
    let lastRawStreamError = null;
    let lastStreamErrorMessage = null;
@@ -48,22 +52,37 @@ async function runProvider(partial: boolean, throws: boolean) {
     onError: () => "Terminal failure",
   });
   const chunks: UIMessageChunk[] = [];
-  for await (const chunk of stream) chunks.push(chunk);
-  const text = chunks.filter((c) => c.type === "text-delta").map((c) => c.delta).join("");
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const text = chunks
+    .filter((c) => c.type === "text-delta")
+    .map((c) => c.delta)
+    .join("");
   return { chunks, text, state, fableFailureAnswer };
 }
 
 describe("Superagent partial-output recovery", () => {
-  it.each([false, true])("preserves partial output and surfaces a terminal notice (throws=%s)", async (throws) => {
-    const { chunks, text, state, fableFailureAnswer } = await runProvider(true, throws);
-    expect(text).toContain("Partial answer");
-    expect(text).toContain("interrupted and may be incomplete");
-    expect(text).toContain("Please retry");
-    expect(chunks.filter((c) => c.type === "text-start")).toHaveLength(2);
-    expect(chunks.filter((c) => c.type === "error")).toHaveLength(0);
-    expect(state.outcome).toBe("failed");
-    expect(fableFailureAnswer).not.toHaveBeenCalled();
-  });
+  it.each([false, true])(
+    "preserves partial output and surfaces a terminal notice (throws=%s)",
+    async (throws) => {
+      const { chunks, text, state, fableFailureAnswer } = await runProvider(true, throws);
+      expect(text).toContain("Partial answer");
+      expect(text).toContain("interrupted and may be incomplete");
+      expect(text).toContain("Please retry");
+      expect(chunks.filter((c) => c.type === "text-start")).toHaveLength(2);
+      expect(chunks.filter((c) => c.type === "error")).toHaveLength(0);
+      expect(state.outcome).toBe("failed");
+      expect(fableFailureAnswer).not.toHaveBeenCalled();
+    },
+  );
 
   it("keeps failures before text eligible for the existing candidate fallback", async () => {
     const { chunks, text, state } = await runProvider(false, false);

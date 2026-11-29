@@ -23,13 +23,20 @@ describe("OmniRoute Normal Agent configuration", () => {
     });
   });
   it("rejects missing credentials and unrestricted auto routing", () => {
-    expect(() => omniRouteConfig({...valid, OMNIROUTE_GATEWAY_KEY: ""})).toThrow();
-    expect(() => omniRouteConfig({...valid, OMNIROUTE_FREE_COMBO: "auto"})).toThrow();
+    expect(() => omniRouteConfig({ ...valid, OMNIROUTE_GATEWAY_KEY: "" })).toThrow();
+    expect(() => omniRouteConfig({ ...valid, OMNIROUTE_FREE_COMBO: "auto" })).toThrow();
   });
   it("rejects insecure or malformed endpoints", () => {
-    for (const url of ["http://gateway.example.com/v1", "https://u:p@gateway.example.com/v1", "https://gateway.example.com/v1?secret=x", "https://gateway.example.com/api"]) {
-      expect(() => omniRouteConfig({...valid, OMNIROUTE_BASE_URL: url})).toThrow();
+    for (const url of [
+      "http://gateway.example.com/v1",
+      "https://u:p@gateway.example.com/v1",
+      "https://gateway.example.com/v1?secret=x",
+      "https://gateway.example.com/api",
+    ]) {
+      expect(() => omniRouteConfig({ ...valid, OMNIROUTE_BASE_URL: url })).toThrow();
     }
-    expect(omniRouteConfig({...valid, OMNIROUTE_BASE_URL: "http://127.0.0.1:20128/v1"}).baseURL).toBe("http://127.0.0.1:20128/v1");
+    expect(
+      omniRouteConfig({ ...valid, OMNIROUTE_BASE_URL: "http://127.0.0.1:20128/v1" }).baseURL,
+    ).toBe("http://127.0.0.1:20128/v1");
   });
 });
