@@ -177,7 +177,7 @@ function PricingPage() {
                 >
                   Get started free
                 </Link>
-              ) : active || (owner && plan.id !== "free") ? (
+              ) : active || owner ? (
                 <button
                   disabled
                    className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 font-semibold text-white"
