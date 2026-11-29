@@ -1,11 +1,11 @@
-// @vitest-environment node
 import { readFileSync } from "node:fs";
 import { createUIMessageStream, type UIMessageChunk } from "ai";
+import { ScriptTarget, transpileModule } from "typescript";
 import { describe, expect, it, vi } from "vitest";
 
 // Execute the route's actual forwarding/failure block with deterministic
 // provider streams. No network, account changes, or inference charges.
-const source = readFileSync(new URL("../../routes/api/superagent-chat.ts", import.meta.url), "utf8");
+const source = readFileSync("src/routes/api/superagent-chat.ts", "utf8");
 const start = source.indexOf("                let sawText = false;");
 const end = source.indexOf("                // Fable (Ultra) spend:", start);
 if (start < 0 || end < 0) throw new Error("Superagent stream block not found");
@@ -25,7 +25,7 @@ const executeBlock = new AsyncFunction(
      writer.write({ type: "text-delta", id, delta: text });
      writer.write({ type: "text-end", id });
    };
-   try { ${source.slice(start, end)} }
+   try { ${transpileModule(source.slice(start, end), { compilerOptions: { target: ScriptTarget.ES2022 } }).outputText} }
    finally { state.outcome = superagentOutcome; }`,
 );
 
