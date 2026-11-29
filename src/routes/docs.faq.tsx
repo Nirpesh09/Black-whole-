@@ -26,7 +26,7 @@ export const Route = createFileRoute("/docs/faq")({
 const QA: { q: string; a: string }[] = [
   {
     q: "What is Black Whole AI?",
-    a: "Black Whole AI (blackwhole.online) is a free AI website builder and vibe coding tool. You describe your idea in plain English, and an autonomous agent plans the site, writes all the code, and publishes a live website in seconds. It is one of the leading tools in the vibe coding space alongside Lovable, Bolt, and v0, with a free plan to get started.",
+    a: "Black Whole is a website builder with a free plan. Describe the site you need, review the generated project in the workspace and publish when you are ready.",
   },
   {
     q: "What is vibe coding?",
@@ -42,11 +42,11 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "Can I really use Black Whole for free?",
-    a: "Yes. A free account comes with a monthly credit allowance that covers real builds, and it includes the whole editor, checkpoints, publishing, and custom domains. Pro adds more credits and the hosted Power and Max modes.",
+    a: "Yes. Free includes monthly build credits, checkpoints and publishing to a Black Whole subdomain. The pricing page lists custom-domain support and allowances for each plan.",
   },
   {
     q: "How much does a build cost?",
-    a: "It depends on the kind of work. A small edit uses a fraction of the credits a full build does, and your usage page lists what each run cost. The capacity that serves a run is chosen for you, so you never pay more for the same job.",
+    a: "The charge depends on the run type. See Credits and plans for the current rates and Usage for the cost of a completed run.",
   },
   {
     q: "Can I use my own domain?",

@@ -85,22 +85,19 @@ const GROUPS: { group: string; items: Item[] }[] = [
       {
         q: "Why do different actions cost different amounts?",
         a: [
-          "Credits track real computation rather than clicks. A conversational reply — asking a question, confirming something, a short clarification — costs nothing, because it is cheap for us and charging for it would make you reluctant to talk to the agent, which makes results worse. An action that changes files costs one credit. Generating a complete site costs three, because it runs the analysis, generation and review passes across many files.",
-          "The practical consequence is that you should talk freely and build deliberately. Ask as many questions as you like before committing to a build.",
+          "Questions and small edits use fewer build credits than generating a site. The Credits and plans guide lists each run type. Check Usage after a run to see the charge against your allowance.",
         ],
       },
       {
         q: "What do I get on the free plan?",
         a: [
-          "Enough to build and publish several real sites and decide whether the tool suits you, without a card. Free accounts use the standard model tier, which is capable and fast. The paid plan adds a larger monthly credit allowance, access to the frontier model tier for harder or more nuanced briefs, and higher priority when the build queue is busy.",
-          "Free accounts may also connect their own provider API keys and use those instead of our credits, in which case you pay your provider directly and Black Whole charges you nothing for the generation.",
+          "Free includes a monthly build-credit allowance, the project editor and publishing to a Black Whole subdomain. Compare current allowances and domain support on the pricing page.",
         ],
       },
       {
-        q: "How do I cancel, and what happens to my sites?",
+        q: "Do Pro and Premium renew automatically?",
         a: [
-          "Cancel from the settings page at any time; there is no retention call and no cancellation form. You keep access to the paid tier until the end of the period you already paid for, then the account reverts to the free plan.",
-          "Cancelling does not delete anything. Your projects, generated files and published sites remain exactly as they are. Only the allowance and the frontier model tier change.",
+          "Pro and Premium are one-time purchases for one month. When the paid period ends, the account returns to Free. Purchased top-up credits carry over.",
         ],
       },
     ],
