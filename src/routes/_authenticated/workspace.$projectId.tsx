@@ -75,10 +75,11 @@ import { OsDeviceFrame, OsFrameToggle } from "@/components/os/OsDeviceFrame";
 export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { fresh?: boolean; template?: string; game?: string } => ({
+  ): { fresh?: boolean; template?: string; game?: string; panel?: "github" | "publish" } => ({
     fresh: s.fresh === true || s.fresh === "true",
     template: typeof s.template === "string" ? s.template : undefined,
     game: typeof s.game === "string" ? s.game : undefined,
+    panel: s.panel === "github" || s.panel === "publish" ? s.panel : undefined,
   }),
   // The project is fetched BEFORE the route mounts: opening a project used to
   // mount an empty workspace shell ("Loading…", no preview) while the project
@@ -111,7 +112,7 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId")({
 
 function Workspace() {
   const { projectId } = Route.useParams();
-  const { fresh, template: templateId, game: gameParam } = Route.useSearch();
+  const { fresh, template: templateId, game: gameParam, panel } = Route.useSearch();
   const gameMode = gameParam === "true";
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -136,9 +137,9 @@ function Workspace() {
   const [activityParts, setActivityParts] = useState<unknown[]>([]);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const [focusMode, setFocusMode] = useState<"split" | "chat" | "preview">("chat");
-  const [githubOpen, setGithubOpen] = useState(false);
+  const [githubOpen, setGithubOpen] = useState(panel === "github");
   const [previewFull, setPreviewFull] = useState(false);
-  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(panel === "publish");
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
@@ -472,16 +473,16 @@ function Workspace() {
             projectName={projectQ.data?.name}
             onAgentRequest={(text) => setXrayRequest({ text, nonce: Date.now() })}
           />
-          <Link
-            to="/workspace/$projectId/settings"
-            params={{ projectId }}
-            title="Project settings"
-          >
-            <Button type="button" variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm">
+            <Link
+              to="/workspace/$projectId/settings"
+              params={{ projectId }}
+              aria-label="Project settings"
+            >
               <Settings className="h-4 w-4" />
               <span className="hidden lg:inline">Settings</span>
-            </Button>
-          </Link>
+            </Link>
+          </Button>
           <UserMenu />
         </div>
       </header>

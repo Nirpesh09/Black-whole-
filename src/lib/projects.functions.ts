@@ -196,6 +196,25 @@ export const getMessages = createServerFn({ method: "GET" })
     })) as NonNullable<typeof messages>;
   });
 
+export const renameProject = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { projectId: string; name: string }) =>
+    z.object({ projectId: z.string().uuid(), name: z.string().trim().min(1).max(60) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: project, error } = await supabase
+      .from("projects")
+      .update({ name: data.name })
+      .eq("id", data.projectId)
+      .eq("user_id", userId)
+      .select("name")
+      .maybeSingle();
+    if (error) throw new Error("Could not save the project name.");
+    if (!project) throw new Error("Only the project owner can rename it.");
+    return project;
+  });
+
 export const deleteProject = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))

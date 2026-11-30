@@ -1,12 +1,12 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Users, BarChart3, Database, KeyRound, Rocket, Plug, Search,
   Globe, Lock, ChevronLeft, Loader2, Check, X, Plus, Trash2,
-  Eye, EyeOff, Copy, Crown, Sparkles, LogIn, Zap, CircleCheck,
+  Eye, EyeOff, Copy, Crown, Sparkles, LogIn, Zap, CircleCheck, FolderCog, Github, History,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { useMe } from "@/hooks/use-me";
 import { useSubscription } from "@/hooks/useSubscription";
 import {
   listSecrets, addSecret, deleteSecret,
-  listConfigs, upsertConfig, deleteConfig,
+  listConfigs, upsertConfig,
 } from "@/lib/project-secrets.functions";
 import { listAppUsers } from "@/lib/project-users.functions";
 import { getSiteVisitors } from "@/lib/site-analytics.functions";
@@ -22,8 +22,18 @@ import {
   getIntegrationStatus, saveIntegrationKey, disconnectIntegration,
 } from "@/lib/integration-keys.functions";
 import { INTEGRATIONS, type IntegrationDef } from "@/lib/integration-catalog";
+import { getProject, renameProject } from "@/lib/projects.functions";
+import { HistoryPanel } from "@/components/workspace/HistoryPanel";
 
 export const Route = createFileRoute("/_authenticated/workspace/$projectId_/settings")({
+  validateSearch: ({ section }: Record<string, unknown>): { section?: SectionId } => ({
+    section: SECTIONS.find((item) => item.id === section)?.id,
+  }),
+  loader: async ({ params }) => {
+    const project = await getProject({ data: { id: params.projectId } });
+    if (!project) throw notFound();
+    return { project };
+  },
   head: () => ({ meta: [
     { title: "Project Settings — Black Whole" },
     { name: "description", content: "Manage users, analytics, integrations, secrets, domains and publishing for your Black Whole project." },
@@ -37,9 +47,12 @@ export const Route = createFileRoute("/_authenticated/workspace/$projectId_/sett
 
 type SectionId =
   | "users" | "analytics" | "database" | "auth" | "publish"
-  | "integrations" | "seo" | "domains" | "secrets";
+  | "integrations" | "seo" | "domains" | "secrets" | "general" | "git" | "history";
 
 const SECTIONS: { id: SectionId; label: string; icon: typeof Users }[] = [
+  { id: "general", label: "General", icon: FolderCog },
+  { id: "git", label: "GitHub", icon: Github },
+  { id: "history", label: "Version history", icon: History },
   { id: "users", label: "Users", icon: Users },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "database", label: "Database", icon: Database },
@@ -53,8 +66,19 @@ const SECTIONS: { id: SectionId; label: string; icon: typeof Users }[] = [
 
 function ProjectSettingsPage() {
   const { projectId } = Route.useParams();
-  const [section, setSection] = useState<SectionId>("users");
-  const navigate = useNavigate();
+  const { section = "general" } = Route.useSearch();
+  const { project: initialProject } = Route.useLoaderData();
+  const { data: project } = useQuery({
+    queryKey: ["project", projectId],
+    queryFn: () => getProject({ data: { id: projectId } }),
+    initialData: initialProject,
+  });
+  const { data: me } = useMe();
+  const isProjectOwner = !!project && me?.userId === project.user_id;
+  const [filter, setFilter] = useState("");
+  const sections = SECTIONS.filter((item) =>
+    item.label.toLowerCase().includes(filter.trim().toLowerCase()),
+  );
 
   return (
     <div className="min-h-screen bg-[#0a0a0c] text-white">
@@ -69,30 +93,71 @@ function ProjectSettingsPage() {
         <h1 className="text-base font-semibold">Project settings</h1>
       </header>
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
-        <nav className="w-full shrink-0 lg:w-56">
-          <div className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-            {SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setSection(s.id)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition ${
-                  section === s.id
+        <nav aria-label="Project settings sections" className="w-full shrink-0 lg:w-56">
+          <div className="relative mb-3">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-zinc-500" />
+            <Input
+              type="search"
+              aria-label="Find a project setting"
+              placeholder="Find a setting"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              className="border-white/10 bg-white/5 pl-9"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
+            {sections.map((item) => (
+              <Link
+                key={item.id}
+                to="/workspace/$projectId/settings"
+                params={{ projectId }}
+                search={{ section: item.id }}
+                aria-current={section === item.id ? "page" : undefined}
+                className={`flex min-w-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition ${
+                  section === item.id
                     ? "bg-white/10 font-medium text-white"
                     : "text-zinc-400 hover:bg-white/5 hover:text-white"
                 }`}
               >
-                <s.icon className="h-4 w-4" />
-                {s.label}
-              </button>
+                <item.icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                {item.label}
+              </Link>
             ))}
           </div>
+          {!sections.length && (
+            <p role="status" className="px-3 py-2 text-sm text-zinc-400">No settings match your search.</p>
+          )}
         </nav>
         <main className="min-w-0 flex-1">
+          {section === "general" && project && (
+            <GeneralSection key={projectId} project={project} canRename={isProjectOwner} />
+          )}
+          {section === "git" && (
+            <div>
+              <SectionHead title="GitHub" desc="Link a repository, sync files, and manage pull requests." />
+              <p className="mb-3 text-sm text-zinc-300">
+                {project?.github_repo ?? "No repository linked"}
+              </p>
+              <Button asChild variant="outline">
+                <Link to="/workspace/$projectId" params={{ projectId }} search={{ panel: "github" }}>
+                  <Github className="h-4 w-4" /> Open GitHub controls
+                </Link>
+              </Button>
+            </div>
+          )}
+          {section === "history" && (
+            <div>
+              <SectionHead title="Version history" desc="Review checkpoints and restore an earlier version." />
+              <HistoryPanel key={projectId} projectId={projectId} />
+            </div>
+          )}
           {section === "users" && <UsersSection projectId={projectId} />}
           {section === "analytics" && <AnalyticsSection projectId={projectId} />}
           {section === "database" && <DatabaseSection projectId={projectId} />}
           {section === "auth" && <AuthSection projectId={projectId} />}
-          {section === "publish" && <PublishSection projectId={projectId} />}
+          {section === "publish" && (
+            <PublishSection key={projectId} projectId={projectId} canPublish={isProjectOwner && !!project?.preview_html} />
+          )}
           {section === "integrations" && <IntegrationsSection />}
           {section === "seo" && <SeoSection projectId={projectId} />}
           {section === "domains" && <DomainsSection projectId={projectId} />}
@@ -127,6 +192,65 @@ function SectionHead({ title, desc }: { title: string; desc: string }) {
     <div className="mb-5">
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mt-1 text-sm text-zinc-500">{desc}</p>
+    </div>
+  );
+}
+
+function GeneralSection({
+  project, canRename,
+}: {
+  project: NonNullable<Awaited<ReturnType<typeof getProject>>>;
+  canRename: boolean;
+}) {
+  const qc = useQueryClient();
+  const renameFn = useServerFn(renameProject);
+  const [draft, setDraft] = useState<string | null>(null);
+  const name = draft ?? project.name;
+  const normalizedName = name.trim();
+  const rename = useMutation({
+    mutationFn: () => renameFn({ data: { projectId: project.id, name: normalizedName } }),
+    onSuccess: (updated) => {
+      qc.setQueryData<typeof project>(["project", project.id], (current) =>
+        current ? { ...current, name: updated.name } : current,
+      );
+      void qc.invalidateQueries({ queryKey: ["project", project.id] });
+      void qc.invalidateQueries({ queryKey: ["projects"] });
+      setDraft(null);
+      toast.success("Project name saved.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const canSave = canRename && !!normalizedName && normalizedName !== project.name && !rename.isPending;
+
+  return (
+    <div>
+      <SectionHead title="General" desc="Manage how this project appears in your workspace." />
+      <form
+        className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canSave) rename.mutate();
+        }}
+      >
+        <label htmlFor="project-display-name" className="block text-sm font-medium">Project name</label>
+        <Input
+          id="project-display-name"
+          value={name}
+          onChange={(event) => setDraft(event.target.value)}
+          readOnly={!canRename || rename.isPending}
+          maxLength={60}
+          required
+          className="max-w-md border-white/10 bg-white/5"
+        />
+        <p className="text-xs text-zinc-400">
+          {canRename ? "This name appears in the workspace and project list." : "The project owner can edit this name."}
+        </p>
+        {canRename && (
+          <Button type="submit" size="sm" disabled={!canSave}>
+            {rename.isPending ? "Saving…" : "Save name"}
+          </Button>
+        )}
+      </form>
     </div>
   );
 }
@@ -525,49 +649,45 @@ function AuthSection({ projectId }: { projectId: string }) {
 }
 
 // ─── Publish ────────────────────────────────────────────────────────────────
-function PublishSection({ projectId }: { projectId: string }) {
+function PublishSection({ projectId, canPublish }: { projectId: string; canPublish: boolean }) {
   const listFn = useServerFn(listConfigs);
   const upsertFn = useServerFn(upsertConfig);
   const qc = useQueryClient();
-  const [visibility, setVisibility] = useState<"public" | "unlisted">("public");
-  const [saving, setSaving] = useState(false);
-
-  const { data } = useQuery({
+  const configs = useQuery({
     queryKey: ["project-configs", projectId],
     queryFn: () => listFn({ data: { projectId } }),
   });
-  const configs = ((data as any)?.configs ?? []) as { key: string; value: string }[];
-
-  useEffect(() => {
-    const v = configs.find((c) => c.key === "VISIBILITY")?.value;
-    if (v === "unlisted" || v === "public") setVisibility(v);
-  }, [data]);
-
-  const saveVisibility = async (v: "public" | "unlisted") => {
-    setVisibility(v);
-    setSaving(true);
-    try {
-      await upsertFn({ data: { projectId, key: "VISIBILITY", value: v } });
-      qc.invalidateQueries({ queryKey: ["project-configs", projectId] });
-      toast.success(v === "public" ? "Public — listed in the showcase once published." : "Unlisted — hidden from the showcase, reachable by link.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const visibility = configs.data?.configs.find((config) => config.key === "VISIBILITY")?.value === "unlisted"
+    ? "unlisted"
+    : "public";
+  const saveVisibility = useMutation({
+    mutationFn: (value: "public" | "unlisted") =>
+      upsertFn({ data: { projectId, key: "VISIBILITY", value } }),
+    onSuccess: async (_, value) => {
+      await qc.invalidateQueries({ queryKey: ["project-configs", projectId] });
+      toast.success(value === "public"
+        ? "Public — listed in the showcase once published."
+        : "Unlisted — hidden from the showcase, reachable by link.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
 
   return (
     <div>
       <SectionHead title="Publish" desc="Control how your site goes live." />
       <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
         <p className="text-sm font-medium">Visibility</p>
+        {configs.isError && (
+          <p role="alert" className="mt-2 text-sm text-red-300">Could not load the current visibility.</p>
+        )}
         <div className="mt-3 flex gap-2">
           {(["public", "unlisted"] as const).map((v) => (
             <button
               key={v}
-              onClick={() => void saveVisibility(v)}
-              disabled={saving}
+              type="button"
+              onClick={() => saveVisibility.mutate(v)}
+              disabled={!configs.isSuccess || saveVisibility.isPending || v === visibility}
+              aria-pressed={v === visibility}
               className={`rounded-lg border px-4 py-2 text-sm capitalize transition ${
                 visibility === v ? "border-white bg-white/10 text-white" : "border-white/10 text-zinc-400 hover:border-white/25"
               }`}
@@ -578,19 +698,17 @@ function PublishSection({ projectId }: { projectId: string }) {
         </div>
       </div>
       <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-        <p className="text-sm font-medium">Republish</p>
-        <p className="mt-1 text-xs text-zinc-500">Push the latest build live to the same address.</p>
-        <Button
-          size="sm"
-          className="mt-3"
-          onClick={() => {
-            void askAgent(projectId, "Republish this app to its live address now and confirm the live URL.").then((ok) =>
-              toast.success(ok ? "Agent is republishing your app." : "Could not reach the agent — try from the workspace chat."),
-            );
-          }}
-        >
-          <Rocket className="h-3.5 w-3.5" /> Publish now
-        </Button>
+        <p className="text-sm font-medium">Publish a build</p>
+        <p className="mt-1 text-xs text-zinc-400">Open the workspace publishing dialog to review the address and release the latest build.</p>
+        {canPublish ? (
+          <Button size="sm" className="mt-3" asChild>
+            <Link to="/workspace/$projectId" params={{ projectId }} search={{ panel: "publish" }}>
+              <Rocket className="h-3.5 w-3.5" /> Open publishing
+            </Link>
+          </Button>
+        ) : (
+          <p className="mt-3 text-xs text-zinc-400">An owner can publish once a build is available.</p>
+        )}
       </div>
     </div>
   );
@@ -644,7 +762,7 @@ function IntegrationsSection() {
 
   return (
     <div>
-      <SectionHead title="Integrations" desc="Browse services and connect in one click. Keys are encrypted." />
+      <SectionHead title="Integrations" desc="Manage services connected to your Black Whole account. Keys are encrypted." />
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search integrations…" className="mb-5 bg-white/5" />
       {cats.map((cat) => (
         <div key={cat} className="mb-6">

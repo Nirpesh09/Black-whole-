@@ -5269,7 +5269,8 @@ export const Route = createFileRoute("/api/build-chat")({
                         .from("projects")
                         .update({ name: newName })
                         .eq("id", projectId)
-                        .eq("user_id", userId);
+                        .eq("user_id", userId)
+                        .eq("name", "New Project");
                     }
                   } catch {
                     /* naming is best-effort */
