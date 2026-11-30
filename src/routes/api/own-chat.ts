@@ -96,12 +96,6 @@ export const Route = createFileRoute("/api/own-chat")({
         sweepRateLimitBuckets();
         const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "own-chat" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
-        // Same visitor gate as the other chat routes: a signed-in session
-        // with a verified cookie passes; a limited session must present a
-        // valid Turnstile token per request.
-        const { assertVisitorAllowed } = await import("@/lib/site-gate.server");
-        const visitorBlock = await assertVisitorAllowed(request);
-        if (visitorBlock) return visitorBlock;
         const raw = await readJsonBody<unknown>(request);
         if (!raw.ok) return raw.response;
         const parsed = ownChatBodySchema.safeParse(raw.body);

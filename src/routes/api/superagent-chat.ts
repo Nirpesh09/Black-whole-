@@ -156,11 +156,6 @@ export const Route = createFileRoute("/api/superagent-chat")({
         }
         const verdict = await checkRateLimitShared(request, { limit: 10, windowMs: 60_000, scope: "superagent-chat" });
         if (!verdict.ok) return rateLimited(verdict.retryAfterMs);
-        // Visitors on a limited (unverified) gate session must present a valid
-        // Turnstile token per request.
-        const { assertVisitorAllowed } = await import("@/lib/site-gate.server");
-        const visitorBlock = await assertVisitorAllowed(request);
-        if (visitorBlock) return visitorBlock;
         const raw = await readJsonBody<unknown>(request);
         if (!raw.ok) return raw.response;
         const parsed = superagentBodySchema.safeParse(raw.body);

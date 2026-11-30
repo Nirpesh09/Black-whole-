@@ -17,8 +17,3 @@ export const verifySiteVisitor = createServerFn({ method: "POST" })
     const gate = await import("./site-gate.server");
     return gate.verifySiteVisitor(data);
   });
-
-export const grantLimitedAccess = createServerFn({ method: "POST" }).handler(async () => {
-  const gate = await import("./site-gate.server");
-  return gate.grantLimitedAccess();
-});
