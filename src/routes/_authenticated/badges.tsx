@@ -33,8 +33,10 @@ function BadgesPage() {
     queryFn: () => fetchState(),
   });
 
-  const earned = data?.badges.filter((b) => b.earned).length ?? 0;
-  const total = data?.badges.length ?? 0;
+  // The owner badge is one-of-a-kind: only its holder ever sees it listed.
+  const badges = (data?.badges ?? []).filter((b) => b.badge.tier !== "owner" || b.earned);
+  const earned = badges.filter((b) => b.earned).length;
+  const total = badges.length;
 
   return (
     <div className="min-h-screen bg-background">
@@ -78,7 +80,7 @@ function BadgesPage() {
           </div>
         ) : (
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data?.badges.map(({ badge, earned: got, progress, target, earnedAt }) => {
+            {badges.map(({ badge, earned: got, progress, target, earnedAt }) => {
               const pct = target > 0 ? Math.min(100, Math.round((progress / target) * 100)) : 0;
               return (
                 <article

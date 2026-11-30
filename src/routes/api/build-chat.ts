@@ -4,6 +4,7 @@
 // something breaks, fixes it and re-runs until it passes. Every step, command and
 // diff is streamed to the UI, and nothing is ever reported as done unless a tool
 // result confirms it.
+import { compactAgentHistory } from "@/lib/history-compact";
 import { createFileRoute } from "@tanstack/react-router";
 import { detectGameDimension, THREE_VENDOR_PATH } from "@/lib/game-mode";
 import { detectOsKind, isOsBuild } from "@/lib/os-mode";
@@ -4841,7 +4842,7 @@ export const Route = createFileRoute("/api/build-chat")({
                 withoutEmptyTurns<ModelMessage>(
                   pairToolCalls<ModelMessage>(
                     await convertToModelMessages(
-                      sanitizeHistory(messages, Object.keys(tools).length > 0).slice(-30),
+                      sanitizeHistory(compactAgentHistory(messages), Object.keys(tools).length > 0),
                     ),
                   ),
                 ),
@@ -4854,7 +4855,7 @@ export const Route = createFileRoute("/api/build-chat")({
               try {
                 modelMessages = mergeSameRole<ModelMessage>(
                   withoutEmptyTurns<ModelMessage>(
-                    await convertToModelMessages(sanitizeHistory(messages, false).slice(-30)),
+                    await convertToModelMessages(sanitizeHistory(compactAgentHistory(messages), false)),
                   ),
                 );
               } catch (secondError) {

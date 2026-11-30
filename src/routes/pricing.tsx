@@ -127,17 +127,17 @@ function PricingPage() {
          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">Every plan builds on Black Whole — no API key, no card to start. Free includes 25 build credits a month; Pro and Premium include more, and top-up credits never expire.</p>
       </div>
 
-      <div className="mx-auto mt-12 grid max-w-6xl gap-6 md:grid-cols-3">
+      <div className="mx-auto mt-12 grid max-w-6xl gap-6 lg:grid-cols-3">
         {WARP_PLANS.map((plan, i) => {
           const premium = plan.id === "premium";
           const active = premium ? isPremium : plan.id === "pro" ? isPro && !isPremium : false;
           return (
             <div
               key={plan.id}
-              className={`studio-panel relative flex min-h-[520px] flex-col overflow-hidden rounded-3xl p-7 ${premium ? "border-primary/60 shadow-[0_0_70px_rgba(56,217,245,.12)]" : ""}`}
+              className={`studio-panel relative flex flex-col overflow-hidden rounded-3xl p-6 sm:p-7 lg:min-h-[520px] ${premium ? "border-primary/60 shadow-[0_0_70px_rgba(56,217,245,.12)]" : ""}`}
             >
               {plan.highlight && (
-                 <span className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
+                 <span className="absolute right-5 top-5 rounded-full bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
                   {plan.highlight}
                 </span>
               )}
@@ -161,12 +161,7 @@ function PricingPage() {
                 ))}
               </ul>
 
-              {premium && (
-                <div className="mt-6">
-                  <BuyCredits />
-                </div>
-              )}
-
+              <div className="min-h-6 flex-1" />
               {plan.id === "free" ? (
                 <Link
                   to="/"
