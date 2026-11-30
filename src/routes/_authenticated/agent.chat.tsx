@@ -332,7 +332,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
           className={`flex-1 text-xs ${mobileView === "browser" ? "bg-[#1A1A1A] text-white hover:bg-[#1A1A1A] hover:text-white" : "text-[#6E6A63]"}`}
           onClick={() => setMobileView("browser")}
         >
-          <Globe className="h-3.5 w-3.5 mr-1" /> Live Browser {pages.length > 0 && `(${pages.length})`}
+          <Globe className="h-3.5 w-3.5 mr-1" /> Computer {pages.length > 0 && `(${pages.length})`}
         </Button>
       </div>
 
@@ -417,7 +417,7 @@ function ChatInner({ initialMessages }: { initialMessages: UIMessage[] }) {
                           </button>
                         </div>
 
-                        <div className="prose max-w-none text-[15px] leading-[1.6] text-[#1A1A1A] overflow-x-auto">
+                        <div className="prose max-w-none text-[15px] leading-[1.6] text-[#1A1A1A] overflow-x-auto [--tw-prose-body:#1A1A1A] [--tw-prose-headings:#1A1A1A] [--tw-prose-bold:#1A1A1A] [--tw-prose-links:#254ccc] [--tw-prose-code:#1A1A1A]">
                           <MessageResponse>{text}</MessageResponse>
                         </div>
 

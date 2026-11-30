@@ -752,11 +752,12 @@ async function withModelLimits(
   }
   const totalElements = result.elements?.length ?? 0;
   const elements = result.elements?.slice(0, MODEL_ELEMENT_LIMIT);
+  const missingScreenshot = !!result.screenshot && !screenshot;
   const summary =
     totalElements > MODEL_ELEMENT_LIMIT
       ? `${result.summary ? `${result.summary} ` : ""}(elements list truncated to the first ${MODEL_ELEMENT_LIMIT} of ${totalElements})`
       : result.summary;
-  return { ...result, screenshot, elements, summary };
+  return { ...result, screenshot, elements, summary: missingScreenshot ? `${summary ?? ""} Screenshot could not be saved to image storage.`.trim() : summary };
 }
 function normalizePressKey(key: string): string {
   const map: Record<string, string> = {

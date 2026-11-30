@@ -34,7 +34,7 @@ for (const name of [
 }
 
 // Plan mode keeps its research and reading tools.
-for (const name of ["read_file", "search_code", "web_search", "propose_plan", "browse_website"]) {
+for (const name of ["read_file", "search_code", "web_search", "propose_plan", "browse_website", "github_read_repository"]) {
   assert.equal(toolAllowed(name, plan), true, `${name} must stay available in plan mode`);
 }
 
@@ -43,6 +43,7 @@ for (const name of ["write_file", "apply_patch", "build_website", "rename_file",
   assert.equal(toolAllowed(name, action), false, `${name} must be unavailable outside a build`);
 }
 assert.equal(toolAllowed("web_search", action), true);
+assert.equal(toolAllowed("github_read_repository", action), true);
 assert.equal(toolAllowed("manage_secret", action), true);
 
 // A real build gets everything; plain conversation gets nothing.
