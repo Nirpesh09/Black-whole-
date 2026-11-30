@@ -1642,9 +1642,6 @@ export const Route = createFileRoute("/api/agent-background")({
             return err("worker_config", "The background worker needs a valid HTTPS origin.", 503);
           }
           if (workerOrigin) {
-            const { assertVisitorAllowed } = await import("@/lib/site-gate.server");
-            const blocked = await assertVisitorAllowed(request);
-            if (blocked) return blocked;
             const game = await supabase.from("games").select("id").eq("project_id", project.id).maybeSingle();
             if (game.error) return err("project_kind", "Could not confirm the project workspace.", 503);
             if (game.data || isOsBuild(project.prompt ?? "")) {
