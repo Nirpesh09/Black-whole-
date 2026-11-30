@@ -41,6 +41,10 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const { blockedNetworkResponse } = await import("./lib/network-block.server");
+      const blocked = await blockedNetworkResponse(request);
+      if (blocked) return blocked;
+
       // Published sites answer here, before React exists in the picture: their
       // own HTML, their own status codes, their own form endpoint. Returning
       // null means "this is the app", and the app renders as usual.

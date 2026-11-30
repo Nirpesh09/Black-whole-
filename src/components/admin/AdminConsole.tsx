@@ -39,7 +39,6 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { HealthTab, UserDetailTab } from "./AdminHealth";
 import { OwnerTab } from "./AdminOwner";
-import { AdminBackdrop } from "./AdminBackdrop";
 import { listVisitors } from "@/lib/watcher.functions";
 
 // Rendered only behind the isolated admin gate at /secure-admin-access.
@@ -91,51 +90,26 @@ export function AdminPage() {
   ];
 
   return (
-    <div className="relative min-h-screen" style={{ background: "#070709" }}>
-      <AdminBackdrop />
-      <div className="relative z-10 flex min-h-screen flex-col md:flex-row">
-        <aside className="shrink-0 border-b border-white/10 bg-black/40 backdrop-blur md:sticky md:top-0 md:h-screen md:w-60 md:border-b-0 md:border-r md:border-white/10">
-          <div className="flex items-center gap-3 px-5 pb-1 pt-5">
-            <span className="h-9 w-9 shrink-0 animate-pulse rounded-full border-[3px] border-white" aria-hidden />
-            <div>
-              <p className="text-sm font-bold leading-tight text-white">Admin Control Center</p>
-              <p className="text-[11px] leading-tight text-white/50">Black Whole · live data</p>
-            </div>
+    <div className="min-h-screen bg-slate-100 text-slate-950">
+      <div className="mx-auto max-w-screen-2xl">
+        <header className="flex flex-wrap items-center justify-between gap-5 border-b border-slate-800 bg-slate-950 px-5 py-6 text-white sm:px-9">
+          <div><p className="text-xs font-semibold uppercase tracking-widest text-teal-300">Black Whole</p><h1 className="mt-1 text-2xl font-semibold">Administration</h1></div>
+          <div className="flex flex-wrap gap-2">
+            <a href="/admin/watcher#visitors" className="rounded-lg bg-teal-300 px-4 py-2 font-semibold text-slate-950 hover:bg-teal-200">Block a visitor</a>
+            <a href="/admin/watcher#bans" className="rounded-lg border border-slate-600 px-4 py-2 hover:bg-slate-800">Manage blocks</a>
           </div>
-          <nav className="flex gap-4 overflow-x-auto px-3 pb-4 md:block md:space-y-4">
-            {NAV.map((g) => (
-              <div key={g.group} className="shrink-0 md:shrink">
-                <p className="hidden px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-widest text-white/35 md:block">
-                  {g.group}
-                </p>
-                <div className="flex gap-1 md:block md:space-y-1">
-                  {g.items.map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setTab(t)}
-                      className="whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium transition hover:bg-white/10 md:block md:w-full"
-                      style={
-                        tab === t
-                          ? { background: "#6366F1", color: "#fff" }
-                          : { color: "rgba(255,255,255,0.65)" }
-                      }
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+        </header>
+        <div className="grid md:grid-cols-[14rem_minmax(0,1fr)]">
+          <nav aria-label="Admin sections" className="flex gap-4 overflow-x-auto bg-white p-4 md:block md:space-y-5">
+            {NAV.map(group => <div key={group.group}>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{group.group}</p>
+              <div className="flex gap-1 md:grid">{group.items.map(item => <button key={item} aria-current={tab === item ? "page" : undefined} onClick={() => setTab(item)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium ${tab === item ? "bg-teal-950 text-white" : "text-slate-700 hover:bg-slate-100"}`}>{item}</button>)}</div>
+            </div>)}
+            <Link to="/agent" className="whitespace-nowrap text-sm underline">Back to Black Whole</Link>
           </nav>
-          <div className="hidden px-5 pb-5 md:block">
-            <Link to="/agent" className="text-sm font-medium text-white/60 transition hover:text-white">
-              ← Back to Black Whole
-            </Link>
-          </div>
-        </aside>
-
-        <main className="min-w-0 flex-1 p-3 sm:p-5">
-          <div className="rounded-2xl p-4 shadow-2xl sm:p-5" style={{ background: "rgba(250,250,248,0.98)" }}>
+          <main className="min-w-0 p-4 sm:p-8">
+            <h2 className="mb-5 text-2xl font-semibold">{tab}</h2>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
             {tab === "Overview" && <OverviewTab />}
             {tab === "Health" && <HealthTab />}
             {tab === "User detail" && <UserDetailTab />}
@@ -149,6 +123,7 @@ export function AdminPage() {
             {tab === "Splash" && <SplashTab />}
           </div>
         </main>
+        </div>
       </div>
     </div>
   );
