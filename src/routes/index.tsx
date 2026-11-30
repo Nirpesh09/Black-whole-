@@ -5,7 +5,6 @@ import { Menu } from "lucide-react";
 import { toast } from "sonner";
 import { PixelHero } from "@/components/home/PixelHero";
 import { RectanglePromptBar } from "@/components/ui/RectanglePromptBar";
-import { RouteLoadingOverlay } from "@/components/brand/RouteLoadingOverlay";
 import { SeoContent } from "@/components/home/SeoContent";
 import { useAuth } from "@/hooks/use-auth";
 import { createProject } from "@/lib/projects.functions";
@@ -110,7 +109,7 @@ function HomePage() {
   // Logged-in users landing on the marketing home go straight to the
   // dashboard — no manual navigation needed.
   useEffect(() => {
-    if (user) navigate({ to: "/dashboard" });
+    if (user) void navigate({ to: "/dashboard", replace: true });
   }, [user, navigate]);
 
   const jumpTo = (id: string) => {
@@ -158,16 +157,11 @@ function HomePage() {
   // rendered as a <script> in the body, i.e. a lone hydration fiber — React
   // 19 throws #418 if a visitor's extension removes that one tag.
 
-  // While the session is still resolving, show the loading screen instead of
-  // the marketing home — a signed-in user must never see the home page flash
-  // before the dashboard redirect below. Logged-out visitors pass through
-  // here the moment auth settles and see the home page normally.
-  // SSR must ship the real page. Gating the document on `loading` meant
-  // Googlebot received a spinner and thirteen words, so nothing here could
-  // rank. Loading now only disables the interactive prompt.
-
   return (
     <div style={BLACK_THEME} className="min-h-screen bg-background text-foreground">
+      <style>{`@media (scripting: enabled) { [data-home-pending] > :not([role="status"]) { display: none !important; } } @media (scripting: none) { [data-home-pending] > [role="status"] { display: none; } }`}</style>
+      <div data-home-pending={loading || user ? "" : undefined}>
+      {(loading || user) && <div role="status" className="grid min-h-dvh place-items-center">Opening Black Whole…</div>}
       {/* Upper-side menu: three lines, opening downward as a big strip. */}
       <div className="fixed right-4 top-4 z-50 sm:right-6 sm:top-6">
         <button
@@ -397,6 +391,7 @@ function HomePage() {
           </div>
         </div>
       </footer>
+      </div>
     </div>
   );
 }

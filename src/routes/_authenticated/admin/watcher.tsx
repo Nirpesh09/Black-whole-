@@ -42,6 +42,10 @@ function riskColor(score: number): string {
 function WatcherAdminPage() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
+  useEffect(() => {
+    const section = window.location.hash.slice(1);
+    if (section === "visitors" || section === "bans") setTab(section);
+  }, []);
   const [visitors, setVisitors] = useState<any[]>([]);
   const [errors, setErrors] = useState<any[]>([]);
   const [bans, setBans] = useState<any[]>([]);
@@ -382,7 +386,7 @@ function WatcherAdminPage() {
                           onClick={() => v.ip_hash && doUnban(v.ip_hash, v.user_id)}
                           style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}
                         >
-                          Unban
+                          Unblock IP
                         </button>
                       ) : (
                         <button
@@ -397,7 +401,7 @@ function WatcherAdminPage() {
                           }
                           style={{ ...btnStyle, padding: "4px 10px", fontSize: 12, background: "#3a1518", color: "#ff8888" }}
                         >
-                          Ban
+                          Block IP
                         </button>
                       )}
                     </div>
@@ -482,7 +486,7 @@ function WatcherAdminPage() {
                   <td style={tdStyle}>
                     {b.active && (
                       <button onClick={() => doUnban(b.ip_hash)} style={{ ...btnStyle, padding: "4px 10px", fontSize: 12 }}>
-                        Unban
+                        Unblock IP
                       </button>
                     )}
                   </td>
@@ -546,7 +550,7 @@ function WatcherAdminPage() {
                 disabled={!banReason.trim()}
                 style={{ ...btnStyle, background: "#a02020", color: "#fff", opacity: banReason.trim() ? 1 : 0.5 }}
               >
-                Ban visitor{banAccount && banTarget.signedIn ? " + account" : ""}
+                Block IP{banAccount && banTarget.signedIn ? " + account" : ""}
               </button>
             </div>
           </div>
