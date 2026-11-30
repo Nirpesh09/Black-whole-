@@ -27,6 +27,7 @@ export const PLAN_MODE_TOOLS: ReadonlySet<string> = new Set([
   "check_site_online",
   "browse_website",
   "fetch_url",
+  "github_read_repository",
   "take_screenshot",
   "browser_open",
   "browser_scroll",

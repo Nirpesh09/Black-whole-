@@ -1056,8 +1056,11 @@ export const Route = createFileRoute("/api/build-chat")({
         // genuine questions ("ask") do, so the classifier can still tell
         // a real action ("check if my site is online") from chit-chat.
         const routerSaysWork = routed.routeClass !== "ask";
+        const asksForGithub = /\bgithub\b/i.test(lastUserText) && /\b(read|inspect|check|list|open|access|repository|repo|files?)\b/i.test(lastUserText);
         const { intent, confidence } = routerSaysWork
           ? { intent: "code_generation" as IntentClass, confidence: 0.99 }
+          : asksForGithub
+            ? { intent: "real_action" as IntentClass, confidence: 0.99 }
           : await classifyIntent(lastUserText, false, buildContinuation, useOmniRoute ? OMNIROUTE_MODEL_ID : undefined);
         const intentLabel: Record<IntentClass, string> = {
           conversation: "conversation",
@@ -1273,6 +1276,7 @@ export const Route = createFileRoute("/api/build-chat")({
           `- list_files / read_file: inspect the project's current code before changing it.`,
           `- fetch_url: fetch a real web page or API response when the task genuinely needs outside information.`,
           `- run_checks: fast STATIC checks over the project's files (real parser, real line numbers). The cheap first pass — it does not compile, install or run anything.`,
+          `- github_read_repository: inspect a repository or read a file using the user's connected GitHub account. Check actual access with this tool.`,
           `- run_command: run a real shell command on THIS project's own persistent Linux machine (Node + Python, network limited to package registries). The machine stays warm for the whole run and across runs, so installed packages, build caches, generated files and the working directory all survive between calls — \`npm install\` and then \`npm run build\` genuinely works. You get the real stdout, real stderr and the real exit code. NEVER ask the user to operate a terminal: run it yourself.`,
           `- install_packages: install anything the user asks for. Detects npm/yarn/pnpm/pip from the real lockfile, installs, then confirms from disk what is actually present. ALWAYS install before building or testing a project that has dependencies.`,
           `- run_tests: run the project's real test suite (npm test / vitest / jest / pytest) and report genuine pass/fail counts and the failing output.`,
@@ -2066,7 +2070,9 @@ export const Route = createFileRoute("/api/build-chat")({
           return checkResult;
         }
 
+        const { githubReadTool } = await import("@/lib/agent-github-read.server");
         const baseTools: ToolSet = {
+          github_read_repository: githubReadTool(uid),
           // ---- The skillbook: the agent can arm more skills mid-run ------
           use_skills: tool({
             description:
