@@ -260,9 +260,14 @@ export function RectanglePromptBar({
     interimResults: boolean;
     continuous: boolean;
   } | null>(null);
-  const speechSupported =
-    typeof window !== "undefined" &&
-    ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+  // Keep the server and the browser's first render identical. Browser-only
+  // capability detection runs after hydration, then reveals dictation.
+  const [speechSupported, setSpeechSupported] = useState(false);
+  useEffect(() => {
+    setSpeechSupported(
+      "SpeechRecognition" in window || "webkitSpeechRecognition" in window,
+    );
+  }, []);
 
   const toggleDictation = useCallback(async () => {
     if (!speechSupported) return;
