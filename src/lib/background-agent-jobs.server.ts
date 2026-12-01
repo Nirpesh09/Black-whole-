@@ -15,9 +15,7 @@ export type BackgroundJob = {
 };
 
 export function workerOrigin(): string {
-  const origin = new URL(
-    process.env.AGENT_WORKER_ORIGIN || "https://app.blackwhole.online",
-  );
+  const origin = new URL(process.env.AGENT_WORKER_ORIGIN || "https://blackwhole.online");
   if (origin.protocol !== "https:" || origin.username || origin.password) {
     throw new Error("Invalid agent worker origin");
   }
@@ -41,14 +39,8 @@ export async function enqueueAgentJob(
   });
 }
 
-export async function readWorkerJob(
-  request: Request,
-  kind: BackgroundJob["kind"],
-) {
-  const token = z
-    .string()
-    .uuid()
-    .safeParse(request.headers.get("x-agent-job-token"));
+export async function readWorkerJob(request: Request, kind: BackgroundJob["kind"]) {
+  const token = z.string().uuid().safeParse(request.headers.get("x-agent-job-token"));
   if (!token.success) return null;
   const raw = await readJsonBody<{ jobId?: string }>(request, 1024);
   if (!raw.ok) return null;
@@ -56,9 +48,7 @@ export async function readWorkerJob(
   if (!id.success) return null;
   const { data, error } = await agentRunsDb()
     .from("background_agent_jobs")
-    .select(
-      "id, kind, user_id, thread_id, request_body, worker_origin, status, issue, created_at",
-    )
+    .select("id, kind, user_id, thread_id, request_body, worker_origin, status, issue, created_at")
     .eq("id", id.data)
     .eq("worker_token", token.data)
     .eq("kind", kind)
@@ -80,9 +70,7 @@ export function holdAgentWorker(work: () => Promise<Response>): Response {
       const timer = setInterval(() => write(": worker active\n\n"), 10_000);
       try {
         const result = await work();
-        write(
-          `data: ${JSON.stringify({ ok: result.ok, status: result.status })}\n\n`,
-        );
+        write(`data: ${JSON.stringify({ ok: result.ok, status: result.status })}\n\n`);
       } catch (error) {
         console.error("[background-agent] worker error", error);
         write('data: {"ok":false}\n\n');

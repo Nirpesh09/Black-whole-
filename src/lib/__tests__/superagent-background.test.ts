@@ -1,9 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import {
-  runSuperagentJob,
-  watchSuperagentJob,
-} from "@/lib/superagent-background.server";
+import { runSuperagentJob, watchSuperagentJob } from "@/lib/superagent-background.server";
 import type { BackgroundJob } from "@/lib/background-agent-jobs.server";
 
 const storage = vi.hoisted(() => {
@@ -29,8 +26,7 @@ vi.mock("@/lib/agent-runs.server", () => ({
       let patch: Partial<BackgroundJob> = {};
       let after = -1;
       const update = () => {
-        if (conditions.status && conditions.status !== storage.job.status)
-          return null;
+        if (conditions.status && conditions.status !== storage.job.status) return null;
         Object.assign(storage.job, patch);
         return { ...storage.job };
       };
@@ -89,33 +85,21 @@ describe("SuperAgent background runs", () => {
     );
     const work = runSuperagentJob(storage.job, worker.signal, execute);
 
-    const firstViewer = watchSuperagentJob(
-      storage.job.id,
-      browser.signal,
-    ).body!.getReader();
+    const firstViewer = watchSuperagentJob(storage.job.id, browser.signal).body!.getReader();
     await firstViewer.read();
     browser.abort();
     await firstViewer.cancel();
 
-    expect(
-      (await runSuperagentJob(storage.job, worker.signal, execute)).status,
-    ).toBe(204);
+    expect((await runSuperagentJob(storage.job, worker.signal, execute)).status).toBe(204);
     expect(execute).toHaveBeenCalledTimes(1);
-    output.enqueue(
-      encoder.encode(
-        'data: {"type":"text-delta","id":"1","delta":"Finished"}\n',
-      ),
-    );
+    output.enqueue(encoder.encode('data: {"type":"text-delta","id":"1","delta":"Finished"}\n'));
     output.enqueue(encoder.encode("\ndata: [DONE]\n\n"));
     output.close();
     await work;
 
     expect(storage.job.status).toBe("completed");
     expect(worker.signal.aborted).toBe(false);
-    const replay = await watchSuperagentJob(
-      storage.job.id,
-      new AbortController().signal,
-    ).text();
+    const replay = await watchSuperagentJob(storage.job.id, new AbortController().signal).text();
     expect(replay).toContain('"delta":"Finished"');
     expect(replay.match(/\[DONE\]/g)).toHaveLength(1);
   });

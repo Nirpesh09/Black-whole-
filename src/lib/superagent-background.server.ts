@@ -6,10 +6,8 @@ import { err } from "@/lib/api";
 import type { BackgroundJob } from "@/lib/background-agent-jobs.server";
 
 const liveStates = ["queued", "running"];
-const finished = (job: Pick<BackgroundJob, "status">) =>
-  !liveStates.includes(job.status);
-const wait = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+const finished = (job: Pick<BackgroundJob, "status">) => !liveStates.includes(job.status);
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function watchSuperagentJob(id: string, signal: AbortSignal): Response {
   const encoder = new TextEncoder();
@@ -43,15 +41,12 @@ export function watchSuperagentJob(id: string, signal: AbortSignal): Response {
             if (finished(job)) {
               if (job.issue) {
                 const part = { type: "error", errorText: job.issue };
-                controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify(part)}\n\n`),
-                );
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(part)}\n\n`));
               }
               controller.enqueue(encoder.encode("data: [DONE]\n\n"));
               break;
             }
-            if (!events.length)
-              controller.enqueue(encoder.encode(": waiting\n\n"));
+            if (!events.length) controller.enqueue(encoder.encode(": waiting\n\n"));
             await wait(1000);
           }
           if (!closed) controller.close();
@@ -97,8 +92,7 @@ export async function getSuperagentJob(request: Request): Promise<Response> {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error)
-    return err("watch_unavailable", "Could not reconnect to the run.", 503);
+  if (error) return err("watch_unavailable", "Could not reconnect to the run.", 503);
   if (!job || job.id === params.get("seen") || job.status === "stopped") {
     return new Response(null, { status: 204 });
   }
@@ -106,10 +100,7 @@ export async function getSuperagentJob(request: Request): Promise<Response> {
 }
 
 export async function stopSuperagentJob(request: Request): Promise<Response> {
-  const id = z
-    .string()
-    .uuid()
-    .safeParse(new URL(request.url).searchParams.get("jobId"));
+  const id = z.string().uuid().safeParse(new URL(request.url).searchParams.get("jobId"));
   if (!id.success) return err("invalid_run", "Missing run id.", 422);
   const {
     data: { user },
@@ -150,11 +141,7 @@ export async function runSuperagentJob(
   if (!claim) return new Response(null, { status: 204 });
 
   const stop = new AbortController();
-  const workSignal = AbortSignal.any([
-    signal,
-    stop.signal,
-    AbortSignal.timeout(13 * 60_000),
-  ]);
+  const workSignal = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(13 * 60_000)]);
   let pending = "";
   let seq = 0;
   let inFlight: Promise<void> | undefined;
@@ -203,13 +190,9 @@ export async function runSuperagentJob(
     if (!response.ok || !response.body) {
       const raw = (await response.text()).trim();
       issue =
-        raw && !raw.startsWith("<")
-          ? raw.slice(0, 500)
-          : "SuperAgent could not start this task.";
+        raw && !raw.startsWith("<") ? raw.slice(0, 500) : "SuperAgent could not start this task.";
     } else {
-      const reader = response.body
-        .pipeThrough(new TextDecoderStream())
-        .getReader();
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       const cancel = () => {
         void reader.cancel().catch(() => null);
       };
@@ -240,8 +223,7 @@ export async function runSuperagentJob(
       jobId: job.id,
       failure,
     });
-    issue =
-      "The server interrupted this run. Review the saved progress before trying again.";
+    issue = "The server interrupted this run. Review the saved progress before trying again.";
   } finally {
     clearInterval(timer);
   }
@@ -259,7 +241,6 @@ export async function runSuperagentJob(
     .eq("id", job.id)
     .eq("status", "running");
   if (finishError) throw finishError;
-  if (issue || inferenceFailed)
-    await refundSuperagentCredits(job.user_id, job.id);
+  if (issue || inferenceFailed) await refundSuperagentCredits(job.user_id, job.id);
   return new Response(null, { status: 204 });
 }

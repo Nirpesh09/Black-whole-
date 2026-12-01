@@ -2,9 +2,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { supabase } from "@/integrations/supabase/client";
 
 const endpoint = "/api/superagent-chat";
-type Options = NonNullable<
-  ConstructorParameters<typeof DefaultChatTransport<UIMessage>>[0]
->;
+type Options = NonNullable<ConstructorParameters<typeof DefaultChatTransport<UIMessage>>[0]>;
 
 export function superagentTransport(
   prepareSendMessagesRequest: Options["prepareSendMessagesRequest"],
@@ -41,13 +39,10 @@ export function superagentTransport(
     transport,
     async stop() {
       if (!latestJobId) return false;
-      const response = await fetch(
-        `${endpoint}?jobId=${encodeURIComponent(latestJobId)}`,
-        {
-          method: "PATCH",
-          headers: await headers(),
-        },
-      );
+      const response = await fetch(`${endpoint}?jobId=${encodeURIComponent(latestJobId)}`, {
+        method: "PATCH",
+        headers: await headers(),
+      });
       return response.ok;
     },
   };

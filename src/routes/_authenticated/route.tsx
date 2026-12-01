@@ -14,10 +14,7 @@ async function getSessionWithTimeout() {
   return Promise.race([
     supabase.auth.getSession(),
     new Promise<{ data: { session: null } }>((resolve) =>
-      setTimeout(
-        () => resolve({ data: { session: null } }),
-        SESSION_CHECK_TIMEOUT_MS,
-      ),
+      setTimeout(() => resolve({ data: { session: null } }), SESSION_CHECK_TIMEOUT_MS),
     ),
   ]);
 }
@@ -49,17 +46,13 @@ export const Route = createFileRoute("/_authenticated")({
       throw redirect({
         to: "/auth",
         search: {
-          redirect:
-            location.pathname === "/" ? "/dashboard" : location.pathname,
+          redirect: location.pathname === "/" ? "/dashboard" : location.pathname,
         },
       });
     }
 
     // New accounts answer the onboarding questions exactly once.
-    if (
-      !location.pathname.startsWith("/onboarding") &&
-      onboardingVerifiedFor !== user.id
-    ) {
+    if (!location.pathname.startsWith("/onboarding") && onboardingVerifiedFor !== user.id) {
       const { data: profile } = await supabase
         .from("profiles")
         .select("onboarding_completed_at")
