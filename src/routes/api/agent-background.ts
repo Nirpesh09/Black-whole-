@@ -1340,7 +1340,7 @@ export const Route = createFileRoute("/api/agent-background")({
             const userId = run.user_id as string;
             const history = await loadFreshHistory(projectId, userId).catch(() => []);
             const timeline = Array.isArray(run.timeline) ? (run.timeline as string[]) : [];
-            void spawnSuccessor({ runId, origin: getOrigin(request) });
+            await spawnSuccessor({ runId, origin: getOrigin(request) });
             await drainAgentStream({
               runId,
               body: { projectId, messages: history },
@@ -1461,7 +1461,7 @@ export const Route = createFileRoute("/api/agent-background")({
                 /* best-effort: an empty history still resumes from the record */
               }
             }
-            void spawnSuccessor({ runId: existing.id, origin: drainOptsBase.origin });
+            await spawnSuccessor({ runId: existing.id, origin: drainOptsBase.origin });
             return sseRunResponse(
               { runId: existing.id, resumed: true, drain: "resuming" },
               existing.id,
@@ -1495,7 +1495,7 @@ export const Route = createFileRoute("/api/agent-background")({
             // never start over. A reattached drain needs its own keeper, like
             // every other drain.
             const timeline = Array.isArray(active.timeline) ? (active.timeline as string[]) : [];
-            void spawnSuccessor({ runId: active.id, origin: drainOptsBase.origin });
+            await spawnSuccessor({ runId: active.id, origin: drainOptsBase.origin });
             return sseRunResponse(
               { runId: active.id, resumed: true, drain: "resuming" },
               active.id,
@@ -1519,7 +1519,7 @@ export const Route = createFileRoute("/api/agent-background")({
           if (stalled && !drainLeaseAlive(stalled)) {
             const timeline = Array.isArray(stalled.timeline) ? (stalled.timeline as string[]) : [];
             // A reattached drain needs its own keeper, like every other drain.
-            void spawnSuccessor({ runId: stalled.id, origin: drainOptsBase.origin });
+            await spawnSuccessor({ runId: stalled.id, origin: drainOptsBase.origin });
             return sseRunResponse(
               { runId: stalled.id, resumed: true, drain: "resuming" },
               stalled.id,
@@ -1646,7 +1646,7 @@ export const Route = createFileRoute("/api/agent-background")({
           // request down, the run is left "running" (paused) until the
           // successor or the next request resumes the SAME run via the drain
           // lease above instead of starting over.
-          void spawnSuccessor({ runId: run.id as string, origin: drainOptsBase.origin });
+          await spawnSuccessor({ runId: run.id as string, origin: drainOptsBase.origin });
           return sseRunResponse(
             { runId: run.id, resumed: false },
             run.id,
