@@ -624,11 +624,7 @@ export async function publishFromFiles(input: {
     return { ok: false, error: "The site has no /index.html yet." };
   }
 
-  const repaired = repairSiteLinks(files);
-  for (const k of Object.keys(repaired.files)) files[k] = repaired.files[k]!;
-  const issues = verifySiteLinks(files).filter(
-    (i) => i.reason === "link points at a page that does not exist",
-  );
+  const issues = verifySiteLinks(files);
   if (issues.length > 0) {
     return {
       ok: false,
@@ -726,44 +722,3 @@ export async function publishFromFiles(input: {
   };
 }
 
-/**
- * Repair links that would block publishing instead of refusing the site:
- * a dead page link points at the matching section (product.html → #product)
- * when one exists, otherwise at the homepage; a missing anchor or a bare "#"
- * goes to the top of the page. Returns the repaired files and what changed.
- */
-export function repairSiteLinks(files: Record<string, string>): {
-  files: Record<string, string>;
-  fixed: LinkIssue[];
-} {
-  const fixed: LinkIssue[] = [];
-  const out: Record<string, string> = { ...files };
-  const issues = verifySiteLinks(files).filter((i) => i.reason !== "button has no action");
-  if (!issues.length) return { files: out, fixed };
-  const allHtml = Object.keys(files)
-    .filter((p) => /\.html?$/i.test(p))
-    .map((p) => files[p] ?? "")
-    .join("\n");
-  const hasId = (id: string) =>
-    new RegExp(`id\\s*=\\s*["']${escapeRegExp(id)}["']`, "i").test(allHtml);
-  for (const issue of issues) {
-    const html = out[issue.file];
-    if (html == null) continue;
-    let replacement = "/";
-    if (issue.reason === "link points at a page that does not exist") {
-      const base = (issue.target.split(/[?#]/)[0] ?? "").split("/").pop()?.replace(/\.html?$/i, "") ?? "";
-      const id = base.toLowerCase();
-      replacement = id && hasId(id) ? `/#${id}` : "/";
-    } else {
-      replacement = "/";
-    }
-    const target = issue.target === "(empty)" ? "" : issue.target;
-    const re = new RegExp(`(\\s(?:href|action)\\s*=\\s*)(["'])${escapeRegExp(target)}\\2`, "gi");
-    const next = html.replace(re, `$1$2${replacement}$2`);
-    if (next !== html) {
-      out[issue.file] = next;
-      fixed.push(issue);
-    }
-  }
-  return { files: out, fixed };
-}

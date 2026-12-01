@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { canListBadge } from "./badge-visibility";
 import { assertAdmin } from "./admin.server";
 
 export type BadgeRow = {
@@ -102,7 +103,7 @@ export const getBadgeState = createServerFn({ method: "GET" })
       loadStats(supabase, userId),
     ]);
     const earnedMap = new Map((earned ?? []).map((e: any) => [e.badge_id, e.earned_at]));
-    const list: BadgeState[] = ((badges ?? []) as BadgeRow[]).map((b) => {
+    const list: BadgeState[] = ((badges ?? []) as BadgeRow[]).filter((b) => canListBadge(b, stats.isOwner)).map((b) => {
       const { progress, target } = progressFor(b, stats);
       return {
         badge: b,

@@ -96,3 +96,9 @@
 - [x] Restore streamed background steps and task states in the normal timeline
 - [x] Run focused regression tests and verify preview checks; authenticated background read returned 200
 - [ ] Verify an actual build in the workspace (blocked: active maintenance window prevents opening the workspace)
+
+## Screenshot fixes (2026-11-30)
+- [ ] Restore agent context after repeated failed continuation attempts and verify a signed-in run
+- [ ] Separate credit purchases from plan comparisons; verify phone and desktop
+- [ ] Exclude owner-only achievements for non-owners at the server and verify badges
+- [ ] Show persistent publish blockers with an explicit repair action; verify publishing flow

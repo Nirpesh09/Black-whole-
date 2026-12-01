@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { repairSiteLinks, verifySiteLinks } from "../site-platform.server";
-
-describe("repairSiteLinks", () => {
-  it("points a missing page at its matching section, else home", () => {
-    const files = {
-      "/index.html": '<a href="product.html">P</a><a href="team.html">T</a><section id="product"></section>',
-    };
-    const { files: out } = repairSiteLinks(files);
-    expect(out["/index.html"]).toContain('href="/#product"');
-    expect(out["/index.html"]).toContain('href="/"');
-    expect(verifySiteLinks(out).filter((i) => i.reason.includes("page that does not exist"))).toEqual([]);
+import { verifySiteLinks } from "../site-platform.server";
+describe("publish link checks", () => {
+  it("reports the missing product page instead of disguising it as a homepage link", () => {
+    expect(verifySiteLinks({"/index.html": '<a href="product.html">Product</a>'})).toEqual([
+      {file: "/index.html", target: "product.html", reason: "link points at a page that does not exist"},
+    ]);
+  });
+  it("accepts the product link once its destination exists", () => {
+    expect(verifySiteLinks({"/index.html": '<a href="product.html">Product</a>', "/product.html": '<h1>Product</h1>'})).toEqual([]);
   });
 });

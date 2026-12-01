@@ -10,7 +10,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { hashSitePassword, normalizeSitePath, repairSiteLinks, verifySiteLinks } from "./site-platform.server";
+import { hashSitePassword, normalizeSitePath, verifySiteLinks } from "./site-platform.server";
 
 const RESERVED = new Set([
   "www", "app", "api", "admin", "auth", "docs", "blog", "help", "status",
@@ -158,12 +158,8 @@ export const publishSiteFiles = createServerFn({ method: "POST" })
 
     // Refuse to ship a site full of dead buttons. This is the difference between
     // a demo and a working website.
-    // Dead links are repaired (to the matching section or the homepage)
-    // rather than blocking the publish; only what cannot be repaired blocks.
-    const repaired = repairSiteLinks(files);
-    for (const k of Object.keys(repaired.files)) files[k] = repaired.files[k]!;
     const issues = verifySiteLinks(files);
-    const blocking = issues.filter((i) => i.reason === "link points at a page that does not exist");
+    const blocking = issues.filter((i) => i.reason !== "button has no action");
     if (blocking.length > 0) {
       return {
         ok: false as const,

@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Sparkles, Loader2, Crown, ShieldCheck, Zap, ChevronDo
 import { WarpWordmark } from "@/components/WarpLogo";
 import { useCheckout } from "@/hooks/useCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
+import { Button } from "@/components/ui/button";
 import { BuyCredits } from "@/components/premium/BuyCredits";
 import { WARP_PLANS, CREDIT_PACK } from "@/lib/plans";
 
@@ -77,7 +78,7 @@ function PricingFaq() {
               key={item.q}
               className="studio-panel overflow-hidden rounded-2xl"
             >
-              <button
+              <Button
                 type="button"
                 onClick={() => setOpen(isOpen ? null : i)}
                 aria-expanded={isOpen}
@@ -87,7 +88,7 @@ function PricingFaq() {
                 <ChevronDown
                   className={`h-4 w-4 shrink-0 opacity-60 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
                 />
-              </button>
+              </Button>
               <div
                 className={`grid transition-[grid-template-rows] duration-200 ease-out ${isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
               >
@@ -123,21 +124,21 @@ function PricingPage() {
 
        <div className="relative mx-auto max-w-3xl text-center">
          <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-primary"><Sparkles className="h-3.5 w-3.5" /> Plans that scale with your build</span>
-         <h1 className="mt-6 font-display text-4xl font-bold tracking-[-.04em] sm:text-6xl">Build free. Upgrade for <span className="text-primary">more power.</span></h1>
+         <h1 className="mt-6 font-display text-4xl font-bold tracking-normal sm:text-6xl">Build free. Upgrade for <span className="text-primary">more power.</span></h1>
          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground">Every plan builds on Black Whole — no API key, no card to start. Free includes 25 build credits a month; Pro and Premium include more, and top-up credits never expire.</p>
       </div>
 
       <div className="mx-auto mt-12 grid max-w-6xl gap-6 lg:grid-cols-3">
-        {WARP_PLANS.map((plan, i) => {
+        {WARP_PLANS.map((plan) => {
           const premium = plan.id === "premium";
           const active = premium ? isPremium : plan.id === "pro" ? isPro && !isPremium : false;
           return (
             <div
               key={plan.id}
-              className={`studio-panel relative flex flex-col overflow-hidden rounded-3xl p-6 sm:p-7 lg:min-h-[520px] ${premium ? "border-primary/60 shadow-[0_0_70px_rgba(56,217,245,.12)]" : ""}`}
+              className={`studio-panel relative flex flex-col overflow-hidden rounded-3xl p-6 sm:p-7 lg:min-h-[520px] ${premium ? "border-primary/60 shadow-sm" : ""}`}
             >
               {plan.highlight && (
-                 <span className="absolute right-5 top-5 rounded-full bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
+                 <span className="mb-4 w-fit self-end rounded-full bg-primary px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
                   {plan.highlight}
                 </span>
               )}
@@ -147,7 +148,7 @@ function PricingPage() {
               </h2>
               <p className="mt-2 text-4xl font-bold">
                 ₹{plan.inr.toLocaleString("en-IN")}
-                <span className="text-base font-normal opacity-60">
+                <span className="mt-2 block text-sm font-normal text-muted-foreground">
                   {plan.id === "free" ? "/mo" : " · one-time, 1 month"}
                 </span>
               </p>
@@ -170,19 +171,19 @@ function PricingPage() {
                   Get started free
                 </Link>
               ) : active ? (
-                <button
+                <Button
                   disabled
-                   className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 font-semibold text-white"
+                   className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl bg-secondary py-3 font-semibold text-secondary-foreground"
                 >
                   <Check className="h-4 w-4" /> Active plan
-                </button>
+                </Button>
               ) : (
                 <>
                   <p className="mt-auto text-center text-xs opacity-60">
                     One-time payment of ₹{plan.inr.toLocaleString("en-IN")} · 1 month · does not
                     auto-renew
                   </p>
-                  <button
+                  <Button
                     onClick={() => startCheckout(premium ? "premium" : "pro")}
                     disabled={loading || subLoading}
                     className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-70"
@@ -196,7 +197,7 @@ function PricingPage() {
                         <Sparkles className="h-4 w-4" /> Get {plan.name}
                       </>
                     )}
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
@@ -204,7 +205,11 @@ function PricingPage() {
         })}
       </div>
 
-       <div className="studio-panel relative mx-auto mt-8 flex max-w-6xl flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center sm:justify-between">
+       <section className="mx-auto mt-10 max-w-3xl">
+        <BuyCredits />
+      </section>
+
+      <div className="studio-panel relative mx-auto mt-8 flex max-w-6xl flex-col gap-4 rounded-2xl p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-semibold">
             Top up build credits — {CREDIT_PACK.credits} for ${CREDIT_PACK.price}
@@ -215,7 +220,7 @@ function PricingPage() {
             away by the monthly refresh.
           </p>
         </div>
-        <button
+        <Button
           onClick={() => startCheckout("credit_pack")}
           disabled={loading}
            className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/40 px-5 py-3 font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-70"
@@ -226,7 +231,7 @@ function PricingPage() {
             <Sparkles className="h-4 w-4" />
           )}
           Buy build credits
-        </button>
+        </Button>
       </div>
 
       <PricingFaq />
