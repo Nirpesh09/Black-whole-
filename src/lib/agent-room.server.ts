@@ -1,3 +1,4 @@
+import { verifiedMembershipEmail } from "./verified-membership-email.server";
 // ---------------------------------------------------------------------------
 // Agent War Room — server-only helpers.
 //
@@ -145,7 +146,7 @@ export async function resolvePerson(
     }
   }
 
-  const clean = (email ?? "").trim().toLowerCase();
+  const clean = await verifiedMembershipEmail(userId);
   if (!clean) return null;
   try {
     const { data, error } = await supabaseAdmin

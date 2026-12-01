@@ -1,3 +1,4 @@
+import { verifiedMembershipEmail } from "./verified-membership-email.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -149,14 +150,14 @@ export const removeCollaborator = createServerFn({ method: "POST" })
 export const listMyInvites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, claims } = context;
-    const email = String((claims as { email?: string }).email ?? "").toLowerCase();
+    const { supabase, userId } = context;
+    const email = await verifiedMembershipEmail(userId);
     if (!email) return [];
     const { data: rows, error } = await supabase
       .from("project_collaborators")
       .select("id, project_id, email, role, status, created_at")
       .eq("status", "pending")
-      .ilike("email", email);
+      .eq("email", email);
     if (error) throw new Error(error.message);
     if (!rows?.length) return [];
 
@@ -182,7 +183,7 @@ export const respondToInvite = createServerFn({ method: "POST" })
     // verified email (RLS policy "Invitees accept their own invites"
     // agrees). The old code updated by id alone, so any signed-in user
     // could accept or revoke someone else's invite if RLS ever slipped.
-    const email = String((claims as { email?: string }).email ?? "").toLowerCase();
+    const email = await verifiedMembershipEmail(userId);
     if (!email) throw new Error("Invite not found");
     const { data: rows, error } = await supabase
       .from("project_collaborators")
@@ -193,7 +194,7 @@ export const respondToInvite = createServerFn({ method: "POST" })
       )
       .eq("id", data.id)
       .eq("status", "pending")
-      .ilike("email", email)
+      .eq("email", email)
       .select("id");
     if (error) throw new Error(error.message);
     if (!rows?.length) throw new Error("Invite not found");

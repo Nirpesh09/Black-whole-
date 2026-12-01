@@ -692,54 +692,9 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       fail("watcher", e);
     }
 
-    // 4. War-room: the person's messages (with their attachments) and
-    // their roster row, matched by email / display name.
-    try {
-      if (email) {
-        const { data: person } = await supabaseAdmin
-          .from("agent_room_people")
-          .select("display_name")
-          .eq("email", email.toLowerCase())
-          .maybeSingle();
-        const authorName = person?.display_name as string | undefined;
-        if (authorName) {
-          const { data: messages, error: mErr } = await supabaseAdmin
-            .from("agent_room_messages")
-            .select("id, attachment_url")
-            .eq("author", authorName);
-          if (mErr) throw mErr;
-          const rows = messages ?? [];
-          const paths = rows
-            .map((m: { attachment_url?: string | null }) => {
-              const url = m.attachment_url ?? "";
-              const marker = "/war-room/";
-              const at = url.indexOf(marker);
-              return at >= 0 ? url.slice(at + marker.length) : "";
-            })
-            .filter(Boolean);
-          if (paths.length) {
-            const { error: rmErr } = await supabaseAdmin.storage.from("war-room").remove(paths);
-            if (rmErr) throw rmErr;
-            storageRemoved += paths.length;
-          }
-          if (rows.length) {
-            const { error: dErr } = await supabaseAdmin
-              .from("agent_room_messages")
-              .delete()
-              .in("id", rows.map((m: { id: string }) => m.id));
-            if (dErr) throw dErr;
-            roomRemoved += rows.length;
-          }
-        }
-        const { error: pErr } = await supabaseAdmin
-          .from("agent_room_people")
-          .delete()
-          .eq("email", email.toLowerCase());
-        if (pErr) throw pErr;
-      }
-    } catch (e) {
-      fail("war-room", e);
-    }
+    // Legacy room records have no immutable user ID. A display-name or
+    // email match cannot establish ownership, so retain them for review.
+    warnings.push("war-room-legacy-ownership-review");
 
     // 5. The account itself — FK cascades take the remaining rows.
     const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
