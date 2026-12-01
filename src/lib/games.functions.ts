@@ -58,6 +58,7 @@ export const listGames = createServerFn({ method: "GET" })
       const { data } = await supabaseAdmin
         .from("games")
         .select("id, creator, title, genre, emoji, gradient, plays, featured, created_at, thumbnail_url")
+        .eq("published", true)
         .order("created_at", { ascending: false })
         .limit(100);
       const games = (data ?? []) as GameRow[];
@@ -563,8 +564,9 @@ export const getGameByProjectId = createServerFn({ method: "GET" })
     if (!row) return null;
     const isOwner = row.user_id === context.userId;
     const isPublished = !!row.published;
-    // Only the owner or viewers of a published game may see the plan.
-    const plan = isOwner || isPublished ? (row.plan as GamePlan | null) : null;
+    if (!isOwner && !isPublished) return null;
+    // Plans include the original prompt and remain private to the creator.
+    const plan = isOwner ? (row.plan as GamePlan | null) : null;
     return {
       id: row.id,
       title: row.title,
