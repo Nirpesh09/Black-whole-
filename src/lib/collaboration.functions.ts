@@ -150,10 +150,11 @@ export const removeCollaborator = createServerFn({ method: "POST" })
 export const listMyInvites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context;
+    const { userId } = context;
     const email = await verifiedMembershipEmail(userId);
     if (!email) return [];
-    const { data: rows, error } = await supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
       .from("project_collaborators")
       .select("id, project_id, email, role, status, created_at")
       .eq("status", "pending")
@@ -161,7 +162,6 @@ export const listMyInvites = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (!rows?.length) return [];
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: projects } = await supabaseAdmin
       .from("projects")
       .select("id, name")
@@ -178,14 +178,15 @@ export const respondToInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid(), accept: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context;
+    const { userId } = context;
     // Explicit invitee check: the row's email must match the caller's
     // verified email (RLS policy "Invitees accept their own invites"
     // agrees). The old code updated by id alone, so any signed-in user
     // could accept or revoke someone else's invite if RLS ever slipped.
     const email = await verifiedMembershipEmail(userId);
     if (!email) throw new Error("Invite not found");
-    const { data: rows, error } = await supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
       .from("project_collaborators")
       .update(
         data.accept
