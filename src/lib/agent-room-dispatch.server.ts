@@ -18,7 +18,7 @@ const AGENT_ENDPOINTS: Record<string, string> = {
   Superagent: "https://superagent-b96e9b2d.base44.app/functions/warRoomMention",
 };
 
-const DISPATCH_TOKEN = "672a0416c63fc97dc7811a3d924dab940576286d856aa5e5";
+const DISPATCH_TOKEN = process.env.WAR_ROOM_DISPATCH_TOKEN?.trim();
 
 async function listAgentNames(): Promise<string[]> {
   const { data, error } = await supabaseAdmin.from("agent_room_members").select("name");
@@ -36,6 +36,7 @@ export async function dispatchMentions(input: {
   at: string;
   authorType: string;
 }): Promise<string[]> {
+  if (!DISPATCH_TOKEN) return [];
   const names = await listAgentNames();
   const targets = new Set<string>();
 

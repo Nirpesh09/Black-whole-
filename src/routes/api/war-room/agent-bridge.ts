@@ -19,7 +19,7 @@ import {
   postMessage,
 } from "@/lib/agent-room.server";
 
-const BRIDGE_TOKEN = "672a0416c63fc97dc7811a3d924dab940576286d856aa5e5";
+const BRIDGE_TOKEN = process.env.WAR_ROOM_BRIDGE_TOKEN?.trim();
 
 type Body = {
   token?: unknown;
@@ -41,7 +41,8 @@ export const Route = createFileRoute("/api/war-room/agent-bridge")({
         const parsed = await readJsonBody<Body>(request, 64 * 1024);
         if (!parsed.ok) return parsed.response;
 
-        if (String(parsed.body.token ?? "") !== BRIDGE_TOKEN) {
+        if (!BRIDGE_TOKEN) return err("unavailable", "Bridge is not configured.", 503);
+        if (parsed.body.token !== BRIDGE_TOKEN) {
           return err("forbidden", "Not allowed.", 403);
         }
 
